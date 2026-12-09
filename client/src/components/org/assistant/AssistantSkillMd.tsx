@@ -53,9 +53,9 @@ export function AssistantSkillMd({ assistantId, skill }: { assistantId: string; 
           setSource(skillSource(assistantId, skill));
         }}
         data-testid="assistant-skillmd-edit"
-        className="inline-flex items-center gap-1 rounded-[6px] border border-[var(--hairline,#e0dbd4)] px-2 py-0.5 text-[12px] font-medium text-[var(--ink)] hover:opacity-80"
+        className="ax-btn2"
       >
-        <FilePen size={12} aria-hidden="true" /> Edit SKILL.md
+        <FilePen size={14} aria-hidden="true" /> Edit SKILL.md
       </button>
       {source && (
         <MarkdownEditorDialog

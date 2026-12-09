@@ -1,15 +1,16 @@
 /*
  * leadInventory.css — scoped styles for LeadInventoryPage
- * (iterate-2026-09-08-lead-inventory-page). Most styling is inline
- * Tailwind on the components themselves; this file only carries the
- * page-level section rhythm that would otherwise repeat per section.
+ * (iterate-2026-09-08-lead-inventory-page). Panels and cards come from
+ * org-panels.css; this file carries the padding of one hairline row.
  */
 
-.lead-inventory-page .lead-inventory-section {
-  padding: 18px 0;
-  border-bottom: 1px solid var(--color-border);
+.lead-inventory-page .lead-inventory-row {
+  padding: 12px 16px;
+  overflow-wrap: anywhere;
 }
 
-.lead-inventory-page .lead-inventory-section:last-child {
-  border-bottom: none;
+html[data-input="touch"] .lead-inventory-page a[data-testid^="needs-you-org-link"] {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
 }

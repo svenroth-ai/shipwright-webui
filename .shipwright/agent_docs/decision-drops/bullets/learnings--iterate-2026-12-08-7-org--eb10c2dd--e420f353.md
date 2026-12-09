@@ -1,0 +1,1 @@
+- (2026-12-09) UI — a dialog moved into a phone sheet needs one scroll owner: a filter bar taller than the screen cut off the list below it; probe sheets with long content, not seed data.

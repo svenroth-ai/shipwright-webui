@@ -8,7 +8,8 @@
  * What only a browser can show: where the three actions are. Changed by
  * iterate-2026-12-08-5-inbox (FR-01.71.AC53): the Inbox no longer shows them at
  * rest. A phone keeps them behind the three-dot button, a mouse sees them on the
- * row it points at; the assistant page still shows them without hover;
+ * row it points at. Changed by iterate-2026-12-08-7-org: the assistant page uses
+ * the same row, so it behaves like the Inbox;
  * and a decision never touches a session (no terminal request, no
  * WebSocket). The isolated stack configures no Leadwright checkout, so the
  * Approve POST is answered here in the browser; the CLI round trip is the
@@ -45,7 +46,7 @@ test.describe("Assistant item actions (assistant-sessions WU 14D)", () => {
     test.use({ viewport: { width: 375, height: 812 } });
 
     // @covers FR-01.71
-    test("the Inbox row offers Approve, Decline and Discuss behind three dots; the assistant page shows them", async ({ page }) => {
+    test("the Inbox row and the assistant page row offer Approve, Decline and Discuss behind three dots", async ({ page }) => {
       removeLeadsPath(LEADS_ROOT);
       writeState();
       await page.goto("/inbox");
@@ -53,8 +54,9 @@ test.describe("Assistant item actions (assistant-sessions WU 14D)", () => {
       await page.getByTestId("inbox-row-item-1-more").click();
       await expectThreeVisible(page, "inbox-row-item-1-menu");
       await page.goto("/org/assistants/planner");
-      await expect(page.getByTestId("assistant-waiting-item-item-1")).toBeVisible();
-      await expectThreeVisible(page, "assistant-waiting-actions-item-1");
+      await expect(page.getByTestId("assistant-waiting").getByTestId("inbox-assistant-item-item-1")).toBeVisible();
+      await page.getByTestId("inbox-row-item-1-more").click();
+      await expectThreeVisible(page, "inbox-row-item-1-menu");
     });
   });
 

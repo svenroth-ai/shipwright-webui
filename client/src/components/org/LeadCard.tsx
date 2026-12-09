@@ -11,7 +11,7 @@
  * `manages.length` or any other inferred value.
  */
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 import type { LeadCadenceView, LeadRoleView, LeadRosterEntry } from "../../lib/orgApi";
@@ -43,37 +43,37 @@ function cadenceText(cadence: LeadCadenceView): string {
  * caller from the roster (assistant-sessions WU B2); the raw id is the
  * fallback when the parent is not on the roster. `pageHref` (WU 14B) turns
  * the name into a link to the assistant's own page; the caller must render
- * the card inside a router when it passes one.
+ * the card inside a router when it passes one. `threads` (the question
+ * rounds) sits between the facts and the file buttons.
  */
-export function LeadCard({ lead, reportsToName, pageHref }: { lead: LeadRosterEntry; reportsToName?: string; pageHref?: string }) {
+export function LeadCard({ lead, reportsToName, pageHref, threads }: { lead: LeadRosterEntry; reportsToName?: string; pageHref?: string; threads?: ReactNode }) {
   const badge = statusBadge(lead.now);
   const usageNote = usageNoteText(lead.usage);
   const [learningsOpen, setLearningsOpen] = useState(false);
   const [auditOpen, setAuditOpen] = useState(false);
 
   return (
-    <div className="rcard2" data-testid="lead-card" data-lead-id={lead.leadId}>
+    <div className="rcard2 org-card" data-testid="lead-card" data-lead-id={lead.leadId}>
       {/* Block 1 — Header: avatar, name, "<Domain> — reports to <parent|you>", status badge, pause switch. */}
       <div className="rh" data-block="header" data-testid="lead-card-header">
+        <span className="av2" aria-hidden="true">{AVATAR_ICON}</span>
         <span className="id">
-          <span className="av2">{AVATAR_ICON}</span>
-          <span>
-            <span className="nm2" style={{ display: "block" }}>
-              {pageHref === undefined ? (
-                lead.name
-              ) : (
-                <Link to={pageHref} className="hover:underline" data-testid="lead-page-link">
-                  {lead.name}
-                </Link>
-              )}
-            </span>
-            <span className="ro2" data-testid="lead-reports-to">
-              {lead.domain} — reports to {lead.reportsTo === null ? "you" : (reportsToName ?? lead.reportsTo)}
-            </span>
-            {/* Stage and active state from leadwright.json (assistant-sessions WU B1). */}
-            <span className="ro2" style={{ display: "block" }} data-testid="lead-stage-status">
-              Stage: {lead.stage} · {lead.status === "active" ? "active" : "inactive"}
-            </span>
+          <span className="nm2">
+            {pageHref === undefined ? (
+              lead.name
+            ) : (
+              <Link to={pageHref} state={{ from: "/org" }} className="hover:underline" data-testid="lead-page-link">
+                {lead.name}
+              </Link>
+            )}
+          </span>
+          <span className="org-meta" data-testid="lead-reports-to">
+            {lead.domain} — reports to {lead.reportsTo === null ? "you" : (reportsToName ?? lead.reportsTo)}
+          </span>
+          <span className="org-meta" aria-hidden="true"> · </span>
+          {/* Stage and active state from leadwright.json (assistant-sessions WU B1). */}
+          <span className="org-meta" data-testid="lead-stage-status">
+            Stage: {lead.stage} · {lead.status === "active" ? "active" : "inactive"}
           </span>
         </span>
         <span className="ctl">
@@ -110,23 +110,17 @@ export function LeadCard({ lead, reportsToName, pageHref }: { lead: LeadRosterEn
       <div data-block="stats" data-testid="lead-card-stats">
         <div className="statrow">
           <span className="stat">
-            <span className="k" style={{ display: "block" }}>
-              Cadence
-            </span>
+            <span className="k">Cadence</span>
             <span className={`v${lead.cadence.measured ? "" : " unmeasured"}`}>
               {cadenceText(lead.cadence)}
             </span>
           </span>
           <span className="stat">
-            <span className="k" style={{ display: "block" }}>
-              Parallel
-            </span>
+            <span className="k">Parallel</span>
             <span className="v unmeasured">not measured</span>
           </span>
           <span className="stat">
-            <span className="k" style={{ display: "block" }}>
-              {usageLabel(lead.usage)}
-            </span>
+            <span className="k">{usageLabel(lead.usage)}</span>
             <span
               className={`v${
                 !lead.usage.measured ? " unmeasured" : lead.usage.anyNotMeasured ? " partial" : ""
@@ -136,15 +130,11 @@ export function LeadCard({ lead, reportsToName, pageHref }: { lead: LeadRosterEn
             </span>
           </span>
           <span className="stat">
-            <span className="k" style={{ display: "block" }}>
-              Projects
-            </span>
+            <span className="k">Projects</span>
             <span className="v unmeasured">not measured</span>
           </span>
           <span className="stat">
-            <span className="k" style={{ display: "block" }}>
-              Runs
-            </span>
+            <span className="k">Runs</span>
             <span className={`v${lead.usage.measured ? "" : " unmeasured"}`}>
               {lead.usage.measured ? lead.usage.runCount : "not measured"}
             </span>
@@ -157,39 +147,17 @@ export function LeadCard({ lead, reportsToName, pageHref }: { lead: LeadRosterEn
         )}
       </div>
 
+      {threads}
+
       {/* Block 5 — Docs: learnings.md (view), audit.jsonl (view). No charter tile
           since assistant-sessions WU B2: an assistant has a skill, not a charter. */}
       <div className="docs" data-block="docs" data-testid="lead-card-docs">
-        <div className="doctiles">
-          <div className="dtile">
-            <span className="dn">
-              <span className="t">learnings.md</span>
-            </span>
-            <span className="dm">Lead-written</span>
-            <button
-              type="button"
-              className="da"
-              data-testid="lead-learnings-view"
-              onClick={() => setLearningsOpen(true)}
-            >
-              View <span className="pen">· lead writes</span>
-            </button>
-          </div>
-          <div className="dtile">
-            <span className="dn">
-              <span className="t">audit.jsonl</span>
-            </span>
-            <span className="dm">Run log</span>
-            <button
-              type="button"
-              className="da"
-              data-testid="lead-audit-view"
-              onClick={() => setAuditOpen(true)}
-            >
-              Open log
-            </button>
-          </div>
-        </div>
+        <button type="button" className="ax-btn2" data-testid="lead-learnings-view" onClick={() => setLearningsOpen(true)}>
+          learnings.md: View
+        </button>
+        <button type="button" className="ax-btn2" data-testid="lead-audit-view" onClick={() => setAuditOpen(true)}>
+          audit.jsonl: Open log
+        </button>
       </div>
 
       {learningsOpen && (

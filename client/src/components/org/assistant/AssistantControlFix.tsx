@@ -97,7 +97,7 @@ export function CheckTaskButton({ assistantId, control, label, testId }: { assis
           setRemembered(key, { kind: "pending" });
           create.mutate(key);
         }}
-        className="inline-flex items-center gap-1 rounded-[var(--radius-button,8px)] border border-[var(--line)] px-2 py-0.5 text-[12px] text-[var(--ink)] hover:bg-[var(--inset)] disabled:opacity-60 pointer-coarse:min-h-[44px]"
+        className="ax-btn2"
       >
         {create.isPending ? "Creating the task…" : label}
       </button>

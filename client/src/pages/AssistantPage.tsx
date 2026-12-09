@@ -12,17 +12,19 @@
  * exists. `absent` shows the shared "not set up" sentence; `broken` shows the
  * error, never the not-set-up sentence (broken is not absent).
  *
- * Phone: the header's back arrow returns to the Org page; below 1024px the
- * two columns stack. The route body is the one scroller (CLAUDE.md rule 27).
+ * The title bar's back arrow returns to the Org page. Every box is the Org
+ * panel (org-panels.css); a narrow body stacks the two columns. The route body
+ * is the one scroller (CLAUDE.md rule 27); on a desktop or a tablet held
+ * sideways a waiting item's details open beside it, as in the Inbox.
  */
 
-import type { ReactNode } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useState, type ReactNode } from "react";
+import { useParams } from "react-router-dom";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
-import { ArrowLeft } from "lucide-react";
 
 import { useForgetDecisionFailuresOnLeave } from "../components/assistant-items/useItemDecision";
 import { PageHead } from "../components/common/PageHead";
+import { DetailProvider } from "../components/common/detailSelection";
 import { LeadwrightNotSetUp } from "../components/org/LeadwrightNotSetUp";
 import { AssistantJob } from "../components/org/assistant/AssistantJob";
 import { AssistantSettings } from "../components/org/assistant/AssistantSettings";
@@ -31,11 +33,10 @@ import { AssistantLearned } from "../components/org/assistant/AssistantLearned";
 import { AssistantFinished } from "../components/org/assistant/AssistantFinished";
 import { useOrgChart } from "../hooks/useOrgChart";
 import { useOrgChartPresence } from "../hooks/useOrgChartPresence";
+import { useDetailPanel } from "../hooks/useDetailPanel";
+import { useWidthClass } from "../hooks/useWidthClass";
 import { ApiError } from "../lib/externalApi";
 import { assistantKeys, fetchAssistantPage, type AssistantPageView } from "../lib/assistantApi";
-// This page is loaded on its own: it imports the `.ships-log` styles itself (guard: test/lazy-route-stylesheets).
-import "../styles/ships-log.css";
-import "../styles/ships-log-docs.css";
 
 function names(list: { name: string }[]): string {
   const all = list.map((a) => a.name);
@@ -49,33 +50,30 @@ function subline(view: AssistantPageView): string {
 
 function Note({ children, error = false, testId }: { children: ReactNode; error?: boolean; testId: string }) {
   return (
-    <div className="page-container w-full" style={{ padding: "32px 0" }} data-testid={testId} role={error ? "alert" : undefined}>
-      <span style={{ fontSize: 13, color: error ? "var(--color-error)" : "var(--color-muted)" }}>{children}</span>
-    </div>
+    <p className="org-note" data-testid={testId} role={error ? "alert" : undefined}>
+      {children}
+    </p>
   );
 }
 
 function AssistantBody({ view }: { view: AssistantPageView }) {
   return (
-    // `.ships-log` scopes the sheet/log-entry styles; the inline display/height
-    // override drops its two-pane grid (that page scrolls each pane; this one
-    // scrolls the route body as a whole).
-    <div className="page-container density-surface w-full" style={{ paddingTop: 16, paddingBottom: 40 }}>
-      <div className="ships-log" style={{ display: "block", height: "auto" }}>
-        <AssistantJob view={view} />
-        <div className="mt-[18px] grid gap-[18px] lg:grid-cols-[2fr_1fr]">
-          <div className="flex min-w-0 flex-col gap-[18px]">
+    <>
+      <AssistantJob view={view} />
+      <div className="assistant-columns">
+        <div className="assistant-grid">
+          <div className="assistant-col">
             <AssistantSettings view={view} />
             <AssistantDoingNow id={view.id} />
             <AssistantWaiting id={view.id} />
           </div>
-          <div className="flex min-w-0 flex-col gap-[18px]">
+          <div className="assistant-col">
             <AssistantLearned id={view.id} />
             <AssistantFinished view={view} />
           </div>
         </div>
       </div>
-    </div>
+    </>
   );
 }
 
@@ -86,7 +84,7 @@ function AssistantContent({ page }: { page: UseQueryResult<AssistantPageView> })
     // that is "not set up", the same sentence the absent presence shows, never an error.
     if (page.error instanceof ApiError && page.error.code === "leadwright_absent") {
       return (
-        <div className="page-container w-full" style={{ padding: "32px 0" }}>
+        <div className="org-note">
           <LeadwrightNotSetUp testId="assistant-page-not-installed" subject="this assistant" />
         </div>
       );
@@ -108,10 +106,14 @@ export default function AssistantPage() {
   // A failed decision shown here must not follow the person to the Inbox.
   useForgetDecisionFailuresOnLeave();
   const { assistantId = "" } = useParams();
+  const phone = useWidthClass() === "compact";
   const presence = useOrgChartPresence();
   const chart = useOrgChart();
   const known = chart.data && Object.hasOwn(chart.data.leads, assistantId) ? chart.data.leads[assistantId] : undefined;
   const page = useQuery({ queryKey: assistantKeys.page(assistantId), queryFn: () => fetchAssistantPage(assistantId), retry: false, enabled: presence === "present" });
+  const [selected, setSelected] = useState<string | null>(null);
+  const withPanel = useDetailPanel();
+  const [panel, setPanel] = useState<HTMLElement | null>(null);
 
   return (
     <div className="flex h-full flex-col bg-[var(--color-bg)]" data-testid="assistant-page">
@@ -120,32 +122,29 @@ export default function AssistantPage() {
         sub={page.data ? subline(page.data) : undefined}
         testId="assistant-header"
         titleTestId="assistant-title"
-        actions={
-          <Link
-            to="/org"
-            aria-label="Back to Org"
-            data-testid="assistant-back"
-            className="inline-flex h-8 items-center gap-1 rounded-[var(--radius-button,8px)] bg-white/[0.13] px-3 text-[13px] font-medium text-white hover:bg-white/[0.24] pointer-coarse:min-h-[44px]"
-          >
-            <ArrowLeft size={14} aria-hidden="true" />
-            <span className="hidden sm:inline">Org</span>
-          </Link>
-        }
+        back={phone ? { to: "/org", label: "Back to Org", testId: "assistant-back" } : undefined}
       />
-      <div className="flex-1 overflow-y-auto">
-        {presence === "loading" && <Note testId="assistant-page-loading">Loading…</Note>}
-        {presence === "absent" && (
-          <div className="page-container w-full" style={{ padding: "32px 0" }}>
-            <LeadwrightNotSetUp testId="assistant-page-not-installed" subject="this assistant" />
+      <DetailProvider selected={selected} onSelect={setSelected} panel={withPanel ? panel : null}>
+        <div className="inbox-body flex min-h-0 flex-1">
+          <div className="inbox-scroll org-ground min-w-0 flex-1 overflow-y-auto">
+            <div className="page-container org-stack w-full">
+              {presence === "loading" && <Note testId="assistant-page-loading">Loading…</Note>}
+              {presence === "absent" && (
+                <div className="org-note">
+                  <LeadwrightNotSetUp testId="assistant-page-not-installed" subject="this assistant" />
+                </div>
+              )}
+              {presence === "broken" && (
+                <Note error testId="assistant-page-broken">
+                  Couldn't load your organization: {chart.error instanceof Error ? chart.error.message : "unknown error"}
+                </Note>
+              )}
+              {presence === "present" && <AssistantContent key={assistantId} page={page} />}
+            </div>
           </div>
-        )}
-        {presence === "broken" && (
-          <Note error testId="assistant-page-broken">
-            Couldn't load your organization: {chart.error instanceof Error ? chart.error.message : "unknown error"}
-          </Note>
-        )}
-        {presence === "present" && <AssistantContent page={page} />}
-      </div>
+          {withPanel && <aside ref={setPanel} className="inbox-panel" data-testid="assistant-detail-panel" />}
+        </div>
+      </DetailProvider>
     </div>
   );
 }

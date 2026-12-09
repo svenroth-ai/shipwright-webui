@@ -165,11 +165,11 @@ describe("lazy routes bring their own stylesheets", () => {
   });
 
   // @covers FR-01.71
-  it("catches the original defect: the assistant page without the Ship's Log stylesheets", () => {
+  it("catches the original defect class: a page without the stylesheets of the classes it uses", () => {
     const { problems } = violations((file) => {
       const code = readDisk(file);
-      return rel(file) === "pages/AssistantPage.tsx" ? code.replace(/^import ".*ships-log.*$/gm, "") : code;
+      return rel(file) === "components/wizard/AssistantWizard/AssistantWizardPage.tsx" ? code.replace(/^import ".*intent-wizard.*$/gm, "") : code;
     });
-    expect(problems.join("\n")).toContain("pages/AssistantPage.tsx uses .ships-log without styles/ships-log.css");
+    expect(problems.join("\n")).toContain("uses .wz without components/wizard/IntentWizard/intent-wizard.css");
   });
 });

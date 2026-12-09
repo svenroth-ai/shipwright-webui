@@ -58,6 +58,8 @@ const CREATE_CTA_FILES = [
   // (iterate-2026-07-23-intent-launcher-front-door); its title-bar actions live
   // in their own file since the phone layout (FR-01.38).
   "components/shipslog/ShipsLogHeadActions.tsx",
+  // Org "New assistant" (iterate-2026-12-08-7-org).
+  "pages/OrgPage.tsx",
 ];
 
 /**

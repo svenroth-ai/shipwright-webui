@@ -1,0 +1,9 @@
+{"items":[
+{"name":"Spec Compliance","verdict":"pass","note":"Org panels, You node with connectors, equal-height cards, assistant page panels, shared switch, small and primary buttons, Inbox row, phone sheets; visual review is with the coordinator."},
+{"name":"Error Handling","verdict":"pass","note":"Loading, absent, broken and error states kept on every page; save errors and conflict texts unchanged."},
+{"name":"Security Basics","verdict":"pass","note":"Client presentation only; no new route, field, write path or HTML injection."},
+{"name":"Test Quality","verdict":"pass","note":"Browser spec at four sizes checks overflow, tap targets, text size, panel widths, no card on the photo, switch keyboard behaviour, sheets, rotation."},
+{"name":"Performance Basics","verdict":"pass","note":"No new queries or polling; pages reuse the existing queries."},
+{"name":"Naming & Structure","verdict":"pass","note":"New files under 300 lines; shared dialog header, viewer shell and focus hook instead of copies."},
+{"name":"Affected Boundaries","verdict":"n/a","note":"No serialized format changed."}
+]}

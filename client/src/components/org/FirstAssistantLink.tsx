@@ -25,7 +25,7 @@ export function FirstAssistantLink() {
   return (
     <p style={{ fontSize: 13, marginTop: 8 }}>
       Leadwright is installed but has no assistant yet.{" "}
-      <Link to="/org/new-lead" data-testid="org-first-assistant-link" style={{ fontWeight: 600, textDecoration: "underline" }}>
+      <Link to="/org/new-lead" state={{ from: "/org" }} data-testid="org-first-assistant-link" style={{ fontWeight: 600, textDecoration: "underline" }}>
         Create the first assistant
       </Link>
     </p>

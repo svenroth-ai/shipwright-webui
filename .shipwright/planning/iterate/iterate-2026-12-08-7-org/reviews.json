@@ -1,0 +1,263 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-08-7-org",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-08T23:52:59.348072+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": "openrouter",
+      "completed_at": "2026-12-08T23:52:03.065846+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "unstructured",
+      "raw_excerpt": "[glm] ## Findings\n\n- **Category: risk — Severity: medium** — The plan extends `SegmentedControl` with manual activation and disabled options, but that component is shared with existing pages. If the existing auto-activation behaviour is changed rather than made opt-in, other screens (watches/proposes/acts elsewhere, Settings tabs) change behaviour silently. Suggestion: make manual activation and disabled options additive props with the current behaviour as the default, and add a regression test that the default path is unchanged.\n\n- **Category: dependency — Severity: medium** — The assistant page's \"Waiting for you\" box reuses \"the Inbox row card with its actions (built in unit 5)\". The mini-plan doesn't state what happens if unit 5's element has a different API than assumed, or how the row renders with no waiting items. Suggestion: confirm unit 5 is merged before starting; define an empty state for the Waiting box and the Last-night hint.\n\n- **Category: edge-case — Severity: medium** — The scope requires the assistant page to \"keep its styles on a direct load of its URL\". A shared plain stylesheet plus per-page styles is the classic way this breaks — a class collision or load-order difference makes the assistant page render differently when deep-linked vs. navigated to. Suggestion: add an explicit browser-spec case that loads the assistant URL cold at 1440 and 390 and compares against the navigated-to state.\n\n- **Category: edge-case — Severity: medium** — The Risks section names real problems (arrow-key write on the stage control, input lost on device rotation with a dialog open, detail panel width, white-on-white text) but the plan has no stated handling for any of them. Naming a risk in a plan without the mitigation is not mitigation. Suggestion: for each, one line of intended handling — e.g. arrow keys move focus but only Enter/Space commits in manual mode; dialog state survives reflow; contrast checked against the photo background token, not just on whit […truncated]\n\n[openai] 1. **Category: risk · Severity: high**  \n   **Finding.** Manual activation prevents arrow keys from changing the stage, but explicit activations can still overlap while a save is pending. A failed save can also leave the control showing a stage the server never accepted.  \n   **Suggestion.** Define how the control handles pending and failed saves. Keep the displayed selection consistent with the saved stage, prevent overlapping writes, and test that arrow keys only move focus and that Enter or Space triggers one write.\n\n2. **Category: dependency · Severity: medium**  \n   **Finding.** Reusing the Inbox row and details panel depends on what unit 5 exposes. The mini-plan leaves open whether an assistant’s “Waiting for you” row can reuse the Inbox actions, details, and refresh behavior outside the Inbox page.  \n   **Suggestion.** Verify the unit 5 component interface and identify which callbacks and data the assistant page must supply. Test that resolving a row from the assistant page refreshes the list and that the details and actions fit in the phone sheet.\n\n3. **Category: edge-case · Severity: medium**  \n   **Finding.** The plan identifies draft loss on rotation, but doesn’t specify how `FormDialog` preserves an open wizard or edit form when it switches between a sheet and a centered dialog.  \n   **Suggestion.** Keep one mounted form across the breakpoint and change the dialog presentation responsively. Test resizing with an unsaved draft and verify that the dialog still closes and restores focus correctly.\n\n4. **Category: approach · Severity: medium**  \n   **Finding.** The shared panel stylesheet covers the visual treatment, but the plan leaves out the Org-specific layout work and the stylesheet entry point for a direct assistant URL. The chart connectors and `You` node, equal-height assistant cards, “Last night” hint, and aligned documents panel all need explicit coverage.  \n   **Suggestion.** Name those layout changes in the plan, load the shared styl […truncated]",
+      "verdicts": {
+        "glm": "unknown",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 2,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "client/src/components/common/DialogHeader.tsx",
+          "line": 10,
+          "finding": "Repeats FormDialog's default header.",
+          "suggestion": "Accepted; the two looks differ.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/e2e/flows/119-org-devices.spec.ts",
+          "line": 19,
+          "finding": "The touch-target check skips the shell banner link by text.",
+          "suggestion": "Carried to unit 13.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-09T01:46:19.336611+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "reviewer_notes": "No high or medium findings at 8ed6be0a3."
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T01:46:19.627474+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 10,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "test",
+          "file": "entire diff",
+          "line": null,
+          "finding": "The change introduces new shared behavior with zero tests: `SegmentedControl`'s `manual`/`disabled` modes, `DialogHeader`, `useReturnFocus`, `OrgViewerDialog`, the reworked `AssistantWaiting` Inbox-row integration, and the `LeadCard` `threads` prop. Existing tests may pin old class names/structure (e.g. `logentry`, the removed \"View · lead writes\" doc buttons, the old `assistant-back` Link) and could break — or pass without validating the new manual-activation keyboard contract (arrow moves focus, Enter/Space commits).",
+          "suggestion": "Add tests for the manual segmented control (arrow does not call `onChange`, Enter does), and for `AssistantWaiting`'s row→dialog open/close; verify existing LeadCard/AssistantPage suites against the new DOM.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "client/src/components/org/OrgViewerDialog.tsx:14-16 (BOX), also OrgArchivedList.tsx RestoreConfirm `className`, AssistantEditDialog.tsx EditDialogFrame, AssistantFinished.tsx FinishedDialog",
+          "line": null,
+          "finding": "Every dialog hardcodes the centred-box positioning (`fixed left-1/2 top-1/2 -translate-…`) into the `className` passed to `FormDialog`. If `FormDialog` applies caller `className` in its phone sheet form too, these dialogs stay centred on a phone instead of becoming the bottom sheet the spec demands (\"actions in a sheet on the phone\"). This depends on FormDialog internals not visible in the diff; if FormDialog's own sheet classes lose to the passed utilities (Tailwind ordering is a real risk here, and `org-panels.css` deliberately fights the sorter), the phone form is wrong for all four dialog families.",
+          "suggestion": "Verify FormDialog's phone branch ignores or is not overridden by caller `className`; if it isn't guaranteed, scope the centring to the non-sheet form (e.g. a wrapper class FormDialog toggles) rather than raw utilities.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "bug",
+          "file": "client/src/components/common/SegmentedControl.tsx:35-41",
+          "line": null,
+          "finding": "With `disabled`, arrow keys still run `radios[next]?.focus()`; browsers silently refuse to focus disabled buttons, so `e.preventDefault()` fires but focus never moves — acceptable, but worse, in `manual` mode the fallback `options.findIndex(o => o.value === value)` is used when no radio is focused, so the first arrow press can move focus relative to the checked item even though the whole control is disabled and clicking is impossible. Keyboard behaviour and pointer behaviour disagree while a save is in flight.",
+          "suggestion": "Early-return from `onKeyDown` when `disabled` is true.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "client/src/components/org/OrgArchivedList.tsx (RestoreConfirm)",
+          "line": null,
+          "finding": "FormDialog` receives `title`, `subtitle`, and a `header` that itself renders a `Dialog.Title` with the same text. If FormDialog renders its own title in addition to (rather than instead of) a custom `header`, the dialog name is announced twice and two elements share the labelling role. Same pattern in EditDialogFrame/FinishedDialog — consistent, so likely intentional, but worth confirming FormDialog skips its default header when `header` is provided.",
+          "suggestion": "Confirm FormDialog's contract; drop the redundant `title`/`subtitle` props if `header` supersedes them.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "client/src/styles/org-panels.css:34-37 (.org-panel)",
+          "line": null,
+          "finding": ".org-panel` depends on `var(--triage-lane-solid)`, `var(--sh-photo)`, and `var(--radius-card)` being defined wherever these panels render. If any of the four pages (assistant page on direct URL load, wizard, inventory) renders outside the shell that defines these tokens, the panel background/border collapses to transparent/none — a white card look on the photo, which the spec explicitly forbids and the direct-load criterion exercises.",
+          "suggestion": "Give the `color-mix`/`box-shadow` fallbacks (e.g. `var(--triage-lane-solid, #2c3038)`) and exercise a direct URL load of `/org/assistants/:id` in the visual review.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "acceptance criteria (visual review report)",
+          "line": null,
+          "finding": "The AC requires a section-9 visual review PASS with a report in the unit's screenshot folder; nothing in the diff evidences that report, and the spec forbids marking complete without it. Not verifiable from the diff alone, but it must be confirmed before merge.",
+          "suggestion": "Attach the section-9 review report/screenshots (1440 / tablet / 390) to the PR; specifically cover: no coloured panel top border, equal panel widths at 1440, 44px Edit targets at 390, and the stage segmented control at all three widths.  Everything else in the diff reads as a faithful implementation of the brief: shared `SegmentedControl` on the wizard and stage switch, Org panels/cards on all four surfaces, Inbox row reuse in \"Waiting for you\", PageHead back control, and the direct-load CSS imports via global `index.css`.  Overall: the approach is sound and spec coverage is broad, but the phone-sheet override risk, the absent tests, and the unverified visual-review report need to be closed before merging.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "client/src/components/org/assistant/AssistantSettings.tsx",
+          "line": 53,
+          "finding": "Assistant settings rows use a new `assistant-setting` class and a separate layout in `org-assistant.css`. The scope requires the same row component or class used on the Settings page.",
+          "suggestion": "Reuse the Settings page’s row component or class and apply the compact layout through that shared implementation.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "client/src/styles/org-panels.css",
+          "line": 58,
+          "finding": "The 44 px minimum height for Edit buttons depends on `data-input=\"touch\"`. A 390 px viewport with mouse input stacks the rows but does not receive the 44 px sizing required by the acceptance criterion.",
+          "suggestion": "Apply the 44 px minimum to Edit buttons at the compact breakpoint while retaining the touch sizing at wider widths.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "client/src/components/org/assistant/AssistantSettings.tsx",
+          "line": 99,
+          "finding": "Stage escalation and archive confirmations still render inline on phones. The scope calls for phone actions to open in a sheet.",
+          "suggestion": "Use the shared sheet for those confirmations at compact widths, with the existing confirmation text and handlers.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "client/src/pages/AssistantPage.tsx",
+          "line": 53,
+          "finding": "The assistant page renders loading and error states as `.org-note` directly in the page stack. That class gives the note a white background, border, padding, and rounded corners, producing a white card directly on the photo at 1440 in those states.",
+          "suggestion": "Place these states inside an Org panel or render the status text without the white card treatment.  Overall assessment: ship-with-fixes. The supplied diff includes neither test changes nor the required section 9 PASS report, and workspace access was blocked, so I could not verify the visual review, direct-load styling, or test coverage.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-08T23:54:11.528982+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] ## Findings\n\n- Category: test\n  Severity: medium\n  File: entire diff\n  Finding: The change introduces new shared behavior with zero tests: `SegmentedControl`'s `manual`/`disabled` modes, `DialogHeader`, `useReturnFocus`, `OrgViewerDialog`, the reworked `AssistantWaiting` Inbox-row integration, and the `LeadCard` `threads` prop. Existing tests may pin old class names/structure (e.g. `logentry`, the removed \"View · lead writes\" doc buttons, the old `assistant-back` Link) and could break — or pass without validating the new manual-activation keyboard contract (arrow moves focus, Enter/Space commits).\n  Suggestion: Add tests for the manual segmented control (arrow does not call `onChange`, Enter does), and for `AssistantWaiting`'s row→dialog open/close; verify existing LeadCard/AssistantPage suites against the new DOM.\n\n- Category: bug\n  Severity: medium\n  File: client/src/components/org/OrgViewerDialog.tsx:14-16 (BOX), also OrgArchivedList.tsx RestoreConfirm `className`, AssistantEditDialog.tsx EditDialogFrame, AssistantFinished.tsx FinishedDialog\n  Finding: Every dialog hardcodes the centred-box positioning (`fixed left-1/2 top-1/2 -translate-…`) into the `className` passed to `FormDialog`. If `FormDialog` applies caller `className` in its phone sheet form too, these dialogs stay centred on a phone instead of becoming the bottom sheet the spec demands (\"actions in a sheet on the phone\"). This depends on FormDialog internals not visible in the diff; if FormDialog's own sheet classes lose to the passed utilities (Tailwind ordering is a real risk here, and `org-panels.css` deliberately fights the sorter), the phone form is wrong for all four dialog families.\n  Suggestion: Verify FormDialog's phone branch ignores or is not overridden by caller `className`; if it isn't guaranteed, scope the centring to the non-sheet form (e.g. a wrapper class FormDialog toggles) rather than raw utilities.\n\n- Category: bug\n  Severity: low\n  File: client/src/components/common/Se […truncated]\n\n[openai] - Category: spec\n- Severity: medium\n- File: `client/src/components/org/assistant/AssistantSettings.tsx:53`\n- Finding: Assistant settings rows use a new `assistant-setting` class and a separate layout in `org-assistant.css`. The scope requires the same row component or class used on the Settings page.\n- Suggestion: Reuse the Settings page’s row component or class and apply the compact layout through that shared implementation.\n\n- Category: spec\n- Severity: medium\n- File: `client/src/styles/org-panels.css:58`\n- Finding: The 44 px minimum height for Edit buttons depends on `data-input=\"touch\"`. A 390 px viewport with mouse input stacks the rows but does not receive the 44 px sizing required by the acceptance criterion.\n- Suggestion: Apply the 44 px minimum to Edit buttons at the compact breakpoint while retaining the touch sizing at wider widths.\n\n- Category: spec\n- Severity: medium\n- File: `client/src/components/org/assistant/AssistantSettings.tsx:99`\n- Finding: Stage escalation and archive confirmations still render inline on phones. The scope calls for phone actions to open in a sheet.\n- Suggestion: Use the shared sheet for those confirmations at compact widths, with the existing confirmation text and handlers.\n\n- Category: spec\n- Severity: medium\n- File: `client/src/pages/AssistantPage.tsx:53`\n- Finding: The assistant page renders loading and error states as `.org-note` directly in the page stack. That class gives the note a white background, border, padding, and rounded corners, producing a white card directly on the photo at 1440 in those states.\n- Suggestion: Place these states inside an Org panel or render the status text without the white card treatment.\n\n**Overall assessment: ship-with-fixes.** The supplied diff includes neither test changes nor the required section 9 PASS report, and workspace access was blocked, so I could not verify the visual review, direct-load styling, or test coverage.\n\nSHIPWRIGHT_VERDICT: revise",
+      "verdicts": {
+        "openai": "revise",
+        "glm": "revise"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T01:46:19.079704+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "client/src/pages/OrgPage.tsx:3089",
+          "reason": "Chart, documents and Assistants are same-width dark panels with tree connectors.",
+          "weakens": false
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "client/src/styles/org-cards.css:3224",
+          "reason": "Two equal-height cards per row on wide screens.",
+          "weakens": false
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "client/src/components/common/SegmentedControl.tsx:293",
+          "reason": "Every box is the Org panel, each editable setting has its Edit, stage is the shared control.",
+          "weakens": false
+        },
+        {
+          "ac": "item-4",
+          "verdict": "matches",
+          "diff_location": "client/src/components/org/assistant/AssistantSections.tsx:374",
+          "reason": "Waiting uses the Inbox row and dialog.",
+          "weakens": false
+        },
+        {
+          "ac": "item-5",
+          "verdict": "matches",
+          "diff_location": "client/src/pages/AssistantPage.tsx:125",
+          "reason": "Phone pages have a way back and dialogs open as sheets.",
+          "weakens": false
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-08T23:52:58.992568+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-08T23:52:02.703884+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

@@ -86,7 +86,7 @@ async function contrastOf(page: Page, testId: string): Promise<number> {
 }
 
 const sheetStyles = (page: Page) =>
-  page.getByTestId("assistant-page").locator(".ships-log, .ships-log .sheet-h, .ships-log .sheet-body, .ships-log .logentry").evaluateAll((els) =>
+  page.getByTestId("assistant-page").locator(".org-panel, .org-panel-h, .org-card, .assistant-setting").evaluateAll((els) =>
     els.map((el) => {
       const s = getComputedStyle(el);
       return `${el.className}|${s.display}|${s.padding}|${s.borderTopWidth}`;
@@ -101,10 +101,10 @@ test.describe("org UI fixes", () => {
   test("the assistant page looks the same on a direct load as after a Ship's Log visit", async ({ page }) => {
     await page.goto("/org/assistants/planner");
     await expect(page.getByTestId("assistant-doing-now")).toBeVisible();
-    await expect.poll(() => page.locator(".ships-log .sheet-h").count()).toBeGreaterThan(2);
+    await expect.poll(() => page.locator(".org-panel-h").count()).toBeGreaterThan(2);
     await page.waitForLoadState("networkidle");
     const direct = await sheetStyles(page);
-    const head = await page.locator(".ships-log .sheet-h").first().evaluate((el) => getComputedStyle(el).paddingLeft);
+    const head = await page.locator(".org-panel").first().evaluate((el) => getComputedStyle(el).paddingLeft);
     expect(parseFloat(head)).toBeGreaterThan(8);
 
     await page.goto("/projects/none/log");

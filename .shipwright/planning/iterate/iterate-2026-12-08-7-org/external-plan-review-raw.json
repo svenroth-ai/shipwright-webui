@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "## Findings\n\n- **Category: risk \u2014 Severity: medium** \u2014 The plan extends `SegmentedControl` with manual activation and disabled options, but that component is shared with existing pages. If the existing auto-activation behaviour is changed rather than made opt-in, other screens (watches/proposes/acts elsewhere, Settings tabs) change behaviour silently. Suggestion: make manual activation and disabled options additive props with the current behaviour as the default, and add a regression test that the default path is unchanged.\n\n- **Category: dependency \u2014 Severity: medium** \u2014 The assistant page's \"Waiting for you\" box reuses \"the Inbox row card with its actions (built in unit 5)\". The mini-plan doesn't state what happens if unit 5's element has a different API than assumed, or how the row renders with no waiting items. Suggestion: confirm unit 5 is merged before starting; define an empty state for the Waiting box and the Last-night hint.\n\n- **Category: edge-case \u2014 Severity: medium** \u2014 The scope requires the assistant page to \"keep its styles on a direct load of its URL\". A shared plain stylesheet plus per-page styles is the classic way this breaks \u2014 a class collision or load-order difference makes the assistant page render differently when deep-linked vs. navigated to. Suggestion: add an explicit browser-spec case that loads the assistant URL cold at 1440 and 390 and compares against the navigated-to state.\n\n- **Category: edge-case \u2014 Severity: medium** \u2014 The Risks section names real problems (arrow-key write on the stage control, input lost on device rotation with a dialog open, detail panel width, white-on-white text) but the plan has no stated handling for any of them. Naming a risk in a plan without the mitigation is not mitigation. Suggestion: for each, one line of intended handling \u2014 e.g. arrow keys move focus but only Enter/Space commits in manual mode; dialog state survives reflow; contrast checked against the photo background token, not just on white.\n\n- **Category: approach \u2014 Severity: low** \u2014 \"One small shell on top of FormDialog\" for four reading dialogs (documents, audit log, activity, waiting decisions) risks a single-use wrapper per dialog. Suggestion: if the shell is one component parameterised by content, fine; if it becomes four thin wrappers, collapse them into direct FormDialog usage with a `variant=\"reader\"` prop.\n\n- **Category: edge-case \u2014 Severity: low** \u2014 The disabled stage options (manual-activation control) need a keyboard/tap-target story: disabled segments at 390 must not fall below 44 px if they remain tappable-to-explain, and must be properly `aria-disabled` if not. Suggestion: cover this in the 390 browser spec explicitly.\n\n- **Category: risk \u2014 Severity: low** \u2014 The visual-review gate is defined (PASS required before `complete`), but the plan's test list doesn't mention capturing the report in the screenshot folder as a concrete step. Suggestion: add it to the definition of done checklist so it isn't discovered at merge time.\n\nNo security concerns \u2014 this is client-only presentation work with no new inputs reaching the server.\n\n## Overall assessment\n\nThe approach is sound and appropriately frugal: reuse of shared elements rather than new variants is exactly right for a FOLD unit. The main gaps are unmitigated named risks and regression safety on the shared SegmentedControl \u2014 both fixable with small, specific additions before implementation.",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "1. **Category: risk \u00b7 Severity: high**  \n   **Finding.** Manual activation prevents arrow keys from changing the stage, but explicit activations can still overlap while a save is pending. A failed save can also leave the control showing a stage the server never accepted.  \n   **Suggestion.** Define how the control handles pending and failed saves. Keep the displayed selection consistent with the saved stage, prevent overlapping writes, and test that arrow keys only move focus and that Enter or Space triggers one write.\n\n2. **Category: dependency \u00b7 Severity: medium**  \n   **Finding.** Reusing the Inbox row and details panel depends on what unit 5 exposes. The mini-plan leaves open whether an assistant\u2019s \u201cWaiting for you\u201d row can reuse the Inbox actions, details, and refresh behavior outside the Inbox page.  \n   **Suggestion.** Verify the unit 5 component interface and identify which callbacks and data the assistant page must supply. Test that resolving a row from the assistant page refreshes the list and that the details and actions fit in the phone sheet.\n\n3. **Category: edge-case \u00b7 Severity: medium**  \n   **Finding.** The plan identifies draft loss on rotation, but doesn\u2019t specify how `FormDialog` preserves an open wizard or edit form when it switches between a sheet and a centered dialog.  \n   **Suggestion.** Keep one mounted form across the breakpoint and change the dialog presentation responsively. Test resizing with an unsaved draft and verify that the dialog still closes and restores focus correctly.\n\n4. **Category: approach \u00b7 Severity: medium**  \n   **Finding.** The shared panel stylesheet covers the visual treatment, but the plan leaves out the Org-specific layout work and the stylesheet entry point for a direct assistant URL. The chart connectors and `You` node, equal-height assistant cards, \u201cLast night\u201d hint, and aligned documents panel all need explicit coverage.  \n   **Suggestion.** Name those layout changes in the plan, load the shared styles through an entry point available to the assistant route, and start one browser test directly on that URL.\n\n5. **Category: dependency \u00b7 Severity: medium**  \n   **Finding.** The browser tests cover useful layout checks, but the plan omits the brief\u2019s required section 9 visual review and its report.  \n   **Suggestion.** Add the visual review as an explicit completion step, save its report in the unit\u2019s screenshot folder, and tie `result.json` to the review outcome as specified.\n\nShared components and a client-only change are a sound fit. Before implementation, specify the stage save behavior, confirm the unit 5 integration, and add the direct-load and visual-review checks. The plan introduces no apparent new security boundary if it preserves the existing action handlers and server authorization.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "iterate",
+  "capture": {
+    "run_id": "iterate-2026-12-08-7-org",
+    "at": "2026-12-08T23:50:57.871646+00:00"
+  },
+  "verdicts": {
+    "glm": "unknown",
+    "openai": "revise"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": false,
+    "requires_resolution": true,
+    "reason": "verdict could not be read for: glm (glm=unknown, openai=revise)"
+  }
+}

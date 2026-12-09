@@ -102,7 +102,8 @@ function ChartNode({ id, chart, rosterById, seen }: NodeProps) {
     <li>
       <Link
         to={`/org/assistants/${encodeURIComponent(id)}`}
-        className={inactive ? "ax-node is-off" : "ax-node"}
+        state={{ from: "/org" }}
+        className={inactive ? "ax-node org-card is-off" : "ax-node org-card"}
         data-testid="org-chart-node"
         data-assistant={id}
         data-status={lead.status}
@@ -118,7 +119,7 @@ function ChartNode({ id, chart, rosterById, seen }: NodeProps) {
             {state.text}
           </span>
         </span>
-        <span className={line.warn ? "ax-node-l is-warn" : "ax-node-l"} data-testid="org-chart-node-line">
+        <span className={line.warn ? "ax-node-l org-meta is-warn" : "ax-node-l org-meta"} data-testid="org-chart-node-line">
           {line.text}
         </span>
       </Link>
@@ -138,19 +139,19 @@ export function OrgChart({ chart, roster }: { chart: OrgChartView; roster: LeadR
   const roots = rootsOf(chart);
   const seen = new Set(roots);
   return (
-    <section className="org-chart-sheet" data-testid="org-chart" aria-labelledby="org-chart-h">
-      <div className="org-chart-h">
-        <h2 id="org-chart-h">Who steers whom</h2>
-        <span>click an assistant to open it</span>
+    <section className="org-panel" data-testid="org-chart" aria-labelledby="org-chart-h">
+      <div className="org-panel-h">
+        <h2 id="org-chart-h">Org chart</h2>
+        <span className="org-panel-sub org-chart-hint">click an assistant to open it</span>
       </div>
       <div className="ax-tree">
-        <div className="ax-you" data-testid="org-chart-you">
+        <div className="ax-you org-card" data-testid="org-chart-you">
           <span className="ax-you-av" aria-hidden="true">
             Y
           </span>
           <span>
             <b>You</b>
-            <span className="ax-you-r">approve unless you set another approver</span>
+            <span className="ax-you-r org-meta">approve unless you set another approver</span>
           </span>
         </div>
         {roots.length > 0 ? (

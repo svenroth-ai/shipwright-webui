@@ -196,5 +196,7 @@
   font-size: 15px; font-weight: 600;
 }
 .btn-outline:focus-visible { outline: none; box-shadow: var(--focus); }
+/* In a dark title bar the outlined button answers the pointer. */
+.chrome-dark-controls .btn-outline:hover { background: rgba(255, 255, 255, 0.2); }
 /* a destructive choice, in the outlined shape */
 .btn-outline--danger { border-color: var(--err); background: var(--err-tint); color: var(--err); }
