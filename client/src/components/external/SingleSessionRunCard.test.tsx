@@ -160,13 +160,13 @@ describe("SingleSessionRunCard", () => {
     expect(screen.getByTestId(`single-session-progress-${RUN_ID}`)).toHaveTextContent("7 of 7 phases done");
   });
 
-  // @covers FR-01.38
-  it("names the button below a waiting design gate like the closed line", () => {
+  // @covers FR-01.45
+  it("names the button below a waiting design gate Resume", () => {
     mockUseDesignGate.mockReturnValue({
       data: { active: true, phaseTaskId: "ptk-x", phase: "design" },
     } as ReturnType<typeof useDesignGate>);
     renderCard(makeConfig({ phase_tasks: [pt("design", "in_progress")] }));
-    expect(screen.getByTestId("stub-cta")).toHaveTextContent("Review mockups");
+    expect(screen.getByTestId("stub-cta")).toHaveTextContent("Resume");
   });
 
   // @covers FR-01.45

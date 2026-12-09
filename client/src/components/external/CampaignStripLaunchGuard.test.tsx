@@ -22,8 +22,8 @@ vi.mock("../../lib/campaignReadinessApi", async (orig) => ({
 }));
 const launchStep = vi.hoisted(() => vi.fn());
 vi.mock("../../hooks/useLaunchCampaignStep", () => ({ useLaunchCampaignStep: () => launchStep }));
-const tasks = vi.hoisted(() => ({ value: [] as Array<Record<string, unknown>> }));
-vi.mock("../../hooks/useExternalTasks", () => ({ useExternalTasks: () => ({ data: tasks.value }) }));
+const tasks = vi.hoisted(() => ({ value: [] as Array<Record<string, unknown>> | undefined, error: false }));
+vi.mock("../../hooks/useExternalTasks", () => ({ useExternalTasks: () => ({ data: tasks.value, isError: tasks.error }) }));
 const navigate = vi.hoisted(() => vi.fn());
 vi.mock("react-router-dom", async (orig) => ({ ...(await orig<Record<string, unknown>>()), useNavigate: () => navigate }));
 
@@ -58,6 +58,7 @@ beforeEach(() => {
   localStorage.clear();
   resetStepLaunches();
   tasks.value = [];
+  tasks.error = false;
   navigate.mockReset();
   readiness.mockReset();
   readiness.mockResolvedValue({ status: "no-loop" });
@@ -167,7 +168,7 @@ describe("a step with a session is opened, not launched again", () => {
 
   it.each([
     ["closed", session("done")],
-    ["moved to Done", session("idle", { boardColumn: "done" })],
+    ["moved to Done without a running session", session("idle", { boardColumn: "done" })],
     ["never started", session("draft")],
     ["of another project", session("active", { projectId: "p9" })],
   ])("offers Launch when the task is %s", (_name, task) => {
@@ -176,6 +177,40 @@ describe("a step with a session is opened, not launched again", () => {
     expect(screen.getByTestId("strip-campaign-step-launch-alpha")).toHaveTextContent("Launch B2");
     openStrip();
     expect(screen.getByTestId("campaign-step-launch-alpha")).toBeEnabled();
+  });
+
+  it.each([
+    ["is running", session("active", { boardColumn: "done" })],
+    ["still has its terminal", session("idle", { boardColumn: "done", liveSession: true })],
+  ])("keeps Open when a task moved to Done %s", (_name, task) => {
+    tasks.value = [task];
+    view();
+    expect(screen.getByTestId("strip-campaign-step-open-alpha")).toBeInTheDocument();
+    expect(screen.queryByTestId("strip-campaign-step-launch-alpha")).toBeNull();
+  });
+
+  it.each([
+    ["not loaded", undefined, false],
+    ["errored", [], true],
+  ])("disables Launch while the task list is %s", (_name, value, error) => {
+    tasks.value = value;
+    tasks.error = error;
+    view();
+    expect(screen.getByTestId("strip-campaign-step-launch-alpha")).toBeDisabled();
+    openStrip();
+    expect(screen.getByTestId("campaign-step-launch-alpha")).toBeDisabled();
+  });
+
+  it("shows a step with a live task as running on the line and in the row", () => {
+    tasks.value = [session("idle")];
+    view();
+    const marks = screen.getByTestId("campaign-strip-alpha").querySelectorAll(".lane-strip-seg i");
+    expect(marks[1]).toHaveAttribute("data-s", "running");
+    openStrip();
+    const row = screen.getByTestId("campaign-step-B2");
+    expect(row).toHaveAttribute("data-dag-kind", "in_progress");
+    expect(row).toHaveTextContent("Running");
+    expect(row).not.toHaveTextContent("Ready");
   });
 
   it("offers neither on line nor row for a running step without a task", () => {

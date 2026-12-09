@@ -123,7 +123,7 @@ export function SingleSessionRunCard({
       )}
 
       {/* Single Launch / Resume CTA (hidden when the run is terminal). */}
-      <MasterRunLaunchButton project={project} config={config} label={atGate ? "Review mockups" : undefined} />
+      <MasterRunLaunchButton project={project} config={config} label={atGate ? "Resume" : undefined} />
     </div>
   );
 }

@@ -20,6 +20,7 @@ vi.mock("../../lib/campaignReadinessApi", async (orig) => {
 const launchStepMock = vi.fn();
 vi.mock("../../hooks/useLaunchCampaignStep", () => ({ useLaunchCampaignStep: () => launchStepMock }));
 
+vi.mock("../../hooks/useExternalTasks", () => ({ useExternalTasks: () => ({ data: [], isError: false }) }));
 import { CampaignLaneCard } from "./CampaignLaneCard";
 import type { Campaign, CampaignStep } from "../../lib/campaignsApi";
 import type { CampaignReadiness, ReadinessReport, UnitReadiness } from "../../lib/campaignReadinessApi";

@@ -51,7 +51,7 @@ export function MasterRunLaunchButton({
   config: RunConfigV2;
   /** The button on the closed pipeline line instead of the one in the card. */
   strip?: boolean;
-  /** What the press is for right now (a waiting design gate: the review). */
+  /** At a waiting design gate the press resumes the run with the feedback (FR-01.45). */
   label?: string;
 }) {
   const navigate = useNavigate();

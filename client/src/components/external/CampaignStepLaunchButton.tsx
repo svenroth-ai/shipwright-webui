@@ -79,7 +79,7 @@ export function CampaignStepLaunchButton({
   const sessionOf = useCampaignStepSessions(project?.id, slug);
   // one session per step: a live one is opened, and a step reported running
   // without one is not offered again until its session was closed
-  const session = next ? sessionOf(next.id) : { openTaskId: null, closed: false };
+  const session = next ? sessionOf(next.id) : { openTaskId: null, closed: false, known: true };
   const stepStatus = campaign.steps.find((s) => s.id === next?.id)?.status;
   const running = stepStatus === "in_progress" && !session.closed;
   const keyOf = (id?: string) => campaignStepKey(project?.id ?? "", slug, id ?? "");
@@ -93,7 +93,7 @@ export function CampaignStepLaunchButton({
   const projectName = project?.name ?? project?.id ?? "—";
 
   const doLaunch = async () => {
-    if (submitting || !project || !target || attached || blocked || running || sessionOf(target.id).openTaskId) return;
+    if (submitting || !project || !target || attached || blocked || running || !sessionOf(target.id).known || sessionOf(target.id).openTaskId) return;
     const result = await shareStepLaunch(keyOf(target.id), () =>
       launchStep({ project: { id: project.id, path: project.path }, slug, stepId: target.id, runtime: campaignRuntime.effective }),
     );
@@ -135,14 +135,16 @@ export function CampaignStepLaunchButton({
       ) : running && !attached ? null : (
       <button
         type="button"
-        onClick={() => launchable && onOpenChange(true)}
-        disabled={!launchable || submitting}
+        onClick={() => launchable && session.known && onOpenChange(true)}
+        disabled={!launchable || !session.known || submitting}
         data-testid={testId("launch")}
         className={look}
         title={
           attached
             ? "A run is already attached to this campaign — launching again would spawn a second orchestrator."
-            : launchable
+            : !session.known
+              ? "Waiting for the task list, so a running step is not launched twice."
+              : launchable
               ? "Review and launch the next sub-iterate in a terminal"
               : "No launchable next step (all complete, spec file missing, or no project)"
         }

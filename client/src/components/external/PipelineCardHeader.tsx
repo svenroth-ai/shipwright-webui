@@ -30,8 +30,11 @@ export function PipelineCardHeader({
       <div className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-[13px] font-semibold text-[var(--ink)]">{formatRunLabel(config.runId)}</span>
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-[var(--muted)]">
-          <span data-testid={progressTestId}>
-            {donePhases} of {totalPhases} phases done
+          <span>
+            {config.mode === "single_session" ? "Single session" : "Multi session"} ·{" "}
+            <span data-testid={progressTestId}>
+              {donePhases} of {totalPhases} phases done
+            </span>
           </span>
           {children}
         </span>

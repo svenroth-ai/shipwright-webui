@@ -4,6 +4,7 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import type { Campaign } from "../../lib/campaignsApi";
 import { CampaignStrip } from "./CampaignStrip";
 
+vi.mock("../../hooks/useExternalTasks", () => ({ useExternalTasks: () => ({ data: [], isError: false }) }));
 // the line's button has its own test (CampaignStripAction.test.tsx)
 vi.mock("./CampaignStripAction", () => ({ CampaignStripAction: () => null }));
 vi.mock("./CampaignLaneCard", () => ({

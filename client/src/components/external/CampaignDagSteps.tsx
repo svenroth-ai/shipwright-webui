@@ -16,7 +16,7 @@
  * present); the autonomous run stays a per-campaign action on the card.
  */
 
-import { CheckCircle2, Circle, Loader2, Lock, Play } from "lucide-react";
+import { CheckCircle2, Circle, Lock, Play, Zap } from "lucide-react";
 
 import type { Campaign, CampaignStep } from "../../lib/campaignsApi";
 import { blockerSentence } from "../../lib/campaignReadinessCopy";
@@ -35,7 +35,7 @@ function StepIcon({ kind }: { kind: Kind }) {
     return <CheckCircle2 size={16} className="shrink-0 text-[var(--color-success-text,#16a34a)]" aria-label="complete" />;
   }
   if (kind === "in_progress") {
-    return <Loader2 size={16} className="shrink-0 animate-spin text-[var(--color-warning-text,#b45309)]" aria-label="in progress" />;
+    return <Zap size={16} className="shrink-0 text-[var(--color-warning-text,#b45309)]" aria-label="in progress" />;
   }
   if (kind === "ready" || kind === "next") {
     return <Play size={16} className="shrink-0 text-[var(--ink)]" aria-label={kind === "ready" ? "ready" : "next pending"} />;
@@ -96,7 +96,10 @@ export function CampaignDagSteps({
     <ol className="flex flex-col gap-1" data-testid={`campaign-dag-${campaign.slug}`}>
       {campaign.steps.map((s) => {
         const unit = report ? unitFor(report, s.id) : undefined;
-        const kind = kindOf(s, unit, nextId);
+        const reported = kindOf(s, unit, nextId);
+        // a step with a live task is running, whatever the campaign files say yet
+        const live = reported !== "complete" && Boolean(sessionOf(s.id).openTaskId);
+        const kind: Kind = live ? "in_progress" : reported;
         const deps = s.dependsOn ?? [];
         const blockers = unit && kind === "waiting" ? rowBlockers(unit) : [];
         const depsDone = deps.every((d) => campaign.steps.some((o) => o.id === d && o.status === "complete"));
@@ -118,10 +121,10 @@ export function CampaignDagSteps({
             <span className="font-mono text-[12px] text-[var(--muted)]">{s.id}</span>
             <span className="min-w-0 truncate font-medium text-[var(--ink)]">{s.title}</span>
             <span
-              className={s.status === "failed" || s.status === "escalated" ? "text-[var(--color-error,#dc2626)]" : "text-[var(--muted)]"}
+              className={!live && (s.status === "failed" || s.status === "escalated") ? "text-[var(--color-error,#dc2626)]" : "text-[var(--muted)]"}
               data-testid={kind === "ready" ? `campaign-unit-ready-${s.id}` : undefined}
             >
-              {stateWord(s, kind, depsDone)}
+              {live ? "Running" : stateWord(s, kind, depsDone)}
             </span>
             {flightState && (
               <span
@@ -136,7 +139,7 @@ export function CampaignDagSteps({
                 after <span className="font-mono">{deps.join(", ")}</span>
               </span>
             )}
-            {(launchHere || kind === "ready" || (kind !== "complete" && sessionOf(s.id).openTaskId)) && (
+            {(launchHere || kind === "ready" || live) && (
               <span className="ml-auto flex flex-col items-end">
                 {launchHere ? (
                   <CampaignStepLaunchButton campaign={campaign} project={project} compact notice={nextLaunch.notice} />
