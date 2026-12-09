@@ -1,0 +1,1 @@
+- (2026-12-09) build: a pending guard read from the mutation cache must keep the write pending until the list reloads, with a time limit, or buttons re-arm early or lock forever. [-> iterate-2026-12-08-6-triage]

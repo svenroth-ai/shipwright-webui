@@ -1,9 +1,14 @@
 // @covers FR-01.30
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 
 import { TriagePills } from "./TriagePills";
 import type { TriageItem } from "../../lib/triageApi";
+import { getProjectColor } from "../../lib/projectColor";
+
+vi.mock("../../hooks/useProjects", () => ({
+  useProjects: () => ({ data: [{ id: "p-chosen", settings: { color: "#7c3aed" } }] }),
+}));
 
 const item = {
   id: "trg-pill0001",
@@ -32,6 +37,14 @@ describe("TriagePills", () => {
     expect(pill).toHaveTextContent("alpha");
     expect(pill.className).toContain("text-[var(--color-text)]");
     expect(pill.className).toContain("bg-[var(--color-muted-bg)]");
+  });
+
+  it("the project dot has the colour chosen for the project, as the lane does", () => {
+    render(<TriagePills item={item} projectId="p-chosen" projectLabel="alpha" />);
+    const dot = screen.getByTestId("triage-item-trg-pill0001-project").querySelector("span")!;
+    const expected = document.createElement("span");
+    expected.style.background = getProjectColor("p-chosen", "#7c3aed").hsl;
+    expect(dot.style.background).toBe(expected.style.background);
   });
 
   it("a project-specific source is shown as written and gets the generic help", () => {

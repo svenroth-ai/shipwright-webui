@@ -1,10 +1,12 @@
 // @covers FR-01.30
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import * as Dialog from "@radix-ui/react-dialog";
 
 import { TriageDetailHeader } from "./TriageDetailHeader";
 import type { TriageItem } from "../../lib/triageApi";
+
+vi.mock("../../hooks/useProjects", () => ({ useProjects: () => ({ data: [] }) }));
 
 const item: TriageItem = {
   id: "trg-aaaa1111",

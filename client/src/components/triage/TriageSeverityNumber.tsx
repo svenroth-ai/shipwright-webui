@@ -26,7 +26,7 @@ const RANK_CLASSES: Record<1 | 2 | 3 | 4 | 5, string> = {
   5: "border-white/20 bg-transparent text-white/60",
 };
 
-const WORD: Record<TriageSeverity, string> = {
+export const SEVERITY_WORD: Record<TriageSeverity, string> = {
   critical: "Critical",
   high: "High",
   medium: "Medium",
@@ -45,8 +45,8 @@ export function SeverityNumber({
   return (
     <span
       role="img"
-      aria-label={`Severity: ${WORD[severity]}`}
-      title={`Severity ${rank} · ${WORD[severity]}`}
+      aria-label={`Severity: ${SEVERITY_WORD[severity]}`}
+      title={`Severity ${rank} · ${SEVERITY_WORD[severity]}`}
       data-testid={small ? undefined : `triage-severity-${severity}`}
       className={`inline-flex shrink-0 items-center justify-center rounded-full border font-bold tabular-nums ${
         small ? "h-[18px] w-[18px] text-[12px]" : "h-6 w-6 text-xs"
@@ -57,18 +57,18 @@ export function SeverityNumber({
   );
 }
 
-/** Plain-text key to the numbers (no pill chrome, so it never reads as a filter). */
-export function SeverityLegend() {
+/** Plain-text key to the numbers (no pill chrome, so it never reads as a filter). `stacked` = in the "?" popover. */
+export function SeverityLegend({ stacked = false }: { stacked?: boolean }) {
   const keys: TriageSeverity[] = ["critical", "high", "medium", "low", "info"];
   return (
     <p
-      className="m-0 flex flex-wrap items-center gap-x-3.5 gap-y-1 rounded-lg border border-white/15 bg-black/65 px-2.5 py-1 text-xs text-white"
+      className={`m-0 flex gap-x-3.5 text-xs text-white ${stacked ? "flex-col items-start gap-y-2 p-0" : "flex-wrap items-center gap-y-1 whitespace-nowrap rounded-lg border border-white/15 bg-black/65 px-2.5 py-1"}`}
       data-testid="triage-severity-legend"
     >
       {keys.map((k) => (
         <span key={k} className="inline-flex items-center gap-1.5">
           <SeverityNumber severity={k} small />
-          {WORD[k]}
+          {SEVERITY_WORD[k]}
         </span>
       ))}
     </p>

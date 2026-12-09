@@ -13,7 +13,7 @@ import type { ExternalTask } from "../../lib/externalApi";
 export function TriageTaskBox({ itemId, task }: { itemId: string; task: ExternalTask }) {
   return (
     <div
-      className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-white/15 bg-black/30 px-2.5 py-1.5 text-xs text-white/90"
+      className="triage-task-box flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-white/15 bg-black/30 px-2.5 py-1.5 text-xs text-white/90"
       data-testid={`triage-task-box-${itemId}`}
       title={task.title}
     >
@@ -29,7 +29,7 @@ export function TriageTaskBox({ itemId, task }: { itemId: string; task: External
       </span>
       <Link
         to={`/tasks/${task.taskId}`}
-        className="font-semibold text-[var(--ok-solid,var(--ok))] hover:underline"
+        className="triage-task-open font-semibold text-[var(--ok-solid,var(--ok))] hover:underline"
         data-testid={`triage-task-open-${itemId}`}
       >
         Open task

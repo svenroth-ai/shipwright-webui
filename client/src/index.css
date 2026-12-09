@@ -23,6 +23,8 @@
 @import "./styles/assistant-items.css"; /* Assistant items: purple pill, always-visible Approve / Decline / Discuss (WU 14D) */
 @import "./styles/row-card.css";       /* list row, hover buttons, three dots, swipe, pill row (FR-01.38) */
 @import "./styles/inbox-detail.css";   /* Inbox detail panel / sheet content (FR-01.38) */
+@import "./styles/triage-detail.css";  /* Triage details and action forms (FR-01.38) */
+@import "./styles/triage-page.css";    /* Triage summary pills, phone view sheet, lane tap targets (FR-01.38) */
 @import "./styles/buttons.css";        /* the ONE canonical .btn-primary standard (2026-07-17) */
 @import "./styles/keyboard-fit.css";   /* soft-keyboard fit — shell follows the visual viewport (touch only) */
 @import "./styles/smart-viewer-code.css"; /* Smart Viewer code: wrap toggle + 13px/1.6 (V7) */

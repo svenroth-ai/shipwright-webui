@@ -31,13 +31,15 @@ const STATUS_CLASSES: Record<TriageStatus, string> = {
   snoozed: "bg-info-tint text-info border-[var(--info-line)]",
 };
 
-export function SeverityBadge({ severity }: { severity: TriageSeverity }) {
+/** `spelled` = "High severity", for the details where no column header says what it is. */
+export function SeverityBadge({ severity, spelled = false }: { severity: TriageSeverity; spelled?: boolean }) {
   return (
     <span
       className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold capitalize border ${SEVERITY_CLASSES[severity]}`}
       data-testid={`triage-severity-${severity}`}
     >
       {severity}
+      {spelled && <span className="normal-case">&nbsp;severity</span>}
     </span>
   );
 }

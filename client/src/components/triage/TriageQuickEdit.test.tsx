@@ -1,5 +1,7 @@
 import { beforeEach, describe, it, expect, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render as rtlRender, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 
 import { TriageQuickEdit } from "./TriageQuickEdit";
 import { TriageSnoozeMenu } from "./TriageSnoozeMenu";
@@ -15,6 +17,11 @@ vi.mock("../../hooks/useTriage", () => ({
   useSnoozeTriageItem: () => ({ mutateAsync: h.snooze, isPending: false }),
   useTriageDrift: () => ({ data: { write: h.write } }),
 }));
+
+/** The pending-write guard reads the mutation cache. */
+const client = new QueryClient();
+const render = (ui: React.ReactElement) =>
+  rtlRender(ui, { wrapper: ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> });
 
 const item = entry("p1", { id: "trg-q1", title: "Old title", severity: "high" }).item;
 

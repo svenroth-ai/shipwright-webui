@@ -14,6 +14,8 @@ export interface Pill<T extends string> {
 interface Props<T extends string> {
   pills: readonly Pill<T>[];
   active: T;
+  /** For rows where more than one pill can be on; replaces `active`. */
+  isPressed?: (id: T) => boolean;
   onPress: (id: T) => void;
   label: string;
   testId: string;
@@ -24,7 +26,7 @@ interface Props<T extends string> {
   children?: ReactNode;
 }
 
-export function PillRow<T extends string>({ pills, active, onPress, label, testId, pillTestId, className, pillClassName, children }: Props<T>) {
+export function PillRow<T extends string>({ pills, active, isPressed, onPress, label, testId, pillTestId, className, pillClassName, children }: Props<T>) {
   return (
     <div className={`toggle-pills${className ? ` ${className}` : ""}`} role="group" aria-label={label} data-testid={testId}>
       {pills.map((p) => (
@@ -32,7 +34,7 @@ export function PillRow<T extends string>({ pills, active, onPress, label, testI
           key={p.id}
           type="button"
           className={`toggle-pill${pillClassName ? ` ${pillClassName}` : ""}`}
-          aria-pressed={active === p.id}
+          aria-pressed={isPressed ? isPressed(p.id) : active === p.id}
           onClick={() => onPress(p.id)}
           data-testid={pillTestId(p.id)}
         >

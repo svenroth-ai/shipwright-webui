@@ -7,6 +7,7 @@
  * colour dot, so it stays readable on any scene.
  */
 
+import { useProjects } from "../../hooks/useProjects";
 import type { TriageItem } from "../../lib/triageApi";
 import { getProjectColor } from "../../lib/projectColor";
 import { sourceHelp } from "../../lib/triageHelpText";
@@ -23,11 +24,14 @@ interface Props {
 }
 
 export function TriagePills({ item, projectId, projectLabel, hideSeverity = false }: Props) {
+  const { data: projects } = useProjects();
+  // The colour the lane shows: the project's chosen one, else the derived one.
+  const chosen = projects?.find((p) => p.id === projectId)?.settings?.color;
   return (
-    <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5" data-testid={`triage-pills-${item.id}`}>
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 [&>span]:rounded-full" data-testid={`triage-pills-${item.id}`}>
       <SourceBadge source={item.source} />
       <TriageHelp help={sourceHelp(item.source, item.title, item.detail)} subject={`source-${item.source}`} />
-      {!hideSeverity && <SeverityBadge severity={item.severity} />}
+      {!hideSeverity && <SeverityBadge severity={item.severity} spelled />}
       {item.pendingDelivery && <PendingDeliveryBadge />}
       {item.revisitDue && <ReturnedBadge />}
       {projectLabel && (
@@ -38,7 +42,7 @@ export function TriagePills({ item, projectId, projectLabel, hideSeverity = fals
           <span
             aria-hidden="true"
             className="h-2 w-2 shrink-0 rounded-full"
-            style={{ background: getProjectColor(projectId).hsl }}
+            style={{ background: getProjectColor(projectId, chosen).hsl }}
           />
           {projectLabel}
         </span>
