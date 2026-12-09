@@ -1,6 +1,6 @@
 {
   "run_id": "iterate-2026-12-09-11-pwa",
-  "date": "2026-12-09T09:29:34.589154Z",
+  "date": "2026-12-09T10:33:30.159035Z",
   "event_at": "2026-12-09T08:26:36.397684+00:00",
   "type": "feature",
   "complexity": "medium",
@@ -82,11 +82,21 @@
         "behavior": "every Playwright config blocks service workers",
         "disposition": "tested",
         "evidence": "client/src/test/playwright-service-worker-block.test.ts PASSED"
+      },
+      {
+        "behavior": "offline or unreachable: the Inbox note sits in a card and the Inbox entry shows no number and no warning mark; entries already loaded keep their count",
+        "disposition": "tested",
+        "evidence": "client/src/pages/InboxPage.offline.test.tsx, client/src/components/shell/TabBar.offline.test.tsx and client/e2e/flows/120-pwa.spec.ts PASSED"
+      },
+      {
+        "behavior": "a redirected or foreign answer to the worker check (captive portal) never removes the worker",
+        "disposition": "tested",
+        "evidence": "client/build/serviceWorker.retire.test.ts PASSED"
       }
     ],
     "counts": {
-      "testable": 13,
-      "tested": 13,
+      "testable": 15,
+      "tested": 15,
       "untestable": 1,
       "untested_testable": 0
     },
@@ -97,11 +107,11 @@
   },
   "surface_verification": {
     "surface": "web",
-    "runner": "npm.cmd --prefix client run test:e2e -- 120-pwa 04-settings 117-settings-diag-more 113-mobile-shell 115-top-bar 112-touch 108-standalone-view standalone-doors-and-settings 80-tablet --reporter=line,json",
+    "runner": "npm.cmd --prefix client run test:e2e -- 120-pwa 121-pwa-updates 04-settings 117-settings-diag-more 113-mobile-shell 115-top-bar 112-touch 108-standalone-view standalone-doors-and-settings 80-tablet --reporter=line,json",
     "exit_code": 0,
     "tests_run": 95,
     "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--11\\.shipwright\\runs\\iterate-2026-12-09-11-pwa\\surface_verification.log",
-    "timestamp": "2026-12-09T09:10:59.000Z",
+    "timestamp": "2026-12-09T10:33:28.000Z",
     "attempts": 1
   },
   "declared_removals": [],

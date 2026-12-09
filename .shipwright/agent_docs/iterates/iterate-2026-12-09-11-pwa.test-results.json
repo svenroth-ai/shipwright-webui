@@ -4,9 +4,9 @@
     "date": "2026-12-09",
     "unit": {
       "status": "passed",
-      "passed": 12826,
+      "passed": 12834,
       "skipped": 53,
-      "total": 12879
+      "total": 12887
     },
     "e2e": {
       "status": "passed",
