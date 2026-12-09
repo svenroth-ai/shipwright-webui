@@ -121,7 +121,7 @@ export function EditTaskModal({ open, onOpenChange, task, deleted = false }: Pro
               <button
                 type="button"
                 data-testid="edit-task-cancel"
-                className="rounded-[var(--radius-button,8px)] border-[1.5px] border-[var(--surface-form-line,#847a75)] bg-white px-4 py-1.5 text-[13px] font-medium text-[var(--ink,#1c1917)] hover:bg-[var(--surface-form-sunken-strong,#d9d3cc)]"
+                className="sw-btn rounded-[var(--radius-button,8px)] border-[1.5px] border-[var(--surface-form-line,#847a75)] bg-white px-4 py-1.5 text-[13px] font-medium text-[var(--ink,#1c1917)] hover:bg-[var(--surface-form-sunken-strong,#d9d3cc)]"
               >
                 Cancel
               </button>
@@ -130,7 +130,7 @@ export function EditTaskModal({ open, onOpenChange, task, deleted = false }: Pro
               type="submit"
               data-testid="edit-task-save"
               disabled={form.isPending || deleted}
-              className="rounded-[var(--radius-button,8px)] bg-[var(--color-primary,#6b5e56)] px-4 py-1.5 pointer-coarse:min-h-[44px] text-[13px] font-semibold text-white hover:bg-[var(--color-primary-hover,#5a4f48)] disabled:cursor-not-allowed disabled:opacity-60"
+              className="sw-btn rounded-[var(--radius-button,8px)] bg-[var(--color-primary,#6b5e56)] px-4 py-1.5 pointer-coarse:min-h-[44px] text-[13px] font-semibold text-white hover:bg-[var(--color-primary-hover,#5a4f48)] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {form.isPending ? "Saving…" : "Save changes"}
             </button>

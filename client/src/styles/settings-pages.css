@@ -24,8 +24,8 @@ html[data-width="compact"] .settings-seg > .sw-seg { max-width: none; }
   .settings-card .ts-row-buttons > button { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
   .settings-card .settings-profile > strong { font-size: 16px; }
   .settings-card [data-testid^="actions-config-row-"] { border: 1px solid var(--g300) !important; }
-  .actions-state { text-transform: none !important; letter-spacing: 0 !important; font-weight: 500 !important; }
-  .actions-state[data-state="bundled"] { background: var(--g200) !important; color: var(--g700) !important; }
+  .settings-card .actions-state { text-transform: none !important; letter-spacing: 0 !important; font-weight: 500 !important; }
+  .settings-card .actions-state[data-state="bundled"] { background: var(--g200) !important; color: var(--g700) !important; }
   .diag-chip { border: 1px solid color-mix(in srgb, currentColor 35%, transparent); }
   .more-band { margin-bottom: 12px; }
 }
@@ -206,3 +206,6 @@ html[data-width="compact"] .settings-card > h2 { margin: 0; }
   background: var(--color-warning-bg);
   color: var(--color-warning-text);
 }
+
+/* the failed-mail warning stays an inset red box, not a squashed row */
+html[data-width="compact"] .settings-surface > [data-testid="reminder-mail-last-error"][role="alert"] { margin: 12px 16px !important; padding: 10px 12px; border-top: 1px solid #f97066; }

@@ -1,0 +1,1 @@
+On phone and tablet, buttons, state labels, form fields, the back arrow and the navigation now match the app design, and the phone board header has a single plus button that opens a Create panel with every way to start work.

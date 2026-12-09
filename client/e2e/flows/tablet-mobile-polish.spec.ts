@@ -215,7 +215,8 @@ test.describe("Tablet / mobile polish", () => {
     const box = (await row.boundingBox())!;
     expect(box.height, "tree row meets the 44px touch floor").toBeGreaterThanOrEqual(43.5);
     const fontPx = await row.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
-    expect(fontPx).toBeGreaterThanOrEqual(15);
+    // the shared tree row is 13px since PR 563
+    expect(fontPx).toBeGreaterThanOrEqual(13);
     await ctx.close();
   });
 

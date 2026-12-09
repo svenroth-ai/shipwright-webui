@@ -1,0 +1,1 @@
+- **iterate-2026-12-08-14-shared-elements** (2026-12-09): Convention — Phone and tablet looks live in styles/touch-elements.css and touch-chrome.css, keyed on html data-input/data-width and enforced by touch-scope.test.ts; a labelled button takes the sw-btn class, never a per-page size. → decision_log (ADR via Run-ID: iterate-2026-12-08-14-shared-elements)

@@ -9,7 +9,9 @@
 
 import { ChevronRight } from "lucide-react";
 
+import { useInputMode } from "../../hooks/useWidthClass";
 import { staggerStyle } from "../../lib/motion";
+import { sessionStateLabel } from "../../lib/sessionStateLabel";
 import type { RunDataJoin, RunGates } from "../../lib/runDataApi";
 import type { ExternalTask } from "../../lib/externalApi";
 
@@ -37,6 +39,7 @@ export function sessionTs(t: ExternalTask): string | null {
 }
 
 export function SessionEntry({ task, onOpen, index }: { task: ExternalTask; onOpen: () => void; index: number }) {
+  const touch = useInputMode() === "touch";
   // A20: rows stagger-fade in from a visible resting state (reduced motion shows
   // every entry, final, immediately).
   return (
@@ -50,7 +53,9 @@ export function SessionEntry({ task, onOpen, index }: { task: ExternalTask; onOp
     >
       <span className="lb-date">{fmtDate(sessionTs(task))}</span>
       <span className="lb-kind">
-        <span className="lb-chip lb-chip--plain">{task.state}</span>
+        <span className="lb-chip lb-chip--plain sw-session-state" data-state={task.state}>
+          <span className="sw-session-word">{sessionStateLabel(task.state, touch)}</span>
+        </span>
       </span>
       <span className="lb-title">{task.title || task.taskId}</span>
       <span className="lb-chev">

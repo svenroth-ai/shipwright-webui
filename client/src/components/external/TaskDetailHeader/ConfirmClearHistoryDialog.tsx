@@ -84,11 +84,11 @@ export function ConfirmClearHistoryDialog({
             Failed: {error}
           </p>
         ) : null}
-        <div className="mt-4 flex justify-end gap-2">
+        <div className="sw-dialog-actions mt-4 flex justify-end gap-2">
           <button
             type="button"
             onClick={() => onOpenChange(false)}
-            className="rounded-[var(--radius-button,8px)] border border-[var(--color-border,#e0dbd4)] px-3 py-1.5 text-[12px] text-[var(--color-text,#1a1a1a)] transition hover:bg-[var(--color-muted-bg,#ede8e1)]"
+            className="sw-btn rounded-[var(--radius-button,8px)] border border-[var(--color-border,#e0dbd4)] px-3 py-1.5 text-[12px] text-[var(--color-text,#1a1a1a)] transition hover:bg-[var(--color-muted-bg,#ede8e1)]"
             data-testid="confirm-clear-history-cancel"
           >
             Cancel
@@ -96,7 +96,7 @@ export function ConfirmClearHistoryDialog({
           <button
             type="button"
             onClick={() => void handleConfirm()}
-            className="rounded-[var(--radius-button,8px)] bg-[var(--color-error,#DC2626)] px-3 py-1.5 text-[12px] font-semibold text-white transition hover:opacity-90"
+            className="sw-btn rounded-[var(--radius-button,8px)] bg-[var(--color-error,#DC2626)] px-3 py-1.5 text-[12px] font-semibold text-white transition hover:opacity-90"
             data-testid="confirm-clear-history-confirm"
           >
             Clear

@@ -89,7 +89,7 @@ export function ReminderMailCard() {
     </button>
   );
   const testButton = (
-    <button key="test" type="button" onClick={() => void onTest()} disabled={busy} data-testid="reminder-mail-test" style={testButtonStyle}>
+    <button key="test" type="button" className="sw-btn" onClick={() => void onTest()} disabled={busy} data-testid="reminder-mail-test" style={testButtonStyle}>
       {phone && <Mail size={16} aria-hidden />}
       Send test mail
     </button>

@@ -33,7 +33,7 @@ export function HeaderMenuSheet({ open, onOpenChange, entries, title }: Props) {
   };
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title={title || "Task actions"} testId="task-detail-menu" bottom>
+    <Sheet open={open} onOpenChange={onOpenChange} title={title || "Task actions"} testId="task-detail-menu" bottom fit>
       <div className="sw-actions">
         {entries.map((entry) => (
           <Fragment key={entry.id}>

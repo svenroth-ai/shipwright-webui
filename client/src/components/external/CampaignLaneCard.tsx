@@ -43,7 +43,7 @@ export function LifecycleBadge({ status }: { status: CampaignLifecycleStatus }) 
   return (
     <span
       data-status={status}
-      className="shrink-0 whitespace-nowrap rounded-full px-2 py-[1px] text-[12px] font-semibold"
+      className="sw-lane-pill shrink-0 whitespace-nowrap rounded-full px-2 py-[1px] text-[12px] font-semibold"
       style={{ background: tone[status].bg, color: tone[status].fg }}
     >
       {LIFECYCLE_WORD[status]}

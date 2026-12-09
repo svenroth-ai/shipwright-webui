@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-08-14-shared-elements",
+  "date": "2026-12-09",
+  "section": "Iterate — change: shared touch elements",
+  "title": "Shared touch elements live in two touch-scoped stylesheets",
+  "context": "Mobile-app unit 14: buttons, state labels, field borders, back arrow, tab bar, rail and the phone board header differed from the prototype on phone and tablet; carried items of units 1, 2, 4, 5 and 9 were collected here.",
+  "decision": "Two unlayered stylesheets keyed on data-input=touch or data-width=compact, opt-in classes (sw-btn, sw-chip, sw-dialog-actions), and one plus menu on the phone board header that holds every create action. FR-01.38 extended.",
+  "consequences": "Mouse desktop unchanged. Narrow mouse windows get the phone header. Pinned form sheets show a grab handle without drag. btn-outline--danger waits for PR 712. Terminal key bar and file viewer back link keep their look.",
+  "rationale": "Internal architecture review: revise (split carried items; rejected, operator assigned them). External plan: revise, external architecture: approve. Spec review passed round 2; code and doubt findings fixed; external code findings checked, none a defect. Probes: rotation keeps typed text; sheet buttons 48px.",
+  "rejected": "Per-page size classes; a second phone header component; restyling through Tailwind variants in every component.",
+  "commit": "",
+  "architecture_impact": "convention",
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
+}

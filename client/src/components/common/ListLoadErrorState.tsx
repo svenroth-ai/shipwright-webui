@@ -46,7 +46,7 @@ export function ListLoadErrorState({ testId, label, onRetry }: ListLoadErrorStat
         type="button"
         onClick={onRetry}
         data-testid={`${testId}-retry`}
-        className="inline-flex items-center gap-1.5 rounded-[var(--radius-button)] px-4 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-[var(--color-primary-hover)]"
+        className="sw-btn inline-flex items-center gap-1.5 rounded-[var(--radius-button)] px-4 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-[var(--color-primary-hover)]"
         style={{ background: "var(--color-primary)" }}
       >
         Retry

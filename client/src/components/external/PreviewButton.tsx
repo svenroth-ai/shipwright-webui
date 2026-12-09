@@ -26,7 +26,7 @@
  *     per O11).
  */
 
-import { useState } from "react";
+import { useSyncExternalStore } from "react";
 import { Loader2 } from "lucide-react";
 
 import { startPreview, PreviewApiError, ApiError } from "../../lib/externalApi";
@@ -43,42 +43,92 @@ interface PreviewButtonProps {
   onOpenUrl?: (url: string) => void;
 }
 
+// Minimal fallback — real toast integration lands when the common toast
+// surface ships. Keeping this here prevents the button from vanishing
+// silently in the meantime.
+function alertToast(m: string, sev: "info" | "error") {
+  if (typeof window !== "undefined") {
+    if (sev === "error") console.error(m);
+    else console.log(m);
+    window.alert(m);
+  }
+}
+
+// The start can take long enough for the browser to block the new tab: then
+// show the address. (`noopener` in the feature string would make open() return
+// null even on success, so the opener is cut on the returned window instead.)
+function openInNewTab(url: string) {
+  if (typeof window === "undefined") return;
+  const tab = window.open(url, "_blank");
+  if (tab) tab.opener = null;
+  else window.alert(`The dev server is running at ${url}`);
+}
+
+const DEFAULT_READY_TIMEOUT_S = 120;
+
+// One token per start: the safety timer and the request's own finally may only
+// clear the flag of the start they belong to, never a later one.
+const starting = new Map<string, symbol>();
+const startingListeners = new Set<() => void>();
+function beginStarting(projectId: string): symbol {
+  const token = Symbol(projectId);
+  starting.set(projectId, token);
+  startingListeners.forEach((l) => l());
+  return token;
+}
+function endStarting(projectId: string, token: symbol) {
+  if (starting.get(projectId) !== token) return;
+  starting.delete(projectId);
+  startingListeners.forEach((l) => l());
+}
+
+function subscribeStarting(listener: () => void) {
+  startingListeners.add(listener);
+  return () => void startingListeners.delete(listener);
+}
+
+/** True while a start for this project is under way, also after a remount. */
+export function usePreviewStarting(projectId: string): boolean {
+  return useSyncExternalStore(subscribeStarting, () => starting.has(projectId));
+}
+
+/** Start the dev server and open it; a repeat call while starting does nothing. */
+export async function runPreview(
+  projectId: string,
+  readyTimeoutSeconds?: number | null,
+  onToast: NonNullable<PreviewButtonProps["onToast"]> = alertToast,
+  onOpenUrl: NonNullable<PreviewButtonProps["onOpenUrl"]> = openInNewTab,
+): Promise<void> {
+  if (starting.has(projectId)) return;
+  const token = beginStarting(projectId);
+  // A request that never answers must not leave the entry "starting" for good.
+  const seconds = readyTimeoutSeconds ?? DEFAULT_READY_TIMEOUT_S;
+  const stuck = setTimeout(() => endStarting(projectId, token), (seconds + 5) * 1000);
+  try {
+    const { url } = await startPreview(projectId);
+    onOpenUrl(url);
+  } catch (err) {
+    onToast(previewErrorToToast(err, { readyTimeoutSeconds }), "error");
+  } finally {
+    clearTimeout(stuck);
+    endStarting(projectId, token);
+  }
+}
+
 export function PreviewButton({
   projectId,
   enabled,
   readyTimeoutSeconds,
-  onToast = (m, sev) => {
-    if (typeof window !== "undefined") {
-      // Minimal fallback — real toast integration lands when the common toast
-      // surface ships. Keeping this here prevents the button from vanishing
-      // silently in the meantime.
-      if (sev === "error") console.error(m);
-      else console.log(m);
-      window.alert(m);
-    }
-  },
-  onOpenUrl = (url) => {
-    if (typeof window !== "undefined") {
-      window.open(url, "_blank", "noopener,noreferrer");
-    }
-  },
+  onToast = alertToast,
+  onOpenUrl = openInNewTab,
 }: PreviewButtonProps) {
-  const [loading, setLoading] = useState(false);
+  const loading = usePreviewStarting(projectId ?? "");
 
   if (!enabled) return null;
 
   const onClick = async () => {
     if (!projectId) return;
-    setLoading(true);
-    try {
-      const { url } = await startPreview(projectId);
-      onOpenUrl(url);
-    } catch (err) {
-      const msg = previewErrorToToast(err, { readyTimeoutSeconds });
-      onToast(msg, "error");
-    } finally {
-      setLoading(false);
-    }
+    await runPreview(projectId, readyTimeoutSeconds, onToast, onOpenUrl);
   };
 
   return (

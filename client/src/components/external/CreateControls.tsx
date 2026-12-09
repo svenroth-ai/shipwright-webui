@@ -20,7 +20,9 @@
  * switch), so this applies identically to both Board and List views.
  */
 
+import { useWidthClass } from "../../hooks/useWidthClass";
 import { CreateMenuSplitButton } from "./CreateMenuSplitButton";
+import { PhoneCreateSheet } from "./PhoneCreateSheet";
 import { PlainClaudeButton } from "./PlainClaudeButton";
 import { PreviewButton } from "./PreviewButton";
 import { ProjectCreateMenu } from "./ProjectCreateCascade";
@@ -69,9 +71,31 @@ export function CreateControls({
   const standalone = useStandaloneView();
   const menuActions = actionsList.filter((a) => a.id !== "new-plain");
   const showMenu = !standalone || actionsLoading || menuActions.length > 0;
+  // Phone: ONE "+" that opens the Create sheet with every way to start.
+  const compact = useWidthClass() === "compact";
+  const plain = actionsList.find((a) => a.id === "new-plain");
+  const preview =
+    resolvedProjectId !== null && resolvedProjectId === activeProjectId && previewEnabled
+      ? { projectId: resolvedProjectId, readyTimeoutSeconds: previewReadyTimeoutSeconds }
+      : null;
   return (
     <div className="flex items-center gap-2">
-      {allProjects ? (
+      {compact ? (
+        allProjects ? (
+          <PhoneCreateSheet scope="all" projects={realProjects} onSelect={onSelect} isLoading={actionsLoading} />
+        ) : (
+          (showMenu || plain || preview) && (
+            <PhoneCreateSheet
+              scope="project"
+              actions={menuActions}
+              plain={plain}
+              preview={preview}
+              onSelect={(a) => onSelect(a)}
+              isLoading={actionsLoading}
+            />
+          )
+        )
+      ) : allProjects ? (
         <>
           <ProjectPlainPicker
             projects={realProjects}

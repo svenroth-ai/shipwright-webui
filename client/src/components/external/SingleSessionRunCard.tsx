@@ -45,7 +45,7 @@ export function RunStatusBadge({ status, testId }: { status: RunStatus; testId?:
   return (
     <span
       data-testid={testId}
-      className="shrink-0 whitespace-nowrap rounded-full px-2 py-[1px] text-[12px] font-semibold"
+      className="sw-lane-pill shrink-0 whitespace-nowrap rounded-full px-2 py-[1px] text-[12px] font-semibold"
       style={{ background: palette.bg, color: palette.fg }}
     >
       {status.charAt(0).toUpperCase() + status.slice(1).replace(/_/g, " ")}
