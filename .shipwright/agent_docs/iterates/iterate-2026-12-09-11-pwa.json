@@ -1,6 +1,6 @@
 {
   "run_id": "iterate-2026-12-09-11-pwa",
-  "date": "2026-12-09T08:37:44.180277Z",
+  "date": "2026-12-09T09:10:59.674999Z",
   "event_at": "2026-12-09T08:26:36.397684+00:00",
   "type": "feature",
   "complexity": "medium",
@@ -62,11 +62,31 @@
         "disposition": "untestable",
         "reason_code": "requires-manual-visual-judgment",
         "reason": "the campaign coordinator runs the visual review on the PR head"
+      },
+      {
+        "behavior": "the install steps open as a centred dialog on a tablet and a bottom sheet on a phone",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/120-pwa.spec.ts (box width, centring, right-aligned Got it) PASSED"
+      },
+      {
+        "behavior": "online but the server answers 502: the stored shell opens and says the server cannot be reached; the Inbox shows one calm line",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/120-pwa.spec.ts, client/src/components/common/OfflineBanner.test.tsx and client/src/pages/InboxPage.offline.test.tsx PASSED"
+      },
+      {
+        "behavior": "the worker removes itself when /sw.js is gone or a page, and the kill switch's worker is not announced as a new version",
+        "disposition": "tested",
+        "evidence": "client/build/serviceWorker.test.ts, client/src/lib/serviceWorker.test.ts and client/e2e/flows/120-pwa.spec.ts PASSED"
+      },
+      {
+        "behavior": "every Playwright config blocks service workers",
+        "disposition": "tested",
+        "evidence": "client/src/test/playwright-service-worker-block.test.ts PASSED"
       }
     ],
     "counts": {
-      "testable": 9,
-      "tested": 9,
+      "testable": 13,
+      "tested": 13,
       "untestable": 1,
       "untested_testable": 0
     },
@@ -79,9 +99,9 @@
     "surface": "web",
     "runner": "npm.cmd --prefix client run test:e2e -- 120-pwa 04-settings 117-settings-diag-more 113-mobile-shell 115-top-bar 112-touch 108-standalone-view standalone-doors-and-settings 80-tablet --reporter=line,json",
     "exit_code": 0,
-    "tests_run": 94,
+    "tests_run": 95,
     "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--11\\.shipwright\\runs\\iterate-2026-12-09-11-pwa\\surface_verification.log",
-    "timestamp": "2026-12-09T08:26:22.000Z",
+    "timestamp": "2026-12-09T09:10:59.000Z",
     "attempts": 1
   },
   "declared_removals": [],
