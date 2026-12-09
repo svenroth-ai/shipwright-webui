@@ -234,6 +234,8 @@ test.describe("board on a phone", { tag: ["@FR-01.38"] }, () => {
 
   test("New task and Plain Claude open on a phone without a picker opening by itself", async ({ page }) => {
     await open(page);
+    // a phone starts everything from the Create sheet behind the "+"
+    await page.getByTestId("create-menu-caret").click();
     await page.getByTestId("plain-claude-button").click();
     await expectQuietDialog(page, "new-plain");
     await page.getByTestId("new-issue-modal-new-plain").getByRole("button", { name: "Close" }).click();
@@ -244,6 +246,7 @@ test.describe("board on a phone", { tag: ["@FR-01.38"] }, () => {
     await allProjects(page);
     await open(page);
     const { projectId } = board!.project;
+    await page.getByTestId("create-menu-cascade-trigger").click();
     await page.getByTestId("plain-cascade-trigger").click();
     await page.getByTestId(`plain-cascade-project-${projectId}`).click();
     await expectQuietDialog(page, "new-plain");

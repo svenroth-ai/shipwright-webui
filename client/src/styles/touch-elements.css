@@ -18,7 +18,7 @@ html[data-input="touch"] .task-card-actions [data-testid^="terminal-launch-solid
   min-height: 32px; padding: 0 12px !important; font-size: 13px !important; font-weight: 600 !important;
 }
 /* an opened pipeline or campaign strip: real 44px controls, never overlapping halos */
-html[data-input="touch"] .board-lane-body .lane-strip :is(button, a[href], summary, select):not(.lane-strip-row),
+html[data-input="touch"] .board-lane-body .lane-strip :is(button, a[href], summary, select):not(.lane-strip-row *),
 html[data-input="touch"] [data-testid^="campaign-step-launch-"] { min-width: 44px; min-height: 44px; }
 html[data-input="touch"] [data-testid^="campaign-step-launch-"] { display: inline-flex; align-items: center; justify-content: center; }
 
