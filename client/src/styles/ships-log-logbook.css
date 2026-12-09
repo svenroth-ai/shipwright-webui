@@ -32,8 +32,8 @@ div.sl-page .lb-row:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
 .lb-fr { min-width: 0; text-align: right; }
 .lb-pill {
   display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  vertical-align: middle; padding: 1px 4px; border-radius: 6px; background: var(--inset); color: var(--body);
-  font-family: var(--mono); font-size: 12px; line-height: 18px;
+  vertical-align: middle; height: 24px; padding: 0 8px; border-radius: 999px; background: var(--inset); color: var(--body);
+  font-family: var(--mono); font-size: 12px; line-height: 24px; text-align: center;
 }
 .lb-gates { display: flex; gap: 8px; min-width: 0; }
 .lb-gate { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); white-space: nowrap; }
@@ -60,7 +60,10 @@ html[data-input="touch"] .lb-title { font-size: 16px; line-height: 22px; }
     grid-template-areas:
       "date kind title title title chev"
       "gates gates gates fr commit commit";
+    row-gap: 8px;
+    padding: 12px 16px;
   }
+  div.sl-page .le-intent { padding-left: 16px; }
   .lb-row:not(.lb-row--session) > .lb-date { grid-area: date; }
   .lb-row:not(.lb-row--session) > .lb-kind { grid-area: kind; }
   .lb-row:not(.lb-row--session) > .lb-title { grid-area: title; }
@@ -72,7 +75,7 @@ html[data-input="touch"] .lb-title { font-size: 16px; line-height: 22px; }
 @container (max-width: 520px) {
   /* the commit spans its column and the chevron's: 32 + 6 + 20 fits 7 characters */
   html div.sl-page .sl-logbook .lb-row:not(.lb-row--session) {
-    grid-template-columns: 46px 68px minmax(0, 1fr) 88px 32px 20px;
+    grid-template-columns: 46px 68px minmax(0, 1fr) 96px 32px 20px;
     column-gap: 6px;
     padding-inline: 12px;
   }

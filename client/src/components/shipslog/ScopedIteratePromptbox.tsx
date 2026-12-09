@@ -96,8 +96,9 @@ export function ScopedIteratePromptbox({ project }: { project: Project }) {
       void qc.invalidateQueries({ queryKey: ["external-tasks"] });
       navigate(`/tasks/${taskId}`);
     } catch (err) {
-      // The task is gone (404): a retry must create a new one, not launch this id again.
-      if ((err as { status?: unknown } | null)?.status === 404) created.current = null;
+      // The task is gone: a retry must create a new one, not launch this id again.
+      // launchTask throws a plain Error("HTTP <status> <url>: <body>"), no .status.
+      if (err instanceof Error && err.message.startsWith("HTTP 404 ")) created.current = null;
       setError(err instanceof Error ? err.message : "Launch failed");
       setLaunching(false);
       sending.current = false;
@@ -143,7 +144,11 @@ export function ScopedIteratePromptbox({ project }: { project: Project }) {
       <FormDialog
         describedBy={null}
         open={planOpen}
-        onOpenChange={setPlanOpen}
+        // Escape, overlay, X and the sheet's close all arrive here: none of them
+        // closes the card while a launch is on its way.
+        onOpenChange={(next) => {
+          if (next || !sending.current) setPlanOpen(next);
+        }}
         testId="shipslog-plan-card"
         title="New iterate · scoped plan"
         subtitle={`\u201C${brief.trim()}\u201D`}

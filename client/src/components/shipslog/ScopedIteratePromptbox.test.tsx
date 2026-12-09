@@ -7,6 +7,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
+import { setupServer } from "msw/node";
 import { MemoryRouter, Routes, Route, useLocation } from "react-router-dom";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
@@ -182,21 +184,60 @@ describe("ScopedIteratePromptbox", () => {
   });
 
   // @covers FR-01.38
-  it("creates a new task when the launch says the first one is gone (404), and blocks Cancel meanwhile", async () => {
+  it("creates a new task when the real launch client answers 404 for the first one", async () => {
+    // The real client against a real HTTP answer: the error shape is the one the app gets.
+    const actual = await vi.importActual<typeof import("../../lib/externalApi")>("../../lib/externalApi");
+    launchMock.mockImplementation(actual.launchExternalTask);
     createTaskMock.mockResolvedValueOnce({ taskId: "gone" }).mockResolvedValueOnce({ taskId: "fresh" });
-    let fail: (e: unknown) => void = () => {};
-    launchMock
-      .mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }))
-      .mockResolvedValue({ commands: {} });
-    renderBox();
-    await userEvent.type(screen.getByTestId("shipslog-promptbox-input"), "retry me{Enter}");
-    await userEvent.click(await screen.findByTestId("shipslog-plan-go"));
-    expect(screen.getByTestId("shipslog-plan-cancel")).toBeDisabled();
-    fail(Object.assign(new Error("task_not_found"), { status: 404 }));
-    expect(await screen.findByTestId("shipslog-plan-error")).toBeInTheDocument();
-    expect(screen.getByTestId("shipslog-plan-cancel")).toBeEnabled();
-    await userEvent.click(screen.getByTestId("shipslog-plan-go"));
-    expect(createTaskMock).toHaveBeenCalledTimes(2);
-    expect(launchMock.mock.calls[1][0]).toBe("fresh");
+    const server = setupServer(
+      http.post("*/api/external/tasks/:id/launch", ({ params }) => {
+        return params.id === "gone"
+          ? HttpResponse.json({ error: "Task not found" }, { status: 404 })
+          : HttpResponse.json({ commands: {} });
+      }),
+    );
+    server.listen();
+    try {
+      renderBox();
+      await userEvent.type(screen.getByTestId("shipslog-promptbox-input"), "retry me{Enter}");
+      await userEvent.click(await screen.findByTestId("shipslog-plan-go"));
+      expect(await screen.findByTestId("shipslog-plan-error")).toHaveTextContent("HTTP 404");
+      await userEvent.click(screen.getByTestId("shipslog-plan-go"));
+      expect(await screen.findByTestId("loc")).toHaveTextContent("/tasks/fresh");
+      expect(createTaskMock).toHaveBeenCalledTimes(2);
+      expect(launchMock.mock.calls.map((c) => c[0])).toEqual(["gone", "fresh"]);
+    } finally {
+      server.close();
+    }
+  });
+
+  // @covers FR-01.38
+  it.each([
+    ["dialog", { width: 1440, touch: false }],
+    ["phone sheet", { width: 390, touch: true }],
+  ])("keeps the %s open on every close path while a launch is on its way", async (_, viewport) => {
+    const restore = installViewport(viewport);
+    try {
+      let fail: (e: unknown) => void = () => {};
+      launchMock.mockImplementationOnce(() => new Promise((_resolve, reject) => { fail = reject; }));
+      renderBox();
+      await userEvent.type(screen.getByTestId("shipslog-promptbox-input"), "retry me{Enter}");
+      await userEvent.click(await screen.findByTestId("shipslog-plan-go"));
+      const card = screen.getByTestId("shipslog-plan-card");
+      expect(screen.getByTestId("shipslog-plan-cancel")).toBeDisabled();
+      await userEvent.keyboard("{Escape}");
+      await userEvent.click(within(card).getByRole("button", { name: "Close" }));
+      // the overlay is the dialog's previous sibling; Radix closes on a pointer down outside
+      fireEvent.pointerDown(card.previousElementSibling!);
+      fireEvent.click(card.previousElementSibling!);
+      expect(screen.getByTestId("shipslog-plan-card")).toBeInTheDocument();
+
+      fail(new Error("busy"));
+      expect(await screen.findByTestId("shipslog-plan-error")).toHaveTextContent("busy");
+      await userEvent.keyboard("{Escape}");
+      expect(screen.queryByTestId("shipslog-plan-card")).not.toBeInTheDocument();
+    } finally {
+      restore();
+    }
   });
 });
