@@ -61,6 +61,13 @@ describe("readLeadwrightState — presence and success", () => {
   });
 
   // @covers FR-01.71
+  it("an assistant stored under the key __proto__ still reaches validation and is refused", () => {
+    const doc = `{"schemaVersion":1,"assistants":{"planner":${JSON.stringify(makeAssistant("planner"))},"__proto__":${JSON.stringify(makeAssistant("x", { invented_field: 1 }))}}}`;
+    writeLeadwrightState(leadsRoot, doc);
+    expect(readLeadwrightState(leadsRoot)).toMatchObject({ ok: false, reason: "invalid" });
+  });
+
+  // @covers FR-01.71
   it("CRLF line endings still read; a UTF-8 BOM is `invalid` (machine-written format)", () => {
     const doc = JSON.stringify({ schemaVersion: 1, assistants: { planner: makeAssistant("planner") } }, null, 2);
     writeFileSync(path.join(leadsRoot, "leadwright.json"), doc.replace(/\n/g, "\r\n"), "utf8");

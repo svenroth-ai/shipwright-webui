@@ -179,16 +179,16 @@ export function leadwrightStatePath(leadsRoot: string): string {
  */
 function withoutRemovedAssistantFields(assistants: unknown): unknown {
   if (typeof assistants !== "object" || assistants === null || Array.isArray(assistants)) return assistants;
-  const out: Record<string, unknown> = {};
-  for (const [id, record] of Object.entries(assistants)) {
-    if (typeof record === "object" && record !== null && !Array.isArray(record) && "allowed_tools" in record) {
-      const { allowed_tools: _removed, ...rest } = record as Record<string, unknown>;
-      out[id] = rest;
-    } else {
-      out[id] = record;
-    }
-  }
-  return out;
+  // Object.fromEntries defines own properties, so an id such as "__proto__" stays an entry the schema can refuse.
+  return Object.fromEntries(
+    Object.entries(assistants).map(([id, record]) => {
+      if (typeof record === "object" && record !== null && !Array.isArray(record) && Object.hasOwn(record, "allowed_tools")) {
+        const { allowed_tools: _removed, ...rest } = record as Record<string, unknown>;
+        return [id, rest];
+      }
+      return [id, record];
+    }),
+  );
 }
 
 function validateParsed(parsed: unknown): LeadwrightStateResult {
