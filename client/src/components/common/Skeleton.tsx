@@ -16,11 +16,13 @@ interface Props {
   kind?: SkeletonKind;
   /** Accessible name; the stack announces itself as a busy status region. */
   label?: string;
+  /** The words a screen reader gets inside the region; the label when absent. */
+  text?: string;
   testId?: string;
   className?: string;
 }
 
-export function Skeleton({ rows = 4, kind = "card", label = "Loading", testId, className }: Props) {
+export function Skeleton({ rows = 4, kind = "card", label = "Loading", text, testId, className }: Props) {
   return (
     <div
       className={`skel-stack${className ? ` ${className}` : ""}`}
@@ -29,7 +31,7 @@ export function Skeleton({ rows = 4, kind = "card", label = "Loading", testId, c
       aria-label={label}
       data-testid={testId ?? "skeleton"}
     >
-      <span className="sr-only">{label}</span>
+      <span className="sr-only">{text ?? label}</span>
       {Array.from({ length: rows }, (_, i) => (
         <span key={i} className={`skel skel--${kind}`} aria-hidden="true" />
       ))}

@@ -231,7 +231,7 @@ export default function InboxPage() {
         <div className="inbox-body flex min-h-0 flex-1">
           <div className="inbox-scroll sb-on-dark min-w-0 flex-1 overflow-y-auto pt-4 pb-10 md:pt-6">
             <div className="page-container density-surface inbox-column" data-testid="inbox-list-column" data-stack={withPanel ? undefined : ""}>
-              {isLoading && <Skeleton rows={4} label="Loading inbox" testId="inbox-skeleton" />}
+              {isLoading && <Skeleton rows={4} label="Loading inbox" text="Loading…" testId="inbox-skeleton" />}
               {!isLoading && (
                 <>
 
