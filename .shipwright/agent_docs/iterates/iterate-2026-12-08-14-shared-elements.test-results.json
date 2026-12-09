@@ -116,8 +116,8 @@
       "exit_code": 0,
       "tests_run": 143,
       "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--14\\.shipwright\\runs\\iterate-2026-12-08-14-shared-elements\\surface_verification.log",
-      "timestamp": "2026-12-09T07:43:13.015Z",
-      "attempts": 2
+      "timestamp": "2026-12-09T08:42:53.571Z",
+      "attempts": 1
     },
     "declared_removals": [
       {
