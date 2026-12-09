@@ -20,6 +20,7 @@ vi.mock("../../lib/campaignReadinessApi", async (orig) => {
 const launchStepMock = vi.fn();
 vi.mock("../../hooks/useLaunchCampaignStep", () => ({ useLaunchCampaignStep: () => launchStepMock }));
 
+vi.mock("../../hooks/useExternalTasks", () => ({ useExternalTasks: () => ({ data: [], isError: false }) }));
 import { CampaignLaneCard } from "./CampaignLaneCard";
 import type { Campaign, CampaignStep } from "../../lib/campaignsApi";
 import type { CampaignReadiness, ReadinessReport, UnitReadiness } from "../../lib/campaignReadinessApi";
@@ -49,7 +50,6 @@ const report = (units: UnitReadiness[], over: Partial<ReadinessReport> = {}): Ca
 });
 
 function renderExpanded(campaign: Campaign = CAMPAIGN) {
-  localStorage.setItem(`webui:campaign-card-collapsed:${campaign.slug}`, "false");
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
@@ -179,31 +179,20 @@ describe("CampaignLaneCard — dependency graph", () => {
 // @covers FR-01.33
 describe("CampaignLaneCard — no scheduler verdict (degrades to today's behaviour)", () => {
   it.each<[string, CampaignReadiness, RegExp | null]>([
-    ["no loop running", { status: "no-loop" }, /You have two options: launch each step yourself, or start an autonomous run\./],
+    ["no loop running", { status: "no-loop" }, null],
     ["engine unavailable", { status: "engine-unavailable", reason: "uv isn't installed" }, /Readiness unavailable: uv isn't installed/],
     ["failed", { status: "failed", reason: "boom" }, /Readiness check failed: boom/],
     ["unsupported version", { status: "unsupported-version", version: "2.0" }, /newer readiness format \(2\.0\)/],
   ])("%s → banner, edges kept, card-level 'Launch next' stays, no per-unit Launch", async (_n, outcome, text) => {
     readinessMock.mockResolvedValue(outcome);
     renderExpanded();
-    const banner = await screen.findByTestId(`campaign-readiness-banner-${SLUG}`);
-    if (text) expect(banner).toHaveTextContent(text);
+    // with nothing running there is nothing to warn about, so no banner at all
+    if (text) expect(await screen.findByTestId(`campaign-readiness-banner-${SLUG}`)).toHaveTextContent(text);
+    else await waitFor(() => expect(readinessMock).toHaveBeenCalled());
+    if (!text) expect(screen.queryByTestId(`campaign-readiness-banner-${SLUG}`)).toBeNull();
     expect(screen.getByTestId(`campaign-step-launch-${SLUG}`)).toBeInTheDocument();
     expect(screen.queryByTestId(`campaign-step-launch-${SLUG}-A`)).toBeNull();
     expect(screen.getByTestId("campaign-unit-deps-B")).toBeInTheDocument();
-  });
-
-  it("does not fetch readiness for a collapsed or draft card", () => {
-    readinessMock.mockResolvedValue({ status: "no-loop" });
-    const qc = new QueryClient();
-    render(
-      <QueryClientProvider client={qc}>
-        <MemoryRouter>
-          <CampaignLaneCard campaign={CAMPAIGN} project={PROJECT} />
-        </MemoryRouter>
-      </QueryClientProvider>,
-    );
-    expect(readinessMock).not.toHaveBeenCalled(); // collapsed by default
   });
 
   it("does not fetch readiness for a draft campaign", () => {
@@ -214,7 +203,6 @@ describe("CampaignLaneCard — no scheduler verdict (degrades to today's behavio
 
   it("a FAILED refetch keeps the last answer but says it may be out of date, and warns on launch", async () => {
     readinessMock.mockResolvedValueOnce(report([unit("A", "pending", true)])).mockRejectedValue(new Error("HTTP 500"));
-    localStorage.setItem(`webui:campaign-card-collapsed:${SLUG}`, "false");
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={qc}>

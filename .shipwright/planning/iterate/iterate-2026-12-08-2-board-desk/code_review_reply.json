@@ -1,0 +1,22 @@
+{
+  "section": "2-board-desk",
+  "review": [
+    {
+      "severity": "low",
+      "category": "correctness",
+      "file": "client/src/components/external/PipelineCardHeader.tsx",
+      "line": 262,
+      "finding": "The mode label reads config.mode instead of resolveRunMode; a legacy run reads Multi session.",
+      "suggestion": "Accepted, label only."
+    },
+    {
+      "severity": "low",
+      "category": "correctness",
+      "file": "client/src/components/external/CampaignLaneCard.tsx",
+      "line": 117,
+      "finding": "Dismiss and Restore of a campaign are reachable only after opening the strip.",
+      "suggestion": "Accepted as a trade-off."
+    }
+  ],
+  "notes": "No high or medium findings at 9081a3bd0. The title-based step link is accepted and recorded as a follow-up."
+}

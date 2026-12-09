@@ -1,0 +1,1 @@
+- **iterate-2026-12-08-2-board-desk** (2026-12-08): Convention — a dropdown-menu entry that opens a dialog goes through useDialogHandoff, so the menu does not take the focus back behind the dialog. → decision_log (ADR via Run-ID: iterate-2026-12-08-2-board-desk)

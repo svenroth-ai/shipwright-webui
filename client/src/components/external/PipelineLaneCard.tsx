@@ -14,15 +14,16 @@
  *     trg-0e8e7f90; the fact this affordance renders for a non-drivable
  *     run at all is triage trg-0f040744 finding 2, not fixed here).
  *
- * Phone and tablet (FR-01.38): the lane collapses, hides through the board
- * filter, and the run is a one-line strip that opens into the same card.
+ * FR-01.38: the lane collapses, hides through the board filter, and the run is
+ * a one-line strip that opens into the same card.
  *
  * WebUI is a READ-ONLY observer of run_config (CLAUDE.md rule 12).
  */
 
 import type { Project } from "../../types";
-import { useTouchLayout } from "../../hooks/useTouchLayout";
-import { resolveRunMode, type RunConfigResponse } from "../../lib/run-config-v2";
+import { useDesignGate } from "../../hooks/useDesignGate";
+import { useBoardLanePrefs } from "../../lib/boardLanePrefs";
+import { isTerminalRunStatus, resolveRunMode, type RunConfigResponse } from "../../lib/run-config-v2";
 import { BoardLane } from "./BoardLane";
 import { MasterTaskCard } from "./MasterTaskCard";
 import { PipelineStrip } from "./PipelineStrip";
@@ -35,7 +36,16 @@ export function PipelineLaneCard({
   runConfig: RunConfigResponse | undefined;
   project: Project | null;
 }) {
-  const touchLayout = useTouchLayout();
+  // The closed strip does not mount the run card, so the lane reads the design
+  // gate itself (same query as the card). A hidden lane does not poll.
+  const { hidden } = useBoardLanePrefs().pipelines;
+  const live =
+    runConfig?.status === "ok" &&
+    resolveRunMode(runConfig.config) === "single_session" &&
+    !isTerminalRunStatus(runConfig.config.status);
+  const gate = useDesignGate(project?.id, live && !hidden);
+  const atDesignGate = live && Boolean(gate.data?.active);
+
   // Missing / v1_legacy / invalid → no lane (legacy flat-task path unchanged);
   // no resolved project → nothing to launch against.
   if (!runConfig || runConfig.status !== "ok" || !project) return null;
@@ -53,23 +63,24 @@ export function PipelineLaneCard({
       />
     );
 
-  if (touchLayout) {
-    return (
-      <BoardLane lane="pipelines" title="Pipelines" count={1} testId="task-board-pipelines-lane">
-        <PipelineStrip config={config}>{card}</PipelineStrip>
-      </BoardLane>
-    );
-  }
-
   return (
-    <div
-      className="page-container flex w-full flex-col gap-3 pt-6 pb-2"
-      data-testid="task-board-pipelines-lane"
+    <BoardLane
+      lane="pipelines"
+      title="Pipelines"
+      count={1}
+      testId="task-board-pipelines-lane"
+      collapsedNote={atDesignGate ? "Review mockups" : undefined}
     >
-      <div className="text-[12px] font-bold uppercase tracking-wide text-[var(--color-muted,#6b7280)]">
-        Pipelines
-      </div>
-      {card}
-    </div>
+      {/* keyed: a new run starts as one line, not in the old run's open state */}
+      <PipelineStrip
+        key={config.runId}
+        config={config}
+        project={project}
+        ready={readyToLaunchTasks[0]}
+        atDesignGate={atDesignGate}
+      >
+        {card}
+      </PipelineStrip>
+    </BoardLane>
   );
 }

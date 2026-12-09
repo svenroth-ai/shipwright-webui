@@ -1,0 +1,51 @@
+/* ============================================================================
+   TASK BOARD (FR-01.38): the desktop's column group and lane edges, plus what
+   holds at every width: the scroll area of an opened strip, header details and
+   the list table (with their tablet rules). Phone and tablet basics: board.css.
+   ============================================================================ */
+
+/* ── columns: 300 to 400px each, centred as a group, down to the bottom edge ──
+   The auto margins centre without clipping the first column when they do not
+   fit; below 300px each they share the width instead of scrolling sideways. */
+html[data-width="expanded"] .board-rail { justify-content: flex-start; align-items: stretch; }
+html[data-width="expanded"] .board-rail > [data-board-column] {
+  min-width: min(300px, calc((100% - 48px) / 3));
+  max-width: 400px;
+}
+html[data-width="expanded"] .board-rail > :first-child { margin-left: auto; }
+html[data-width="expanded"] .board-rail > :last-child { margin-right: auto; }
+html[data-width="expanded"][data-input="mouse"] .board-end-gap { padding-bottom: 24px; }
+
+/* ── lanes: the same outer edges as the column group (3×400 + 2×24 + 2×32) ── */
+html[data-width="expanded"] .board-lane.page-container { max-width: 1312px; }
+.board-lane-head { cursor: pointer; }
+html[data-width="expanded"][data-input="mouse"] .board-lane { padding-top: 12px; }
+html[data-width="expanded"][data-input="mouse"] .board-lane-head { min-height: 32px; }
+
+/* ── an opened strip shows its whole card: nothing in the lanes is capped or
+   cut, the area below the title bar scrolls and the columns keep their room ── */
+.board-scroll:has(.lane-strip[data-open="true"]) { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow-y: auto; }
+.board-scroll:has(.lane-strip[data-open="true"]) > * { flex-shrink: 0; }
+.board-scroll:has(.lane-strip[data-open="true"]) > :is(.board-rail, .phone-board, [data-testid="task-list-scroller"]) { flex: 1 0 min(420px, 70%); }
+/* the campaign list loses its 40vh cap only for an opened campaign, not an opened pipeline */
+.board-scroll [data-testid="task-board-campaigns-scroll"]:has(.lane-strip[data-open="true"]) { max-height: none; overflow: visible; }
+
+/* tablet held wide: an icon view switch, so New task keeps its label */
+html[data-width="medium"][data-input="touch"] [data-testid="task-board-page"] .page-head:not([data-fit="4"]) .view-toggle-label { display: none; }
+
+/* a wrapped header has nothing left to separate */
+.page-head[data-fit="4"] .board-head-divider { display: none; }
+
+/* tablet: narrower cells, so every column and the Launch button fit */
+html[data-width="medium"] [data-testid="task-list-table"] :is(th, td) { padding-inline: 8px; }
+
+/* ── list view: rows on a slightly darker ground than the column titles ───── */
+[data-testid="task-list-table"] thead th { background: var(--g50); }
+[data-testid="task-list-table"] tbody td { background: var(--list-ground); }
+[data-testid="task-list-table"] tbody tr:is(:hover, :focus-visible) td { background: var(--g200); }
+/* muted grey is under 4.5:1 on that ground: quiet text takes the body ink, and
+   the grey state pills need one step darker than the row to stay visible
+   (--g700, not --body: the scene turns --body white) */
+[data-testid="task-list-table"] tbody td:not(:first-child),
+[data-testid="task-list-table"] [data-testid^="task-list-title-"] { --color-muted: var(--g700); }
+[data-testid="task-list-table"] tbody td:not(:first-child) { --color-muted-bg: var(--g200); }

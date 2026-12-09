@@ -54,8 +54,10 @@ const TOUCHED = [
 // @covers FR-01.30
 describe("on-photo legibility — AC1 flipping-token fence", () => {
   it("board CAMPAIGNS label uses the flipping --muted token, not the legacy alias", () => {
+    // The label is the lane head's; its colour lives in the board stylesheet.
+    expect(read("styles/board.css")).toMatch(/\.board-lane-head \{[^}]*color: var\(--muted\);/);
     const src = read("components/external/CampaignsLane.tsx");
-    expect(src).toContain("tracking-wide text-[var(--muted)]");
+    expect(src).toContain("text-[var(--muted)]");
     expect(src).not.toMatch(/text-\[var\(--color-muted/);
     expect(src).not.toMatch(/hover:text-\[var\(--color-text/);
   });

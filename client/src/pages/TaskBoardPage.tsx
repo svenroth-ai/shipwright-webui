@@ -331,7 +331,7 @@ export default function TaskBoardPage() {
             <>
               <ProjectFilterDropdown />
               {activeProjectId && <ComplianceGradeBadge projectId={activeProjectId} />}
-              <div className="h-6 w-px bg-[var(--color-border)]" aria-hidden="true" />
+              <div className="board-head-divider h-6 w-px bg-[var(--color-border)]" aria-hidden="true" />
             </>
           )
         }
@@ -365,7 +365,7 @@ export default function TaskBoardPage() {
           does not grow — see its own docstring for the layout rationale).
           On a phone it sits on a solid stone ground; elsewhere the wrapper
           has no box of its own. */}
-      <div className={isPhone ? "board-stone" : "contents"}>
+      <div className={isPhone ? "board-scroll board-stone" : "board-scroll contents"}>
         {/* Pipelines lane (campaign webui-pipeline-convergence W3). The lane
             host picks the representation by run mode: single_session → the
             campaign-like SingleSessionRunCard; anything else (multi_session,

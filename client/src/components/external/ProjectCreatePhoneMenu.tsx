@@ -52,6 +52,7 @@ import { useState } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { ChevronLeft, ChevronRight, Loader2, Plus } from "lucide-react";
 
+import { useDialogHandoff } from "../../hooks/useDialogHandoff";
 import {
   ProjectActionsLoader,
   ProjectDot,
@@ -76,6 +77,7 @@ export function ProjectCreatePhoneMenu({
   // Enabled even at zero projects — the guided front door + register-manually
   // rows need no project (iterate-2026-07-23-intent-launcher-front-door).
   const disabled = isLoading;
+  const handoff = useDialogHandoff();
   return (
     <div className="inline-flex" data-testid="create-menu-cascade">
       <DropdownMenu.Root
@@ -112,6 +114,7 @@ export function ProjectCreatePhoneMenu({
             align="end"
             sideOffset={6}
             collisionPadding={8}
+            onCloseAutoFocus={handoff.onCloseAutoFocus}
             data-testid="create-menu-cascade-content"
             className={`${SURFACE_CLS} max-h-[70vh] w-[min(88vw,320px)] overflow-y-auto`}
           >
@@ -193,7 +196,7 @@ export function ProjectCreatePhoneMenu({
                       <DropdownMenu.Item
                         key={a.id}
                         data-testid={`create-menu-cascade-action-${picked.id}-${a.id}`}
-                        onSelect={() => onSelect(a, picked.id)}
+                        onSelect={() => handoff.later(() => onSelect(a, picked.id))}
                         className="flex cursor-pointer flex-col rounded-[6px] px-2.5 py-2 text-[13px] text-[var(--color-text)] outline-none focus:bg-[var(--color-muted-bg)] hover:bg-[var(--color-muted-bg)]"
                       >
                         <span className="font-medium leading-tight">{a.label}</span>

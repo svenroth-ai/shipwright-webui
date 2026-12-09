@@ -63,13 +63,6 @@ async function expectTouchClean(page: Page): Promise<void> {
 
 const column = (page: Page, name: RegExp) => page.getByTestId("phone-board-columns").getByRole("radio", { name });
 
-/** What a state label looks like: fill, text, outline, shape and type. */
-const look = (label: Locator) =>
-  label.evaluate((el) => {
-    const s = getComputedStyle(el);
-    return [s.backgroundColor, s.color, s.textTransform, s.borderTopWidth, s.borderRadius, s.fontWeight, s.fontSize].join("|");
-  });
-
 async function expectLanesRemembered(page: Page): Promise<void> {
   for (const lane of ["task-board-pipelines-lane", "task-board-campaigns-lane"]) {
     await page.getByTestId(`${lane}-collapse`).click();
@@ -171,28 +164,31 @@ test.describe("board on a phone", { tag: ["@FR-01.38"] }, () => {
     const edge = (await page.getByTestId("phone-board-columns").boundingBox())!.x;
     expect(Math.abs((await strip.boundingBox())!.x - edge)).toBeLessThanOrEqual(1);
     expect((await strip.boundingBox())!.height).toBeLessThanOrEqual(48);
-    await expect(page.getByTestId(`pipeline-strip-${RUN_ID}-toggle`)).toContainText("Next: design");
+    await expect(page.getByTestId(`pipeline-strip-${RUN_ID}`).getByRole("button", { name: /Launch design/ })).toBeVisible();
     await expectTouchClean(page);
     await strip.click();
     await expect(page.getByTestId("campaign-lane-card-board-demo")).toBeVisible();
-    // the line labels its state exactly like the card does
-    expect(await look(strip.locator(".lane-strip-state > *"))).toBe(await look(page.getByTestId("campaign-status-board-demo")));
-    const run = page.getByTestId(`pipeline-strip-${RUN_ID}`);
-    await run.getByTestId(`pipeline-strip-${RUN_ID}-toggle`).click();
-    expect(await look(run.locator(".lane-strip-state > *"))).toBe(await look(run.locator('.lane-strip-body [data-testid*="run-status-"]')));
+    // a phone line drops the state pill so the name and the button fit
+    await expect(page.getByTestId("campaign-strip-board-demo").locator(".lane-strip-state")).toBeHidden();
+    await page.getByTestId(`pipeline-strip-${RUN_ID}-toggle`).click();
     await expectLanesRemembered(page);
   });
 
-  test("an opened pipeline card scrolls in its lane and leaves the column its room", async ({ page }) => {
+  test("an opened card is shown whole, the board area scrolls and the column keeps its room", async ({ page }) => {
     await open(page);
     await page.getByTestId("campaign-strip-board-demo-toggle").click();
     await page.getByTestId(`pipeline-strip-${RUN_ID}-toggle`).click();
     expect((await page.getByTestId("phone-board-pane").boundingBox())!.height).toBeGreaterThan(150);
-    // the other lane keeps at least one whole strip
-    const strip = (await page.getByTestId(`pipeline-strip-${RUN_ID}-toggle`).boundingBox())!;
-    const lane = (await page.getByTestId("task-board-pipelines-lane").boundingBox())!;
-    expect(strip.y + strip.height).toBeLessThanOrEqual(lane.y + lane.height + 1);
+    // nothing in a lane is cut off
+    const cut = await page.evaluate(() =>
+      [...document.querySelectorAll(".board-lane-body, [data-testid=task-board-campaigns-scroll]")].map((el) => el.scrollHeight - el.clientHeight),
+    );
+    for (const hidden of cut) expect(hidden).toBeLessThanOrEqual(1);
+    const last = page.getByTestId("campaign-lane-card-board-demo").getByRole("button").last();
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport({ ratio: 1 });
     expect(await page.evaluate(() => document.querySelector(".scene-fore")!.scrollTop)).toBe(0);
+    // the shell below the title bar never grows past the window
     const spill = await page.evaluate(() => {
       const el = document.querySelector(".scene-fore")!;
       return el.scrollHeight - el.clientHeight;
@@ -273,9 +269,9 @@ test.describe("board on a phone", { tag: ["@FR-01.38"] }, () => {
     await expect(off).toHaveCSS("color", "rgb(68, 64, 60)");
   });
 
-  test("an opened lane that is cut fades at its edge", async ({ page }) => {
+  test("a lane of closed strips that is cut fades at its edge", async ({ page }) => {
+    seedCampaigns(board!.project.path, Array.from({ length: 12 }, (_, i) => ({ slug: `many-${i}`, status: "active" as const, total: 2, done: 0 })));
     await open(page);
-    await page.getByTestId("campaign-strip-board-demo-toggle").click();
     const body = page.getByTestId("task-board-campaigns-lane").locator(".board-lane-body");
     await expect(body).toHaveAttribute("data-more", "true");
     expect(await body.evaluate((el) => getComputedStyle(el).maskImage)).toContain("linear-gradient");
@@ -477,7 +473,7 @@ test.describe("board in a narrow mouse window", { tag: ["@FR-01.38"] }, () => {
 test.describe("board on the desktop", { tag: ["@FR-01.38"] }, () => {
   test.use({ viewport: DESKTOP });
 
-  test("is unchanged: title-bar controls, full lane cards, no lane filter, no Undo", async ({ page }) => {
+  test("keeps the title-bar controls and offers no Undo", async ({ page }) => {
     const { taskId } = board!.task;
     await open(page);
     await expect(page.getByTestId("view-toggle-board")).toBeVisible();
@@ -486,14 +482,11 @@ test.describe("board on the desktop", { tag: ["@FR-01.38"] }, () => {
     await page.goto("/triage");
     await expect(page.locator(".page-head")).toHaveAttribute("data-fit", "0");
     await open(page);
-    await expect(page.getByTestId("campaign-lane-card-board-demo")).toBeVisible();
-    await expect(page.getByTestId("campaign-strip-board-demo")).toHaveCount(0);
-    await expect(page.getByTestId("board-lane-filter-trigger")).toHaveCount(0);
     await expect(page.getByTestId("phone-board-filter")).toHaveCount(0);
     const padding = await page
       .getByTestId("column-draft")
       .evaluate((el) => getComputedStyle(el.closest(".board-end-gap")!).paddingBottom);
-    expect(padding).toBe("32px");
+    expect(padding).toBe("24px");
     await page.getByTestId(`task-card-menu-${taskId}`).click();
     await page.getByTestId(`task-card-movecol-trigger-${taskId}`).click();
     await page.getByTestId(`task-card-movecol-in_progress-${taskId}`).press("Enter");
