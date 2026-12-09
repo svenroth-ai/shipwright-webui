@@ -1,7 +1,7 @@
 /*
  * Settings card — "Install as app" (FR-01.38, unit pwa). Only offered where installing is possible and the app is
- * not already running installed: a button (the browser's prompt works once; the card goes until the browser offers it again) where the browser has an install prompt, the Home Screen steps on an
- * iPhone or iPad.
+ * not already running installed: a button where the browser has an install prompt (it works once; the card goes
+ * until the browser offers it again), the Home Screen steps on an iPhone or iPad.
  */
 import { InstallSteps } from "../common/InstallSteps";
 import { promptInstall, useInstallMode } from "../../lib/installApp";

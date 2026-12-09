@@ -61,8 +61,12 @@ export async function promptInstall(): Promise<"accepted" | "dismissed" | "unava
   if (!event) return "unavailable";
   deferred = null;
   notify();
-  await event.prompt();
-  return (await event.userChoice).outcome;
+  try {
+    await event.prompt();
+    return (await event.userChoice).outcome;
+  } catch {
+    return "unavailable"; // the browser refused (no user gesture, used before): nothing to show, the entry is gone
+  }
 }
 
 function subscribe(listener: () => void): () => void {

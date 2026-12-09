@@ -53,3 +53,13 @@ External (glm, openai): approve. Internal architecture reviewer: revise (not rej
 | Large backdrops re-downloaded on every build | deferred (low) |
 | Precache list in the unit result, FOLD reasoning | accepted-and-fixed: both are in the result and handback; FOLD into FR-01.38 because the requirement already owns app delivery on phone and tablet |
 | Scope `/` assumes the origin serves only this app | accepted: assumption noted |
+
+## Code-review findings (code-reviewer, all low)
+
+| Finding | Disposition |
+|---|---|
+| A refused install prompt became an unhandled rejection | accepted-and-fixed: answers unavailable, unit test added |
+| Network-first has no timeout, so a silently dropping network delays the stored shell | deferred: the browser's own timeout applies; reported next to the banner item |
+| Hardcoded colour fallback in the install steps | accepted-and-fixed |
+| Test for missing worker support did not test the guard | accepted-and-fixed |
+| Two over-long comment lines | accepted-and-fixed |

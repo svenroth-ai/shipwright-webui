@@ -13,8 +13,8 @@
  * - fetch: a page (navigation) is answered by the NETWORK first and only falls back to the stored shell when the
  *   server cannot be reached, so a visit online always runs the newest version. A precached file is answered the same way (network first, so a tab that
  *   was open across a new build reaches for its screen files on the server and, when they are gone, reloads itself
- *   once via lazyPage.ts), with the stored copy as the fallback. Every other request is left alone: `/api`, WebSocket and terminal traffic are never touched, and
- *   nothing is ever added to a cache after the install. No user data is stored.
+ *   once via lazyPage.ts), with the stored copy as the fallback. Every other request is left alone: `/api`,
+ *   WebSocket and terminal traffic are never touched, and nothing is ever added to a cache after the install. No user data is stored.
  */
 const VERSION = "__VERSION__";
 const PRECACHE = __PRECACHE__;

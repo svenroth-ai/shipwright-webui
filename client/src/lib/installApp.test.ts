@@ -47,6 +47,15 @@ describe("install as app", () => {
     expect(await promptInstall()).toBe("unavailable");
   });
 
+  it("answers unavailable, not an unhandled rejection, when the browser refuses the prompt", async () => {
+    watchInstallPrompt();
+    const { e, prompt } = promptEvent();
+    prompt.mockRejectedValueOnce(new Error("InvalidStateError"));
+    window.dispatchEvent(e);
+    await expect(promptInstall()).resolves.toBe("unavailable");
+    expect(readInstallMode()).toBe("none");
+  });
+
   it("hides the entry once the app is installed", () => {
     watchInstallPrompt();
     window.dispatchEvent(promptEvent().e);

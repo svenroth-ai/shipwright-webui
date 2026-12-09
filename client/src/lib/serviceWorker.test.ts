@@ -74,6 +74,11 @@ describe("service worker registration", () => {
   });
 
   it("does nothing without service worker support", () => {
-    expect(() => registerServiceWorker({ container: undefined })).not.toThrow();
+    vi.stubGlobal("navigator", { ...navigator, serviceWorker: undefined });
+    try {
+      expect(() => registerServiceWorker()).not.toThrow();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
