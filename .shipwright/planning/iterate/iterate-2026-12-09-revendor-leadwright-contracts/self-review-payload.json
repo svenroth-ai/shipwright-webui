@@ -36,7 +36,7 @@
       "verdict": "pass"
     },
     {
-      "note": "Full server suite run: only the Windows-bash launcher smoke tests fail, which are environmental and unrelated; F0 under WSL decides.",
+      "note": "Full server suite run on Windows: only two POSIX/bash launcher smoke tests fail, and they fail identically on origin/main; the WSL F0 run of the client and server suites is green.",
       "name": "Regression",
       "verdict": "pass"
     }

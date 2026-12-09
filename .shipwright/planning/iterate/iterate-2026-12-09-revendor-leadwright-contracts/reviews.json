@@ -8,7 +8,7 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-09T12:25:28.661603+00:00",
+      "completed_at": "2026-12-09T12:29:59.130524+00:00",
       "disposition": null,
       "recorded_by": "self-review",
       "parse_status": null,
@@ -16,87 +16,146 @@
     },
     "plan": {
       "review_type": "plan",
-      "status": "pending",
+      "status": "not_applicable",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
-      "disposition": null,
-      "recorded_by": null,
+      "completed_at": "2026-12-09T12:31:20.454703+00:00",
+      "disposition": "small iterate: external plan review runs at medium and above",
+      "recorded_by": "none",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
     },
     "code": {
       "review_type": "code",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "completed",
+      "findings_count": 2,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "server/src/core/leadwright-state-reader.test.ts",
+          "line": 68,
+          "finding": "The __proto__ test does prove its point: if a plain `out[id] = record` assignment replaced Object.fromEntries, the key would turn into a prototype, the entry would vanish, and the file would wrongly be valid. But the refusal actually comes from the key itself. The vendored schema closes `assistants` with patternProperties `^(?!you$)[a-z0-9][a-z0-9-]*$` plus additionalProperties:false, so `__proto__` is refused whatever its record holds. The `invented_field: 1` payload (and the id \"x\") suggests the record content is what gets refused, which misleads the next reader about what is being tested.",
+          "suggestion": "Use a plain `makeAssistant(\"x\")` for the __proto__ entry, or add a one-line comment that the key pattern refuses it. The assertion then rests only on the key staying an own property.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/core/leadwright-state-reader.ts",
+          "line": 185,
+          "finding": "`allowed_tools` is stripped on every read, whatever the vendored schema says. If a later re-vendor brings back a field with that name (with a new meaning), the reader would silently hide it from validation and from the returned state, and no test would flag it.",
+          "suggestion": "Optional: add a test that asserts the vendored Assistant definition has no `allowed_tools` property. A future re-vendor that brings the field back then fails loudly, and this shim gets removed on purpose.",
+          "source": "code-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-09T12:31:59.468010+00:00",
       "disposition": null,
-      "recorded_by": null,
+      "recorded_by": "code-reviewer",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "reviewer_notes": "Architecture rules check: .shipwright/agent_docs/conventions.md in the worktree has no shipwright:architecture-rules block, so no rules are declared and none were checked. Verified: the vendored leadwright-state.schema.json no longer has `allowed_tools` (the shim is needed, and the Assistant record stays closed so the 'other unknown field refused' test holds). The shim returns a new object, and the returned slice is deep-frozen afterwards, so the parsed input is never mutated. Object.fromEntries and object-rest spread both create own data properties, so a `__proto__` id or field stays visible to validation. The comment in leadwright-vendor-revision.ts correctly drops the earlier 'local edit' exception. The vendored CLI contract carries contractVersion 2 and the strings the updated contract test pins. Old mentions of 'WebUI ships first' / 51c880e are only in historical iterate records and the ADR, which is correct. Diff size: about 70 lines outside the vendor files, one con […truncated]"
     },
     "doubt": {
       "review_type": "doubt",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "completed",
+      "findings_count": 1,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "boundary-and-contract",
+          "file": "server/src/vendor/leadwright/leadwright-cli-contract.json",
+          "line": null,
+          "finding": "Claim under doubt: the re-vendored leadwright-cli-contract.json cannot make the existing client or the launch-spec check refuse a reply that worked before — I had only read tools and no copy of the base files, so I could not diff the new contract against the old one, apart from the mcpConfigPath arm. That arm was already present in the old hand-edited copy, and the updated contract test pins it: it appears once as a reply property, it is not required, and contractVersion stays 2. I did not trace whether any other reply arm gained a required field, a const or a pattern that server/src/core/leadwright-cli-client.ts or server/src/external/assistant-start/ validates at runtime. This is a gap in my check, not a failure I found.",
+          "suggestion": "Run `git diff origin/main -- server/src/vendor/leadwright/leadwright-cli-contract.json`. Confirm that no reply arm's `required`, `const` or `pattern` got stricter, or that the client does not validate replies against those parts. Record the result in the doubt reply.",
+          "source": "doubt-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-09T12:33:37.938032+00:00",
       "disposition": null,
-      "recorded_by": null,
+      "recorded_by": "doubt-reviewer",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "model_tier": "opus"
     },
     "external_code": {
       "review_type": "external_code",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "completed",
+      "findings_count": 2,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "server/src/core/leadwright-state-reader.ts (new `withoutRemovedAssistantFields`)",
+          "line": null,
+          "finding": "The field is stripped only from top-level assistant records. That matches the AC as long as `allowed_tools` lives directly on the assistant record (which the test confirms), but if it ever appears nested (e.g., inside a `tools` subtree the WebUI doesn't read), validation would still reject. This is consistent with the current vendored schema, so not a defect today — just something the next re-vendor should re-check.",
+          "suggestion": "None required; the comment on the function already scopes it to the known removal.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "server/src/core/leadwright-state-reader.test.ts (new tests)",
+          "line": null,
+          "finding": "The new tests are behavioral and would fail on a wrong implementation (e.g., if the strip were omitted, the closed-schema validation would return `invalid` and `result.ok` would be false). One small note: the \"unknown field refused\" test relies on `makeAssistant` not already injecting `invented_field`; it doesn't, so the test is sound.",
+          "suggestion": "None needed.  Spec compliance check:  1. Re-vendor to latest main with revision recorded — done (`VENDORED_LEADWRIGHT_REVISION` bumped 51c880e → 7c2375c, comment updated to state byte-for-byte, no local edits). 2. Backward-compat for the removed setting — done, with both positive and negative tests matching the AC exactly (old records with `allowed_tools` read fine; an invented field is still `invalid`). 3. Hand-edit from PR 724 reverted / contract now Leadwright-owned — done; the contract test was updated to assert mcpConfigPath is now Leadwright-native (named once, mentioned in the version rule, version stays 2), which would catch any accidental re-hand-edit.  The contract test's new assertion `JSON.stringify(arm?.properties).match(/\"mcpConfigPath\"/g)` could throw on `null` if `arm` were undefined, but the existing `expect(arm?.properties.mcpConfigPath)` line above already guards this in practice (arm is a required reply arm). Not a real defect.  No security issues (no new input surfaces beyond the strip, which only deletes a key before validation). No regressions visible: the strip is applied only to the validation slice, and the test asserts the returned state also lacks the field, confirming the slice (not the raw doc) is what callers receive.  Overall assessment: ship-as-is — the change is small, matches the AC precisely, and the tests pin both the tolerant and the strict behavior.  SHIPWRIGHT_VERDICT: approve",
+          "source": "external-review"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-09T12:31:20.326838+00:00",
       "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] **Findings:**\n\n- Category: edge-case\n- Severity: low\n- File: server/src/core/leadwright-state-reader.ts (new `withoutRemovedAssistantFields`)\n- Finding: The field is stripped only from top-level assistant records. That matches the AC as long as `allowed_tools` lives directly on the assistant record (which the test confirms), but if it ever appears nested (e.g., inside a `tools` subtree the WebUI doesn't read), validation would still reject. This is consistent with the current vendored schema, so not a defect today — just something the next re-vendor should re-check.\n- Suggestion: None required; the comment on the function already scopes it to the known removal.\n\n- Category: test\n- Severity: low\n- File: server/src/core/leadwright-state-reader.test.ts (new tests)\n- Finding: The new tests are behavioral and would fail on a wrong implementation (e.g., if the strip were omitted, the closed-schema validation would return `invalid` and `result.ok` would be false). One small note: the \"unknown field refused\" test relies on `makeAssistant` not already injecting `invented_field`; it doesn't, so the test is sound.\n- Suggestion: None needed.\n\n**Spec compliance check:**\n\n1. Re-vendor to latest main with revision recorded — done (`VENDORED_LEADWRIGHT_REVISION` bumped 51c880e → 7c2375c, comment updated to state byte-for-byte, no local edits).\n2. Backward-compat for the removed setting — done, with both positive and negative tests matching the AC exactly (old records with `allowed_tools` read fine; an invented field is still `invalid`).\n3. Hand-edit from PR 724 reverted / contract now Leadwright-owned — done; the contract test was updated to assert mcpConfigPath is now Leadwright-native (named once, mentioned in the version rule, version stays 2), which would catch any accidental re-hand-edit.\n\nThe contract test's new assertion `JSON.stringify(arm?.properties).match(/\"mcpConfigPath\"/g)` could throw on `null` if `arm` were undefined, but the existing `expect(arm?.proper […truncated]\n\n[openai] - **Category** regression\n- **Severity** medium\n- **Location** `server/src/core/leadwright-state-reader.ts:186`\n- **Finding** Copying assistant entries into a plain object makes `__proto__` behave differently from other IDs. JSON parsing preserves it as an own property, but either `out[id]` assignment invokes the inherited setter. The entry then disappears from own-property validation, so an assistant under that key can carry an invented field without causing the file to be reported as invalid. This affects current files as well as legacy files because the helper copies every assistant entry.\n- **Suggestion** Use `Object.fromEntries` or a null-prototype accumulator to preserve `__proto__` as an own property for schema validation. Add a raw-JSON regression test with an invented field under that key and assert that the reader returns `invalid`.\n\n**Overall assessment** Ship-with-fixes. The revision is recorded and the tests verify legacy-field removal and ordinary unknown-field rejection. Fix the copy step so every assistant entry reaches validation.\n\nSHIPWRIGHT_VERDICT: revise",
+      "verdicts": {
+        "glm": "approve",
+        "openai": "revise"
+      }
     },
     "spec": {
       "review_type": "spec",
-      "status": "pending",
+      "status": "completed",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-09T12:31:20.207251+00:00",
       "disposition": null,
-      "recorded_by": null,
+      "recorded_by": "spec-reviewer",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "model_tier": "opus"
     },
     "plan_internal": {
       "review_type": "plan_internal",
-      "status": "pending",
+      "status": "not_applicable",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
-      "disposition": null,
-      "recorded_by": null,
+      "completed_at": "2026-12-09T12:31:20.588512+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
     },
     "architecture_internal": {
       "review_type": "architecture_internal",
-      "status": "pending",
+      "status": "not_applicable",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
-      "disposition": null,
-      "recorded_by": null,
+      "completed_at": "2026-12-09T12:31:20.743136+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
     }
   }
 }

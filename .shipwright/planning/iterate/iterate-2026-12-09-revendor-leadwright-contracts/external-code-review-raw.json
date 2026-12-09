@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "**Findings:**\n\n- Category: edge-case\n- Severity: low\n- File: server/src/core/leadwright-state-reader.ts (new `withoutRemovedAssistantFields`)\n- Finding: The field is stripped only from top-level assistant records. That matches the AC as long as `allowed_tools` lives directly on the assistant record (which the test confirms), but if it ever appears nested (e.g., inside a `tools` subtree the WebUI doesn't read), validation would still reject. This is consistent with the current vendored schema, so not a defect today \u2014 just something the next re-vendor should re-check.\n- Suggestion: None required; the comment on the function already scopes it to the known removal.\n\n- Category: test\n- Severity: low\n- File: server/src/core/leadwright-state-reader.test.ts (new tests)\n- Finding: The new tests are behavioral and would fail on a wrong implementation (e.g., if the strip were omitted, the closed-schema validation would return `invalid` and `result.ok` would be false). One small note: the \"unknown field refused\" test relies on `makeAssistant` not already injecting `invented_field`; it doesn't, so the test is sound.\n- Suggestion: None needed.\n\n**Spec compliance check:**\n\n1. Re-vendor to latest main with revision recorded \u2014 done (`VENDORED_LEADWRIGHT_REVISION` bumped 51c880e \u2192 7c2375c, comment updated to state byte-for-byte, no local edits).\n2. Backward-compat for the removed setting \u2014 done, with both positive and negative tests matching the AC exactly (old records with `allowed_tools` read fine; an invented field is still `invalid`).\n3. Hand-edit from PR 724 reverted / contract now Leadwright-owned \u2014 done; the contract test was updated to assert mcpConfigPath is now Leadwright-native (named once, mentioned in the version rule, version stays 2), which would catch any accidental re-hand-edit.\n\nThe contract test's new assertion `JSON.stringify(arm?.properties).match(/\"mcpConfigPath\"/g)` could throw on `null` if `arm` were undefined, but the existing `expect(arm?.properties.mcpConfigPath)` line above already guards this in practice (arm is a required reply arm). Not a real defect.\n\nNo security issues (no new input surfaces beyond the strip, which only deletes a key before validation). No regressions visible: the strip is applied only to the validation slice, and the test asserts the returned state also lacks the field, confirming the slice (not the raw doc) is what callers receive.\n\nOverall assessment: ship-as-is \u2014 the change is small, matches the AC precisely, and the tests pin both the tolerant and the strict behavior.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "- **Category** regression\n- **Severity** medium\n- **Location** `server/src/core/leadwright-state-reader.ts:186`\n- **Finding** Copying assistant entries into a plain object makes `__proto__` behave differently from other IDs. JSON parsing preserves it as an own property, but either `out[id]` assignment invokes the inherited setter. The entry then disappears from own-property validation, so an assistant under that key can carry an invented field without causing the file to be reported as invalid. This affects current files as well as legacy files because the helper copies every assistant entry.\n- **Suggestion** Use `Object.fromEntries` or a null-prototype accumulator to preserve `__proto__` as an own property for schema validation. Add a raw-JSON regression test with an invented field under that key and assert that the reader returns `invalid`.\n\n**Overall assessment** Ship-with-fixes. The revision is recorded and the tests verify legacy-field removal and ordinary unknown-field rejection. Fix the copy step so every assistant entry reaches validation.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "code",
+  "capture": {
+    "run_id": "iterate-2026-12-09-revendor-leadwright-contracts",
+    "at": "2026-12-09T12:30:12.937349+00:00"
+  },
+  "verdicts": {
+    "glm": "approve",
+    "openai": "revise"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=revise"
+  }
+}
