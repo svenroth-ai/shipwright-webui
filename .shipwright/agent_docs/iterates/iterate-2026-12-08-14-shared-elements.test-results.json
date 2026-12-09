@@ -4,9 +4,9 @@
     "date": "2026-12-09",
     "unit": {
       "status": "passed",
-      "passed": 12653,
+      "passed": 12692,
       "skipped": 53,
-      "total": 12706
+      "total": 12745
     },
     "integration": {
       "status": "not_run",
@@ -69,7 +69,7 @@
           "evidence": "client/src/components/external/CreateControls.phone.test.tsx PASSED; client/e2e/flows/119-shared-elements.spec.ts PASSED"
         },
         {
-          "behavior": "All-projects plus offers plain Claude",
+          "behavior": "The phone plus opens the Create sheet; All projects offers plain Claude",
           "disposition": "tested",
           "evidence": "client/src/components/external/CreateControls.phone.test.tsx PASSED"
         },
@@ -89,14 +89,19 @@
           "evidence": "client/e2e/flows/117-task-detail-app.spec.ts PASSED"
         },
         {
+          "behavior": "State labels render dark on photo screens and the tapped split button keeps its fill",
+          "disposition": "tested",
+          "evidence": "client/src/styles/on-photo-legibility.test.ts PASSED; client/e2e/flows/119-shared-elements.spec.ts PASSED"
+        },
+        {
           "behavior": "Touch sheets never style a mouse desktop",
           "disposition": "tested",
           "evidence": "client/src/styles/touch-scope.test.ts PASSED; client/e2e/flows/119-shared-elements.spec.ts PASSED"
         }
       ],
       "counts": {
-        "testable": 11,
-        "tested": 11,
+        "testable": 12,
+        "tested": 12,
         "untestable": 0,
         "untested_testable": 0
       },
@@ -111,8 +116,8 @@
       "exit_code": 0,
       "tests_run": 143,
       "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--14\\.shipwright\\runs\\iterate-2026-12-08-14-shared-elements\\surface_verification.log",
-      "timestamp": "2026-12-09T00:51:11.981Z",
-      "attempts": 2
+      "timestamp": "2026-12-09T01:45:37.941Z",
+      "attempts": 1
     },
     "declared_removals": [
       {
