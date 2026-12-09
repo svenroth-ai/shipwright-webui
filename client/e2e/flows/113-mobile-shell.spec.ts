@@ -160,7 +160,8 @@ test.describe("tablet", { tag: ["@FR-01.38"] }, () => {
         const nav = page.getByTestId("sidebar-inline");
         const width = async () => (await nav.boundingBox())!.width;
         await expect(page.getByTestId("tab-bar")).toHaveCount(0);
-        expect(await width()).toBeLessThan(80);
+        // unit 14: a touch rail names its entries, so it is 88px, not 60px
+        expect(await width()).toBeLessThan(96);
         await nav.getByRole("button", { name: /expand/i }).click();
         await expect.poll(width).toBeGreaterThan(180);
         await nav.getByRole("link", { name: "Projects" }).click();
@@ -187,19 +188,26 @@ test.describe("title bar", { tag: ["@FR-01.38"] }, () => {
   for (const width of [390, 820, 1440]) {
     test(`search sits in the same place on Board and Triage at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
-      const places: Array<{ x: number; y: number }> = [];
+      const places: Array<{ x: number; y: number; right: number }> = [];
       for (const [url, id] of [["/", "board-search-input"], ["/triage", "triage-search"]]) {
         await open(page, url);
         const toggle = page.getByTestId(`${id}-toggle`);
         const box = (await toggle.boundingBox())!;
-        places.push({ x: Math.round(box.x), y: Math.round(box.y) });
+        places.push({ x: Math.round(box.x), y: Math.round(box.y), right: Math.round(box.x + box.width) });
         await toggle.click();
         await expect(page.getByTestId(id)).toBeFocused();
         await page.keyboard.press("Escape");
         await expect(page.getByTestId(id)).toHaveCount(0);
         await expect(toggle).toBeFocused();
       }
-      expect(places[0]).toEqual(places[1]);
+      // unit 14: the phone board header is name, search, plus, so there the
+      // magnifier sits left of the board's plus, and left of Triage's filter.
+      if (width < 600) {
+        expect(places[0]!.y).toBe(places[1]!.y);
+        // Triage has the same order: its magnifier sits before its filter button.
+        expect(Math.abs(places[0]!.right - places[1]!.right)).toBeLessThanOrEqual(8);
+        expect(width - places[1]!.right).toBeGreaterThan(20);
+      } else expect(places[0]).toEqual(places[1]);
     });
   }
 

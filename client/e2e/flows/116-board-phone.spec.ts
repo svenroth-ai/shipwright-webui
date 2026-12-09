@@ -317,7 +317,7 @@ test.describe("board on a phone", { tag: ["@FR-01.38"] }, () => {
 
     await page.goto("/");
     await page.locator('[data-testid^="create-menu"]').first().click();
-    await page.getByRole("menuitem", { name: /New task/i }).first().press("Enter");
+    await page.getByTestId("create-menu-item-new-task").press("Enter");
     const created = page.locator('[data-testid^="new-issue-modal-new-"].sw-sheet--bottom');
     await expect(created).toHaveAttribute("data-detent", "full");
     await expect(page.getByTestId("new-issue-launch-btn")).toBeInViewport();
@@ -353,7 +353,7 @@ test.describe("board on a phone", { tag: ["@FR-01.38"] }, () => {
   test("Continue pipeline is a full-height sheet", async ({ page }) => {
     await open(page);
     await page.getByTestId("create-menu-caret").click();
-    await page.getByRole("menuitem", { name: /Continue Pipeline/i }).press("Enter");
+    await page.getByTestId("create-menu-item-continue-pipeline").press("Enter");
     const sheet = page.getByTestId("continue-pipeline-modal");
     await expect(sheet).toHaveClass(/sw-sheet--bottom/);
     await expect(sheet).toHaveAttribute("data-detent", "full");

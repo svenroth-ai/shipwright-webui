@@ -51,6 +51,7 @@ const CANONICAL = ["btn-primary", "btn-primary-split"];
 /** Every component that renders a board/page "New" or "Create" CTA. */
 const CREATE_CTA_FILES = [
   "components/external/CreateMenuSplitButton.tsx",
+  "components/external/PhoneCreateSheet.tsx",
   "components/external/ProjectCreateCascade.tsx",
   "components/external/ProjectCreatePhoneMenu.tsx",
   "pages/ProjectsPage.tsx",

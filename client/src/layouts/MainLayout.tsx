@@ -16,6 +16,7 @@ import { useDensity } from '../hooks/useDensity';
 import { useListKeyboardNav } from '../hooks/useListKeyboardNav';
 import { useKeyboardViewportFit } from '../hooks/useKeyboardViewportFit';
 import { useRouteEnterMotion } from '../hooks/useRouteEnterMotion';
+import { useInputModality } from '../hooks/useInputModality';
 
 export function MainLayout() {
   const { data: inbox = [] } = useExternalInbox();
@@ -31,6 +32,7 @@ export function MainLayout() {
   }, [width, input]);
   // Soft keyboard (touch): size the shell to the visible viewport — see the hook.
   useKeyboardViewportFit();
+  useInputModality();
   const location = useLocation();
   // A task is a pushed screen on a phone: it has its own back arrow and needs the height.
   const showTabBar = isPhone && !location.pathname.startsWith('/tasks/');

@@ -9,7 +9,9 @@
 
 import { AlertTriangle, CheckCircle2, Circle, Loader, PauseCircle, Zap } from "lucide-react";
 
+import { useInputMode } from "../../hooks/useWidthClass";
 import type { ExternalTaskState } from "../../lib/externalApi";
+import { sessionStateLabel } from "../../lib/sessionStateLabel";
 
 /**
  * The SESSION state, verbatim — a quiet technical indicator (dot + word, no
@@ -20,13 +22,14 @@ export function StatePill({ state }: { state: ExternalTaskState }) {
   const tone = statePillTone(state);
   return (
     <span
-      className="inline-flex items-center gap-1 text-[12px] font-medium"
+      className="sw-session-state inline-flex items-center gap-1 text-[12px] font-medium"
+      data-state={state}
       style={{ color: tone.fg }}
       title={`Session state: ${state}`}
       data-testid="session-state"
     >
       <span className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: tone.fg }} aria-hidden="true" />
-      {state}
+      <span className="sw-session-word">{sessionStateLabel(state, useInputMode() === "touch")}</span>
     </span>
   );
 }

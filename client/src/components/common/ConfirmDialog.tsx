@@ -10,6 +10,7 @@
  */
 import * as Dialog from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
+import { useId, useState, type ReactNode } from "react";
 
 import { useWidthClass } from "../../hooks/useWidthClass";
 import { Sheet } from "./Sheet";
@@ -17,25 +18,35 @@ import { Sheet } from "./Sheet";
 interface Props {
   open: boolean;
   title: string;
-  text: string;
+  text: ReactNode;
+  confirmIcon?: ReactNode;
   keepLabel: string;
   confirmLabel: string;
   onKeep: () => void;
   onConfirm: () => void;
   testId: string;
+  /** Where a caller's dialog and buttons already have their own test ids. */
+  testIds?: { dialog: string; keep: string; confirm: string };
 }
 
-export function ConfirmDialog({ open, title, text, keepLabel, confirmLabel, onKeep, onConfirm, testId }: Props) {
-  const phone = useWidthClass() === "compact";
+export function ConfirmDialog({ open, title, text, confirmIcon, keepLabel, confirmLabel, onKeep, onConfirm, testId, testIds }: Props) {
+  const compactNow = useWidthClass() === "compact";
+  // Chosen when it opens: turning the phone must not remount the question.
+  const [atOpen, setAtOpen] = useState({ open, compact: compactNow });
+  if (atOpen.open !== open) setAtOpen({ open, compact: compactNow });
+  const phone = open ? atOpen.compact : compactNow;
+  const textId = useId();
+  const ids = testIds ?? { dialog: testId, keep: `${testId}-keep`, confirm: `${testId}-confirm` };
   const onOpenChange = (next: boolean) => !next && onKeep();
   const content = (
     <>
-      <p className="sw-confirm-text">{text}</p>
+      <p className="sw-confirm-text" id={textId}>{text}</p>
       <div className="sw-confirm-foot">
-        <button type="button" className="btn-outline" onClick={onKeep} data-testid={`${testId}-keep`}>
+        <button type="button" className="btn-outline" onClick={onKeep} data-testid={ids.keep}>
           {keepLabel}
         </button>
-        <button type="button" className="btn-outline btn-outline--danger" onClick={onConfirm} data-testid={`${testId}-confirm`}>
+        <button type="button" className="btn-outline btn-outline--danger" onClick={onConfirm} data-testid={ids.confirm}>
+          {confirmIcon}
           {confirmLabel}
         </button>
       </div>
@@ -43,7 +54,7 @@ export function ConfirmDialog({ open, title, text, keepLabel, confirmLabel, onKe
   );
   if (phone) {
     return (
-      <Sheet open={open} onOpenChange={onOpenChange} title={title} testId={testId}>
+      <Sheet open={open} onOpenChange={onOpenChange} title={title} testId={ids.dialog} describedBy={textId}>
         <div className="sw-confirm">{content}</div>
       </Sheet>
     );
@@ -52,7 +63,7 @@ export function ConfirmDialog({ open, title, text, keepLabel, confirmLabel, onKe
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="sw-sheet-scrim" />
-        <Dialog.Content className="sw-confirm sw-confirm--dialog" data-testid={testId} aria-describedby={undefined}>
+        <Dialog.Content className="sw-confirm sw-confirm--dialog" data-testid={ids.dialog} aria-describedby={textId}>
           <div className="sw-sheet-bar">
             <Dialog.Title className="sw-sheet-title m-0">{title}</Dialog.Title>
             <Dialog.Close className="sw-sheet-close" aria-label="Close">

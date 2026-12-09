@@ -40,16 +40,13 @@ import { useState } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
   ChevronDown,
-  CheckSquare,
   Loader2,
   Plus,
-  RotateCw,
-  Workflow,
 } from "lucide-react";
 
+import { actionVisual } from "./createActionVisuals";
 import type { ActionDefinition } from "../../lib/externalApi";
 import { useDialogHandoff } from "../../hooks/useDialogHandoff";
-import { useWidthClass } from "../../hooks/useWidthClass";
 import {
   CreateMenuSeparator,
   GuidedWizardSection,
@@ -64,60 +61,6 @@ interface CreateMenuSplitButtonProps {
   isLoading?: boolean;
 }
 
-interface ActionVisual {
-  bg: string;
-  fg: string;
-  icon: React.ComponentType<{ size?: number }>;
-  subtitle: string;
-}
-
-// Per-action visual slot — amber/purple/emerald tiles per mockup
-// .new-option-icon.{task,pipeline,iterate} (lines 345–347).
-//
-// Subtitle copy locked per kanban-with-projects.html mockup lines 926-950:
-//   - new-task:     "Standalone task — no pipeline, no copy-command."
-//   - new-pipeline: "Full SDLC from brief to deploy."
-//   - new-iterate:  "Lightweight change on a finished project."
-// We trimmed the mockup's code-literal hints ("Generates claude /shipwright-run …")
-// since those leak implementation into a UI tooltip. The trimmed forms still
-// carry the same semantic distinctions (standalone vs. pipeline vs. iterate).
-const ACTION_VISUALS: Record<string, ActionVisual> = {
-  "new-task": {
-    bg: "#FEF3C7", // amber-100
-    fg: "#92400E", // amber-800 ≈ --color-warning-text
-    icon: CheckSquare,
-    subtitle: "Quick ad-hoc session — no pipeline, no copy-command.",
-  },
-  "new-pipeline": {
-    bg: "#F3E8FF", // purple-100 ≈ --color-purple-bg
-    fg: "#6B21A8", // purple-800 ≈ --color-purple-text
-    icon: Workflow,
-    subtitle: "Full SDLC from brief to deploy.",
-  },
-  "new-iterate": {
-    bg: "#D1FAE5", // emerald-100 ≈ --color-success-bg
-    fg: "#065F46", // emerald-800 ≈ --color-success-text
-    icon: RotateCw,
-    subtitle: "Change after the initial pipeline.",
-  },
-  // iterate/multi-session-run-orchestrator-v2 — synthetic entry injected
-  // by TaskBoardPage when the active project's run-config has a ready
-  // phase_task. Routed to ContinuePipelineModal (NOT NewIssueModal).
-  "continue-pipeline": {
-    bg: "#dbeafe", // blue-100
-    fg: "#1e40af", // blue-800
-    icon: RotateCw,
-    subtitle: "Resume the next phase of an in-progress pipeline.",
-  },
-};
-
-const DEFAULT_VISUAL: ActionVisual = {
-  bg: "var(--color-muted-bg)",
-  fg: "var(--color-muted)",
-  icon: Plus,
-  subtitle: "",
-};
-
 export function CreateMenuSplitButton({
   actions,
   onSelect,
@@ -125,18 +68,11 @@ export function CreateMenuSplitButton({
 }: CreateMenuSplitButtonProps) {
   const [open, setOpen] = useState(false);
   const handoff = useDialogHandoff();
-  // Icon-only on phone (iterate-2026-09-09-phone-touch-targets-plus-cta):
-  // the single-project-scope equivalent of ProjectCreatePhoneMenu's reversal —
-  // "New — choose a project" and this primary half both used to carry a full
-  // label; both now drop it on phone in favour of a square touch target, and
-  // both must move together (Sven flagged fixing one and not the other).
-  const iconOnly = useWidthClass() === "compact";
 
   const primary = actions[0];
   const disabled = isLoading || !primary;
   // `||`, not `??` — an empty-string label (malformed .shipwright-webui/
-  // actions.json) must not survive to become an empty, nameless aria-label
-  // on phone (iterate-2026-09-09-phone-touch-targets-plus-cta doubt-review).
+  // actions.json) must not survive as an empty button.
   const primaryLabel = primary?.label || "New";
 
   return (
@@ -149,14 +85,11 @@ export function CreateMenuSplitButton({
         onClick={() => primary && onSelect(primary)}
         disabled={disabled}
         data-testid="create-menu-primary"
-        // The visible label is the accessible name on desktop (native text
-        // content); icon-only on phone needs an explicit aria-label since
-        // that text disappears — same pattern as ResumeCTA's iconOnly branch.
         aria-label={primaryLabel}
-        className={`bps-main${iconOnly ? " bps-main--icon-only" : ""}`}
+        className="bps-main"
       >
         {isLoading ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />}
-        {!iconOnly && <span className="fit-label">{primaryLabel}</span>}
+        <span className="fit-label">{primaryLabel}</span>
       </button>
       <DropdownMenu.Root open={open} onOpenChange={setOpen}>
         <DropdownMenu.Trigger asChild>
@@ -165,7 +98,7 @@ export function CreateMenuSplitButton({
             disabled={disabled}
             data-testid="create-menu-caret"
             aria-label="More create options"
-            className={`bps-caret${iconOnly ? " bps-caret--touch" : ""}`}
+            className="bps-caret"
           >
             <ChevronDown size={12} />
           </button>
@@ -189,7 +122,7 @@ export function CreateMenuSplitButton({
                 the escape hatch. */}
             <GuidedWizardSection />
             {actions.map((a) => {
-              const v = ACTION_VISUALS[a.id] ?? DEFAULT_VISUAL;
+              const v = actionVisual(a.id);
               const Icon = v.icon;
               // Subtitle: prefer the mockup-locked copy; fall back to whatever
               // the server-provided action description is (keeps custom

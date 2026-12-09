@@ -1,0 +1,133 @@
+{
+  "run_id": "iterate-2026-12-08-14-shared-elements",
+  "date": "2026-12-09T08:52:31.814693Z",
+  "event_at": "2026-12-09T07:04:31.462502+00:00",
+  "type": "change",
+  "complexity": "medium",
+  "prior_source": "default",
+  "branch": "iterate/campaign-mobile-app--14",
+  "spec": null,
+  "tests_passed": true,
+  "adr": "iterate-2026-12-08-14-shared-elements",
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "Touch button labels 16px semi-bold; mouse unchanged",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/119-shared-elements.spec.ts PASSED"
+      },
+      {
+        "behavior": "State label is a grey pill with a coloured dot on touch",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/119-shared-elements.spec.ts PASSED"
+      },
+      {
+        "behavior": "Form fields get a darker border on touch; error frames stay",
+        "disposition": "tested",
+        "evidence": "client/src/styles/touch-scope.test.ts PASSED; client/e2e/flows/119-shared-elements.spec.ts PASSED"
+      },
+      {
+        "behavior": "Back arrow without tile and accent on the active bottom-bar entry",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/119-shared-elements.spec.ts PASSED"
+      },
+      {
+        "behavior": "Tablet rail shows labelled entries",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/119-shared-elements.spec.ts PASSED"
+      },
+      {
+        "behavior": "Phone header: title, search and one plus holding plain Claude and preview",
+        "disposition": "tested",
+        "evidence": "client/src/components/external/CreateControls.phone.test.tsx PASSED; client/e2e/flows/119-shared-elements.spec.ts PASSED"
+      },
+      {
+        "behavior": "The phone plus opens the Create sheet; All projects offers plain Claude",
+        "disposition": "tested",
+        "evidence": "client/src/components/external/CreateControls.phone.test.tsx PASSED"
+      },
+      {
+        "behavior": "Preview cannot be started twice while starting",
+        "disposition": "tested",
+        "evidence": "client/src/components/external/CreateControls.phone.test.tsx PASSED"
+      },
+      {
+        "behavior": "Delete wording warns only when a session may run",
+        "disposition": "tested",
+        "evidence": "client/src/components/external/ConfirmDeleteDialog.test.tsx PASSED"
+      },
+      {
+        "behavior": "Delete on a touch screen asks in the shared question with its testids",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/117-task-detail-app.spec.ts PASSED"
+      },
+      {
+        "behavior": "State labels render dark on photo screens and the tapped split button keeps its fill",
+        "disposition": "tested",
+        "evidence": "client/src/styles/on-photo-legibility.test.ts PASSED; client/e2e/flows/119-shared-elements.spec.ts PASSED"
+      },
+      {
+        "behavior": "Touch sheets never style a mouse desktop",
+        "disposition": "tested",
+        "evidence": "client/src/styles/touch-scope.test.ts PASSED; client/e2e/flows/119-shared-elements.spec.ts PASSED"
+      }
+    ],
+    "counts": {
+      "testable": 12,
+      "tested": 12,
+      "untestable": 0,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "acs": 6,
+      "covered_acs": 6
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "runner": "npm.cmd --prefix client run test:e2e:chromium -- e2e/flows/119-shared e2e/flows/113-mobile e2e/flows/90-phone e2e/flows/90b- e2e/flows/A20- e2e/flows/tablet-mobile-polish e2e/flows/118- e2e/flows/118b- e2e/flows/116- e2e/flows/116b- e2e/flows/117- e2e/flows/117b- e2e/flows/41-delete e2e/flows/90-all-projects e2e/flows/inbox-triage-look e2e/flows/mobile-triage-spacing e2e/flows/114-org e2e/flows/119-org --reporter=line,json",
+    "exit_code": 0,
+    "tests_run": 143,
+    "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--14\\.shipwright\\runs\\iterate-2026-12-08-14-shared-elements\\surface_verification.log",
+    "timestamp": "2026-12-09T08:42:53.571Z",
+    "attempts": 1
+  },
+  "declared_removals": [
+    {
+      "path": ".shipwright/planning/iterate/external_code_review_state.json",
+      "reason": "Single-run review marker that every iterate overwrites; the replaced run keeps its own copy in its run folder."
+    },
+    {
+      "path": "client/src/components/common/ConfirmDialog.tsx",
+      "reason": "Intentional rework of the shared question from unit 4 (its carried items): test ids overridable, question linked as description, sheet or dialog fixed at open. Nothing of it is dropped."
+    },
+    {
+      "path": ".shipwright/planning/01-adopted/spec.md",
+      "reason": "The FR-01.38 row of PR 709 is kept in full; the sentence of this unit is appended to the same line."
+    },
+    {
+      "path": "client/src/components/external/CampaignLaneCard.tsx",
+      "reason": "The pill class line of PR 709 is kept and only gains the sw-lane-pill class for the touch size."
+    },
+    {
+      "path": "client/src/components/external/SingleSessionRunCard.tsx",
+      "reason": "The pill class line of PR 709 is kept and only gains the sw-lane-pill class for the touch size."
+    },
+    {
+      "path": "client/src/styles/org-panels.css",
+      "reason": "The Org card secondary button keeps its 44px minimum height and drops only its own 14px font size, so the shared touch size applies (operator decision 10: same element, same UI)."
+    },
+    {
+      "path": "client/src/components/shipslog/LogEntryRows.tsx",
+      "reason": "The Ship's Log session state chip keeps its lb-chip line and gains the shared session-state class and word span, so a phone or tablet shows the state like the board (spec item 2)."
+    }
+  ],
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": [
+    "touches_shared_infra"
+  ]
+}

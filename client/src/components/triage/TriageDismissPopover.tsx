@@ -76,7 +76,7 @@ export function TriageDismissPopover({ itemId, label, defaultReason = "", pendin
               onClick={() => setOpen(false)}
               disabled={pending}
               data-testid={`triage-dismiss-cancel-${itemId}`}
-              className="h-8 rounded-[var(--radius-button)] px-3 text-sm font-medium text-[var(--color-text)] hover:bg-[var(--color-muted-bg)]"
+              className="sw-btn h-8 rounded-[var(--radius-button)] px-3 text-sm font-medium text-[var(--color-text)] hover:bg-[var(--color-muted-bg)]"
             >
               Cancel
             </button>
@@ -85,7 +85,7 @@ export function TriageDismissPopover({ itemId, label, defaultReason = "", pendin
               onClick={() => void confirm()}
               disabled={pending}
               data-testid={`triage-dismiss-confirm-${itemId}`}
-              className="inline-flex h-8 items-center gap-1.5 rounded-[var(--radius-button)] bg-[var(--color-primary)] px-3 text-sm font-medium text-white hover:bg-[var(--color-primary-hover)] disabled:opacity-50"
+              className="sw-btn inline-flex h-8 items-center gap-1.5 rounded-[var(--radius-button)] bg-[var(--color-primary)] px-3 text-sm font-medium text-white hover:bg-[var(--color-primary-hover)] disabled:opacity-50"
             >
               {pending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               {label}

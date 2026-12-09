@@ -131,9 +131,8 @@ html[data-width="compact"] .page-head .inner { min-height: 55px; gap: 8px; paddi
 html[data-width="compact"] .page-head .page-head-lead,
 html[data-width="compact"] .page-head .page-head-end { min-height: 44px; gap: 8px; }
 html[data-width="compact"] .page-head .page-head-lead:has(.page-title) { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; }
-/* searching takes the whole app bar; the magnifier stays where it was */
-html[data-width="compact"] .page-head[data-search="open"] .page-head-lead,
-html[data-width="compact"] .page-head[data-search="open"] .page-head-end > :not(.page-head-search-toggle) { display: none; }
+/* searching hides only the title (the prototype's .appbar--search); the magnifier and the plus stay */
+html[data-width="compact"] .page-head[data-search="open"] .page-head-lead { display: none; }
 @media (pointer: coarse) {
   .page-head-search-toggle { width: 44px; height: 44px; }
   .page-head-search { height: 44px; }
