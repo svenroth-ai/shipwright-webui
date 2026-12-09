@@ -2,6 +2,7 @@ import path from "node:path";
 import { test, expect } from "@playwright/test";
 
 import { seedCampaign, seedEventsJsonl } from "../helpers/campaign-fixture";
+import { openCampaign } from "../helpers/lane-strip";
 import { cleanupProject, seedProject, setActiveProject, type SeededProject } from "../helpers/fixtures";
 
 /**
@@ -45,13 +46,13 @@ test.describe("Campaigns lane — campaign worktree state", () => {
     await page.goto("/");
     await expect(page.getByTestId("task-board-campaigns-lane")).toBeVisible({ timeout: 15000 });
 
-    await expect(page.getByTestId(`campaign-progress-${RUNNING}`)).toHaveText("1/3");
-    await expect(page.getByTestId(`campaign-lane-card-${FRESH}`)).toBeVisible();
-    await expect(page.getByTestId(`campaign-lane-card-${FRESH}`)).not.toContainText(/complete/i);
-    await expect(page.getByTestId(`campaign-lane-card-${FINISHED}`)).toHaveCount(0);
-    await expect(page.getByTestId(`campaign-lane-card-${QUIET}`)).toHaveCount(0);
+    await expect(page.getByTestId(`campaign-strip-${RUNNING}-toggle`)).toContainText("1 of 3");
+    await expect(page.getByTestId(`campaign-strip-${FRESH}`)).toBeVisible();
+    await expect(page.getByTestId(`campaign-strip-${FRESH}`)).not.toContainText(/complete/i);
+    await expect(page.getByTestId(`campaign-strip-${FINISHED}`)).toHaveCount(0);
+    await expect(page.getByTestId(`campaign-strip-${QUIET}`)).toHaveCount(0);
 
-    await page.getByTestId(`campaign-toggle-${RUNNING}`).click();
+    await openCampaign(page, RUNNING);
     await expect(page.getByTestId("campaign-step-S1")).toHaveAttribute("data-step-status", "complete");
     await expect(page.getByTestId("campaign-step-S3")).toHaveAttribute("data-step-status", "pending");
   });

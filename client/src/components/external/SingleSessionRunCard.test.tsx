@@ -15,7 +15,7 @@ import type {
 // Stub the CTA so the card is tested in isolation (its own deps are covered by
 // MasterRunLaunchButton.test.tsx).
 vi.mock("./MasterRunLaunchButton", () => ({
-  MasterRunLaunchButton: () => <div data-testid="stub-cta" />,
+  MasterRunLaunchButton: ({ label }: { label?: string }) => <div data-testid="stub-cta">{label}</div>,
 }));
 // Stub the design-gate panel + hook — the card only decides WHEN to render it;
 // the panel/overlay are covered by their own tests + E2E flow 100. Mocking the
@@ -87,12 +87,13 @@ describe("SingleSessionRunCard", () => {
     mockUseDesignGate.mockReturnValue({ data: undefined } as ReturnType<typeof useDesignGate>);
   });
 
+  // @covers FR-01.38
   it("renders the run label, status badge and N/total phase progress", () => {
     renderCard(makeConfig({ phase_tasks: [pt("project", "done"), pt("design", "in_progress")] }));
     expect(screen.getByTestId(`single-session-run-card-${RUN_ID}`)).toHaveAttribute("data-run-status", "in_progress");
     expect(screen.getByTestId(`single-session-run-status-in_progress`)).toBeInTheDocument();
     // frontier = design → 1 phase behind, denominator 7
-    expect(screen.getByTestId(`single-session-progress-${RUN_ID}`)).toHaveTextContent("1/7");
+    expect(screen.getByTestId(`single-session-progress-${RUN_ID}`)).toHaveTextContent("1 of 7 phases done");
   });
 
   it("renders one checklist row per phase_task (the real, growing list) with its status", () => {
@@ -110,7 +111,8 @@ describe("SingleSessionRunCard", () => {
     expect(screen.getByTestId(`single-session-phase-${tasks[1].phaseTaskId}`)).toHaveTextContent("split-0");
   });
 
-  it("shows a selective status note for in_progress / awaiting_launch / failed rows", () => {
+  // @covers FR-01.38
+  it("names the state of every phase row", () => {
     const { container } = renderCard(
       makeConfig({
         phase_tasks: [
@@ -123,12 +125,12 @@ describe("SingleSessionRunCard", () => {
       }),
     );
     // Scope to the phase ROW (the run-status badge also says "in progress").
-    expect(container.querySelector('[data-status="in_progress"]')).toHaveTextContent("in progress");
-    expect(container.querySelector('[data-status="awaiting_launch"]')).toHaveTextContent("awaiting launch");
-    expect(container.querySelector('[data-status="failed"]')).toHaveTextContent("failed");
-    // done + backlog carry no status note (icon + struck-through title convey them).
-    expect(container.querySelector('[data-status="done"]')?.textContent).toBe("project");
-    expect(container.querySelector('[data-status="backlog"]')?.textContent).toBe("test");
+    expect(container.querySelector('[data-status="in_progress"]')).toHaveTextContent("Running");
+    expect(container.querySelector('[data-status="awaiting_launch"]')).toHaveTextContent("Ready");
+    expect(container.querySelector('[data-status="failed"]')).toHaveTextContent("Failed");
+    // every row says its state, like the campaign steps
+    expect(container.querySelector('[data-status="done"]')?.textContent).toBe("projectDone");
+    expect(container.querySelector('[data-status="backlog"]')?.textContent).toBe("testPending");
   });
 
   it("has NO per-phase Continue button (the multi-session anti-pattern it replaces)", () => {
@@ -152,9 +154,19 @@ describe("SingleSessionRunCard", () => {
     expect(screen.getByTestId(`single-session-diagnostics-${RUN_ID}`)).toHaveTextContent("1 phase_task");
   });
 
+  // @covers FR-01.38
   it("a complete run shows 7/7 and 100% progress", () => {
     renderCard(makeConfig({ status: "complete", phase_tasks: [pt("project", "done")] }));
-    expect(screen.getByTestId(`single-session-progress-${RUN_ID}`)).toHaveTextContent("7/7");
+    expect(screen.getByTestId(`single-session-progress-${RUN_ID}`)).toHaveTextContent("7 of 7 phases done");
+  });
+
+  // @covers FR-01.45
+  it("names the button below a waiting design gate Resume", () => {
+    mockUseDesignGate.mockReturnValue({
+      data: { active: true, phaseTaskId: "ptk-x", phase: "design" },
+    } as ReturnType<typeof useDesignGate>);
+    renderCard(makeConfig({ phase_tasks: [pt("design", "in_progress")] }));
+    expect(screen.getByTestId("stub-cta")).toHaveTextContent("Resume");
   });
 
   // @covers FR-01.45

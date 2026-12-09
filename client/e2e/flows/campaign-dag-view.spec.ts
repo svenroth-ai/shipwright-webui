@@ -1,3 +1,4 @@
+import { openCampaign } from "../helpers/lane-strip";
 import { test, expect } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
@@ -29,6 +30,7 @@ function git(cwd: string, ...args: string[]): string {
   return execFileSync("git", ["-c", "user.email=e2e@example.com", "-c", "user.name=e2e", ...args], { cwd, encoding: "utf8" }).trim();
 }
 
+// @covers FR-01.33
 test.describe("Campaign dependency-graph view", () => {
   let projectDir = "";
   let projectId = "";
@@ -102,8 +104,8 @@ test.describe("Campaign dependency-graph view", () => {
   async function openCard(page: import("@playwright/test").Page) {
     await page.goto(`/?projectId=${encodeURIComponent(projectId)}`);
     await expect(page.getByTestId("task-board-page")).toBeVisible();
-    await expect(page.getByTestId(`campaign-lane-card-${SLUG}`)).toBeVisible({ timeout: 15000 });
-    await page.getByTestId(`campaign-toggle-${SLUG}`).click();
+    await openCampaign(page, SLUG);
+    await expect(page.getByTestId(`campaign-lane-card-${SLUG}`)).toBeVisible();
   }
 
   test("real scheduler verdict: A done, B ready with a guided Launch, C waits on B — and the server refuses C", async ({ page, request }) => {

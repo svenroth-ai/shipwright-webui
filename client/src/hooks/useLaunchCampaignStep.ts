@@ -20,6 +20,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { createTask, type CopyCommandForms } from "../lib/externalApi";
 import { launchCampaignStepRun } from "../lib/campaignsApi";
 import { launchCampaignTask, type LaunchCampaignResult } from "./useLaunchCampaign";
+import { campaignStepTitle } from "./useCampaignStepSession";
 
 export type { LaunchCampaignResult } from "./useLaunchCampaign";
 
@@ -48,7 +49,7 @@ export async function launchCampaignStep(
     {
       project: args.project,
       // A short, glanceable task title: "<slug> · <stepId>".
-      title: `${args.slug} · ${args.stepId}`,
+      title: campaignStepTitle(args.slug, args.stepId),
       runtime: args.runtime,
       performLaunch: (taskId) => deps.launch(taskId, args.slug, args.stepId),
     },

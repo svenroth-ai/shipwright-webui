@@ -35,6 +35,8 @@
 @import "./styles/select.css";         /* drop-down chevron on touch */
 @import "./styles/sheet.css";          /* bottom sheet / side panel, undo toast, segmented control */
 @import "./styles/board.css";          /* Task Board on phone and tablet (FR-01.38) */
+@import "./styles/board-strips.css";   /* pipeline and campaign strips (FR-01.38) */
+@import "./styles/board-desk.css";     /* Task Board on the desktop (FR-01.38) */
 @import "./styles/touch.css";          /* pointer: coarse - 16px fields, 44px hit areas (FR-01.38) */
 @import "./styles/touch-type.css";     /* touch text sizes of the Inbox and Triage lists (FR-01.38) */
 

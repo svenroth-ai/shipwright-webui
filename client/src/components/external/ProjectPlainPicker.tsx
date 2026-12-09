@@ -11,6 +11,7 @@
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Terminal } from "lucide-react";
 
+import { useDialogHandoff } from "../../hooks/useDialogHandoff";
 import {
   ProjectActionsLoader,
   ProjectDot,
@@ -26,6 +27,7 @@ export function ProjectPlainPicker({
   isLoading = false,
 }: ProjectCascadeProps) {
   const disabled = isLoading || projects.length === 0;
+  const handoff = useDialogHandoff();
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
@@ -45,6 +47,7 @@ export function ProjectPlainPicker({
           align="end"
           sideOffset={6}
           data-testid="plain-cascade-content"
+          onCloseAutoFocus={handoff.onCloseAutoFocus}
           className={`${SURFACE_CLS} min-w-[220px]`}
         >
           <div className="px-2.5 py-1.5 text-[12px] font-semibold uppercase tracking-wide text-[var(--color-muted)]">
@@ -60,7 +63,7 @@ export function ProjectPlainPicker({
               {(actions) => (
                 <DropdownMenu.Item
                   data-testid={`plain-cascade-project-${p.id}`}
-                  onSelect={() => onSelect(actions[0], p.id)}
+                  onSelect={() => handoff.later(() => onSelect(actions[0], p.id))}
                   className={ROW_CLS}
                 >
                   <ProjectDot project={p} />

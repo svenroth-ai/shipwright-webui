@@ -1,3 +1,4 @@
+import { openCampaign } from "../helpers/lane-strip";
 import { test, expect } from "@playwright/test";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -122,9 +123,8 @@ test.describe("Triage Start Campaign action (FR-01.33)", () => {
 
       // 5. The board now shows the campaign that was hidden while draft.
       await expect(page.getByTestId("task-board-page")).toBeVisible({ timeout: 15000 });
-      await expect(page.getByTestId(`campaign-lane-card-${SLUG}`)).toBeVisible({
-        timeout: 15000,
-      });
+      await openCampaign(page, SLUG);
+      await expect(page.getByTestId(`campaign-lane-card-${SLUG}`)).toBeVisible();
     } finally {
       try {
         if (projectId) {

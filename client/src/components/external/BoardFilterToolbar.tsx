@@ -5,14 +5,13 @@
  * Extracted from TaskBoardPage (which sits at its bloat ceiling) when the board
  * grew three new axes. Order, left → right:
  *   (text search lives in the title bar) · session state (technical) · task state (yours) · tags ·
- *   lead tags / waiting-on-PO (org-chart gated) · claimed.
+ *   assistants / waiting-on-PO (org-chart gated) · claimed · lanes.
  * All state lives in `useBoardFilters`; this component only renders it.
  */
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Flag, Tag } from "lucide-react";
 
 import type { useBoardFilters } from "../../hooks/useBoardFilters";
-import { useTouchLayout } from "../../hooks/useTouchLayout";
 import type { TagMode } from "../../lib/boardFilterModel";
 import { StatusFilterMenu } from "./BoardStatusFilter";
 import { ClaimFilterToggle } from "./ClaimFilterToggle";
@@ -28,8 +27,6 @@ const modeCls =
 
 export function BoardFilterToolbar({ filters: f }: { filters: Filters }) {
   const { stateOptions, stateTotal, tagOptions } = useBoardFacets(f);
-  // Tablet: the lanes can be hidden here (the desktop board is unchanged).
-  const touchLayout = useTouchLayout();
 
   return (
     <>
@@ -100,7 +97,7 @@ export function BoardFilterToolbar({ filters: f }: { filters: Filters }) {
       />
       {/* FR-04.22 — independent claim axis (never a 5th ExternalTaskState). */}
       <ClaimFilterToggle active={f.claimFilter} onToggle={f.toggleClaim} />
-      {touchLayout && <LaneFilterMenu />}
+      <LaneFilterMenu />
     </>
   );
 }

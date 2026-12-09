@@ -1,0 +1,14 @@
+{
+  "run_id": "iterate-2026-12-08-2-board-desk",
+  "date": "2026-12-08",
+  "section": "Iterate - change: desktop task board",
+  "title": "Desktop board reuses the phone and tablet lane strips; create dialogs open after their menu",
+  "context": "The desktop board differed from the signed-off prototype, and after choosing a project in a create menu the next Space or Enter opened that menu over the form.",
+  "decision": "Desktop uses the same lane strips, stored lane choice and filter as phone and tablet; columns are 300-400px and centred; a menu entry opens its dialog only after the menu has returned focus (useDialogHandoff).",
+  "consequences": "One variant of strips and lanes at every width; the campaign card has no collapse of its own. The hand-off rests on Radix focus order, guarded by browser spec 117. Owner check on the iPad is open.",
+  "rationale": "Reuse avoids a second variant of the same element. Architecture and plan reviews (internal and external) approved or asked for revisions only; hidden-lane polling stops for campaigns only.",
+  "rejected": "A desktop-only strip component; suppressing the menu's focus return; scrolling the columns sideways below 900px.",
+  "commit": "",
+  "architecture_impact": "convention",
+  "spec_ref": ""
+}

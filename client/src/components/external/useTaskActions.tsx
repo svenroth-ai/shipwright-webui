@@ -26,6 +26,26 @@ import { useDoneGuard } from "./useDoneGuard";
 
 const NONTERMINAL_STATES: ExternalTaskState[] = ["active", "idle", "awaiting_external_start"];
 
+/** The one button of a task: Backlog (never launched) → green Launch. Active,
+ *  idle or a draft that ran → Resume. A running assistant session is only
+ *  opened. Done → nothing. */
+export function taskPrimaryAction(task: ExternalTask): ReactNode {
+  const isDraft = task.state === "draft";
+  // A `draft` that has already run must Resume, never fresh-Launch: Claude
+  // rejects a used session id (FR-01.01 AC-6).
+  const launchedBefore = hasLaunchedBefore(task);
+  const resume = (isDraft && launchedBefore) || task.state === "idle" || task.state === "active";
+  const launch = isDraft && !launchedBefore;
+  if (task.state === "done") return null;
+  if (workSessionRunning(task)) return <OpenTerminalButton taskId={task.taskId} />;
+  if (!launch && !resume) return null;
+  return (
+    <span data-testid={`task-card-${launch ? "launch" : "resume"}-${task.taskId}`}>
+      <TerminalLaunchButton task={task} variant="solid" color={launch ? "green" : "orange"} size="xs" resume={resume} />
+    </span>
+  );
+}
+
 export function useTaskActions(task: ExternalTask): { menu: ReactNode; primary: ReactNode; dialogs: ReactNode } {
   const done = useDoneGuard();
   const host = useTaskDialogs();
@@ -38,12 +58,7 @@ export function useTaskActions(task: ExternalTask): { menu: ReactNode; primary: 
   // that traps focus and unmounts the dialog when the menu closes).
   const [editOpen, setEditOpen] = useState(false);
 
-  const workRunning = workSessionRunning(task);
-  const isDraft = task.state === "draft";
   const isDone = task.state === "done";
-  // A `draft` that has already run must Resume, never fresh-Launch: Claude
-  // rejects a used session id (FR-01.01 AC-6).
-  const launchedBefore = hasLaunchedBefore(task);
 
   const onDelete = () => {
     const run = () => deleteMut.mutate(task.taskId);
@@ -69,17 +84,7 @@ export function useTaskActions(task: ExternalTask): { menu: ReactNode; primary: 
     />
   );
 
-  // Backlog (never launched) → green Launch. Active, idle or a draft that ran →
-  // Resume. A running assistant session is only opened. Done → nothing.
-  const resume = (isDraft && launchedBefore) || task.state === "idle" || task.state === "active";
-  const launch = isDraft && !launchedBefore;
-  const primary = isDone ? null : workRunning ? (
-    <OpenTerminalButton taskId={task.taskId} />
-  ) : launch || resume ? (
-    <span data-testid={`task-card-${launch ? "launch" : "resume"}-${task.taskId}`}>
-      <TerminalLaunchButton task={task} variant="solid" color={launch ? "green" : "orange"} size="xs" resume={resume} />
-    </span>
-  ) : null;
+  const primary = taskPrimaryAction(task);
 
   const dialogs = host ? null : (
     <>

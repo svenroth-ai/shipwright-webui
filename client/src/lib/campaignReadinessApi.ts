@@ -45,6 +45,8 @@ export type CampaignReadiness =
   | { status: "failed"; reason: string };
 
 export const READINESS_API_POLL_MS = 20_000;
+/** A closed campaign line: rarely, the answer only names its button. */
+export const READINESS_IDLE_POLL_MS = 300_000;
 
 export const campaignReadinessKey = (projectId: string, slug: string) =>
   ["campaign-readiness", projectId, slug] as const;
