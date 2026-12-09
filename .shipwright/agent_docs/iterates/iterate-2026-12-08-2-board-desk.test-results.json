@@ -4,9 +4,9 @@
     "date": "2026-12-08",
     "unit": {
       "status": "passed",
-      "passed": 12647,
+      "passed": 12656,
       "skipped": 53,
-      "total": 12700
+      "total": 12709
     },
     "e2e": {
       "status": "passed",
@@ -97,6 +97,21 @@
           "evidence": "client/e2e/flows/117-board-desk.spec.ts PASSED"
         },
         {
+          "behavior": "a campaign step with a live task offers Open on line and row; a closed task offers Launch again",
+          "disposition": "tested",
+          "evidence": "CampaignStripLaunchGuard.test.tsx PASSED"
+        },
+        {
+          "behavior": "both pipeline cards show one header with the phase count in every state",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/117-board-desk.spec.ts and SingleSessionRunCard.test.tsx PASSED"
+        },
+        {
+          "behavior": "a named continuation is refused while an unnamed one runs; the button below a design gate reads Review mockups",
+          "disposition": "tested",
+          "evidence": "CampaignStripAction.test.tsx and SingleSessionRunCard.test.tsx PASSED"
+        },
+        {
           "behavior": "AC5 visual review of all changed screens passes",
           "disposition": "untestable",
           "reason_code": "requires-manual-visual-judgment",
@@ -110,8 +125,8 @@
         }
       ],
       "counts": {
-        "testable": 15,
-        "tested": 15,
+        "testable": 18,
+        "tested": 18,
         "untestable": 2,
         "untested_testable": 0
       },
@@ -126,7 +141,7 @@
       "exit_code": 0,
       "tests_run": 123,
       "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--2\\.shipwright\\runs\\iterate-2026-12-08-2-board-desk\\surface_verification.log",
-      "timestamp": "2026-12-08T23:53:52.802Z",
+      "timestamp": "2026-12-09T00:36:30.168Z",
       "attempts": 1
     },
     "declared_removals": [
@@ -142,7 +157,7 @@
   },
   "source_state": {
     "run_id": "iterate-2026-12-08-2-board-desk",
-    "commit": "ad8be29503eb65d06c5e8d3e83d63baaae5bcad3",
+    "commit": "a2fa25bc8e359c489fdc443bbd665ecd12629763",
     "dirty": false,
     "base": null,
     "release": null

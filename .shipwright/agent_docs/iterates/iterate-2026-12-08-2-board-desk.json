@@ -1,7 +1,7 @@
 {
   "run_id": "iterate-2026-12-08-2-board-desk",
-  "date": "2026-12-09T00:04:19.313760Z",
-  "event_at": "2026-12-08T23:54:08.605919+00:00",
+  "date": "2026-12-09T00:37:18.300213Z",
+  "event_at": "2026-12-09T00:36:58.718707+00:00",
   "type": "change",
   "complexity": "medium",
   "branch": "iterate/campaign-mobile-app--2",
@@ -87,6 +87,21 @@
         "evidence": "client/e2e/flows/117-board-desk.spec.ts PASSED"
       },
       {
+        "behavior": "a campaign step with a live task offers Open on line and row; a closed task offers Launch again",
+        "disposition": "tested",
+        "evidence": "CampaignStripLaunchGuard.test.tsx PASSED"
+      },
+      {
+        "behavior": "both pipeline cards show one header with the phase count in every state",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/117-board-desk.spec.ts and SingleSessionRunCard.test.tsx PASSED"
+      },
+      {
+        "behavior": "a named continuation is refused while an unnamed one runs; the button below a design gate reads Review mockups",
+        "disposition": "tested",
+        "evidence": "CampaignStripAction.test.tsx and SingleSessionRunCard.test.tsx PASSED"
+      },
+      {
         "behavior": "AC5 visual review of all changed screens passes",
         "disposition": "untestable",
         "reason_code": "requires-manual-visual-judgment",
@@ -100,8 +115,8 @@
       }
     ],
     "counts": {
-      "testable": 15,
-      "tested": 15,
+      "testable": 18,
+      "tested": 18,
       "untestable": 2,
       "untested_testable": 0
     },
@@ -116,7 +131,7 @@
     "exit_code": 0,
     "tests_run": 123,
     "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--2\\.shipwright\\runs\\iterate-2026-12-08-2-board-desk\\surface_verification.log",
-    "timestamp": "2026-12-08T23:53:52.802Z",
+    "timestamp": "2026-12-09T00:36:30.168Z",
     "attempts": 1
   },
   "exemptions": {
