@@ -325,7 +325,7 @@ test.describe("late sources on the phone (Inbox)", { tag: ["@FR-01.64", "@FR-01.
 for (const [name, viewport, touch] of [["phone", PHONE, true], ["desktop", DESKTOP, false]] as const) {
   test.describe(`triage scope switch (${name})`, { tag: ["@FR-01.64"] }, () => {
     test.use({ viewport, hasTouch: touch, isMobile: name === "phone", contextOptions: { reducedMotion: "reduce" } });
-    test(`${name}: triage: switching to a project that is still loading shows the Loading card, not a blank body`, async ({ page, request }) => {
+    test(`${name}: triage: switching to a project that is still loading shows the Loading card, not a blank body`, async ({ page }) => {
       const [harbor, docs] = triage;
       // Docs answers late: the first load waits for it (skeleton). Scoping to Harbor ends that wait, the list shows; scoping to docs then loads.
       await page.route(`**/api/triage/${docs!.projectId}`, async (route) => {
