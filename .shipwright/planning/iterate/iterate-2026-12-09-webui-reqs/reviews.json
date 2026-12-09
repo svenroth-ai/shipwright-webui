@@ -125,18 +125,55 @@
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 0,
-      "findings": [],
+      "findings_count": 4,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": ".shipwright/triage.jsonl",
+          "line": 842,
+          "finding": "A swept outbox line titles an already dismissed card [running].",
+          "suggestion": "Not changed: worktree setup sweeps pending outbox records into the iterate branch by design; cosmetic title only.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": ".shipwright/planning/01-adopted/spec.md",
+          "line": 803,
+          "finding": "FR-01.33 note stated a disputed draft-visibility behaviour.",
+          "suggestion": "Fixed: clause removed, item stays open.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": ".shipwright/planning/01-adopted/spec.md",
+          "line": 610,
+          "finding": "FR-01.29 note omitted the secure-page condition.",
+          "suggestion": "Fixed.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": ".shipwright/planning/01-adopted/spec.md",
+          "line": 184,
+          "finding": "FR-01.16 criterion still speaks of an override deferring to bundled actions.",
+          "suggestion": "Open: listed in the audit.",
+          "source": "code-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": "2026-12-09T02:42:46.425811+00:00",
+      "completed_at": "2026-12-09T03:15:44.193527+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "02d5ec5457f2cb409bc121655e3ab4983e7e6aa6",
-      "reviewer_notes": "Final round: no defects, spec and audit agree. Earlier rounds raised six findings and then two; each was corrected or left unchanged for the owner."
+      "reviewed_commit": "b9cc74dfff4d4bc0d46b37ee5895a9e15b02c5c4",
+      "reviewer_notes": "No weakened safety, permission or user-facing promise found outside the open items."
     },
     "doubt": {
       "review_type": "doubt",
@@ -144,51 +181,51 @@
       "findings_count": 4,
       "findings": [
         {
-          "severity": "high",
-          "category": "hidden coupling (privacy)",
-          "file": "server/src/terminal/scrollback-store.ts:343",
-          "line": null,
-          "finding": "Claim under doubt: FR-01.28 one-day retention criterion is true — The replayed screen snapshot is never swept (scrollback-store.ts:343 matches only log files).",
-          "suggestion": "Addressed: marked unsure, question snapshot-retention.",
-          "source": "doubt-reviewer"
-        },
-        {
           "severity": "medium",
-          "category": "boundary and contract (permission)",
-          "file": "server/src/routes/org-writes.ts:14-20",
+          "category": "hidden coupling",
+          "file": ".shipwright/triage.jsonl",
           "line": null,
-          "finding": "Claim under doubt: FR-01.71 (C): every remaining write checks assistant membership — countersign and reject carry no membership gate (org-writes.ts).",
-          "suggestion": "Addressed: marked unsure, question countersign-gate.",
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "medium",
-          "category": "reversibility / safety",
-          "file": "client/src/components/terminal/useAutoLaunch.ts:5-10",
-          "line": null,
-          "finding": "Claim under doubt: Resume-on-active rewrites are safe — They drop the older no-button / open-terminal guard and rest on an unspecified confirmation step.",
-          "suggestion": "Addressed: the three rewrites were reverted to unsure, question resume-on-live.",
+          "finding": "Claim under doubt: only spec records change — A swept triage outbox line titles a dismissed card [running].",
+          "suggestion": "Addressed: kept, the sweep is by design and the effect is a title only.",
           "source": "doubt-reviewer"
         },
         {
           "severity": "low",
-          "category": "boundary and contract",
-          "file": "server/src/core/reminder-mail/ledger.ts:95-98",
+          "category": "reversibility",
+          "file": ".shipwright/planning/01-adopted/spec.md",
           "line": null,
-          "finding": "Claim under doubt: FR-01.77 at most 3 tries per day — Tries are reset when the operator fixes the mail settings.",
-          "suggestion": "Addressed: marked unsure, question mail-retry.",
+          "finding": "Claim under doubt: FR-01.27 reset text is complete — The code deletes one more location for shared projects.",
+          "suggestion": "Open: listed in the audit.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "privacy wording",
+          "file": ".shipwright/planning/01-adopted/spec.md",
+          "line": null,
+          "finding": "Claim under doubt: FR-01.19 rewrite only aligns wording — It records that gitignored names are listed by default.",
+          "suggestion": "Addressed: operator question added to the audit.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "internal consistency",
+          "file": ".shipwright/planning/01-adopted/spec.md",
+          "line": null,
+          "finding": "Claim under doubt: the spec is consistent with itself — Two sentence pairs in FR-01.16 and FR-01.01 read as contradictions.",
+          "suggestion": "Open: listed in the audit.",
           "source": "doubt-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-09T02:42:04.079358+00:00",
+      "completed_at": "2026-12-09T03:15:44.358496+00:00",
       "disposition": null,
       "recorded_by": "doubt-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "1cb7407e2124e74f22e8b3cacc7f39a4d01ad7bc"
+      "reviewed_commit": "b9cc74dfff4d4bc0d46b37ee5895a9e15b02c5c4"
     },
     "external_code": {
       "review_type": "external_code",
@@ -249,14 +286,14 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-09T02:28:34.776780+00:00",
+      "completed_at": "2026-12-09T03:15:44.075719+00:00",
       "disposition": null,
       "recorded_by": "spec-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "9eb995587649d8a02cdfc33556e94e95fa83a0a2"
+      "reviewed_commit": "b9cc74dfff4d4bc0d46b37ee5895a9e15b02c5c4"
     },
     "plan_internal": {
       "review_type": "plan_internal",

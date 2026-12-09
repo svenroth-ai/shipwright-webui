@@ -993,3 +993,10 @@ Left unchanged:
 - Doubt review: Resume on a live task (three criteria), snapshot retention, countersign check and the mail retry count are left unchanged for the owner.
 
 The external code review was sent a compact summary of the changes only, so its notes about missing `keep` verdicts and test results do not apply to this file. Open pull requests checked at the start and before the test run: #716, #715, #713; skipped items are listed above.
+
+## Final review round (orchestrator)
+
+- FR-01.33, campaign status filter criterion: the draft / Start campaign clause was removed again (disputed, still open under campaign-readonly and lane-visibility). Only the all-steps-done clause stays: rewrite, part unsure.
+- FR-01.29 note: added the https or localhost condition.
+- Open, new: should gitignored files (for example .env) be listed by default when the app is reached remotely (FR-01.19)? Today they are.
+- Open, low: FR-01.16 lead-foundation criterion still speaks of an override deferring to bundled actions; FR-01.27 reset text names fewer deletions than the code makes; FR-01.01 uses the same words for board columns and task states.

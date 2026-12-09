@@ -1,8 +1,39 @@
-{"stage": "doubt", "gating": "advisory-must-address", "reviewed_commit": "1cb7407e2124e74f22e8b3cacc7f39a4d01ad7bc",
+{
+ "stage": "doubt",
+ "gating": "advisory-must-address",
  "doubts": [
-  {"severity": "high", "lens": "hidden coupling (privacy)", "claim_under_doubt": "FR-01.28 one-day retention criterion is true", "disproof_attempt": "The replayed screen snapshot is never swept (scrollback-store.ts:343 matches only log files).", "file": "server/src/terminal/scrollback-store.ts:343", "what_would_resolve_it": "Addressed: marked unsure, question snapshot-retention."},
-  {"severity": "medium", "lens": "boundary and contract (permission)", "claim_under_doubt": "FR-01.71 (C): every remaining write checks assistant membership", "disproof_attempt": "countersign and reject carry no membership gate (org-writes.ts).", "file": "server/src/routes/org-writes.ts:14-20", "what_would_resolve_it": "Addressed: marked unsure, question countersign-gate."},
-  {"severity": "medium", "lens": "reversibility / safety", "claim_under_doubt": "Resume-on-active rewrites are safe", "disproof_attempt": "They drop the older no-button / open-terminal guard and rest on an unspecified confirmation step.", "file": "client/src/components/terminal/useAutoLaunch.ts:5-10", "what_would_resolve_it": "Addressed: the three rewrites were reverted to unsure, question resume-on-live."},
-  {"severity": "low", "lens": "boundary and contract", "claim_under_doubt": "FR-01.77 at most 3 tries per day", "disproof_attempt": "Tries are reset when the operator fixes the mail settings.", "file": "server/src/core/reminder-mail/ledger.ts:95-98", "what_would_resolve_it": "Addressed: marked unsure, question mail-retry."}
+  {
+   "severity": "medium",
+   "lens": "hidden coupling",
+   "claim_under_doubt": "only spec records change",
+   "disproof_attempt": "A swept triage outbox line titles a dismissed card [running].",
+   "file": ".shipwright/triage.jsonl",
+   "what_would_resolve_it": "Addressed: kept, the sweep is by design and the effect is a title only."
+  },
+  {
+   "severity": "low",
+   "lens": "reversibility",
+   "claim_under_doubt": "FR-01.27 reset text is complete",
+   "disproof_attempt": "The code deletes one more location for shared projects.",
+   "file": ".shipwright/planning/01-adopted/spec.md",
+   "what_would_resolve_it": "Open: listed in the audit."
+  },
+  {
+   "severity": "low",
+   "lens": "privacy wording",
+   "claim_under_doubt": "FR-01.19 rewrite only aligns wording",
+   "disproof_attempt": "It records that gitignored names are listed by default.",
+   "file": ".shipwright/planning/01-adopted/spec.md",
+   "what_would_resolve_it": "Addressed: operator question added to the audit."
+  },
+  {
+   "severity": "low",
+   "lens": "internal consistency",
+   "claim_under_doubt": "the spec is consistent with itself",
+   "disproof_attempt": "Two sentence pairs in FR-01.16 and FR-01.01 read as contradictions.",
+   "file": ".shipwright/planning/01-adopted/spec.md",
+   "what_would_resolve_it": "Open: listed in the audit."
+  }
  ],
- "summary": "No removal retires a live promise. Four doubts, all addressed by leaving the text unchanged for the owner."}
+ "summary": "No high-severity doubt on the final state. Pre-existing gaps stay listed for the operator."
+}
