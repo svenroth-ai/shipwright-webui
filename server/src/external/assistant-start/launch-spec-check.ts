@@ -41,7 +41,10 @@
  *     `mcpConfigPath` is optional: when present it is a regular file (no link)
  *     directly inside the task settings folder, checked like `settingsPath`, and
  *     is never read here; `--strict-mcp-config` stays, so it is the only MCP
- *     server file a session loads;
+ *     server file a session loads. The WebUI does NOT bound what the servers in that
+ *     file may do or which of their tools `allowedTools` names (`mcp__<server>__<tool>`
+ *     is an admitted plain name): that fence is the launcher's, which is why the file
+ *     must come from the launcher's own settings folder;
  *     every plugin folder is an existing absolute folder;
  *   - `kind` is the task's own kind (a task of the row's kind `wake` is
  *     launched only as `wake`, never as another kind's perimeter);
