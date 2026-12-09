@@ -112,15 +112,83 @@
     },
     "external_code": {
       "review_type": "external_code",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "completed",
+      "findings_count": 7,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "spec",
+          "file": "(entire diff)",
+          "line": null,
+          "finding": "The first acceptance criterion — `test-chain.md` in the iterate folder with per-criterion test mapping, per-test classes, uncovered-criteria list, too-broad requirements, and removed-tests-with-three-votes — is not in the diff. The change is pure tag/title cleanup; the report deliverable is absent (or at least not shown), and removed `@covers` bindings (e.g. FR-01.30 across all triage tests, FR-01.66 on VerdictBanner) appear nowhere in a report as required (\"report every claim the test does not back\" / removed tags with votes where applicable).",
+          "suggestion": "Include the `test-chain.md` artifact in this change, or point to the commit that adds it; without it the AC cannot be verified.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "client/src/components/external/EditableTaskTitle.mobile.test.tsx:66 and :98, client/src/components/external/SmartViewer.test.tsx:236, client/src/components/external/TaskDetailHeader.phone.test.tsx",
+          "line": 109,
+          "finding": "The rewritten comment lines lost the `@covers` marker and gained a stray control character: the new lines read `// \\x012026-09-06-tablet-ipad-ux-pass` etc. (a literal `0x01` byte before the date — visible as the doubled space in the diff). These are tests anchored to `iterate-2026-09-06-tablet-ipad-ux-pass`; stripping the tag and leaving a corrupted identifier means the chain tooling can no longer find these bindings at all.",
+          "suggestion": "Restore the `@covers iterate-2026-09-06-tablet-ipad-ux-pass` / `@covers iterate-2026-08-31-shipslog-documents-panel` markers and remove the stray `0x01` byte.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "client/e2e/flows/107-custom-stack-profiles.spec.ts:20, 108-…:43, config-new-place.spec.ts:26, run-config-reader.layout.test.ts:62, shipwright-config-path.test.ts",
+          "line": 88,
+          "finding": "Several `@covers` tags on `test.skip`/`beforeEach`/`afterEach` blocks were removed or deduplicated. That is consistent with removing ritual tags, but per the rules the resulting unbound tests must be classed and listed (e.g. `module_anchored` vs `candidate`), and a kept test protecting user-visible behaviour with no criterion must be reported as a missing criterion. None of that reporting is visible here.",
+          "suggestion": "Ensure these tests are classified in `test-chain.md` (module_anchored if a bound test reaches the same module), and report any missing criteria they protect.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "regression",
+          "file": "client/e2e/flows/106-terminal-file-links.spec.ts",
+          "line": 170,
+          "finding": "Two `// @covers` lines merged into one `// @covers FR-01.28, FR-01.66`. If the chain-extraction tooling greps for a single id per `@covers` line (as every other tag in the codebase implies), this test now silently loses both bindings — worse than the \"weak fit\" it was meant to fix.",
+          "suggestion": "Keep one criterion per `@covers` line, as everywhere else in the repo.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "spec",
+          "file": "client/src/components/external/SmartViewer/MarkdownRenderer.test.tsx",
+          "line": 43,
+          "finding": "Title says \"(FR-01.35)\" while the previous title referenced \"FR-01.34 AC1\"; the tag inside is `@covers FR-01.35`. If this was a U9c weak-fit correction, fine — but the spec requires the correction (and the old id) to be reported in `test-chain.md`; no evidence it was.",
+          "suggestion": "Record the re-binding FR-01.34 → FR-01.35 in the report.  Overall: the mechanical tag cleanup is mostly sound, but the deliverable that defines this task (`test-chain.md`) is missing, and the iterated-campaign tags were corrupted with stray control bytes and dropped markers — ship-with-fixes.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "spec",
+          "file": "client/e2e/flows/100-design-gate-review.spec.ts",
+          "line": 146,
+          "finding": "The submitted diff contains test metadata edits, but no `test-chain.md`. The required criterion-by-criterion assertion audit, test classifications, unassigned tests, proposed requirement splits, and mobile-app PR exclusions are missing from the submission. The diff also provides no evidence that the tests and diff coverage gate passed. Workspace commands were blocked, so I could not verify whether the report or validation results exist outside the diff.",
+          "suggestion": "Include `test-chain.md` in the iterate folder with the required inventories and exclusions, and provide the test and diff coverage gate results. Record zero removals if none were made.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "bug",
+          "file": "client/src/components/external/EditableTaskTitle.mobile.test.tsx:66`, `:98`; `client/src/components/external/SmartViewer.test.tsx:236`; `client/src/components/external/TaskDetailHeader.phone.test.tsx",
+          "line": 109,
+          "finding": "These edits replace the `@covers iterate-` prefix with a literal U+0001 control character. That leaves four corrupted iterate references in the source, including two that introduce explanatory comments.",
+          "suggestion": "Retain readable `iterate-…` references where the comments provide context, and delete any standalone lines whose only purpose was the retired tag.  Overall assessment: Ship with fixes. Supply the required audit and validation evidence, and correct the corrupted references before shipping.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-09T03:57:28.185410+00:00",
       "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] - Category: spec — Severity: high\n- File: (entire diff)\n- Finding: The first acceptance criterion — `test-chain.md` in the iterate folder with per-criterion test mapping, per-test classes, uncovered-criteria list, too-broad requirements, and removed-tests-with-three-votes — is not in the diff. The change is pure tag/title cleanup; the report deliverable is absent (or at least not shown), and removed `@covers` bindings (e.g. FR-01.30 across all triage tests, FR-01.66 on VerdictBanner) appear nowhere in a report as required (\"report every claim the test does not back\" / removed tags with votes where applicable).\n- Suggestion: Include the `test-chain.md` artifact in this change, or point to the commit that adds it; without it the AC cannot be verified.\n\n- Category: bug — Severity: medium\n- File: client/src/components/external/EditableTaskTitle.mobile.test.tsx:66 and :98, client/src/components/external/SmartViewer.test.tsx:236, client/src/components/external/TaskDetailHeader.phone.test.tsx:109\n- Finding: The rewritten comment lines lost the `@covers` marker and gained a stray control character: the new lines read `// \\x012026-09-06-tablet-ipad-ux-pass` etc. (a literal `0x01` byte before the date — visible as the doubled space in the diff). These are tests anchored to `iterate-2026-09-06-tablet-ipad-ux-pass`; stripping the tag *and* leaving a corrupted identifier means the chain tooling can no longer find these bindings at all.\n- Suggestion: Restore the `@covers iterate-2026-09-06-tablet-ipad-ux-pass` / `@covers iterate-2026-08-31-shipslog-documents-panel` markers and remove the stray `0x01` byte.\n\n- Category: spec — Severity: medium\n- File: client/e2e/flows/107-custom-stack-profiles.spec.ts:20, 108-…:43, config-new-place.spec.ts:26, run-config-reader.layout.test.ts:62, shipwright-config-path.test.ts:88\n- Finding: Several `@covers` tags on `test.skip`/`beforeEach`/`afterEach` blocks were removed or deduplicated. That is consistent with removing ritual tags,  […truncated]\n\n[openai] - **Category:** spec\n- **Severity:** high\n- **File:line:** `client/e2e/flows/100-design-gate-review.spec.ts:146`\n- **Finding:** The submitted diff contains test metadata edits, but no `test-chain.md`. The required criterion-by-criterion assertion audit, test classifications, unassigned tests, proposed requirement splits, and mobile-app PR exclusions are missing from the submission. The diff also provides no evidence that the tests and diff coverage gate passed. Workspace commands were blocked, so I could not verify whether the report or validation results exist outside the diff.\n- **Suggestion:** Include `test-chain.md` in the iterate folder with the required inventories and exclusions, and provide the test and diff coverage gate results. Record zero removals if none were made.\n\n- **Category:** bug\n- **Severity:** low\n- **File:line:** `client/src/components/external/EditableTaskTitle.mobile.test.tsx:66`, `:98`; `client/src/components/external/SmartViewer.test.tsx:236`; `client/src/components/external/TaskDetailHeader.phone.test.tsx:109`\n- **Finding:** These edits replace the `@covers iterate-` prefix with a literal U+0001 control character. That leaves four corrupted iterate references in the source, including two that introduce explanatory comments.\n- **Suggestion:** Retain readable `iterate-…` references where the comments provide context, and delete any standalone lines whose only purpose was the retired tag.\n\n**Overall assessment:** Ship with fixes. Supply the required audit and validation evidence, and correct the corrupted references before shipping.\n\nSHIPWRIGHT_VERDICT: revise",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
     },
     "spec": {
       "review_type": "spec",

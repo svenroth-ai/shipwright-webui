@@ -64,7 +64,7 @@ None, so no panel vote was run. The reference and last-test conditions were chec
 - One tag with a folded id (`FR-01.63` to `FR-01.04`).
 - Tags the traceability collector could not bind: 74 before, 23 after. Moved or merged to the line above their test, redundant file-header and hook tags removed, tags naming an iterate instead of a requirement turned into plain comments, and one file-header claim moved onto its two `describe` blocks.
 - Of the 23 left, 8 sit in files of an open pull request; 15 sit above forms the collector cannot bind (`describe.runIf`, `it.skipIf(...)(`, `it(name)` with a variable title, `it.each` over lines): a collector limit in the framework, not a wrong tag.
-- Folded requirement ids in test names now name the surviving requirement; ids of an older numbering (`FR-03.*`) that resolve to nothing were removed from names and comments.
+- Folded requirement ids in test names now name the surviving requirement (for example FR-01.34 to FR-01.35, FR-01.44 to FR-01.28, FR-01.36 to FR-01.33, FR-01.63 to FR-01.04, as the spec's fold map says); ids of an older numbering (`FR-03.*`) that resolve to nothing were removed from names and comments.
 - Left on purpose: folded ids in comments (the spec's fold map says they stay), `FR-04.*` (another tool's requirement ids), fixture ids, and the fold-map test.
 - No tag was added to give an untagged test a home.
 
