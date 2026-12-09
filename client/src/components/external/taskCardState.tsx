@@ -27,7 +27,7 @@ export function StatePill({ state }: { state: ExternalTaskState }) {
       data-testid="session-state"
     >
       <span className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: tone.fg }} aria-hidden="true" />
-      <span className="sw-session-word">{state.replace(/_/g, " ")}</span>
+      <span className="sw-session-word">{state}</span>
     </span>
   );
 }
