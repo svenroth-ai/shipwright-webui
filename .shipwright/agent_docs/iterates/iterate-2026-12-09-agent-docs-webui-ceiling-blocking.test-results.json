@@ -1,0 +1,32 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-09-agent-docs-webui-ceiling-blocking",
+    "date": "2026-12-09",
+    "unit": {"status": "passed", "passed": 12957, "skipped": 53, "total": 13010},
+    "integration": {"status": "not_run", "passed": 0, "skipped": 0, "total": 0},
+    "pgtap": {"status": "not_run", "passed": 0, "skipped": 0, "total": 0},
+    "e2e": {"status": "not_run", "passed": 0, "skipped": 0, "total": 0},
+    "design_fidelity": {"status": "not_run", "passed": 0, "total": 0},
+    "smoke": {"status": "not_run"},
+    "degraded": [],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {"behavior": "the project's iterate config switches the agent doc ceiling to blocking and the checker honours it", "disposition": "tested", "evidence": "check_agent_doc_ceiling.py without flags: blocking true, blocking_source shipwright_iterate_config.json, exit 0; agent-doc-ceiling.test.ts 'is blocking for this project' PASSED"},
+        {"behavior": "every in-repo always-loaded doc fits 80000 bytes", "disposition": "tested", "evidence": "agent-doc-ceiling.test.ts four per-doc tests PASSED (F0 run adwcb green, server 6755 passed); checker: 72293 bytes largest"}
+      ],
+      "counts": {"testable": 2, "tested": 2, "untestable": 0, "untested_testable": 0},
+      "enumeration_basis": {"acs": 0, "covered_acs": 0}
+    },
+    "surface_verification": {
+      "surface": "none",
+      "runner": "",
+      "exit_code": 0,
+      "tests_run": 0,
+      "evidence_path": "",
+      "timestamp": "2026-12-09T19:00:00.000Z",
+      "attempts": 0,
+      "justification": "config switch plus a repo guard test; no UI, API or runtime behaviour touched"
+    }
+  }
+}

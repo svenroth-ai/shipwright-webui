@@ -1,0 +1,155 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-09-agent-docs-webui-ceiling-blocking",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T18:41:27.272376+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T18:43:19.450772+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "close-missing",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 1,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/test/agent-doc-ceiling.test.ts",
+          "line": 53,
+          "finding": "The guard reads the config as plain utf8 while the checker reads utf-8-sig, so a BOM would fail the test with a parse error. The file has no BOM today.",
+          "suggestion": "Strip a leading BOM before parsing (optional hardening).",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-09T18:43:19.092538+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "0265626f29d325de513ba9ae7512e6d55bce7bb3",
+      "reviewer_notes": "Diff matches the spec; the test follows the pattern of decision-drops-kind.test.ts; headroom is large (largest doc 72293 of 80000). Verdict: PASS. The single low finding is optional hardening and does not block."
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T18:43:19.283177+00:00",
+      "disposition": "config switch plus a read-only file-size test; no migration, concurrency, cross-plugin import or irreversible op",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "diff-below-threshold"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 2,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "server/src/test/agent-doc-ceiling.test.ts:37` (`fs.statSync(file).size`)",
+          "line": null,
+          "finding": "The test measures on-disk bytes in whatever line-ending state the CI checkout has. The spec's measurement table is for the CRLF working copy (\"CRLF counts 2\"); a doc sized e.g. 79,000 bytes CRLF would be ~77,500 bytes LF on a Linux checkout with `autocrlf`/`.gitattributes` normalization, so the test could pass while the checker (run against the CRLF working copy) fails, or vice versa. The spec's own numbers all fit with margin, so this is only a latent drift risk, not a current bug.",
+          "suggestion": "If the repo enforces CRLF in `.gitattributes` this is moot; otherwise normalize (count `\\r` as +1 when reading with a known LF content) or note the assumption in the test.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "bug (minor)",
+          "file": "agent-doc-ceiling.test.ts:18` — `MAX_BYTES = 80000` hardcoded with a comment referencing Shipwright's `shared/config/conventions.json`.",
+          "line": null,
+          "finding": "The constant is duplicated rather than derived from the shared config, so if Shipwright raises/lowers the ceiling, this guard silently enforces the wrong number. The spec explicitly accepts the checker as the source of truth and this test as the CI side, so this matches spec — but it is a maintenance hazard worth a note.",
+          "suggestion": "Optional: read the ceiling from the vendored/shared conventions file if it's available in the repo at test time; otherwise leave as-is per spec.  Spec compliance check  - Config key added after `external_code_review`, CRLF preserved, other keys untouched — matches change item 1. ✓ - Guard test asserts the switch is on and the four repository docs fit 80000 bytes, omits the constitution as specified. ✓ - The test genuinely fails if the switch is removed (`toBe(true)`) or a doc grows past the ceiling (`toBeLessThanOrEqual`), so the \"fails if removed/overgrown\" AC holds. ✓ - No touched files outside the allowed set. ✓ - No security surface: reads only repo-local files, no secrets.  Overall assessment: The diff faithfully implements the spec with a real (not vacuous) guard test; the only findings are low-severity latent drift risks. Ship-as-is.  SHIPWRIGHT_VERDICT: approve",
+          "source": "external-review"
+        }
+      ],
+      "provider": "codex",
+      "completed_at": "2026-12-09T18:41:52.992312+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] **Findings**\n\n- Category: edge-case\n- Severity: low\n- File: `server/src/test/agent-doc-ceiling.test.ts:37` (`fs.statSync(file).size`)\n- Finding: The test measures on-disk bytes in whatever line-ending state the CI checkout has. The spec's measurement table is for the CRLF working copy (\"CRLF counts 2\"); a doc sized e.g. 79,000 bytes CRLF would be ~77,500 bytes LF on a Linux checkout with `autocrlf`/`.gitattributes` normalization, so the test could pass while the checker (run against the CRLF working copy) fails, or vice versa. The spec's own numbers all fit with margin, so this is only a latent drift risk, not a current bug.\n- Suggestion: If the repo enforces CRLF in `.gitattributes` this is moot; otherwise normalize (count `\\r` as +1 when reading with a known LF content) or note the assumption in the test.\n\n- Category: bug (minor)\n- Severity: low\n- File: `agent-doc-ceiling.test.ts:18` — `MAX_BYTES = 80000` hardcoded with a comment referencing Shipwright's `shared/config/conventions.json`.\n- Finding: The constant is duplicated rather than derived from the shared config, so if Shipwright raises/lowers the ceiling, this guard silently enforces the wrong number. The spec explicitly accepts the checker as the source of truth and this test as the CI side, so this matches spec — but it is a maintenance hazard worth a note.\n- Suggestion: Optional: read the ceiling from the vendored/shared conventions file if it's available in the repo at test time; otherwise leave as-is per spec.\n\n**Spec compliance check**\n\n- Config key added after `external_code_review`, CRLF preserved, other keys untouched — matches change item 1. ✓\n- Guard test asserts the switch is on and the four repository docs fit 80000 bytes, omits the constitution as specified. ✓\n- The test genuinely fails if the switch is removed (`toBe(true)`) or a doc grows past the ceiling (`toBeLessThanOrEqual`), so the \"fails if removed/overgrown\" AC holds. ✓\n- No touched files outside the allowed set. ✓\n- No se […truncated]\n\n[openai] No concrete defects found. The diff enables blocking in the project config, and the CI guard requires the switch to be exactly `true` and all four repository docs to exist and fit within 80,000 bytes.\n\nShip-as-is. The reported checker run covers config loading, while CRLF preservation and test execution could not be independently verified from the supplied diff.\n\nSHIPWRIGHT_VERDICT: approve",
+      "verdicts": {
+        "glm": "approve",
+        "openai": "approve"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T18:41:46.435594+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "0265626f29d325de513ba9ae7512e6d55bce7bb3",
+      "ac_verdicts": [
+        {
+          "ac": "FR-01.01.AC01",
+          "verdict": "matches",
+          "diff_location": "server/src/test/agent-doc-ceiling.test.ts:51",
+          "reason": "Kind unchanged: the diff touches no task-card code, so the card behaviour is neither changed nor broken.",
+          "weakens": false
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T18:43:19.450772+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "close-missing",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T18:43:19.450772+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "close-missing",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    }
+  }
+}

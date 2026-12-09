@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-09-agent-docs-webui-ceiling-blocking",
+  "risk_recheck": {
+    "changed_file_count": 6,
+    "diff_loc": 50,
+    "risk_flags": [
+      "touches_io_boundary"
+    ],
+    "diff_risk_flags": [
+      "touches_io_boundary"
+    ],
+    "complexity_floor": "small",
+    "stage1_complexity": "small",
+    "declared_complexity": null,
+    "effective_complexity": "small",
+    "upgraded": false,
+    "plan_review_required": true,
+    "ci_ack_recorded": false,
+    "escalate": {
+      "required": false,
+      "reason_code": null,
+      "paths": []
+    }
+  }
+}
