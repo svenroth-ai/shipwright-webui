@@ -47,7 +47,7 @@ import { InboxLateSources } from "./inbox/InboxLateSources";
 import { useLateSlot } from "./inbox/useLateSlot";
 import { AssistantItemDialog } from "../components/assistant-items/AssistantItemDialog";
 import { inboxListed, isWatcherItem, placeWatcherItems, rowIdentity, watchersShownUnder, withWatcherCounts } from "./inbox/watcherPlacement";
-import { itemKeys, type AssistantItemView } from "../lib/itemsApi";
+import { itemKeys } from "../lib/itemsApi";
 import { ReminderStartDialog } from "./inbox/ReminderStartDialog";
 import { useInboxData } from "./inbox/useInboxData";
 import { mergeReminders, useInboxReminders } from "./inbox/useInboxReminders";
@@ -59,7 +59,6 @@ import { useProjects } from "../hooks/useProjects";
 import { applyProjectOrder, moveProject } from "../lib/triageProjectOrder";
 
 /** One stable empty list, so the placement memos do not recompute on every render while nothing waits. */
-const NO_WATCHERS: AssistantItemView[] = [];
 
 /** Fold key of the "Your assistants" panel, kept with the project folds. */
 const ASSISTANTS_GROUP = "_assistants";
@@ -89,15 +88,12 @@ export default function InboxPage() {
   const away = useConnection() !== "online";
   const isLoading = !away && (sessionsLoading || tasksLoading || reminders.isLoading || mail.isPending);
   const latePending = !away && (assistantItems.isPending || folds.isPending);
-  const slot = useLateSlot(isLoading, latePending);
-  const below = slot === "below";
-  // A watcher's proposed answer (WU 12 rework) is placed under the question it answers; one whose question was answered
-  // is not listed or counted. With the late slot below the rows they are plain entries there this mount (placing them
-  // in the groups would push rows and bring the filter bar in late).
-  const watchers = useMemo(() => assistantItems.items.filter((i) => isWatcherItem(i) && inboxListed(i)), [assistantItems.items]);
-  const otherItems = useMemo(() => assistantItems.items.filter((i) => !isWatcherItem(i)), [assistantItems.items]);
-  const lateItems = useMemo(() => (below ? [...otherItems, ...watchers] : otherItems), [below, otherItems, watchers]);
-  const placeable = useMemo(() => (below || watchers.length === 0 ? NO_WATCHERS : watchers), [below, watchers]);
+  const slot = useLateSlot(isLoading, latePending, away);
+  // A watcher's proposed answer (WU 12 rework) is ALWAYS placed per FR-01.71: under the question it answers, else a plain row
+  // at the end of its project group (also when Leadwright answers late); one whose question was answered is not listed or counted.
+  // Only the other late Leadwright content goes to the late slot below the rows.
+  const placeable = useMemo(() => assistantItems.items.filter((i) => isWatcherItem(i) && inboxListed(i)), [assistantItems.items]);
+  const lateItems = useMemo(() => assistantItems.items.filter((i) => !isWatcherItem(i)), [assistantItems.items]);
   const openCount = sessionCount + reminders.entries.length + folds.reminders.length + lateItems.length + placeable.length;
   const nameOf = (id: string): string => projectsById.get(id)?.name ?? id;
   const { ui: reminderUi, startModal } = useReminderActions();
@@ -168,7 +164,7 @@ export default function InboxPage() {
   // One open entry for the whole page. A watcher item's details live here, keyed by item id, so a proposal that moves
   // between pair and plain keeps them.
   const [selected, setSelected] = useState<string | null>(null);
-  const openWatcher = watchers.find((w) => `a:${w.itemId}` === selected);
+  const openWatcher = placeable.find((w) => `a:${w.itemId}` === selected);
   const withPanel = useDetailPanel();
   const [panel, setPanel] = useState<HTMLElement | null>(null);
   const phone = useWidthClass() === "compact";

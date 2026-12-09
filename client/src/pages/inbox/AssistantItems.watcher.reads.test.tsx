@@ -9,7 +9,7 @@ import InboxPage from "../InboxPage";
 import { useExternalInbox } from "../../hooks/useExternalInbox";
 import { useExternalTasks } from "../../hooks/useExternalTasks";
 import { useProjects } from "../../hooks/useProjects";
-import { items, folds, watcherItem, qcOf, renderInboxSettled, task7, projA, board } from "./AssistantItems.watcher.fixtures";
+import { items, folds, watcherItem, qcOf, renderInbox, task7, projA, board } from "./AssistantItems.watcher.fixtures";
 
 vi.mock("../../hooks/useReminderMail", () => { const r = { isPending: false, data: undefined }; return { useReminderMail: () => r }; });
 vi.mock("../../lib/itemsApi", async (importOriginal) => {
@@ -38,7 +38,7 @@ describe("a watcher's proposed answer (WU 12) - reads", () => {
     vi.mocked(useProjects).mockImplementation(() => ({ data: [projA], isLoading: false }) as never);
     folds.mockResolvedValue({ reminders: [] });
     items.mockResolvedValue({ items: [watcherItem()] });
-    await renderInboxSettled();
+    renderInbox();
     await screen.findByTestId("inbox-assistant-item-item-w");
     expect(screen.getAllByTestId("inbox-assistant-item-item-w")).toHaveLength(1);
     const target = document.getElementById(screen.getByTestId("inbox-assistant-item-item-w").getAttribute("aria-describedby")!);
@@ -51,7 +51,7 @@ describe("a watcher's proposed answer (WU 12) - reads", () => {
     vi.mocked(useExternalTasks).mockImplementation(() => ({ data: undefined, isLoading: true }) as never);
     folds.mockResolvedValue({ reminders: [] });
     items.mockResolvedValue({ items: [watcherItem()] });
-    await renderInboxSettled();
+    renderInbox();
     await waitFor(() => expect(items).toHaveBeenCalled());
     await screen.findByTestId("inbox-skeleton"); // FR-01.64: the page waits for the task list; it does not claim "clear"
     expect(screen.queryByTestId("inbox-assistant-item-item-w")).toBeNull();
@@ -66,7 +66,7 @@ describe("a watcher's proposed answer (WU 12) - reads", () => {
     vi.mocked(useProjects).mockImplementation(() => ({ data: [projA], isLoading: false }) as never);
     folds.mockResolvedValue({ reminders: [] });
     items.mockResolvedValue({ items: [watcherItem({}, { questionText: null })] });
-    const view = await renderInboxSettled();
+    const view = renderInbox();
     expect((await screen.findByTestId("inbox-assistant-item-item-w")).getAttribute("data-placement")).toBe("pair");
     const reads = items.mock.calls.length;
     // The re-read fails: the proposal stays held plain rather than pairing under B on the old status.
@@ -90,7 +90,7 @@ describe("a watcher's proposed answer (WU 12) - reads", () => {
     board({ withRow: true });
     folds.mockResolvedValue({ reminders: [] });
     items.mockResolvedValue({ items: [watcherItem(), { ...watcherItem({ itemId: "item-o", kind: "card_proposal", reason: "proposed card: X" }), watcher: null }] });
-    await renderInboxSettled();
+    renderInbox();
     const group = await screen.findByTestId("inbox-assistant-items-group");
     expect(within(group).getByTestId("inbox-assistant-item-item-o")).toBeTruthy();
     expect(within(group).queryByTestId("inbox-assistant-item-item-w")).toBeNull();
@@ -100,7 +100,7 @@ describe("a watcher's proposed answer (WU 12) - reads", () => {
   it("the detail sheet carries the same proposal, its own question link and the same three actions", async () => {
     folds.mockResolvedValue({ reminders: [] });
     items.mockResolvedValue({ items: [watcherItem()] });
-    await renderInboxSettled();
+    renderInbox();
     await screen.findByTestId("inbox-assistant-item-item-w");
     fireEvent.click(screen.getByTestId("inbox-assistant-item-title-item-w"));
     const sheet = await screen.findByTestId("inbox-assistant-item-detail-item-w");

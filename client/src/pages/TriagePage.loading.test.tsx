@@ -115,4 +115,19 @@ describe("TriagePage while its lists load", () => {
     expect(screen.getByTestId("triage-header-count").textContent).toBe("(–)");
     expect(screen.getByTestId("triage-tile-open").textContent).toContain("–");
   });
+
+  // @covers FR-01.64
+  it("after the first load, a scope switch to a loading project says so in one line, not a blank body", () => {
+    projects.list = [project("a"), project("b")];
+    aggregate.value = { entries: [], statuses: [status("a", false), status("b", false)] };
+    const { rerender } = render(ui());
+    aggregate.value = { entries: [], statuses: [status("a", false), status("b", true)] };
+    rerender(ui());
+    expect(screen.queryByTestId("triage-skeleton")).toBeNull();
+    expect(screen.getByTestId("triage-loading-scope").textContent).toBe("Loading Project b…");
+    expect(screen.queryByTestId("triage-empty-state")).toBeNull();
+    aggregate.value = { entries: [], statuses: [status("a", false), status("b", false)] };
+    rerender(ui());
+    expect(screen.queryByTestId("triage-loading-scope")).toBeNull();
+  });
 });

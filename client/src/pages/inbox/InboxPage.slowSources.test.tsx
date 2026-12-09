@@ -3,7 +3,7 @@
  * The Inbox rows wait only for the sources that place rows (sessions, tasks, reminders). Leadwright's items, the fold
  * reminders and the mail status can take seconds; their answer sits BELOW the rows, so it never pushes one (FR-01.64).
  */
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { useExternalInbox } from "../../hooks/useExternalInbox";
 import { useExternalTasks } from "../../hooks/useExternalTasks";
@@ -47,7 +47,7 @@ describe("Inbox with a slow assistant source", () => {
   });
 
   // @covers FR-01.64
-  it("a watcher's proposal that arrives late is a plain entry below the rows, not placed under its question", async () => {
+  it("a watcher's proposal that arrives late is paired under its question (FR-01.71); rows above do not move", async () => {
     const tp = { kind: "terminal_prompt", taskId: "task-7", sessionUuid: "sess-7", taskTitle: "Weekly plan", promptText: "Continue? (y/n)", bestEffort: true };
     vi.mocked(useExternalInbox).mockImplementation(() => ({ data: [tp], isLoading: false }) as never);
     vi.mocked(useExternalTasks).mockImplementation(() => ({ data: [task7], isLoading: false }) as never);
@@ -57,13 +57,36 @@ describe("Inbox with a slow assistant source", () => {
     items.mockImplementation(() => new Promise((r) => { release = r as typeof release; }));
     renderInbox();
     const row = await screen.findByTestId("inbox-session-sess-7");
-    const filterBar = screen.queryByTestId("inbox-filter-bar");
-    release({ items: [watcherItem()] }); // question open, watched task = this session's task: it WOULD pair when early
+    const before = row.getBoundingClientRect().top;
+    release({ items: [watcherItem()] });
     const late = await screen.findByTestId("inbox-assistant-item-item-w");
-    expect(row.contains(late)).toBe(false); // not inside the session group
-    expect(row.compareDocumentPosition(late) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); // after the rows
-    expect(screen.queryByTestId("inbox-filter-bar")).toBe(filterBar); // the filter bar did not appear or change
+    expect(late.getAttribute("data-placement")).toBe("pair");
+    expect(row.parentElement?.contains(late)).toBe(true); // in the session's group, under its question
+    expect(row.getBoundingClientRect().top).toBe(before); // the row above did not move
     await waitFor(() => expect(screen.getByTestId("inbox-header-count").textContent).toBe("(2 open)"));
+  });
+
+  // @covers FR-01.64
+  it("mounted offline and then online: the rows show first, a later non-watcher item goes below them", async () => {
+    const tp = { kind: "terminal_prompt", taskId: "task-7", sessionUuid: "sess-7", taskTitle: "Weekly plan", promptText: "Continue? (y/n)", bestEffort: true };
+    vi.mocked(useExternalInbox).mockImplementation(() => ({ data: [tp], isLoading: false }) as never);
+    vi.mocked(useExternalTasks).mockImplementation(() => ({ data: [task7], isLoading: false }) as never);
+    vi.mocked(useProjects).mockImplementation(() => ({ data: [projA], isLoading: false }) as never);
+    folds.mockResolvedValue({ reminders: [] });
+    let release: (v: { items: unknown[] }) => void = () => undefined;
+    items.mockImplementation(() => new Promise((r) => { release = r as typeof release; }));
+    const online = vi.spyOn(window.navigator, "onLine", "get").mockReturnValue(false);
+    try {
+      renderInbox();
+      const row = await screen.findByTestId("inbox-session-sess-7");
+      online.mockReturnValue(true);
+      act(() => { window.dispatchEvent(new Event("online")); });
+      release({ items: [{ ...watcherItem({ itemId: "item-o", kind: "card_proposal", reason: "proposed card: X" }), watcher: null }] });
+      const late = await screen.findByTestId("inbox-assistant-item-item-o");
+      expect(row.compareDocumentPosition(late) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); // below the rows
+    } finally {
+      online.mockRestore();
+    }
   });
 
   // @covers FR-01.64

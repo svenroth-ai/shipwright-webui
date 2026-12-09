@@ -1,7 +1,9 @@
 /*
  * TriageListBody - what stands under the pills and filters of the Triage page: the
  * skeleton on the first load (FR-01.64), else the lanes, the Parked lane, its hint and
- * the empty / filtered-out states. Never both a skeleton and an empty state.
+ * the empty / filtered-out states. Never both a skeleton and an empty state. After the
+ * first load a scope switch to a project still loading shows one "Loading <project>…" line
+ * instead of a blank body.
  */
 import type { TriageProjectStatus } from "../../hooks/useTriage";
 import { Skeleton } from "../common/Skeleton";
@@ -15,6 +17,7 @@ import type { FixNowIntent } from "./fixNowIntent";
 
 interface Props {
   loading: boolean;
+  busy: boolean; // some project in view is still loading (after the first load: a scope switch)
   model: BoardModel;
   statuses: readonly TriageProjectStatus[];
   groupBy: GroupBy;
@@ -30,11 +33,18 @@ interface Props {
   onClear: () => void;
 }
 
-export function TriageListBody({ loading, model, statuses, showParked, onClear, ...lane }: Props) {
+export function TriageListBody({ loading, busy, model, statuses, showParked, onClear, ...lane }: Props) {
   if (loading) return <Skeleton rows={4} label="Loading triage" testId="triage-skeleton" />;
+  const rowless = model.visibleOpen.length === 0 && model.visibleParked.length === 0;
+  const loadingIds = statuses.filter((s) => s.isLoading).map((s) => s.projectId);
   const { groupBy, collapsed, onToggle, projectLabel, selectedKey, onOpen, onFixNow, onNavigateToBoard, onReorderProject } = lane;
   return (
     <>
+      {busy && rowless && (
+        <p className="text-sm text-[var(--muted)]" role="status" data-testid="triage-loading-scope">
+          Loading {loadingIds.length === 1 ? (projectLabel(loadingIds[0]!) ?? "project") : "projects"}…
+        </p>
+      )}
       <TriageGroupList
         groups={model.groups}
         groupBy={groupBy}

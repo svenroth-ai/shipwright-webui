@@ -9,7 +9,7 @@ import InboxPage from "../InboxPage";
 import { useExternalInbox } from "../../hooks/useExternalInbox";
 import type { AskToolInboxItem } from "../../lib/externalApi";
 import { type AssistantItemView } from "../../lib/itemsApi";
-import { items, folds, watcherItem, qcOf, renderInboxSettled, askRow, board, A } from "./AssistantItems.watcher.fixtures";
+import { items, folds, watcherItem, qcOf, renderInbox, renderInboxSettled, askRow, board, A } from "./AssistantItems.watcher.fixtures";
 
 vi.mock("../../hooks/useReminderMail", () => { const r = { isPending: false, data: undefined }; return { useReminderMail: () => r }; });
 vi.mock("../../lib/itemsApi", async (importOriginal) => {
@@ -66,7 +66,7 @@ describe("a watcher's proposed answer (WU 12) - paired", () => {
     board({ withRow: true });
     folds.mockResolvedValue({ reminders: [] });
     items.mockResolvedValue({ items: [watcherItem()] });
-    await renderInboxSettled();
+    renderInbox();
     await screen.findByTestId("inbox-assistant-item-item-w");
     expect(screen.getByTestId("inbox-filter-awaiting").textContent).toContain("2");
     fireEvent.click(screen.getByTestId("inbox-filter-awaiting"));
@@ -78,7 +78,7 @@ describe("a watcher's proposed answer (WU 12) - paired", () => {
     board({ withRow: false });
     folds.mockResolvedValue({ reminders: [] });
     items.mockResolvedValue({ items: [watcherItem()] });
-    await renderInboxSettled();
+    renderInbox();
     const row = await screen.findByTestId("inbox-assistant-item-item-w");
     expect(row.getAttribute("data-placement")).toBe("plain");
     expect(screen.getByTestId("inbox-project-group-proj-a").contains(row)).toBe(true);
@@ -91,7 +91,7 @@ describe("a watcher's proposed answer (WU 12) - paired", () => {
   it("a task not on the board: the plain row is in the Unassigned group and Discuss still opens its session", async () => {
     folds.mockResolvedValue({ reminders: [] });
     items.mockResolvedValue({ items: [watcherItem()] });
-    await renderInboxSettled();
+    renderInbox();
     const row = await screen.findByTestId("inbox-assistant-item-item-w");
     expect(screen.getByTestId("inbox-project-group-unassigned").contains(row)).toBe(true);
     expect((within(row).getByTestId(A("discuss")) as HTMLButtonElement).disabled).toBe(false);
@@ -102,7 +102,7 @@ describe("a watcher's proposed answer (WU 12) - paired", () => {
     board({ withRow: true });
     folds.mockResolvedValue({ reminders: [] });
     items.mockResolvedValue({ items: [watcherItem()] });
-    const view = await renderInboxSettled();
+    const view = renderInbox();
     expect((await screen.findByTestId("inbox-assistant-item-item-w")).getAttribute("data-placement")).toBe("pair");
     const reads = items.mock.calls.length;
     // The fresh read says the question it answered is gone (answered in the terminal).
@@ -125,7 +125,7 @@ describe("a watcher's proposed answer (WU 12) - paired", () => {
     board({ withRow: true });
     folds.mockResolvedValue({ reminders: [] });
     items.mockResolvedValue({ items: [watcherItem()] });
-    const view = await renderInboxSettled();
+    const view = renderInbox();
     expect((await screen.findByTestId("inbox-assistant-item-item-w")).getAttribute("data-placement")).toBe("pair");
     let land: (v: { items: AssistantItemView[] }) => void = () => {};
     items.mockImplementationOnce(() => new Promise((r) => (land = r)));

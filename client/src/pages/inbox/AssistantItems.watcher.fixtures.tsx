@@ -66,8 +66,8 @@ export function renderInbox() {
 }
 
 /**
- * The Inbox as it is when Leadwright answered BEFORE the rows showed (the usual case): the late slot is then on top and a
- * watcher's proposal is placed under its question. A late answer (later than the rows) goes below, plain (FR-01.64).
+ * The Inbox when Leadwright had answered BEFORE the rows showed: the other late content is then on top. A watcher's
+ * proposal is placed under its question either way (FR-01.71), also when the answer comes later (FR-01.64).
  */
 export async function renderInboxSettled() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });

@@ -36,7 +36,7 @@ async function slowApi(page: Page): Promise<void> {
  * Counts layout shift (CLS) from the first frame on. `headFlap` is for ONE width only, 820px touch (board and, since unit 14 landed, Triage):
  * there the title bar's tool row re-wraps endlessly on its own (head 134 <-> 92px, also on origin/main without any
  * skeleton; tracked in follow-ups.md, "From unit 12"). A shift is left out only when EVERYTHING it moved is on a short
- * whitelist (title bar, nav rail, pill bars and tiles, the page containers); anything else (banner, row, card, skeleton) counts.
+ * whitelist (title bar, nav rail, and the body it pushes down when an entry also names a title-bar node); anything else (banner, row, card, skeleton) counts.
  */
 async function watchShift(page: Page, headFlap = false): Promise<void> {
   await page.addInitScript((flap) => {
@@ -48,8 +48,10 @@ async function watchShift(page: Page, headFlap = false): Promise<void> {
         if (e.hadRecentInput) continue;
         const moved = (e.sources ?? []).map((s) => s.node as Element | undefined).filter((n): n is Element => !!n); // a pseudo-element has no node
         // Only what the title bar's re-wrap itself moves may be left out; a banner, a row, a card or a skeleton block counts.
-        const pushedByHead = (n: Element) => !!n.closest?.('.page-head, .sw-rail-item, .toggle-pill') || n.matches?.('.page-container, .inbox-body, .triage-summary');
-        if (flap && moved.length > 0 && moved.every(pushedByHead)) continue;
+        // The head's re-wrap also pushes the body below it (.inbox-body), but ONLY in an entry that names a head node too:
+        // a banner above the body moves the body alone, and that counts.
+        const inHead = (n: Element) => !!n.closest?.('.page-head, .sw-rail-item');
+        if (flap && moved.some(inHead) && moved.every((n) => inHead(n) || n.matches?.('.inbox-body'))) continue;
         w.__cls += e.value;
         const what = (e.sources ?? []).map((s) => (s.node ? `${s.node.tagName}.${String((s.node as HTMLElement).className).slice(0, 40)}` : "?"));
         w.__shifts.push(`${e.value.toFixed(3)} ${what.join(" | ")}`);
@@ -242,6 +244,26 @@ for (const [label, viewport, flap] of [["phone", PHONE, false], ["820px touch, t
     });
   });
 }
+
+test.describe("the shift counter works (820px touch: a shell sibling above the body)", { tag: ["@FR-01.64"] }, () => {
+  test.use({ viewport: TABLET, hasTouch: true, contextOptions: { reducedMotion: "reduce" } });
+  test("a 200px banner inserted ABOVE .inbox-body is still counted with the title-bar exclusion on", async ({ page }) => {
+    await mockInbox(page);
+    await slowApi(page);
+    await watchShift(page, true);
+    await page.goto("/inbox");
+    await expect(page.getByTestId("inbox-card-q-a")).toBeVisible({ timeout: 35_000 });
+    await page.waitForTimeout(400);
+    expect(await shift(page)).toBeLessThan(0.1);
+    await page.evaluate(() => {
+      const banner = document.createElement("div");
+      banner.style.height = "200px";
+      banner.textContent = "late banner";
+      document.querySelector(".inbox-body")!.before(banner);
+    });
+    await expect.poll(() => shift(page)).toBeGreaterThan(0.1);
+  });
+});
 
 test.describe("an error is not a skeleton", { tag: ["@FR-01.64"] }, () => {
   test.use({ viewport: PHONE, hasTouch: true, isMobile: true, contextOptions: { reducedMotion: "reduce" } });
