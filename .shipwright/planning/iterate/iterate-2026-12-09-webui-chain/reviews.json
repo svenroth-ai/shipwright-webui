@@ -92,104 +92,68 @@
       "findings_count": 3,
       "findings": [
         {
-          "severity": "medium",
-          "category": "correctness",
-          "file": "markdown-editor test headers",
-          "line": 2,
-          "finding": "FR-01.34 left in four markdown-editor file-header comments; it folds into FR-01.33 and the tests are about FR-01.35.",
-          "suggestion": "Change to FR-01.35. Fixed.",
+          "severity": "low",
+          "category": "readability",
+          "file": "server/src/external/launch/runtime-chokepoint.probe.test.ts",
+          "line": 20,
+          "finding": "Comment still opens with FR-01.51 above a FR-01.74 tag.",
+          "suggestion": "Open: fix in a later pass.",
           "source": "code-reviewer"
         },
         {
           "severity": "low",
-          "category": "correctness",
+          "category": "readability",
+          "file": "server/src/external/launch/runtime-chokepoint.probe.test.ts",
+          "line": 46,
+          "finding": "Second tag sits above a 5-line comment and binds nothing; report corrected.",
+          "suggestion": "Open.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
           "file": "client/src/pages/TaskBoardPage.test.tsx",
-          "line": 56,
-          "finding": "The tag now binds a loose fit for the front door requirement.",
-          "suggestion": "Make it a plain comment. Done.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": "client/e2e/flows/markdown-editor.fixtures.ts",
-          "line": 3,
-          "finding": "Header comment still says FR-01.34.",
-          "suggestion": "Change to FR-01.35. Fixed.",
+          "line": 981,
+          "finding": "Untagged test keeps a FR-01.51 prefix in its comment.",
+          "suggestion": "Open.",
           "source": "code-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-09T04:09:24.123119+00:00",
+      "completed_at": "2026-12-09T04:26:16.749134+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "6bb171a2f9b5cc378fdd65721ea90626441c123b",
-      "reviewer_notes": "Other hunks are tag, title and comment edits only; no assertion changed; removed file-header tags leave per-test tags; renames match the fold map."
+      "reviewed_commit": "7a937e6625a63af11e9c136f8f77d84e9bb67e06",
+      "reviewer_notes": "No assertion, setup or product code changed; no test skipped or removed; no workflow or snapshot key names a changed title."
     },
     "doubt": {
       "review_type": "doubt",
       "status": "completed",
-      "findings_count": 5,
+      "findings_count": 1,
       "findings": [
         {
-          "severity": "high",
-          "category": "boundary & contract",
-          "file": "test-chain.md",
-          "line": null,
-          "finding": "Claim under doubt: #521 is backed only by browser tests that fake the server — The listed browser tests replace the watch endpoint; the secret clause is checked by server/src/routes/__tests__/org-watch.test.ts:61, not listed.",
-          "suggestion": "Addressed: the unit test is listed under #521.",
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "medium",
-          "category": "boundary & contract",
-          "file": "test-chain.md",
-          "line": null,
-          "finding": "Claim under doubt: #517 refuses the null origin for the terminal connection — No test sends Origin null to the terminal upgrade.",
-          "suggestion": "Addressed: #517 is now P.",
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "medium",
-          "category": "reversibility",
-          "file": "test-chain.md",
-          "line": null,
-          "finding": "Claim under doubt: #131 symlink rule is backed — Only the guard unit test is listed, and it returns early where a symlink cannot be created.",
-          "suggestion": "Addressed: #131 is now P and lists the route test.",
-          "source": "doubt-reviewer"
-        },
-        {
           "severity": "low",
-          "category": "boundary & contract",
-          "file": "test-chain.md",
+          "category": "boundary and contract",
+          "file": "server/src/external/launch/runtime-chokepoint.probe.test.ts",
           "line": null,
-          "finding": "Claim under doubt: #47 rejected before the task is stored — The create test does not assert nothing was stored.",
-          "suggestion": "Addressed: #47 is now P.",
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "hidden coupling",
-          "file": "test-chain.md",
-          "line": null,
-          "finding": "Claim under doubt: no tag was added to give a test a home — About 20 tags now bind for the first time, mostly FR-01.51.",
-          "suggestion": "Addressed: record states they were checked for fit; one loose fit named and left.",
+          "finding": "Claim under doubt: both Codex probe tags back FR-01.74 — Only the first binds; the second is above a multi-line comment.",
+          "suggestion": "Addressed: the record now says only the first binds.",
           "source": "doubt-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-09T04:05:53.235131+00:00",
+      "completed_at": "2026-12-09T04:26:16.897960+00:00",
       "disposition": null,
       "recorded_by": "doubt-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "9b968cba6370f20e6c126f615282798e6a1c8478"
+      "reviewed_commit": "7a937e6625a63af11e9c136f8f77d84e9bb67e06"
     },
     "external_code": {
       "review_type": "external_code",
@@ -277,14 +241,14 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-09T04:05:38.958332+00:00",
+      "completed_at": "2026-12-09T04:26:16.589754+00:00",
       "disposition": null,
       "recorded_by": "spec-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "58e36cbaa5ee17f0655fd257fa3cd95fd3b77050"
+      "reviewed_commit": "7a937e6625a63af11e9c136f8f77d84e9bb67e06"
     },
     "plan_internal": {
       "review_type": "plan_internal",
