@@ -85,6 +85,7 @@ html[data-width="compact"] [role="dialog"] :focus-visible,
 html[data-width="medium"] [role="dialog"] :focus-visible,
 html[data-input="touch"] [role="dialog"] :focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
 .sw-action:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+[role="dialog"] .sw-dialog-close:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
 /* ── undo toast ──────────────────────────────────────────────────────────── */
 .sw-toasts {
@@ -160,3 +161,6 @@ html[data-width="compact"][data-kbd-open] .sw-toasts { bottom: calc(var(--app-bo
 .sw-confirm--dialog .sw-confirm-text { padding-inline: 20px; }
 /* a dialog opened by a tap focuses its close button on its own: no ring until a key is pressed */
 html[data-input="touch"]:not([data-modality="keyboard"]) [role="dialog"] :is(.sw-sheet-close, [aria-label="Close"]):focus-visible { outline: none; }
+
+.autonomy-field { display: flex; align-items: flex-start; gap: 12px; }
+@media (width < 600px) { .autonomy-field { flex-direction: column; } }

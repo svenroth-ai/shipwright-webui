@@ -9,6 +9,7 @@ import { useRef, type KeyboardEvent, type ReactNode } from "react";
 export interface Segment<T extends string> {
   value: T;
   label: ReactNode;
+  accessibleName?: string;
   testId?: string;
 }
 
@@ -21,11 +22,12 @@ interface Props<T extends string> {
   testId?: string;
   /** "dark": the same control on the anthracite title bar. */
   tone?: "dark";
+  className?: string;
   manual?: boolean;
   disabled?: boolean;
 }
 
-export function SegmentedControl<T extends string>({ options, value, onChange, label, testId, tone, manual, disabled }: Props<T>) {
+export function SegmentedControl<T extends string>({ options, value, onChange, label, testId, tone, className, manual, disabled }: Props<T>) {
   const ref = useRef<HTMLDivElement>(null);
 
   const onKeyDown = (e: KeyboardEvent) => {
@@ -41,13 +43,14 @@ export function SegmentedControl<T extends string>({ options, value, onChange, l
   };
 
   return (
-    <div ref={ref} role="radiogroup" aria-label={label} className={tone ? "sw-seg sw-seg--dark" : "sw-seg"} data-testid={testId} onKeyDown={onKeyDown}>
+    <div ref={ref} role="radiogroup" aria-label={label} className={["sw-seg", tone && "sw-seg--dark", className].filter(Boolean).join(" ")} data-testid={testId} onKeyDown={onKeyDown}>
       {options.map((o) => (
         <button
           key={o.value}
           type="button"
           role="radio"
           aria-checked={o.value === value}
+          aria-label={o.accessibleName}
           tabIndex={o.value === value ? 0 : -1}
           className="sw-seg-item no-touch-halo"
           data-testid={o.testId}

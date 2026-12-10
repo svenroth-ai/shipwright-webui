@@ -87,8 +87,8 @@ export default function OrgPage() {
         actionsClassName="chrome-dark-controls"
         actions={
           <div className="flex items-center gap-2">
-            {phone ? null : activity("btn-outline")}
-            {phone ? null : lastNight("btn-outline")}
+            {phone ? null : activity("btn-outline btn-row-level")}
+            {phone ? null : lastNight("btn-outline btn-row-level")}
             {newAssistant}
           </div>
         }
@@ -104,8 +104,8 @@ export default function OrgPage() {
         <div className="page-container org-stack w-full">
           {phone && present ? (
             <div className="flex flex-wrap gap-2" data-testid="org-phone-tools">
-              {activity("btn-outline")}
-              {lastNight("btn-outline")}
+              {activity("btn-outline btn-row-level")}
+              {lastNight("btn-outline btn-row-level")}
             </div>
           ) : null}
           {presence === "loading" && <p className="org-note">Loading…</p>}

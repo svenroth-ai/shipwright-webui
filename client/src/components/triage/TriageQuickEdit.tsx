@@ -85,7 +85,7 @@ export function QuickEditForm({ projectId, item, onDone, dialog = false }: Props
         <select
           value={severity}
           onChange={(e) => setSeverity(e.target.value as TriageSeverity)}
-          className={`${field} normal-case tracking-normal font-normal`}
+          className={`sw-select ${field} normal-case tracking-normal font-normal`}
           data-testid="triage-quick-edit-severity"
         >
           {SEVERITY_VALUES.map((s) => (

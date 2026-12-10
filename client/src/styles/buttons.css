@@ -176,3 +176,6 @@
 .chrome-dark-controls .btn-outline:hover { background: rgba(255, 255, 255, 0.2); }
 /* a destructive choice, in the outlined shape */
 .btn-outline--danger { border-color: var(--err); background: var(--err-tint); color: var(--err); }
+
+/* Opt-in when an outline action shares a row with a primary action. */
+@media (pointer: fine) { .btn-outline.btn-row-level { min-height: var(--btn-h); height: var(--btn-h); } }

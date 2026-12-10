@@ -42,10 +42,6 @@ html[data-width="compact"] .page-head [data-testid="project-filter-dropdown"] > 
 html[data-width="compact"] .page-head .btn-primary--icon-only { width: 44px; min-width: 44px; height: 44px; padding: 0; }
 html[data-width="compact"] .page-head .btn-primary--icon-only svg { width: 22px; height: 22px; }
 
-/* ── Board / List: the current view in white on a lighter pill ───────────── */
-html[data-input="touch"] .page-head [data-testid="view-toggle-root"] button { font-size: 14px; }
-html[data-input="touch"] .page-head [data-testid="view-toggle-root"] button[aria-selected="true"] { background: rgba(255, 255, 255, .18); color: #fff; font-weight: 600; }
-
 /* ── task detail: the same white 22px back arrow as every other page ─────── */
 html[data-input="touch"] [data-testid="task-detail-back"] {
   display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; color: #fff;

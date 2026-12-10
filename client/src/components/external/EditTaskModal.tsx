@@ -63,7 +63,7 @@ export function EditTaskModal({ open, onOpenChange, task, deleted = false }: Pro
       testId="edit-task-modal"
       title="Edit task"
       subtitle={subtitle}
-      className="fixed left-1/2 top-[10%] z-50 w-[540px] max-w-[min(95vw,var(--safe-w))] -translate-x-1/2 overflow-hidden rounded-[var(--radius-card,12px)] bg-[var(--surface-form,#edeae7)] shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))]"
+      className="shared-select-fields fixed left-1/2 top-[10%] z-50 w-[540px] max-w-[min(95vw,var(--safe-w))] -translate-x-1/2 overflow-hidden rounded-[var(--radius-card,12px)] bg-[var(--surface-form,#edeae7)] shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))]"
       header={
         <div className="flex items-center gap-3 border-b border-[var(--surface-form-divider,#c3b8ae)] px-5 py-4">
           <div
@@ -85,7 +85,7 @@ export function EditTaskModal({ open, onOpenChange, task, deleted = false }: Pro
               type="button"
               aria-label="Close"
               data-testid="edit-task-modal-close"
-              className="rounded-[6px] p-1 text-[var(--body,#44403c)] hover:bg-[var(--surface-form-sunken-strong,#d9d3cc)] hover:text-[var(--ink,#1c1917)]"
+              className="sw-dialog-close rounded-[6px] p-1 text-[var(--body,#44403c)] hover:bg-[var(--surface-form-sunken-strong,#d9d3cc)] hover:text-[var(--ink,#1c1917)]"
             >
               <X size={14} />
             </button>

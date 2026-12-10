@@ -156,7 +156,7 @@ export function TriageAmendForm({
         <select
           value={severity}
           onChange={(e) => setSeverity(e.target.value as TriageSeverity)}
-          className="mt-1 w-full px-2 py-1.5 text-sm border border-[var(--color-border)] rounded bg-[var(--color-surface)] pointer-coarse:h-11 pointer-coarse:text-base"
+          className="sw-select mt-1 w-full px-2 py-1.5 text-sm border border-[var(--color-border)] rounded bg-[var(--color-surface)] pointer-coarse:h-11 pointer-coarse:text-base"
           data-testid="triage-amend-severity"
         >
           {SEVERITY_VALUES.map((s) => (

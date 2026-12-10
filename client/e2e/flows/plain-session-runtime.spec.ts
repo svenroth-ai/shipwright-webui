@@ -48,8 +48,14 @@ async function saveRuntime(page: Page, request: APIRequestContext, testInfo: Tes
     const dialog = page.getByRole("dialog");
     const runtime = action?.runtime_default ?? "codex";
     if (!action) {
-      await expect(dialog.getByRole("radio", { name: "Claude" })).toBeChecked();
-      await dialog.getByRole("radio", { name: "Codex" }).click();
+      const group = dialog.getByRole("radiogroup", { name: "Runtime" });
+      const claude = group.getByRole("radio", { name: "Claude" });
+      const codex = group.getByRole("radio", { name: "Codex" });
+      await expect(claude).toBeChecked();
+      await claude.press("ArrowRight");
+      await expect(codex).toBeFocused();
+      await expect(codex).toBeChecked();
+      await expect(codex).toHaveCSS("outline-color", "rgb(14, 122, 107)");
     }
     await expect(dialog.getByRole("radio", { name: runtime === "codex" ? "Codex" : "Claude" })).toBeChecked();
     await dialog.getByTestId("new-issue-title-input").fill("Plain session runtime test");

@@ -98,7 +98,7 @@ export function EditDialogFrame({ title, testId, onClose, children, footer }: Ed
       title={title}
       subtitle="Saved through Leadwright."
       ground="plain"
-      className="fixed left-1/2 top-1/2 z-50 flex max-h-[90vh] w-[min(640px,94vw,var(--safe-w))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[var(--radius-card,12px)] bg-[var(--color-surface,#ffffff)] shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))]"
+      className="shared-select-fields fixed left-1/2 top-1/2 z-50 flex max-h-[90vh] w-[min(640px,94vw,var(--safe-w))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[var(--radius-card,12px)] bg-[var(--color-surface,#ffffff)] shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))]"
       header={<DialogHeader title={title} description="Saved through Leadwright." />}
     >
       <form className="flex min-h-0 flex-1 flex-col" onSubmit={(e) => e.preventDefault()}>
@@ -114,7 +114,7 @@ export function EditDialogFrame({ title, testId, onClose, children, footer }: Ed
 export function SaveButtons({ onCancel, onSave, disabled, pending, label = "Save" }: { onCancel: () => void; onSave: () => void; disabled: boolean; pending: boolean; label?: string }) {
   return (
     <>
-      <button type="button" className="ax-btn2" onClick={onCancel}>
+      <button type="button" className="btn-outline btn-row-level" onClick={onCancel}>
         Cancel
       </button>
       <button

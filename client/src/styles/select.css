@@ -1,16 +1,22 @@
-/* Drop-downs on touch (FR-01.38): the field's own border with a thin chevron
-   instead of the browser's arrow. A mouse keeps the browser's control.
-   !important: the cards set `background` inline, which would drop the image. */
-@media (pointer: coarse) {
-  select.sw-select,
-  .form-sheet select,
-  .settings-card select {
-    -webkit-appearance: none;
-    appearance: none;
-    padding-right: 36px !important;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2379716B' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
-    background-repeat: no-repeat !important;
-    background-position: right 12px center !important;
-    background-size: 16px !important;
-  }
+/* This styles the native select, retaining its options, semantics and keyboard
+   interaction. Card background shorthands are inline, so keep the chevron's
+   individual background properties important. */
+:where(.form-sheet, .settings-card, .shared-select-fields) select,
+select.sw-select {
+  -webkit-appearance: none;
+  appearance: none;
+  max-width: 100%;
+  padding-right: 36px !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2379716B' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 12px center !important;
+  background-size: 16px !important;
+}
+
+:where(.form-sheet, .settings-card, .shared-select-fields) select:focus-visible,
+select.sw-select:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+
+@media (forced-colors: active) {
+  :where(.form-sheet, .settings-card, .shared-select-fields) select,
+  select.sw-select { appearance: auto; background-image: none !important; padding-right: revert !important; }
 }

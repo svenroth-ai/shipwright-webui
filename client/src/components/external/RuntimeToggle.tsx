@@ -10,7 +10,7 @@
  * taskEditability.ts's isFieldEditable("runtime")).
  */
 
-import { useInputMode } from "../../hooks/useWidthClass";
+import { SegmentedControl } from "../common/SegmentedControl";
 
 export type RuntimeValue = "claude" | "codex";
 
@@ -66,68 +66,12 @@ interface RuntimeToggleProps {
   availability?: RuntimeAvailability;
 }
 
+export const RUNTIME_OPTIONS = [
+  { value: "claude", label: <><ClaudeLogo size={12} /> Claude</>, testId: "runtime-claude" },
+  { value: "codex", label: <><OpenAILogo size={12} /> Codex</>, testId: "runtime-codex" },
+] as const;
+
 export function RuntimeToggle({ value, onChange, availability = "both" }: RuntimeToggleProps) {
-  // Phone and tablet: the app's grey segmented control.
-  const touch = useInputMode() === "touch";
   if (availability !== "both") return null;
-
-  return (
-    <div
-      className={touch ? "sw-seg" : "inline-flex overflow-hidden rounded-[var(--radius-button,8px)] border-[1.5px] border-[var(--color-border,#e0dbd4)]"}
-      role="radiogroup"
-      aria-label="Runtime"
-      data-testid="runtime-toggle"
-    >
-      <SegmentButton
-        active={value === "claude"}
-        onClick={() => onChange("claude")}
-        label="Claude"
-        icon={<ClaudeLogo size={12} />}
-        testId="runtime-claude"
-        touch={touch}
-      />
-      <SegmentButton
-        active={value === "codex"}
-        onClick={() => onChange("codex")}
-        label="Codex"
-        icon={<OpenAILogo size={12} />}
-        testId="runtime-codex"
-        touch={touch}
-      />
-    </div>
-  );
-}
-
-function SegmentButton({
-  active,
-  onClick,
-  label,
-  icon,
-  testId,
-  touch,
-}: {
-  active: boolean;
-  onClick: () => void;
-  label: string;
-  icon: React.ReactNode;
-  testId: string;
-  touch: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={active}
-      data-active={active ? "true" : undefined}
-      data-testid={testId}
-      onClick={onClick}
-      className={touch ? "sw-seg-item" : `inline-flex items-center gap-1.5 border-0 px-3 py-1.5 pointer-coarse:min-h-[44px] text-[12px] font-medium transition-colors first:border-r-[1.5px] first:border-[var(--color-border,#e0dbd4)] ${
-        active
-          ? "bg-[var(--color-primary,#6b5e56)] text-white"
-          : "bg-white text-[var(--color-muted,#6b7280)] hover:bg-[var(--color-muted-bg,#ede8e1)] hover:text-[var(--color-text,#1a1a1a)]"
-      }`}
-    >
-      {icon} {label}
-    </button>
-  );
+  return <SegmentedControl<RuntimeValue> options={RUNTIME_OPTIONS} value={value} onChange={onChange} label="Runtime" testId="runtime-toggle" />;
 }

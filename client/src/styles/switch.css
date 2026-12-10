@@ -1,5 +1,32 @@
-/* On/off settings on touch (FR-01.38): the tick box drawn as a switch at the end
-   of its row, the whole row the target. A mouse keeps the plain tick box. */
+/* Mouse and touch share the switch. Touch positions it at the end of the
+   row and makes the entire label the hit target. */
+input.sw-switch[type="checkbox"] {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 51px;
+  height: 31px;
+  margin: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-text) 22%, var(--color-surface));
+  cursor: pointer;
+}
+input.sw-switch[type="checkbox"]::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  background: var(--color-surface);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .3);
+}
+input.sw-switch[type="checkbox"]:checked { background: var(--color-text); }
+input.sw-switch[type="checkbox"]:checked::before { transform: translateX(20px); }
+input.sw-switch[type="checkbox"]:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+input.sw-switch[type="checkbox"]:disabled { opacity: .45; cursor: default; }
+
 @media (pointer: coarse) {
   .sw-switch-row {
     display: flex !important;
@@ -9,38 +36,11 @@
     width: 100%;
     min-height: 44px;
   }
-  input.sw-switch[type="checkbox"] {
-    appearance: none;
-    position: relative;
-    flex: none;
-    width: 51px;
-    height: 31px;
-    margin: 0;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--color-text) 22%, var(--color-surface));
-    cursor: pointer;
-  }
-  /* after the base rule: its margin reset must not undo the push to the right */
   .sw-switch-row > input.sw-switch { order: 2; margin-left: auto; }
-  input.sw-switch[type="checkbox"]::before {
-    content: "";
-    position: absolute;
-    top: 2px;
-    left: 2px;
-    width: 27px;
-    height: 27px;
-    border-radius: 50%;
-    background: var(--color-surface);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, .3);
-  }
-  input.sw-switch[type="checkbox"]:checked { background: var(--color-text); }
-  input.sw-switch[type="checkbox"]:checked::before { transform: translateX(20px); }
-  input.sw-switch[type="checkbox"]:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
-  input.sw-switch[type="checkbox"]:disabled { opacity: .45; cursor: default; }
 }
 
-/* forced colours drop backgrounds and shadows: draw track and knob in system colours */
-@media (pointer: coarse) and (forced-colors: active) {
+/* Forced colours drop backgrounds and shadows; draw track and knob in system colours. */
+@media (forced-colors: active) {
   input.sw-switch[type="checkbox"] { background: Canvas; border: 1px solid CanvasText; }
   input.sw-switch[type="checkbox"]::before { top: 1px; left: 1px; background: CanvasText; }
   input.sw-switch[type="checkbox"]:checked { background: Highlight; border-color: Highlight; }

@@ -92,7 +92,7 @@ export function ReminderMailFields({
         <select id="reminder-mail-format" value={form.format} onChange={(e) => set("format", e.target.value as MailFormat)} style={control}>
           <option value="item">One mail per due item</option>
           <option value="summary">One daily summary</option>
-          <option value="both">Both: one mail per item and a daily summary</option>
+          <option value="both">Per item and daily summary</option>
         </select>
       </Field>
       <Field label="Daily summary time" htmlFor="reminder-mail-summary-time" helpText={'Only used when "daily summary" or "both" is chosen. The summary goes out at the first check after this time.'}>
