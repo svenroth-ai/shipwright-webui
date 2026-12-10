@@ -237,6 +237,12 @@ describe("resolveCodexIntegrationModeForLaunch — plan-review HIGH fix (iterate
     expect(resolveCodexIntegrationModeForLaunch(task, "codextender")).toBe("light");
   });
 
+  // @covers FR-01.74/AC10
+  it("preserves a Codextender preset at first launch even after switching the global mode to Light", () => {
+    const task = makeTask({ runtime: "codex", codexIntegrationMode: "codextender", launchedAt: undefined });
+    expect(resolveCodexIntegrationModeForLaunch(task, "light")).toBe("codextender");
+  });
+
   it("falls back to the live global setting on a task's very first Codex-runtime launch (no stamp yet)", () => {
     const task = makeTask({ runtime: "codex" });
     expect(resolveCodexIntegrationModeForLaunch(task, "codextender")).toBe("codextender");

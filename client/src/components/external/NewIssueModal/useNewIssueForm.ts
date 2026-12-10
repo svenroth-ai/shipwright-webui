@@ -71,7 +71,14 @@ export function useNewIssueForm(props: HookInput) {
   // Codex Light §3.5 — the GLOBAL runtime default, read once here rather
   // than threaded through every caller's props (NewIssueModalProps has no
   // settings dependency otherwise; this keeps that true).
-  const { data: settings } = useSettings();
+  const { data: settings, isError: settingsFailed } = useSettings();
+  const preset = action?.runtime_default;
+  const availability = settings?.codexAvailability;
+  const presetError = settingsFailed && !settings && preset ? "Runtime settings could not be loaded."
+    : preset === "codex" && settings && (settings.codexIntegrationMode !== "codextender" || availability === "claude_only")
+      ? "This action requires Codextender and Codex availability in Settings."
+    : preset === "claude" && availability === "codex_only" ? "This action requires Claude availability in Settings."
+    : null;
 
   // Derived needs realProjects/scopedProject/phases first to seed State's
   // initial values; but State needs setters that Derived consumes. The
@@ -107,8 +114,8 @@ export function useNewIssueForm(props: HookInput) {
     realProjects: seedRealProjects,
     phases: seedPhases,
     projectActions,
-    runtimeDefault: settings?.runtimeDefault,
-    runtimeAvailability: settings?.codexAvailability,
+    runtimeDefault: preset ?? settings?.runtimeDefault,
+    runtimeAvailability: availability,
   });
 
   // Local impl for onParamEnableToggle. Uses functional setState (prev =>
@@ -179,13 +186,21 @@ export function useNewIssueForm(props: HookInput) {
     onParamEnableToggleImpl,
   });
 
+  // A newly restricted setting takes precedence over a previous manual choice.
+  const runtime = settings?.codexAvailability === "claude_only" ? "claude"
+    : settings?.codexAvailability === "codex_only" ? "codex" : state.runtime;
+  const customRuntime = mode === "generic" && action?.modal_fields?.includes("runtime");
+  const runtimeError = presetError ?? (customRuntime && runtime === "codex" && settings?.codexIntegrationMode !== "codextender"
+    ? "This action requires Codextender for a Codex launch."
+    : null);
+  const canSubmit = derived.canSubmit && !runtimeError && (!(preset || customRuntime) || settings !== undefined);
   const { onSubmit } = useNewIssueFormSubmit({
     mode,
     action,
     title: state.title,
     description: state.description,
     autonomy: state.autonomy,
-    runtime: state.runtime,
+    runtime,
     leadDomain: state.leadDomain,
     leadPriority: state.leadPriority,
     leadComplexityHint: state.leadComplexityHint,
@@ -196,7 +211,7 @@ export function useNewIssueForm(props: HookInput) {
     fixNowForTriageId: derived.selectedProject?.id === initialProjectId ? fixNowForTriageId : undefined,
     paramValues: state.paramValues,
     paramEnabled: state.paramEnabled,
-    canSubmit: derived.canSubmit,
+    canSubmit,
     selectedProject: derived.selectedProject,
     currentPhase: derived.currentPhase,
     currentSchema: derived.currentSchema,
@@ -220,8 +235,12 @@ export function useNewIssueForm(props: HookInput) {
     palette,
     // State (values + setters)
     ...state,
+    runtime,
+    runtimeSettingsReady: settings !== undefined,
     // Derived (projections + flags + onParamEnableToggle)
     ...derived,
+    canSubmit,
+    error: runtimeError ?? state.error,
     // Handlers
     onSubmit,
     // Codextender integration Part B.1 — pure passthrough of the current

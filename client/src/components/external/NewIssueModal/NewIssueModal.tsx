@@ -51,7 +51,14 @@ export function NewIssueModal(props: NewIssueModalProps) {
       break;
     case "generic":
     default:
-      body = <NewGenericModal key={props.action.id} form={form} />;
+      body = (
+        <NewGenericModal
+          key={props.action.id}
+          form={form}
+          // Native Codex does not preserve a custom action's command template.
+          showRuntime={form.codexIntegrationMode === "codextender" && props.action.modal_fields?.includes("runtime") === true}
+        />
+      );
       break;
   }
 

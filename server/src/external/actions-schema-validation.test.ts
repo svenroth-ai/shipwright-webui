@@ -178,6 +178,17 @@ describe("validateActionsSchema — 5 negative cases (O24)", () => {
     expect(unsupported).toEqual([]);
   });
 
+  // @covers FR-01.74/AC10
+  it("rejects an invalid runtime preset before accepting the actions catalog", () => {
+    const invalid = JSON.parse('{"runtime_default":"other"}');
+    const bundled = loadBundledDefault();
+    const errors = validateActionsSchema({
+      ...bundled,
+      actions: [{ ...bundled.actions[0], ...invalid }],
+    });
+    expect(errors).toContainEqual({ code: "invalid_runtime_default", actionId: bundled.actions[0].id });
+  });
+
   it("still rejects a stray modal-field name even when the 5 new ones are accepted", () => {
     const errs = validateActionsSchema({
       schemaVersion: 1,

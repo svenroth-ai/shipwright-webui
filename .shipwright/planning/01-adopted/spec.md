@@ -2009,6 +2009,8 @@ write surface; gated, path-guarded, and concurrency-safe.
   all 3 shells same as the other Codextender env vars; a probe failure or
   an unpatched/older proxy leaves the var unset, which is Claude Code's
   own conservative 200K default, not a guessed number.
+- (E) **(iterate-2026-12-10-plain-session-runtime)** Given both runtimes are enabled, when a user creates a Plain Claude session, or opens a custom project action configured for a runtime choice with Codextender enabled, then the dialog lets them choose Claude or Codex and saves that choice for the new task.
+- (E) **(iterate-2026-12-10-plain-session-runtime)** Given a project offers New with Claude and New with Codextender, when a user chooses either entry, then the corresponding runtime is selected before they save or launch; an unavailable preset cannot silently start the other runtime.
 
 ### FR-01.75 Custom stack profiles
 

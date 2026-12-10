@@ -58,7 +58,8 @@ describe("sdk-sessions-validate — runtime backfill (pre-Codex-Light rows)", ()
     expect(task?.runtime).toBe("claude");
   });
 
-  it("a row explicitly persisted as codex survives the reload unchanged", async () => {
+  // @covers FR-01.74/AC10
+  it("restores the saved Codextender mechanism together with the Codex runtime", async () => {
     const path = "/store/sdk-sessions.json";
     const payload = JSON.stringify({
       schemaVersion: 4,
@@ -72,6 +73,7 @@ describe("sdk-sessions-validate — runtime backfill (pre-Codex-Light rows)", ()
           projectId: "proj-1",
           state: "active",
           runtime: "codex",
+          codexIntegrationMode: "codextender",
           createdAt: "2026-01-01T00:00:00Z",
           inbox: { pendingToolUseIds: [], dismissedToolUseIds: [], lastProcessedByteOffset: 0 },
         },
@@ -79,6 +81,6 @@ describe("sdk-sessions-validate — runtime backfill (pre-Codex-Light rows)", ()
     });
     const store = new SdkSessionsStore(path, inMemoryDeps({ [path]: payload }));
     await store.load();
-    expect(store.get("codex-task")?.runtime).toBe("codex");
+    expect(store.get("codex-task")).toMatchObject({ runtime: "codex", codexIntegrationMode: "codextender" });
   });
 });

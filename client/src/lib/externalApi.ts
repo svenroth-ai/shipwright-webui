@@ -523,6 +523,7 @@ export interface ActionDefinition {
    *  isn't authorized. */
   slash_command?: string;
   modal_fields?: string[];
+  runtime_default?: "claude" | "codex";
   /** Phase-independent CLI parameters (new-iterate / new-pipeline). */
   parameters?: RenderableParamSchema[];
   /** Phase-bound CLI parameters keyed by phase id (new-task). */
