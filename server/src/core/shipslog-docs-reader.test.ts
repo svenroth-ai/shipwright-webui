@@ -38,6 +38,7 @@ describe("readShipsLogDocs", () => {
     expect(bundle).toEqual({ requirements: [], iterateSpecs: [], agentDocs: [], compliance: [], pendingDocUpdates: [], skippedDocUpdates: 0, pendingDocUpdatesUnreadable: false });
   });
 
+  // @covers FR-01.59
   it("agentDocs / compliance: only existing curated files appear, others skipped silently", async () => {
     const root = tmp();
     write(root, ".shipwright/agent_docs/architecture.md");
@@ -47,9 +48,35 @@ describe("readShipsLogDocs", () => {
 
     const bundle = await readShipsLogDocs(root);
 
-    expect(bundle.agentDocs.map((r) => r.label).sort()).toEqual(["Architecture", "Decision Log"]);
+    expect(bundle.agentDocs.map((r) => r.label).sort()).toEqual(["Architecture", "Decision Log (archive)"]);
     expect(bundle.agentDocs.every((r) => typeof r.when === "string")).toBe(true);
     expect(bundle.compliance.map((r) => r.label)).toEqual(["Dashboard"]);
+  });
+
+  // @covers FR-01.59
+  it("agentDocs: the decision index and superseded list come before the archive, in the curated order", async () => {
+    const root = tmp();
+    for (const f of ["build_dashboard", "architecture", "decision_log_index", "decision_log_index_superseded", "decision_log", "conventions", "design_tokens"]) {
+      write(root, `.shipwright/agent_docs/${f}.md`);
+    }
+    const bundle = await readShipsLogDocs(root);
+    expect(bundle.agentDocs.map((r) => [r.label, r.path])).toEqual([
+      ["Dashboard", ".shipwright/agent_docs/build_dashboard.md"],
+      ["Architecture", ".shipwright/agent_docs/architecture.md"],
+      ["Decision Index", ".shipwright/agent_docs/decision_log_index.md"],
+      ["Superseded decisions", ".shipwright/agent_docs/decision_log_index_superseded.md"],
+      ["Decision Log (archive)", ".shipwright/agent_docs/decision_log.md"],
+      ["Conventions", ".shipwright/agent_docs/conventions.md"],
+      ["Design Tokens", ".shipwright/agent_docs/design_tokens.md"],
+    ]);
+  });
+
+  // @covers FR-01.59
+  it("agentDocs: an older project with only decision_log.md still lists it, labelled as the log", async () => {
+    const root = tmp();
+    write(root, ".shipwright/agent_docs/decision_log.md");
+    const bundle = await readShipsLogDocs(root);
+    expect(bundle.agentDocs.map((r) => r.label)).toEqual(["Decision Log (archive)"]);
   });
 
   it("requirements: discovers a section's spec.md, excludes iterate/adr/campaigns, labels 'NN — Title Case'", async () => {

@@ -173,6 +173,30 @@ describe("DecisionsDetail", () => {
     expect(screen.getByTestId("artifact-doc-update-conflicts")).toHaveTextContent("One further update");
   });
 
+  it("a routed note says what it became and who answered, and shows no text it does not have", () => {
+    const routedRule = { target: "conventions" as const, doc: "conventions.md", text: "", state: "folded" as const,
+      routing: { answer: "rule" as const, answeredBy: "distillation", applied: true } };
+    const routedLearning = { target: "learnings" as const, doc: "conventions.md", text: "", state: "folded" as const,
+      routing: { answer: "delete" as const, answeredBy: "operator", applied: true } };
+    render(
+      <DecisionsDetail artifact={{ ...artifact, detail: { ...artifact.detail!, entries: [], docUpdates: [routedRule, routedLearning] } }} />,
+    );
+    const rows = screen.getAllByTestId("artifact-doc-update");
+    expect(rows[0]).toHaveTextContent("Filed as a rule in conventions.md, answered by distillation.");
+    expect(rows[0]).toHaveTextContent("The note's own text is not shown here.");
+    expect(rows[1]).toHaveTextContent("Learnings note was deleted, answered by operator.");
+    expect(screen.queryByTestId("doc-markdown")).not.toBeInTheDocument();
+  });
+
+  it("an answered but not yet filed note still shows its text and says so", () => {
+    const waiting = { ...pending, routing: { answer: "check" as const, answeredBy: "operator", applied: false } };
+    render(
+      <DecisionsDetail artifact={{ ...artifact, detail: { ...artifact.detail!, entries: [], docUpdates: [waiting] } }} />,
+    );
+    expect(screen.getByTestId("artifact-doc-update")).toHaveTextContent("Answered as a check by operator; filed at the next release.");
+    expect(screen.getByTestId("doc-markdown")).toHaveTextContent(pending.text);
+  });
+
   it("renders no documentation-updates section when there are none", () => {
     render(<DecisionsDetail artifact={artifact} />);
     expect(screen.queryByTestId("artifact-doc-updates")).not.toBeInTheDocument();

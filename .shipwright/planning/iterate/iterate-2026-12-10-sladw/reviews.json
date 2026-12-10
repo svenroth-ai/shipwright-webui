@@ -1,0 +1,248 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-10-sladw",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-10T06:39:42.123282+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-10T06:51:15.435715+00:00",
+      "disposition": "small change (classifier estimate); plan and architecture reviews apply from medium",
+      "recorded_by": "close-missing",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 5,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "server/src/core/mission-context/doc-updates.ts",
+          "line": 124,
+          "finding": "An answered record is attached to the pending bullet by file name only; the record's text is never compared with the bullet's text. The producer (doc_inbox.py record_of) applies a stored answer only when stored.text == bullet.text, so the Decisions view could promise 'filed at the next release' for an answer the release will not apply.",
+          "suggestion": "Return the record's text internally (never rendered) and attach routing to the pending bullet only when it equals the bullet text; add a test where they differ.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "server/src/core/doc-routing.ts",
+          "line": 473,
+          "finding": "A record with a valid answer but no answered_by is rejected as malformed, while the producer applies it (the ledger falls back to 'unknown'). Such an applied note would drop out and wrongly raise the could-not-be-read notice.",
+          "suggestion": "Treat a missing or empty answered_by as 'unknown'; reject only a present non-string value.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "server/src/core/doc-routing.ts",
+          "line": 13,
+          "finding": "Comments claim shipped records carry no text; the producer writes {**record, applied: True}, so an unswept applied record still holds the note text. The reason for not showing the text is wrong in three comments.",
+          "suggestion": "Reword: an applied record holds the text until swept, but the filed line may differ (rule_text, marks), so the text is deliberately not shown.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "server/src/core/doc-routing.ts",
+          "line": 489,
+          "finding": "Dead code: the second pathGuard call and its unreachable branch in readRunRouting.",
+          "suggestion": "Have list() return the guarded folder and drop the second call.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "architecture",
+          "file": "server/src/core/doc-routing.ts",
+          "line": 400,
+          "finding": "RoutingTarget, the TARGETS list and the NAME grammar duplicate doc-bullets.ts.",
+          "suggestion": "Import BulletTarget and TARGETS from doc-bullets.ts.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-10T06:44:24.506809+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "599c2e0414bcd43e9d127cbc51f60b3220d8b105",
+      "reviewer_notes": "Promise 1 implemented and tested. Promise 2 mostly met; security checks (symlinked folder and records, bounded reads, strict names) hold. Size borderline but one concern."
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 3,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "boundary & contract",
+          "file": null,
+          "line": null,
+          "finding": "Claim under doubt: An applied routing record is a durable trace, so the Decisions view can list notes a release already filed — aggregate() folds the ADR drops first and then routes; the sweep removes an applied record in the same release (the record is kept only while an unaggregated ADR drop of the run remains). The durable trace is routing/decided.jsonl, which the diff never read; the tests seeded a state the producer does not leave.",
+          "suggestion": "Read decided.jsonl for applied notes (run and target from the note name), dedupe against a leftover record, add the ledger path to the source revision, count odd lines, and base the fixtures on the real state.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary & contract",
+          "file": null,
+          "line": null,
+          "finding": "Claim under doubt: waiting.text === b.text binds an answer to its note as the producer does — Python parse_bullet turns tabs into spaces and rejects control characters; the TS parseBullet does neither, so a note with a tab never binds.",
+          "suggestion": null,
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "hidden coupling & blast radius",
+          "file": null,
+          "line": null,
+          "finding": "Claim under doubt: The applied-row sentence correctly says where the note went — For learnings the row said 'in Learnings (conventions.md)' although the producer files under ## Rules.",
+          "suggestion": null,
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-10T06:51:10.852883+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "563a91f79339ce9aee7cd69fe2d7a48f9b5a73a9"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "bug",
+          "file": "server/src/core/doc-routing.ts (~`parse`, `str` helper)",
+          "line": null,
+          "finding": "A whitespace-only `answered_by` (e.g. `\" \"`) goes through `str()`, returns `null`, and the whole record is skipped and counted as malformed, whereas an empty string is treated as `\"unknown\"`. The comment says only a \"PRESENT non-string value is not the shape\", but whitespace strings are present strings that get rejected. Same for `file`.",
+          "suggestion": "trim-tolerant handling (treat whitespace-only strings like empty) or accept it as intentional strictness; either way it's benign since the record is counted, not thrown.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "server/src/core/mission-context/doc-updates.ts (the `answeredWaiting` binding)",
+          "line": null,
+          "finding": "An answered-but-not-applied record whose `text` is absent (`waiting.text === undefined`) never binds to its bullet, so the \"answered, filed at next release\" state is silently lost even though the answer exists and the bullet is still pending. The producer applies only on text match, so arguably correct behavior, but the run's answer is then invisible with no notice.",
+          "suggestion": "if `waiting.text` is undefined and there's exactly one pending bullet with the same target/file name, binding it would surface the answer; or document this as deliberate.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "client/src/components/external/mission/MissionDecisionsDetail.tsx (`updateNote` learnings row)",
+          "line": null,
+          "finding": "A routed learnings note that became a rule reads \"Filed as a rule in Learnings (conventions.md)\" — the label says Learnings but the doc is conventions.md. Not wrong per the AC (\"what it became\"), just slightly confusing wording; the doc-updates.ts comment acknowledges the mapping.",
+          "suggestion": "consider wording like \"Learnings note, filed as a rule in conventions.md\" if the double doc reference bothers anyone; not blocking.  Tests  The unit tests here are genuinely behavioral: `doc-routing.test.ts` covers file-name-order, waiting state, missing `answered_by` → \"unknown\", six distinct malformed shapes each counted, other-run exclusion (both by filename and by content `run_key`), symlinks, and the unreadable-folder case. `doc-updates.test.ts` covers the dedup (pending bullet + applied record → one routed row), the text-match binding, the stale-text case, and the malformed/unreadable rollups. The e2e tests assert visible rendered text, not just element presence. A broken implementation would fail these. Good.  Regressions  `DocUpdateView` changes are additive; `TARGET_WORD` gains a key rather than changing values; `DocumentMarkdown` now renders only when `u.text` is non-empty — pending bullets always carry text, so no legacy row loses its markdown rendering. `docUpdateRevPaths` and `slice2RevPaths` gained optional params with defaults, so existing callers compile unchanged. No removed/renamed exports.  Overall: the change does what both ACs say, tests are real, and the remaining items are refinements at most. Ship-as-is.  SHIPWRIGHT_VERDICT: approve",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "server/src/core/doc-routing.ts",
+          "line": 109,
+          "finding": "The parser silently treats a record with no `answer` as waiting before validating its shape. A routing file containing `{}` therefore disappears without incrementing `malformed`. An answered record with `\"applied\": \"true\"` also bypasses the malformed count and is treated as pending.",
+          "suggestion": "Validate the fields required for each record state. Treat only a valid record with `answer: \"\"` as waiting, and reject a present non-boolean `applied` value. Add tests for both malformed cases.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "server/src/core/mission-context/doc-updates.ts",
+          "line": 98,
+          "finding": "An applied record can hide a different pending note from the same run. The parser accepts any nonblank `file`, and deduplication trusts that field. If a routing record for note A mistakenly names note B, the Decisions view suppresses B and shows A’s routing outcome.",
+          "suggestion": "Check that `file` matches the note filename derived from the routing JSON filename and that the payload target matches the filename target. Count mismatches as malformed before deduplication.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "spec",
+          "file": "client/src/components/external/mission/MissionDecisionsDetail.tsx",
+          "line": 98,
+          "finding": "“The note’s own text is not shown here” leaves open whether the text was retained and is available elsewhere. The frozen promise requires the view to explain that the release keeps no text of the filed note. The component and end-to-end tests currently lock in the weaker wording.",
+          "suggestion": "State explicitly that the release does not retain the filed note’s original text and update both assertions.  Overall assessment: Ship-with-fixes. The Documents list meets the specified order and labels, and the Decisions view handles well-formed records, but malformed records can disappear silently or suppress a valid pending note.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-10T06:47:40.884154+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] Review of the diff against the two ACs:\n\n**Spec compliance**\n\n- FR-01.59: implemented. `shipslog-docs-reader.ts` places `decision_log_index.md` → `decision_log_index_superseded.md` → `decision_log.md` (\"archive\") immediately after Architecture, keeps missing files silent, and the e2e plus unit tests cover the order and the legacy \"only decision_log.md\" project. Compliant.\n- FR-01.66: implemented. Routing records are read from `decision-drops/routing/`, applied records become folded rows with answer/answered-by and no fabricated text, the pending-bullet + applied-record dedup (`routedFiles` set) makes the record win, malformed/odd records increment `malformed` (feeding the existing \"could not be read\" notice), and unanswered records are excluded. Legacy bullet flow untouched. The `learnings` target and additively widened `DocUpdateView` match the stated design decisions.\n\n**Findings**\n\n- Category: bug\n  Severity: low\n  File: server/src/core/doc-routing.ts (~`parse`, `str` helper)\n  Finding: A whitespace-only `answered_by` (e.g. `\" \"`) goes through `str()`, returns `null`, and the whole record is skipped and counted as malformed, whereas an empty string is treated as `\"unknown\"`. The comment says only a \"PRESENT non-string value is not the shape\", but whitespace strings are present strings that get rejected. Same for `file`.\n  Suggestion: trim-tolerant handling (treat whitespace-only strings like empty) or accept it as intentional strictness; either way it's benign since the record is counted, not thrown.\n\n- Category: edge-case\n  Severity: low\n  File: server/src/core/mission-context/doc-updates.ts (the `answeredWaiting` binding)\n  Finding: An answered-but-not-applied record whose `text` is absent (`waiting.text === undefined`) never binds to its bullet, so the \"answered, filed at next release\" state is silently lost even though the answer exists and the bullet is still pending. The producer applies only on text match, so arguably correct behavior, but the […truncated]\n\n[openai] - **Category:** spec  \n  **Severity:** medium  \n  **File:** `server/src/core/doc-routing.ts:109`  \n  **Finding:** The parser silently treats a record with no `answer` as waiting before validating its shape. A routing file containing `{}` therefore disappears without incrementing `malformed`. An answered record with `\"applied\": \"true\"` also bypasses the malformed count and is treated as pending.  \n  **Suggestion:** Validate the fields required for each record state. Treat only a valid record with `answer: \"\"` as waiting, and reject a present non-boolean `applied` value. Add tests for both malformed cases.\n\n- **Category:** bug  \n  **Severity:** medium  \n  **File:** `server/src/core/mission-context/doc-updates.ts:98`  \n  **Finding:** An applied record can hide a different pending note from the same run. The parser accepts any nonblank `file`, and deduplication trusts that field. If a routing record for note A mistakenly names note B, the Decisions view suppresses B and shows A’s routing outcome.  \n  **Suggestion:** Check that `file` matches the note filename derived from the routing JSON filename and that the payload target matches the filename target. Count mismatches as malformed before deduplication.\n\n- **Category:** spec  \n  **Severity:** low  \n  **File:** `client/src/components/external/mission/MissionDecisionsDetail.tsx:98`  \n  **Finding:** “The note’s own text is not shown here” leaves open whether the text was retained and is available elsewhere. The frozen promise requires the view to explain that the release keeps no text of the filed note. The component and end-to-end tests currently lock in the weaker wording.  \n  **Suggestion:** State explicitly that the release does not retain the filed note’s original text and update both assertions.\n\n**Overall assessment:** Ship-with-fixes. The Documents list meets the specified order and labels, and the Decisions view handles well-formed records, but malformed records can disappear silently or suppress a v […truncated]",
+      "verdicts": {
+        "glm": "approve",
+        "openai": "revise"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-10T06:42:30.864072+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "599c2e0414bcd43e9d127cbc51f60b3220d8b105"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-10T06:51:15.435715+00:00",
+      "disposition": "small change (classifier estimate); plan and architecture reviews apply from medium",
+      "recorded_by": "close-missing",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-10T06:51:15.435715+00:00",
+      "disposition": "small change (classifier estimate); plan and architecture reviews apply from medium",
+      "recorded_by": "close-missing",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    }
+  }
+}

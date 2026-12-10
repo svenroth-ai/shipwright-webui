@@ -1,0 +1,10 @@
+{"items": [
+  {"name": "Spec Compliance", "verdict": "pass", "note": "Both frozen promises are implemented: three agent-doc rows in the stated order, and routing records as a third source of a run's documentation updates with the answer and who answered, no fabricated text, routed wins over a pending bullet."},
+  {"name": "Error Handling", "verdict": "pass", "note": "doc-routing.ts never throws: bad JSON, non-object, unknown answer or target, missing file or answered_by, symlinks and oversize files are skipped and counted into malformed; an unreadable folder sets sawUnreadable."},
+  {"name": "Security Basics", "verdict": "pass", "note": "Read-only; the routing folder goes through pathGuard, a symlinked folder or record is refused, reads are bounded to 64 KB, record names must match a strict pattern, and only this run's records are opened."},
+  {"name": "Test Quality", "verdict": "pass", "note": "Outcome tests per behaviour (order and labels, applied/answered/unanswered/odd/other-run records, dedupe against a pending bullet, summary, client wording) plus two real-browser e2e cases; existing label pin updated; tests tagged FR-01.59 and FR-01.66."},
+  {"name": "Performance Basics", "verdict": "pass", "note": "The routing folder is listed once per run lookup and only this run's few record files are read; no reads of the 900 KB log."},
+  {"name": "Naming & Structure", "verdict": "pass", "note": "New reader lives in its own small module next to doc-bullets.ts (same shape); the type change is additive and mirrored by hand on the client side (mirror sync test green)."},
+  {"name": "Affected Boundaries", "verdict": "pass", "note": "Producer shipwright doc_inbox.py (routing/*.json) to consumer doc-routing.ts: probed with a real shipped record (all six fields) and with the unanswered record shape from the Python writer; a real-fixture e2e reads a record from disk."},
+  {"name": "Test Hygiene Probe", "verdict": "pass", "note": "scan_test_hygiene.py --diff: no findings."}
+]}

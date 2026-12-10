@@ -1,0 +1,1 @@
+fix(shipslog): the Agent docs list offers the decision index and the superseded decisions, with the full log labelled as the archive; the Decisions view lists the notes a release filed for a run (what each became and who answered, no invented text)
