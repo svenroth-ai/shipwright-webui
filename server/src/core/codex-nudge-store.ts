@@ -16,7 +16,8 @@ export async function replaceNudgeBudget(
     await store.persist((sessions) => {
       const task = sessions.get(taskId);
       const actual = task?.codexNudgeBudget;
-      if (task?.state !== "active" || actual?.sent !== expected?.sent || actual?.lastSentAt !== expected?.lastSentAt) return;
+      if (!task || (replacement && replacement.sent > (expected?.sent ?? 0) && task.state !== "active") ||
+          actual?.sent !== expected?.sent || actual?.lastSentAt !== expected?.lastSentAt) return;
       task.codexNudgeBudget = replacement;
       changed = true;
     });

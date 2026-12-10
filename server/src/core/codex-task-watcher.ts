@@ -76,13 +76,7 @@ export class CodexTaskWatcher {
       for (const map of [this.episodes, this.notices]) {
         for (const id of map.keys()) if (!unfinished.has(id)) map.delete(id);
       }
-      // §4 discovery de-dup — a rollout file already claimed by one task (in
-      // the store, or by an earlier task this same tick) is never handed to
-      // a second one, guarding the rare case of two Codex tasks launched in
-      // the same cwd within the same discovery window. The `ticking` guard
-      // above is what makes "this same tick" the only case that can ever
-      // happen — see its doc for why a cross-tick race would otherwise slip
-      // past this Set entirely.
+      // A rollout file already claimed by a task must not be assigned again.
       const claimedThreadIds = new Set(
         allTasks.map((t) => t.threadId).filter((id): id is string => Boolean(id)),
       );
@@ -167,11 +161,15 @@ export class CodexTaskWatcher {
     }
 
     const prev = this.episodes.get(task.taskId);
-    if (prev && isNudgeEcho(prev, lastDataAt)) {
+    const newInput = lastInputAt !== null && prev?.lastSeenInputAt !== lastInputAt;
+    if (prev && !newInput && isNudgeEcho(prev, lastDataAt)) {
       // #583: our own nudge's echo, not agent progress — don't re-arm.
       prev.lastSeenDataAt = lastDataAt;
-    } else if (!prev || prev.lastSeenDataAt !== lastDataAt) {
-      this.episodes.set(task.taskId, { lastSeenDataAt: lastDataAt, nudged: false });
+    } else if (newInput || !prev || prev.lastSeenDataAt !== lastDataAt) {
+      const lastSentAt = task.codexNudgeBudget?.lastSentAt;
+      const alreadyNudged = !newInput && !prev && lastSentAt !== undefined && lastDataAt <= lastSentAt;
+      this.episodes.set(task.taskId, { lastSeenDataAt: lastDataAt, lastSeenInputAt: lastInputAt,
+        nudged: alreadyNudged, ...(alreadyNudged ? { nudgedAt: lastSentAt } : {}) });
       const notice = this.notices.get(task.taskId)?.kind;
       if (notice === "nudge_sent" || notice === "nudge_limit_reached" || notice === "no_oracle_unresolved") {
         this.notices.delete(task.taskId);
@@ -254,7 +252,10 @@ export class CodexTaskWatcher {
     const previous = sent > 0 ? task.codexNudgeBudget : undefined;
     const reserved = { sent: sent + 1, lastSentAt: this.nowFn() };
     if (!await this.replaceBudget(task, previous, reserved)) return;
-    if (!stillQuiet() || !canSend() || !await this.submitNudge(task)) {
+    const live = this.deps.store.get ? this.deps.store.get(task.taskId) : task;
+    const owns = !this.deps.store.get || (live?.state === "active" &&
+      live.codexNudgeBudget?.sent === reserved.sent && live.codexNudgeBudget?.lastSentAt === reserved.lastSentAt);
+    if (!owns || !stillQuiet() || !canSend() || !await this.submitNudge(task)) {
       await this.replaceBudget(task, reserved, previous);
       return;
     }
@@ -286,10 +287,7 @@ export class CodexTaskWatcher {
     this.notices.set(taskId, { taskId, kind, detail, at: this.nowFn() });
   }
 
-  // Shared by an oracle "done" verdict and a §5.4 self-report completion.
-  // boardColumn synced alongside state (doubt-review finding) — mirrors
-  // POST /tasks/:id/close's AC-6 fix; otherwise a task dragged to a
-  // non-Done column stays stranded/locked once auto-completed.
+  // Mirror /close so a completed task cannot remain stranded on another board column.
   private async markDone(task: ExternalTask): Promise<void> {
     this.episodes.delete(task.taskId);
     this.notices.delete(task.taskId);

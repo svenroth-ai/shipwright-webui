@@ -24,7 +24,7 @@ function fixture(initialVerdict: OracleVerdict = "not_done", currentTask = task)
   }));
   const ptyManager = { getLastDataAt: () => clock.data, lastInputAt: () => clock.input, attachCount: () => Number(context.attached), write };
   const startWatcher = () => new CodexTaskWatcher({
-    store: { list: () => [stored], patch, persist },
+    store: { list: () => [stored], get: () => stored, patch, persist },
     ptyManager,
     getProjectById: () => ({ path: "/project" }),
     runOracle,
@@ -98,6 +98,31 @@ describe("Codex stall reminder submission and limits", () => {
     expect(write).toHaveBeenCalledTimes(2);
     await nextStall();
     expect(watcher.snapshot()).toEqual([expect.objectContaining({ kind: "nudge_limit_reached" })]);
+  });
+
+  // @covers FR-01.74/AC11
+  it("clears an old Inbox notice when input resets the budget without producing output", async () => {
+    const { watcher, clock, patch, write, nextStall } = fixture();
+    await watcher.tick();
+    await nextStall();
+    await watcher.tick();
+    expect(watcher.snapshot()).toEqual([expect.objectContaining({ kind: "nudge_limit_reached" })]);
+    clock.input = ++clock.now;
+    patch("task-1", { codexNudgeBudget: undefined }); // input hook persisted the reset
+    await watcher.tick();
+    expect(watcher.snapshot()).toEqual([]);
+    clock.now += WINDOW;
+    await watcher.tick();
+    expect(write).toHaveBeenCalledTimes(3);
+  });
+
+  // @covers FR-01.74/AC04
+  it("does not submit after Done if the task closes while reserving the slot", async () => {
+    const { watcher, persist, patch, write } = fixture();
+    persist.mockImplementationOnce(async () => { patch("task-1", { state: "done", codexNudgeBudget: undefined }); });
+    await watcher.tick();
+    expect(write).not.toHaveBeenCalled();
+    expect(watcher.snapshot()).toEqual([]);
   });
 
   // @covers FR-01.74/AC04

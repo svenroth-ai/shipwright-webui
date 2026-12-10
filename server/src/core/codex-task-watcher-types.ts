@@ -30,6 +30,7 @@ export interface CodexWatcherNotice {
 
 export interface CodexTaskWatcherStore {
   list(): ExternalTask[];
+  get?(taskId: string): ExternalTask | undefined;
   patch(taskId: string, patch: Partial<ExternalTask>): ExternalTask | undefined;
   persist(): Promise<void>;
 }
@@ -87,6 +88,7 @@ export interface EpisodeState {
   /** The `lastDataAt` value this episode "belongs to" — a newer value
    *  means fresh output arrived, which starts a brand-new episode. */
   lastSeenDataAt: number;
+  lastSeenInputAt?: number | null;
   nudged: boolean;
   /** Watcher clock at the nudge `write` — output landing within
    *  `NUDGE_ECHO_GRACE_MS` of it is the nudge's own echo/redraw, not agent

@@ -33,8 +33,17 @@ it("two store instances cannot reserve the same final reminder", async () => {
       replaceNudgeBudget(b, "task", last, { sent: 2, lastSentAt: 201 }),
     ]);
     expect(results.sort()).toEqual([false, true]);
-    await a.load();
-    expect(a.get("task")?.codexNudgeBudget?.sent).toBe(2);
+    const current = new SdkSessionsStore(file, deps);
+    await current.load();
+    const exhausted = current.get("task")?.codexNudgeBudget;
+    expect(exhausted?.sent).toBe(2);
+    current.patch("task", { state: "draft" });
+    await current.persist();
+    expect(await replaceNudgeBudget(current, "task", exhausted, undefined)).toBe(true);
+    const afterInput = new SdkSessionsStore(file, deps);
+    await afterInput.load();
+    expect(afterInput.get("task")?.codexNudgeBudget).toBeUndefined();
+    expect(await replaceNudgeBudget(afterInput, "task", undefined, last)).toBe(false);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
