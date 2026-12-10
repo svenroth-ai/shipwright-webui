@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-10-1-desktop-controls-resume",
+  "date": "2026-12-11",
+  "section": "Iterate — Change: Shared controls across mouse and touch",
+  "title": "Use the same form controls across input modes",
+  "context": "Input-mode styles and legacy controls made the same choices look different. Native select text could clip; a short reduced-motion transition briefly painted the old focus colour.",
+  "decision": "Use shared radio segments, switch styling and native selects. Wrap variable selected labels without replacing the native input. Paint focus immediately in the owning rules, and retain the existing motion floor.",
+  "consequences": "The four browser widths share the control palette and keyboard operation. Long values stay visible, touch targets keep the minimum size, and scoped focus rules respect system colours. No data contract changes.",
+  "rationale": "Fix the UI owners rather than layering rules on each screen. Keep native values and persistence semantics at the input boundary.",
+  "rejected": "Growing each legacy widget separately would keep visual drift; replacing native selects would introduce keyboard and accessibility risk.",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": "",
+  "kind": "finished-work",
+  "supersedes_none": true
+}

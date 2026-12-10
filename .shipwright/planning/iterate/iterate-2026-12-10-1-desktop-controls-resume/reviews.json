@@ -1,0 +1,448 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-10-1-desktop-controls-resume",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-10T14:33:35.810895+00:00",
+      "disposition": "closed by reason_code independent-review-follows",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "independent-review-follows"
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 15,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "edge-case |",
+          "file": null,
+          "line": null,
+          "finding": "The Settings Runtime segmented control gets new keyboard behavior (\"arrows move focus without selecting; Enter/Space/click activate\"). This is a behavior change for existing mouse users too — previously clicking or arrowing presumably saved immediately. Users who relied on arrow-to-change will now find nothing happens until they press Enter, and a click that lands on a different focused option could activate the wrong value (\"activate the focused or clicked option\" is ambiguous when focus and click differ).",
+          "suggestion": "Define the click case as always activating the clicked option; make the focused-vs-clicked ambiguity explicit in tests (focus option A, click option B → B saves). Confirm the spec actually intends this interaction change rather than preserving current behavior.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "risk |",
+          "file": null,
+          "line": null,
+          "finding": "Plain-session creation is the only flow where a saved/persisted value is verified via the shared Runtime control. But the spec also lists saved-value testing implicitly for Settings (\"save the same setting\") and the plan does read-back there, yet Edit task and Fix now Runtime persistence isn't verified — if the shared markup changes how values serialize into requests, these could silently regress.",
+          "suggestion": "Add a read-back assertion after Edit task and Fix now Runtime/Autonomy changes, not just plain-session creation.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "approach |",
+          "file": null,
+          "line": null,
+          "finding": "\"Reuse the current segmented control and native form styling\" is the right call, but the plan doesn't state where the shared styles live (single stylesheet/module vs. duplicated rules per view). If per-caller overrides exist (e.g., beige dialogs re-skin controls), a global change could bleed into surfaces outside the snapshot list.",
+          "suggestion": "Audit for existing per-view overrides of the shared classes before applying the change, and scope assertions to the listed views to detect bleed.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case |",
+          "file": null,
+          "line": null,
+          "finding": "\"Fix now selects a full row on touch or narrow windows; desktop mouse keeps two columns\" — the breakpoint for \"narrow\" isn't specified, and the 1180 x 820 touch viewport falls in a gap (neither 820 nor 1440 covered explicitly). Touch on a wide window is undefined: does touch at 1180 get full rows?",
+          "suggestion": "Pin the exact breakpoint and state expected layout for 1180 x 820 touch explicitly in tests.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case |",
+          "file": null,
+          "line": null,
+          "finding": "Chevron/select clipping checks are at 390/820/1440, but text-overflow on selects depends on the longest option value, not just viewport. Seeded data may not include the longest real-world option string.",
+          "suggestion": "Seed at least one select with the longest known option value, or assert against the real option list rather than arbitrary seed values.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "dependency |",
+          "file": null,
+          "line": null,
+          "finding": "Linux PNG regeneration and \"approved list\" comparison are mentioned, but the plan doesn't cover the case where regenerated PNGs legitimately differ at widths not in the approved list — risk of either blocking on expected diffs or copying unauthorized changes.",
+          "suggestion": "State the rule: only copy PNGs for views on the snapshot list; any other diff is a finding, not a copy.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "security |",
+          "file": null,
+          "line": null,
+          "finding": "No meaningful security surface — styling and markup reuse with preserved values. Only note: ensure the shared chevron/switch styles don't accidentally rely on `appearance: none` without forced-colors fallback (plan does mention forced-colour affordances — good).",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "approach / risk",
+          "file": null,
+          "line": null,
+          "finding": "In Settings Runtime, arrow keys move focus without selecting or saving. The other segmented instances (Board/List, New task, Fix now) are not described. If the shared control is a radio group, native and ARIA radio behaviour is that arrows select. Two activation models on one component will either diverge or leak into other callers. A radio role that doesn't select on arrow keys is also inconsistent for screen reader users.",
+          "suggestion": "Decide whether manual activation is a per-instance option or the component default. - If only Settings uses it, add an explicit opt-in prop or attribute rather than a caller-specific handler. - Expose it with matching semantics, such as a toolbar of `aria-pressed` buttons or tabs with manual activation, rather than `role=\"radio\"`. - Add one keyboard test on a non-Settings instance, such as Board/List, to confirm its behaviour is unchanged.  ### 2. Selected segment must be distinguishable by more than a subtle colour shift",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case (accessibility)",
+          "file": null,
+          "line": null,
+          "finding": "A white segment on a grey track, sitting inside beige dialogs, often falls below 3:1 non-text contrast. The previous accent fill was likely clearer. Asserting computed colours confirms the colours match the design, not that the selection is perceivable.",
+          "suggestion": "Confirm the shared selected style has a non-colour cue (shadow, border or font weight) that survives on beige backgrounds and in forced-colours mode. Add one forced-colours check for the segmented control, not just for switches and selects.  ### 3. \"Touch or narrow\" full-row selects in Fix now could alter desktop layout",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "The spec requires the desktop arrangement to stay the same. Two parts of this are risky: - If the full-row rule keys on `any-pointer: coarse` or `hover: none`, touch-capable laptops used with a mouse will lose the two-column layout. - At 1180 × 820 touch, the dialog will look different from 1440 mouse at a similar width. The spec doesn't ask for this; the plan adds it to avoid clipping.",
+          "suggestion": "Use `pointer: coarse` (primary pointer) together with a width breakpoint, not `any-pointer`. If clipping can be avoided with the chevron padding alone, prefer that and drop the layout change.  ### 4. Clipping check should cover the longest option, not just the current default",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "The plan asserts that the selected text fits before the chevron. Seeded data probably selects defaults only, so a longer option can still clip once chosen. Pushing the text right to make room for the chevron reduces available width.",
+          "suggestion": "In each tested select, also set the longest option value programmatically and assert `scrollWidth <= clientWidth` (or an equivalent fit check) at 390 px.  ### 5. Missing height assertions for the Org title bar and Assistant edit footer",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "dependency (verification gap)",
+          "file": null,
+          "line": null,
+          "finding": "The listed assertions cover segments, switches, chevrons, keyboard activation and the Close ring. They don't include the height alignment that is one of the four spec bullets. The Markdown footer is asserted, but the two buttons actually being changed are not.",
+          "suggestion": "Assert that the secondary and primary buttons have equal computed heights (and matching baseline/top) in both places, at all four viewports.  ### 6. Markdown footer assertion scope",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "The evidence only shows the Markdown footer aligned at 1440. The plan says to \"assert it\" without saying at which widths. If the assertion runs at 390 and fails, the plan gives no direction, and changing the footer is out of scope.",
+          "suggestion": "Assert at 1440, which is what the spec covers. Record results at other widths without failing, or raise any mismatch as a separate issue rather than fixing it here.  ### 7. Confirm the focus accent is the teal ring",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "approach",
+          "file": null,
+          "line": null,
+          "finding": "The spec says teal. The plan says \"reuse the focus accent\". These are probably the same token, but the plan doesn't say so.",
+          "suggestion": "Assert the computed outline colour of the Close button against the teal token, and confirm it shows on beige and in forced colours (the `Highlight` system colour).  ### 8. Removing desktop-specific markup may break existing selectors",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "Replacing different desktop markup with the shared component can drop wrapper classes or `data-` hooks that existing E2E tests, analytics or CSS rely on, even though the IDs stay.",
+          "suggestion": "Before removing the old desktop wrappers, search the codebase for their class names and data attributes. Run the existing E2E suite at 1440 mouse, not only the new tests.  Overall: The approach is sound and proportionate: it consolidates on existing shared styles instead of adding per-caller fixes, and the verification is thorough. Before implementing, settle the keyboard activation semantics and narrow the touch layout query; the rest are test-coverage refinements.  SHIPWRIGHT_VERDICT: approve",
+          "source": "external-review"
+        }
+      ],
+      "provider": "claude_cli",
+      "completed_at": "2026-12-10T14:33:35.670361+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "verdicts": {
+        "glm": "revise",
+        "opus": "approve"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 1,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "client/src/styles/sheet.css",
+          "line": 140,
+          "finding": "The forced-colours focus fix works in the header but is overridden inside dialogs. The focus shorthand at lines 126–127 has higher selector specificity than the HighlightText override. On the phone, Board/List is inside BoardFilterSheet, so the selected radio retains the app's teal outline against the user's Highlight colour. Since that radio also sets forced-color-adjust: none, the browser cannot correct the contrast. The new browser assertion exercises normal colours only.",
+          "suggestion": "Make the forced-colours rule win inside dialogs too, for example by using a focus-colour custom property in both normal selectors and setting that property on selected radios in forced colours. Exercise the phone Board/List sheet with forced colours active and assert that the focused selected radio's outline matches its HighlightText foreground.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-10T21:49:40.949903+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "reviewer_notes": "Normal-colour Board/List contrast is fixed and asserted against both fills. The g500 switch border is asserted in the unchecked state. The wrapped label follows native disabled state, including GrayText in forced colours, and the keyboard test covers choosing an event and disabling it by returning to Schedule. The supplied focused browser log records 25 passed. No marked architecture-rules block in conventions.md. No edits or external actions."
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 1,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "boundary and contract",
+          "file": "client/src/components/settings/ReminderMailFields.tsx",
+          "line": 95,
+          "finding": "Claim under doubt: The shared chevron preserves existing option labels and help text remains accurate. — The Reminder mail option 'Both: one mail per item and a daily summary' was renamed to 'Per item and daily summary', despite the mini-plan's label-preservation contract. Its adjacent help still tells the user to choose 'both', which is no longer a visible option. The browser test checks the stored value and option count, not the displayed label.",
+          "suggestion": "Preserve the original text with WrappedSelect and assert it fits at 390px, or document the accepted copy change and update the help to match.",
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-10T21:58:52.558543+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 16,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "regression",
+          "file": "client/src/components/external/ViewToggle.tsx (whole replacement) + client/src/styles/shell.css (removed `.page-head [data-testid=\"view-toggle-root\"] button[aria-selected=\"true\"]` rule)",
+          "line": null,
+          "finding": "The Board/List toggle's ARIA role changes from `tablist`/`tab` with `aria-selected` to `radiogroup`/`radio` with `aria-checked`, and the phone icon-only mode (`useWidthClass() === \"compact\"` dropping the text labels) is removed entirely — the labels are now always rendered and no CSS rule anywhere in the diff hides `.view-toggle-label` at compact widths. The spec says \"Keep existing options, values, accessible names, state, and activation,\" and the deleted comment explicitly documented that phone drops labels because the 7-control toolbar has no free width at 393px. Besides the semantic change, `.sw-seg-item { min-width: 44px }` under `pointer: coarse` (sheet.css) plus always-visible text labels reintroduces exactly the row-overflow problem the old code was written to avoid.",
+          "suggestion": "Keep the compact icon-only behavior (or add the CSS that hides `.view-toggle-label` at compact width) and preserve the tab/tablist semantics — or update/verify every existing selector and test that keys off `[aria-selected=\"true\"]` / `tablist` and the 32px-width phone exemption (e.g. the referenced `90b-phone-new-task-touch-safety.spec.ts` row-overflow assertion).",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "client/src/components/wizard/AssistantWizard/assistant-wizard.css:115-119",
+          "line": null,
+          "finding": "The selector changed from `html[data-input=\"touch\"] .assistant-wizard-page :is(.aw-row, .aw-fs) select` (scoped to the wizard page) to `html[data-input=\"touch\"] :is(.aw-row, .aw-fs) select` — completely unscoped. The new comment says \"Scope to the shared Assistant fields, not their desktop dialog,\" but the code does the opposite: it now restyles every `.aw-row`/`.aw-fs` select anywhere, including the AssistantEditDialog fields rendered under those same class names, with 44px height and 16px font on touch.",
+          "suggestion": "Restore the page scoping (or scope to the intended container explicitly), e.g. `html[data-input=\"touch\"] .assistant-wizard-page :is(.aw-row, .aw-fs) select { … }`.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "client/e2e/flows/124-desktop-controls.spec.ts:255-262 (`openSync(fixtureFile, \"wx\")`)",
+          "line": null,
+          "finding": "The org-header test writes a single fixed `LEADWRIGHT_STATE_FILE` under the shared `leadsRoot` with exclusive-create (`\"wx\"`) in the `finally`-less prologue. This test runs once per viewport (4 worker processes) plus any other suites using `guardedLeadsRoot()` — concurrent runs will throw `EEXIST` before the try block (so even cleanup is skipped), and the file's content changes global org state that other in-flight tests read.",
+          "suggestion": "Create a unique per-worker fixture file (or tolerate `EEXIST` and overwrite), and remove it in a `finally` that covers the `openSync` itself.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "client/src/components/settings/CodexSettingsCardFields.tsx:138 (`<SegmentedControl … manual />`)",
+          "line": null,
+          "finding": "The settings Runtime control is now `manual`: arrow keys move focus without changing the value, and a separate Enter press is required to commit (the 124 test codifies this). Previously, arrow-key or pointer selection changed the runtime immediately (the old touch branch was non-manual). The spec requires keeping existing \"state, and activation\"; changing the keyboard activation model from immediate to press-Enter is a behavioral change for existing users, not just a restyle.",
+          "suggestion": "Confirm the manual/Enter activation is an approved spec change; otherwise drop `manual` and keep arrows committing the change (with the save fired from `changeRuntime`).",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "test",
+          "file": "client/e2e/helpers/desktop-control-proof.ts:33-56 (`expectControlContrast`)",
+          "line": null,
+          "finding": "Luminance is computed by setting `ctx.fillStyle = color` and reading back pixels. Canvas `fillStyle` silently ignores invalid/unresolvable values — e.g. `var(--x)`, `color-mix(...)`, `transparent`-substituted custom properties, or `rgba()` computed shorthand edge cases — and keeps the previous fill, so the \"measured\" contrast can come from the wrong color and either pass or fail spuriously. In particular `css.getPropertyValue(\"--color-surface\")` may return a raw var-chain depending on how the token is defined.",
+          "suggestion": "Validate the parse (e.g. assert `ctx.fillStyle` changed after assignment, or use a proper color parser / `element.computedStyleMap()`), and skip with an explicit message rather than computing from a stale fill.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "client/e2e/helpers/desktop-control-proof.ts:6-13 (`tabTo`)",
+          "line": null,
+          "finding": "tabTo` blindly presses Tab up to 80 times; if the target is inside a dialog that closes, or focus wraps past the target between presses, the loop keeps firing Tab into whatever is focused (potentially toggling switches or activating buttons mid-modal). There's no guard that focus hasn't landed on something destructive.",
+          "suggestion": "Bail out early if the target detaches/becomes hidden, and consider asserting focus stays within the expected container.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "client/src/components/wizard/AssistantWizard/wizardFields.tsx:147-151 (`ApproverField`)",
+          "line": null,
+          "finding": "wrap={Boolean(superiorName)}` uses truthiness while the option-render guard is `superiorName !== null`. If `superiorName` is an empty string, the \"superior\" option renders (with the generic label) but the wrap styling is off — inconsistent presentation for the same control, and the old code rendered identically in both cases.",
+          "suggestion": "Use `wrap={superiorName != null}` to match the option-render condition.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "client/src/components/settings/ReminderMailFields.tsx",
+          "line": 93,
+          "finding": "selectedLabel` is only supplied for `format === \"both\"`; the two shorter formats fall back to native select text. With the select's font rendering otherwise unchanged this is fine, but it means the wrapped-label layout (padding, line height, wrapping box) differs between \"both\" and the other two options, so switching formats changes the field's rendered geometry — the kind of reflow the diff elsewhere works to avoid.",
+          "suggestion": "Pass `selectedLabel` for all three formats (it's a fixed string each) so the field geometry is stable.  Overall: the shared-control refactor is largely sound and well-tested, but the ViewToggle rewrite changes ARIA semantics and removes a documented phone-overflow mitigation, the wizard CSS comment contradicts what the selector actually does, and the org fixture has a real cross-worker race — ship-with-fixes.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "client/src/styles/sheet.css",
+          "line": 88,
+          "finding": "The new rule `[role=\"dialog\"] .sw-dialog-close:focus-visible` has specificity (0,3,0). Two existing rules a few lines above have specificity (0,3,1): - `html[data-input=\"touch\"] [role=\"dialog\"] :focus-visible` - `html[data-width=\"medium\"] [role=\"dialog\"] :focus-visible`  Both set `var(--color-primary)`. So on 820 and 1180 touch widths the close ring stays the primary colour, not teal. The same diff already handles this for `.sw-seg-item` and `input.sw-switch` by adding an `html[data-input] [role=\"dialog\"] …` variant. The close button was missed.  `124-desktop-controls.spec.ts` asserts `outline-color: rgb(14, 122, 107)` for `viewport !== PHONE`, which includes TABLET and TABLET_WIDE. Either this assertion fails, or it only passes because `--color-primary` happens to be teal there.",
+          "suggestion": "Add `html[data-input] [role=\"dialog\"] .sw-dialog-close:focus-visible` to the selector, as was done for segments and switches.  ### 2. The 44 × 44 touch target for selects is logged, not asserted",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec / test",
+          "file": "client/e2e/helpers/desktop-control-proof.ts` (`capture`, \"Touch scan\" block)",
+          "line": null,
+          "finding": "On a coarse pointer, `capture` only `console.log`s selects that fall below 44 px. It never fails.  `ModelTierOverrideFields` selects (`px-3 py-2 text-[13px]`, no `pointer-coarse:` min-height) are likely about 36 px tall on touch. They pass silently, even though the spec requires touch targets of at least 44 × 44. The same applies to the edit-task selects (`inputCls`) and the triage quick-edit select. `expectTouchSelectSize` is only used for the assistant selects.",
+          "suggestion": "Turn the scan into an assertion (`expect.soft` is fine). Add `pointer-coarse:min-h-[44px]` (or a shared `select.sw-select` coarse rule) so every affected select meets the floor.  ### 3. An existing product-flow test was rewritten instead of left unchanged",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec / test",
+          "file": "client/e2e/flows/plain-session-runtime.spec.ts:51-58",
+          "line": null,
+          "finding": "The spec requires \"unchanged assertions for existing product flows\". The previous pointer path (`click` on Codex) was replaced by `ArrowRight` plus a focus-colour assertion. In this flow, pointer activation of the rebuilt `RuntimeToggle` is no longer covered. A regression in `onClick` inside `SegmentedControl` would go unnoticed here.",
+          "suggestion": "Restore the original click assertion. Put the keyboard and focus checks in the new spec, or add them alongside the click rather than instead of it.  ### 4. Board/List interface changed from tabs to radios, which may break unseen callers",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "regression",
+          "file": "client/src/components/external/ViewToggle.tsx:12-18",
+          "line": null,
+          "finding": "What changed: - `role=\"tablist\"`/`tab` with `aria-selected` became `radiogroup`/`radio` with `aria-checked`. - The `title` tooltip for icon-only mode is gone. - The JS `iconOnly` logic for compact width is gone. Hiding the label now depends entirely on CSS for `.view-toggle-label`.  Any existing e2e or unit tests that query `getByRole(\"tab\", { name: \"Board\" })` or `[aria-selected]` will break. That conflicts with \"existing … interfaces are unchanged\" and \"unchanged assertions\".  On touch, each segment is now at least 44 px wide. The removed comment documented that the 393 px toolbar row could not afford this. If `.view-toggle-label` is not hidden at compact width, the row may overflow or clip. A `page-head` with `overflow: hidden` would not raise `document.scrollWidth`, so the new overflow check would not catch it.  The new test's `getByRole(\"radiogroup\", { name: \"View\", exact: true })` never matches (the name is \"Task view\"). Only the test-id fallback makes it work.",
+          "suggestion": "Grep for `role: \"tab\"` and `aria-selected` usages of `view-toggle-`, and update or confirm them. - Verify that `.view-toggle-label` is hidden at compact width, and that `90b-phone-new-task-touch-safety.spec.ts` still passes. - Fix the radiogroup name in the test.  ### 5. Settings tests mutate global persisted state without restoring it",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "test",
+          "file": "client/e2e/flows/124-desktop-controls.spec.ts` (\"settings switches, selects and runtime\")",
+          "line": null,
+          "finding": "verifySelectKeyboard` leaves each select on a different value. This affects `settings-terminal-appearance-select`, every `task-state-color-`, and the reminder-mail selects. If these autosave, as the codex selects do, the changes persist and accumulate across the four viewport iterations.  The test also assumes a starting state: `toHaveValue(\"both\")` for reminder format, and Claude checked for runtime. With parallel workers sharing one server, the codex runtime toggle (Claude → Codex → Claude) races with the other viewports' copies of the same test.",
+          "suggestion": "Make `verifySelectKeyboard` restore the initial value, using the same approach as `verifyPersistedSettingsSelect`. - Seed the settings state explicitly at the start of the test. - Mark the settings describe `serial`, or isolate it per worker.  ### 6. Fixed fixture path opened with `wx` collides across parallel runs or after a crash",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "client/e2e/flows/124-desktop-controls.spec.ts` (\"org header and assistant forms\", `openSync(fixtureFile, \"wx\")`)",
+          "line": null,
+          "finding": "All four viewport variants write the same `LEADWRIGHT_STATE_FILE`. Under `fullyParallel`, or when an earlier aborted run left the file behind, `openSync` throws `EEXIST`.",
+          "suggestion": "Run that describe serially, or give each worker its own leads root.  ### 7. `verifyForcedColorSelect` does not reset forced colours on failure",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "client/e2e/helpers/desktop-control-proof.ts` (`verifyForcedColorSelect`)",
+          "line": null,
+          "finding": "Unlike `verifyForcedColorFocus`, there is no `try/finally`. A failed assertion leaves `forcedColors: \"active\"` set for the rest of the test.",
+          "suggestion": "Wrap the assertions in `try/finally`, as the sibling helper does.  ### 8. Reminder-format field width jumps when the value changes",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "client/src/components/settings/ReminderMailFields.tsx:93`; `client/src/styles/select.css` (`.sw-select-wrap:has(.sw-select-value)`)",
+          "line": null,
+          "finding": "selectedLabel` is set only for `both`. The wrapper therefore switches between `inline-flex` (native width) and `inline-grid` (width taken from the overlay text) as the user changes the option, so the field resizes on each change.",
+          "suggestion": "Always pass the selected option's label, or give the wrapper a stable width in the settings card.  Overall: The direction is right: one `SegmentedControl`, a native select with a wrapped label overlay, and a shared switch. Most acceptance criteria are covered by solid behavioural tests. Before shipping, it needs: - the dialog close-button focus specificity fix, - an enforced 44 px floor for selects, - the restored pointer assertion in the existing runtime flow, - confirmation that the Board/List role change does not break unseen callers, - test-state isolation.  Ship with fixes.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-10T22:08:30.677824+00:00",
+      "disposition": null,
+      "recorded_by": "external-review",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "verdicts": {
+        "glm": "revise",
+        "opus": "revise"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-10T21:40:24.391929+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "assistant-touch-reviewed-source.diff:571-611,665-699,896-965,1060-1097,1168-1",
+          "reason": "The named options share the segmented control, and computed styles confirm the grey track and white selection on mouse and touch.",
+          "weakens": null
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "assistant-touch-reviewed-source.diff:1427-1458,1591-1675",
+          "reason": "Existing labelled checkboxes retain their accessible names and checked states while sharing the switch styling; Space changes and restores the state.",
+          "weakens": null
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "assistant-touch-reviewed-source.diff:613-637,1262-1380,1462-1538",
+          "reason": "The native choices and values remain, with a shared chevron and wrapping for variable labels; the long project and approver labels fit at all four widths, while long custom schedules and event labels lack equivalent geometry checks.",
+          "weakens": null
+        },
+        {
+          "ac": "item-4",
+          "verdict": "matches",
+          "diff_location": "assistant-touch-reviewed-source.diff:178-188,271-311,413-435,536-540,1415-142",
+          "reason": "The browser checks confirm equal heights in the three named rows, Edit task Close's teal focus ring, and actual Tab, visible teal focus and keyboard operation for the previously unverified Schedule and Event selects.",
+          "weakens": null
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-10T14:31:52.725605+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-10T14:29:43.746477+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

@@ -1,0 +1,88 @@
+{
+  "run_id": "iterate-2026-12-10-1-desktop-controls-resume",
+  "date": "2026-12-10T23:57:48.730993Z",
+  "event_at": "2026-12-10T15:10:42.111441+00:00",
+  "type": "change",
+  "complexity": "medium",
+  "prior_source": "keyword",
+  "branch": "iterate/campaign-mobile-app-polish--1-a1",
+  "spec": null,
+  "tests_passed": true,
+  "adr": "iterate-2026-12-10-1-desktop-controls-resume",
+  "risk_flags": [
+    "touches_io_boundary"
+  ],
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "Board and List use shared segments; keyboard selection changes the view where that view is available.",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/124-desktop-controls.spec.ts :: board and new task"
+      },
+      {
+        "behavior": "Per-task Runtime and Fix now Runtime and Autonomy use the shared track and selected treatment. Touch Autonomy targets are at least 44 by 44 px.",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/124-desktop-controls.spec.ts :: board and new task; task files, edit task and project settings; triage fix now, edit and promotion"
+      },
+      {
+        "behavior": "Default Runtime stays visually consistent across pointer modes and persists only after deliberate activation. Plain session Runtime retains pointer and keyboard selection.",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/124-desktop-controls.spec.ts :: settings switches, selects and runtime; the default Runtime is independent of pointer mode at the same width; client/e2e/flows/plain-session-runtime.spec.ts"
+      },
+      {
+        "behavior": "The six settings and Files switches retain accessible names and native checked state, and keep a visible keyboard focus indicator.",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/124-desktop-controls.spec.ts :: settings switches, selects and runtime; task files, edit task and project settings"
+      },
+      {
+        "behavior": "Settings dropdowns keep their original choices; long mail-format and project labels remain readable with no width jump when the mail format changes.",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/124-desktop-controls.spec.ts :: settings switches, selects and runtime; Stack profiles shows the full selected project name"
+      },
+      {
+        "behavior": "Edit task and Triage dropdowns remain native and keyboard-operable, with shared chevrons and immediate visible focus.",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/124-desktop-controls.spec.ts :: task files, edit task and project settings; triage fix now, edit and promotion"
+      },
+      {
+        "behavior": "Assistant dropdowns keep the full approving assistant label, native values and touch target sizes; keyboard Cancel and Save still act on the appropriate dialog.",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/124-desktop-controls.spec.ts :: org header and assistant forms"
+      },
+      {
+        "behavior": "Org and Assistant adjoining actions keep equal heights. Edit task Close has a visible keyboard focus indicator and closes the form on activation. Markdown edit retains equal footer actions.",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/124-desktop-controls.spec.ts :: org header and assistant forms; task files, edit task and project settings"
+      },
+      {
+        "behavior": "Shared segment and native select focus stays legible with system colours; selected segments and switch boundaries retain at least 3:1 contrast in tested themes.",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/124-desktop-controls.spec.ts :: board and new task; Stack profiles shows the full selected project name; settings switches, selects and runtime"
+      }
+    ],
+    "counts": {
+      "testable": 9,
+      "tested": 9,
+      "untestable": 0,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "acs": 4,
+      "covered_acs": 4
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "runner": "npm.cmd --prefix client run test:e2e:chromium -- 90b-phone-new-task-touch-safety.spec.ts 116-board-phone.spec.ts 116b-board-touch-sizes.spec.ts 117-board-desk.spec.ts 119-shared-elements.spec.ts 119-triage-devices.spec.ts 123-a11y-audit.spec.ts 124-desktop-controls.spec.ts board-toolbar-equal-height.spec.ts plain-session-runtime.spec.ts --workers=1 --reporter=line,json",
+    "exit_code": 0,
+    "tests_run": 188,
+    "evidence_path": ".shipwright/runs/iterate-2026-12-10-1-desktop-controls-resume-r3/surface_verification.log",
+    "timestamp": "2026-12-10T23:49:47.214Z",
+    "attempts": 1
+  },
+  "exemptions": {
+    "count": 0,
+    "items": []
+  }
+}
