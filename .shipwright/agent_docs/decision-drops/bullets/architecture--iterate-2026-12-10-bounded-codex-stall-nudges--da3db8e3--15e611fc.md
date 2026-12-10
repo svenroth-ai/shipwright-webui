@@ -1,0 +1,1 @@
+- **iterate-2026-12-10-bounded-codex-stall-nudges** (2026-12-10): Data-flow — CodexTaskWatcher reserves a two-reminder budget in sdk-sessions.json under the task-store lock, reads campaign ownership from the campaign session lock, and distinguishes prepared launch frames from operator typing. → decision_log (ADR via Run-ID: iterate-2026-12-10-bounded-codex-stall-nudges)

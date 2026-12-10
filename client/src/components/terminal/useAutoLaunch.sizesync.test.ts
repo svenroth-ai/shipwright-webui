@@ -68,6 +68,7 @@ describe("useAutoLaunch size-sync before dispatch", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
+  // @covers FR-01.74/AC04
   it("manual-send calls onBeforeDispatch BEFORE writing the command", () => {
     const order: string[] = [];
     const socket = makeSocket({ ptyReused: true });
@@ -95,11 +96,13 @@ describe("useAutoLaunch size-sync before dispatch", () => {
     expect(socket.send).toHaveBeenCalledWith({
       type: "data",
       payload: COMMANDS.powershell + "\r",
+      launch: true,
     });
     // Ordering: the size sync must precede the command write.
     expect(order).toEqual(["sync", "send:data"]);
   });
 
+  // @covers FR-01.74/AC04
   it("auto-inject calls onBeforeDispatch BEFORE writing the command", async () => {
     const order: string[] = [];
     const socket = makeSocket();
@@ -124,10 +127,12 @@ describe("useAutoLaunch size-sync before dispatch", () => {
     expect(socket.send).toHaveBeenCalledWith({
       type: "data",
       payload: COMMANDS.powershell + "\r",
+      launch: true,
     });
     expect(order).toEqual(["sync", "send:data"]);
   });
 
+  // @covers FR-01.74/AC04
   it("waits for a hidden terminal to become active and successfully size-sync", async () => {
     const socket = makeSocket();
     const gate = makeGate(false);
@@ -154,9 +159,11 @@ describe("useAutoLaunch size-sync before dispatch", () => {
     expect(socket.send).toHaveBeenCalledWith({
       type: "data",
       payload: COMMANDS.powershell + "\r",
+      launch: true,
     });
   });
 
+  // @covers FR-01.74/AC04
   it("keeps polling until the visible terminal yields a usable grid", async () => {
     const socket = makeSocket();
     const onBeforeDispatch = vi.fn()
@@ -177,6 +184,7 @@ describe("useAutoLaunch size-sync before dispatch", () => {
     expect(socket.send).toHaveBeenCalledWith({
       type: "data",
       payload: COMMANDS.powershell + "\r",
+      launch: true,
     });
   });
 });

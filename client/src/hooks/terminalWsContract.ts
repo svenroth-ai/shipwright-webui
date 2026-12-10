@@ -31,7 +31,7 @@
  *     to scroll or copy (iterate-2026-08-24-terminal-readonly-scroll-copy).
  */
 export type TerminalOutbound =
-  | { type: "data"; payload: string }
+  | { type: "data"; payload: string; launch?: true }
   | { type: "mouse"; payload: string }
   | { type: "resize"; cols: number; rows: number }
   | { type: "redraw" }

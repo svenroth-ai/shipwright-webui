@@ -111,6 +111,18 @@ describe("buildWsHandlers — onMessage routing", () => {
     expect(pm.__mocks.write).toHaveBeenCalledWith("task-1", "ls\n");
   });
 
+  // @covers FR-01.74/AC04
+  it("forwards prepared launch input without treating it as interactive typing", () => {
+    pm.__mocks.getRole.mockReturnValueOnce("writer");
+    const frame = { type: "data", payload: "codex resume session\r", launch: true };
+    handlers.onMessage?.({ data: JSON.stringify(frame) } as never, ws as never);
+    expect(pm.__mocks.write).toHaveBeenCalledWith("task-1", frame.payload, "server");
+    expect(isWSInbound({ ...frame, launch: "true" })).toBe(false);
+    pm.__mocks.getRole.mockReturnValueOnce("reader");
+    handlers.onMessage?.({ data: JSON.stringify(frame) } as never, ws as never);
+    expect(pm.__mocks.write).toHaveBeenCalledTimes(1);
+  });
+
   it("writer + valid resize → ptyManager.resize", () => {
     pm.__mocks.getRole.mockReturnValueOnce("writer");
     handlers.onMessage?.(

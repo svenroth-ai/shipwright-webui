@@ -128,6 +128,7 @@ describe("useAutoLaunch — Reopen re-arms the reused-pty guard from a fresh rea
     expect(result.current.manualSendCommand).toBe(COMMANDS.powershell);
   });
 
+  // @covers FR-01.74/AC04
   it("does not strand a stale ptyReused latch across a launch_failed -> active Retry onto a genuinely fresh pty", async () => {
     // doubt-reviewer (MEDIUM, 6th pass) — `sessionEnded` (EmbeddedTerminal)
     // treats `launch_failed` identically to `done`; the Reopen re-arm must
@@ -184,6 +185,7 @@ describe("useAutoLaunch — Reopen re-arms the reused-pty guard from a fresh rea
     expect(freshSocket.send).toHaveBeenCalledWith({
       type: "data",
       payload: COMMANDS.powershell + "\r",
+      launch: true,
     });
     expect(result.current.manualSendCommand).toBeNull();
   });

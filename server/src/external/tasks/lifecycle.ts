@@ -45,7 +45,8 @@ export function registerTasksLifecycle(
     if (!task) return c.json({ error: "Task not found" }, 404);
     // iterate-2026-06-17 — sync boardColumn so a prior manual drag can't
     // strand the closed card outside Done (AC-6).
-    const updated = store.patch(task.taskId, { state: "done", boardColumn: "done" });
+    const updated = store.patch(task.taskId, { state: "done", boardColumn: "done",
+      ...(task.codexNudgeBudget ? { codexNudgeBudget: undefined } : {}) });
     try {
       await store.persist();
     } catch (err) {

@@ -84,6 +84,7 @@ export interface CodexWatcherInboxItem extends InboxItemCommon {
   kind: "codex_watcher";
   noticeKind:
     | "nudge_sent"
+    | "nudge_limit_reached"
     | "delivery_error"
     | "no_oracle_unresolved"
     | "launch_confirmation_failed";

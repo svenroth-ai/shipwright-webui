@@ -55,7 +55,7 @@ import { isCodexNonCodextenderTask } from "../external/launch/runtime-chokepoint
 
 interface WSMessageData {
   type: "data";
-  payload: string;
+  payload: string; launch?: true;
 }
 /**
  * SGR mouse report (iterate-2026-08-24-terminal-readonly-scroll-copy). Wire
@@ -113,7 +113,7 @@ export type WSInbound =
 export function isWSInbound(v: unknown): v is WSInbound {
   if (!v || typeof v !== "object") return false;
   const o = v as Record<string, unknown>;
-  if (o.type === "data" && typeof o.payload === "string") return true;
+  if (o.type === "data" && typeof o.payload === "string") return o.launch === undefined || o.launch === true;
   if (o.type === "mouse" && typeof o.payload === "string") return true;
   if (o.type === "resize" && typeof o.cols === "number" && typeof o.rows === "number") {
     return true;
@@ -684,7 +684,7 @@ function buildLiveHandlers(
         return;
       }
       if (parsed.type === "data") {
-        ctx.ptyManager.write(taskId, parsed.payload);
+        if (parsed.launch === true) ctx.ptyManager.write(taskId, parsed.payload, "server"); else ctx.ptyManager.write(taskId, parsed.payload);
       } else if (parsed.type === "redraw") {
         // Writer-gated by the role check above — a reader must never poke the
         // pty. See WSMessageRedraw for why this cannot be a no-op `resize`.
