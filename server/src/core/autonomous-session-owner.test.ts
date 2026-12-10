@@ -26,3 +26,23 @@ it("recognises the canonical campaign lock owner and not another session or a su
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+// @covers FR-01.74/AC04
+it("rejects oversized campaign locks and directories at the lock path", () => {
+  const root = mkdtempSync(join(tmpdir(), "campaign-owner-"));
+  try {
+    const dir = join(root, ".worktrees", "campaign-demo", ".shipwright");
+    mkdirSync(dir, { recursive: true });
+    const file = join(dir, "campaign_session.lock.json");
+    const owner = '{"session_id":"owner"}';
+    writeFileSync(file, owner.padEnd(4096));
+    expect(ownsAutonomousCampaign(root, "owner")).toBe(true);
+    writeFileSync(file, owner.padEnd(4097));
+    expect(ownsAutonomousCampaign(root, "owner")).toBe(false);
+    rmSync(file);
+    mkdirSync(file);
+    expect(ownsAutonomousCampaign(root, "owner")).toBe(false);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
