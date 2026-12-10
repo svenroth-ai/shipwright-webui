@@ -183,6 +183,56 @@ export async function walkKeyboard(page: Page, maxStops = 150): Promise<Keyboard
   return out;
 }
 
+const MENU_ITEM = '[role=menu] [role=menuitem], [role=menu] [role=menuitemradio], [role=menu] [role=menuitemcheckbox]';
+
+/**
+ * Walk INSIDE an open menu with ArrowDown (the menu is the thing under test, not the page behind it): every item
+ * must take focus, show a mark (a changed outline, shadow, border or background against its resting look, since a
+ * menu item is marked by its highlight), and the menu must still be open afterwards.
+ */
+export async function walkOpenMenu(page: Page): Promise<{ items: string[]; unmarked: string[]; leftMenu: string[]; stillOpen: boolean }> {
+  await page.waitForTimeout(300); // Radix finishes moving focus into the menu a moment after it opens
+  const count = await page.locator(MENU_ITEM).count();
+  expect(count, "an open menu has items").toBeGreaterThan(1);
+  // One in-page reader: the look of every item, and which one holds focus.
+  const look = () =>
+    page.evaluate((sel) => {
+      const all = [...document.querySelectorAll(sel)];
+      const sig = (e: Element) => { const c = getComputedStyle(e); return [c.outlineStyle, c.outlineWidth, c.outlineColor, c.boxShadow, c.borderColor, c.backgroundColor].join("|"); };
+      const el = document.activeElement;
+      return { sigs: all.map(sig), idx: el ? all.indexOf(el) : -1, inMenu: !!el?.closest("[role=menu]"), label: (el?.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 40) };
+    }, MENU_ITEM);
+  const out = { items: [] as string[], unmarked: [] as string[], leftMenu: [] as string[], stillOpen: false };
+  const focused: Array<{ label: string; sig: string } | undefined> = [];
+  let prev = -1;
+  const first = await look(); // opened by keyboard: Radix has already focused one item
+  for (let i = 0; i < count; i++) {
+    const r = i === 0 ? first : await (async () => { await page.keyboard.press("ArrowDown"); await page.waitForTimeout(150); return look(); })();
+    if (!r.inMenu) { out.leftMenu.push(`step ${i + 1}: focus left the menu (${r.label || "page"})`); break; }
+    if (i > 0 && r.idx === prev) { out.leftMenu.push(`ArrowDown did not move past "${r.label}" (seen: ${out.items.join(" > ")})`); break; }
+    prev = r.idx;
+    out.items.push(r.label);
+    focused[r.idx] = { label: r.label, sig: r.sigs[r.idx] };
+  }
+  // The resting look: items that no longer hold focus, and (for the last one) the look from before it was reached.
+  const end = await look();
+  focused.forEach((f, idx) => {
+    if (!f) return;
+    const rest = idx === end.idx ? first.sigs[idx] : end.sigs[idx];
+    if (idx === end.idx && idx === first.idx) return; // single focused item: no resting look to compare with
+    if (rest === f.sig) out.unmarked.push(f.label);
+  });
+  out.stillOpen = await page.locator("[role=menu]").first().isVisible();
+  return out;
+}
+
+function writeWalk(screen: string, size: string, body: unknown): void {
+  const dir = process.env.A11Y_REPORT ? path.dirname(process.env.A11Y_REPORT) : "";
+  if (!dir) return;
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(path.join(dir, `keyboard-${screen}-${size}.json`), JSON.stringify(body, null, 2));
+}
+
 /**
  * The whole check one screen gets: axe, the touch measures on touch widths, the keyboard walk (written to
  * keyboard-<screen>-<size>.json beside $A11Y_REPORT), and every walk expectation except the terminal trap,
@@ -204,15 +254,38 @@ export async function checkScreen(page: Page, screen: string, size: string, touc
       expect(small, "menu items below 44px").toEqual([]);
     } else expect(await measure(page, "smallTargets(44)"), "targets below 44px").toEqual([]);
   }
-  const walk = await walkKeyboard(page);
-  const dir = process.env.A11Y_REPORT ? path.dirname(process.env.A11Y_REPORT) : "";
-  if (dir) {
-    mkdirSync(dir, { recursive: true });
-    writeFileSync(path.join(dir, `keyboard-${screen}-${size}.json`), JSON.stringify(walk, null, 2));
+  if (popup && (await page.locator('[role=menu]').count()) > 0) {
+    // The page behind an open menu is not walked (the closed board has its own screen): the menu is.
+    const m = await walkOpenMenu(page);
+    writeWalk(screen, size, { menu: m });
+    expect(m.leftMenu, "ArrowDown stays inside the open menu").toEqual([]);
+    expect(m.unmarked, "menu items without a mark when focused").toEqual([]);
+    expect(m.stillOpen, "the menu is still open after the walk").toBe(true);
+    return { stops: m.items, noRing: m.unmarked, offscreen: [], unreachable: [], terminalTrap: false };
   }
+  const walk = await walkKeyboard(page);
+  writeWalk(screen, size, walk);
   expect(walk.stops.length, "Tab reaches at least one control").toBeGreaterThan(0);
   expect(walk.noRing, "stops without a visible focus ring").toEqual([]);
   expect(walk.offscreen, "stops outside the viewport").toEqual([]);
   expect(walk.unreachable, "controls Tab does not reach").toEqual([]);
   return walk;
+}
+
+/** Open the menu behind `triggerId` with Enter, press ArrowDown once: the menu stays open and focus moves to the next item. */
+export async function expectArrowKeysStayInMenu(page: Page, triggerId: string): Promise<void> {
+  const trigger = page.getByTestId(triggerId).first();
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  const items = page.locator("[role=menu] [role=menuitem], [role=menu] [role=menuitemradio]");
+  await expect(items.first()).toBeVisible();
+  await page.waitForTimeout(300); // Radix finishes moving focus into the menu a moment after it opens
+  const at = () => items.evaluateAll((els) => (els as Element[]).indexOf(document.activeElement as Element));
+  await expect.poll(at, { message: `${triggerId}: Enter puts focus on a menu item` }).toBeGreaterThanOrEqual(0);
+  const before = await at();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.locator("[role=menu]").first(), `${triggerId}: the menu is still open after ArrowDown`).toBeVisible();
+  expect(await at(), `${triggerId}: ArrowDown moves to the next item`).toBe((before + 1) % (await items.count()));
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[role=menu]")).toHaveCount(0);
 }

@@ -123,8 +123,8 @@ html[data-input="touch"] [data-testid="task-list-view"] [data-testid^="task-list
 /* tablet: flatter cards, no hover lift (there is no hover) */
 html[data-input="touch"]:not([data-width="compact"]) .task-card { box-shadow: 0 1px 2px rgba(0, 0, 0, .12); transform: none; }
 html[data-width="compact"] .task-card { box-shadow: 0 1px 2px rgba(0, 0, 0, .1); transform: none; }
-/* the two flat-card shadows above replace the Tailwind focus ring (a box-shadow); an outline survives them (WCAG 2.4.7) */
-.task-card:focus-visible { outline: 2px solid var(--accent, #0E7A6B); outline-offset: 2px; }
+/* the two flat-card shadows above replace the Tailwind focus ring (a box-shadow); an outline survives them (WCAG 2.4.7); on desktop the Tailwind ring stays the only indicator */
+html[data-input="touch"] .task-card:focus-visible, html[data-width="compact"] .task-card:focus-visible { outline: 2px solid var(--accent, #0E7A6B); outline-offset: 2px; }
 
 /* phone and tablet: the status icon sits on the first line of the title, and
    the ⋯ is large enough to be seen */

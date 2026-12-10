@@ -138,6 +138,20 @@ describe("isTypingContext predicate", () => {
     }
   });
 
+  it("classifies an open menu, a listbox and their items as typing contexts (they own the arrow keys)", () => {
+    const host = document.createElement("div");
+    host.innerHTML =
+      '<div role="menu"><div role="menuitem" id="mi">a</div><div role="menuitemradio" id="mr">b</div></div>' +
+      '<div role="listbox"><div role="option" id="op">c</div></div><div id="plain">d</div>';
+    document.body.append(host);
+    try {
+      for (const id of ["mi", "mr", "op"]) expect(isTypingContext(host.querySelector(`#${id}`))).toBe(true);
+      expect(isTypingContext(host.querySelector("#plain"))).toBe(false);
+    } finally {
+      host.remove();
+    }
+  });
+
   it("classifies document.body as NOT a typing context", () => {
     expect(isTypingContext(document.body)).toBe(false);
   });

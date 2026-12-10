@@ -31,8 +31,9 @@ import { useStandaloneView } from "../../lib/standaloneView";
 export const GUIDED_WIZARD_ROUTE = "/wizard";
 export const REGISTER_MANUALLY_ROUTE = "/projects?new=1";
 
+// `group` + group-data-[highlighted]: muted text on the highlighted row (muted-bg) is 4.38:1, below AA
 const ITEM_CLS =
-  "flex cursor-pointer items-center gap-2.5 rounded-[6px] px-2.5 py-2 text-[13px] " +
+  "group flex cursor-pointer items-center gap-2.5 rounded-[6px] px-2.5 py-2 text-[13px] " +
   "text-[var(--color-text)] outline-none focus:bg-[var(--color-muted-bg)] " +
   "hover:bg-[var(--color-muted-bg)]";
 
@@ -77,7 +78,7 @@ export function GuidedWizardMenuItem() {
           Guided — Intent Wizard
         </span>
       </span>
-      <span className="ml-2 shrink-0 text-[12px] text-[var(--color-muted)]">
+      <span className="ml-2 shrink-0 text-[12px] text-[var(--color-muted)] group-data-[highlighted]:text-[var(--color-text)]">
         recommended
       </span>
     </DropdownMenu.Item>
