@@ -135,6 +135,12 @@ export async function provideBundledProfiles(page: Page) {
   });
 }
 
+export async function verifyReminderMailFormat(page: Page, format: Locator) {
+  await expect(format).toHaveValue("both");
+  await expect(format.locator("option")).toHaveCount(3);
+  await verifyWrappedSelect(page, format, "Both: one mail per item and a daily summary", "reminder-mail-format");
+}
+
 export async function verifyForcedColorSelect(page: Page, select: Locator, label: string) {
   await page.emulateMedia({ forcedColors: "active" });
   await expect(select).toHaveCSS("appearance", "auto");
@@ -195,7 +201,14 @@ export async function capture(page: Page, name: string, target: Locator) {
     const value = el instanceof HTMLSelectElement ? el.selectedOptions[0]?.text : undefined;
     const ctx = document.createElement("canvas").getContext("2d")!;
     ctx.font = `${css.fontWeight} ${css.fontSize} ${css.fontFamily}`;
-    const spare = value ? el.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight) - ctx.measureText(value).width : null;
+    const wrapped = el.nextElementSibling?.matches(".sw-select-value") ? el.nextElementSibling : null;
+    const spare = value && wrapped ? (() => {
+      const range = document.createRange();
+      range.selectNodeContents(wrapped);
+      const style = getComputedStyle(wrapped);
+      const right = wrapped.getBoundingClientRect().right - parseFloat(style.paddingRight);
+      return Math.min(...Array.from(range.getClientRects(), (line) => right - line.right)) + 1;
+    })() : value ? el.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight) - ctx.measureText(value).width : null;
     return {
       id: el.getAttribute("data-testid") ?? el.id,
       tag: el.tagName, height: el.getBoundingClientRect().height, width: el.getBoundingClientRect().width,

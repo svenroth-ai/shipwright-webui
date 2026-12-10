@@ -7,8 +7,8 @@
 import type { ReactNode } from "react";
 
 import { useWidthClass } from "../../hooks/useWidthClass";
-
 import type { CheckInterval, MailFormat, ReminderMailSettings } from "../../lib/reminderMailApi";
+import { WrappedSelect } from "../common/WrappedSelect";
 
 export interface MailForm extends ReminderMailSettings {
   /** Typed password; "" means "leave the saved one alone". */
@@ -59,6 +59,7 @@ function Check({ id, checked, onChange, children }: { id: string; checked: boole
 }
 
 const SUMMARY_TIMES = ["07:00", "08:00", "09:00", "12:00", "18:00"];
+const BOTH_MAIL_LABEL = "Both: one mail per item and a daily summary";
 
 export function ReminderMailFields({
   form,
@@ -89,11 +90,11 @@ export function ReminderMailFields({
         <input id="reminder-mail-sender" type="email" autoComplete="off" value={form.sender} onChange={(e) => set("sender", e.target.value)} style={control} />
       </Field>
       <Field label="What to send" htmlFor="reminder-mail-format">
-        <select id="reminder-mail-format" value={form.format} onChange={(e) => set("format", e.target.value as MailFormat)} style={control}>
+        <WrappedSelect id="reminder-mail-format" value={form.format} selectedLabel={form.format === "both" ? BOTH_MAIL_LABEL : undefined} onChange={(e) => set("format", e.target.value as MailFormat)} style={control}>
           <option value="item">One mail per due item</option>
           <option value="summary">One daily summary</option>
-          <option value="both">Per item and daily summary</option>
-        </select>
+          <option value="both">{BOTH_MAIL_LABEL}</option>
+        </WrappedSelect>
       </Field>
       <Field label="Daily summary time" htmlFor="reminder-mail-summary-time" helpText={'Only used when "daily summary" or "both" is chosen. The summary goes out at the first check after this time.'}>
         <select id="reminder-mail-summary-time" value={form.summaryTime} disabled={!usesSummary} onChange={(e) => set("summaryTime", e.target.value)} style={{ ...control, maxWidth: "260px" }}>

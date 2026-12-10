@@ -8,7 +8,7 @@ import { LEADWRIGHT_STATE_FILE, leadwrightStateJson } from "../helpers/leadwrigh
 import { HIGH, seedTriageDevices } from "../helpers/triage-devices-fixture";
 import { DESKTOP, PHONE, TABLET, TABLET_WIDE, open as openTriage, openDetails } from "../helpers/triage-devices-page";
 
-import { capture, expectControlContrast, verifySegmentKeyboard, verifySwitchKeyboard, tabTo, expectTealFocus, verifySelectKeyboard, verifyPersistedSettingsSelect, verifyWrappedSelect, provideBundledProfiles, verifyForcedColorSelect, verifyForcedColorFocus, openAssistantWakeEdit, verifyAssistantWakeSelects, verifyInitialAssistantApprover } from "../helpers/desktop-control-proof";
+import { capture, expectControlContrast, verifySegmentKeyboard, verifySwitchKeyboard, tabTo, expectTealFocus, verifySelectKeyboard, verifyPersistedSettingsSelect, verifyWrappedSelect, provideBundledProfiles, verifyForcedColorSelect, verifyForcedColorFocus, verifyReminderMailFormat, openAssistantWakeEdit, verifyAssistantWakeSelects, verifyInitialAssistantApprover } from "../helpers/desktop-control-proof";
 
 const leadsRoot = guardedLeadsRoot();
 
@@ -89,8 +89,7 @@ for (const viewport of [PHONE, TABLET, TABLET_WIDE, DESKTOP]) {
           await verifySwitchKeyboard(page, page.getByTestId("reminder-mail-enabled"), /^Send reminder mail$/, false);
           await verifySwitchKeyboard(page, page.getByTestId("reminder-mail-summary-empty"), /^Send the summary even when nothing is due$/, false);
           const format = page.locator("#reminder-mail-format");
-          await expect(format).toHaveValue("both");
-          await expect(format.locator("option")).toHaveCount(3);
+          await verifyReminderMailFormat(page, format);
           await verifySelectKeyboard(page, page.locator("#reminder-mail-summary-time"));
           await verifySelectKeyboard(page, page.locator("#reminder-mail-interval"));
           await verifySelectKeyboard(page, format);
