@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-10-sladw",
+  "date": "2026-12-10",
+  "section": "Iterate - change: Ship's Log documents and Decisions view after the agent-docs cleanup",
+  "title": "Read the release ledger and routing records for a run's filed notes, and list the decision index",
+  "context": "After the agent-docs cleanup agents load the decision index, and a release files an answered note as one line under Rules with no run anchor. The Decisions view read only the removed Updates headings, so filed notes vanished; the panel did not list the index.",
+  "decision": "The Decisions view adds routing records and the release ledger (routing/decided.jsonl) as a third source: a filed note is a row with its answer and who answered, never a text. The Agent docs list gains the decision index and the superseded list; the full log is labelled as the archive.",
+  "consequences": "A release removes a note and its record when it applies an answer, so the ledger is the durable source; a leftover record is the same note, listed once. The legacy headings and bullet drops are still read. No text of a filed note is shown.",
+  "rationale": "The producer sweeps a record in the release that applies it; only the ledger survives, so reading records alone would show nothing on real data (found by the doubt review).",
+  "rejected": "Showing the note text from the record (it may differ from the filed line); dropping the legacy headings (other projects still have them).",
+  "commit": "",
+  "architecture_impact": "data-flow",
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
+}

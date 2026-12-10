@@ -21,6 +21,7 @@ import { buildDecisionsArtifact } from "./artifacts-decisions.js";
 import { buildReviewArtifact } from "./artifacts-slice2.js";
 import { buildTestsArtifact } from "./artifacts-tests.js";
 import { decisionDropsDir, dropFilePaths } from "./decision-drops.js";
+import { runRoutingFiles } from "../doc-routing.js";
 import { docUpdateRevPaths, readRunDocUpdates, runBulletFiles } from "./doc-updates.js";
 import { readRunDecisionRecord, decisionLogPath } from "./decisions.js";
 import type { EventLookup } from "./iterate-record.js";
@@ -55,7 +56,7 @@ export function slice2RevPaths(projectRoot: string, runId: string, docsRoot: str
     testEvidencePath(projectRoot, runId),
     // The run's documentation updates (S5b): both docs, the bullets folder AND
     // the run's bullet files, read from the run's chosen root.
-    ...docUpdateRevPaths(docsRoot, runBulletFiles(docsRoot, runId)),
+    ...docUpdateRevPaths(docsRoot, runBulletFiles(docsRoot, runId), runRoutingFiles(docsRoot, runId)),
   ];
 }
 

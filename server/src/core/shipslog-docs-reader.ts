@@ -13,7 +13,7 @@
  * (see ShipsLogSpecsTabs.tsx) precisely because they answer different
  * questions ("what did we commit to" vs. "what changed, run by run").
  *
- * Agent Docs / Compliance are a fixed, curated 5-row list each — a file
+ * Agent Docs (7 rows) / Compliance (5) are a fixed, curated list each — a file
  * that doesn't exist on disk is skipped silently (no "unavailable" row);
  * these docs are not guaranteed to exist in every clone/fork.
  *
@@ -42,7 +42,10 @@ export type { ShipsLogDocRow, ShipsLogDocsBundle } from "./shipslog-docs-types.j
 const AGENT_DOCS: ReadonlyArray<{ file: string; label: string }> = [
   { file: "build_dashboard.md", label: "Dashboard" },
   { file: "architecture.md", label: "Architecture" },
-  { file: "decision_log.md", label: "Decision Log" },
+  // Agents load the index; the full log is the archive behind it.
+  { file: "decision_log_index.md", label: "Decision Index" },
+  { file: "decision_log_index_superseded.md", label: "Superseded decisions" },
+  { file: "decision_log.md", label: "Decision Log (archive)" },
   { file: "conventions.md", label: "Conventions" },
   { file: "design_tokens.md", label: "Design Tokens" },
 ];

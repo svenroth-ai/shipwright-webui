@@ -1,21 +1,21 @@
 {
   "status": "completed",
-  "timestamp": "2026-12-09T18:41:53.006618+00:00",
-  "provider": "codex",
-  "findings_count": 2,
+  "timestamp": "2026-12-10T06:47:40.888193+00:00",
+  "provider": null,
+  "findings_count": 6,
   "self_review_fallback_ran": false,
-  "reason": "only some provider legs could be itemized \u2014 the count (2) may understate what was found",
+  "reason": null,
   "review_mode": "code",
   "marker_schema": 4,
   "verdicts": {
     "glm": "approve",
-    "openai": "approve"
+    "openai": "revise"
   },
   "contradiction": {
     "detected": false,
     "comparable": true,
     "requires_resolution": false,
-    "reason": "verdicts agree within one step: glm=approve, openai=approve"
+    "reason": "verdicts agree within one step: glm=approve, openai=revise"
   },
   "contradiction_resolution": null
 }

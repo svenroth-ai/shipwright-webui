@@ -89,6 +89,37 @@ test.describe("E1 — drop-files layout", () => {
     await expect(page.getByTestId("artifact-decision-entry")).toHaveCount(0);
   });
 
+  // @covers FR-01.66
+  test("a note the release already filed (release ledger line only) shows under Decisions with its answer and no invented text", async ({
+    page,
+    request,
+  }) => {
+    project = await seedProject(request, { name: "RoutedMission", dirName: "sw-e1-routed", adopted: true });
+    const task = await seedTask(request, { title: "Routed run", projectId: project.projectId });
+    taskId = task.taskId;
+    const note = `conventions--${RUN_ID}--0a1b2c3d--33333333`;
+    await writeFiles(project.path, {
+      [`.shipwright/iterate_active/${task.sessionUuid}.json`]: pointer(task.sessionUuid, project.path),
+      [`.shipwright/planning/iterate/${RUN_ID}/mini-plan.md`]: "# Routed e2e\n\nFixture spec.\n",
+      [DROP]: workCompleted,
+      // What a release really leaves: the note and its record are gone, one ledger line stays.
+      [`.shipwright/agent_docs/decision-drops/routing/decided.jsonl`]: `${JSON.stringify({
+        file: `${note}.md`, answer: "rule", answered_by: "distillation", votes: {}, text_sha256: "0".repeat(64),
+      })}\n`,
+    });
+
+    await setActiveProject(page, project.projectId);
+    await page.goto(`/tasks/${taskId}`);
+    await page.getByTestId("mission-tab-mission").click();
+    await page.getByTestId("artifact-link-decisions").click();
+
+    const update = page.getByTestId("artifact-doc-update");
+    await expect(update).toHaveCount(1, { timeout: 15_000 });
+    await expect(update).toHaveAttribute("data-state", "folded");
+    await expect(update).toContainText("Filed as a rule in conventions.md, answered by distillation.");
+    await expect(update).toContainText("The note's own text is not shown here.");
+  });
+
   // @covers FR-01.59
   test("the Documents column lists the pending doc update and opens the bullet file", async ({ page, request }) => {
     project = await seedProject(request, {

@@ -94,6 +94,47 @@ test.describe("A16b — Ship's-Log Documents panel", () => {
   });
 });
 
+test.describe("A16b — Agent docs after the agent-docs cleanup (decision index, superseded list, archive)", () => {
+  let project: SeededProject;
+  const AGENT = ".shipwright/agent_docs";
+  // ~900 KB, the size of a real archive: the viewer has to open it, not refuse it.
+  const ARCHIVE = `# Decision Log\n\n${"### ADR-001: an old decision\n- **Status:** accepted\n\nSome rationale text that fills the line.\n\n".repeat(8000)}ARCHIVE-TAIL\n`;
+
+  test.beforeEach(async ({ page, request }) => {
+    project = await seedProject(request, {
+      name: "Atlas Decisions",
+      files: {
+        [`${AGENT}/architecture.md`]: "# Architecture\n",
+        [`${AGENT}/decision_log_index.md`]: "# Decision Log - INDEX\n\n- ADR-001 2026-04-10 An old decision\n",
+        [`${AGENT}/decision_log_index_superseded.md`]: "# Superseded\n\n- ADR-000 retired\n",
+        [`${AGENT}/decision_log.md`]: ARCHIVE,
+      },
+    });
+    await setActiveProject(page, project.projectId);
+  });
+
+  test.afterEach(async ({ request }) => {
+    await cleanupProject(request, project);
+  });
+
+  // @covers FR-01.59
+  test("the decision index and the superseded list are listed before the archive, and the ~900 KB archive opens", async ({ page }) => {
+    await page.goto(`/projects/${project.projectId}/log`);
+    await expect(page.getByTestId("shipslog-docs-panel")).toBeVisible({ timeout: 15_000 });
+
+    const rows = page.locator(`[data-testid^="shipslog-doc-${AGENT}/"]`);
+    await expect(rows).toHaveText([/Architecture/, /Decision Index/, /Superseded decisions/, /Decision Log \(archive\)/]);
+
+    await page.getByTestId(`shipslog-doc-${AGENT}/decision_log_index.md`).click();
+    await expect(page.getByTestId("smart-viewer-markdown")).toContainText("An old decision");
+    await page.getByTestId("smart-viewer-modal-close").click();
+
+    await page.getByTestId(`shipslog-doc-${AGENT}/decision_log.md`).click();
+    await expect(page.getByTestId("smart-viewer-modal-path")).toHaveText(`${AGENT}/decision_log.md`);
+    await expect(page.getByTestId("smart-viewer-markdown")).toContainText("ARCHIVE-TAIL", { timeout: 30_000 });
+  });
+});
+
 test.describe("A16b — Documents panel geometry (external review, iterate-2026-08-31)", () => {
   let project: SeededProject;
 

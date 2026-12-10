@@ -1,0 +1,20 @@
+{
+  "stage": "doubt",
+  "gating": "advisory-must-address",
+  "doubts": [
+    {"severity": "high", "lens": "boundary & contract",
+     "claim_under_doubt": "An applied routing record is a durable trace, so the Decisions view can list notes a release already filed",
+     "disproof_attempt": "aggregate() folds the ADR drops first and then routes; the sweep removes an applied record in the same release (the record is kept only while an unaggregated ADR drop of the run remains). The durable trace is routing/decided.jsonl, which the diff never read; the tests seeded a state the producer does not leave.",
+     "what_would_resolve_it": "Read decided.jsonl for applied notes (run and target from the note name), dedupe against a leftover record, add the ledger path to the source revision, count odd lines, and base the fixtures on the real state.",
+     "disposition": "accepted-and-fixed: doc-routing.ts reads decided.jsonl; the e2e and unit fixtures now use a ledger line with record and note gone; the ledger is in docUpdateRevPaths."},
+    {"severity": "low", "lens": "boundary & contract",
+     "claim_under_doubt": "waiting.text === b.text binds an answer to its note as the producer does",
+     "disproof_attempt": "Python parse_bullet turns tabs into spaces and rejects control characters; the TS parseBullet does neither, so a note with a tab never binds.",
+     "disposition": "rejected-with-reason: the effect is only a less informative row (plain pending), never a wrong one; the TS bullet parser is shared and out of scope here."},
+    {"severity": "low", "lens": "hidden coupling & blast radius",
+     "claim_under_doubt": "The applied-row sentence correctly says where the note went",
+     "disproof_attempt": "For learnings the row said 'in Learnings (conventions.md)' although the producer files under ## Rules.",
+     "disposition": "accepted-and-fixed: an applied row names only the document ('Filed as a rule in conventions.md')."}
+  ],
+  "summary": "1 high, 2 low."
+}

@@ -19,6 +19,7 @@ import { DocumentMarkdown } from "../SmartViewer/DocumentMarkdown";
 const TARGET_WORD: Record<DocUpdateView["target"], string> = {
   architecture: "Architecture",
   conventions: "Conventions",
+  learnings: "Learnings",
 };
 
 /**
@@ -79,6 +80,32 @@ export function DecisionsDetail({ artifact }: { artifact: DecisionsArtifact }) {
   );
 }
 
+const ANSWER_KIND: Record<NonNullable<DocUpdateView["routing"]>["answer"], string> = {
+  rule: "rule",
+  check: "check",
+  constitution: "constitution change",
+  delete: "deletion",
+};
+
+/**
+ * The one-line note of a documentation update. A note the release already filed
+ * (`routing.applied`) is a line of the doc with no run anchor and no kept text,
+ * so the row says what it became and who answered, and does not invent the text.
+ */
+function updateNote(u: DocUpdateView): string {
+  const word = TARGET_WORD[u.target];
+  const r = u.routing;
+  if (r?.applied) {
+    return r.answer === "delete"
+      ? `${word} note was deleted, answered by ${r.answeredBy}. The note's own text is not shown here.`
+      : `Filed as a ${ANSWER_KIND[r.answer]} in ${u.doc}, answered by ${r.answeredBy}. The note's own text is not shown here.`;
+  }
+  if (r) return `Answered as a ${ANSWER_KIND[r.answer]} by ${r.answeredBy}; filed at the next release.`;
+  return u.state === "folded"
+    ? `In ${word} (${u.doc}).`
+    : `For ${word} — added to ${u.doc} at the next release.`;
+}
+
 function DocUpdates({ updates, conflicts }: { updates: DocUpdateView[]; conflicts: number }) {
   if (updates.length === 0 && conflicts === 0) return null;
   return (
@@ -86,12 +113,8 @@ function DocUpdates({ updates, conflicts }: { updates: DocUpdateView[]; conflict
       <h4>Documentation updates</h4>
       {updates.map((u, i) => (
         <div key={`${u.target}:${i}`} data-testid="artifact-doc-update" data-state={u.state} data-target={u.target}>
-          <p className="a-note">
-            {u.state === "folded"
-              ? `In ${TARGET_WORD[u.target]} (${u.doc}).`
-              : `For ${TARGET_WORD[u.target]} — added to ${u.doc} at the next release.`}
-          </p>
-          <DocumentMarkdown text={u.text} />
+          <p className="a-note">{updateNote(u)}</p>
+          {u.text ? <DocumentMarkdown text={u.text} /> : null}
         </div>
       ))}
       {conflicts > 0 ? (

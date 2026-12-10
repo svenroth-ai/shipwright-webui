@@ -245,12 +245,19 @@ export interface DecisionEntryView {
  * has folded yet (`pending`). Never an ADR: bullets carry no ADR number.
  */
 export interface DocUpdateView {
-  target: "architecture" | "conventions";
+  /** `learnings` only appears on a routed note (its line lands in `conventions.md`). */
+  target: "architecture" | "conventions" | "learnings";
   /** `architecture.md` | `conventions.md` (under `.shipwright/agent_docs/`). */
   doc: string;
-  /** The one-line Markdown bullet as written. */
+  /** The one-line Markdown bullet as written. EMPTY for a routed note that was applied: its text is not shown. */
   text: string;
   state: "folded" | "pending";
+  /**
+   * The doc-inbox routing record of this note (agent-docs B1), when one exists and is answered:
+   * what the note became and who answered. `applied: false` = answered, the release has not
+   * filed it yet (the bullet is still `pending`).
+   */
+  routing?: { answer: "rule" | "check" | "constitution" | "delete"; answeredBy: string; applied: boolean };
 }
 
 export interface DecisionsArtifact extends ArtifactBase {

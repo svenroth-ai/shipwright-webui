@@ -1,0 +1,1 @@
+- **iterate-2026-12-10-sladw** (2026-12-10): Data-flow — Decisions view reads the doc-inbox routing records and the release ledger (core/doc-routing.ts; decision-drops/routing/*.json and decided.jsonl) as a third source of a run's documentation updates, read-only, odd records counted. → decision_log (ADR via Run-ID: iterate-2026-12-10-sladw)

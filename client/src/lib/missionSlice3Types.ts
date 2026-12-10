@@ -109,8 +109,11 @@ export interface SubIterateArtifact extends Slice3ArtifactBase {
  * run's bullet file that the next release folds in. Never an ADR.
  */
 export interface DocUpdateView {
-  target: "architecture" | "conventions";
+  target: "architecture" | "conventions" | "learnings";
   doc: string;
+  /** Empty for a routed note that was applied: its text is not shown. */
   text: string;
   state: "folded" | "pending";
+  /** The note's answered doc-inbox routing record (agent-docs B1), when there is one. */
+  routing?: { answer: "rule" | "check" | "constitution" | "delete"; answeredBy: string; applied: boolean };
 }

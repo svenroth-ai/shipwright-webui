@@ -1,0 +1,100 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-10-sladw",
+    "date": "2026-12-10",
+    "unit": {
+      "status": "passed",
+      "passed": 13003,
+      "skipped": 53,
+      "total": 13056
+    },
+    "integration": {
+      "status": "not_run"
+    },
+    "pgtap": {
+      "status": "not_run"
+    },
+    "e2e": {
+      "status": "passed",
+      "passed": 6,
+      "skipped": 0,
+      "total": 6
+    },
+    "design_fidelity": {
+      "status": "skipped"
+    },
+    "smoke": {
+      "status": "skipped"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "Agent docs list offers decision index, superseded decisions and archive in order, missing files skipped",
+          "disposition": "tested",
+          "evidence": "server/src/core/shipslog-docs-reader.test.ts (order, old project) + e2e A16b decision index test PASSED"
+        },
+        {
+          "behavior": "an applied routing record or ledger line is a folded row with answer and who answered, no text",
+          "disposition": "tested",
+          "evidence": "doc-routing.test.ts + doc-updates.test.ts + e2e E1 release ledger line test PASSED"
+        },
+        {
+          "behavior": "a note with a pending bullet and an applied record or ledger line is shown once",
+          "disposition": "tested",
+          "evidence": "doc-updates.test.ts PASSED"
+        },
+        {
+          "behavior": "an answer is shown as pending-filed only while the note text still matches",
+          "disposition": "tested",
+          "evidence": "doc-updates.test.ts (earlier version of the note) PASSED"
+        },
+        {
+          "behavior": "odd, symlinked, unreadable or other-run records are skipped, counted, never thrown",
+          "disposition": "tested",
+          "evidence": "doc-routing.test.ts PASSED"
+        },
+        {
+          "behavior": "the ledger is part of the source revision",
+          "disposition": "tested",
+          "evidence": "doc-updates.test.ts PASSED"
+        },
+        {
+          "behavior": "client wording for routed rows and no empty Markdown",
+          "disposition": "tested",
+          "evidence": "MissionDecisionsDetail.test.tsx PASSED"
+        },
+        {
+          "behavior": "client mirror of DocUpdateView equals the server type",
+          "disposition": "tested",
+          "evidence": "server/src/test/mission-context-types-sync.test.ts PASSED"
+        }
+      ],
+      "counts": {
+        "testable": 8,
+        "tested": 8,
+        "untestable": 0,
+        "untested_testable": 0
+      },
+      "enumeration_basis": {
+        "acs": 2,
+        "covered_acs": 2
+      }
+    },
+    "surface_verification": {
+      "surface": "web",
+      "runner": "bash .shipwright/runs/iterate-2026-12-10-sladw/e2e.sh",
+      "exit_code": 0,
+      "tests_run": 6,
+      "attempts": 1
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-10-sladw",
+    "commit": "563a91f79339ce9aee7cd69fe2d7a48f9b5a73a9",
+    "dirty": false,
+    "base": null,
+    "release": null
+  }
+}

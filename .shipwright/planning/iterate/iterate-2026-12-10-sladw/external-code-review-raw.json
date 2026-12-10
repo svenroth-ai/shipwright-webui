@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "Review of the diff against the two ACs:\n\n**Spec compliance**\n\n- FR-01.59: implemented. `shipslog-docs-reader.ts` places `decision_log_index.md` \u2192 `decision_log_index_superseded.md` \u2192 `decision_log.md` (\"archive\") immediately after Architecture, keeps missing files silent, and the e2e plus unit tests cover the order and the legacy \"only decision_log.md\" project. Compliant.\n- FR-01.66: implemented. Routing records are read from `decision-drops/routing/`, applied records become folded rows with answer/answered-by and no fabricated text, the pending-bullet + applied-record dedup (`routedFiles` set) makes the record win, malformed/odd records increment `malformed` (feeding the existing \"could not be read\" notice), and unanswered records are excluded. Legacy bullet flow untouched. The `learnings` target and additively widened `DocUpdateView` match the stated design decisions.\n\n**Findings**\n\n- Category: bug\n  Severity: low\n  File: server/src/core/doc-routing.ts (~`parse`, `str` helper)\n  Finding: A whitespace-only `answered_by` (e.g. `\" \"`) goes through `str()`, returns `null`, and the whole record is skipped and counted as malformed, whereas an empty string is treated as `\"unknown\"`. The comment says only a \"PRESENT non-string value is not the shape\", but whitespace strings are present strings that get rejected. Same for `file`.\n  Suggestion: trim-tolerant handling (treat whitespace-only strings like empty) or accept it as intentional strictness; either way it's benign since the record is counted, not thrown.\n\n- Category: edge-case\n  Severity: low\n  File: server/src/core/mission-context/doc-updates.ts (the `answeredWaiting` binding)\n  Finding: An answered-but-not-applied record whose `text` is absent (`waiting.text === undefined`) never binds to its bullet, so the \"answered, filed at next release\" state is silently lost even though the answer exists and the bullet is still pending. The producer applies only on text match, so arguably correct behavior, but the run's answer is then invisible with no notice.\n  Suggestion: if `waiting.text` is undefined and there's exactly one pending bullet with the same target/file name, binding it would surface the answer; or document this as deliberate.\n\n- Category: edge-case\n  Severity: low\n  File: client/src/components/external/mission/MissionDecisionsDetail.tsx (`updateNote` learnings row)\n  Finding: A routed learnings note that became a rule reads \"Filed as a rule in Learnings (conventions.md)\" \u2014 the label says Learnings but the doc is conventions.md. Not wrong per the AC (\"what it became\"), just slightly confusing wording; the doc-updates.ts comment acknowledges the mapping.\n  Suggestion: consider wording like \"Learnings note, filed as a rule in conventions.md\" if the double doc reference bothers anyone; not blocking.\n\n**Tests**\n\nThe unit tests here are genuinely behavioral: `doc-routing.test.ts` covers file-name-order, waiting state, missing `answered_by` \u2192 \"unknown\", six distinct malformed shapes each counted, other-run exclusion (both by filename and by content `run_key`), symlinks, and the unreadable-folder case. `doc-updates.test.ts` covers the dedup (pending bullet + applied record \u2192 one routed row), the text-match binding, the stale-text case, and the malformed/unreadable rollups. The e2e tests assert visible rendered text, not just element presence. A broken implementation would fail these. Good.\n\n**Regressions**\n\n`DocUpdateView` changes are additive; `TARGET_WORD` gains a key rather than changing values; `DocumentMarkdown` now renders only when `u.text` is non-empty \u2014 pending bullets always carry text, so no legacy row loses its markdown rendering. `docUpdateRevPaths` and `slice2RevPaths` gained optional params with defaults, so existing callers compile unchanged. No removed/renamed exports.\n\nOverall: the change does what both ACs say, tests are real, and the remaining items are refinements at most. Ship-as-is.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "- **Category:** spec  \n  **Severity:** medium  \n  **File:** `server/src/core/doc-routing.ts:109`  \n  **Finding:** The parser silently treats a record with no `answer` as waiting before validating its shape. A routing file containing `{}` therefore disappears without incrementing `malformed`. An answered record with `\"applied\": \"true\"` also bypasses the malformed count and is treated as pending.  \n  **Suggestion:** Validate the fields required for each record state. Treat only a valid record with `answer: \"\"` as waiting, and reject a present non-boolean `applied` value. Add tests for both malformed cases.\n\n- **Category:** bug  \n  **Severity:** medium  \n  **File:** `server/src/core/mission-context/doc-updates.ts:98`  \n  **Finding:** An applied record can hide a different pending note from the same run. The parser accepts any nonblank `file`, and deduplication trusts that field. If a routing record for note A mistakenly names note B, the Decisions view suppresses B and shows A\u2019s routing outcome.  \n  **Suggestion:** Check that `file` matches the note filename derived from the routing JSON filename and that the payload target matches the filename target. Count mismatches as malformed before deduplication.\n\n- **Category:** spec  \n  **Severity:** low  \n  **File:** `client/src/components/external/mission/MissionDecisionsDetail.tsx:98`  \n  **Finding:** \u201cThe note\u2019s own text is not shown here\u201d leaves open whether the text was retained and is available elsewhere. The frozen promise requires the view to explain that the release keeps no text of the filed note. The component and end-to-end tests currently lock in the weaker wording.  \n  **Suggestion:** State explicitly that the release does not retain the filed note\u2019s original text and update both assertions.\n\n**Overall assessment:** Ship-with-fixes. The Documents list meets the specified order and labels, and the Decisions view handles well-formed records, but malformed records can disappear silently or suppress a valid pending note.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "code",
+  "capture": {
+    "run_id": "iterate-2026-12-10-sladw",
+    "at": "2026-12-10T06:45:58.174653+00:00"
+  },
+  "verdicts": {
+    "glm": "approve",
+    "openai": "revise"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=revise"
+  }
+}

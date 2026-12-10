@@ -1,0 +1,21 @@
+{
+  "section": "iterate-2026-12-10-sladw",
+  "review": [
+    {"severity": "medium", "category": "correctness", "file": "server/src/core/mission-context/doc-updates.ts", "line": 124,
+     "finding": "An answered record is attached to the pending bullet by file name only; the record's text is never compared with the bullet's text. The producer (doc_inbox.py record_of) applies a stored answer only when stored.text == bullet.text, so the Decisions view could promise 'filed at the next release' for an answer the release will not apply.",
+     "suggestion": "Return the record's text internally (never rendered) and attach routing to the pending bullet only when it equals the bullet text; add a test where they differ."},
+    {"severity": "medium", "category": "correctness", "file": "server/src/core/doc-routing.ts", "line": 473,
+     "finding": "A record with a valid answer but no answered_by is rejected as malformed, while the producer applies it (the ledger falls back to 'unknown'). Such an applied note would drop out and wrongly raise the could-not-be-read notice.",
+     "suggestion": "Treat a missing or empty answered_by as 'unknown'; reject only a present non-string value."},
+    {"severity": "low", "category": "readability", "file": "server/src/core/doc-routing.ts", "line": 13,
+     "finding": "Comments claim shipped records carry no text; the producer writes {**record, applied: True}, so an unswept applied record still holds the note text. The reason for not showing the text is wrong in three comments.",
+     "suggestion": "Reword: an applied record holds the text until swept, but the filed line may differ (rule_text, marks), so the text is deliberately not shown."},
+    {"severity": "low", "category": "readability", "file": "server/src/core/doc-routing.ts", "line": 489,
+     "finding": "Dead code: the second pathGuard call and its unreachable branch in readRunRouting.",
+     "suggestion": "Have list() return the guarded folder and drop the second call."},
+    {"severity": "low", "category": "architecture", "file": "server/src/core/doc-routing.ts", "line": 400,
+     "finding": "RoutingTarget, the TARGETS list and the NAME grammar duplicate doc-bullets.ts.",
+     "suggestion": "Import BulletTarget and TARGETS from doc-bullets.ts."}
+  ],
+  "notes": "Promise 1 implemented and tested. Promise 2 mostly met; security checks (symlinked folder and records, bounded reads, strict names) hold. Size borderline but one concern."
+}
