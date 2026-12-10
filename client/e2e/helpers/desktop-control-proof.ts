@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import path from "node:path";
 import { expectControlContrast } from "./desktop-control-contrast";
+import { captureVisible, expectOutlinedSelect } from "./desktop-control-screenshots";
 
 const shots = process.env.DESKTOP_CONTROLS_SHOTS;
 
@@ -57,6 +58,8 @@ async function expectTouchSelectSize(select: Locator) {
 
 export async function verifyInitialAssistantApprover(page: Page, approver: Locator, touch: boolean) {
   await expect(approver).toHaveValue("you");
+  await expectOutlinedSelect(approver);
+  await captureVisible(approver, "assistant-approver-unfocused");
   if (touch) await expectTouchSelectSize(approver);
   await verifySelectKeyboard(page, approver);
 }
@@ -97,6 +100,7 @@ export async function verifyAssistantWakeSelects(page: Page, dialog: Locator, to
   const enabledColor = await eventLabel.evaluate((el) => getComputedStyle(el).color);
   await page.keyboard.press("Shift+Tab");
   await expect(dialog.getByTestId("assistant-wizard-wake-event")).toBeFocused();
+  await captureVisible(event, "assistant-edit-event-enabled");
   await page.keyboard.press("ArrowUp");
   await expect(event).toBeDisabled();
   await expect(eventLabel).not.toHaveCSS("color", enabledColor);
@@ -188,7 +192,7 @@ export async function verifyWrappedSelect(page: Page, select: Locator, label: st
   expect(fit.spare, "each line clears the chevron and field padding").toBeGreaterThanOrEqual(-1);
   if (page.viewportSize()!.width === 390) expect(fit.lines).toBeGreaterThan(1);
   console.log(`${name} ${page.viewportSize()!.width}px: ${fit.lines} line(s), minimum horizontal clearance ${fit.spare.toFixed(2)}px`);
-  await capture(page, name, wrap);
+  await captureVisible(select, name);
 }
 
 export async function capture(page: Page, name: string, target: Locator) {

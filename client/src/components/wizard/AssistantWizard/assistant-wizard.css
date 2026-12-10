@@ -68,6 +68,15 @@
 .aw-row select,
 .aw-fs select {
   min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-input, 6px);
+  background-color: var(--color-bg);
+  color: var(--color-text);
+}
+.aw-row select:disabled,
+.aw-fs select:disabled {
+  color: var(--color-muted);
 }
 .aw-small {
   min-height: 72px;

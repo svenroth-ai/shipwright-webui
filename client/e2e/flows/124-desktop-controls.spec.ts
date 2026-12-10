@@ -8,7 +8,9 @@ import { LEADWRIGHT_STATE_FILE, leadwrightStateJson } from "../helpers/leadwrigh
 import { HIGH, seedTriageDevices } from "../helpers/triage-devices-fixture";
 import { DESKTOP, PHONE, TABLET, TABLET_WIDE, open as openTriage, openDetails } from "../helpers/triage-devices-page";
 import { expectControlContrast } from "../helpers/desktop-control-contrast";
-import { capture, verifySegmentKeyboard, verifySwitchKeyboard, tabTo, expectTealFocus, verifySelectKeyboard, verifyPersistedSettingsSelect, verifyWrappedSelect, provideBundledProfiles, verifyForcedColorSelect, verifyForcedColorFocus, verifyReminderMailFormat, openAssistantWakeEdit, verifyAssistantWakeSelects, verifyInitialAssistantApprover, verifyTerminalAppearance } from "../helpers/desktop-control-proof";
+import { captureEach, captureVisible, expectOutlinedSelect, provideProjectModelDefaults } from "../helpers/desktop-control-screenshots";
+import { verifySettingsControls } from "../helpers/desktop-control-settings";
+import { capture, verifySegmentKeyboard, verifySwitchKeyboard, tabTo, expectTealFocus, verifySelectKeyboard, verifyWrappedSelect, provideBundledProfiles, verifyForcedColorSelect, verifyForcedColorFocus, openAssistantWakeEdit, verifyAssistantWakeSelects, verifyInitialAssistantApprover } from "../helpers/desktop-control-proof";
 
 const leadsRoot = guardedLeadsRoot();
 
@@ -75,56 +77,7 @@ for (const viewport of [PHONE, TABLET, TABLET_WIDE, DESKTOP]) {
     });
 
     test("settings switches, selects and runtime", async ({ page }) => {
-      for (const [group, selector] of [
-        ["reminder-mail", "input[type=checkbox], select"], ["task-states", "select"],
-        ["terminal", "input[type=checkbox], select"], ["standalone-view", "input[type=checkbox]"],
-        ["codex", "[role=radiogroup], select"], ["stack-profiles", "select"],
-      ]) {
-        await page.goto(`/settings/${group}`);
-        const targets = page.locator(`.settings-card, .settings-section`).locator(selector);
-        await expect(targets.first()).toBeVisible();
-        if (viewport !== PHONE) await targets.first().scrollIntoViewIfNeeded();
-        await capture(page, `settings-${group}`, targets);
-        if (group === "reminder-mail") {
-          await verifySwitchKeyboard(page, page.getByTestId("reminder-mail-enabled"), /^Send reminder mail$/, false);
-          await verifySwitchKeyboard(page, page.getByTestId("reminder-mail-summary-empty"), /^Send the summary even when nothing is due$/, false);
-          const format = page.locator("#reminder-mail-format");
-          await verifyReminderMailFormat(page, format);
-          await verifySelectKeyboard(page, page.locator("#reminder-mail-summary-time"));
-          await verifySelectKeyboard(page, page.locator("#reminder-mail-interval"));
-        }
-        if (group === "codex") {
-          const runtime = page.getByRole("radiogroup", { name: "Runtime" });
-          const claude = runtime.getByRole("radio", { name: "Claude" });
-          const codex = runtime.getByRole("radio", { name: "Codex" });
-          const saved = () => page.waitForResponse((response) =>
-            response.request().method() === "PUT" && new URL(response.url()).pathname === "/api/settings"
-          );
-          await expect(claude).toBeChecked();
-          await tabTo(page, claude);
-          await page.keyboard.press("ArrowRight");
-          await expectTealFocus(codex);
-          await expect(claude).toBeChecked();
-          const keyboardSave = saved();
-          await page.keyboard.press("Enter");
-          expect((await keyboardSave).ok()).toBe(true);
-          await page.reload();
-          await expect(codex).toBeChecked();
-          const pointerSave = saved();
-          await claude.click();
-          expect((await pointerSave).ok()).toBe(true);
-          await page.reload();
-          await expect(claude).toBeChecked();
-          await verifyPersistedSettingsSelect(page, page.getByTestId("settings-codex-integration-mode-select"));
-          await verifyPersistedSettingsSelect(page, page.getByTestId("settings-codex-availability-select"));
-        }
-        if (group === "terminal") {
-          await verifySwitchKeyboard(page, page.getByTestId("settings-terminal-gpu-checkbox"), /^Use GPU acceleration(?: Off by default\..+)?$/, false);
-          await verifyTerminalAppearance(page, page.getByTestId("settings-terminal-appearance-select"));
-        }
-        if (group === "task-states") for (const select of await page.getByTestId(/^task-state-color-/).all()) await verifySelectKeyboard(page, select);
-        if (group === "standalone-view") await verifySwitchKeyboard(page, page.getByTestId("standalone-view-toggle"), /^Hide Triage and Ship's Log$/, false);
-      }
+      await verifySettingsControls(page);
     });
 
     test("task files, edit task and project settings", async ({ page, request }) => {
@@ -152,6 +105,7 @@ for (const viewport of [PHONE, TABLET, TABLET_WIDE, DESKTOP]) {
           await capture(page, "edit-task-close", close);
         }
         await capture(page, "edit-task", edit.locator("[role=radiogroup], select"));
+        await captureVisible(edit.getByTestId("edit-task-task-state-select"), "edit-task-state");
         for (const select of await edit.locator("select:enabled").all()) await verifySelectKeyboard(page, select);
         await verifySegmentKeyboard(page, edit.getByTestId("runtime-toggle"));
         await edit.getByRole("button", { name: "Close", exact: true }).press("Enter");
@@ -173,6 +127,7 @@ for (const viewport of [PHONE, TABLET, TABLET_WIDE, DESKTOP]) {
         await openTriage(page);
         await page.getByTestId(`triage-item-${HIGH}-title`).press("Enter");
         const details = page.getByTestId("triage-detail-modal");
+        await provideProjectModelDefaults(page);
         await details.getByTestId("triage-fix-now").press("Enter");
         const fix = page.getByTestId("new-issue-modal-new-iterate");
         await capture(page, "fix-now", fix.locator("[role=radiogroup]"));
@@ -186,6 +141,8 @@ for (const viewport of [PHONE, TABLET, TABLET_WIDE, DESKTOP]) {
         }
         const tiers = fix.getByTestId("model-tier-override-fields");
         await tiers.scrollIntoViewIfNeeded();
+        await expect(tiers.locator("select option:checked")).toHaveText(["Project default — Sonnet", "Project default — Opus"]);
+        await captureEach(tiers.locator("select"), "fix-now-selects");
         await capture(page, "fix-now-selects", tiers.locator("select"));
         await expect(tiers.locator("select")).toHaveCount(2);
         for (const select of await tiers.locator("select").all()) await verifySelectKeyboard(page, select);
@@ -273,6 +230,7 @@ for (const viewport of [PHONE, TABLET, TABLET_WIDE, DESKTOP]) {
         expect((await save).postDataJSON()).toMatchObject({ change: { approver: "recorder" } });
         const dialog = await openAssistantWakeEdit(page);
         await expect(dialog.getByTestId("assistant-wizard-output")).toHaveValue("recorder output");
+        for (const select of await dialog.locator("select").all()) await expectOutlinedSelect(select);
         await capture(page, "assistant-edit", dialog.locator("select").or(dialog.getByRole("button", { name: /^(Cancel|Save)$/ })));
         await verifyAssistantWakeSelects(page, dialog, touch);
         await page.route("**/api/org/leads/recorder/skill", (route) => route.fulfill({ json: { skill: "recorder", text: "# Recorder\n\nCheck the record.\n", hash: "a".repeat(64) } }));
@@ -292,6 +250,8 @@ test.describe("wide touch uses the desktop palette", { tag: "@FR-01.38" }, () =>
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/settings/codex");
     await expect(page.locator("html")).toHaveAttribute("data-input", "touch");
-    await capture(page, "wide-touch-default-runtime", page.getByTestId("runtime-toggle"));
+    const runtime = page.getByTestId("settings-codex").getByRole("radiogroup", { name: "Runtime", exact: true });
+    await captureVisible(runtime.getByRole("radio", { checked: true }), "wide-touch-default-runtime");
+    await capture(page, "wide-touch-default-runtime", runtime);
   });
 });
