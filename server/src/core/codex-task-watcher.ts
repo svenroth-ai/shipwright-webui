@@ -1,57 +1,26 @@
 /*
- * core/codex-task-watcher.ts — Codex Light §5.1 `CodexTaskWatcher`: the
- * plain module (no new process) that ties the completion oracle (§1) to
- * the live pty (§4) into the actual runtime behavior AC5/AC6 need.
+ * Codex Light §5.1: observe detached, stalled terminals without spawning or
+ * stopping them. The completion oracle determines completion and delivery;
+ * a terminal report can confirm completion only when no oracle exists.
  *
- * On every `tick()`, for each live Codex-runtime task whose pty has been
- * silent ≥ `stallTimeoutMs` (Settings-configurable, default 15 min, floor
- * 5 min — §5's Settings field), calls the oracle CLI (`codex-oracle-
- * runner.ts`) and classifies per the spec's table:
- *
- *   not_done + silent      → auto-nudge, capped at one attempt per stall
- *                            EPISODE (a fresh `lastDataAt` starts a new one)
- *   delivery_pending, delivery_state absent/"indeterminate" → case 13
- *                            proper; keep re-polling every tick, never nudge
- *   delivery_pending, delivery_state === "error" → surface distinctly to
- *                            Inbox, never re-poll as "still pending" forever
- *                            (§5.1's correction — do NOT branch on the
- *                            verdict string alone)
- *   done                   → label done; the pty is left running (§4 —
- *                            marking done never kills the process)
- *   no_oracle               → one self-check nudge per episode, then
- *                            Inbox-only once that nudge is spent (§5.4's
- *                            self-report can still resolve it — see below)
- *
- * `snapshot()` exposes the resulting notices for the Inbox aggregator
- * (`external/inbox/_codex.ts`) — an ephemeral, in-memory side-channel, not
- * persisted to `sdk-sessions.json`; a server restart just re-derives it.
- *
- * Each `checkTask()` pass also attempts §4's `threadId` discovery
- * (`core/codex-thread-discovery.ts`) for any Codex task that doesn't have
- * one yet — a fresh launch never learns its own thread id from the launch
- * command (v1 has no `--session-id`-equivalent flag), so without this the
- * resume branch in `runtime-chokepoint.ts` could never fire. `tick()`'s
- * reentrancy guard (below) also protects this from a cross-tick race.
- *
- * §5.3 Guided-mode approval/structured-error TEXT detection does NOT live
- * here — it runs as an Inbox post-pass (`external/inbox/_codex.ts`'s
- * `appendCodexTerminalSignals`, over `core/codex-terminal-signal-detect.ts`).
- *
- * §5.4's self-report (`codex-status-report.ts`) is consulted only in the
- * `no_oracle` branch of `classify()` — see its comment.
+ * Thread discovery remains independent of reminder policy. Reminders are
+ * limited per stall episode and per task. The task store carries the budget
+ * across restarts; episodes and the Inbox snapshot are in memory.
  */
 
 import type { ExternalTask } from "./sdk-sessions-store.js";
 import type { OracleEvidence, OracleVerdict } from "./codex-oracle-runner.js";
 import { parseShipwrightStatusReport } from "./codex-status-report.js";
+import { extractCodexApprovalPrompt } from "./codex-terminal-signal-detect.js";
+import { extractTerminalPrompt } from "./terminal-prompt-detect.js";
 import {
   DEFAULT_STALL_TIMEOUT_MS,
   DEFAULT_LAUNCH_CONFIRM_TIMEOUT_MS,
   type CodexWatcherNoticeKind,
   type CodexWatcherNotice,
   type CodexTaskWatcherDeps,
-  WAKER_PROMPT,
-  SELF_CHECK_PROMPT,
+  MAX_TASK_NUDGES,
+  nudgeBytes,
   isNudgeEcho,
   type EpisodeState,
 } from "./codex-task-watcher-types.js";
@@ -74,14 +43,7 @@ export class CodexTaskWatcher {
   private readonly nowFn: () => number;
   private readonly stallTimeoutMs: number | (() => number | Promise<number>);
   private readonly launchConfirmTimeoutMs: number | (() => number | Promise<number>);
-  /** Reentrancy guard (doubt-review finding) — `index.ts`'s `setInterval`
-   *  never awaits the prior tick, and one tick can outlive 60s with a
-   *  handful of stalled tasks (N sequential up-to-30s oracle calls). Two
-   *  OVERLAPPING ticks would each build their own `claimedThreadIds` from
-   *  `store.list()` and miss the other's in-flight §4 discovery, risking
-   *  two tasks in the same cwd permanently claiming the same threadId (no
-   *  re-validation once set). Skipping an overlapping tick is always safe
-   *  — the next one 60s later just re-evaluates the same tasks. */
+  /** The timer does not wait; overlapping ticks would race thread claims and reminders. */
   private ticking = false;
 
   constructor(private readonly deps: CodexTaskWatcherDeps) {
@@ -110,6 +72,10 @@ export class CodexTaskWatcher {
     this.ticking = true;
     try {
       const allTasks = this.deps.store.list();
+      const unfinished = new Set(allTasks.filter((task) => task.state !== "done").map((task) => task.taskId));
+      for (const map of [this.episodes, this.notices]) {
+        for (const id of map.keys()) if (!unfinished.has(id)) map.delete(id);
+      }
       // §4 discovery de-dup — a rollout file already claimed by one task (in
       // the store, or by an earlier task this same tick) is never handed to
       // a second one, guarding the rare case of two Codex tasks launched in
@@ -168,15 +134,24 @@ export class CodexTaskWatcher {
     }
 
     const now = this.nowFn();
-    const silenceMs = now - lastDataAt;
+    const lastInputAt = this.deps.ptyManager.lastInputAt?.(task.taskId) ?? null;
+    let sent = task.codexNudgeBudget?.sent ?? 0;
+    if (task.codexNudgeBudget && lastInputAt !== null && lastInputAt > task.codexNudgeBudget.lastSentAt) {
+      sent = 0;
+      this.episodes.delete(task.taskId);
+      this.notices.delete(task.taskId);
+      if (!await this.replaceBudget(task, task.codexNudgeBudget, undefined)) return;
+    }
+    const silenceMs = now - Math.max(lastDataAt, lastInputAt ?? lastDataAt);
+    const project = this.deps.getProjectById(task.projectId);
+    const campaignOwnsSession = () =>
+      project && this.deps.isAutonomousCampaign?.(project.path, task.sessionUuid);
+    if ((this.notices.has(task.taskId) || silenceMs >= Math.min(stallTimeoutMs, launchConfirmTimeoutMs)) && campaignOwnsSession()) {
+      this.notices.delete(task.taskId);
+      return;
+    }
 
-    // §5.2 — launch-confirmation timeout: distinct, shorter window, only
-    // while still awaiting the handshake and nothing has ever streamed.
-    // Disposition (external-code-review, OpenAI MEDIUM, accepted not fixed):
-    // `lastDataAt` is PtyManager's generic "any bytes" idle timer (ADR-068-A1)
-    // — a shell-prompt echo counts the same as a real Codex frame. Accepted:
-    // AC8's CLI check closes the common case; `codex-terminal-signal-detect.ts`
-    // already accepts the same fragile-TUI-matching gap elsewhere.
+    // Launch confirmation uses the shorter window and the PTY's generic output clock.
     if (task.state === "awaiting_external_start") {
       if (silenceMs >= launchConfirmTimeoutMs) {
         this.setNotice(task.taskId, "launch_confirmation_failed",
@@ -197,29 +172,40 @@ export class CodexTaskWatcher {
       prev.lastSeenDataAt = lastDataAt;
     } else if (!prev || prev.lastSeenDataAt !== lastDataAt) {
       this.episodes.set(task.taskId, { lastSeenDataAt: lastDataAt, nudged: false });
-      // A fresh episode's nudge notice is stale — mirrors the two clears above.
-      if (this.notices.get(task.taskId)?.kind === "nudge_sent") {
+      const notice = this.notices.get(task.taskId)?.kind;
+      if (notice === "nudge_sent" || notice === "nudge_limit_reached" || notice === "no_oracle_unresolved") {
         this.notices.delete(task.taskId);
       }
     }
-    if (silenceMs < stallTimeoutMs) return;
-
-    const project = this.deps.getProjectById(task.projectId);
-    if (!project) return;
+    if (silenceMs < stallTimeoutMs || !project) return;
     const outcome = await this.deps.runOracle({
       projectRoot: project.path,
       phase: task.phase ?? "",
       session: task.sessionUuid,
       since: task.launchedAt,
     });
-    if (outcome.kind !== "ok") return; // engine-unavailable/failed — try again next tick
-    await this.classify(task, outcome.result.verdict, outcome.result.evidence);
+    const stillQuiet = () => {
+      if (campaignOwnsSession()) {
+        this.notices.delete(task.taskId);
+        return false;
+      }
+      return this.deps.ptyManager.getLastDataAt(task.taskId) === lastDataAt &&
+        (this.deps.ptyManager.lastInputAt?.(task.taskId) ?? null) === lastInputAt;
+    };
+    if (!stillQuiet()) return;
+    if (outcome.kind !== "ok") {
+      if (sent >= MAX_TASK_NUDGES) this.setLimitNotice(task.taskId);
+      return;
+    }
+    await this.classify(task, outcome.result.verdict, outcome.result.evidence, sent, stillQuiet);
   }
 
   private async classify(
     task: ExternalTask,
     verdict: OracleVerdict,
     evidence: OracleEvidence,
+    sent: number,
+    stillQuiet: () => boolean,
   ): Promise<void> {
     const episode = this.episodes.get(task.taskId);
 
@@ -232,7 +218,7 @@ export class CodexTaskWatcher {
     }
 
     if (verdict === "done") {
-      await this.markDone(task.taskId);
+      await this.markDone(task);
       return;
     }
     if (verdict === "delivery_pending") {
@@ -240,47 +226,60 @@ export class CodexTaskWatcher {
         this.setNotice(task.taskId, "delivery_error",
           "Codex's PR delivery failed (CI failed or the PR was closed) — needs your attention.");
       }
-      // absent / "indeterminate" — case 13 proper: keep re-polling, never nudge.
-      //
-      // Disposition (external-code-review, GLM MEDIUM, accepted not
-      // fixed): re-polls the oracle every 60s tick while stalled+pending
-      // — §1.6/§5.1's "low-frequency" language could read as wanting a
-      // slower interval. Accepted: spec's "Open items" #4 names this
-      // interval a build-time call, and 60s matches the watcher's one
-      // existing tick rather than a second timer for an unspecified value.
+      // Absent/indeterminate: keep polling delivery and never nudge.
+      if (this.notices.get(task.taskId)?.kind === "nudge_limit_reached") this.notices.delete(task.taskId);
       return;
     }
-    // §5.4: the self-report's one behavior-changing use — no_oracle has no
-    // other completion signal, so a done:true report counts as completion;
-    // other verdicts defer to the oracle. #583: consulted BEFORE the nudge
-    // so an agent that already answered (done:false) is never re-prompted.
-    if (verdict === "no_oracle") {
-      const parsed = parseShipwrightStatusReport(this.deps.peekTerminalText?.(task.taskId) ?? "");
-      // A report for another phase is stale scrollback, not this phase's answer.
-      const selfReport = parsed && (!parsed.phase || !task.phase || parsed.phase === task.phase) ? parsed : null;
-      if (selfReport?.done) {
-        await this.markDone(task.taskId);
-        return;
-      }
-      if (selfReport || !episode || episode.nudged) {
-        this.setNotice(task.taskId, "no_oracle_unresolved",
-          "This phase has no automated completion check and the self-check nudge didn't resolve it.");
-        return;
-      }
-    } else if (!episode || episode.nudged) {
+    const screen = this.deps.peekTerminalText?.(task.taskId) ?? "";
+    const parsed = parseShipwrightStatusReport(screen);
+    const report = parsed && (!parsed.phase || !task.phase || parsed.phase === task.phase) ? parsed : null;
+    if (verdict === "no_oracle" && report?.done) {
+      await this.markDone(task);
       return;
     }
-    // not_done or no_oracle — one nudge per episode. A watched task
-    // (attachCount !== 0) gets neither, by design (doubt-review, low):
-    // someone already has the terminal open.
-    if (this.deps.ptyManager.attachCount(task.taskId) !== 0) return;
-    this.deps.ptyManager.write(task.taskId, verdict === "no_oracle" ? SELF_CHECK_PROMPT : WAKER_PROMPT, "server");
+    if (sent >= MAX_TASK_NUDGES) {
+      this.setLimitNotice(task.taskId);
+      return;
+    }
+    if (verdict === "no_oracle" && (report || episode?.nudged)) {
+      this.setNotice(task.taskId, "no_oracle_unresolved",
+        "The task has not reported completion. Check its terminal for the current status.");
+      return;
+    }
+    // A still-working reply suppresses reminders, but cannot overrule completion.
+    if (!episode || episode.nudged || report?.done === false) return;
+    const canSend = () => this.deps.ptyManager.attachCount(task.taskId) === 0 &&
+      (this.deps.canSubmitNudge?.(task, this.deps.peekTerminalText?.(task.taskId) ?? "") ?? true);
+    if (!canSend() || extractCodexApprovalPrompt(screen) || extractTerminalPrompt(screen)) return;
+    const previous = sent > 0 ? task.codexNudgeBudget : undefined;
+    const reserved = { sent: sent + 1, lastSentAt: this.nowFn() };
+    if (!await this.replaceBudget(task, previous, reserved)) return;
+    if (!stillQuiet() || !canSend() || !await this.submitNudge(task)) {
+      await this.replaceBudget(task, reserved, previous);
+      return;
+    }
     episode.nudged = true;
     episode.nudgedAt = this.nowFn();
-    this.setNotice(task.taskId, "nudge_sent",
-      verdict === "no_oracle"
-        ? "Sent a self-check nudge — no automated completion check exists for this phase."
-        : "Sent a nudge — the completion oracle reports this run isn't done yet.");
+    this.setNotice(task.taskId, "nudge_sent", "Sent a reminder asking for the task's current status.");
+  }
+
+  private async submitNudge(task: ExternalTask): Promise<boolean> {
+    const bytes = nudgeBytes(task.title);
+    if (this.deps.submitNudge) return this.deps.submitNudge(task.taskId, bytes);
+    this.deps.ptyManager.write(task.taskId, bytes, "server");
+    return true;
+  }
+
+  private async replaceBudget(task: ExternalTask, expected: ExternalTask["codexNudgeBudget"], replacement: ExternalTask["codexNudgeBudget"]): Promise<boolean> {
+    if (this.deps.replaceBudget) return this.deps.replaceBudget(task.taskId, expected, replacement);
+    this.deps.store.patch(task.taskId, { codexNudgeBudget: replacement });
+    await this.deps.store.persist();
+    return true;
+  }
+
+  private setLimitNotice(taskId: string): void {
+    this.setNotice(taskId, "nudge_limit_reached",
+      "The task is still quiet after two automatic reminders. Check its terminal when you can.");
   }
 
   private setNotice(taskId: string, kind: CodexWatcherNoticeKind, detail: string): void {
@@ -291,10 +290,11 @@ export class CodexTaskWatcher {
   // boardColumn synced alongside state (doubt-review finding) — mirrors
   // POST /tasks/:id/close's AC-6 fix; otherwise a task dragged to a
   // non-Done column stays stranded/locked once auto-completed.
-  private async markDone(taskId: string): Promise<void> {
-    this.episodes.delete(taskId);
-    this.notices.delete(taskId);
-    this.deps.store.patch(taskId, { state: "done", boardColumn: "done" });
+  private async markDone(task: ExternalTask): Promise<void> {
+    this.episodes.delete(task.taskId);
+    this.notices.delete(task.taskId);
+    this.deps.store.patch(task.taskId, { state: "done", boardColumn: "done",
+      ...(task.codexNudgeBudget ? { codexNudgeBudget: undefined } : {}) });
     await this.deps.store.persist();
   }
 }

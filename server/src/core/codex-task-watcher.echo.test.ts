@@ -100,7 +100,7 @@ describe("CodexTaskWatcher — nudge echo (#583)", () => {
   it("a report for ANOTHER phase (stale scrollback) is ignored — still nudged, never marked done", async () => {
     const { write, patch, run } = harness({ echo: false, screen: report('{"phase":"build","done":true}') });
     await run(1);
-    expect(patch).not.toHaveBeenCalled();
+    expect(patch).not.toHaveBeenCalledWith("t1", expect.objectContaining({ state: "done" }));
     expect(write).toHaveBeenCalledTimes(1);
   });
 
