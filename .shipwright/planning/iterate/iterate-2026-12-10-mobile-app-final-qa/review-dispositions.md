@@ -1,0 +1,6 @@
+# Review dispositions
+
+- Spec review: replaced stale implementation details in FR-01.30.AC03/04/06. Retained comma-separated tags, HTTP 201 on successful recovery and exclusion from open-item responses. The record marks the revised wording as automatic and unconfirmed.
+- Code review: accepted the task-reassignment defect. New promotions retain the source project independently of the Board assignment. The persistence test reassigns the task, writes and reloads it, then verifies both a source match and a destination miss.
+- Doubt and external reviews: accepted equivalent path spellings for legacy tasks and the wrong-project/same-directory test. Legacy matching is directory equality, not ancestor matching or a current-assignment fallback: the Promote route has always stored the project root as the task working directory. A physically moved legacy directory with no matching recorded path cannot be attributed safely.
+- External reviews: changed the Git fixture to stub only background fetch and retain all real exports. Kept the successful-read assertion because a fast error must not stand in for foreground Git coverage. Kept subpixel coordinates because all position comparisons have a one-pixel tolerance.

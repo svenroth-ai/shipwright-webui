@@ -19,9 +19,10 @@ import { test, expect, type Page } from '@playwright/test';
  * `bg-[var(--color-primary)]`, and the board header's `.chrome-dark-controls`
  * re-points --color-primary at exactly that value.
  *
- * The right-edge assertion is the "same place" half of the requirement:
- * PageHead right-aligns the actions cluster, so equal geometry ⇒ equal
- * position. Height/colour/radius are asserted exactly; WIDTH is asserted as
+ * PageHead aligns the action row to the same right gutter on both pages.
+ * The Board deliberately puts search after New on desktop (FR-01.38/AC21),
+ * so it is the search button that meets the gutter there.
+ * Height/colour/radius are asserted exactly; WIDTH is asserted as
  * `>= --btn-min-w` because buttons.css deliberately lets a long label grow the
  * button ("ausser der Text passt nicht, dann darf er länger werden") — pinning
  * width would encode a bug, not the contract.
@@ -45,6 +46,7 @@ const BTN_H = 36;
 const BTN_MIN_W = 132;
 const BTN_BG = 'rgb(14, 122, 107)'; // --btn-primary-bg #0E7A6B
 const BTN_RADIUS = '8px';
+const ACTION_GAP = 12; // PageHead's gap-3
 /** The teal buttons.css RETIRED — must never be a create CTA's background. */
 const RETIRED_TEAL = 'rgb(53, 184, 164)';
 
@@ -61,7 +63,9 @@ function metrics(locator: ReturnType<Page['getByTestId']>) {
     return {
       height: Math.round(r.height * 10) / 10,
       width: Math.round(r.width * 10) / 10,
-      right: Math.round(r.right),
+      left: r.left,
+      right: r.right,
+      centerY: r.top + r.height / 2,
       bg: cs.backgroundColor,
       radius: cs.borderTopLeftRadius,
       fontWeight: cs.fontWeight,
@@ -70,7 +74,7 @@ function metrics(locator: ReturnType<Page['getByTestId']>) {
   });
 }
 
-test.describe('Create CTAs share one primary-button standard', () => {
+test.describe('Create CTAs share one primary-button standard', { tag: ['@FR-01.38'] }, () => {
   test('the All-Projects "New" trigger matches the standard box', async ({ page }, testInfo) => {
     await mockProjects(page);
     await page.goto('/');
@@ -95,15 +99,16 @@ test.describe('Create CTAs share one primary-button standard', () => {
     });
   });
 
-  test('All-Projects "New" and the Projects page CTA occupy the same box + edge', async ({
-    page,
-  }) => {
+  test('Board and Projects match create button styling and align their action rows', async ({ page }) => {
     await mockProjects(page);
 
     await page.goto('/');
     const cascade = page.getByTestId('create-menu-cascade-trigger');
     await expect(cascade).toBeVisible();
+    const searchToggle = page.getByTestId('board-search-input-toggle');
+    await expect(searchToggle).toBeVisible();
     const board = await metrics(cascade);
+    const search = await metrics(searchToggle);
 
     await page.goto('/projects');
     const create = page.getByTestId('projects-create-button');
@@ -116,10 +121,11 @@ test.describe('Create CTAs share one primary-button standard', () => {
     expect(board.radius).toBe(projects.radius);
     expect(board.fontWeight).toBe(projects.fontWeight);
     expect(board.fontSize).toBe(projects.fontSize);
-    // …and the same place. Both ride PageHead's right-aligned actions cluster,
-    // so their right edges must land on the same gutter (±1px for subpixel
-    // rounding of the label-driven width).
-    expect(Math.abs(board.right - projects.right)).toBeLessThanOrEqual(1);
+    // The create controls share the same row height/position, and the two
+    // rightmost controls meet the same gutter. Search owns one slot on Board.
+    expect(Math.abs(board.centerY - projects.centerY)).toBeLessThanOrEqual(1);
+    expect(Math.abs(search.right - projects.right)).toBeLessThanOrEqual(1);
+    expect(Math.abs(search.left - board.right - ACTION_GAP)).toBeLessThanOrEqual(1);
   });
 
   test('the single-project split button keeps the same outer box', async ({ page }) => {

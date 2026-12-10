@@ -12,7 +12,7 @@
  */
 
 import { isBoardColumn } from "./board-column.js";
-import { readFixNowTriageId } from "./task-triage-link.js";
+import { readFixNowTriageId, readPromoteTriageLink } from "./task-triage-link.js";
 import { readTaskLeadKindFields } from "./task-lead-kind.js";
 import { readTaskAssistantSession } from "./task-assistant-session.js";
 import { isTaskStateId } from "./task-states.js";
@@ -203,10 +203,6 @@ export function validateExternalTask(
     typeof r.claimPid === "number" && Number.isFinite(r.claimPid)
       ? r.claimPid
       : undefined;
-  const promotedFromTriageId =
-    typeof r.promotedFromTriageId === "string" && r.promotedFromTriageId.length > 0
-      ? r.promotedFromTriageId
-      : undefined;
   // leadHandoff: atomic — either the whole sub-object passes validation
   // or it's dropped. status is the discriminator; leadId + status +
   // beatsUsed + summary are required; sub-fields are optional.
@@ -292,7 +288,7 @@ export function validateExternalTask(
     ...(claimedAt !== undefined ? { claimedAt } : {}),
     ...(claimPid !== undefined ? { claimPid } : {}),
     ...(leadHandoff !== undefined ? { leadHandoff } : {}),
-    ...(promotedFromTriageId !== undefined ? { promotedFromTriageId } : {}),
+    ...readPromoteTriageLink(r),
     ...readFixNowTriageId(r),
     ...readTaskLeadKindFields(r),
     ...readTaskAssistantSession(r),

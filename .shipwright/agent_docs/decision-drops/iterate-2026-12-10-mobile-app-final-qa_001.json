@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-10-mobile-app-final-qa",
+  "date": "2026-12-10",
+  "section": "Iterate - Bug: Mobile app final QA",
+  "title": "Keep promotion recovery in the origin project",
+  "context": "Triage IDs are local to each project's log. Tasks can move between Board projects, so the task's current assignment is not proof of where it was promoted.",
+  "decision": "Store the origin project on new promotions and pair it with the item ID for recovery and Dismiss/Snooze guards. For legacy promotions compare the recorded launch directory to the registered project root.",
+  "consequences": "Identical IDs and task reassignment cannot divert new promotions. Existing rows remain readable without migration. A legacy row with a physically moved directory cannot be attributed without reliable origin evidence.",
+  "rationale": "The source project is a part of the back-reference and is independent of mutable Board assignment.",
+  "rejected": "Using only the current Board project breaks recovery after a task is reassigned. Raising test deadlines would leave excess fixture work and the teardown race intact.",
+  "commit": "",
+  "architecture_impact": "data-flow",
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
+}

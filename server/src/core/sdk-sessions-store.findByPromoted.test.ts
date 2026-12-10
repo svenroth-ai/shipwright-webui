@@ -25,6 +25,7 @@ function inMemoryDeps(): SdkSessionsStoreDeps & { _files: Map<string, string> } 
   };
 }
 
+// @covers FR-01.30
 describe("SdkSessionsStore: findByPromotedFromTriageId + create() promotedFromTriageId arg", () => {
   let store: SdkSessionsStore;
 
@@ -51,7 +52,7 @@ describe("SdkSessionsStore: findByPromotedFromTriageId + create() promotedFromTr
       projectId: "proj-1",
       promotedFromTriageId: "trg-bbbb2222",
     });
-    const found = store.findByPromotedFromTriageId("trg-bbbb2222");
+    const found = store.findByPromotedFromTriageId("proj-1", "trg-bbbb2222", "/tmp/proj");
     expect(found?.taskId).toBe(task.taskId);
   });
 
@@ -61,7 +62,7 @@ describe("SdkSessionsStore: findByPromotedFromTriageId + create() promotedFromTr
       cwd: "/tmp/proj",
       projectId: "proj-1",
     });
-    expect(store.findByPromotedFromTriageId("trg-no-match")).toBeUndefined();
+    expect(store.findByPromotedFromTriageId("proj-1", "trg-no-match", "/tmp/proj")).toBeUndefined();
   });
 
   it("findByPromotedFromTriageId returns done-state tasks too (idempotent recovery)", () => {
@@ -73,7 +74,7 @@ describe("SdkSessionsStore: findByPromotedFromTriageId + create() promotedFromTr
     });
     // Simulate the task reaching done state
     store.patch(task.taskId, { state: "done" });
-    const found = store.findByPromotedFromTriageId("trg-cccc3333");
+    const found = store.findByPromotedFromTriageId("proj-1", "trg-cccc3333", "/tmp/proj");
     expect(found?.taskId).toBe(task.taskId);
     expect(found?.state).toBe("done");
   });
@@ -88,7 +89,7 @@ describe("SdkSessionsStore: findByPromotedFromTriageId + create() promotedFromTr
     expect(task.promotedFromTriageId).toBeUndefined();
   });
 
-  it("schema round-trip: persist + reload preserves promotedFromTriageId", async () => {
+  it("keeps the origin project after reassignment, persist and reload", async () => {
     const deps = inMemoryDeps();
     const writePath = "/tmp/test/sdk-sessions.json";
     const s1 = new SdkSessionsStore(writePath, deps);
@@ -99,11 +100,30 @@ describe("SdkSessionsStore: findByPromotedFromTriageId + create() promotedFromTr
       projectId: "proj-1",
       promotedFromTriageId: "trg-roundtrip",
     });
+    s1.patch(task.taskId, { projectId: "proj-2" });
     await s1.persist();
 
     const s2 = new SdkSessionsStore(writePath, deps);
     await s2.load();
     const reloaded = s2.get(task.taskId);
     expect(reloaded?.promotedFromTriageId).toBe("trg-roundtrip");
+    expect(reloaded?.projectId).toBe("proj-2");
+    expect(s2.findByPromotedFromTriageId("proj-1", "trg-roundtrip", "/tmp/proj-renamed")?.taskId).toBe(task.taskId);
+    expect(s2.findByPromotedFromTriageId("proj-2", "trg-roundtrip", "/tmp/proj")).toBeUndefined();
+  });
+
+  it("uses the stored working directory, not the current assignment, for legacy promotions", async () => {
+    const deps = inMemoryDeps();
+    const writePath = "/tmp/test/legacy.json";
+    await deps.writeFile(writePath, JSON.stringify({ schemaVersion: 4, sessions: { legacy: {
+      taskId: "legacy", sessionUuid: "22222222-2222-4222-8222-222222222222", cwd: "/tmp/origin",
+      title: "Legacy promotion", projectId: "proj-2", state: "draft",
+      createdAt: "2026-06-01T00:00:00Z", promotedFromTriageId: "trg-aaaa1111",
+    } } }));
+    const legacyStore = new SdkSessionsStore(writePath, deps);
+    await legacyStore.load();
+
+    expect(legacyStore.findByPromotedFromTriageId("proj-1", "trg-aaaa1111", "/tmp/origin/")?.taskId).toBe("legacy");
+    expect(legacyStore.findByPromotedFromTriageId("proj-2", "trg-aaaa1111", "/tmp/destination")).toBeUndefined();
   });
 });
