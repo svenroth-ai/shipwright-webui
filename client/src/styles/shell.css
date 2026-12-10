@@ -109,6 +109,8 @@ html[data-kbd-open] .tab-bar { display: none; }
   /* A light control on the dark header keeps the same palette as the form version. */
   --color-surface: #fff;
   --color-text: var(--g900);
+  --accent: #0e7a6b;
+  --nav-active-rail: var(--accent);
   padding-block: 0;
 }
 

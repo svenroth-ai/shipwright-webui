@@ -168,7 +168,7 @@ export function SettingsEditDialog({ group, view, onClose }: { group: SettingsGr
     case "wake-output":
       fields = (
         <>
-          <WakeFields answers={answers} set={set} options={options} currentCron={currentCron(base)} />
+          <WakeFields answers={answers} set={set} options={options} currentCron={currentCron(base)} wrapSelectedLabels />
           <fieldset className="aw-fs">
             <legend>Hands on</legend>
             <OutputField answers={answers} set={set} />

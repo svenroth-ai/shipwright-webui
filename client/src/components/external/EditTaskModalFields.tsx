@@ -12,6 +12,7 @@ import { AutonomyToggle } from "./AutonomyToggle";
 import { RuntimeToggle } from "./RuntimeToggle";
 import { FieldLabel as Field } from "./NewIssueModal/FieldLabel";
 import { DESCRIPTION_MAX_LENGTH } from "./NewIssueModal/SimpleFields";
+import { WrappedSelect } from "../common/WrappedSelect";
 import { TagChipsInput } from "../common/TagChipsInput";
 import { useTagSuggestions } from "../../hooks/useTagSuggestions";
 import type { UseEditTaskFormReturn } from "./useEditTaskForm";
@@ -36,6 +37,10 @@ const CODEX_AUTONOMOUS_HINT = (
 
 const inputCls =
   "w-full rounded-[var(--radius-button,8px)] border-[1.5px] border-[var(--surface-form-line,#847a75)] bg-white px-3 py-2 text-[13px] pointer-coarse:text-[16px] outline-none focus:border-[var(--color-primary,#6b5e56)]";
+
+function taskStateLabel(state: { label: string; unknown?: boolean } | undefined) {
+  return state?.unknown ? `${state.label} (removed)` : state?.label;
+}
 
 /** Read-only value display for a frozen field on a started task. */
 function readonlyValue(field: string, value: string): ReactNode {
@@ -103,7 +108,8 @@ export function EditTaskModalFields({
       {shows("phase") && (
         <Field label="Phase">
           {editable("phase") ? (
-            <select
+            <WrappedSelect fill
+              selectedLabel={phases.find((p) => p.id === form.phaseId)?.label}
               value={form.phaseId}
               onChange={(e) => form.setPhaseId(e.target.value)}
               data-testid="edit-task-phase-select"
@@ -115,7 +121,7 @@ export function EditTaskModalFields({
                   {p.label}
                 </option>
               ))}
-            </select>
+            </WrappedSelect>
           ) : (
             readonlyValue("phase", task.phaseLabel ?? task.phase ?? "")
           )}
@@ -221,7 +227,8 @@ export function EditTaskModalFields({
       {/* Task state — user-owned, content-level; NOT the session state. Never
           frozen (board metadata, not launch input), so it is always editable. */}
       <Field label="Task state" hint="your own status — separate from the session state">
-        <select
+        <WrappedSelect fill
+          selectedLabel={taskStateLabel(form.taskStateOptions.find((s) => s.id === form.taskStateId))}
           value={form.taskStateId}
           onChange={(e) => form.setTaskStateId(e.target.value)}
           data-testid="edit-task-task-state-select"
@@ -230,10 +237,10 @@ export function EditTaskModalFields({
           <option value="">— none —</option>
           {form.taskStateOptions.map((s) => (
             <option key={s.id} value={s.id}>
-              {s.unknown ? `${s.label} (removed)` : s.label}
+              {taskStateLabel(s)}
             </option>
           ))}
-        </select>
+        </WrappedSelect>
       </Field>
 
       {shows("tags") && (

@@ -16,6 +16,7 @@ import { RuntimeToggle, type RuntimeAvailability, type RuntimeValue } from "../R
 import { ProjectContextStrip } from "../ProjectContextStrip";
 import type { Project } from "../../../types";
 
+import { WrappedSelect } from "../../common/WrappedSelect";
 import { FieldLabel } from "./FieldLabel";
 
 export function ProjectFieldFragment({
@@ -40,7 +41,8 @@ export function ProjectFieldFragment({
   }
   return (
     <FieldLabel label="Project" required>
-      <select
+      <WrappedSelect fill
+        selectedLabel={realProjects.find((p) => p.id === selectedProjectId)?.name}
         value={selectedProjectId}
         onChange={(e) => setSelectedProjectId(e.target.value)}
         data-testid="new-issue-project-select"
@@ -53,7 +55,7 @@ export function ProjectFieldFragment({
             {p.name}
           </option>
         ))}
-      </select>
+      </WrappedSelect>
     </FieldLabel>
   );
 }

@@ -19,6 +19,7 @@ import {
   type StackProfileEntry,
   type StackProfileSource,
 } from "../../lib/stackProfilesApi";
+import { WrappedSelect } from "../common/WrappedSelect";
 import { settingsCardStyle } from "./settingsCardStyle";
 
 const SECTION_ORDER: StackProfileSource[] = ["project", "user", "bundled"];
@@ -96,12 +97,12 @@ export function StackProfilesCard({ projects }: { projects: Array<{ id: string; 
 
         <label className="flex flex-col gap-1" style={muted}>
           Also show profiles of project
-          <select value={projectId} onChange={(e) => { setProjectId(e.target.value); setChecks({}); }} style={{ ...field, alignSelf: "flex-start", minWidth: "220px" }} data-testid="stack-profiles-project">
+          <WrappedSelect selectedLabel={projects.find((p) => p.id === projectId)?.name} value={projectId} onChange={(e) => { setProjectId(e.target.value); setChecks({}); }} style={field} className="min-w-[min(220px,100%)]" data-testid="stack-profiles-project">
             <option value="">None (yours and built-in only)</option>
             {projects.map((p) => (
               <option key={p.id} value={p.id}>{p.name}</option>
             ))}
-          </select>
+          </WrappedSelect>
         </label>
 
         {query.isLoading ? <p style={muted}>Loading profiles…</p> : null}

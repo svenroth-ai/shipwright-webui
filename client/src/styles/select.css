@@ -13,10 +13,47 @@ select.sw-select {
   background-size: 16px !important;
 }
 
-:where(.form-sheet, .settings-card, .shared-select-fields) select:focus-visible,
-select.sw-select:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+/* The shared focus ring must paint on the first frame. The reduced-motion
+   floor supplies a nonzero duration, so opt out of its default transition. */
+html[data-input] :is(.form-sheet, .settings-card, .shared-select-fields) select:focus-visible,
+html[data-input] select.sw-select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  transition-property: none;
+}
+
+/* A native select stays the focus and input target; its selected label can
+   wrap above it without changing the options in the native picker. */
+.sw-select-wrap { display: inline-flex; max-width: 100%; min-width: 0; }
+.sw-select-wrap[data-full-width] { width: 100%; font-size: 13px; }
+.settings-card .sw-select-wrap { align-self: flex-start; font-size: 14px; }
+.sw-select-wrap:has(.sw-select-value) {
+  display: inline-grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.sw-select-wrap:has(.sw-select-value) > select {
+  grid-area: 1 / 1;
+  width: 100%;
+  min-width: 0;
+  -webkit-text-fill-color: transparent;
+}
+.sw-select-wrap > select > option { -webkit-text-fill-color: currentColor; }
+.sw-select-value {
+  grid-area: 1 / 1;
+  align-self: center;
+  pointer-events: none;
+  padding: 6px 36px 6px 10px;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+select:disabled + .sw-select-value { color: var(--color-muted); }
+@media (pointer: coarse) { .sw-select-value { font-size: 16px; } }
 
 @media (forced-colors: active) {
   :where(.form-sheet, .settings-card, .shared-select-fields) select,
   select.sw-select { appearance: auto; background-image: none !important; padding-right: revert !important; }
+  /* Leave the system field and its arrow intact; show the full value below it. */
+  .sw-select-wrap:has(.sw-select-value) > select { -webkit-text-fill-color: currentColor; }
+  .sw-select-value { grid-area: 2 / 1; color: CanvasText; padding: 4px 0; }
+  select:disabled + .sw-select-value { color: GrayText; }
 }
