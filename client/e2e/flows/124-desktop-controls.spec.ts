@@ -22,6 +22,7 @@ for (const viewport of [PHONE, TABLET, TABLET_WIDE, DESKTOP]) {
       await page.emulateMedia({ reducedMotion: "reduce" });
     });
 
+    // @covers FR-01.38
     test("board and new task", async ({ page, request }) => {
       const project = await seedProject(request, { name: "Quartz collection", adopted: true });
       const task = await seedTask(request, { title: "Index the annual records and validate the summary", projectId: project.projectId, cwd: project.path });
@@ -55,6 +56,7 @@ for (const viewport of [PHONE, TABLET, TABLET_WIDE, DESKTOP]) {
       }
     });
 
+    // @covers FR-01.38
     test("Stack profiles shows the full selected project name", async ({ page, request }) => {
       const name = "Quarterly archive inventory and year-end records reconciliation for regional collections and branches";
       const project = await seedProject(request, { name });
@@ -76,10 +78,12 @@ for (const viewport of [PHONE, TABLET, TABLET_WIDE, DESKTOP]) {
       }
     });
 
+    // @covers FR-01.38
     test("settings switches, selects and runtime", async ({ page }) => {
       await verifySettingsControls(page);
     });
 
+    // @covers FR-01.38
     test("task files, edit task and project settings", async ({ page, request }) => {
       const project = await seedProject(request, { name: "Beryl index", adopted: true });
       const task = await seedTask(request, { title: "Archive duplicate rows", projectId: project.projectId, cwd: project.path, files: { "notes.md": "# Notes\n" } });
@@ -121,6 +125,7 @@ for (const viewport of [PHONE, TABLET, TABLET_WIDE, DESKTOP]) {
       }
     });
 
+    // @covers FR-01.38
     test("triage fix now, edit and promotion", async ({ page, request }) => {
       const projects = await seedTriageDevices(request);
       try {
@@ -246,6 +251,7 @@ for (const viewport of [PHONE, TABLET, TABLET_WIDE, DESKTOP]) {
 
 test.describe("wide touch uses the desktop palette", { tag: "@FR-01.38" }, () => {
   test.use({ viewport: DESKTOP, hasTouch: true, isMobile: true });
+  // @covers FR-01.38
   test("the default Runtime is independent of pointer mode at the same width", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/settings/codex");
