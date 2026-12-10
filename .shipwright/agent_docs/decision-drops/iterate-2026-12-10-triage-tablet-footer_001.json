@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-10-triage-tablet-footer",
+  "date": "2026-12-10",
+  "section": "Iterate — Bug: Triage tablet detail footer",
+  "title": "Keep Triage detail actions on one line on landscape tablets",
+  "context": "The shared 16 px touch labels combined with the side panel's insets and button padding pushed Promote to a second row at 1180 px. The existing device spec reproduced the wrap on the unchanged base.",
+  "decision": "Give the five actions more inline space by narrowing padding only in the medium-width touch side panel. Keep the 44 px touch target minimum, the shared label size, and wrapping when space is genuinely limited.",
+  "consequences": "All five actions stay visible on one row at 1180 px. Phone sheets and mouse layouts retain their existing rules. Spec 119 checks the buttons' row, names, size, panel bounds and keyboard return.",
+  "rationale": "Reduce empty space, not the label size or the tap target. Keep the layout in the existing Triage stylesheet.",
+  "rejected": "Forcing nowrap can clip actions; shrinking labels weakens the shared touch design; moving Promote into a menu changes how a user reaches it.",
+  "commit": "",
+  "architecture_impact": "none",
+  "spec_ref": "",
+  "kind": "finished-work",
+  "supersedes_none": true
+}

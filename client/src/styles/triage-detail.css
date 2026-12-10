@@ -50,10 +50,15 @@ html[data-width="compact"] .form-sheet .triage-promote-fields .grid-cols-2 { gri
 html[data-input="touch"] .triage-detail-id { min-height: 44px; }
 html[data-input="touch"] .triage-detail-id { position: relative; z-index: 1; }
 html[data-input="touch"] .triage-detail-reason label > span { font-size: 16px; line-height: 22px; }
-/* Five buttons in one line, also in the narrow panel of a sideways tablet. */
-/* Five buttons, two with an icon, on one line of the side panel. */
+/* Five buttons in one line in the side panel. On a landscape tablet, reclaim
+   padding rather than shrinking the shared touch labels or hit targets. */
 .detail-frame--panel .detail-foot.triage-foot { gap: 6px; }
 .detail-frame--panel .detail-foot.triage-foot button { padding-inline: 10px; }
+html[data-input="touch"][data-width="medium"] .detail-frame--panel > .detail-foot.triage-foot { padding-inline: 16px; }
+html[data-input="touch"][data-width="medium"] .detail-frame--panel > .detail-foot.triage-foot > button {
+  min-inline-size: 44px;
+  padding-inline: 8px;
+}
 /* On touch the summary is an inset box and the labels and text read one step larger. */
 html[data-input="touch"] .triage-promote-fields > div:first-child { border-color: transparent; background: #f3f1ee; }
 html[data-input="touch"] .triage-promote-fields > div:first-child p { font-size: 13px; line-height: 18px; }

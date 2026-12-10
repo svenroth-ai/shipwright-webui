@@ -48,6 +48,7 @@
       "planned_paths": [],
       "priority": 0,
       "realized_paths": [
+        "client/e2e/flows/119-triage-devices.spec.ts",
         "client/e2e/flows/create-cta-parity.spec.ts",
         "client/e2e/flows/model-tier-defaults.spec.ts",
         "client/src/components/external/ModelTierSummary.tsx",
@@ -58,7 +59,8 @@
         "client/src/lib/campaignSelectors.ts",
         "client/src/lib/campaignsApi.ts",
         "client/src/lib/externalApi.ts",
-        "client/src/lib/markdownSaveText.hidden.test.ts"
+        "client/src/lib/markdownSaveText.hidden.test.ts",
+        "client/src/styles/triage-detail.css"
       ],
       "requirements": [],
       "source": "deterministic",
@@ -184,8 +186,8 @@
       "status": "active"
     }
   ],
-  "catalogue_version": 5,
-  "path_fingerprint": "4811ef9dcf834bbba615f74db24dab2c7a6b76f700be9604206f0ab35a9e9fad",
+  "catalogue_version": 6,
+  "path_fingerprint": "f7e24e1b0acae9eaf5a23e67576422facf952e425c30eea412b10f6c2d0a27a7",
   "producer": "shared/scripts/tools/area_catalog.py",
   "schema_version": 1,
   "sources": [
