@@ -99,8 +99,8 @@ test.describe("triage with a mouse", { tag: ["@FR-01.38"] }, () => {
 test.describe("triage on a tablet held sideways", { tag: ["@FR-01.38"] }, () => {
   test.use({ viewport: TABLET_WIDE, hasTouch: true, isMobile: true });
 
-  // @covers FR-01.38.AC41
-  // @covers FR-01.38.AC15
+  // FR-01.38.AC41: side panel and focus return; FR-01.38.AC15: touch target size.
+  // @covers FR-01.38
   test("details beside the list, level with it; Escape returns", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
