@@ -48,13 +48,15 @@
       "planned_paths": [],
       "priority": 0,
       "realized_paths": [
+        "client/e2e/flows/create-cta-parity.spec.ts",
         "client/e2e/flows/model-tier-defaults.spec.ts",
         "client/src/components/external/ModelTierSummary.tsx",
         "client/src/components/external/TaskCard.tsx",
         "client/src/hooks/useModelTierConfig.ts",
         "client/src/lib/campaignSelectors.ts",
         "client/src/lib/campaignsApi.ts",
-        "client/src/lib/externalApi.ts"
+        "client/src/lib/externalApi.ts",
+        "client/src/lib/markdownSaveText.hidden.test.ts"
       ],
       "requirements": [],
       "source": "deterministic",
@@ -152,9 +154,12 @@
       "realized_paths": [
         "server/src/config/default-actions.json",
         "server/src/core/model-tier-config-reader.ts",
+        "server/src/core/sdk-sessions-store.ts",
+        "server/src/core/triage-origin-async.test.ts",
         "server/src/external/__tests__/api-contract-baseline.json",
         "server/src/external/model-config/routes.ts",
-        "server/src/external/routes.ts"
+        "server/src/external/routes.ts",
+        "server/src/routes/triage.ts"
       ],
       "requirements": [],
       "source": "deterministic",
@@ -176,8 +181,8 @@
       "status": "active"
     }
   ],
-  "catalogue_version": 3,
-  "path_fingerprint": "cbd1442a362ce5e1ccc81cee59a5ec6cbff4b2fa90512b2af5c279de909f9892",
+  "catalogue_version": 4,
+  "path_fingerprint": "0799d731d3d676bc2434e0cf2c7b1a0b0d2048ba56de824d60991330a55c9539",
   "producer": "shared/scripts/tools/area_catalog.py",
   "schema_version": 1,
   "sources": [

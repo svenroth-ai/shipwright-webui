@@ -11,6 +11,18 @@
 /** `trg-` + 8 hex — the triage item id shape (matches the promote route). */
 export const TRIAGE_ID_RE = /^trg-[0-9a-f]{8}$/;
 
+/** Read a persisted Promote link; the origin is absent on legacy tasks. */
+export function readPromoteTriageLink(src: Record<string, unknown>) {
+  const { promotedFromTriageId, promotedFromTriageProjectId } = src;
+  if (typeof promotedFromTriageId !== "string" || !promotedFromTriageId) return {};
+  return {
+    promotedFromTriageId,
+    ...(typeof promotedFromTriageProjectId === "string" && promotedFromTriageProjectId.trim()
+      ? { promotedFromTriageProjectId }
+      : {}),
+  };
+}
+
 export interface TaskTriageLink {
   fixNowForTriageId?: string;
 }

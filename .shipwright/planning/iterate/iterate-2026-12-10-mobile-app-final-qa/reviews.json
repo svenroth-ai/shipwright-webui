@@ -1,0 +1,229 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-10-mobile-app-final-qa",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-10T07:53:47.458596+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-10T08:06:19.114839+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 1,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "server/src/core/sdk-sessions-store.ts",
+          "line": 516,
+          "finding": "Die Suche verwendet das aktuelle Projekt der Aufgabe statt des Herkunftsprojekts des Triage-Eintrags. server/src/external/tasks/patch.ts:101 erlaubt die Neuzuordnung und lässt die Triage-ID unverändert. Nach einem Wechsel von Projekt A nach B findet ein erneuter Promote-Versuch in A die bereits angelegte Aufgabe nicht mehr. Gibt es in B einen offenen Eintrag mit derselben ID, kann Promote dort die falsche Aufgabe übernehmen oder Dismiss und Snooze fälschlich blockieren.",
+          "suggestion": "Das Herkunftsprojekt bei Promote unveränderlich zusammen mit der Triage-ID speichern und beide Suchen darauf stützen. Für bestehende Aufgaben die Herkunft nur aus belastbaren Daten ableiten. Einen Regressionstest ergänzen, der die Aufgabe nach ihrer Erstellung einem anderen Projekt zuordnet und anschliessend beide Projekte prüft.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-10T08:00:52.690628+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "reviewer_notes": "In den Konventionen ist kein markierter Architekturregelblock vorhanden. Statische Prüfung; keine Tests ausgeführt."
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 2,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "boundary & contract",
+          "file": "server/src/core/sdk-sessions-store.ts",
+          "line": null,
+          "finding": "Claim under doubt: The legacy fallback recovers a promotion from its recorded working directory. — The fallback compares raw strings. A trailing separator or different drive-letter case on Windows can cause a miss and create a duplicate or lose the Dismiss/Snooze guard.",
+          "suggestion": "Compare equivalent directory paths and test a legacy row with a different spelling.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary & contract",
+          "file": "server/src/core/sdk-sessions-store.findByPromoted.test.ts",
+          "line": null,
+          "finding": "Claim under doubt: The tests prove that a recorded origin takes precedence over the working directory. — The negative reload assertion changes both the project and path, so a wrong OR could still pass.",
+          "suggestion": "Query another project with the same recorded working directory as the task and assert no match.",
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-10T08:06:42.328129+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 7,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "edge-case |",
+          "file": "server/src/core/sdk-sessions-store.ts` (findByPromotedFromTriageId, legacy branch)",
+          "line": null,
+          "finding": "For legacy rows the match is `t.cwd === projectPath`, but the recorded `cwd` of a legacy promoted task is whatever the promoting session's working directory was, not necessarily `project.path` as the route now passes. If a legacy promotion happened from a subdirectory (or the project was moved/renamed since), the idempotent recovery silently fails and a retry creates a duplicate task — the exact bug class this change was meant to close.",
+          "suggestion": "For legacy rows, match on a path-prefix relation (task cwd is at or under the supplied project path, or vice versa after normalization), or fall back to also matching when `t.projectId === projectId` and the row is legacy; at minimum, normalize both paths before comparing.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case |",
+          "file": "server/src/core/triage-origin-async.test.ts` (`vi.mock(\"./triage-origin.js\", ...)`)",
+          "line": null,
+          "finding": "The mock factory exports only `scheduleFetch`. If `triage-origin-async.js` (or anything it pulls in transitively) imports any other binding from `triage-origin.js`, every test in this file throws at import time. This is a real risk that can't be ruled out from the diff, and `vi.mock` failures are load-bearing, not cosmetic.",
+          "suggestion": "Use `vi.mock(\"./triage-origin.js\", async (importOriginal) => ({ ...(await importOriginal()), scheduleFetch: vi.fn() }))` so only `scheduleFetch` is stubbed.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test |",
+          "file": "server/src/core/triage-origin-async.test.ts:96` (event-loop test)",
+          "line": null,
+          "finding": "The new assertion `originAvailable).toBe(true)` couples the test to a return shape the original test deliberately avoided; if the function resolves `undefined` or a differently-named field, the test fails for a reason unrelated to event-loop responsiveness. Minor, but the prior version was the more robust contract.",
+          "suggestion": "Keep the responsiveness assertion but drop (or soften) the `originAvailable` check, or confirm the exact return type.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test |",
+          "file": "client/e2e/flows/create-cta-parity.spec.ts` (metrics helper)",
+          "line": null,
+          "finding": "left`, `right`, and `centerY` are returned unrounded while `height`/`width` are rounded to 0.1. Not a bug given the ±1px tolerances, but if any future assertion tightens below 1px it will flake on subpixel values.",
+          "suggestion": "Apply the same 0.1 rounding to the new geometry fields.  Everything else checks out against the spec: the 25 markdown rounds are preserved with per-case `it.each` deadlines and identical seed/inputs; the store origin-project scoping (including after `patch` reassignment and persist/reload) is implemented and tested; the dismiss/snooze guard is project-scoped with a foreign-back-reference test; the browser test still asserts shared create-button styling plus gutter alignment via the search toggle; timeouts are untouched and cleanup moved to `afterAll` with the fetch mock preventing a detached child from racing `rm`. All in-diff call sites of the renamed `findByPromotedFromTriageId` were updated.  Overall: the change is faithful to the spec and well-tested; the legacy-cwd matching is the only finding I'd want addressed before merge.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case ·",
+          "file": "server/src/core/sdk-sessions-store.ts` (`findByPromotedFromTriageId`, legacy branch `t.cwd === projectPath`)",
+          "line": null,
+          "finding": "The legacy fallback compares raw path strings. If a legacy row's `cwd` and the current `project.path` differ only in representation, recovery misses. Examples are drive-letter case or separators on Windows, or a trailing slash. A retried Promote would then create a duplicate task, and Dismiss/Snooze would not see the partial promotion.",
+          "suggestion": "Compare `path.resolve()`-normalised values, case-folded on win32. Optionally backfill `promotedFromTriageProjectId` when a legacy row is matched.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test ·",
+          "file": "server/src/core/triage-origin-async.test.ts` (`vi.mock(\"./triage-origin.js\", () => ({ scheduleFetch: vi.fn() }))`)",
+          "line": null,
+          "finding": "The factory replaces the whole module with a single export. If `triage-origin-async` imports anything else at runtime from `triage-origin.js`, that import becomes `undefined` and the suite breaks in a confusing way. This applies now or after a future refactor. The diff doesn't show the importer, so I can't confirm it is safe today.",
+          "suggestion": "Use `vi.mock(\"./triage-origin.js\", async (orig) => ({ ...(await orig()), scheduleFetch: vi.fn() }))`.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test ·",
+          "file": "client/e2e/flows/create-cta-parity.spec.ts:63-68` (`metrics()`)",
+          "line": null,
+          "finding": "right` changed from `Math.round(r.right)` to raw `r.right`. Other tests in this file that use `metrics()` were not shown. If any of them compares `right` exactly rather than with a ±1 tolerance, it may become flaky on subpixel layouts.",
+          "suggestion": "Check that the remaining uses of `.right` in the file use a tolerance.",
+          "source": "external-review"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-10T08:07:11.509129+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] ## Findings\n\n- Category: edge-case | Severity: medium\n  File: `server/src/core/sdk-sessions-store.ts` (findByPromotedFromTriageId, legacy branch)\n  Finding: For legacy rows the match is `t.cwd === projectPath`, but the recorded `cwd` of a legacy promoted task is whatever the promoting session's working directory was, not necessarily `project.path` as the route now passes. If a legacy promotion happened from a subdirectory (or the project was moved/renamed since), the idempotent recovery silently fails and a retry creates a duplicate task — the exact bug class this change was meant to close.\n  Suggestion: For legacy rows, match on a path-prefix relation (task cwd is at or under the supplied project path, or vice versa after normalization), or fall back to also matching when `t.projectId === projectId` and the row is legacy; at minimum, normalize both paths before comparing.\n\n- Category: edge-case | Severity: low\n  File: `server/src/core/triage-origin-async.test.ts` (`vi.mock(\"./triage-origin.js\", ...)`)\n  Finding: The mock factory exports only `scheduleFetch`. If `triage-origin-async.js` (or anything it pulls in transitively) imports any other binding from `triage-origin.js`, every test in this file throws at import time. This is a real risk that can't be ruled out from the diff, and `vi.mock` failures are load-bearing, not cosmetic.\n  Suggestion: Use `vi.mock(\"./triage-origin.js\", async (importOriginal) => ({ ...(await importOriginal()), scheduleFetch: vi.fn() }))` so only `scheduleFetch` is stubbed.\n\n- Category: test | Severity: low\n  File: `server/src/core/triage-origin-async.test.ts:96` (event-loop test)\n  Finding: The new assertion `originAvailable).toBe(true)` couples the test to a return shape the original test deliberately avoided; if the function resolves `undefined` or a differently-named field, the test fails for a reason unrelated to event-loop responsiveness. Minor, but the prior version was the more robust contract.\n  Suggestion: Keep the r […truncated]\n\n[opus] # Review: project-scoped triage back-references, origin-async test, Markdown test split, CTA parity e2e\n\n## Spec compliance\n\n**Project-scoped promotion (bullet 1).** This is implemented correctly.\n- `create()` records `promotedFromTriageProjectId` as the project the task was created in. This happens only when a triage id is passed.\n- `findByPromotedFromTriageId` matches on the stored origin project. It falls back to `cwd === projectPath` only when the origin is absent, which is the legacy case.\n- Both route call sites (promote recovery and the dismiss/snooze orphan guard) now pass `projectId` and `project.path`.\n- Reassignment is covered: `patch(projectId: \"proj-2\")` leaves the origin unchanged. The store test checks persist, reload and both lookups.\n- The route test checks both promote and dismiss/snooze against a foreign back-reference with the same id.\n\n**Origin-async test (bullet 2).**\n- Real foreground git is kept.\n- The detached fetch is stubbed, so it cannot race cleanup.\n- No timeouts were raised.\n- The event-loop test now also asserts that the read succeeded.\n\n**Markdown test (bullet 3).**\n- The seed sequence is identical: per round, `random(4)` then `random(2)`, in the same order as before.\n- The assertions are unchanged.\n- `it.each` gives each round its own deadline.\n\n**CTA e2e (bullet 4).**\n- Shared styling is still asserted.\n- Rows are aligned by `centerY`.\n- The gutter is checked on search on Board versus create on Projects.\n- Search placement is checked as directly after New, with a 12px gap.\n\n## Findings\n\n- **Category:** edge-case · **Severity:** low\n  - **File:line:** `server/src/core/sdk-sessions-store.ts` (`findByPromotedFromTriageId`, legacy branch `t.cwd === projectPath`)\n  - **Finding:** The legacy fallback compares raw path strings. If a legacy row's `cwd` and the current `project.path` differ only in representation, recovery misses. Examples are drive-letter case or separators on Windows, or a trailing slash. A retried Promote wo […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "opus": "approve"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-10T07:58:50.114694+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "ac_verdicts": [
+        {
+          "ac": "FR-01.30.AC03",
+          "verdict": "matches",
+          "diff_location": "server/src/routes/triage.ts:298",
+          "reason": "Die Suche verwendet die Projekt-ID, und der Routentest belegt trotz gleicher ID im anderen Projekt eine neue lokale Aufgabe samt korrekter Verknüpfung; die bisher zugesicherte kommagetrennte Tag-Eingabe ist im neuen Wortlaut nicht mehr festgelegt.",
+          "weakens": true
+        },
+        {
+          "ac": "FR-01.30.AC04",
+          "verdict": "matches",
+          "diff_location": "server/src/routes/triage.ts:298",
+          "reason": "Der Wiederaufnahmezweig verwendet dieselbe lokale Aufgabe ohne Duplikat; der Routentest prüft die Wiederverwendung, simuliert aber keinen Fehler beim ersten Bestätigen, und der neue Wortlaut schreibt den bisherigen HTTP-Erfolgscode 201 nicht mehr vor.",
+          "weakens": true
+        },
+        {
+          "ac": "FR-01.30.AC06",
+          "verdict": "matches",
+          "diff_location": "server/src/routes/triage.ts:534",
+          "reason": "Dismiss und Snooze blockieren im Routentest nur beim lokalen Teilvorgang; der neue Wortlaut bewahrt das sichtbare Ergebnis, schreibt aber die bisher ausdrücklich zugesicherte Filterung in der GET-Antwort nicht mehr vor.",
+          "weakens": true
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-10T08:06:19.253372+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-10T08:06:19.391571+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    }
+  }
+}

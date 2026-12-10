@@ -59,22 +59,20 @@ describe("markdownSaveText: guards against silent loss", () => {
     expect(again.getJSON()).toEqual(live);
   });
 
-  it("holds for seeded random edits and deletions", () => {
-    const blocks = Array.from({ length: 12 }, (_, i) =>
-      i % 3 === 0 ? `para_${i} is\nwrapped [w${i}]` : i % 3 === 1 ? `~~~\ncode ${i}\n~~~` : `<!-- c${i} -->\n\nP${i} tail_x`,
-    );
-    const file = blocks.join("\n\n") + "\n";
-    let seed = 7;
-    const random = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
-    for (let round = 0; round < 25; round++) {
-      const i = random(4) * 3; // a paragraph
-      const edit = random(2) === 0;
-      const out = save(file, edit ? replace(`[w${i}]`, "EDITED") : removeBlock(`[w${i}]`));
-      const others = blocks.filter((_, k) => k !== i);
-      for (const block of others) expect(out).toContain(block);
-      expect(out.includes("EDITED")).toBe(edit);
-      expect(out).not.toContain(`[w${i}]`);
-    }
+  const blocks = Array.from({ length: 12 }, (_, i) =>
+    i % 3 === 0 ? `para_${i} is\nwrapped [w${i}]` : i % 3 === 1 ? `~~~\ncode ${i}\n~~~` : `<!-- c${i} -->\n\nP${i} tail_x`,
+  );
+  const file = blocks.join("\n\n") + "\n";
+  let seed = 7;
+  const random = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+  const rounds = Array.from({ length: 25 }, (_, round) => ({ round, i: random(4) * 3, edit: random(2) === 0 }));
+
+  // One editor lifecycle and one test deadline per round, with the original seed and inputs.
+  it.each(rounds)("preserves untouched blocks in seeded round $round (paragraph $i, edit=$edit)", ({ i, edit }) => {
+    const out = save(file, edit ? replace(`[w${i}]`, "EDITED") : removeBlock(`[w${i}]`));
+    for (const block of blocks.filter((_, k) => k !== i)) expect(out).toContain(block);
+    expect(out.includes("EDITED")).toBe(edit);
+    expect(out).not.toContain(`[w${i}]`);
   });
 });
 

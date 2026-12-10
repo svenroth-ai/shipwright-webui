@@ -28,6 +28,7 @@
  */
 
 import { randomUUID } from "node:crypto";
+import path from "node:path";
 
 import type { BoardColumn } from "./board-column.js";
 import type { MissionContextAssociation } from "./mission-context/types.js";
@@ -214,6 +215,7 @@ export interface ExternalTask extends ExternalTaskSideFields {
   claimPid?: number;
   leadHandoff?: LeadHandoff;
   promotedFromTriageId?: string;
+  readonly promotedFromTriageProjectId?: string;
   /** v4 — sticky user-owned board-column override (write-on-touch). */
   boardColumn?: BoardColumn;
   /** S1 — durable iterate association (see mission-context/association.ts); NOT `runId`. */
@@ -411,13 +413,7 @@ export class SdkSessionsStore {
     tags?: string[];
     blockedBy?: string[];
     leadParentTaskId?: string;
-    /**
-     * iterate-2026-05-14 triage-tab (ADR-101) — back-ref to the upstream
-     * triage item id (`trg-<8hex>`). Set EXCLUSIVELY by the
-     * `/api/triage/:projectId/promote` route. Public POST
-     * `/api/external/tasks` does NOT accept this field (narrow write
-     * surface, mirrors the ADR-100 MED-4 pattern for daemon-only fields).
-     */
+    /** ADR-101: only the internal Promote route can set this back-reference. */
     promotedFromTriageId?: string;
     /**
      * iterate-2026-05-18-edit-task-dialog — the task brief / initial
@@ -434,6 +430,7 @@ export class SdkSessionsStore {
      */
     runtime?: Runtime;
   }): ExternalTask {
+    const projectId = (typeof args.projectId === "string" && args.projectId.trim()) || UNASSIGNED_PROJECT_ID;
     const task: ExternalTask = {
       taskId: randomUUID(),
       sessionUuid: args.sessionUuid ?? randomUUID(),
@@ -442,10 +439,11 @@ export class SdkSessionsStore {
       parentTaskId: args.parentTaskId,
       parentSessionUuid: args.parentSessionUuid,
       title: args.title,
-      projectId:
-        typeof args.projectId === "string" && args.projectId.trim()
-          ? args.projectId.trim()
-          : UNASSIGNED_PROJECT_ID,
+      projectId,
+      ...(typeof args.promotedFromTriageId === "string" ? {
+        promotedFromTriageId: args.promotedFromTriageId,
+        promotedFromTriageProjectId: projectId,
+      } : {}),
       state: "draft",
       runtime: args.runtime === "codex" ? "codex" : "claude",
       createdAt: new Date().toISOString(),
@@ -479,9 +477,6 @@ export class SdkSessionsStore {
     // iterate-2026-05-14 triage-tab (ADR-101): back-ref to the promoted triage
     // item. Set ONLY by /api/triage/:projectId/promote (not public POST
     // /api/external/tasks); daemon-only-fields pattern from ADR-100.
-    if (typeof args.promotedFromTriageId === "string") {
-      task.promotedFromTriageId = args.promotedFromTriageId;
-    }
     this.sessions.set(task.taskId, task);
     return task;
   }
@@ -499,21 +494,14 @@ export class SdkSessionsStore {
     return undefined;
   }
 
-  /**
-   * iterate-2026-05-14 triage-tab (ADR-101) — find an existing task by
-   * `promotedFromTriageId`. Used by the promote route to make
-   * Promote idempotent: if a previous attempt completed step 5 (created
-   * task) but step 7 (status flip) failed, the retry must NOT create
-   * another task — it must reuse the existing one and re-attempt the
-   * status flip. Mirrors the `findByPhaseTaskId` pattern.
-   *
-   * Includes done-state tasks too (unlike findByPhaseTaskId): a triage
-   * item promoted to a task that's been completed should still block
-   * a re-promote attempt; the back-ref is unique per triage id.
-   */
-  findByPromotedFromTriageId(triageId: string): ExternalTask | undefined {
+  /** ADR-101: recover even done tasks, in the originating project only. */
+  findByPromotedFromTriageId(projectId: string, triageId: string, projectPath: string): ExternalTask | undefined {
     for (const t of this.sessions.values()) {
-      if (t.promotedFromTriageId === triageId) return t;
+      if (t.promotedFromTriageId !== triageId) continue;
+      // Legacy Promote rows saved the project root as cwd. Board reassignment changes projectId, not cwd.
+      if (t.promotedFromTriageProjectId === undefined
+        ? t.cwd !== "" && path.relative(t.cwd, projectPath) === ""
+        : t.promotedFromTriageProjectId === projectId) return t;
     }
     return undefined;
   }

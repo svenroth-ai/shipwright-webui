@@ -295,9 +295,7 @@ export function createTriageRoutes(deps: TriageRoutesDeps): Hono {
       // The CLI serializes same-id promotes under its cross-process lock; the
       // back-ref lookup below stays as the idempotent create-vs-recover
       // decision.
-      const existing = deps.store.findByPromotedFromTriageId(
-        parsed.value.triageId,
-      );
+      const existing = deps.store.findByPromotedFromTriageId(projectId, parsed.value.triageId, project.path);
       if (existing) {
         // Idempotent recovery — reuse the prior task, then proceed to
         // the status flip (idempotent: last-status-wins). Re-persist
@@ -533,7 +531,7 @@ export function createTriageRoutes(deps: TriageRoutesDeps): Hono {
 
     // Orphan-promote guard: this is task-store recovery, not a triage CAS.
     // The CLI owns both the unlocked status check and the locked transition.
-    const existing = deps.store.findByPromotedFromTriageId(parsed.value.triageId);
+    const existing = deps.store.findByPromotedFromTriageId(projectId, parsed.value.triageId, project.path);
     if (existing) {
       return c.json(
         {

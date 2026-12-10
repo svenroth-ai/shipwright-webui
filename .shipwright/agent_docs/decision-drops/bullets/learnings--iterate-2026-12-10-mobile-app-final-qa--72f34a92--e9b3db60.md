@@ -1,0 +1,1 @@
+- (2026-12-10) test: keep detached background work out of fixed snapshot fixtures; give each seeded editor round its own case and cleanup without increasing timeouts.

@@ -1,0 +1,74 @@
+{
+  "run_id": "iterate-2026-12-10-mobile-app-final-qa",
+  "date": "2026-12-10T08:11:42.197401Z",
+  "event_at": "2026-12-10T06:55:49.638383+00:00",
+  "type": "bug",
+  "complexity": "small",
+  "prior_source": "history",
+  "branch": "iterate/mobile-app-final-qa",
+  "spec": null,
+  "tests_passed": true,
+  "adr": "iterate-2026-12-10-mobile-app-final-qa",
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "Create and recover a promotion only in the project's own triage entry",
+        "disposition": "tested",
+        "evidence": "server/src/routes/triage-promote-project.test.ts passed"
+      },
+      {
+        "behavior": "Dismiss and Snooze ignore partial promotions from another project",
+        "disposition": "tested",
+        "evidence": "server/src/routes/triage-promote-project.test.ts passed"
+      },
+      {
+        "behavior": "Reassigned tasks retain original promotion scope through persistence; legacy paths compare as directories",
+        "disposition": "tested",
+        "evidence": "server/src/core/sdk-sessions-store.findByPromoted.test.ts passed"
+      },
+      {
+        "behavior": "Successful real Git reads let timers fire and leave no detached fixture fetch",
+        "disposition": "tested",
+        "evidence": "server/src/core/triage-origin-async.test.ts passed"
+      },
+      {
+        "behavior": "Every original seeded edit and deletion preserves untouched Markdown",
+        "disposition": "tested",
+        "evidence": "client/src/lib/markdownSaveText.hidden.test.ts passed"
+      },
+      {
+        "behavior": "Desktop create controls share styling and the action rows share the gutter while search stays rightmost",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/create-cta-parity.spec.ts passed"
+      }
+    ],
+    "counts": {
+      "testable": 6,
+      "tested": 6,
+      "untestable": 0,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "acs": 3,
+      "covered_acs": 3
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "runner": "node client/e2e/isolated-stack.mjs --project=chromium create-cta-parity.spec.ts 113-mobile-shell.spec.ts 119b-triage-phone-writes.spec.ts --reporter=list,json",
+    "exit_code": 0,
+    "tests_run": 22,
+    "evidence_path": ".shipwright/runs/iterate-2026-12-10-mobile-app-final-qa/surface_verification.log",
+    "timestamp": "2026-12-10T08:09:21.849Z",
+    "attempts": 1
+  },
+  "declared_removals": [],
+  "risk_flags": [
+    "touches_public_api"
+  ],
+  "exemptions": {
+    "count": 0,
+    "items": []
+  }
+}

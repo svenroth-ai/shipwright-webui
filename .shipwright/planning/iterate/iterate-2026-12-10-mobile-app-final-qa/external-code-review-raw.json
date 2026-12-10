@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "claude_cli",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "## Findings\n\n- Category: edge-case | Severity: medium\n  File: `server/src/core/sdk-sessions-store.ts` (findByPromotedFromTriageId, legacy branch)\n  Finding: For legacy rows the match is `t.cwd === projectPath`, but the recorded `cwd` of a legacy promoted task is whatever the promoting session's working directory was, not necessarily `project.path` as the route now passes. If a legacy promotion happened from a subdirectory (or the project was moved/renamed since), the idempotent recovery silently fails and a retry creates a duplicate task \u2014 the exact bug class this change was meant to close.\n  Suggestion: For legacy rows, match on a path-prefix relation (task cwd is at or under the supplied project path, or vice versa after normalization), or fall back to also matching when `t.projectId === projectId` and the row is legacy; at minimum, normalize both paths before comparing.\n\n- Category: edge-case | Severity: low\n  File: `server/src/core/triage-origin-async.test.ts` (`vi.mock(\"./triage-origin.js\", ...)`)\n  Finding: The mock factory exports only `scheduleFetch`. If `triage-origin-async.js` (or anything it pulls in transitively) imports any other binding from `triage-origin.js`, every test in this file throws at import time. This is a real risk that can't be ruled out from the diff, and `vi.mock` failures are load-bearing, not cosmetic.\n  Suggestion: Use `vi.mock(\"./triage-origin.js\", async (importOriginal) => ({ ...(await importOriginal()), scheduleFetch: vi.fn() }))` so only `scheduleFetch` is stubbed.\n\n- Category: test | Severity: low\n  File: `server/src/core/triage-origin-async.test.ts:96` (event-loop test)\n  Finding: The new assertion `originAvailable).toBe(true)` couples the test to a return shape the original test deliberately avoided; if the function resolves `undefined` or a differently-named field, the test fails for a reason unrelated to event-loop responsiveness. Minor, but the prior version was the more robust contract.\n  Suggestion: Keep the responsiveness assertion but drop (or soften) the `originAvailable` check, or confirm the exact return type.\n\n- Category: test | Severity: low\n  File: `client/e2e/flows/create-cta-parity.spec.ts` (metrics helper)\n  Finding: `left`, `right`, and `centerY` are returned unrounded while `height`/`width` are rounded to 0.1. Not a bug given the \u00b11px tolerances, but if any future assertion tightens below 1px it will flake on subpixel values.\n  Suggestion: Apply the same 0.1 rounding to the new geometry fields.\n\nEverything else checks out against the spec: the 25 markdown rounds are preserved with per-case `it.each` deadlines and identical seed/inputs; the store origin-project scoping (including after `patch` reassignment and persist/reload) is implemented and tested; the dismiss/snooze guard is project-scoped with a foreign-back-reference test; the browser test still asserts shared create-button styling plus gutter alignment via the search toggle; timeouts are untouched and cleanup moved to `afterAll` with the fetch mock preventing a detached child from racing `rm`. All in-diff call sites of the renamed `findByPromotedFromTriageId` were updated.\n\nOverall: the change is faithful to the spec and well-tested; the legacy-cwd matching is the only finding I'd want addressed before merge.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "opus": {
+      "feedback": "# Review: project-scoped triage back-references, origin-async test, Markdown test split, CTA parity e2e\n\n## Spec compliance\n\n**Project-scoped promotion (bullet 1).** This is implemented correctly.\n- `create()` records `promotedFromTriageProjectId` as the project the task was created in. This happens only when a triage id is passed.\n- `findByPromotedFromTriageId` matches on the stored origin project. It falls back to `cwd === projectPath` only when the origin is absent, which is the legacy case.\n- Both route call sites (promote recovery and the dismiss/snooze orphan guard) now pass `projectId` and `project.path`.\n- Reassignment is covered: `patch(projectId: \"proj-2\")` leaves the origin unchanged. The store test checks persist, reload and both lookups.\n- The route test checks both promote and dismiss/snooze against a foreign back-reference with the same id.\n\n**Origin-async test (bullet 2).**\n- Real foreground git is kept.\n- The detached fetch is stubbed, so it cannot race cleanup.\n- No timeouts were raised.\n- The event-loop test now also asserts that the read succeeded.\n\n**Markdown test (bullet 3).**\n- The seed sequence is identical: per round, `random(4)` then `random(2)`, in the same order as before.\n- The assertions are unchanged.\n- `it.each` gives each round its own deadline.\n\n**CTA e2e (bullet 4).**\n- Shared styling is still asserted.\n- Rows are aligned by `centerY`.\n- The gutter is checked on search on Board versus create on Projects.\n- Search placement is checked as directly after New, with a 12px gap.\n\n## Findings\n\n- **Category:** edge-case \u00b7 **Severity:** low\n  - **File:line:** `server/src/core/sdk-sessions-store.ts` (`findByPromotedFromTriageId`, legacy branch `t.cwd === projectPath`)\n  - **Finding:** The legacy fallback compares raw path strings. If a legacy row's `cwd` and the current `project.path` differ only in representation, recovery misses. Examples are drive-letter case or separators on Windows, or a trailing slash. A retried Promote would then create a duplicate task, and Dismiss/Snooze would not see the partial promotion.\n  - **Suggestion:** Compare `path.resolve()`-normalised values, case-folded on win32. Optionally backfill `promotedFromTriageProjectId` when a legacy row is matched.\n\n- **Category:** test \u00b7 **Severity:** low\n  - **File:line:** `server/src/core/triage-origin-async.test.ts` (`vi.mock(\"./triage-origin.js\", () => ({ scheduleFetch: vi.fn() }))`)\n  - **Finding:** The factory replaces the whole module with a single export. If `triage-origin-async` imports anything else at runtime from `triage-origin.js`, that import becomes `undefined` and the suite breaks in a confusing way. This applies now or after a future refactor. The diff doesn't show the importer, so I can't confirm it is safe today.\n  - **Suggestion:** Use `vi.mock(\"./triage-origin.js\", async (orig) => ({ ...(await orig()), scheduleFetch: vi.fn() }))`.\n\n- **Category:** test \u00b7 **Severity:** low\n  - **File:line:** `client/e2e/flows/create-cta-parity.spec.ts:63-68` (`metrics()`)\n  - **Finding:** `right` changed from `Math.round(r.right)` to raw `r.right`. Other tests in this file that use `metrics()` were not shown. If any of them compares `right` exactly rather than with a \u00b11 tolerance, it may become flaky on subpixel layouts.\n  - **Suggestion:** Check that the remaining uses of `.right` in the file use a tolerance.\n\n## Overall assessment\n\nThe change meets all four spec bullets. Both the store and the routes have behavioural tests that would fail against the old unscoped lookup. The remaining items are low-severity hardening, not blockers. Ship-as-is, or ship with the path-normalisation tweak.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "claude_cli",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "codex",
+  "driver_requested": "codex",
+  "codextender_active": true,
+  "mode": "code",
+  "capture": {
+    "run_id": "iterate-2026-12-10-mobile-app-final-qa",
+    "at": "2026-12-10T08:05:38.372914+00:00"
+  },
+  "verdicts": {
+    "glm": "revise",
+    "opus": "approve"
+  },
+  "statuses": {
+    "glm": "success",
+    "opus": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=revise, opus=approve"
+  }
+}

@@ -1,0 +1,1 @@
+- **iterate-2026-12-10-mobile-app-final-qa** (2026-12-10): Data-flow — Triage promotion recovery uses the immutable origin project plus triage item ID. Legacy tasks fall back to matching the recorded launch directory to the project root. → decision_log (ADR via Run-ID: iterate-2026-12-10-mobile-app-final-qa)

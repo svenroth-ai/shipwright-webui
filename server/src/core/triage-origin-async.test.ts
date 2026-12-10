@@ -7,10 +7,18 @@
  * `rev-list` behind count are exercised against actual git, not a mock.
  */
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+// Fetch scheduling is covered in triage-origin.test.ts. This file tests real
+// foreground git reads against a fixed snapshot; no detached child may race cleanup.
+vi.mock(import("./triage-origin.js"), async (original) => ({
+  ...await original(),
+  scheduleFetch: vi.fn(),
+}));
 
 import {
   _resetOriginAsyncState_TEST_ONLY,
@@ -19,7 +27,9 @@ import {
 
 function git(cwd: string, args: string[]): string {
   const r = spawnSync("git", ["-C", cwd, ...args], { encoding: "utf-8", shell: false });
-  return r.stdout ?? "";
+  if (r.error) throw r.error;
+  if (r.status !== 0) throw new Error(`git ${args[0]} exited ${r.status}: ${r.stderr}`);
+  return r.stdout;
 }
 
 const APPEND =
@@ -27,13 +37,12 @@ const APPEND =
 
 describe("loadDeliveredOriginAsync", () => {
   let root: string;
-  let bare: string;
   let clone: string;
 
-  beforeEach(() => {
-    _resetOriginAsyncState_TEST_ONLY();
+  // Tests only read the Git snapshot; reset the in-memory caches per case.
+  beforeAll(() => {
     root = mkdtempSync(path.join(tmpdir(), "origin-async-"));
-    bare = path.join(root, "origin.git");
+    const bare = path.join(root, "origin.git");
     clone = path.join(root, "clone");
     git(root, ["init", "--bare", "-b", "main", bare]);
     git(root, ["clone", bare, clone]);
@@ -49,15 +58,9 @@ describe("loadDeliveredOriginAsync", () => {
     git(clone, ["branch", "-M", "main"]);
     git(clone, ["push", "-u", "origin", "main"]);
   });
-  afterEach(() => {
-    // The probe schedules a detached background `git fetch`; on Windows it can
-    // still hold the clone dir for a moment, so retry the delete and never let
-    // temp-dir cleanup fail a test whose assertions passed.
-    try {
-      rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
-    } catch {
-      /* temp dir is reaped by the OS */
-    }
+  beforeEach(_resetOriginAsyncState_TEST_ONLY);
+  afterAll(async () => {
+    if (root) await rm(root, { recursive: true, force: true });
   });
 
   // @covers FR-01.30
@@ -93,9 +96,12 @@ describe("loadDeliveredOriginAsync", () => {
   it("never blocks the event loop while git runs (timers keep firing)", async () => {
     let ticks = 0;
     const timer = setInterval(() => (ticks += 1), 1);
-    await loadDeliveredOriginAsync(clone, { enabled: true });
-    clearInterval(timer);
-    // spawnSync would freeze the loop for the whole probe → 0 ticks.
-    expect(ticks).toBeGreaterThan(0);
+    try {
+      expect((await loadDeliveredOriginAsync(clone, { enabled: true })).originAvailable).toBe(true);
+      // spawnSync would freeze the loop for the whole probe → 0 ticks.
+      expect(ticks).toBeGreaterThan(0);
+    } finally {
+      clearInterval(timer);
+    }
   });
 });
