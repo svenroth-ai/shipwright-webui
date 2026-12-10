@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-10-bounded-codex-stall-nudges",
+  "date": "2026-12-10",
+  "section": "Iterate: Codex stall reminders",
+  "title": "Submit Codex stall reminders with a persistent task limit",
+  "context": "The watcher wrote line feeds without submitting, and actual output could rearm it without a task-wide limit.",
+  "decision": "Submit one named status request as bracketed paste plus Enter. Reserve at most two per task between operator input and completion, roll back known cancellations, and suppress intervention for the session named by the campaign lock.",
+  "consequences": "At the limit, show an Inbox notice. A still-working status block suppresses repeat prompting without overriding the completion check. A crash between reservation and submission can conservatively consume a slot.",
+  "rationale": "The existing task-store lock preserves the cap across restarts and concurrent instances. Prepared launch commands do not count as operator typing.",
+  "rejected": "Adding Enter alone would send reminders indefinitely. Terminal output is not an operator acknowledgement.",
+  "commit": "",
+  "architecture_impact": "data-flow",
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
+}

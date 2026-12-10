@@ -1,0 +1,1 @@
+- (2026-12-10) WSL F0 verifies a local code checkpoint on the iterate branch; keep that commit as an ancestor of the later evidence-only delivery commit.
