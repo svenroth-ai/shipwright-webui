@@ -1933,7 +1933,7 @@ write surface; gated, path-guarded, and concurrency-safe.
   then it persists and is reflected back the next time the dialog opens
   pre-launch, and renders as the frozen read-only label from the
   immutability guarantee above once the task has been launched.
-- (E) **(iterate-2026-12-10-bounded-codex-stall-nudges)** When a Codex task goes quiet and is not known to be finished or waiting on delivery, the Command Center submits a status reminder that names the task, at most once per period of inactivity and twice per task until the operator types in the terminal or completion is confirmed. A visible still-working reply prevents another reminder. The completion check retains authority over whether the task is finished, with the session report used as a fallback when no check exists. A session running an autonomous campaign gets no stall reminders or notices from the watcher. For other sessions, waiting on delivery is distinct from a delivery error, and a delivery error appears in the Inbox.
+- (E) **(iterate-2026-12-10-bounded-codex-stall-nudges)** Given a Codex task outside an autonomous campaign, when it goes quiet and is not known to be finished or waiting on delivery, then the Command Center submits a status reminder that names the task, at most once per period of inactivity and twice per task until the operator types in the terminal or completion is confirmed. A visible still-working reply prevents another reminder. The completion check retains authority over whether the task is finished, with the session report used as a fallback when no check exists. A session running an autonomous campaign gets no stall reminders or notices from the watcher. For other sessions, waiting on delivery is distinct from a delivery error, and a delivery error appears in the Inbox.
 - (E) **(iterate-2026-09-16-codex-light-webui)** Given a Codex-runtime
   task's watcher or terminal detects a notable event (a sent nudge, a
   launch producing no visible output, a stalled or failed PR delivery, "no
@@ -2003,7 +2003,7 @@ write surface; gated, path-guarded, and concurrency-safe.
   own conservative 200K default, not a guessed number.
 - (E) **(iterate-2026-12-10-plain-session-runtime)** Given both runtimes are enabled, when a user creates a Plain Claude session, or opens a custom project action configured for a runtime choice with Codextender enabled, then the dialog lets them choose Claude or Codex and saves that choice for the new task.
 - (E) **(iterate-2026-12-10-plain-session-runtime)** Given a project offers New with Claude and New with Codextender, when a user chooses either entry, then the corresponding runtime is selected before they save or launch; an unavailable preset cannot silently start the other runtime.
-- (E) **(iterate-2026-12-10-bounded-codex-stall-nudges)** When a stalled Codex task has already received two automatic reminders, the Command Center shows an Inbox notice instead of sending another reminder. The notice clears when the task resumes output, the operator types in the terminal, or the task finishes.
+- (E) **(iterate-2026-12-10-bounded-codex-stall-nudges)** Given a Codex task that has already received two automatic reminders, when it stalls again, then the Command Center shows an Inbox notice instead of sending another reminder. The notice clears when the task resumes output, the operator types in the terminal, or the task finishes.
 
 ### FR-01.75 Custom stack profiles
 
