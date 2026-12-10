@@ -1,0 +1,47 @@
+{
+  "run_id": "iterate-2026-12-10-triage-tablet-footer",
+  "date": "2026-12-10T12:27:01.532274Z",
+  "event_at": "2026-12-10T12:26:16.234117+00:00",
+  "type": "bug",
+  "complexity": "small",
+  "prior_source": "history",
+  "branch": "iterate/triage-tablet-footer",
+  "spec": null,
+  "tests_passed": true,
+  "adr": "iterate-2026-12-10-triage-tablet-footer",
+  "risk_flags": [],
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "The landscape Triage details panel keeps the five visible actions in one row and Escape restores focus.",
+        "disposition": "tested",
+        "evidence": "119-triage-devices.spec.ts: details beside the list, level with it; Escape returns (passed)"
+      },
+      {
+        "behavior": "Every landscape Triage detail action keeps a 44 by 44 pixel hit target within the panel.",
+        "disposition": "tested",
+        "evidence": "119-triage-devices.spec.ts: details beside the list, level with it; Escape returns (passed)"
+      }
+    ],
+    "counts": {
+      "testable": 2,
+      "tested": 2,
+      "untestable": 0,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "acs": 2,
+      "covered_acs": 2
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "runner": "node client/e2e/isolated-stack.mjs --project=chromium e2e/flows/119-triage-devices.spec.ts --reporter=line,json",
+    "exit_code": 0,
+    "tests_run": 11,
+    "evidence_path": "client/test-results/triage-tablet-footer-playwright.json",
+    "timestamp": "2026-12-10T12:25:41.134Z",
+    "attempts": 1
+  }
+}
