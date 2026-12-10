@@ -78,6 +78,7 @@ describe("useAutoLaunch — Reopen resets the gate's stale prompt-readiness book
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
+  // @covers FR-01.74/AC04
   it("does not instantly dispatch onto a fresh reopened shell using a stale lastPtyDataAtRef", async () => {
     const gate = makeGate(false, 0);
 
@@ -153,6 +154,7 @@ describe("useAutoLaunch — Reopen resets the gate's stale prompt-readiness book
     expect(liveSocket.send).toHaveBeenCalledWith({
       type: "data",
       payload: COMMANDS.powershell + "\r",
+      launch: true,
     });
   });
 

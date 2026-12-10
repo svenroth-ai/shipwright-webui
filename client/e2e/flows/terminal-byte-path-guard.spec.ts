@@ -67,6 +67,7 @@ test.describe("@smoke A00 — terminal byte path (the A18 invariant)", () => {
     await cleanupProject(request, project);
   });
 
+  // @covers FR-01.74/AC04
   test("auto-execute sends EXACTLY ONE data-frame, only after the CTA click, carrying the launcher's command", async ({
     page,
   }) => {
@@ -138,6 +139,8 @@ test.describe("@smoke A00 — terminal byte path (the A18 invariant)", () => {
     ).toBe(1);
 
     const payload = launchFrames[0].payload;
+    expect(await awaitFrame(page, cap, (f, env) => f.kind === "tx" && isTerminalSocket(f.url, taskId) &&
+      f.ts >= clickAt && env?.type === "data" && env.payload === payload && env.launch === true)).not.toBeNull();
 
     // The command is the one core/launcher.ts buildCopyCommands() built. Its args
     // are SHELL-QUOTED, and the cd-prefix is platform-specific — PowerShell emits
