@@ -312,6 +312,7 @@ export interface PtyManagerOpts {
   watchdogIntervalMs?: number;
   /** Time source override for tests. Defaults to Date.now. */
   now?: () => number;
+  onOperatorInput?: (taskId: string) => void;
   /**
    * Iterate-2026-05-11 (ADR-088) — wire the @xterm/headless mirror per
    * live pty. Disk persistence is delegated to `snapshotStore.write()`
@@ -391,7 +392,7 @@ export class PtyManager {
   /** Owns the saturation-episode state formerly `PtyEntry.backpressureRaised`. */
   private readonly backpressure = new BackpressureTelemetry();
 
-  constructor(opts: PtyManagerOpts) {
+  constructor(private readonly opts: PtyManagerOpts) {
     this.spawnFn = opts.spawn;
     this.wsBufferBytes = opts.wsBufferBytes ?? 1_048_576;
     this.idleTimeoutMs = opts.idleTimeoutMs ?? DEFAULT_IDLE_TIMEOUT_MS;
@@ -643,7 +644,7 @@ export class PtyManager {
     if (!entry) return void onDone?.(new Error("no session"));
     this.touchIdle(entry);
     entry.hadDataWritten = true; // "no longer virgin": real input, never attach-time (iterate-2026-08-16-task-lifecycle-ux-fixes)
-    if (from === "operator") entry.lastInputAt = this.nowFn();
+    if (from === "operator") { entry.lastInputAt = this.nowFn(); this.opts.onOperatorInput?.(taskId); }
     this.chunkedWriter.write(entry, data, onDone, shouldAbort);
   }
 

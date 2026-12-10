@@ -1,0 +1,316 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-10-bounded-codex-stall-nudges",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-10T14:37:02.360234+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-10T14:37:02.505198+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 3,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "server/src/core/codex-task-watcher.ts",
+          "line": 139,
+          "finding": "The eager reset can leave the episode and Inbox notice unchanged if there is no terminal output.",
+          "suggestion": "Invalidate the ephemeral episode and notice independently from durable budget changes.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "server/src/core/codex-nudge-store.ts",
+          "line": 19,
+          "finding": "The CAS rejects input-triggered clears for non-active rows that still have a live terminal.",
+          "suggestion": "Restrict only reservations to active rows.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "server/src/core/codex-task-watcher.ts",
+          "line": 257,
+          "finding": "A manual Done can race during reservation persistence and still receive a reminder.",
+          "suggestion": "Recheck the current active task and reservation immediately before writing.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-10T14:51:01.362685+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "reviewed_commit": "c03e35294628b1fa9cd7882b5185f554a1ed08a0",
+      "reviewer_notes": "Focused static re-review. The locked reservation, terminal callback and captured PowerShell prompt guard resolve their original findings."
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 1,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "boundary-and-contract",
+          "file": "server/src/terminal/ws-upgrade-handler.ts:686",
+          "line": null,
+          "finding": "Claim under doubt: The task cap survives terminal replacement until operator input or completion. — The explicit Resume button sends the prepared launch command through the same terminal data frame as keyboard input, so the PTY invokes the new operator-reset callback even when nobody typed in the terminal.",
+          "suggestion": "Distinguish the prepared launch data from interactive user input and test the reset boundary.",
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-10T14:56:39.884859+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "reviewed_commit": "a5d533cfc03b04975536fc3d20912868a2f64047"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 16,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "bug",
+          "file": "server/src/core/codex-task-watcher.ts` — the early `if ((this.notices.has(task.taskId) || silenceMs >= Math.min(stallTimeoutMs, launchConfirmTimeoutMs)) && campaignOwnsSession()) { ...; return; }",
+          "line": null,
+          "finding": "This early return fires at the launch-confirm window (90s default), far earlier than the stall window, and — more importantly — it sits before the §4 thread-discovery pass in `checkTask`. The file's own header comment states \"Thread discovery remains independent of reminder policy,\" but for any session holding a campaign lock, discovery is now skipped entirely, so a fresh autonomous launch can never learn its `threadId` and the resume branch in `runtime-chokepoint.ts` can never fire. The spec only says \"do not nudge or report\" — not \"skip discovery.\"",
+          "suggestion": "Move the campaign check to just before `runOracle`/`classify` (or gate only the nudge/notice paths), letting the thread-discovery code run unconditionally for campaign sessions.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "server/src/core/codex-task-watcher.ts` — fresh-episode notice clear (`notice === \"nudge_limit_reached\"` → `this.notices.delete`)",
+          "line": null,
+          "finding": "Once the limit is reached, any fresh output (including the nudge echo/redraw window or trivial shell noise) deletes the `nudge_limit_reached` notice, and it is only re-created after a full new stall window plus an oracle round-trip. The spec says the limit notice should be shown when the limit prevents a further reminder; here it can disappear for 15+ minutes at a time. The same clear also wipes `delivery_error` notices on fresh output, losing the \"distinct delivery errors\" surfacing until the next re-poll.",
+          "suggestion": "Don't clear `nudge_limit_reached` on a fresh episode; clear it only on operator input, authoritative completion, or an actual new nudge.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "test",
+          "file": "client/e2e/flows/inbox-codex-stall-limit.spec.ts:21-24",
+          "line": null,
+          "finding": "The test flips the mocked `quiet` flag and then asserts `toHaveCount(0)` without any action that would trigger an inbox refetch (no reload, no poll trigger shown). If the inbox page does not poll, this test will time out; if it does poll at some interval, the test is implicitly coupling to that interval. It also never validates the \"limit reached\" state transitions on the client beyond rendering a static card.",
+          "suggestion": "Trigger the refetch explicitly (e.g. `page.reload()` or waiting on the request route) so the test doesn't depend on hidden polling behavior.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "test",
+          "file": "server/src/core/codex-task-watcher.nudge.test.ts` (fixture, ~line 25)",
+          "line": null,
+          "finding": "The watcher tests omit the `replaceBudget` and `submitNudge` deps, so every watcher test exercises the fallback non-CAS path (`store.patch` + `persist`, always returns `true`), not the production wiring (`replaceNudgeBudget` CAS + `submitCodexNudge`). The concurrency-critical reservation/rollback behavior the tests claim to cover (\"does not spend a reminder when the terminal attaches during reservation\") would still pass if the production CAS path were completely broken, because it's never invoked in these tests.",
+          "suggestion": "Add at least one watcher test with the production-style `replaceBudget` injected (e.g. the `replaceNudgeBudget` implementation over a shared store), so the reservation/rollback path is tested against the real CAS semantics.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": "server/src/core/codex-nudge-input.ts:5-9",
+          "line": null,
+          "finding": "hasEmptyCodexPrompt` only accepts the exact placeholder text `Ask Codex to do anything` (or a bare `›`). Any Codex version/placeholder variation, a one-line composer window where the placeholder row scrolls out of the last-4-lines tail, or a status line wrapping to more rows means `canSubmitNudge` returns false forever — the task silently never gets a reminder and never produces a limit notice either. Also, a bare `›` row (e.g. after the user cleared a draft) matches, which is intended, but the 4-line window is fragile against the very TUI redraw issues the codebase already documents.",
+          "suggestion": "Broaden the placeholder match (e.g. `^›\\s$` plus known placeholder variants) and consider emitting a distinct notice if the composer is persistently unrecognized while the task is stalled, rather than silently never reminding.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "server/src/core/autonomous-session-owner.ts:10` — `if (slug.includes(\"--\")) return false;",
+          "line": null,
+          "finding": "The \"sub-iterate worktree\" exclusion is a heuristic on the slug containing `--`; a campaign whose own title-derived slug contains `--` would be misclassified as a sub-worktree and its lock ignored, so its session would get nudged despite holding the campaign lock — the exact behavior the spec prohibits. Also, `readFileSync`/`statSync` run synchronously inside every watcher tick per stalled task, which blocks the event loop.",
+          "suggestion": "Derive sub-worktree identity structurally (e.g. only worktrees whose directory is a child of the campaign root, or check for the lock at the canonical campaign-root path) rather than by slug substring; consider caching the lock read per tick.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "server/src/core/codex-task-watcher.ts` — `previous = sent > 0 ? task.codexNudgeBudget : undefined",
+          "line": null,
+          "finding": "task` here is the snapshot object from `store.list()`; if the fallback `replaceBudget` mutates that same object via `store.patch` (as the test's `patch` does via `Object.assign(stored, ...)`), `previous` may alias the value later replaced by `reserved`, making the rollback CAS compare against a stale/aliased expectation. It happens to work in the tests, but only because the capture occurs before the reservation.",
+          "suggestion": "Deep-copy the expected budget before the reservation call, or read the fresh value from the store at rollback time.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "regression",
+          "file": "server/src/core/codex-task-watcher-types.ts` — removal of `WAKER_PROMPT` / `SELF_CHECK_PROMPT` exports",
+          "line": null,
+          "finding": "These were exported constants; any code outside the diff importing them (e.g. tests, docs tooling) now fails to compile. Not visible here, but worth a repo-wide grep before merge.",
+          "suggestion": "Grep for remaining importers; if any exist, keep them or update them in this change.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": "server/src/core/codex-task-watcher.ts:250` (`if (!episode || episode.nudged || report?.done === false) return;`)",
+          "line": null,
+          "finding": "report` is parsed from whatever is on screen. The sequence that breaks: - The first reminder asks for a SHIPWRIGHT-STATUS block. The agent replies `done:false` and then goes quiet again. - That block stays on screen, so every later `not_done` episode returns here. - No second reminder is sent, so `sent` stays at 1 and the limit notice never fires. - The agent's reply was output, so it started a fresh episode, which already cleared the old `nudge_sent` notice. - Result: the task stalls with nothing in the Inbox. The test at `codex-task-watcher.nudge.test.ts:139` passes only because it changes the screen between stalls.",
+          "suggestion": "Only honour a `done:false` report that appeared after the current episode's last reminder, for example by recording a screen hash or offset when nudging. Alternatively, surface a notice instead of returning silently.  2. When the prompt detector rejects the screen, the task is never reminded and never reported",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": "server/src/core/codex-task-watcher.ts:251-253`; `server/src/core/codex-nudge-input.ts",
+          "line": 8,
+          "finding": "Any of these make a detached task return silently, so `sent` stays at 0 and no Inbox notice is ever shown: - `canSubmitNudge` returns false. - `extractCodexApprovalPrompt` matches. - `extractTerminalPrompt` matches.  `hasEmptyCodexPrompt` only accepts the literal placeholder `Ask Codex to do anything`. A different or rotating composer placeholder, a wrapped footer, or `extractTerminalPrompt` matching the Codex composer itself would disable reminders entirely. No test runs the production `canSubmitNudge` together with `extractTerminalPrompt` against a real Codex screen.",
+          "suggestion": "Add a test that passes a real Codex screen through both detectors. Make the placeholder match structural (for example `^›(\\s.)?$` plus a check that the text is the dim placeholder) rather than one exact string. Consider a notice when a stalled, detached task cannot be reminded.  3. Removed exports and changed notice text may break existing tests or imports",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "regression",
+          "file": "server/src/core/codex-task-watcher-types.ts:~101` (`WAKER_PROMPT` and `SELF_CHECK_PROMPT` removed); `codex-task-watcher.ts:263` and `:245` (notice text changed)",
+          "line": null,
+          "finding": "Both exports are deleted, and the `nudge_sent` and `no_oracle_unresolved` messages are reworded. No existing test file is updated in the diff. Any existing `codex-task-watcher.test.ts`, or other importers, that reference the constants or assert the old strings will fail to compile or fail.",
+          "suggestion": "Grep for `WAKER_PROMPT`, `SELF_CHECK_PROMPT` and the old notice strings, then update or remove those tests.  4. In production, the watcher's operator-input reset branch is effectively dead code",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "server/src/index.ts:428`; `codex-nudge-store.ts:32-38`; `codex-task-watcher.ts:139-144",
+          "line": null,
+          "finding": "resetNudgeOnInput` clears the budget at keystroke time. By the next tick, `task.codexNudgeBudget` is undefined, so the watcher branch never runs. That branch is the one that deletes episodes and notices. As a result: - A `nudge_limit_reached` notice is cleared only if the input produced new pty output. - The test \"gives a fresh budget after operator input\" exercises a path production rarely takes, because the test never wires `resetNudgeOnInput`.",
+          "suggestion": "In the watcher, clear notices and episodes whenever `lastInputAt` is later than the episode's start, regardless of whether a budget exists. Add a test that wires `resetNudgeOnInput`.  5. One persist call per keystroke until the reset lands",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "bug",
+          "file": "server/src/core/codex-nudge-store.ts:33-34",
+          "line": null,
+          "finding": "Every operator write calls `store.get` while the budget is still set and fires another locked `persist`. Fast typing queues many lock acquisitions. Some can exhaust their retries and only log a warning.",
+          "suggestion": "Keep a per-task \"reset in flight\" flag, or skip the call when one is already pending.  6. A failed rollback still spends the slot",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "server/src/core/codex-task-watcher.ts:257-258",
+          "line": null,
+          "finding": "If the rollback `replaceBudget(reserved, previous)` throws, for example on a lock timeout, the exception escapes `checkTask`. The reservation stays on disk even though nothing was submitted, which contradicts \"known cancellation does not spend a slot\". A `false` return from the rollback is also ignored.",
+          "suggestion": "Wrap the rollback in try/catch, and retry it on the next tick (for example by tracking pending rollbacks in memory).  7. A crashed campaign's lock silences the session permanently",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "server/src/core/autonomous-session-owner.ts:14-17",
+          "line": null,
+          "finding": "Any lock file naming the session counts as ownership. `last_touch` is never checked. A lock left behind by a crashed campaign suppresses all reminders and notices for that session indefinitely.",
+          "suggestion": "Treat locks older than the campaign lock's own staleness threshold as not held.  8. The server-side Inbox mapping for the new notice kind is untested",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "regression",
+          "file": "client/e2e/flows/inbox-codex-stall-limit.spec.ts",
+          "line": 7,
+          "finding": "The e2e test mocks `/api/external/inbox`, so it never checks that `external/inbox/_codex.ts`, which is unchanged in this diff, passes `nudge_limit_reached` through. The test also relies on the Inbox re-polling within the default `expect` timeout before the card disappears.",
+          "suggestion": "Confirm the aggregator has no kind allowlist, or add a server test for it. Raise the timeout on the final assertion if polling is slower than 5 seconds.",
+          "source": "external-review"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-10T14:52:41.538472+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] ## Findings\n\n- **Category:** bug\n  **Severity:** high\n  **File:** `server/src/core/codex-task-watcher.ts` — the early `if ((this.notices.has(task.taskId) || silenceMs >= Math.min(stallTimeoutMs, launchConfirmTimeoutMs)) && campaignOwnsSession()) { ...; return; }`\n  **Finding:** This early return fires at the *launch-confirm* window (90s default), far earlier than the stall window, and — more importantly — it sits **before the §4 thread-discovery pass** in `checkTask`. The file's own header comment states \"Thread discovery remains independent of reminder policy,\" but for any session holding a campaign lock, discovery is now skipped entirely, so a fresh autonomous launch can never learn its `threadId` and the resume branch in `runtime-chokepoint.ts` can never fire. The spec only says \"do not nudge or report\" — not \"skip discovery.\"\n  **Suggestion:** Move the campaign check to just before `runOracle`/`classify` (or gate only the nudge/notice paths), letting the thread-discovery code run unconditionally for campaign sessions.\n\n- **Category:** bug\n  **Severity:** medium\n  **File:** `server/src/core/codex-task-watcher.ts` — fresh-episode notice clear (`notice === \"nudge_limit_reached\"` → `this.notices.delete`)\n  **Finding:** Once the limit is reached, any fresh output (including the nudge echo/redraw window or trivial shell noise) deletes the `nudge_limit_reached` notice, and it is only re-created after a *full* new stall window plus an oracle round-trip. The spec says the limit notice should be shown when the limit prevents a further reminder; here it can disappear for 15+ minutes at a time. The same clear also wipes `delivery_error` notices on fresh output, losing the \"distinct delivery errors\" surfacing until the next re-poll.\n  **Suggestion:** Don't clear `nudge_limit_reached` on a fresh episode; clear it only on operator input, authoritative completion, or an actual new nudge.\n\n- **Category:** test\n  **Severity:** medium\n  **File:** `client/e2e/flows/inb […truncated]\n\n[opus] # Review: Codex stall reminders (FR-01.74 AC04/AC11)\n\nThe core is sound. The compare-and-swap reservation, rollback on cancellation, persisted budget with validation, title sanitisation, limit notice when the oracle fails, done-only-for-no_oracle handling and campaign suppression all match the spec. The gaps are mostly cases where a reminder is silently skipped and no Inbox notice ever appears.\n\n### Findings\n\n**1. A stale still-working reply suppresses reminders forever, with no notice**\n- Category: edge-case\n- Severity: medium\n- File:line: `server/src/core/codex-task-watcher.ts:250` (`if (!episode || episode.nudged || report?.done === false) return;`)\n- Finding: `report` is parsed from whatever is on screen. The sequence that breaks:\n  - The first reminder asks for a SHIPWRIGHT-STATUS block. The agent replies `done:false` and then goes quiet again.\n  - That block stays on screen, so every later `not_done` episode returns here.\n  - No second reminder is sent, so `sent` stays at 1 and the limit notice never fires.\n  - The agent's reply was output, so it started a fresh episode, which already cleared the old `nudge_sent` notice.\n  - Result: the task stalls with nothing in the Inbox. The test at `codex-task-watcher.nudge.test.ts:139` passes only because it changes the screen between stalls.\n- Suggestion: Only honour a `done:false` report that appeared after the current episode's last reminder, for example by recording a screen hash or offset when nudging. Alternatively, surface a notice instead of returning silently.\n\n**2. When the prompt detector rejects the screen, the task is never reminded and never reported**\n- Category: edge-case\n- Severity: medium\n- File:line: `server/src/core/codex-task-watcher.ts:251-253`; `server/src/core/codex-nudge-input.ts:8`\n- Finding: Any of these make a detached task return silently, so `sent` stays at 0 and no Inbox notice is ever shown:\n  - `canSubmitNudge` returns false.\n  - `extractCodexApprovalPrompt` matches.\n  - `ext […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "opus": "revise"
+      },
+      "reviewed_commit": "c03e35294628b1fa9cd7882b5185f554a1ed08a0"
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-10T14:39:49.215012+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "ac_verdicts": [
+        {
+          "ac": "FR-01.74.AC04",
+          "verdict": "matches",
+          "diff_location": "server/src/core/codex-task-watcher.ts:232",
+          "reason": "Der Watcher erfüllt die Zusagen zur benannten und begrenzten Erinnerung, zur Rücksetzung, zur Abschlussprüfung und zur Ruhe bei autonomen Kampagnen; die aktuelle Spezifikation und der Code behalten den eigenen Inbox-Hinweis für Lieferfehler bei, der eingefrorene Claim nennt ihn aber nicht.",
+          "weakens": true
+        },
+        {
+          "ac": "FR-01.74.AC11",
+          "verdict": "matches",
+          "diff_location": "server/src/core/codex-task-watcher.ts:261",
+          "reason": "Ein erkannter Abbruch vor dem Senden zählt nicht; bei erneutem Stillstand nach zwei Erinnerungen erscheint der Inbox-Hinweis auch ohne funktionierende Abschlussprüfung und verschwindet bei neuer Ausgabe, Eingabe oder Abschluss.",
+          "weakens": null
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-10T14:37:02.639880+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-10T14:37:02.834162+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    }
+  }
+}

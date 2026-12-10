@@ -1,0 +1,97 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-10-bounded-codex-stall-nudges",
+    "date": "2026-12-10",
+    "tested_commit": "07bfecb7f648bd2ec0ddf508aae3b3f082067b5d",
+    "unit": {
+      "status": "passed",
+      "passed": 13063,
+      "skipped": 53,
+      "total": 13116
+    },
+    "e2e": {
+      "status": "partial",
+      "passed": 4,
+      "skipped": 0,
+      "total": 4,
+      "scope": "targeted Chromium (Inbox and terminal frames)"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "Both stalled verdict paths submit a task-specific status block prompt with exactly one Enter",
+          "disposition": "tested",
+          "evidence": "server/src/core/codex-task-watcher.nudge.test.ts: submits the named task with one Enter"
+        },
+        {
+          "behavior": "Two reminders are the durable limit, then an Inbox notice survives completion-check failure",
+          "disposition": "tested",
+          "evidence": "server/src/core/codex-task-watcher.nudge.test.ts: switches to one Inbox notice; keeps the persisted limit"
+        },
+        {
+          "behavior": "Operator input clears a spent budget and stale notice and starts a new quiet window",
+          "disposition": "tested",
+          "evidence": "server/src/core/codex-task-watcher.nudge.test.ts: gives a fresh budget; clears an old Inbox notice"
+        },
+        {
+          "behavior": "Done clears the budget and an in-flight reservation cannot submit against a closed task",
+          "disposition": "tested",
+          "evidence": "server/src/core/codex-task-watcher.nudge.test.ts: clears the Inbox and resets; does not submit after Done"
+        },
+        {
+          "behavior": "Autonomous campaign ownership is session-specific and suppresses watcher intervention",
+          "disposition": "tested",
+          "evidence": "server/src/core/autonomous-session-owner.test.ts: recognises the canonical campaign lock owner; server/src/core/codex-task-watcher.nudge.test.ts: clears prior watcher notices"
+        },
+        {
+          "behavior": "A still-working reply prevents unnecessary prompting while the completion check retains authority",
+          "disposition": "tested",
+          "evidence": "server/src/core/codex-task-watcher.nudge.test.ts: honours a still-working reply"
+        },
+        {
+          "behavior": "A terminal attach cancels an unsent reservation; a shell or draft never receives a reminder",
+          "disposition": "tested",
+          "evidence": "server/src/core/codex-task-watcher.nudge.test.ts: does not spend a reminder; server/src/core/codex-nudge-input.test.ts: recognises an empty live Codex composer"
+        },
+        {
+          "behavior": "Two server instances share one final reservation and operator input can clear it after a lifecycle change",
+          "disposition": "tested",
+          "category": "integration",
+          "evidence": "server/src/core/codex-nudge-store.test.ts: two store instances cannot reserve the same final reminder"
+        },
+        {
+          "behavior": "The Inbox displays the exhausted-budget explanation and removes it when the notice resolves",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/inbox-codex-stall-limit.spec.ts: Inbox shows the Codex reminder limit and clears it when the notice resolves"
+        },
+        {
+          "behavior": "Prepared Launch and Resume traffic does not replenish the reminder budget or grant write access",
+          "disposition": "tested",
+          "category": "integration",
+          "evidence": "client/e2e/flows/terminal-byte-path-guard.spec.ts; client/src/components/terminal/useAutoLaunch.sizesync.test.ts; server/src/terminal/ws-upgrade-handler.parse.test.ts"
+        }
+      ],
+      "counts": {
+        "testable": 10,
+        "tested": 10,
+        "untestable": 0,
+        "untested_testable": 0
+      },
+      "enumeration_basis": {
+        "acs": 2,
+        "covered_acs": 2
+      }
+    },
+    "surface_verification": {
+      "surface": "web",
+      "runner": "node client/e2e/isolated-stack.mjs --project=chromium --reporter=line,json inbox-codex-stall-limit.spec.ts terminal-byte-path-guard.spec.ts",
+      "exit_code": 0,
+      "tests_run": 4,
+      "evidence_path": ".shipwright/runs/iterate-2026-12-10-bounded-codex-stall-nudges/surface_verification.log",
+      "timestamp": "2026-12-10T15:10:10.123Z",
+      "attempts": 1
+    }
+  }
+}

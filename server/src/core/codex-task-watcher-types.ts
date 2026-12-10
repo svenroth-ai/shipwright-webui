@@ -16,6 +16,7 @@ export const DEFAULT_LAUNCH_CONFIRM_TIMEOUT_MS = 90 * 1000;
 
 export type CodexWatcherNoticeKind =
   | "nudge_sent"
+  | "nudge_limit_reached"
   | "delivery_error"
   | "no_oracle_unresolved"
   | "launch_confirmation_failed";
@@ -29,12 +30,14 @@ export interface CodexWatcherNotice {
 
 export interface CodexTaskWatcherStore {
   list(): ExternalTask[];
+  get?(taskId: string): ExternalTask | undefined;
   patch(taskId: string, patch: Partial<ExternalTask>): ExternalTask | undefined;
   persist(): Promise<void>;
 }
 
 export interface CodexTaskWatcherPtyManager {
   getLastDataAt(taskId: string): number | null;
+  lastInputAt?(taskId: string): number | null;
   attachCount(taskId: string): number;
   /** `"server"`: the nudge is not operator input (WU 11, `PtyManager.lastInputAt`). */
   write(taskId: string, data: string, from?: "operator" | "server"): void;
@@ -45,6 +48,10 @@ export interface CodexTaskWatcherDeps {
   ptyManager: CodexTaskWatcherPtyManager;
   getProjectById: (id: string) => { path: string } | undefined;
   runOracle: (input: RunCodexOracleInput) => Promise<OracleOutcome>;
+  isAutonomousCampaign?: (projectRoot: string, sessionUuid: string) => boolean;
+  canSubmitNudge?: (task: ExternalTask, screen: string) => boolean;
+  submitNudge?: (taskId: string, bytes: string) => Promise<boolean>;
+  replaceBudget?: (taskId: string, expected: ExternalTask["codexNudgeBudget"], replacement: ExternalTask["codexNudgeBudget"]) => Promise<boolean>;
   /**
    * §4 — best-effort, filename-first discovery of a fresh launch's thread
    * id (`core/codex-thread-discovery.ts`). Optional: omitting it just means
@@ -81,6 +88,7 @@ export interface EpisodeState {
   /** The `lastDataAt` value this episode "belongs to" — a newer value
    *  means fresh output arrived, which starts a brand-new episode. */
   lastSeenDataAt: number;
+  lastSeenInputAt?: number | null;
   nudged: boolean;
   /** Watcher clock at the nudge `write` — output landing within
    *  `NUDGE_ECHO_GRACE_MS` of it is the nudge's own echo/redraw, not agent
@@ -92,13 +100,21 @@ export interface EpisodeState {
  *  own terminal echo/redraw. */
 export const NUDGE_ECHO_GRACE_MS = 30 * 1000;
 
-export const WAKER_PROMPT =
-  "\n[Shipwright] Still there? If you're finished, wrap up and close with your " +
-  "SHIPWRIGHT-STATUS block. If not, please continue.\n";
-export const SELF_CHECK_PROMPT =
-  "\n[Shipwright] This phase has no automated completion check — please confirm " +
-  "your status directly: are you done, or still working? Close with your " +
-  "SHIPWRIGHT-STATUS block either way.\n";
+export const MAX_TASK_NUDGES = 2;
+
+export function readNudgeBudget(value: unknown): Pick<ExternalTask, "codexNudgeBudget"> {
+  if (!value || typeof value !== "object") return {};
+  const { sent, lastSentAt } = value as Record<string, unknown>;
+  if (typeof sent !== "number" || !Number.isSafeInteger(sent) || sent < 1 ||
+      typeof lastSentAt !== "number" || !Number.isSafeInteger(lastSentAt) || lastSentAt < 0) return {};
+  return { codexNudgeBudget: { sent, lastSentAt } };
+}
+
+export function nudgeBytes(title: string): string {
+  // Keep terminal controls and shell metacharacters out of the dynamic text.
+  const work = title.replace(/[^\p{L}\p{M}\p{N}.,_ -]+/gu, " ").trim() || "this task";
+  return `\x1b[200~[Shipwright] Checking in on: ${work}. Reply with a SHIPWRIGHT-STATUS block whether you are done or still working. If you are still working, continue after the reply.\x1b[201~\r`;
+}
 
 /** True when `lastDataAt` is only the echo/redraw of the nudge just written
  *  (issue #583): the episode is spent and the output landed inside the grace. */

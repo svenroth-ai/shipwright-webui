@@ -240,7 +240,7 @@ export function useAutoLaunch(opts: UseAutoLaunchOptions): UseAutoLaunchResult {
       if (cancelled) return;
       const cmd = pickShellCommand(pending.commands, socket.shellKind);
       consumedTokensRef.current.add(pending.launchToken);
-      socket.send({ type: "data", payload: cmd + "\r" });
+      socket.send({ type: "data", payload: cmd + "\r", launch: true });
       launchInjectedThisPtyLifetimeRef.current = true;
       coord.consumeLaunch(pending.launchToken);
     })().finally(() => {
@@ -259,7 +259,7 @@ export function useAutoLaunch(opts: UseAutoLaunchOptions): UseAutoLaunchResult {
     const cmd = pickShellCommand(pending.commands, socket.shellKind);
     // Same pre-dispatch width sync as the auto path (see onBeforeDispatch).
     if (onBeforeDispatchRef.current?.() === false) return;
-    socket.send({ type: "data", payload: cmd + "\r" });
+    socket.send({ type: "data", payload: cmd + "\r", launch: true });
     setManualSendPending(null);
   }, [
     manualSendPending,

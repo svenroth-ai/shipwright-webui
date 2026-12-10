@@ -63,6 +63,10 @@ import { readCampaigns } from "./core/campaign-store.js";
 import { createTriageLock } from "./core/triage-lock.js";
 import { readGlobalSettings } from "./core/settings-reader.js";
 import { CodexTaskWatcher } from "./core/codex-task-watcher.js";
+import { ownsAutonomousCampaign } from "./core/autonomous-session-owner.js";
+import { hasEmptyCodexPrompt, submitCodexNudge } from "./core/codex-nudge-input.js";
+import { replaceNudgeBudget, resetNudgeOnInput } from "./core/codex-nudge-store.js";
+import { readScreen } from "./external/assistant-answer/answer-screen.js";
 import { killAllTrackedCliChildren } from "./core/cli-child-spawn.js";
 import { runCodexOracle } from "./core/codex-oracle-runner.js";
 import { discoverCodexThreadId, defaultCodexThreadDiscoveryDeps } from "./core/codex-thread-discovery.js";
@@ -421,6 +425,7 @@ if (isMainModule) {
       // native binary.
       const ptyManager = new PtyManager({
         spawn: await createNodePtySpawnFn(),
+        onOperatorInput: (id) => resetNudgeOnInput(sdkSessionsStore, id),
         wsBufferBytes: config.terminalWsBufferBytes,
         idleTimeoutMs: config.terminalIdleTimeoutMs,
         scrollbackStore,
@@ -557,6 +562,14 @@ if (isMainModule) {
           return { path: p.path };
         },
         runOracle: runCodexOracle,
+        isAutonomousCampaign: ownsAutonomousCampaign,
+        replaceBudget: (id, expected, next) => replaceNudgeBudget(sdkSessionsStore, id, expected, next),
+        submitNudge: (id, bytes) => submitCodexNudge(ptyManager, id, bytes),
+        canSubmitNudge: (task, screen) => {
+          if (task.codexIntegrationMode !== "codextender") return hasEmptyCodexPrompt(screen);
+          const view = readScreen(screen);
+          return view.kind === "prompt" && view.inputEmpty && /^\s*❯(?:\s|$)/m.test(screen);
+        },
         discoverThreadId: (args) => discoverCodexThreadId(args, defaultCodexThreadDiscoveryDeps),
         // §5.4 — self-report parser's raw text source; best-effort (see
         // PtyManager.peekTerminalText's own doc — null-safe by design).

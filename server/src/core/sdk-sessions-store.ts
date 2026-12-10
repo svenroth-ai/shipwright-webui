@@ -164,6 +164,8 @@ export interface ExternalTask extends ExternalTaskSideFields {
    * reconnects a reaped/detached task per the resume state machine.
    */
   threadId?: string;
+  /** Stall reminders already reserved since the last operator input or completion. */
+  codexNudgeBudget?: { sent: number; lastSentAt: number };
   /**
    * Codextender integration Part B.1 — which Codex MECHANISM this task's
    * launch commands were actually built for, stamped by
