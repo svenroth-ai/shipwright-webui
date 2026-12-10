@@ -67,13 +67,17 @@ describe("markdownSaveText: guards against silent loss", () => {
   const random = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
   const rounds = Array.from({ length: 25 }, (_, round) => ({ round, i: random(4) * 3, edit: random(2) === 0 }));
 
-  // One editor lifecycle and one test deadline per round, with the original seed and inputs.
-  it.each(rounds)("preserves untouched blocks in seeded round $round (paragraph $i, edit=$edit)", ({ i, edit }) => {
+  function checkRound({ i, edit }: (typeof rounds)[number]) {
     const out = save(file, edit ? replace(`[w${i}]`, "EDITED") : removeBlock(`[w${i}]`));
     for (const block of blocks.filter((_, k) => k !== i)) expect(out).toContain(block);
     expect(out.includes("EDITED")).toBe(edit);
     expect(out).not.toContain(`[w${i}]`);
-  });
+  }
+
+  // Keep the tracked test name for the first case; each case has its own editor and deadline.
+  const [first, ...remaining] = rounds;
+  it("holds for seeded random edits and deletions", () => checkRound(first!));
+  it.each(remaining)("preserves untouched blocks in seeded round $round (paragraph $i, edit=$edit)", checkRound);
 });
 
 // @covers FR-01.35

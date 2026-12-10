@@ -34,7 +34,8 @@ describe("triage task back-references are project-scoped", () => {
   });
   afterEach(() => h.cleanup());
 
-  // @covers FR-01.30 FR-01.30.AC03 FR-01.30.AC04
+  // Checks AC03 (creation) and AC04 (recovery).
+  // @covers FR-01.30
   it("creates and recovers the local task despite an identical foreign back-reference", async () => {
     const body = { priority: "P1", domain: "engineering", tags: [] };
     const response = await post("promote", body);
@@ -51,7 +52,8 @@ describe("triage task back-references are project-scoped", () => {
     expect(h.store.list()).toHaveLength(2);
   });
 
-  // @covers FR-01.30 FR-01.30.AC06
+  // Checks AC06 (Dismiss and Snooze).
+  // @covers FR-01.30
   it.each(["dismiss", "snooze"])("%s guards only against a partial promotion in the same project", async (operation) => {
     expect((await post(operation)).status).toBe(200);
 
