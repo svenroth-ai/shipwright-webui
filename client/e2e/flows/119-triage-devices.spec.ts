@@ -99,14 +99,31 @@ test.describe("triage with a mouse", { tag: ["@FR-01.38"] }, () => {
 test.describe("triage on a tablet held sideways", { tag: ["@FR-01.38"] }, () => {
   test.use({ viewport: TABLET_WIDE, hasTouch: true, isMobile: true });
 
+  // @covers FR-01.38.AC41
+  // @covers FR-01.38.AC15
   test("details beside the list, level with it; Escape returns", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
     await open(page);
     await expectTouchClean(page, "1180 list");
     await shot(page, "1180-list");
     await expectPanel(page);
+    const footer = page.locator(".inbox-panel .triage-foot");
+    const buttons = footer.locator(":scope > button");
+    await expect(buttons).toHaveText(["Edit", "Fix now", "Dismiss", "Snooze", "Promote"]);
+    for (const button of await buttons.all()) {
+      await expect(button).toBeVisible();
+      const box = (await button.boundingBox())!;
+      const bar = (await footer.boundingBox())!;
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.x).toBeGreaterThanOrEqual(bar.x);
+      expect(box.x + box.width).toBeLessThanOrEqual(bar.x + bar.width);
+    }
     await expectTouchClean(page, "1180 detail");
     await shot(page, "1180-detail");
     await expectEscapeReturns(page);
+    expect(errors).toEqual([]);
   });
 });
 
