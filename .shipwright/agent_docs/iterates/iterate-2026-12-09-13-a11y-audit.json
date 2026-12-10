@@ -1,6 +1,6 @@
 {
   "run_id": "iterate-2026-12-09-13-a11y-audit",
-  "date": "2026-12-09T23:12:09.598507Z",
+  "date": "2026-12-10T05:43:32.418817Z",
   "event_at": "2026-12-09T21:20:05.680328+00:00",
   "type": "change",
   "complexity": "medium",
@@ -58,9 +58,9 @@
     "surface": "web",
     "runner": "npm.cmd --prefix client run test:e2e:chromium -- e2e/flows/123-a11y-audit.spec.ts e2e/flows/119-org-devices.spec.ts e2e/flows/117-settings-diag-more.spec.ts",
     "exit_code": 0,
-    "tests_run": 116,
+    "tests_run": 117,
     "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app--13\\.shipwright\\runs\\iterate-2026-12-09-13-a11y-audit\\surface_verification.log",
-    "timestamp": "2026-12-09T22:28:21.487Z",
+    "timestamp": "2026-12-10T00:13:11.914Z",
     "attempts": 1,
     "run_id": "iterate-2026-12-09-13-a11y-audit"
   },
