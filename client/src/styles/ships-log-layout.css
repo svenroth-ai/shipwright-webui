@@ -50,7 +50,7 @@ html[data-width="compact"] .sl-head-btn { width: 44px; height: 44px; padding: 0;
 /* ── start the next change ───────────────────────────────────────────────── */
 div.sl-page .sl-next { display: flex; flex-direction: column; gap: 8px; }
 div.sl-page .sl-lead { margin: 0; letter-spacing: .04em; color: var(--card); text-shadow: 0 1px 3px rgba(0, 0, 0, .65); }
-html[data-width="compact"] div.sl-page .sl-lead { color: var(--muted); text-shadow: none; }
+html[data-width="compact"] div.sl-page .sl-lead { color: var(--body); text-shadow: none; }
 div.sl-page .promptbox {
   gap: 12px; padding: 8px 8px 8px 16px; border: 1px solid var(--line); border-radius: 12px;
   background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none;

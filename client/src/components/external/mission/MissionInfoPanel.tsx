@@ -75,7 +75,7 @@ export function MissionInfoPanel({ task, onOpenOutput, active = true, agents }: 
         </p>
       ) : null}
       <section className="env-sec" aria-labelledby="env-h-environment" data-testid="env-environment">
-        <h4 className="env-h">
+        <h2 className="env-h">
           <span id="env-h-environment">Environment</span>
           <button
             type="button"
@@ -86,7 +86,7 @@ export function MissionInfoPanel({ task, onOpenOutput, active = true, agents }: 
           >
             {q.isFetching ? "Refreshing…" : "Refresh"}
           </button>
-        </h4>
+        </h2>
         <Row k="Computer" testId="env-computer" title={computer}>
           {computer}
         </Row>
@@ -106,7 +106,7 @@ export function MissionInfoPanel({ task, onOpenOutput, active = true, agents }: 
       </section>
 
       <section className="env-sec" aria-labelledby="env-h-context" data-testid="env-context">
-        <h4 id="env-h-context" className="env-h">Context</h4>
+        <h2 id="env-h-context" className="env-h">Context</h2>
         {info && (info.context.tokens !== null || info.context.model) ? (
           <>
             {info.context.tokens !== null ? (

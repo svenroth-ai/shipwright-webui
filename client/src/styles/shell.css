@@ -105,6 +105,9 @@ html[data-kbd-open] .tab-bar { display: none; }
    filters stay on screen while a query is active */
 .page-head:not([data-fit="4"]) .page-head-search { min-width: 200px; }
 
+/* the open Board / List tab on the dark bar: the teal of the page is 3.7:1 here, this one 4.9:1 (WCAG AA) */
+.page-head [data-testid="view-toggle-root"] button[aria-selected="true"] { color: #5ad1be; }
+
 /* fit levels — see components/shell/useHeaderFit.ts. Level 4 gives the tools a
    row of their own, so the labels come back there. */
 .page-head:is([data-fit="1"], [data-fit="2"], [data-fit="3"]) :is(.btn-primary-split, .btn-primary) .fit-label { display: none; }

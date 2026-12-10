@@ -45,8 +45,8 @@ describe("More page", () => {
     await waitFor(() =>
       expect(screen.getByTestId("more-band")).toHaveTextContent("WebUI 9.9.9 · plugin 1.2.3 · Claude CLI 2.0.0"),
     );
-    expect(screen.getByRole("link", { name: "Diagnostics" })).toHaveAccessibleDescription("Versions, Claude CLI, sessions");
-    expect(screen.getByRole("link", { name: "Settings" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Diagnostics/ })).toHaveAccessibleName(/Versions, Claude CLI, sessions/);
+    expect(screen.getByRole("link", { name: /^Settings/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Search and commands" })).toBeInTheDocument();
     expect(screen.queryByText("1 warning")).toBeNull();
   });
@@ -55,7 +55,7 @@ describe("More page", () => {
   it("marks Diagnostics when the Claude CLI is too old", async () => {
     renderAt(390, <MorePage />, false);
     expect(await screen.findByText("1 warning")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Diagnostics" })).toHaveAccessibleDescription(/1 warning/);
+    expect(screen.getByRole("link", { name: /^Diagnostics/ })).toHaveAccessibleName(/1 warning/);
   });
 });
 

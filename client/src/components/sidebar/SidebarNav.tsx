@@ -107,6 +107,7 @@ export function SidebarNav({ inboxCount, inboxProblem = false, triageCount }: Si
 
   return (
     <aside
+      aria-label="Sidebar"
       data-testid="sidebar-inline"
       data-railed={railed}
       className={`shell-focus ${

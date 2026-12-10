@@ -119,7 +119,7 @@ export function TaskCard({ task }: Props) {
   return (
     <>
       <div
-        role="button"
+        role="link"
         tabIndex={0}
         onClick={navigateToDetail}
         onKeyDown={(ev) => {

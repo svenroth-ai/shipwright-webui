@@ -1,0 +1,260 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-09-13-a11y-audit",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T14:56:50.769168+00:00",
+      "disposition": "closed by reason_code independent-review-follows",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "independent-review-follows"
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": "openrouter",
+      "completed_at": "2026-12-09T14:56:51.003660+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "unstructured",
+      "raw_excerpt": "[glm] **Findings**\n\n- **Category: edge-case / Severity: medium** — The keyboard walk covers Tab and Shift+Tab, but modals and sheets (create dialog, filter sheet, iPhone install sheet) are where focus order and focus trapping actually break. A page-level walk won't catch: focus not moved into the dialog on open, Tab escaping to background content, or focus not restored on close. Add explicit dialog/sheet focus checks (focus on open, trap while open, restore on close) for at least the create dialog and one sheet, and verify Escape closes them.\n\n- **Category: edge-case / Severity: medium** — The plan says \"every visible control is a stop\" but doesn't say how that set is enumerated. In a drag-and-drop board with lazily rendered columns and virtualized lists, a naive selector walk will produce flaky false failures. Define the control set mechanically (e.g., all `[tabindex]`, buttons, links, inputs, selects, textareas visible in DOM at audit time) and state what happens when a control is offscreen below the fold — \"inside the viewport\" will fail for legitimately scrollable content. Likely you mean \"scrollable into view / not clipped\", not literally in-viewport.\n\n- **Category: edge-case / Severity: low** — Timing: axe must run after async data loads (board columns, inbox, Ship's Log). The plan doesn't state a wait strategy. Without a settled-DOM or explicit waits, first runs will produce phantom violations that disappear on re-run and waste fix cycles.\n\n- **Category: risk / Severity: medium** — The wrapper-becomes-`role=\"group\"` fix for the dnd draggable is a behavior change, not just a label change: role group removes it from the interactive-element query for some tools and may change how screen readers announce drag-and-drop availability. Verify keyboard drag still works and is still discoverable (e.g., instructions text or `aria-describedby`), and that the shift from the spec's stated intent (\"keyboard drag kept\") is confirmed against the brief's hard rules — se […truncated]\n\n[openai] 1. **Category** edge-case · **Severity** high  \n   **Finding** Starting a reverse tab walk after xterm can make the controls on both sides pass even if a keyboard user gets stuck inside the terminal. The spec permits recorded axe exclusions for xterm findings, while keyboard reachability remains an acceptance criterion.  \n   **Suggestion** Test the actual keyboard path into and out of the terminal without resetting focus. Verify that users can still send Tab to the shell and can use a discoverable keyboard command to leave the terminal and continue through the page.\n\n2. **Category** risk · **Severity** high  \n   **Finding** Changing the draggable wrapper to `role=\"group\"` leaves the keyboard move behavior unverified. A card can pass axe and show a focus ring while its open action and drag controls compete for the same keys, or while the move action is hard to discover.  \n   **Suggestion** Test opening a card, starting a keyboard drag, moving it, dropping or cancelling, and checking where focus lands. Verify that the drag instructions and status announcements still reach assistive technology. Use a focusable drag handle if the wrapper cannot support both actions reliably.\n\n3. **Category** approach · **Severity** medium  \n   **Finding** The rule that every visible control must be a Tab stop can fail valid composite controls and still miss broken interactions. Tabs and menus can use one Tab stop with arrow-key navigation, and scrollable screens can bring a control into view as focus moves.  \n   **Suggestion** Check focus order and visible focus after scrolling settles, then exercise each widget’s expected keys. For dialogs and sheets, verify initial focus, containment, dismissal, and focus restoration to the opener.\n\n4. **Category** edge-case · **Severity** medium  \n   **Finding** One axe run per screen can miss states central to the planned fixes, including populated cards, the no-CLI banner, selected tabs, and the open terminal. A blanket `.xterm` select […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 2,
+      "findings": [
+        {
+          "severity": "low",
+          "category": null,
+          "file": "client/e2e/helpers/a11y-audit.ts:257",
+          "line": null,
+          "finding": "Popup branch only runs when a menu happens to be open (count()>0); a closed or never-opened menu falls through to walkKeyboard on the bare board: vacuous pass hidden behind guard. board-create-menu open() accepts '[role=menuitem], [role=dialog]' (spec 123:76).",
+          "suggestion": "For popup screens require the menu: expect(page.locator('[role=menu]').first()).toBeVisible(); drop the count() guard; tighten open() to '[role=menu] [role=menuitem]'.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": null,
+          "file": "client/e2e/helpers/a11y-audit.ts:143",
+          "line": null,
+          "finding": "walkOpenMenu uses fixed sleeps (300ms after open, 150ms per ArrowDown); idx -1 on first look silently drops focused[-1].",
+          "suggestion": "expect.poll on active index; assert first.idx >= 0 before loop.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-10T06:15:53.625019+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "reviewer_notes": "isTypingContext change safe; board.css scoping correct; sizes at limit: spec 299, helper 291; next addition must split helper (move walkOpenMenu and expectArrowKeysStayInMenu to own file)."
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 5,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "hidden coupling & blast radius",
+          "file": "client/src/styles/board.css",
+          "line": null,
+          "finding": "Claim under doubt: Desktop task-card focus likely ringless again (WCAG 2.4.7): Tailwind ring (TaskCard.tsx:136-141 focus-visible:ring-2 ring-[var(--color-primary)]) unchanged since 6860005e9 where round 1 showed no ring at 1440; 787d2a6b9 fixed with unconditional outline; 06ae9ab85 scoped it to touch/compact. Automated ring() only checks a computed box-shadow change, not visibility. — board.css:126-127; TaskCard.tsx:136-141; visual-review/t1440-20.png",
+          "suggestion": "Resolved by the fresh visual review round 3 at 06ae9ab85 (PASS): the desktop 1440 task card shows one 2px focus ring; CHANGELOG sentence names the Tab trap. Remaining items recorded in follow-ups.md.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "hidden coupling & blast radius",
+          "file": "client/src/styles/board.css",
+          "line": null,
+          "finding": "Claim under doubt: CHANGELOG says every control reachable with Tab with a visible focus mark but omits terminal Tab trap (WCAG 2.1.2). — CHANGELOG-unreleased.d/Changed/iterate-2026-12-09-13-a11y-audit_001.md:1",
+          "suggestion": "Resolved by the fresh visual review round 3 at 06ae9ab85 (PASS): the desktop 1440 task card shows one 2px focus ring; CHANGELOG sentence names the Tab trap. Remaining items recorded in follow-ups.md.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "hidden coupling & blast radius",
+          "file": "client/src/styles/board.css",
+          "line": null,
+          "finding": "Claim under doubt: Menu walk verified real (menu items in keyboard JSONs, stillOpen true). — keyboard-board-create-menu-1440.json",
+          "suggestion": "Resolved by the fresh visual review round 3 at 06ae9ab85 (PASS): the desktop 1440 task card shows one 2px focus ring; CHANGELOG sentence names the Tab trap. Remaining items recorded in follow-ups.md.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "hidden coupling & blast radius",
+          "file": "client/src/styles/board.css",
+          "line": null,
+          "finding": "Claim under doubt: Wider isTypingContext guard: no regression; residual risk a future role=listbox list-nav surface goes dead unguarded. — useKeyboardMap.ts:59-61",
+          "suggestion": "Resolved by the fresh visual review round 3 at 06ae9ab85 (PASS): the desktop 1440 task card shows one 2px focus ring; CHANGELOG sentence names the Tab trap. Remaining items recorded in follow-ups.md.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "hidden coupling & blast radius",
+          "file": "client/src/styles/board.css",
+          "line": null,
+          "finding": "Claim under doubt: expectArrowKeysStayInMenu runs at 1440 only; 17 menu-driving specs claim not re-run by reviewer. — 123-a11y-audit.spec.ts:104-112",
+          "suggestion": "Resolved by the fresh visual review round 3 at 06ae9ab85 (PASS): the desktop 1440 task card shows one 2px focus ring; CHANGELOG sentence names the Tab trap. Remaining items recorded in follow-ups.md.",
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-10T06:16:22.054910+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "spec ·",
+          "file": null,
+          "line": null,
+          "finding": "The keyboard walk stops as soon as focus enters xterm, then starts a separate walk from the end of the document. The test can pass while a keyboard user is trapped in the terminal. The xterm exception covers axe findings. The keyboard acceptance criterion still applies.",
+          "suggestion": "Provide a discoverable keyboard command that moves focus out of the terminal while preserving Tab input to the shell. Test entering the terminal, using that command, and continuing to the next control without resetting focus.",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "test ·",
+          "file": null,
+          "line": null,
+          "finding": "The helper treats every unvisited tab, radio, option, and menu item as reachable once it has seen any focus stop on the page. A broken tablist whose arrow keys do nothing can pass because an unrelated sidebar link received focus.",
+          "suggestion": "Exercise each rendered composite with its expected navigation keys and assert that every enabled item receives visible focus.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "test ·",
+          "file": null,
+          "line": null,
+          "finding": "The axe scan does not verify that the intended task panel is active and visible. Both panel-opening callbacks swallow click failures, and both readiness checks only wait for the task-detail wrapper. A broken tab switch or a changed accessible name can cause the Mission and Terminal cases to scan the same default view.",
+          "suggestion": "Assert that the requested panel is visible before scanning. Handle desktop layouts with an explicit panel assertion where a tab is absent.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "test ·",
+          "file": null,
+          "line": null,
+          "finding": "The dialog test claims to verify focus restoration, but its final assertion only checks that Escape removed the dialog. It passes if focus falls back to the document body and the user has to start tabbing from the top.",
+          "suggestion": "Assert that the trigger has focus after Escape and that focus is inside the dialog immediately after opening.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "test ·",
+          "file": null,
+          "line": null,
+          "finding": "The only populated Inbox scan omits 820 px and changes only viewport dimensions for its 390 px run. It does not use the touch/mobile context configured for the main matrix. The matrix itself does not seed the question and reminder controls, leaving their keyboard behavior and tablet accessibility unverified.",
+          "suggestion": "Run the populated Inbox fixture through the existing three-size axe and keyboard matrix, and wait for the question and reminder controls before auditing.",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "spec ·",
+          "file": null,
+          "line": null,
+          "finding": "The diff changes desktop contrast, but the supplied changes contain no section 9 visual-review PASS report or unit result naming the affected desktop baselines. Workspace access was blocked, so I could not verify whether that evidence exists outside the diff.",
+          "suggestion": "Run the required visual review, save its report in the unit screenshot folder, and name each changed desktop baseline in the result. Record a failed result with the review findings if the review does not pass.  Overall assessment: ship-with-fixes. The audit is a sound approach, but the current tests can pass with unreachable controls or an unaudited task panel, and the required visual-review PASS remains unverified.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-09T14:56:51.633516+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Findings\n\n- **Category: edge-case / Severity: medium** — `client/e2e/helpers/a11y-audit.ts` (`walkKeyboard` + `actions()`)\n  On the `board-create` and `board-filter` screens the dialog/sheet is open during the walk. If the dialog traps focus, the forward walk cycles inside it and the \"reverse walk from the end of the page\" also stays inside the trap — yet `actions()` enumerates every visible control on the page *behind* the overlay (unless the app sets `aria-hidden`/`inert` on the background, which the helper relies on but nothing in the diff guarantees). Result: either false `unreachable` failures, or — worse — a background that is *not* aria-hidden passes silently because both walks never leave the dialog, so the walk for these two screens validates almost nothing about the underlying board. Suggestion: run the walk on the base screen before opening the overlay (which the spec already does for axe via a separate `board` entry), and for overlay screens assert containment explicitly like the dedicated dialog test does, instead of reusing the generic walk.\n\n- **Category: edge-case / Severity: medium** — `client/e2e/flows/123-a11y-audit.spec.ts` (~line 100, `expect(walk.terminalTrap).toBe(base.name.startsWith(\"task-\"))`)\n  The assertion assumes that on *both* task screens, at *all three* widths, the forward Tab walk always lands inside `.xterm`. On the Mission tab at 390/820 the terminal is behind a tab and may be mounted-but-hidden (\"never tears down the live terminal\" ≠ visible/focusable); Tab cannot enter a hidden element, so `terminalTrap` would be `false` and the test fails for a non-defect — or, if the terminal is focusable, the walk breaks immediately and the *rest of the task screen* is only covered by the reverse walk, which is fine, but the test cannot distinguish these states. Suggestion: make the assertion tolerant of the terminal being hidden on the Mission tab (e.g. `terminalTrap` required only for `task-terminal`), and assert the reverse […truncated]\n\n[openai] - **Category:** spec · **Severity:** high · `client/e2e/helpers/a11y-audit.ts:147`  \n  **Finding:** The keyboard walk stops as soon as focus enters xterm, then starts a separate walk from the end of the document. The test can pass while a keyboard user is trapped in the terminal. The xterm exception covers axe findings. The keyboard acceptance criterion still applies.  \n  **Suggestion:** Provide a discoverable keyboard command that moves focus out of the terminal while preserving Tab input to the shell. Test entering the terminal, using that command, and continuing to the next control without resetting focus.\n\n- **Category:** test · **Severity:** high · `client/e2e/helpers/a11y-audit.ts:162`  \n  **Finding:** The helper treats every unvisited tab, radio, option, and menu item as reachable once it has seen any focus stop on the page. A broken tablist whose arrow keys do nothing can pass because an unrelated sidebar link received focus.  \n  **Suggestion:** Exercise each rendered composite with its expected navigation keys and assert that every enabled item receives visible focus.\n\n- **Category:** test · **Severity:** medium · `client/e2e/flows/123-a11y-audit.spec.ts:162`  \n  **Finding:** The axe scan does not verify that the intended task panel is active and visible. Both panel-opening callbacks swallow click failures, and both readiness checks only wait for the task-detail wrapper. A broken tab switch or a changed accessible name can cause the Mission and Terminal cases to scan the same default view.  \n  **Suggestion:** Assert that the requested panel is visible before scanning. Handle desktop layouts with an explicit panel assertion where a tab is absent.\n\n- **Category:** test · **Severity:** medium · `client/e2e/flows/123-a11y-audit.spec.ts:191`  \n  **Finding:** The dialog test claims to verify focus restoration, but its final assertion only checks that Escape removed the dialog. It passes if focus falls back to the document body and the user has to sta […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-10T06:16:21.801284+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "client/e2e/flows/123-a11y-audit.spec.ts axe matrix at 390, 820, 1440",
+          "reason": "Met at head 06ae9ab85; see summary.",
+          "weakens": false
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "client/e2e/flows/123-a11y-audit.spec.ts keyboard walk with changed focus mark",
+          "reason": "Met at head 06ae9ab85; see summary.",
+          "weakens": false
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "client/e2e/flows/119-org-devices.spec.ts Diagnostics link 44px on touch",
+          "reason": "Met at head 06ae9ab85; see summary.",
+          "weakens": false
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T14:56:51.178415+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-09T14:56:51.428430+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

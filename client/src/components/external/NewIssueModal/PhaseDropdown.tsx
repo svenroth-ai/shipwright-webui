@@ -29,7 +29,7 @@ export function PhaseDropdown({ phases, value, onChange }: PhaseDropdownProps) {
           // A07 — JIT tooltip: the currently-selected phase's plain-language
           // one-liner surfaces on hover, right where the jargon appears.
           title={glossaryLookup(current?.id) ?? glossaryLookup(current?.label)}
-          className="flex w-full items-center gap-2.5 rounded-[var(--radius-button,8px)] border-[1.5px] border-[var(--color-border,#e0dbd4)] bg-white px-3 py-2 text-[13px] text-[var(--color-text,#1a1a1a)] hover:border-[var(--color-primary,#6b5e56)]"
+          className="pointer-coarse:min-h-[45px] flex w-full items-center gap-2.5 rounded-[var(--radius-button,8px)] border-[1.5px] border-[var(--color-border,#e0dbd4)] bg-white px-3 py-2 text-[13px] text-[var(--color-text,#1a1a1a)] hover:border-[var(--color-primary,#6b5e56)]"
         >
           <span
             className="inline-block h-[10px] w-[10px] flex-shrink-0 rounded-[3px]"

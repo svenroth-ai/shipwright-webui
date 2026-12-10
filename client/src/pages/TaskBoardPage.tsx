@@ -309,7 +309,7 @@ export default function TaskBoardPage() {
           (PageHead's `left` slot); `chrome-dark-controls` flips the --color-*
           aliases so the controls read on taupe. The compliance pill (FR-01.43)
           shows for one selected project only — a grade cannot be aggregated. */}
-      <PageHead
+      <PageHead title="Task board"
         testId="task-board-header"
         searchPlacement={isPhone ? "start" : "end"}
         leftClassName="chrome-dark-controls"

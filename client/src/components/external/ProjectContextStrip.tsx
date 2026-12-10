@@ -50,11 +50,11 @@ export function ProjectContextStrip({
   const shortPath = shortenProjectPath(path);
   return (
     <div
-      className="flex flex-nowrap items-center gap-2 rounded-[var(--radius-button,8px)] border border-[var(--color-border,#e0dbd4)] bg-[var(--color-muted-bg,#ede8e1)] px-3 py-2 text-[12px] text-[var(--color-muted)]"
+      className="flex flex-nowrap items-center gap-2 rounded-[var(--radius-button,8px)] border border-[var(--color-border,#e0dbd4)] bg-[var(--color-muted-bg,#ede8e1)] px-3 py-2 text-[12px] text-[var(--body,#44403c)]"
       data-testid="project-context-strip"
     >
       <FolderOpen size={13} className="shrink-0 text-[var(--color-accent,#857568)]" />
-      <span className="shrink-0 whitespace-nowrap opacity-85">Creating in</span>
+      <span className="shrink-0 whitespace-nowrap">Creating in</span>
       <span
         aria-hidden="true"
         className="h-[9px] w-[9px] shrink-0 rounded-full"
@@ -68,7 +68,7 @@ export function ProjectContextStrip({
       </span>
       {path && (
         <span
-          className="ml-auto min-w-0 max-w-[200px] overflow-hidden truncate whitespace-nowrap font-mono text-[12px] opacity-80"
+          className="ml-auto min-w-0 max-w-[200px] overflow-hidden truncate whitespace-nowrap font-mono text-[12px]"
           title={path}
           data-testid="project-context-path"
         >

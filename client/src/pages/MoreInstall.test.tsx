@@ -41,13 +41,13 @@ describe("Install as app", () => {
     renderMore();
     expect(screen.getByTestId("more-page")).toBeInTheDocument(); // the page is there, so the entry's absence means something
     expect(screen.getByRole("link", { name: /Settings/ })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Install as app" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Install as app/ })).toBeNull();
   });
 
   it("on an iPhone, More opens the Share, Add to Home Screen steps in a sheet", () => {
     iPhone();
     renderMore();
-    fireEvent.click(screen.getByRole("button", { name: "Install as app" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Install as app/ }));
     const sheet = screen.getByTestId("install-sheet");
     const steps = within(sheet).getAllByRole("listitem").map((li) => li.textContent);
     expect(steps[0]).toMatch(/Open the Share menu/);
@@ -60,14 +60,14 @@ describe("Install as app", () => {
   it("is hidden on More when the app already runs installed", () => {
     iPhone();
     renderMore();
-    expect(screen.getByRole("button", { name: "Install as app" })).toBeInTheDocument(); // present before it runs installed
+    expect(screen.getByRole("button", { name: /^Install as app/ })).toBeInTheDocument(); // present before it runs installed
     const real = window.matchMedia;
     window.matchMedia = ((q: string) => ({ ...real(q), matches: q === "(display-mode: standalone)" })) as typeof window.matchMedia;
     try {
       cleanup();
       render(<MemoryRouter><QueryClientProvider client={new QueryClient()}><MorePage /></QueryClientProvider></MemoryRouter>);
       expect(screen.getByTestId("more-page")).toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: "Install as app" })).toBeNull();
+      expect(screen.queryByRole("button", { name: /^Install as app/ })).toBeNull();
     } finally {
       window.matchMedia = real;
     }

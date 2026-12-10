@@ -91,7 +91,10 @@ export function CreateMenuSplitButton({
         {isLoading ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />}
         <span className="fit-label">{primaryLabel}</span>
       </button>
-      <DropdownMenu.Root open={open} onOpenChange={setOpen}>
+      {/* modal={false}: a modal Radix menu hides the page with aria-hidden (hideOthers) while its focusable
+          controls stay in the tab order, which axe reports as a serious aria-hidden-focus. The arrow keys then
+          reach the list navigation behind the menu; isTypingContext() (hooks/useKeyboardMap.ts) fences them. */}
+      <DropdownMenu.Root open={open} onOpenChange={setOpen} modal={false}>
         <DropdownMenu.Trigger asChild>
           <button
             type="button"
@@ -133,7 +136,7 @@ export function CreateMenuSplitButton({
                   key={a.id}
                   data-testid={`create-menu-item-${a.id}`}
                   onSelect={() => handoff.later(() => onSelect(a))}
-                  className="flex cursor-pointer items-start gap-2.5 rounded-[6px] px-2.5 py-2 text-[13px] text-[var(--color-text)] outline-none focus:bg-[var(--color-muted-bg)] hover:bg-[var(--color-muted-bg)]"
+                  className="group flex cursor-pointer items-start gap-2.5 rounded-[6px] px-2.5 py-2 text-[13px] text-[var(--color-text)] outline-none focus:bg-[var(--color-muted-bg)] hover:bg-[var(--color-muted-bg)]"
                 >
                   <span
                     aria-hidden="true"
@@ -151,7 +154,7 @@ export function CreateMenuSplitButton({
                     </span>
                     {subtitle && (
                       <span
-                        className="mt-[2px] text-[12px] text-[var(--color-muted)]"
+                        className="mt-[2px] text-[12px] text-[var(--color-muted)] group-data-[highlighted]:text-[var(--color-text)]"
                         style={{ whiteSpace: "normal", lineHeight: 1.3 }}
                         data-testid={`create-menu-item-subtitle-${a.id}`}
                       >

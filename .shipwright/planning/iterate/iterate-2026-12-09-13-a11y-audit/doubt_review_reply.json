@@ -1,0 +1,48 @@
+{
+  "stage": "doubt",
+  "gating": "advisory-must-address",
+  "trigger": "Head 06ae9ab85 limits the task-card focus outline to touch and compact; desktop 1440 back on the CSS that round 1 captured with NO visible ring (D1, t1440-20.png).",
+  "doubts": [
+    {
+      "severity": "high",
+      "lens": "hidden coupling & blast radius",
+      "claim_under_doubt": "Desktop task-card focus likely ringless again (WCAG 2.4.7): Tailwind ring (TaskCard.tsx:136-141 focus-visible:ring-2 ring-[var(--color-primary)]) unchanged since 6860005e9 where round 1 showed no ring at 1440; 787d2a6b9 fixed with unconditional outline; 06ae9ab85 scoped it to touch/compact. Automated ring() only checks a computed box-shadow change, not visibility.",
+      "disproof_attempt": "board.css:126-127; TaskCard.tsx:136-141; visual-review/t1440-20.png",
+      "file": "client/src/styles/board.css",
+      "what_would_resolve_it": "Resolved by the fresh visual review round 3 at 06ae9ab85 (PASS): the desktop 1440 task card shows one 2px focus ring; CHANGELOG sentence names the Tab trap. Remaining items recorded in follow-ups.md."
+    },
+    {
+      "severity": "medium",
+      "lens": "hidden coupling & blast radius",
+      "claim_under_doubt": "CHANGELOG says every control reachable with Tab with a visible focus mark but omits terminal Tab trap (WCAG 2.1.2).",
+      "disproof_attempt": "CHANGELOG-unreleased.d/Changed/iterate-2026-12-09-13-a11y-audit_001.md:1",
+      "file": "client/src/styles/board.css",
+      "what_would_resolve_it": "Resolved by the fresh visual review round 3 at 06ae9ab85 (PASS): the desktop 1440 task card shows one 2px focus ring; CHANGELOG sentence names the Tab trap. Remaining items recorded in follow-ups.md."
+    },
+    {
+      "severity": "low",
+      "lens": "hidden coupling & blast radius",
+      "claim_under_doubt": "Menu walk verified real (menu items in keyboard JSONs, stillOpen true).",
+      "disproof_attempt": "keyboard-board-create-menu-1440.json",
+      "file": "client/src/styles/board.css",
+      "what_would_resolve_it": "Resolved by the fresh visual review round 3 at 06ae9ab85 (PASS): the desktop 1440 task card shows one 2px focus ring; CHANGELOG sentence names the Tab trap. Remaining items recorded in follow-ups.md."
+    },
+    {
+      "severity": "low",
+      "lens": "hidden coupling & blast radius",
+      "claim_under_doubt": "Wider isTypingContext guard: no regression; residual risk a future role=listbox list-nav surface goes dead unguarded.",
+      "disproof_attempt": "useKeyboardMap.ts:59-61",
+      "file": "client/src/styles/board.css",
+      "what_would_resolve_it": "Resolved by the fresh visual review round 3 at 06ae9ab85 (PASS): the desktop 1440 task card shows one 2px focus ring; CHANGELOG sentence names the Tab trap. Remaining items recorded in follow-ups.md."
+    },
+    {
+      "severity": "low",
+      "lens": "hidden coupling & blast radius",
+      "claim_under_doubt": "expectArrowKeysStayInMenu runs at 1440 only; 17 menu-driving specs claim not re-run by reviewer.",
+      "disproof_attempt": "123-a11y-audit.spec.ts:104-112",
+      "file": "client/src/styles/board.css",
+      "what_would_resolve_it": "Resolved by the fresh visual review round 3 at 06ae9ab85 (PASS): the desktop 1440 task card shows one 2px focus ring; CHANGELOG sentence names the Tab trap. Remaining items recorded in follow-ups.md."
+    }
+  ],
+  "summary": "One blocker: desktop card focus ring. Fix: restore outline on desktop or prove with a fresh 1440 capture that the Tailwind ring is visible. Soften CHANGELOG Tab sentence. Resolved: the visual review at 06ae9ab85 passed with a single visible 2px ring on the desktop card at 1440; the CHANGELOG clause was added in 651687d92."
+}

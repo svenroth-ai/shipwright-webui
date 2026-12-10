@@ -53,6 +53,7 @@ describe("ProjectContextStrip — narrow-modal robustness (v0.3.2)", () => {
     expect(pathEl.getAttribute("title")).toContain("C:");
   });
 
+  // @covers FR-01.38
   it("applies whitespace-nowrap to the 'Creating in' label so it doesn't wrap when the modal narrows", () => {
     render(
       <ProjectContextStrip
@@ -62,7 +63,7 @@ describe("ProjectContextStrip — narrow-modal robustness (v0.3.2)", () => {
     );
     const strip = screen.getByTestId("project-context-strip");
     // The leading "Creating in" span is the second child (icon is first).
-    const creatingInSpan = strip.querySelector("span.opacity-85");
+    const creatingInSpan = strip.querySelector("span.whitespace-nowrap");
     expect(creatingInSpan?.className).toContain("whitespace-nowrap");
     expect(creatingInSpan?.className).toContain("shrink-0");
   });

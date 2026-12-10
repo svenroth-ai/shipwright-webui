@@ -75,17 +75,17 @@ describe("Settings on a phone", () => {
     const list = screen.getByRole("list", { name: "Settings groups" });
     expect(within(list).getAllByRole("link").map((l) => l.querySelector("span > span")!.textContent)).toEqual(GROUPS);
     expect(screen.queryByTestId("settings-terminal")).toBeNull();
-    expect(screen.getByRole("link", { name: "Terminal" })).toHaveAccessibleDescription("Auto · GPU off");
-    expect(screen.getByRole("link", { name: "Standalone view" })).toHaveAccessibleDescription("Off");
+    expect(screen.getByRole("link", { name: /^Terminal/ })).toHaveAccessibleName(/Auto · GPU off/);
+    expect(screen.getByRole("link", { name: /^Standalone view/ })).toHaveAccessibleName(/Off/);
     await waitFor(() =>
-      expect(screen.getByRole("link", { name: "Configure actions" })).toHaveAccessibleDescription("1 custom · 0 bundled"),
+      expect(screen.getByRole("link", { name: /^Configure actions/ })).toHaveAccessibleName(/1 custom · 0 bundled/),
     );
   });
 
   // @covers FR-01.38
   it("opens one card on its own page and returns to the list with the back arrow", async () => {
     const router = renderAt(390, "/settings");
-    fireEvent.click(screen.getByRole("link", { name: "Terminal" }));
+    fireEvent.click(screen.getByRole("link", { name: /^Terminal/ }));
     expect(await screen.findByTestId("settings-terminal")).toBeInTheDocument();
     expect(screen.queryByTestId("standalone-view-card")).toBeNull();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Terminal");

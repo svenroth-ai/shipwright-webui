@@ -63,14 +63,14 @@ export function MissionInfoOutputs({ taskId, paths: all, projectRoot, rootReady,
   const shown = showAll ? paths : paths.slice(0, OUTPUTS_PREVIEW);
   return (
     <section className="env-sec" aria-labelledby="env-h-outputs" data-testid="env-outputs">
-      <h4 className="env-h">
+      <h2 className="env-h">
         <span id="env-h-outputs">Outputs</span>
         {paths.length > 0 ? (
           <span className="env-count" data-testid="env-outputs-count">
             {paths.length} {paths.length === 1 ? "file" : "files"}
           </span>
         ) : null}
-      </h4>
+      </h2>
       {paths.length === 0 ? (
         <p className="env-empty" data-testid="env-outputs-empty">{emptyText}</p>
       ) : (

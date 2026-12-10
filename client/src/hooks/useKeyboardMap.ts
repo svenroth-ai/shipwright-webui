@@ -60,6 +60,10 @@ export function isTypingContext(target: EventTarget | null): boolean {
   // its own key handling internally; the global map stays out of its way.
   if (el.closest('[role="dialog"]')) return true;
 
+  // An open menu or listbox owns the arrow keys (Radix menus here are non-modal, so nothing else
+  // stops ArrowDown from reaching the list navigation behind them).
+  if (el.closest('[role="menu"], [role="listbox"], [role^="menuitem"]')) return true;
+
   return false;
 }
 

@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "**Findings**\n\n- **Category: edge-case / Severity: medium** \u2014 The keyboard walk covers Tab and Shift+Tab, but modals and sheets (create dialog, filter sheet, iPhone install sheet) are where focus order and focus trapping actually break. A page-level walk won't catch: focus not moved into the dialog on open, Tab escaping to background content, or focus not restored on close. Add explicit dialog/sheet focus checks (focus on open, trap while open, restore on close) for at least the create dialog and one sheet, and verify Escape closes them.\n\n- **Category: edge-case / Severity: medium** \u2014 The plan says \"every visible control is a stop\" but doesn't say how that set is enumerated. In a drag-and-drop board with lazily rendered columns and virtualized lists, a naive selector walk will produce flaky false failures. Define the control set mechanically (e.g., all `[tabindex]`, buttons, links, inputs, selects, textareas visible in DOM at audit time) and state what happens when a control is offscreen below the fold \u2014 \"inside the viewport\" will fail for legitimately scrollable content. Likely you mean \"scrollable into view / not clipped\", not literally in-viewport.\n\n- **Category: edge-case / Severity: low** \u2014 Timing: axe must run after async data loads (board columns, inbox, Ship's Log). The plan doesn't state a wait strategy. Without a settled-DOM or explicit waits, first runs will produce phantom violations that disappear on re-run and waste fix cycles.\n\n- **Category: risk / Severity: medium** \u2014 The wrapper-becomes-`role=\"group\"` fix for the dnd draggable is a behavior change, not just a label change: role group removes it from the interactive-element query for some tools and may change how screen readers announce drag-and-drop availability. Verify keyboard drag still works and is still discoverable (e.g., instructions text or `aria-describedby`), and that the shift from the spec's stated intent (\"keyboard drag kept\") is confirmed against the brief's hard rules \u2014 section 7 may require a real drag handle. Record the reasoning either way.\n\n- **Category: risk / Severity: low** \u2014 Contrast/baseline coupling: the plan correctly flags baselines for the Board/List tab, new-task strip, and Mission counters, but also mentions Ship's Log phone label and \"More/Settings\" name changes \u2014 name changes can change rendered test IDs/stable-text hooks in specs beyond 117/119. Cheap mitigation: grep for the old accessible names across all specs, not just the listed ones, before merging.\n\n- **Category: approach / Severity: low** \u2014 \"Shift+Tab from the end of the page\" as the reverse walk is fine, but on the Terminal screen the forward walk stops at xterm (Tab goes to shell). State explicitly that the Terminal screen's walk is bounded (audit stops before `.xterm` and its descendants are probed for focus stops), otherwise the spec will hang or false-fail there.\n\n- **Category: dependency / Severity: low** \u2014 Confirm the isolated stack covers the assistant flows (\"Last night\", new assistant) with seeded data; if any listed screen requires auth state or org fixtures not set up in prior e2e helpers, spec 123 silently skips or fails. Reuse the existing spec-117/119 setup helpers rather than re-implementing login/navigation.\n\n**Overall assessment:** The approach is sound and appropriately scoped \u2014 audit, targeted fixes, recorded exclusions, baseline discipline. The main gaps are the modal/sheet focus behavior (the most common real keyboard a11y failure and currently untested) and clarifying the control-enumeration rules so the new spec doesn't produce flaky results.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "1. **Category** edge-case \u00b7 **Severity** high  \n   **Finding** Starting a reverse tab walk after xterm can make the controls on both sides pass even if a keyboard user gets stuck inside the terminal. The spec permits recorded axe exclusions for xterm findings, while keyboard reachability remains an acceptance criterion.  \n   **Suggestion** Test the actual keyboard path into and out of the terminal without resetting focus. Verify that users can still send Tab to the shell and can use a discoverable keyboard command to leave the terminal and continue through the page.\n\n2. **Category** risk \u00b7 **Severity** high  \n   **Finding** Changing the draggable wrapper to `role=\"group\"` leaves the keyboard move behavior unverified. A card can pass axe and show a focus ring while its open action and drag controls compete for the same keys, or while the move action is hard to discover.  \n   **Suggestion** Test opening a card, starting a keyboard drag, moving it, dropping or cancelling, and checking where focus lands. Verify that the drag instructions and status announcements still reach assistive technology. Use a focusable drag handle if the wrapper cannot support both actions reliably.\n\n3. **Category** approach \u00b7 **Severity** medium  \n   **Finding** The rule that every visible control must be a Tab stop can fail valid composite controls and still miss broken interactions. Tabs and menus can use one Tab stop with arrow-key navigation, and scrollable screens can bring a control into view as focus moves.  \n   **Suggestion** Check focus order and visible focus after scrolling settles, then exercise each widget\u2019s expected keys. For dialogs and sheets, verify initial focus, containment, dismissal, and focus restoration to the opener.\n\n4. **Category** edge-case \u00b7 **Severity** medium  \n   **Finding** One axe run per screen can miss states central to the planned fixes, including populated cards, the no-CLI banner, selected tabs, and the open terminal. A blanket `.xterm` selector can also suppress future findings inside the terminal subtree.  \n   **Suggestion** Seed the isolated stack with the data and configuration needed to exercise those states and assert that each audited state is present before scanning. Record each xterm exception with its rule, affected element, and reason, and scope the exclusion to that finding as closely as the tooling permits.\n\n5. **Category** dependency \u00b7 **Severity** medium  \n   **Finding** The plan mentions desktop baseline regeneration but omits the required section 9 visual review, the report in the unit\u2019s screenshot folder, and the result status tied to that review.  \n   **Suggestion** Add the visual review to the completion steps. Name each changed desktop baseline in the unit result, save the review report in the screenshot folder, and write `status: \"failed\"` with the review findings if the review does not return PASS.\n\nThe client-only approach is proportionate, and axe plus targeted keyboard checks is a sound foundation. Resolve the terminal escape path, verify keyboard drag and widget behavior, and add the visual-review gate before treating the audit as complete.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "iterate",
+  "capture": {
+    "run_id": "iterate-2026-12-09-13-a11y-audit",
+    "at": "2026-12-09T14:39:07.145189+00:00"
+  },
+  "verdicts": {
+    "glm": "revise",
+    "openai": "revise"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=revise, openai=revise"
+  }
+}

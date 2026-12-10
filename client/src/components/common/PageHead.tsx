@@ -101,6 +101,7 @@ export function PageHead({
         {back && <PageBack {...back} />}
         {left !== undefined ? (
           <div className={`page-head-lead flex min-w-0 items-center gap-3${leftClassName ? ` ${leftClassName}` : ''}`}>
+            {title && <h1 className="sr-only">{title}</h1>}
             {left}
           </div>
         ) : (

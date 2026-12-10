@@ -112,8 +112,11 @@ export function ProjectFilterDropdown({
       : getProjectColor(active.id, active.settings?.color).hsl
     : "var(--color-muted)";
 
+  // modal={false}: a modal Radix menu hides the page with aria-hidden (hideOthers) while its focusable controls
+  // stay in the tab order, which axe reports as a serious aria-hidden-focus. The arrow keys then reach the list
+  // navigation behind the menu; isTypingContext() (hooks/useKeyboardMap.ts) fences them.
   return (
-    <DropdownMenu.Root>
+    <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger asChild>
         <button
           type="button"
@@ -242,10 +245,10 @@ function DropdownMenuRow({
       data-active={active ? "true" : undefined}
       onSelect={onSelect}
       className={
-        "flex cursor-pointer items-center gap-2 rounded-[var(--radius-button)] " +
+        "group flex cursor-pointer items-center gap-2 rounded-[var(--radius-button)] " +
         "px-2 py-1.5 text-[13px] outline-none " +
         "focus:bg-[var(--color-muted-bg)] hover:bg-[var(--color-muted-bg)] " +
-        (synthesized ? "italic text-[var(--color-muted)] " : "text-[var(--color-text)] ")
+        (synthesized ? "italic text-[var(--color-muted)] group-data-[highlighted]:text-[var(--color-text)] " : "text-[var(--color-text)] ")
       }
     >
       {synthesized ? (
@@ -262,7 +265,7 @@ function DropdownMenuRow({
       )}
       <span className="flex-1 truncate">{label}</span>
       {count !== undefined && (
-        <span className="text-[12px] font-normal text-[var(--color-muted)]">{count}</span>
+        <span className="text-[12px] font-normal text-[var(--color-muted)] group-data-[highlighted]:text-[var(--color-text)]">{count}</span>
       )}
       <Check
         size={14}

@@ -1,0 +1,29 @@
+{
+  "stage": "spec-compliance",
+  "verdict": "APPROVE_WITH_NOTES",
+  "spec_citations": [],
+  "summary": "Round 3 at head 06ae9ab85: notes (b) popup walk and (c) modal={false} rationale fixed. a11y-audit.ts:142-176 walkOpenMenu walks inside the open menu (focus never leaves, each item marked, menu still open); expectArrowKeysStayInMenu (a11y-audit.ts:216-231) tests Enter+ArrowDown+Escape for both menus; isTypingContext fences [role=menu]/[role=listbox]/[role^=menuitem] (useKeyboardMap.ts:63) with vitest (useKeyboardMap.test.tsx:141-153); comments at CreateMenuSplitButton.tsx:94-96, ProjectFilterDropdown.tsx:115-117; contrast fix only on highlighted rows; task-card outline scoped to touch/compact (board.css:126). axe.jsonl 86 rows all serious=[]; audit-report 88 passed 3 skipped; 17 checks green. Nothing weakened. Remaining notes: (a) 13 other modal Radix menus keep serious aria-hidden-focus while open, not in the matrix, recorded follow-up. (b) CHANGELOG sentence 'every control can be reached with the Tab key with a visible focus mark' omits the recorded terminal Tab trap (WCAG 2.1.2): add one clause. (c) terminal trap and Escape focus-return fixme documented follow-ups. Spec citations: 13-a11y-audit.md:10-12 audit matrix; 13-a11y-audit.md:13-16 serious/critical fixed, rest recorded; 13-a11y-audit.md:17-18 baselines named in result; 13-a11y-audit.md:33-34 AC1/AC2; 13-a11y-audit.md:39 Diagnostics link 44px, skip removed; BRIEF section 7: no server route/API field.",
+  "ac_verdicts": [
+    {
+      "ac": "item-1",
+      "verdict": "matches",
+      "diff_location": "client/e2e/flows/123-a11y-audit.spec.ts axe matrix at 390, 820, 1440",
+      "reason": "Met at head 06ae9ab85; see summary.",
+      "weakens": false
+    },
+    {
+      "ac": "item-2",
+      "verdict": "matches",
+      "diff_location": "client/e2e/flows/123-a11y-audit.spec.ts keyboard walk with changed focus mark",
+      "reason": "Met at head 06ae9ab85; see summary.",
+      "weakens": false
+    },
+    {
+      "ac": "item-3",
+      "verdict": "matches",
+      "diff_location": "client/e2e/flows/119-org-devices.spec.ts Diagnostics link 44px on touch",
+      "reason": "Met at head 06ae9ab85; see summary.",
+      "weakens": false
+    }
+  ]
+}

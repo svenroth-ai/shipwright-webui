@@ -67,3 +67,6 @@ html[data-width="compact"] .fp-chip {
   background: #fff; border-color: #d6d3d1; -webkit-backdrop-filter: none; backdrop-filter: none;
   --ink: #1c1917; --muted: #57534e; --line-strong: #d6d3d1;
 }
+
+/* the no-claude-CLI banner: its link is a real 44px target (the strip grows with it) */
+html[data-input="touch"] [data-testid="diagnostics-banner"] a { display: inline-flex; align-items: center; min-height: 44px; }

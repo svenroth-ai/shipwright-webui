@@ -209,3 +209,6 @@ html[data-width="compact"] .settings-card > h2 { margin: 0; }
 
 /* the failed-mail warning stays an inset red box, not a squashed row */
 html[data-width="compact"] .settings-surface > [data-testid="reminder-mail-last-error"][role="alert"] { margin: 12px 16px !important; padding: 10px 12px; border-top: 1px solid #f97066; }
+
+/* phone: the card is gone, so the muted grey sits on the page grey (4.38:1, AA needs 4.5): stone-700 reads on both (the span carries an inline colour, hence !important) */
+html[data-width="compact"] .settings-action-row span[title], html[data-width="compact"] .settings-intro code { color: #44403C !important; }

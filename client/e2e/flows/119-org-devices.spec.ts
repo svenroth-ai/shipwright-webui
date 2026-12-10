@@ -102,8 +102,7 @@ test.describe("org on phone, tablet and desktop", () => {
         if (SIZES[size].hasTouch) {
           expect(await measure(page, "smallText(12)"), `${name} text`).toEqual([]);
           expect(await measure(page, "smallFields(16)"), `${name} fields`).toEqual([]);
-          // The shell's "no claude CLI" banner (DiagnosticsBanner) shows on machines without the CLI; it is not part of these pages.
-          const small = ((await measure(page, "smallTargets(44)")) as string[]).filter((t) => !t.includes('"Diagnostics →"'));
+          const small = (await measure(page, "smallTargets(44)")) as string[];
           expect(small, `${name} targets`).toEqual([]);
         }
         await context.close();

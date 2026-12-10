@@ -79,7 +79,7 @@ interface TerminalKeyBarProps {
 }
 
 const KEYS: { id: TerminalKey; label: string; aria: string }[] = [
-  { id: "esc", label: "Esc", aria: "Escape" },
+  { id: "esc", label: "Esc", aria: "Esc key" },
   { id: "tab", label: "Tab", aria: "Tab" },
   { id: "ctrlc", label: "⌃C", aria: "Control C" },
   { id: "left", label: "←", aria: "Arrow left" },
