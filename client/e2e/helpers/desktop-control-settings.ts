@@ -7,8 +7,12 @@ export async function verifySettingsControls(page: Page) {
   for (const group of controlSettingsGroups) {
     await page.goto(`/settings/${group}`);
     const targets = settingsControls(page, group);
-    if (group === "task-states" && !(await targets.count())) await page.getByTestId("task-state-add").click();
+    if (group === "task-states") {
+      await expect(page.getByTestId(/^task-state-builtin-/).first()).toBeVisible();
+      if (!(await targets.count())) await page.getByTestId("task-state-add").click();
+    }
     if (group === "stack-profiles") await expect(page.getByTestId("stack-profiles-from")).toBeVisible();
+    await expect(targets.first()).toBeVisible();
     await captureEach(targets, `settings-${group}`);
     await capture(page, `settings-${group}`, targets);
     if (group === "reminder-mail") {
