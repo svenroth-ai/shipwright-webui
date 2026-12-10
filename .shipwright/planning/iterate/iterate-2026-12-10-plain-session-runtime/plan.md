@@ -1,0 +1,6 @@
+Goal: Choose Claude or Codex when opening a plain session or an opted-in project action.
+Reason: Reuse the existing per-task runtime choice without duplicating project actions or changing launch routing.
+Reference: plain session runtime mini-plan
+AC item: {"confirmed": false, "decided_by": "code", "kind": "add", "new_text": "Given both runtimes are enabled, when a user creates a Plain Claude session, or opens a custom project action configured for a runtime choice with Codextender enabled, then the dialog lets them choose Claude or Codex and saves that choice for the new task.", "owner_fr": "FR-01.74"}
+AC item: {"confirmed": false, "decided_by": "code", "kind": "add", "new_text": "Given a project offers New with Claude and New with Codextender, when a user chooses either entry, then the corresponding runtime is selected before they save or launch; an unavailable preset cannot silently start the other runtime.", "owner_fr": "FR-01.74"}
+AC decisions: [{"ac": "FR-01.74.new", "mode": "auto", "answer": "auto", "kind": "add", "answered_via": "none", "decided_by": "code", "confirmed": false}, {"ac": "FR-01.74.new", "mode": "auto", "answer": "auto", "kind": "add", "answered_via": "none", "decided_by": "code", "confirmed": false}]

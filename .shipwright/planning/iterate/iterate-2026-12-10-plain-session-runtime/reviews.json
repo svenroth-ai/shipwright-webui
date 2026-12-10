@@ -1,0 +1,154 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-10-plain-session-runtime",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-10T11:03:03.735548+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-10T11:03:03.976932+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 3,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "client/src/components/external/NewIssueModal/NewIssueModal.tsx",
+          "line": 58,
+          "finding": "A custom action with a slash command can opt into the picker, but Codex Light discards the action command and its parameters.",
+          "suggestion": "Limit the opt-in to compatible actions or to modes preserving custom commands; verify the launch command.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "client/src/components/external/NewIssueModal/NewPlainModal.tsx",
+          "line": 25,
+          "finding": "Before settings load the picker assumes both runtimes, and late single-runtime settings hide it without overriding a touched runtime.",
+          "suggestion": "Do not offer an uncertain choice and enforce single-runtime settings on submit.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/e2e/flows/plain-session-runtime.spec.ts",
+          "line": 6,
+          "finding": "Dynamic test names do not map reliably to execution evidence by the static tag reader.",
+          "suggestion": "Use fixed tagged test names.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-10T11:33:40.055881+00:00",
+      "disposition": "All prior and follow-up findings addressed. Runtime reload regression reproduced and fixed; checker reviewed the complete persistence and launch chain.",
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "reviewer_notes": "Static code review; no edits or test execution. Follow-up on the preset extension found a high-severity defect: validateExternalTask dropped codexIntegrationMode on reload, making launch fall back to live settings. Follow-up also raised a medium-severity defect: a custom opt-in without a preset could still save an incompatible native Codex runtime when the picker was hidden."
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-10T11:33:39.793174+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-10T11:03:04.686890+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-10T11:27:11.854550+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "client/src/components/external/NewIssueModal/NewIssueModal.tsx:59",
+          "reason": "Plain Claude offers runtime selection; custom actions require Codextender and the declared Runtime field, and task creation saves the choice.",
+          "weakens": null
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "server/src/external/tasks/create.ts:232",
+          "reason": "Both entries seed their declared runtime and first launch uses the saved Codextender mode rather than the later global setting.",
+          "weakens": null
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-10T11:03:04.211063+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-10T11:03:04.443140+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    }
+  }
+}

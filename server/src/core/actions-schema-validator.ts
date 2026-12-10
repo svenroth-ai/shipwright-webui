@@ -34,6 +34,7 @@ export type SchemaErrorCode =
   | "empty_phases"
   | "missing_command_template"
   | "unsupported_modal_field"
+  | "invalid_runtime_default"
   | "invalid_preview_enabled"
   | "invalid_param_type"
   | "invalid_param_enum"
@@ -88,6 +89,7 @@ const SUPPORTED_MODAL_FIELDS = new Set([
   "phase",
   "description",
   "autonomy",
+  "runtime",
   "project", // read-only strip or dropdown — not user-input but may appear in modal_fields for the `all projects` branch
   // lead-foundation-task-schema (iterate-2026-05-14, leadwright Phase 1)
   "domain",
@@ -111,6 +113,9 @@ export function validateActionsSchema(
       errors.push({ code: "duplicate_action_id", id: a.id });
     }
     ids.add(a.id);
+    if (a.runtime_default !== undefined && a.runtime_default !== "claude" && a.runtime_default !== "codex") {
+      errors.push({ code: "invalid_runtime_default", actionId: a.id });
+    }
   }
 
   // 2. Invalid defaults.autonomy enum.

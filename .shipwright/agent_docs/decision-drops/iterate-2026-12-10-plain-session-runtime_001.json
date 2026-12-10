@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-10-plain-session-runtime",
+  "date": "2026-12-10",
+  "section": "Iterate - Feature",
+  "title": "Plain session runtime is chosen per task",
+  "context": "Plain Claude hid the runtime setting although task creation already stored it. A project with a custom new-session action also needed the same choice.",
+  "decision": "Reuse the Plain Claude picker and let custom actions opt in under Codextender. Let each action choose a default, and persist the Codextender mechanism for a task created from its preset.",
+  "consequences": "The catalog accepts an optional picker field and runtime default without changing schema version. Native Codex is not offered in the custom picker because it does not preserve the template.",
+  "rationale": "The existing launcher preserves the original Claude command under Codextender and respects a task-specific mechanism before global settings.",
+  "rejected": "Separate action catalogs cannot combine two presets; hardcoded commands would bypass the task runtime model.",
+  "commit": "",
+  "architecture_impact": "convention",
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
+}

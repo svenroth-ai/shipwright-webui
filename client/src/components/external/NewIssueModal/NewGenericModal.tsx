@@ -27,6 +27,7 @@ import {
 import {
   DescriptionFieldFragment,
   ProjectFieldFragment,
+  RuntimeFieldFragment,
   TitleFieldFragment,
 } from "./SimpleFields";
 import type { UseNewIssueFormReturn } from "./useNewIssueForm";
@@ -37,7 +38,10 @@ import type { UseNewIssueFormReturn } from "./useNewIssueForm";
 void CommandPreviewPanel;
 void paramsToPreview;
 
-export function NewGenericModal({ form }: { form: UseNewIssueFormReturn }) {
+export function NewGenericModal({ form, showRuntime }: {
+  form: UseNewIssueFormReturn;
+  showRuntime: boolean;
+}) {
   return (
     <>
       <ProjectFieldFragment
@@ -47,6 +51,13 @@ export function NewGenericModal({ form }: { form: UseNewIssueFormReturn }) {
         realProjects={form.realProjects}
       />
       <TitleFieldFragment title={form.title} setTitle={form.setTitle} />
+      {showRuntime && (
+        <RuntimeFieldFragment
+          runtime={form.runtime}
+          setRuntime={form.setRuntime}
+          availability={form.runtimeAvailability}
+        />
+      )}
       <DescriptionFieldFragment
         description={form.description}
         setDescription={form.setDescription}

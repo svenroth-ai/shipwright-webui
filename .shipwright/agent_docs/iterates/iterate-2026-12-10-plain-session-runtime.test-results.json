@@ -1,0 +1,113 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-10-plain-session-runtime",
+    "date": "2026-12-10",
+    "unit": {
+      "status": "passed",
+      "passed": 13043,
+      "skipped": 53,
+      "total": 13096
+    },
+    "integration": {
+      "status": "not_run",
+      "passed": 0,
+      "skipped": 0,
+      "total": 0
+    },
+    "pgtap": {
+      "status": "not_run",
+      "passed": 0,
+      "skipped": 0,
+      "total": 0
+    },
+    "e2e": {
+      "status": "passed",
+      "passed": 3,
+      "skipped": 0,
+      "total": 3
+    },
+    "design_fidelity": {
+      "status": "passed",
+      "passed": 3,
+      "total": 3
+    },
+    "smoke": {
+      "status": "passed"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "Plain session persists the explicit runtime choice",
+          "evidence": "plain-session-runtime.spec.ts: Plain Claude saves the selected runtime",
+          "disposition": "tested"
+        },
+        {
+          "behavior": "The Claude entry preselects and stores Claude",
+          "evidence": "plain-session-runtime.spec.ts: New with Claude saves the Claude preset",
+          "disposition": "tested"
+        },
+        {
+          "behavior": "The Codextender entry preselects and stores Codextender",
+          "evidence": "plain-session-runtime.spec.ts: New with Codextender saves the Codex preset",
+          "disposition": "tested"
+        },
+        {
+          "behavior": "A saved Codextender preset survives a global mode change",
+          "evidence": "runtime-chokepoint.test.ts: preserves a Codextender preset at first launch even after switching the global mode to Light",
+          "disposition": "tested"
+        },
+        {
+          "behavior": "A preset is blocked if Codextender is unavailable at creation",
+          "evidence": "plain-runtime.test.tsx: blocks a Codextender preset instead of falling back to native Codex or Claude",
+          "disposition": "tested"
+        },
+        {
+          "behavior": "The catalog rejects invalid runtime presets",
+          "evidence": "actions-schema-validation.test.ts: rejects an invalid runtime preset before accepting the actions catalog",
+          "disposition": "tested"
+        },
+        {
+          "behavior": "Custom actions without the opt-in do not show the picker",
+          "evidence": "plain-runtime.test.tsx: does not expose the picker for a custom action without the runtime field",
+          "disposition": "tested"
+        },
+        {
+          "behavior": "Native Codex is blocked for custom command templates",
+          "evidence": "plain-runtime.test.tsx: blocks native Codex for a custom opt-in even when it is the global default",
+          "disposition": "tested"
+        },
+        {
+          "behavior": "The persisted mechanism survives a reload",
+          "evidence": "sdk-sessions-validate.runtime-backfill.test.ts: restores the saved Codextender mechanism together with the Codex runtime",
+          "disposition": "tested"
+        },
+        {
+          "behavior": "Single-runtime settings override an obsolete manual choice",
+          "evidence": "plain-runtime.test.tsx: uses only the allowed runtime if settings change while the plain dialog is open",
+          "disposition": "tested"
+        }
+      ],
+      "counts": {
+        "testable": 10,
+        "tested": 10,
+        "untestable": 0,
+        "untested_testable": 0
+      },
+      "enumeration_basis": {
+        "acs": 2,
+        "covered_acs": 2
+      }
+    },
+    "surface_verification": {
+      "surface": "web",
+      "runner": "node client/e2e/isolated-stack.mjs --project=chromium e2e/flows/plain-session-runtime.spec.ts --reporter=line,json",
+      "exit_code": 0,
+      "tests_run": 3,
+      "evidence_path": "client/test-results/f0-runtime-playwright.json",
+      "timestamp": "2026-12-10T11:33:57.306Z",
+      "attempts": 1
+    }
+  }
+}

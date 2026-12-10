@@ -229,6 +229,16 @@ export function registerTasksCreate(
       runtime,
       ...leadFields,
     });
+    // An opted-in custom Codex action requires the template-preserving mechanism.
+    // Never accept a Codextender mode stamp from the request body.
+    if (runtime === "codex" && projectId && createActionId) {
+      const project = getProjectById?.(projectId);
+      const actions = project && loadActionsForProjectRecord(project).actions.actions;
+      const action = Array.isArray(actions) ? actions.find((entry) => entry?.id === createActionId) : undefined;
+      if (action?.runtime_default === "codex" || (Array.isArray(action?.modal_fields) && action.modal_fields.includes("runtime"))) {
+        task.codexIntegrationMode = "codextender";
+      }
+    }
     Object.assign(task, readFixNowTriageId(body), gate.fields);
     try {
       await store.persist();

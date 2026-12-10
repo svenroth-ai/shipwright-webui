@@ -51,6 +51,7 @@ export interface ActionDefinition {
    */
   slash_command?: string;
   modal_fields?: string[];
+  runtime_default?: "claude" | "codex";
   /**
    * Phase-independent CLI parameters (used by new-pipeline / new-iterate).
    * Mutually independent from `phase_parameters` — actions normally use

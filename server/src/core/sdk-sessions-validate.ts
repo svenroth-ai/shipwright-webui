@@ -254,6 +254,8 @@ export function validateExternalTask(
     projectId,
     state,
     runtime,
+    ...(runtime === "codex" && (r.codexIntegrationMode === "light" || r.codexIntegrationMode === "codextender")
+      ? { codexIntegrationMode: r.codexIntegrationMode } : {}),
     ...(threadId ? { threadId } : {}),
     createdAt: r.createdAt,
     launchedAt: typeof r.launchedAt === "string" ? r.launchedAt : undefined,

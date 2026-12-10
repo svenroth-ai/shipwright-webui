@@ -89,7 +89,7 @@ export function modeHeading(
   if (mode === "new-pipeline") return "New Pipeline";
   if (mode === "new-iterate") return "New Iterate";
   if (mode === "new-plain") return "Plain Claude";
-  if (mode === "generic") return action ? `New ${action.label}` : "New Action";
+  if (mode === "generic") return action?.runtime_default ? action.label : action ? `New ${action.label}` : "New Action";
   return "New Task";
 }
 

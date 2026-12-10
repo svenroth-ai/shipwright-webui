@@ -1,0 +1,1 @@
+- (2026-12-10) verification: before using CI mode for a local WSL run, check that the shell executables required by CI are installed; run platform-specific shell smoke cases on their supported host.

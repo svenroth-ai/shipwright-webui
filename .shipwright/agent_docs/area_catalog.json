@@ -51,6 +51,8 @@
         "client/e2e/flows/create-cta-parity.spec.ts",
         "client/e2e/flows/model-tier-defaults.spec.ts",
         "client/src/components/external/ModelTierSummary.tsx",
+        "client/src/components/external/NewIssueModal/NewGenericModal.tsx",
+        "client/src/components/external/NewIssueModal/NewPlainModal.tsx",
         "client/src/components/external/TaskCard.tsx",
         "client/src/hooks/useModelTierConfig.ts",
         "client/src/lib/campaignSelectors.ts",
@@ -153,6 +155,7 @@
       "priority": 0,
       "realized_paths": [
         "server/src/config/default-actions.json",
+        "server/src/core/actions-schema-validator.ts",
         "server/src/core/model-tier-config-reader.ts",
         "server/src/core/sdk-sessions-store.ts",
         "server/src/core/triage-origin-async.test.ts",
@@ -181,8 +184,8 @@
       "status": "active"
     }
   ],
-  "catalogue_version": 4,
-  "path_fingerprint": "0799d731d3d676bc2434e0cf2c7b1a0b0d2048ba56de824d60991330a55c9539",
+  "catalogue_version": 5,
+  "path_fingerprint": "4811ef9dcf834bbba615f74db24dab2c7a6b76f700be9604206f0ab35a9e9fad",
   "producer": "shared/scripts/tools/area_catalog.py",
   "schema_version": 1,
   "sources": [
