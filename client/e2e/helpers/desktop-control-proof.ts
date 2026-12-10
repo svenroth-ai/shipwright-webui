@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import path from "node:path";
+import { expectControlContrast } from "./desktop-control-contrast";
 
 const shots = process.env.DESKTOP_CONTROLS_SHOTS;
 
@@ -7,6 +8,7 @@ export async function tabTo(page: Page, target: Locator) {
   await expect(target).toBeVisible();
   for (let step = 0; step < 80; step++) {
     await page.keyboard.press("Tab");
+    if (!(await target.isVisible())) throw new Error(`Tab target became hidden: ${target}`);
     if (await target.evaluate((el) => el === document.activeElement)) break;
   }
   await expectTealFocus(target);
@@ -31,33 +33,6 @@ export async function verifyForcedColorFocus(target: Locator) {
   } finally {
     await target.page().emulateMedia({ forcedColors: "none" });
   }
-}
-
-export async function expectControlContrast(target: Locator, kind: "segment" | "switch") {
-  const contrast = await target.evaluate((el, kind) => {
-    const ctx = document.createElement("canvas").getContext("2d")!;
-    const luminance = (color: string) => {
-      ctx.clearRect(0, 0, 1, 1);
-      ctx.fillStyle = color;
-      ctx.fillRect(0, 0, 1, 1);
-      const channels = Array.from(ctx.getImageData(0, 0, 1, 1).data).slice(0, 3).map((c) => {
-        const v = c / 255;
-        return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-      });
-      return channels[0]! * 0.2126 + channels[1]! * 0.7152 + channels[2]! * 0.0722;
-    };
-    const css = getComputedStyle(el);
-    if (kind === "switch" && (parseFloat(css.borderTopWidth) === 0 || css.borderTopStyle === "none")) return 1;
-    const fg = luminance(kind === "segment" ? css.outlineColor : css.borderTopColor);
-    const backgrounds = kind === "segment"
-      ? [css.backgroundColor, getComputedStyle(el.closest('[role="radiogroup"]')!).backgroundColor]
-      : [css.getPropertyValue("--color-surface").trim()];
-    return Math.min(...backgrounds.map((color) => {
-      const bg = luminance(color);
-      return (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05);
-    }));
-  }, kind);
-  expect(contrast, `${kind} boundary contrast`).toBeGreaterThanOrEqual(3);
 }
 
 export async function verifySelectKeyboard(page: Page, select: Locator) {
@@ -139,17 +114,40 @@ export async function verifyReminderMailFormat(page: Page, format: Locator) {
   await expect(format).toHaveValue("both");
   await expect(format.locator("option")).toHaveCount(3);
   await verifyWrappedSelect(page, format, "Both: one mail per item and a daily summary", "reminder-mail-format");
+  const width = (await format.boundingBox())!.width;
+  await verifySelectKeyboard(page, format);
+  for (const [value, text] of [["item", "One mail per due item"], ["summary", "One daily summary"]]) {
+    await expect(format).toHaveValue(value);
+    await expect(format.locator("..").locator(".sw-select-value")).toHaveText(text);
+    expect((await format.boundingBox())!.width).toBeCloseTo(width, 1);
+    await page.keyboard.press("ArrowDown");
+  }
+  await expect(format).toHaveValue("both");
 }
 
 export async function verifyForcedColorSelect(page: Page, select: Locator, label: string) {
   await page.emulateMedia({ forcedColors: "active" });
-  await expect(select).toHaveCSS("appearance", "auto");
-  const value = select.locator("..").locator(".sw-select-value");
-  await expect(value).toBeVisible();
-  await expect(value).toHaveText(label);
-  const [fieldBounds, valueBounds] = await Promise.all([select.boundingBox(), value.boundingBox()]);
-  expect(valueBounds!.y).toBeGreaterThanOrEqual(fieldBounds!.y + fieldBounds!.height - 1);
-  await page.emulateMedia({ forcedColors: "none" });
+  try {
+    await expect(select).toHaveCSS("appearance", "auto");
+    const value = select.locator("..").locator(".sw-select-value");
+    await expect(value).toBeVisible();
+    await expect(value).toHaveText(label);
+    const [fieldBounds, valueBounds] = await Promise.all([select.boundingBox(), value.boundingBox()]);
+    expect(valueBounds!.y).toBeGreaterThanOrEqual(fieldBounds!.y + fieldBounds!.height - 1);
+  } finally {
+    await page.emulateMedia({ forcedColors: "none" });
+  }
+}
+
+export async function verifyTerminalAppearance(page: Page, select: Locator) {
+  const initial = await select.inputValue();
+  await verifySelectKeyboard(page, select);
+  const changed = await select.inputValue();
+  await page.reload();
+  await expect(select).toHaveValue(changed);
+  await select.selectOption(initial);
+  await page.reload();
+  await expect(select).toHaveValue(initial);
 }
 
 export async function verifyPersistedSettingsSelect(page: Page, select: Locator) {
@@ -237,7 +235,8 @@ export async function capture(page: Page, name: string, target: Locator) {
     const width = Math.min(...selects.map((row) => row.width));
     const height = Math.min(...selects.map((row) => row.height));
     const small = selects.filter((row) => row.width < 44 || row.height < 44);
-    console.log(`Touch scan ${page.viewportSize()!.width}px ${name}: ${selects.length} selects, minimum ${width} × ${height}px${small.length ? `; below floor: ${small.map((row) => row.id || `${row.width} × ${row.height}`).join(", ")}` : ""}`);
+    expect.soft(small.map(({ id, width, height }) => ({ id, width, height })), `${name} selects under 44 × 44px`).toEqual([]);
+    console.log(`Touch scan ${page.viewportSize()!.width}px ${name}: ${selects.length} selects, minimum ${width} × ${height}px`);
   }
   const buttons = rows.filter((row) => row.tag === "BUTTON" || row.tag === "A");
   if (["org", "assistant-edit", "markdown-edit"].includes(name)) {

@@ -7,8 +7,8 @@ import { guardedLeadsRoot, removeLeadsPath } from "../helpers/leads-home-guard";
 import { LEADWRIGHT_STATE_FILE, leadwrightStateJson } from "../helpers/leadwright-state";
 import { HIGH, seedTriageDevices } from "../helpers/triage-devices-fixture";
 import { DESKTOP, PHONE, TABLET, TABLET_WIDE, open as openTriage, openDetails } from "../helpers/triage-devices-page";
-
-import { capture, expectControlContrast, verifySegmentKeyboard, verifySwitchKeyboard, tabTo, expectTealFocus, verifySelectKeyboard, verifyPersistedSettingsSelect, verifyWrappedSelect, provideBundledProfiles, verifyForcedColorSelect, verifyForcedColorFocus, verifyReminderMailFormat, openAssistantWakeEdit, verifyAssistantWakeSelects, verifyInitialAssistantApprover } from "../helpers/desktop-control-proof";
+import { expectControlContrast } from "../helpers/desktop-control-contrast";
+import { capture, verifySegmentKeyboard, verifySwitchKeyboard, tabTo, expectTealFocus, verifySelectKeyboard, verifyPersistedSettingsSelect, verifyWrappedSelect, provideBundledProfiles, verifyForcedColorSelect, verifyForcedColorFocus, verifyReminderMailFormat, openAssistantWakeEdit, verifyAssistantWakeSelects, verifyInitialAssistantApprover, verifyTerminalAppearance } from "../helpers/desktop-control-proof";
 
 const leadsRoot = guardedLeadsRoot();
 
@@ -27,8 +27,8 @@ for (const viewport of [PHONE, TABLET, TABLET_WIDE, DESKTOP]) {
         await setActiveProject(page, project.projectId);
         await page.goto("/");
         if (viewport === PHONE) await page.getByTestId("phone-board-filter").click();
-        await capture(page, "board", page.getByTestId("view-toggle-root").or(page.getByRole("radiogroup", { name: "View", exact: true })));
-        const view = page.getByTestId("view-toggle-root").or(page.getByRole("radiogroup", { name: "View", exact: true }));
+        const view = page.getByRole("radiogroup", { name: viewport === PHONE ? "View" : "Task view", exact: true });
+        await capture(page, "board", view);
         await tabTo(page, view.getByRole("radio", { name: "Board", exact: true }));
         await page.keyboard.press("ArrowRight");
         const list = view.getByRole("radio", { name: "List", exact: true, checked: true });
@@ -92,7 +92,6 @@ for (const viewport of [PHONE, TABLET, TABLET_WIDE, DESKTOP]) {
           await verifyReminderMailFormat(page, format);
           await verifySelectKeyboard(page, page.locator("#reminder-mail-summary-time"));
           await verifySelectKeyboard(page, page.locator("#reminder-mail-interval"));
-          await verifySelectKeyboard(page, format);
         }
         if (group === "codex") {
           const runtime = page.getByRole("radiogroup", { name: "Runtime" });
@@ -121,7 +120,7 @@ for (const viewport of [PHONE, TABLET, TABLET_WIDE, DESKTOP]) {
         }
         if (group === "terminal") {
           await verifySwitchKeyboard(page, page.getByTestId("settings-terminal-gpu-checkbox"), /^Use GPU acceleration(?: Off by default\..+)?$/, false);
-          await verifySelectKeyboard(page, page.getByTestId("settings-terminal-appearance-select"));
+          await verifyTerminalAppearance(page, page.getByTestId("settings-terminal-appearance-select"));
         }
         if (group === "task-states") for (const select of await page.getByTestId(/^task-state-color-/).all()) await verifySelectKeyboard(page, select);
         if (group === "standalone-view") await verifySwitchKeyboard(page, page.getByTestId("standalone-view-toggle"), /^Hide Triage and Ship's Log$/, false);
