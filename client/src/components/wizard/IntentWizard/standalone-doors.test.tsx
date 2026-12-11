@@ -96,14 +96,9 @@ describe("Codex settings on Claude only", () => {
     port: 1,
     changePort: () => {},
     defaultPort: 1,
-    stallMinutes: 15,
-    changeStallMinutes: () => {},
-    stallError: null,
-    minStallTimeoutMinutes: 5,
   };
 
-  // @covers FR-01.51
-  // @covers FR-01.74
+  // @covers FR-01.51 FR-01.74
   it("hides the Codex integration mode", () => {
     render(<CodexSettingsCardFields {...props} availability="claude_only" />);
     expect(screen.getByTestId("settings-codex-availability")).toBeTruthy();

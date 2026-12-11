@@ -16,7 +16,9 @@ function setup(overrides: Partial<ExternalTask> = {}, discoverThreadId?: () => P
     ...overrides,
   };
   const clock = { now: 0, output: 0 as number | null, input: null as number | null };
-  const store = { list: () => [task], patch: vi.fn().mockReturnValue(task), persist: vi.fn(async () => {}) };
+  let row = task;
+  const replaceRow = (patch: Partial<ExternalTask>) => { row = { ...row, ...patch }; };
+  const store = { list: () => [row], get: () => row, patch: vi.fn().mockReturnValue(task), persist: vi.fn(async () => {}) };
   const ptyManager = { getLastDataAt: () => clock.output, lastInputAt: () => clock.input, write: vi.fn(), attachCount: () => 0 };
   const runOracle = vi.fn<() => Promise<OracleOutcome>>().mockResolvedValue(oracle("not_done"));
   const isAutonomousCampaign = vi.fn(() => false);
@@ -24,7 +26,7 @@ function setup(overrides: Partial<ExternalTask> = {}, discoverThreadId?: () => P
     store, ptyManager, getProjectById: () => ({ path: "/project" }), runOracle,
     isAutonomousCampaign, discoverThreadId, now: () => clock.now,
   });
-  return { task, clock, store, ptyManager, runOracle, isAutonomousCampaign, observer };
+  return { task, clock, store, replaceRow, ptyManager, runOracle, isAutonomousCampaign, observer };
 }
 
 // @covers FR-01.74
@@ -71,6 +73,28 @@ describe("Codex task observation", () => {
     expect(observer.snapshot()).toEqual([]);
   });
 
+  it("reads the replacement row when launch is acknowledged during discovery", async () => {
+    const discovery = vi.fn<() => Promise<string | null>>().mockResolvedValue(null);
+    const { observer, clock, replaceRow, runOracle } = setup({ state: "awaiting_external_start" }, discovery);
+    clock.now = 90_000;
+    await observer.tick();
+    expect(observer.snapshot()).toHaveLength(1);
+    clock.now = 15 * 60 * 1000;
+    discovery.mockImplementationOnce(async () => { replaceRow({ state: "idle" }); return null; });
+    await observer.tick();
+    expect(observer.snapshot()).toEqual([]);
+    expect(runOracle).not.toHaveBeenCalled();
+  });
+
+  it.each(["output", "exit"] as const)("does not publish a new launch warning after terminal %s during discovery", async (activity) => {
+    const discovery = vi.fn<() => Promise<string | null>>();
+    const { observer, clock } = setup({ state: "awaiting_external_start" }, discovery);
+    clock.now = 90_000;
+    discovery.mockImplementationOnce(async () => { clock.output = activity === "exit" ? null : clock.now; return null; });
+    await observer.tick();
+    expect(observer.snapshot()).toEqual([]);
+  });
+
   it("does not confuse shell output with confirmation of a launch", async () => {
     const { observer, clock } = setup({ state: "awaiting_external_start" });
     clock.now = 90_000;
@@ -113,6 +137,20 @@ describe("Codex task observation", () => {
     runOracle.mockImplementation(async () => { clock.output = clock.now; return oracle("done"); });
     await observer.tick();
     expect(store.patch).not.toHaveBeenCalled();
+  });
+
+  it.each(["idle", "relaunch"] as const)("ignores a late completion result after %s", async (change) => {
+    const { observer, clock, replaceRow, runOracle, store } = setup();
+    clock.now = 15 * 60 * 1000;
+    runOracle.mockResolvedValueOnce(oracle("delivery_pending", "error"));
+    await observer.tick();
+    runOracle.mockImplementationOnce(async () => {
+      replaceRow(change === "idle" ? { state: "idle" } : { launchedAt: "2026-12-11T00:01:00Z" });
+      return oracle("done");
+    });
+    await observer.tick();
+    expect(store.patch).not.toHaveBeenCalled();
+    expect(observer.snapshot()).toEqual([expect.objectContaining({ kind: "delivery_error" })]);
   });
 
   it.each(["active", "awaiting_external_start"] as const)("leaves a campaign-owned %s task to its campaign", async (state) => {

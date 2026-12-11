@@ -25,7 +25,7 @@ function makeTask(over: Partial<ExternalTask> = {}): ExternalTask {
 function makeDeps(over: { lastDataAt?: number | null; attachCount?: number; now?: number; oracle: OracleOutcome }) {
   const write = vi.fn();
   const deps = {
-    store: { list: () => [makeTask()], patch: vi.fn(), persist: vi.fn(async () => undefined) },
+    store: { list: () => [makeTask()], get: () => makeTask(), patch: vi.fn(), persist: vi.fn(async () => undefined) },
     ptyManager: {
       getLastDataAt: () => (over.lastDataAt === undefined ? 0 : over.lastDataAt),
       attachCount: () => over.attachCount ?? 0,
@@ -79,7 +79,7 @@ describe("CodexTaskObserver — delivery_pending classification", () => {
   it("delivery_error notice clears once a later tick reports delivery_state='indeterminate' (external-review finding)", async () => {
     let evidence: { delivery_state?: "error" | "indeterminate" } = { delivery_state: "error" };
     const deps = {
-      store: { list: () => [makeTask()], patch: vi.fn(), persist: vi.fn(async () => undefined) },
+      store: { list: () => [makeTask()], get: () => makeTask(), patch: vi.fn(), persist: vi.fn(async () => undefined) },
       ptyManager: { getLastDataAt: () => 0, attachCount: () => 0, write: vi.fn() },
       getProjectById: () => ({ path: "/proj" }),
       runOracle: vi.fn(async (): Promise<OracleOutcome> => ({
@@ -103,7 +103,7 @@ describe("CodexTaskObserver — delivery_pending classification", () => {
       result: { verdict: "delivery_pending", phase: "iterate", session: "sess-1", evidence: { delivery_state: "error" } },
     };
     const deps = {
-      store: { list: () => [makeTask()], patch: vi.fn(), persist: vi.fn(async () => undefined) },
+      store: { list: () => [makeTask()], get: () => makeTask(), patch: vi.fn(), persist: vi.fn(async () => undefined) },
       ptyManager: { getLastDataAt: () => 0, attachCount: () => 1, write: vi.fn() },
       getProjectById: () => ({ path: "/proj" }),
       runOracle: vi.fn(async (): Promise<OracleOutcome> => outcome),

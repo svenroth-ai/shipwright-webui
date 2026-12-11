@@ -15,6 +15,7 @@ export interface CodexObserverNotice {
 interface CodexTaskObserverDeps {
   store: {
     list(): ExternalTask[];
+    get(taskId: string): ExternalTask | undefined;
     patch(taskId: string, patch: Partial<ExternalTask>): ExternalTask | undefined;
     persist(): Promise<void>;
   };
@@ -71,27 +72,43 @@ export class CodexTaskObserver {
     }
   }
 
-  private async checkTask(task: ExternalTask, claimedThreadIds: Set<string>): Promise<void> {
-    const { taskId } = task;
+  private async checkTask({ taskId }: ExternalTask, claimedThreadIds: Set<string>): Promise<void> {
     const { ptyManager, store, discoverThreadId } = this.deps;
-    const lastDataAt = ptyManager.getLastDataAt(taskId);
-    if (lastDataAt === null) {
+    const initial = store.get(taskId);
+    if (initial?.runtime !== "codex" || (initial.state !== "active" && initial.state !== "awaiting_external_start")) {
+      this.clearLaunchNotice(taskId);
+      return;
+    }
+    if (ptyManager.getLastDataAt(taskId) === null) {
       this.notices.delete(taskId);
       return;
     }
-
-    if (!task.threadId && task.launchedAt && discoverThreadId) {
-      const threadId = await discoverThreadId({
-        cwd: task.cwd, sinceIso: task.launchedAt, excludeThreadIds: claimedThreadIds,
-      });
-      if (threadId) {
+    // The store can mutate or replace its rows while discovery and the oracle await.
+    const { sessionUuid, launchedAt, cwd, projectId, phase } = initial;
+    const currentLaunch = (): ExternalTask | undefined => {
+      const row = store.get(taskId);
+      return row?.runtime === "codex" && row.sessionUuid === sessionUuid && row.launchedAt === launchedAt &&
+        row.cwd === cwd && row.projectId === projectId && row.phase === phase ? row : undefined;
+    };
+    if (!initial.threadId && launchedAt && discoverThreadId) {
+      const threadId = await discoverThreadId({ cwd, sinceIso: launchedAt, excludeThreadIds: claimedThreadIds });
+      const live = currentLaunch();
+      if (threadId && live && !live.threadId) {
         claimedThreadIds.add(threadId);
         store.patch(taskId, { threadId });
         await store.persist();
       }
     }
 
-    const project = this.deps.getProjectById(task.projectId);
+    const task = currentLaunch();
+    if (task?.state !== "awaiting_external_start") this.clearLaunchNotice(taskId);
+    if (task?.state !== "active" && task?.state !== "awaiting_external_start") return;
+    const lastDataAt = ptyManager.getLastDataAt(taskId);
+    if (lastDataAt === null) {
+      this.notices.delete(taskId);
+      return;
+    }
+    const project = this.deps.getProjectById(projectId);
     const campaignOwnsSession = () => project &&
       this.deps.isAutonomousCampaign?.(project.path, task.sessionUuid);
     const lastInput = () => ptyManager.lastInputAt?.(taskId) ?? null;
@@ -110,13 +127,12 @@ export class CodexTaskObserver {
       // Terminal output alone does not confirm that the session started.
       return;
     }
-    // The launch can be acknowledged while thread discovery awaits.
-    if (this.notices.get(taskId)?.kind === "launch_confirmation_failed") this.notices.delete(taskId);
     if (silenceMs < COMPLETION_CHECK_QUIET_MS || !project) return;
 
     const outcome = await this.deps.runOracle({
-      projectRoot: project.path, phase: task.phase ?? "", session: task.sessionUuid, since: task.launchedAt,
+      projectRoot: project.path, phase: phase ?? "", session: sessionUuid, since: launchedAt,
     });
+    if (currentLaunch()?.state !== "active") return;
     if (campaignOwnsSession()) {
       this.notices.delete(taskId);
       return;
@@ -134,6 +150,10 @@ export class CodexTaskObserver {
       store.patch(taskId, { state: "done", boardColumn: "done" });
       await store.persist();
     }
+  }
+
+  private clearLaunchNotice(taskId: string): void {
+    if (this.notices.get(taskId)?.kind === "launch_confirmation_failed") this.notices.delete(taskId);
   }
 
   private setNotice(taskId: string, kind: CodexObserverNotice["kind"], detail: string): void {

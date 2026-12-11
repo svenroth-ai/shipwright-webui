@@ -42,7 +42,7 @@ describe("CodexTaskObserver — §4 threadId discovery", () => {
       return "thread-abc";
     });
     const deps = {
-      store: { list: () => [makeTask({ threadId: undefined })], patch, persist },
+      store: { list: () => [makeTask()], get: () => makeTask(), patch, persist },
       ptyManager: { getLastDataAt: () => 0, attachCount: () => 0, write: vi.fn() },
       getProjectById: () => ({ path: "/proj" }),
       runOracle: vi.fn(async (): Promise<OracleOutcome> => NOT_DONE_ORACLE),
@@ -65,6 +65,7 @@ describe("CodexTaskObserver — §4 threadId discovery", () => {
     const deps = {
       store: {
         list: () => [makeTask({ threadId: "thread-existing" })],
+        get: () => makeTask({ threadId: "thread-existing" }),
         patch: vi.fn(),
         persist: vi.fn(async () => undefined),
       },
@@ -83,10 +84,8 @@ describe("CodexTaskObserver — §4 threadId discovery", () => {
     const discoverThreadId = vi.fn(async () => null);
     const deps = {
       store: {
-        list: () => [
-          makeTask({ taskId: "t1", threadId: undefined }),
-          makeTask({ taskId: "t2", threadId: "thread-claimed" }),
-        ],
+        list: () => [makeTask(), makeTask({ taskId: "t2", threadId: "thread-claimed" })],
+        get: (taskId: string) => makeTask({ taskId, threadId: taskId === "t2" ? "thread-claimed" : undefined }),
         patch: vi.fn(),
         persist: vi.fn(async () => undefined),
       },
@@ -107,7 +106,7 @@ describe("CodexTaskObserver — §4 threadId discovery", () => {
     const discoverThreadId = vi.fn(async () => "thread-fresh");
     const patch = vi.fn();
     const deps = {
-      store: { list: () => [makeTask({ threadId: undefined })], patch, persist: vi.fn(async () => undefined) },
+      store: { list: () => [makeTask()], get: () => makeTask(), patch, persist: vi.fn(async () => undefined) },
       ptyManager: { getLastDataAt: () => 0, attachCount: () => 0 },
       getProjectById: () => ({ path: "/proj" }),
       runOracle: vi.fn(async (): Promise<OracleOutcome> => NOT_DONE_ORACLE),
@@ -124,7 +123,8 @@ describe("CodexTaskObserver — §4 threadId discovery", () => {
     const discoverThreadId = vi.fn(async () => "thread-should-not-be-called");
     const deps = {
       store: {
-        list: () => [makeTask({ threadId: undefined, launchedAt: undefined })],
+        list: () => [makeTask({ launchedAt: undefined })],
+        get: () => makeTask({ launchedAt: undefined }),
         patch: vi.fn(),
         persist: vi.fn(async () => undefined),
       },
@@ -152,8 +152,9 @@ describe("CodexTaskObserver — §4 threadId discovery", () => {
       store: {
         list: () => {
           listCalls++;
-          return [makeTask({ threadId: undefined })];
+          return [makeTask()];
         },
+        get: () => makeTask(),
         patch: vi.fn(),
         persist: vi.fn(async () => undefined),
       },
@@ -178,6 +179,7 @@ describe("CodexTaskObserver — §4 threadId discovery", () => {
     const deps = {
       store: {
         list: () => [makeTask({ threadId: "already-has-one" })],
+        get: () => makeTask({ threadId: "already-has-one" }),
         patch: vi.fn(),
         persist: vi.fn(async () => undefined),
       },
