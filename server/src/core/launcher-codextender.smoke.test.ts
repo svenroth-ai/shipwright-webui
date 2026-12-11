@@ -92,6 +92,7 @@ describe("launcher-codextender smoke — generated commands actually run in real
       const r = runBash(0);
       expect(r.stderr).toBe("");
       expect(r.stdout).toContain("SMOKE_CLASSIFIER_UNSET");
+      expect(r.stdout).toContain("SMOKE_PARENT_CLASSIFIER=0");
       expect(r.tokenSeenByChild).toBe(MARKER_VALUE);
       expect(r.stdout).not.toContain(MARKER_VALUE);
       expect(r.stderr).not.toContain(MARKER_VALUE);
@@ -107,6 +108,7 @@ describe("launcher-codextender smoke — generated commands actually run in real
     () => {
       const r = runBash(1);
       expect(r.stdout).toContain("SMOKE_CLASSIFIER_UNSET");
+      expect(r.stdout).toContain("SMOKE_PARENT_CLASSIFIER=0");
       expect(r.tokenSeenByChild).toBe(MARKER_VALUE);
       expect(r.stdout).not.toContain(MARKER_VALUE);
       expect(r.remainingEnv).toBe("");

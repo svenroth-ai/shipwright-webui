@@ -143,8 +143,9 @@ export function runBash(exitCode: number): SmokeResult {
     "}\n" +
     command +
     "\n" +
+    'echo "SMOKE_PARENT_CLASSIFIER=${CLAUDE_CODE_AUTO_MODE_SERVER:-unset}"\n' +
     'remaining=""\n' +
-    `for n in ${ENV_NAMES.join(" ")}; do\n` +
+    `for n in ${ENV_NAMES.filter((n) => n !== "CLAUDE_CODE_AUTO_MODE_SERVER").join(" ")}; do\n` +
     '  v=$(eval "printf \'%s\' \\"\\${$n:-}\\"")\n' +
     '  if [ -n "$v" ]; then remaining="$remaining$n,"; fi\n' +
     "done\n" +

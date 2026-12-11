@@ -107,7 +107,7 @@ export function buildCodextenderEnvCleanupSuffix(
   if (shellForm === "cmd") {
     return names.map((n) => ` & set ${n}=`).join("") + ` & del /f /q ${q(tokenFilePath)}`;
   }
-  return ` ; rm -f ${q(tokenFilePath)}`;
+  return ` ) ; rm -f ${q(tokenFilePath)}`;
 }
 
 /**
@@ -197,7 +197,7 @@ export function buildCodextenderEnvPrefix(
   if (args.maxContextTokens !== undefined) {
     const maxContextLine = `CLAUDE_CODE_MAX_CONTEXT_TOKENS=${q(String(args.maxContextTokens))} `;
     return (
-      tokenLine +
+      "( " + tokenLine +
       plainEntries.map(([name, value]) => `${name}=${q(value)} `).join("") +
       maxContextLine
     );
@@ -210,12 +210,10 @@ export function buildCodextenderEnvPrefix(
   // installed CLI instead of the test's stub) — a real behavioral change,
   // not just a test artifact. `unset` is its own statement, so it must come
   // BEFORE the `NAME=value ... claude` simple command, never woven into
-  // it — inserting it between the assignments and the command would turn
-  // the assignments into a bare `A=1 B=2` statement, which (per POSIX,
-  // absent a following command) sets them as ordinary, NON-scoped shell
-  // variables instead of scoping them to just this invocation.
+  // it. Run the unsets and Claude in a subshell so they cannot change the
+  // parent terminal's environment; the suffix closes it and removes the file.
   return (
-    "unset CLAUDE_CODE_MAX_CONTEXT_TOKENS; " +
+    "( unset CLAUDE_CODE_MAX_CONTEXT_TOKENS; " +
     tokenLine +
     plainEntries.map(([name, value]) => `${name}=${q(value)} `).join("")
   );
