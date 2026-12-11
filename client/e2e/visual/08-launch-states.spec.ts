@@ -9,10 +9,8 @@
  *   - task-detail-launch-failed: the task-detail header with the launch-failure
  *     notice mounted (jsonl_missing — names the watched path + the recovery).
  *
- * State overrides ride on `page.route` (the same honest trick 02-task-detail's
- * `-live` capture uses): the isolated harness has no live Claude to drive a task
- * into a failure state, so ONLY the projected `state` field is overridden — every
- * other byte is the real seeded task.
+ * The isolated harness has no live Claude to drive a failure. Override only
+ * the seeded task's projected state in each response feeding the capture.
  */
 
 import { test, expect } from "@playwright/test";
@@ -26,7 +24,7 @@ import {
 } from "../helpers/fixtures";
 import { seedCampaign } from "../helpers/campaign-fixture";
 import { apiUrl } from "../helpers/env";
-import { freezeClock, nonDeterministicRegions, settle } from "./stabilize";
+import { freezeClock, nonDeterministicRegions, projectTaskDetailState, settle } from "./stabilize";
 
 test.describe("visual: launch states", () => {
   let project: SeededProject;
@@ -95,15 +93,7 @@ test.describe("visual: launch states", () => {
     const task = await seedTask(request, { title: "Launch the rigging", projectId: project.projectId });
     taskIds.push(task.taskId);
 
-    await page.route(
-      (u) => u.pathname.endsWith(`/api/external/tasks/${task.taskId}`),
-      async (route) => {
-        const res = await route.fetch();
-        const body = await res.json();
-        if (body?.task) body.task.state = "jsonl_missing";
-        await route.fulfill({ response: res, json: body });
-      },
-    );
+    await projectTaskDetailState(page, task.taskId, "jsonl_missing");
 
     const created = await request
       .get(apiUrl(`/api/external/tasks/${task.taskId}`))
@@ -112,9 +102,23 @@ test.describe("visual: launch states", () => {
     await setActiveProject(page, project.projectId);
 
     await page.goto(`/tasks/${task.taskId}`);
-    await expect(page.getByTestId(`task-detail-failure-${task.taskId}`)).toBeVisible({ timeout: 15_000 });
+    const noticeId = `task-detail-failure-${task.taskId}`;
+    const notice = page.getByTestId(noticeId);
+    await expect(notice).toBeVisible({ timeout: 15_000 });
     await settle(page);
+    const watchedPath = page.getByTestId(`${noticeId}-path`);
+    await expect(notice).toBeInViewport();
+    await expect(page.getByTestId(`${noticeId}-code`)).toHaveText("jsonl_missing");
+    await expect(watchedPath).toHaveText(`~/.claude/projects/<encoded-cwd>/${task.sessionUuid}.jsonl`);
+    await expect(page.getByTestId(`${noticeId}-resume`)).toBeVisible();
 
+    // Normalize only the random UUID after verifying the real path; retain the
+    // text, width, background and border in the screenshot comparison.
+    await watchedPath.evaluate((element, sessionUuid) => {
+      const path = element.textContent;
+      if (!path?.includes(sessionUuid)) throw new Error("Watched filename changed before capture");
+      element.textContent = path.replace(sessionUuid, "00000000-0000-4000-8000-000000000001");
+    }, task.sessionUuid);
     await expect(page).toHaveScreenshot("task-detail-launch-failed.png", {
       fullPage: true,
       mask: nonDeterministicRegions(page),

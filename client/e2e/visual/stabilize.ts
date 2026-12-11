@@ -63,6 +63,26 @@ export function nonDeterministicRegions(page: Page): Locator[] {
   ];
 }
 
+/** The transcript poll also publishes the task to the detail cache. Keep both reads consistent. */
+export async function projectTaskDetailState(
+  page: Page,
+  taskId: string,
+  state: "active" | "jsonl_missing",
+): Promise<void> {
+  const detailPath = `/api/external/tasks/${taskId}`;
+  await page.route(
+    (url) => url.pathname === detailPath || url.pathname === `${detailPath}/transcript`,
+    async (route) => {
+      if (route.request().method() !== "GET") return route.continue();
+      const response = await route.fetch();
+      if (!response.ok()) return route.fulfill({ response });
+      const body = await response.json();
+      if (body?.task?.taskId === taskId) body.task.state = state;
+      await route.fulfill({ response, json: body });
+    },
+  );
+}
+
 /**
  * Settle the page before capture: fonts loaded (a mid-capture webfont swap
  * silently reflows every glyph) and no in-flight network.
