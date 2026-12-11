@@ -1,0 +1,156 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-11-retire-codex-stall-reminders",
+    "revision": "1f78de3b5adec0e0544490ff67e171fec1335146f7355d39f2702f89d62992c0",
+    "screens": [
+      {
+        "id": "codex-light-settings",
+        "route": "/settings/codex",
+        "state": "Codex Light settings card without a stall timeout",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "17c37f38daf7b22c96b9768ec85a6cbaa0961897df8b6c24736b07f61ef05c16",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "c53d80f2080f21ebea5855143a5fcdec933e4870c9846b763bd228ab53ebce32",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "codextender-settings",
+        "route": "/settings/codex",
+        "state": "Codextender settings card with proxy port and without a stall timeout",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "10e31829d7e274c09698f5f456755d40f35745bdceb92ab68cf2bac1d176f49b",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "7cb24aa9db9443c044ecf1a68776ca3a84484d299235e719ce33777648febf72",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "inbox-retained-notices",
+        "route": "/inbox",
+        "state": "Synthetic quiet native and proxied tasks with exactly the independent launch and delivery notices",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "dd00961a091995f4d8a5838b4a9089b7638f4a3dd8d6f3e806936812cf6872c1",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "5fec3422e1db4a641f1548c71c1fb5d16b3698e920e331927ad6569125c0d2a2",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "inbox-launch-detail",
+        "route": "/inbox",
+        "state": "Unconfirmed launch warning, opened from the same synthetic Inbox",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "b479025e4e8add8d0f9866a8d5a04a3e9d7154d4575164a4c040a90bcc356d2a",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "76eb49dfd9244a6e3d8f7c20a0196a0332717b7c5125c7c2c0b475f028370709",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "inbox-delivery-detail",
+        "route": "/inbox",
+        "state": "Failed delivery warning, opened from the same synthetic Inbox",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "c0175e239a84035a92e5e3fb25ec903867a6e3e8e0b21b958fe35298e9563fd6",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "ebdee6537ef7184a460e875a32b828939f3ecc5114e4605f94f71304426b6660",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "d156b133f7bb6f3ca5cd5c8b146c01d376509dadbf9672af05ab03c66c1024d5",
+    "verdict": "approve",
+    "scope": "Alle zehn Aufnahmen gepr\u00fcft. Bei 1440 und 390 Pixeln zeigen die Einstellungen beide Modi ohne Zeitlimit. Die Inbox zeigt trotz ruhiger synthetischer Aufgaben in beiden Modi genau die erhaltene Startwarnung und den Zustellfehler, ohne automatische Erinnerung. Beide Warndetails zeigen die zugeh\u00f6rige Aufgabe und Open task. Der Originalumfang referenziert kein Design.",
+    "screens": {
+      "codex-light-settings": {
+        "desktop": {
+          "layout": "Die vollst\u00e4ndige Codex-Karte endet nach dem lesbaren Hinweis zu Codex Light; kein Zeitlimit, kein seitlicher \u00dcberlauf.",
+          "usability": "Laufzeitwahl und Modusauswahl sind sichtbar und klar ihren Beschriftungen zugeordnet."
+        },
+        "phone": {
+          "layout": "Alle drei Abschnitte passen in die Breite; Hinweis, Modusauswahl und Kartenende sind vollst\u00e4ndig sichtbar.",
+          "usability": "Die Modusauswahl steht direkt unter dem Hinweis und frei oberhalb der Tab-Leiste."
+        }
+      },
+      "codextender-settings": {
+        "desktop": {
+          "layout": "Das Portfeld ist der letzte Abschnitt der vollst\u00e4ndigen Karte; kein Restfeld und kein seitlicher \u00dcberlauf.",
+          "usability": "Hilfetext, Modusauswahl und Portwert 4000 sind ohne \u00dcberdeckung lesbar."
+        },
+        "phone": {
+          "layout": "Nach dem Scrollen sind Moduswahl, Hilfetext, Portfeld und Kartenende ohne Zeitlimit vollst\u00e4ndig sichtbar.",
+          "usability": "Das breite Portfeld mit 4000 liegt frei oberhalb der Tab-Leiste und ist erreichbar."
+        }
+      },
+      "inbox-retained-notices": {
+        "desktop": {
+          "layout": "Zwei klar getrennte Zeilen mit vollst\u00e4ndig lesbaren Titeln; ERROR und NOTICE sind auch ohne Farbe unterscheidbar.",
+          "usability": "Z\u00e4hler und Filter stimmen mit der Liste \u00fcberein; beide Warnzeilen sind direkt erreichbar."
+        },
+        "phone": {
+          "layout": "Beide Warnkarten passen ohne seitlichen \u00dcberlauf. Die gek\u00fcrzten Titel lassen Fehler und Startwarnung erkennen.",
+          "usability": "Filter und Warnkarten sind frei zug\u00e4nglich; die ge\u00f6ffneten Details zeigen jeweils den vollst\u00e4ndigen Text."
+        }
+      },
+      "inbox-launch-detail": {
+        "desktop": {
+          "layout": "Die markierte Warnzeile bleibt links sichtbar; rechts sind Launch may have failed, Meldung und Aufgabendaten vollst\u00e4ndig lesbar.",
+          "usability": "Open task ist unten im Detailbereich sichtbar und nicht verdeckt."
+        },
+        "phone": {
+          "layout": "Titel, Meldung und Aufgabendaten brechen im Dialog sauber um, ohne abgeschnitten zu werden.",
+          "usability": "Open task ist unten \u00fcber fast die ganze Breite erreichbar; Schliessen bleibt oben sichtbar."
+        }
+      },
+      "inbox-delivery-detail": {
+        "desktop": {
+          "layout": "Die markierte Fehlerzeile und das Detail mit Delivery failed sind klar getrennt; Meldung und Aufgabendaten sind vollst\u00e4ndig lesbar.",
+          "usability": "Open task bleibt unten im Detailbereich sichtbar, ohne die Fehlermeldung zu \u00fcberdecken."
+        },
+        "phone": {
+          "layout": "Fehlerkennzeichnung, vollst\u00e4ndige Meldung und Aufgabendaten passen ohne seitlichen \u00dcberlauf.",
+          "usability": "Open task ist unten \u00fcber fast die ganze Breite erreichbar und steht getrennt vom Fehlertext."
+        }
+      }
+    }
+  }
+}
