@@ -1,0 +1,1 @@
+- (2026-12-11) Browser verification — When a panel sits beside a scroller, compare against the unscrolled content origin in one DOM sample rather than resetting scroll and reading separate frames.

@@ -1,0 +1,73 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-11-inbox-panel-geometry",
+    "date": "2026-12-11",
+    "unit": {
+      "status": "passed",
+      "passed": 12,
+      "skipped": 0,
+      "total": 12
+    },
+    "e2e": {
+      "status": "passed",
+      "passed": 110,
+      "skipped": 0,
+      "total": 110
+    },
+    "integration": {
+      "status": "not_run"
+    },
+    "pgtap": {
+      "status": "not_run"
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "design_fidelity": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "The mouse detail panel aligns with the list origin within 1 px at 1440 and 1180, stays to the right and returns focus on Escape.",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/118-inbox-devices.spec.ts:137"
+        },
+        {
+          "behavior": "The 1180 touch panel aligns within 1 px while keeping the selected row visible and the right edge within the page gutter.",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/118-inbox-devices.spec.ts:223"
+        },
+        {
+          "behavior": "At 1180 px the list actually scrolls 120 px and still satisfies the 1 px panel alignment tolerance.",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/118-inbox-devices.spec.ts:153-157"
+        }
+      ],
+      "counts": {
+        "testable": 3,
+        "tested": 3,
+        "untestable": 0,
+        "untested_testable": 0
+      }
+    },
+    "surface_verification": {
+      "surface": "web",
+      "runner": "node client/e2e/isolated-stack.mjs --project=chromium --workers=1 --retries=0 --repeat-each=5 --reporter=line,json 118-inbox-devices.spec.ts 118b-inbox-touch-type.spec.ts",
+      "exit_code": 0,
+      "tests_run": 110,
+      "evidence_path": ".shipwright/runs/iterate-2026-12-11-inbox-panel-geometry/surface_verification.log",
+      "timestamp": "2026-12-11T20:47:03.739Z",
+      "attempts": 1
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-11-inbox-panel-geometry",
+    "commit": "92494ebf71564067b4144112d6c1943909fbb776",
+    "dirty": true,
+    "base": null,
+    "release": null
+  }
+}
