@@ -133,7 +133,6 @@ describe("applyRuntimeChokepoint — Codextender branch (Part B.3)", () => {
   });
 
   // @covers FR-01.74
-  // @covers FR-04.22
   it("does not override or supply the permission mode for a claim-authorized executor", async () => {
     const task = makeTask();
     for (const permissionMode of ["dontAsk", undefined]) {

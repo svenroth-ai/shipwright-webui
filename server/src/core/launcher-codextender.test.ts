@@ -206,6 +206,7 @@ describe("buildCodextenderCommands", () => {
     readAndDeleteTokenFile(result.posix, "posix");
   });
 
+  // @covers FR-01.74
   it("plan-review HIGH + PR-review round 8 — cleans up all 7 env vars AND deletes the temp token file after the claude invocation, on all 3 shells", () => {
     const result = buildCodextenderCommands({
       cwd: CWD,
