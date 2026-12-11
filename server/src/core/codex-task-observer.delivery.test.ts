@@ -1,16 +1,6 @@
-/*
- * codex-task-watcher.delivery.test.ts — §5.1's `delivery_pending` branch,
- * split out of codex-task-watcher.test.ts (300-line guideline). Covers the
- * `evidence.delivery_state` branching correction (2026-09-16 review): a
- * `delivery_pending` verdict must never re-poll-forever-looking when the
- * shipped oracle's own `checks_failed`/`closed` branch (delivery_state=
- * "error") fired, never nudge in either delivery_pending case, and — per
- * an external-code-review finding — must not leave a stale delivery_error
- * notice once a later tick reports anything else.
- */
 import { describe, expect, it, vi } from "vitest";
 
-import { CodexTaskWatcher } from "./codex-task-watcher.js";
+import { CodexTaskObserver } from "./codex-task-observer.js";
 import type { ExternalTask } from "./sdk-sessions-store.js";
 import type { OracleOutcome } from "./codex-oracle-runner.js";
 
@@ -48,12 +38,13 @@ function makeDeps(over: { lastDataAt?: number | null; attachCount?: number; now?
   return { deps, write };
 }
 
-describe("CodexTaskWatcher — delivery_pending classification", () => {
+// @covers FR-01.74
+describe("CodexTaskObserver — delivery_pending classification", () => {
   it("delivery_state absent → never nudges, no notice (still re-pollable)", async () => {
     const { deps, write } = makeDeps({
       oracle: { kind: "ok", result: { verdict: "delivery_pending", phase: "iterate", session: "sess-1", evidence: {} } },
     });
-    const w = new CodexTaskWatcher(deps);
+    const w = new CodexTaskObserver(deps);
     await w.tick();
     expect(write).not.toHaveBeenCalled();
     expect(w.snapshot().some((n) => n.kind === "delivery_error")).toBe(false);
@@ -66,7 +57,7 @@ describe("CodexTaskWatcher — delivery_pending classification", () => {
         result: { verdict: "delivery_pending", phase: "iterate", session: "sess-1", evidence: { delivery_state: "indeterminate" } },
       },
     });
-    const w = new CodexTaskWatcher(deps);
+    const w = new CodexTaskObserver(deps);
     await w.tick();
     expect(w.snapshot().some((n) => n.kind === "delivery_error")).toBe(false);
   });
@@ -78,7 +69,7 @@ describe("CodexTaskWatcher — delivery_pending classification", () => {
         result: { verdict: "delivery_pending", phase: "iterate", session: "sess-1", evidence: { delivery_state: "error" } },
       },
     });
-    const w = new CodexTaskWatcher(deps);
+    const w = new CodexTaskObserver(deps);
     await w.tick();
     expect(write).not.toHaveBeenCalled();
     const notice = w.snapshot().find((n) => n.taskId === "t1");
@@ -97,7 +88,7 @@ describe("CodexTaskWatcher — delivery_pending classification", () => {
       })),
       now: () => 20 * 60 * 1000,
     };
-    const w = new CodexTaskWatcher(deps);
+    const w = new CodexTaskObserver(deps);
     await w.tick();
     expect(w.snapshot().find((n) => n.taskId === "t1")?.kind).toBe("delivery_error");
 
@@ -118,7 +109,7 @@ describe("CodexTaskWatcher — delivery_pending classification", () => {
       runOracle: vi.fn(async (): Promise<OracleOutcome> => outcome),
       now: () => 20 * 60 * 1000,
     };
-    const w = new CodexTaskWatcher(deps);
+    const w = new CodexTaskObserver(deps);
     await w.tick();
     expect(w.snapshot().find((n) => n.taskId === "t1")?.kind).toBe("delivery_error");
 

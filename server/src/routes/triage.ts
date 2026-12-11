@@ -69,8 +69,7 @@ const PROMOTED_TASK_ACTION_ID = "new-iterate";
  * for the Claude launch path (`actions-substitute.ts` reads `actionId`, not
  * `phase`), but a Codex-runtime task's launch prompt (`buildCodexCommands`
  * -> `buildCodexPrompt`, launcher-codex.ts) is keyed on `task.phase` — it is
- * what selects the SKILL.md pointer line and what the SHIPWRIGHT-STATUS
- * self-report footer echoes back. Promote never set it, so a Codex-runtime
+ * what selects the SKILL.md pointer line. Promote never set it, so a Codex-runtime
  * promoted task shipped with `phase: undefined` and got no explicit
  * instruction to read the iterate skill at all outside a curated repo's
  * `AGENTS.md` (which most adopted projects don't have). `PROMOTED_TASK_

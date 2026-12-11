@@ -24,11 +24,6 @@ export interface GlobalSettings {
    */
   runtimeDefault?: 'claude' | 'codex';
   /**
-   * Codex Light §5 (AC5) — CodexTaskWatcher's pty-silence trigger, in
-   * minutes. Default 15, floor 5.
-   */
-  codexStallTimeoutMinutes?: number;
-  /**
    * Codextender integration Part B.1 — which MECHANISM runs when a task's
    * runtime is "codex": the real `codex` CLI as a pty TUI ("light", today's
    * behavior, unchanged) or a local LiteLLM proxy re-pointing a real

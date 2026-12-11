@@ -35,13 +35,6 @@ export interface GlobalSettings {
    */
   runtimeDefault?: "claude" | "codex";
   /**
-   * Codex Light §5 (AC5) — the stall-timeout field carried over from the
-   * earlier app-server-based design; now governs `CodexTaskWatcher`'s pty-
-   * silence trigger instead. Minutes, default 15, floor 5 (enforced where
-   * the watcher is constructed, not by this type).
-   */
-  codexStallTimeoutMinutes?: number;
-  /**
    * Codextender integration Part B.1 — which MECHANISM runs when a task's
    * runtime is "codex". See the client mirror's doc comment.
    */

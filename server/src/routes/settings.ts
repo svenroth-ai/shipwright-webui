@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import type { GlobalSettings } from "../types/settings.js";
-import { migrateLegacyRuntimeDefault } from "../core/settings-reader.js";
+import { migrateLegacyRuntimeDefault, withoutRetiredSettings } from "../core/settings-reader.js";
 import { isValidCodextenderPort } from "../core/codextender-proxy-probe.js";
 import { createTaskStatesRoutes } from "./task-states.js";
 
@@ -38,7 +38,7 @@ export function createSettingsRoutes(
       return c.json({
         data: {
           ...DEFAULT_SETTINGS,
-          ...migrateLegacyRuntimeDefault(JSON.parse(content)),
+          ...withoutRetiredSettings(migrateLegacyRuntimeDefault(JSON.parse(content))),
         },
       });
     } catch {
@@ -81,14 +81,14 @@ export function createSettingsRoutes(
           if (content.trim()) {
             existing = {
               ...existing,
-              ...migrateLegacyRuntimeDefault(JSON.parse(content)),
+              ...withoutRetiredSettings(migrateLegacyRuntimeDefault(JSON.parse(content))),
             };
           }
         } catch {
           // Malformed or empty — fall back to defaults.
         }
       }
-      const merged = { ...existing, ...body };
+      const merged = { ...existing, ...withoutRetiredSettings(body) };
       await deps.writeFile(settingsPath, JSON.stringify(merged, null, 2));
       return merged;
     };

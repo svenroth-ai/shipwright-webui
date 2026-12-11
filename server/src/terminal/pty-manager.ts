@@ -205,7 +205,7 @@ interface PtyEntry {
   mirror: HeadlessMirror | null;
   /**
    * Codex Light §5.1 — wall-clock ms of the most recent `pty.onData` chunk,
-   * per-task. `CodexTaskWatcher` reads this via `getLastDataAt()` to decide
+   * per-task. `CodexTaskObserver` reads this via `getLastDataAt()` to decide
    * *when to ask* the completion oracle (silence duration is a TRIGGER, not
    * a verdict — see the spec's rejected I/O-silence-heuristic design
    * history). Initialised at spawn so a never-emitting pty still reports a
@@ -312,7 +312,6 @@ export interface PtyManagerOpts {
   watchdogIntervalMs?: number;
   /** Time source override for tests. Defaults to Date.now. */
   now?: () => number;
-  onOperatorInput?: (taskId: string) => void;
   /**
    * Iterate-2026-05-11 (ADR-088) — wire the @xterm/headless mirror per
    * live pty. Disk persistence is delegated to `snapshotStore.write()`
@@ -453,7 +452,7 @@ export class PtyManager {
   /**
    * Codex Light §5.1 — wall-clock ms of the task's most recent pty output,
    * or `null` when there is no live entry (pty never spawned / already
-   * reaped). `CodexTaskWatcher` computes silence duration from this.
+   * reaped). `CodexTaskObserver` computes silence duration from this.
    */
   getLastDataAt(taskId: string): number | null {
     return this.entries.get(taskId)?.lastDataAt ?? null;
@@ -638,13 +637,13 @@ export class PtyManager {
     }
   }
 
-  /** Chunked + serialized per task (pty-write-chunker.ts). `from: "server"` (answer route, Codex nudge) leaves `lastInputAt` alone (WU 11). */
+  /** Chunked + serialized per task (pty-write-chunker.ts). `from: "server"` (answer route) leaves `lastInputAt` alone (WU 11). */
   write(taskId: string, data: string, from: "operator" | "server" = "operator", onDone?: (err?: Error) => void, shouldAbort?: () => boolean): void {
     const entry = this.entries.get(taskId);
     if (!entry) return void onDone?.(new Error("no session"));
     this.touchIdle(entry);
     entry.hadDataWritten = true; // "no longer virgin": real input, never attach-time (iterate-2026-08-16-task-lifecycle-ux-fixes)
-    if (from === "operator") { entry.lastInputAt = this.nowFn(); this.opts.onOperatorInput?.(taskId); }
+    if (from === "operator") entry.lastInputAt = this.nowFn();
     this.chunkedWriter.write(entry, data, onDone, shouldAbort);
   }
 

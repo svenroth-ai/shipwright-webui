@@ -1,8 +1,6 @@
 /*
  * core/settings-reader.ts — read-only GlobalSettings access for server-side
- * consumers that are not the `/api/settings` route itself (Codex Light
- * §3.5's triage-promote server-side default read, and `CodexTaskWatcher`'s
- * live stall-timeout config). Mirrors `routes/settings.ts` GET's exact
+ * consumers outside `/api/settings`, matching its
  * default-merge behavior so both paths agree on what "no settings.json yet"
  * means; kept as a small, dependency-injected sibling rather than importing
  * the route module itself (which owns PUT's lock/write concerns this reader
@@ -40,6 +38,13 @@ export function migrateLegacyRuntimeDefault(
   return { ...parsed, runtimeDefault: legacy };
 }
 
+// Ignore the retired timeout on read and on the next normal write.
+export function withoutRetiredSettings(settings: Record<string, unknown>): Record<string, unknown> {
+  const copy = { ...settings };
+  delete copy.codexStallTimeoutMinutes;
+  return copy;
+}
+
 export async function readGlobalSettings(
   settingsPath: string,
   deps: SettingsReaderDeps,
@@ -50,7 +55,7 @@ export async function readGlobalSettings(
     if (!content.trim()) return { ...DEFAULT_GLOBAL_SETTINGS };
     return {
       ...DEFAULT_GLOBAL_SETTINGS,
-      ...migrateLegacyRuntimeDefault(JSON.parse(content)),
+      ...withoutRetiredSettings(migrateLegacyRuntimeDefault(JSON.parse(content))),
     };
   } catch {
     return { ...DEFAULT_GLOBAL_SETTINGS };

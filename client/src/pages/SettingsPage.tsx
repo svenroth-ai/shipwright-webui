@@ -55,7 +55,7 @@ const CARDS: Record<SettingsSectionId, (projects: Project[]) => ReactNode> = {
   terminal: () => <TerminalSettingsCard />,
   // Standalone view — hide Triage + Ship's Log (per browser).
   "standalone-view": () => <StandaloneViewCard />,
-  // Codex Light AC1/AC5 — global runtime default + stall timeout.
+  // Global runtime and Codex integration settings.
   codex: () => <CodexSettingsCard />,
   // Custom stack profiles (project / user / built-in) via the resolver.
   "stack-profiles": (projects) => <StackProfilesCard projects={projects} />,

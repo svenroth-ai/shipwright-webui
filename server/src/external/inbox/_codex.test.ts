@@ -1,13 +1,13 @@
 /*
  * external/inbox/_codex.test.ts — the `codex_watcher` inbox kind
- * (Codex Light AC6). Aggregation post-pass over `CodexTaskWatcher`'s
+ * (Codex Light AC6). Aggregation post-pass over `CodexTaskObserver`'s
  * ephemeral `snapshot()`.
  */
 import { describe, it, expect } from "vitest";
 
-import { appendCodexWatcherNotices, appendCodexTerminalSignals } from "./_codex.js";
+import { appendCodexObserverNotices, appendCodexTerminalSignals } from "./_codex.js";
 import type { AggregatedEntry } from "./_types.js";
-import type { CodexWatcherNotice } from "../../core/codex-task-watcher.js";
+import type { CodexObserverNotice } from "../../core/codex-task-observer.js";
 import {
   SdkSessionsStore,
   type SdkSessionsStoreDeps,
@@ -43,20 +43,20 @@ async function makeStore(): Promise<SdkSessionsStore> {
   return store;
 }
 
-function fakeWatcher(notices: CodexWatcherNotice[]) {
+function fakeWatcher(notices: CodexObserverNotice[]) {
   return { snapshot: () => notices };
 }
 
-describe("appendCodexWatcherNotices", () => {
-  it("surfaces a nudge_sent notice as kind codex_watcher", async () => {
+describe("appendCodexObserverNotices", () => {
+  it("surfaces a launch_confirmation_failed notice as kind codex_watcher", async () => {
     const store = await makeStore();
     const task = store.create({ title: "Codex task", cwd: "/c", pluginDirs: [], runtime: "codex" });
 
     const entries: AggregatedEntry[] = [];
-    appendCodexWatcherNotices(entries, {
+    appendCodexObserverNotices(entries, {
       store,
       codexWatcher: fakeWatcher([
-        { taskId: task.taskId, kind: "nudge_sent", detail: "Sent a nudge.", at: 1000 },
+        { taskId: task.taskId, kind: "launch_confirmation_failed", detail: "Launch may have failed.", at: 1000 },
       ]),
     });
 
@@ -65,8 +65,8 @@ describe("appendCodexWatcherNotices", () => {
     expect(entry.kind).toBe("codex_watcher");
     if (entry.kind === "codex_watcher") {
       expect(entry.taskId).toBe(task.taskId);
-      expect(entry.noticeKind).toBe("nudge_sent");
-      expect(entry.detail).toBe("Sent a nudge.");
+      expect(entry.noticeKind).toBe("launch_confirmation_failed");
+      expect(entry.detail).toBe("Launch may have failed.");
       expect(entry.bestEffort).toBe(true);
     }
   });
@@ -76,7 +76,7 @@ describe("appendCodexWatcherNotices", () => {
     const task = store.create({ title: "Codex task", cwd: "/c", pluginDirs: [], runtime: "codex" });
 
     const entries: AggregatedEntry[] = [];
-    appendCodexWatcherNotices(entries, {
+    appendCodexObserverNotices(entries, {
       store,
       codexWatcher: fakeWatcher([
         {
@@ -95,10 +95,10 @@ describe("appendCodexWatcherNotices", () => {
   it("skips a notice for a task that no longer exists (store lookup miss)", async () => {
     const store = await makeStore();
     const entries: AggregatedEntry[] = [];
-    appendCodexWatcherNotices(entries, {
+    appendCodexObserverNotices(entries, {
       store,
       codexWatcher: fakeWatcher([
-        { taskId: "gone", kind: "nudge_sent", detail: "stale", at: 1000 },
+        { taskId: "gone", kind: "launch_confirmation_failed", detail: "stale", at: 1000 },
       ]),
     });
     expect(entries).toHaveLength(0);
@@ -112,11 +112,11 @@ describe("appendCodexWatcherNotices", () => {
     store.patch(failed.taskId, { state: "launch_failed" });
 
     const entries: AggregatedEntry[] = [];
-    appendCodexWatcherNotices(entries, {
+    appendCodexObserverNotices(entries, {
       store,
       codexWatcher: fakeWatcher([
-        { taskId: done.taskId, kind: "nudge_sent", detail: "stale", at: 1000 },
-        { taskId: failed.taskId, kind: "nudge_sent", detail: "stale", at: 1000 },
+        { taskId: done.taskId, kind: "launch_confirmation_failed", detail: "stale", at: 1000 },
+        { taskId: failed.taskId, kind: "launch_confirmation_failed", detail: "stale", at: 1000 },
       ]),
     });
     expect(entries).toHaveLength(0);

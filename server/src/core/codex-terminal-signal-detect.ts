@@ -5,7 +5,7 @@
  * shape (bottom-anchored, bounded, best-effort) but keyed to Codex's own
  * strings instead of Claude's.
  *
- * Evidence: `codex-task-watcher.ts`'s module header previously scoped this
+ * Evidence: `codex-task-observer.ts`'s module header previously scoped this
  * detector OUT as "no verified plain-pty-TUI text pattern to build a
  * detector from yet" — the spec's own §3 confirmation test only exercised
  * `request_user_input` over the APP-SERVER protocol (Stage 2, not v1). That
@@ -28,7 +28,7 @@
  *
  * Independent of the silence-timer/oracle loop (§5.3's own wording) — wired
  * as an Inbox post-pass (`external/inbox/_codex.ts`), not into
- * `CodexTaskWatcher.tick()`, exactly like `terminal_prompt`'s own
+ * `CodexTaskObserver.tick()`, exactly like `terminal_prompt`'s own
  * `appendTerminalPrompts` post-pass.
  */
 

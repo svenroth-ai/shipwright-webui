@@ -1,0 +1,121 @@
+import { describe, expect, it, vi } from "vitest";
+import { CodexTaskObserver } from "./codex-task-observer.js";
+import type { ExternalTask } from "./sdk-sessions-store.js";
+import type { OracleOutcome, OracleVerdict } from "./codex-oracle-runner.js";
+
+function oracle(verdict: OracleVerdict, delivery_state?: "error" | "indeterminate"): OracleOutcome {
+  return { kind: "ok", result: { verdict, phase: "iterate", session: "session", evidence: { delivery_state } } };
+}
+
+function setup(overrides: Partial<ExternalTask> = {}) {
+  const task: ExternalTask = {
+    taskId: "task", sessionUuid: "session", cwd: "/project", pluginDirs: [],
+    projectId: "project", title: "Review a draft", state: "active", runtime: "codex", phase: "iterate",
+    launchedAt: "2026-12-11T00:00:00Z", createdAt: "2026-12-11T00:00:00Z",
+    inbox: { pendingToolUseIds: [], dismissedToolUseIds: [], lastProcessedByteOffset: 0 },
+    ...overrides,
+  };
+  const clock = { now: 0, output: 0 as number | null, input: null as number | null };
+  const store = { list: () => [task], patch: vi.fn().mockReturnValue(task), persist: vi.fn(async () => {}) };
+  const ptyManager = { getLastDataAt: () => clock.output, lastInputAt: () => clock.input, write: vi.fn(), attachCount: () => 0 };
+  const runOracle = vi.fn<() => Promise<OracleOutcome>>().mockResolvedValue(oracle("not_done"));
+  const isAutonomousCampaign = vi.fn(() => false);
+  const observer = new CodexTaskObserver({
+    store, ptyManager, getProjectById: () => ({ path: "/project" }), runOracle,
+    isAutonomousCampaign, now: () => clock.now,
+  });
+  return { task, clock, store, ptyManager, runOracle, isAutonomousCampaign, observer };
+}
+
+// @covers FR-01.74
+describe("Codex task observation", () => {
+  it.each(["light", "codextender"] as const)("never writes or publishes a reminder for a quiet %s task", async (codexIntegrationMode) => {
+    const { observer, clock, store, ptyManager, runOracle } = setup({ codexIntegrationMode });
+    clock.now = 15 * 60 * 1000;
+    for (const outcome of [oracle("not_done"), oracle("no_oracle"), { kind: "failed", reason: "unavailable" }] as const) {
+      runOracle.mockResolvedValue(outcome);
+      await observer.tick();
+      clock.now += 60 * 1000;
+      expect(observer.snapshot()).toEqual([]);
+    }
+    expect(runOracle).toHaveBeenCalledTimes(3);
+    expect(ptyManager.write).not.toHaveBeenCalled();
+    expect(store.patch).not.toHaveBeenCalled();
+  });
+
+  it.each(["active", "closed"] as const)("clears the launch warning on %s", async (resolution) => {
+    const { observer, clock, task, runOracle, store } = setup({ state: "awaiting_external_start" });
+    clock.now = 89_999;
+    await observer.tick();
+    expect(observer.snapshot()).toEqual([]);
+    clock.now++;
+    await observer.tick();
+    expect(observer.snapshot()).toEqual([expect.objectContaining({ kind: "launch_confirmation_failed" })]);
+    expect(task.state).toBe("awaiting_external_start");
+    if (resolution === "active") task.state = "active";
+    if (resolution === "closed") clock.output = null;
+    await observer.tick();
+    expect(observer.snapshot()).toEqual([]);
+    expect(runOracle).not.toHaveBeenCalled();
+    expect(store.patch).not.toHaveBeenCalled();
+  });
+
+  it("does not confuse shell output with confirmation of a launch", async () => {
+    const { observer, clock } = setup({ state: "awaiting_external_start" });
+    clock.now = 90_000;
+    await observer.tick();
+    clock.output = clock.now;
+    await observer.tick();
+    expect(observer.snapshot()).toEqual([expect.objectContaining({ kind: "launch_confirmation_failed" })]);
+  });
+
+  it("keeps an unresolved delivery failure when the transcript becomes idle", async () => {
+    const { observer, clock, task, runOracle } = setup();
+    clock.now = 15 * 60 * 1000;
+    runOracle.mockResolvedValue(oracle("delivery_pending", "error"));
+    await observer.tick();
+    expect(observer.snapshot()).toEqual([expect.objectContaining({ kind: "delivery_error" })]);
+    task.state = "idle";
+    await observer.tick();
+    expect(observer.snapshot()).toEqual([expect.objectContaining({ kind: "delivery_error" })]);
+  });
+
+  it("runs completion only after 15 minutes of inactivity and keeps Done and the board aligned", async () => {
+    const { observer, clock, runOracle, store, ptyManager } = setup();
+    clock.input = 2000;
+    clock.now = clock.input + 15 * 60 * 1000 - 1;
+    await observer.tick();
+    expect(runOracle).not.toHaveBeenCalled();
+    clock.now++;
+    runOracle.mockResolvedValue(oracle("done"));
+    await observer.tick();
+    expect(store.patch).toHaveBeenCalledWith("task", { state: "done", boardColumn: "done" });
+    expect(store.persist).toHaveBeenCalledOnce();
+    expect(ptyManager.write).not.toHaveBeenCalled();
+  });
+
+  it("does not change task state if activity returns during the completion check", async () => {
+    const { observer, clock, runOracle, store } = setup();
+    clock.now = 15 * 60 * 1000;
+    runOracle.mockImplementation(async () => { clock.output = clock.now; return oracle("done"); });
+    await observer.tick();
+    expect(store.patch).not.toHaveBeenCalled();
+  });
+
+  it.each(["active", "awaiting_external_start"] as const)("leaves a campaign-owned %s task to its campaign", async (state) => {
+    const { observer, clock, runOracle, store, isAutonomousCampaign } = setup({ state });
+    clock.now = 15 * 60 * 1000;
+    isAutonomousCampaign.mockReturnValue(true);
+    await observer.tick();
+    expect(runOracle).not.toHaveBeenCalled();
+    expect(store.patch).not.toHaveBeenCalled();
+    expect(observer.snapshot()).toEqual([]);
+  });
+
+  it("does not check completion for Claude tasks without Codex runtime", async () => {
+    const { observer, clock, runOracle } = setup({ runtime: "claude" });
+    clock.now = 15 * 60 * 1000;
+    await observer.tick();
+    expect(runOracle).not.toHaveBeenCalled();
+  });
+});

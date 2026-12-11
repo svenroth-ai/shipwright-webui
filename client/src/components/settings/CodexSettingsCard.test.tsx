@@ -1,6 +1,6 @@
 /*
  * CodexSettingsCard.test.tsx — Codex Light AC1/AC5: the global runtime
- * default + stall-timeout Settings controls.
+ * default and Codex integration Settings controls.
  */
 import { afterEach, describe, expect, it } from "vitest";
 import { render, screen, waitFor, cleanup, fireEvent } from "@testing-library/react";
@@ -58,60 +58,6 @@ describe("CodexSettingsCard", () => {
     await waitFor(() => expect(screen.getByTestId("runtime-toggle")).toBeInTheDocument());
     await user.click(screen.getByTestId("runtime-codex"));
     await waitFor(() => expect(putBodies).toContainEqual({ runtimeDefault: "codex" }));
-  });
-
-  it("defaults the stall-timeout input to 15 minutes when unset", async () => {
-    server.use(
-      http.get("/api/settings", () => HttpResponse.json({ data: {} })),
-    );
-    renderCard();
-    await waitFor(() =>
-      expect((screen.getByTestId("settings-codex-stall-timeout-input") as HTMLInputElement).value).toBe("15"),
-    );
-  });
-
-  it("reflects a persisted stall-timeout value", async () => {
-    server.use(
-      http.get("/api/settings", () => HttpResponse.json({ data: { codexStallTimeoutMinutes: 20 } })),
-    );
-    renderCard();
-    await waitFor(() =>
-      expect((screen.getByTestId("settings-codex-stall-timeout-input") as HTMLInputElement).value).toBe("20"),
-    );
-  });
-
-  it("saves a valid stall-timeout change", async () => {
-    const putBodies: Record<string, unknown>[] = [];
-    server.use(
-      http.get("/api/settings", () => HttpResponse.json({ data: {} })),
-      http.put("/api/settings", async ({ request }) => {
-        const body = (await request.json()) as Record<string, unknown>;
-        putBodies.push(body);
-        return HttpResponse.json({ data: body });
-      }),
-    );
-    renderCard();
-    const input = await screen.findByTestId("settings-codex-stall-timeout-input");
-    fireEvent.change(input, { target: { value: "30" } });
-    await waitFor(() => expect(putBodies).toContainEqual({ codexStallTimeoutMinutes: 30 }));
-  });
-
-  it("shows an inline error and does NOT save a value below the 5-minute floor", async () => {
-    const putBodies: Record<string, unknown>[] = [];
-    server.use(
-      http.get("/api/settings", () => HttpResponse.json({ data: {} })),
-      http.put("/api/settings", async ({ request }) => {
-        putBodies.push((await request.json()) as Record<string, unknown>);
-        return HttpResponse.json({ data: {} });
-      }),
-    );
-    renderCard();
-    const input = await screen.findByTestId("settings-codex-stall-timeout-input");
-    fireEvent.change(input, { target: { value: "2" } });
-    await waitFor(() =>
-      expect(screen.getByTestId("settings-codex-stall-timeout-error")).toHaveTextContent("Minimum is 5"),
-    );
-    expect(putBodies.some((b) => "codexStallTimeoutMinutes" in b)).toBe(false);
   });
 
   it("defaults availability to 'both' and integration mode to 'light' when unset", async () => {

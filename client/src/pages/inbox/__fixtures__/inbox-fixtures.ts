@@ -70,8 +70,8 @@ export function makeCodexWatcherItem(
     taskId: "task-1",
     sessionUuid: "sess-1",
     taskTitle: "task-1",
-    noticeKind: "nudge_sent",
-    detail: "Sent a nudge — the completion oracle reports this run isn't done yet.",
+    noticeKind: "launch_confirmation_failed",
+    detail: "The terminal did not confirm launch.",
     bestEffort: true,
     ...overrides,
   };

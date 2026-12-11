@@ -74,6 +74,7 @@ describe("sdk-sessions-validate — runtime backfill (pre-Codex-Light rows)", ()
           state: "active",
           runtime: "codex",
           codexIntegrationMode: "codextender",
+          codexNudgeBudget: { sent: 2, lastSentAt: 123 },
           createdAt: "2026-01-01T00:00:00Z",
           inbox: { pendingToolUseIds: [], dismissedToolUseIds: [], lastProcessedByteOffset: 0 },
         },
@@ -82,5 +83,6 @@ describe("sdk-sessions-validate — runtime backfill (pre-Codex-Light rows)", ()
     const store = new SdkSessionsStore(path, inMemoryDeps({ [path]: payload }));
     await store.load();
     expect(store.get("codex-task")).toMatchObject({ runtime: "codex", codexIntegrationMode: "codextender" });
+    expect(store.get("codex-task")).not.toHaveProperty("codexNudgeBudget");
   });
 });

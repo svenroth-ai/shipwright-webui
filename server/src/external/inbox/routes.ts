@@ -10,10 +10,8 @@
  *   - `lead_question` — a leadwright follow-up WRITTEN onto the task's
  *     `description` (FR-04.19), not derived from a JSONL/terminal read
  *     — see `./_lead.ts`.
- *   - `codex_watcher` — a notice from `CodexTaskWatcher`'s ephemeral,
- *     in-memory snapshot (Codex Light AC6: auto-nudge outcome,
- *     delivery_pending errors, unresolved no_oracle self-checks, failed
- *     launch confirmations) — see `./_codex.ts`.
+ *   - `codex_watcher` — a notice from `CodexTaskObserver`'s ephemeral,
+ *     in-memory snapshot (failed deliveries and launch confirmations) — see `./_codex.ts`.
  *   - `codex_approval` / `codex_error` — a pending Codex approval dialog or
  *     a structured Codex error visible in the LIVE embedded terminal
  *     (Codex Light §5.3/AC6), independent of the silence-timer/oracle loop
@@ -42,8 +40,8 @@ import {
   LEAD_QUESTION_DISMISS_PREFIX,
 } from "./_lead.js";
 import { appendPhaseGates } from "./_phase-gate.js";
-import { appendCodexWatcherNotices, appendCodexTerminalSignals } from "./_codex.js";
-import type { CodexTaskWatcher } from "../../core/codex-task-watcher.js";
+import { appendCodexObserverNotices, appendCodexTerminalSignals } from "./_codex.js";
+import type { CodexTaskObserver } from "../../core/codex-task-observer.js";
 import type { AggregatedEntry } from "./_types.js";
 
 export interface InboxRouterDeps {
@@ -55,10 +53,10 @@ export interface InboxRouterDeps {
   };
   /**
    * Codex Light AC6 — optional so pre-existing callers/tests that don't
-   * construct a `CodexTaskWatcher` keep working; production (index.ts)
+   * construct a `CodexTaskObserver` keep working; production (index.ts)
    * wires the singleton. Absent → the inbox emits no `codex_watcher` rows.
    */
-  codexWatcher?: Pick<CodexTaskWatcher, "snapshot">;
+  codexWatcher?: Pick<CodexTaskObserver, "snapshot">;
   /** WU 4A2 — `assistant_session` rows (assistant-start/liveness-route.ts); presence-gated there. */
   assistantNotices?: () => AggregatedEntry[];
 }
@@ -74,7 +72,7 @@ export function createInboxRouter(deps: InboxRouterDeps): Hono {
     });
     appendTerminalPrompts(entries, { store, ptyManager });
     appendLeadQuestions(entries, { store });
-    if (codexWatcher) appendCodexWatcherNotices(entries, { store, codexWatcher });
+    if (codexWatcher) appendCodexObserverNotices(entries, { store, codexWatcher });
     appendCodexTerminalSignals(entries, { store, ptyManager });
     await appendPhaseGates(entries, { store });
     // FR-01.82: a work session's waiting row only when nothing above lists the task already.

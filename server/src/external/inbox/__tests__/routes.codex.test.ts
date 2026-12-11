@@ -60,7 +60,7 @@ async function makeApp(): Promise<{ app: Hono; store: SdkSessionsStore }> {
 describe("createInboxRouter — GET /api/external/inbox — codex_watcher", () => {
   beforeEach(() => clearInboxDeriveCache());
 
-  it("surfaces a CodexTaskWatcher notice as kind codex_watcher when codexWatcher is wired", async () => {
+  it("surfaces a CodexTaskObserver notice as kind codex_watcher when codexWatcher is wired", async () => {
     const store = new SdkSessionsStore("/store/sdk-sessions.json", inMemoryDeps());
     await store.load();
     const task = store.create({ title: "Codex task", cwd: "/c", pluginDirs: [], runtime: "codex" });
@@ -74,7 +74,7 @@ describe("createInboxRouter — GET /api/external/inbox — codex_watcher", () =
         ptyManager: { get: () => undefined },
         codexWatcher: {
           snapshot: () => [
-            { taskId: task.taskId, kind: "nudge_sent", detail: "Sent a nudge.", at: 1000 },
+            { taskId: task.taskId, kind: "launch_confirmation_failed", detail: "Launch may have failed.", at: 1000 },
           ],
         },
       }),
@@ -87,7 +87,7 @@ describe("createInboxRouter — GET /api/external/inbox — codex_watcher", () =
     expect(body.items).toHaveLength(1);
     expect(body.items[0].kind).toBe("codex_watcher");
     expect(body.items[0].taskId).toBe(task.taskId);
-    expect(body.items[0].noticeKind).toBe("nudge_sent");
+    expect(body.items[0].noticeKind).toBe("launch_confirmation_failed");
   });
 
   it("emits no codex_watcher rows when codexWatcher is not wired (legacy/test callers)", async () => {

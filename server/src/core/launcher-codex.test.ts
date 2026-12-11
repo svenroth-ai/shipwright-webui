@@ -237,6 +237,7 @@ describe("launcher-codex.buildCodexCommands", () => {
     expect(c.powershell).not.toMatch(/[\r\n]/);
   });
 
+  // @covers FR-01.74
   it("powershell form decodes back to the exact original multi-line prompt", () => {
     const description = "Line one of the task.\n\nLine two, after a blank line.";
     const c = buildCodexCommands({ cwd: CWD, phase: "iterate", description, hasAgentsMd: false });
@@ -244,7 +245,7 @@ describe("launcher-codex.buildCodexCommands", () => {
     expect(match).not.toBeNull();
     const decoded = Buffer.from(match![1], "base64").toString("utf8");
     expect(decoded).toContain(description);
-    expect(decoded).toContain("SHIPWRIGHT-STATUS");
+    expect(decoded).toBe(buildCodexPrompt({ phase: "iterate", description, hasAgentsMd: false }));
   });
 
   it("cmd and posix forms are untouched -- the fix is scoped to PowerShell only", () => {
@@ -281,9 +282,10 @@ describe("launcher-codex.buildCodexPrompt", () => {
     expect(prompt).toContain("plugins/shipwright-build/skills/build/SKILL.md");
   });
 
-  it("always ends with a SHIPWRIGHT-STATUS self-report instruction (§5.4)", () => {
+  // @covers FR-01.74
+  it("does not request a structured terminal report", () => {
     const prompt = buildCodexPrompt({ phase: "test", hasAgentsMd: false });
-    expect(prompt).toContain("SHIPWRIGHT-STATUS");
+    expect(prompt).not.toContain("SHIPWRIGHT-STATUS");
   });
 
   it("includes the description as the task brief", () => {

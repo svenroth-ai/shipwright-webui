@@ -3,7 +3,7 @@
  * (iterate-2026-11-04-standalone-ui-followups).
  *   - Standalone view: the wizard/welcome screen offers ONLY "Register an existing project".
  *   - Standalone view: Settings has no Stack Profiles card.
- *   - Settings → Codex: "Claude only" hides run-mode + stall-timeout.
+ *   - Settings → Codex: "Claude only" hides the integration mode.
  * @covers FR-01.51
  */
 import { test, expect } from "@playwright/test";
@@ -62,12 +62,27 @@ test.describe("standalone view", () => {
   });
 });
 
-// @covers FR-01.51
-test("Claude only hides the Codex run-mode and stall-timeout sections", async ({ page }) => {
-  await page.goto("/settings");
-  await page.getByTestId("settings-codex-availability-select").selectOption("claude_only");
-  await expect(page.getByTestId("settings-codex-integration-mode")).toHaveCount(0);
-  await expect(page.getByTestId("settings-codex-stall-timeout")).toHaveCount(0);
-  await page.getByTestId("settings-codex-availability-select").selectOption("both");
-  await expect(page.getByTestId("settings-codex-stall-timeout")).toBeVisible();
+// @covers FR-01.74
+test("Codex Settings keeps integration controls but retires the stall timeout", async ({ page }) => {
+  const original = (await (await page.request.get("/api/settings")).json()).data;
+  const put = (data: object) => page.request.put("/api/settings", { data });
+  try {
+    const retired = await put({ codexStallTimeoutMinutes: 47, codexAvailability: "both", codexIntegrationMode: "light" });
+    expect(retired.ok()).toBe(true);
+    expect((await retired.json()).data).not.toHaveProperty("codexStallTimeoutMinutes");
+    await page.goto("/settings");
+    await expect(page.getByTestId("settings-codex-integration-mode-select")).toHaveValue("light");
+    await expect(page.getByTestId("settings-codex-stall-timeout")).toHaveCount(0);
+    const saveMode = page.waitForResponse((r) => r.url().endsWith("/api/settings") && r.request().method() === "PUT");
+    await page.getByTestId("settings-codex-integration-mode-select").selectOption("codextender");
+    expect((await saveMode).ok()).toBe(true);
+    await expect(page.getByTestId("settings-codextender-port-input")).toBeVisible();
+    await expect(page.getByTestId("settings-codex-stall-timeout")).toHaveCount(0);
+    const saveAvailability = page.waitForResponse((r) => r.url().endsWith("/api/settings") && r.request().method() === "PUT");
+    await page.getByTestId("settings-codex-availability-select").selectOption("claude_only");
+    expect((await saveAvailability).ok()).toBe(true);
+    await expect(page.getByTestId("settings-codex-integration-mode")).toHaveCount(0);
+  } finally {
+    await put({ codexAvailability: original.codexAvailability ?? "both", codexIntegrationMode: original.codexIntegrationMode ?? "light" });
+  }
 });
