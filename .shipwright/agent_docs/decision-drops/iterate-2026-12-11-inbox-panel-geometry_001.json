@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-11-inbox-panel-geometry",
+  "date": "2026-12-11",
+  "section": "Iterate — test: Inbox panel geometry",
+  "title": "Measure the Inbox panel and the list in one coordinate space",
+  "context": "The list scrolls inside its own viewport; the side panel does not. Mixing their raw top coordinates made both 1180 px browser assertions intermittent.",
+  "decision": "Take a single browser geometry snapshot and add back the live list offset before comparing the unscrolled top. A deliberate 120 px scroll pins the regression.",
+  "consequences": "All geometry, focus, visibility and contrast tolerances remain intact. No product or requirement changes.",
+  "rationale": "",
+  "rejected": "",
+  "commit": "",
+  "architecture_impact": "none",
+  "spec_ref": "",
+  "kind": "finished-work",
+  "supersedes_none": true
+}

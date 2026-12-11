@@ -42,6 +42,20 @@ const item = (over: Record<string, unknown>) => ({
 
 const reminder = (over: Record<string, unknown>) => ({ why: null, decided: null, open: null, command: null, links: [], severity: null, ...over });
 
+/** Read both boxes and the list offset from the same layout frame. */
+export async function inboxPanelGeometry(page: Page) {
+  return page.getByTestId("inbox-list-column").evaluate((list) => {
+    const panel = document.querySelector('[data-testid="inbox-detail-panel"]')!.getBoundingClientRect();
+    const listBox = list.getBoundingClientRect();
+    const scrollTop = list.parentElement!.scrollTop;
+    // The panel sits beside the scrollport, not inside the scrolling content.
+    return {
+      topDelta: Math.abs(panel.top - (listBox.top + scrollTop)),
+      panelLeft: panel.left, panelRight: panel.right, listRight: listBox.right, scrollTop,
+    };
+  });
+}
+
 /** Mocks every source of the Inbox; returns the decisions the page sent. */
 export async function mockInbox(page: Page): Promise<string[]> {
   const sent: string[] = [];
