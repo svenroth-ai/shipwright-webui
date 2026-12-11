@@ -54,10 +54,15 @@ export class CodexTaskObserver {
       const allTasks = this.deps.store.list();
       const tasks = allTasks.filter((task) => task.runtime === "codex" &&
         (task.state === "active" || task.state === "awaiting_external_start"));
-      // An idle transcript is not evidence that a delivery failure resolved.
-      const unfinished = new Set(allTasks.filter((task) => task.state !== "done").map((task) => task.taskId));
-      for (const id of this.notices.keys()) {
-        if (!unfinished.has(id)) this.notices.delete(id);
+      const states = new Map(allTasks.map((task) => [task.taskId, task.state]));
+      for (const [id, notice] of this.notices) {
+        const state = states.get(id);
+        // A launch may be acknowledged and become idle between ticks. An idle
+        // transcript resolves a launch warning, but not a delivery failure.
+        if (!state || state === "done" ||
+          (notice.kind === "launch_confirmation_failed" && state !== "awaiting_external_start")) {
+          this.notices.delete(id);
+        }
       }
       const claimedThreadIds = new Set(allTasks.flatMap((task) => task.threadId ? [task.threadId] : []));
       for (const task of tasks) await this.checkTask(task, claimedThreadIds);
@@ -105,7 +110,6 @@ export class CodexTaskObserver {
       // Terminal output alone does not confirm that the session started.
       return;
     }
-    if (this.notices.get(taskId)?.kind === "launch_confirmation_failed") this.notices.delete(taskId);
     if (silenceMs < COMPLETION_CHECK_QUIET_MS || !project) return;
 
     const outcome = await this.deps.runOracle({

@@ -70,14 +70,16 @@ describe("Codex task observation", () => {
   });
 
   it("keeps an unresolved delivery failure when the transcript becomes idle", async () => {
-    const { observer, clock, task, runOracle } = setup();
+    const { observer, clock, task, runOracle, store } = setup();
     clock.now = 15 * 60 * 1000;
-    runOracle.mockResolvedValue(oracle("delivery_pending", "error"));
+    runOracle.mockResolvedValueOnce(oracle("delivery_pending", "error")).mockResolvedValue(oracle("done"));
     await observer.tick();
     expect(observer.snapshot()).toEqual([expect.objectContaining({ kind: "delivery_error" })]);
     task.state = "idle";
     await observer.tick();
     expect(observer.snapshot()).toEqual([expect.objectContaining({ kind: "delivery_error" })]);
+    expect(runOracle).toHaveBeenCalledOnce();
+    expect(store.patch).not.toHaveBeenCalled();
   });
 
   it("runs completion only after 15 minutes of inactivity and keeps Done and the board aligned", async () => {

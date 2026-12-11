@@ -16,6 +16,7 @@ import {
   type SdkSessionsStoreDeps,
 } from "../../../core/sdk-sessions-store.js";
 import { SessionWatcher } from "../../../core/session-watcher.js";
+import { CodexTaskObserver } from "../../../core/codex-task-observer.js";
 
 function inMemoryDeps(): SdkSessionsStoreDeps {
   const files = new Map<string, string>();
@@ -60,25 +61,23 @@ async function makeApp(): Promise<{ app: Hono; store: SdkSessionsStore }> {
 describe("createInboxRouter — GET /api/external/inbox — codex_watcher", () => {
   beforeEach(() => clearInboxDeriveCache());
 
-  it("surfaces a CodexTaskObserver notice as kind codex_watcher when codexWatcher is wired", async () => {
+  // @covers FR-01.74
+  it("surfaces an unconfirmed launch and clears it after acknowledgement between ticks", async () => {
     const store = new SdkSessionsStore("/store/sdk-sessions.json", inMemoryDeps());
     await store.load();
     const task = store.create({ title: "Codex task", cwd: "/c", pluginDirs: [], runtime: "codex" });
+    store.patch(task.taskId, { state: "awaiting_external_start" });
+    const codexWatcher = new CodexTaskObserver({
+      store,
+      ptyManager: { getLastDataAt: () => 0 },
+      getProjectById: () => undefined,
+      runOracle: async () => { throw new Error("unexpected completion check"); },
+      now: () => 90_000,
+    });
     const watcher = new SessionWatcher({ projectsDir: "/projects" });
     const app = new Hono();
-    app.route(
-      "/",
-      createInboxRouter({
-        store,
-        watcher,
-        ptyManager: { get: () => undefined },
-        codexWatcher: {
-          snapshot: () => [
-            { taskId: task.taskId, kind: "launch_confirmation_failed", detail: "Launch may have failed.", at: 1000 },
-          ],
-        },
-      }),
-    );
+    app.route("/", createInboxRouter({ store, watcher, ptyManager: { get: () => undefined }, codexWatcher }));
+    await codexWatcher.tick();
 
     const res = await app.request("/api/external/inbox");
     const body = (await res.json()) as {
@@ -88,6 +87,12 @@ describe("createInboxRouter — GET /api/external/inbox — codex_watcher", () =
     expect(body.items[0].kind).toBe("codex_watcher");
     expect(body.items[0].taskId).toBe(task.taskId);
     expect(body.items[0].noticeKind).toBe("launch_confirmation_failed");
+
+    store.patch(task.taskId, { state: "active" });
+    store.patch(task.taskId, { state: "idle" });
+    await codexWatcher.tick();
+    const resolved = await app.request("/api/external/inbox");
+    expect((await resolved.json()).items).toEqual([]);
   });
 
   it("emits no codex_watcher rows when codexWatcher is not wired (legacy/test callers)", async () => {
