@@ -137,9 +137,34 @@ export function buildCodextenderCommands(args: CodextenderLaunchArgs): CopyComma
 
 export class CodextenderCommandContractError extends Error {}
 
-// Match a complete direct invocation head, not arbitrary shell code. Quoted
-// argv values must stay whole so prompt text cannot look like a mode flag.
+// Decode only lexical quoting for comparison. Never evaluate expansions or
+// rebuild prompt arguments from the decoded words.
+function decodeOptionWord(word: string, shell: keyof CopyCommandForms): string {
+  if (shell === "cmd") {
+    return word.replace(/\\*"/g, (part) => {
+      const slashes = part.length - 1;
+      return "\\".repeat(Math.floor(slashes / 2)) + (slashes % 2 ? '"' : "");
+    });
+  }
+  if (shell === "powershell") {
+    return word.replace(/'(?:''|[^'])*'|"(?:`.|[^"`])*"|`./g, (part) => {
+      if (part.startsWith("`")) return part;
+      const text = part.slice(1, -1);
+      return part.startsWith("'") ? text.replace(/''/g, "'") : text;
+    });
+  }
+  return word.replace(/'[^']*'|"(?:\\.|[^"\\])*"|\\./g, (part) => {
+    if (part.startsWith("\\")) return part.slice(1);
+    const text = part.slice(1, -1);
+    return part.startsWith("'") ? text : text.replace(/\\([$`"\\])/g, "$1");
+  });
+}
+
+// This is a direct, single-line invocation contract, not a shell interpreter.
 function withCodextenderAutoMode(command: string, shell: keyof CopyCommandForms): string {
+  if (/[\r\n]/.test(command)) {
+    throw new CodextenderCommandContractError("Codextender requires a single-line Claude command in the project action template.");
+  }
   const head = /^[ \t]*(?:&[ \t]*)?(?:claude(?:\.exe)?|"claude(?:\.exe)?"|'claude(?:\.exe)?')(?=[ \t]|$)/i.exec(command)?.[0];
   if (!head) {
     throw new CodextenderCommandContractError("Codextender requires a direct Claude command in the project action template.");
@@ -157,15 +182,14 @@ function withCodextenderAutoMode(command: string, shell: keyof CopyCommandForms)
     if (!match || match[1].startsWith("#")) {
       throw new CodextenderCommandContractError("Codextender requires one direct Claude command without shell operators in the project action template.");
     }
-    tokens.push(match[1]);
+    tokens.push(decodeOptionWord(match[1], shell));
   }
-  const unquote = (value: string) => value.replace(/^(?:'([^']*)'|"([^"]*)")$/, "$1$2");
   const modes: string[] = [];
   for (let i = 0; i < tokens.length; i++) {
-    const token = unquote(tokens[i]);
+    const token = tokens[i];
     if (token === "--") break;
-    if (token === "--permission-mode") modes.push(unquote(tokens[++i] ?? ""));
-    else if (token.startsWith("--permission-mode=")) modes.push(unquote(token.slice("--permission-mode=".length)));
+    if (token === "--permission-mode") modes.push(tokens[++i] ?? "");
+    else if (token.startsWith("--permission-mode=")) modes.push(token.slice("--permission-mode=".length));
     // These launcher options take a value, even when it looks like a flag.
     else if (["--session-id", "--resume", "--name", "-n", "--add-dir", "--plugin-dir", "--tools"].includes(token)) i++;
   }

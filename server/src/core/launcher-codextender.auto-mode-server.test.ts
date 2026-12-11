@@ -37,6 +37,32 @@ describe("interactive Codextender launches", () => {
   });
 
   // @covers FR-01.74
+  it.each(['--permission-mode="auto"', '"--permission-mode" "auto"'])(
+    "preserves one auto option in a shared template: %s", (option) => {
+      const commands = wrap({
+        powershell: buildCdPrefix("powershell", cwd) + `claude ${option}`,
+        cmd: buildCdPrefix("cmd", cwd) + `claude ${option}`,
+        posix: buildCdPrefix("posix", cwd) + `claude ${option}`,
+      });
+      for (const shell of shellForms) expect(commands[shell]).toContain(`claude ${option}`);
+    },
+  );
+
+  // @covers FR-01.74
+  it("recognizes a POSIX flag formed from adjacent quoted segments", () => {
+    const plain = buildCopyCommands({ sessionUuid, cwd });
+    plain.posix = buildCdPrefix("posix", cwd) + `claude --permission-"mode" auto`;
+    expect(wrap(plain).posix).toContain(`claude --permission-"mode" auto`);
+  });
+
+  // @covers FR-01.74
+  it("rejects a shared mode value with literal single quotes in cmd", () => {
+    const invocation = "claude --permission-mode='auto'";
+    const forms = Object.fromEntries(shellForms.map((shell) => [shell, buildCdPrefix(shell, cwd) + invocation]));
+    expect(() => wrap(forms as CopyCommandForms)).toThrow(/Codextender requires auto permission mode/);
+  });
+
+  // @covers FR-01.74
   it("treats a flag-shaped task title as the value of --name", () => {
     const commands = wrap(buildCopyCommands({ sessionUuid, cwd, title: "--permission-mode=default" }));
     for (const shell of shellForms) {
@@ -52,6 +78,8 @@ describe("interactive Codextender launches", () => {
     "helper claude",
     "claude --name demo; echo --permission-mode auto",
     "claude --name demo # --permission-mode auto",
+    "claude --permission-mode auto\n",
+    "claude --name 'demo\r\ntext'",
   ])(
     "rejects an ambiguous or conflicting template: %s", (invocation) => {
       const commands = buildCopyCommands({ sessionUuid, cwd });
