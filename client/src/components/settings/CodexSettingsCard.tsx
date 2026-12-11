@@ -3,7 +3,7 @@
  * Part B.1 widened this from a single "Codex Light" toggle to three
  * independent switches — the header stays "Codex" for both mechanisms).
  *
- * Four server-backed (GET/PUT /api/settings) global switches:
+ * Server-backed (GET/PUT /api/settings) global switches:
  *   - `runtimeDefault` — Goal 1's whole point ("flip everything to Codex
  *     when Claude Pro/Max quota is exhausted, without touching every task
  *     individually") needs exactly one global switch, distinct from
@@ -16,13 +16,7 @@
  *   - `codexIntegrationMode` — which mechanism a Codex-runtime task uses:
  *     the real `codex` CLI pty TUI ("light") or the local Codextender proxy
  *     re-pointing a real `claude` process ("codextender").
- *   - `codexStallTimeoutMinutes` — governs `CodexTaskWatcher`'s pty-silence
- *     trigger (§5.1) — the floor (5 min) is enforced server-side at watcher
- *     construction, not by this input; the input only rejects a value below
- *     that floor from ever being saved, so the operator gets immediate
- *     feedback instead of a silently-clamped number. Codex-Light-specific
- *     (Codextender has no pty-silence oracle — it's an ordinary Claude
- *     session).
+ *   - `codextenderPort` — the local proxy port.
  *
  * Applies immediately on change (no separate Save button), mirroring
  * TerminalSettingsCard's own immediate-apply UX for this page.
@@ -35,8 +29,6 @@ import type { GlobalSettings } from "../../types/settings";
 import { CodexSettingsCardFields } from "./CodexSettingsCardFields";
 import { settingsCardStyle } from "./settingsCardStyle";
 
-const MIN_STALL_TIMEOUT_MINUTES = 5;
-const DEFAULT_STALL_TIMEOUT_MINUTES = 15;
 const DEFAULT_CODEXTENDER_PORT = 4000;
 
 type IntegrationMode = NonNullable<GlobalSettings["codexIntegrationMode"]>;
@@ -47,8 +39,6 @@ export function CodexSettingsCard() {
   const saveSettings = useSaveSettings();
 
   const [runtime, setRuntimeState] = useState<RuntimeValue>("claude");
-  const [stallMinutes, setStallMinutesState] = useState<number>(DEFAULT_STALL_TIMEOUT_MINUTES);
-  const [stallError, setStallError] = useState<string | null>(null);
   const [integrationMode, setIntegrationModeState] = useState<IntegrationMode>("light");
   const [availability, setAvailabilityState] = useState<Availability>("both");
   const [port, setPortState] = useState<number>(DEFAULT_CODEXTENDER_PORT);
@@ -59,7 +49,6 @@ export function CodexSettingsCard() {
   useEffect(() => {
     if (!settings) return;
     setRuntimeState(settings.runtimeDefault ?? "claude");
-    setStallMinutesState(settings.codexStallTimeoutMinutes ?? DEFAULT_STALL_TIMEOUT_MINUTES);
     setIntegrationModeState(settings.codexIntegrationMode ?? "light");
     setAvailabilityState(settings.codexAvailability ?? "both");
     setPortState(settings.codextenderPort ?? DEFAULT_CODEXTENDER_PORT);
@@ -90,18 +79,6 @@ export function CodexSettingsCard() {
     saveSettings.mutate({ codextenderPort: next });
   };
 
-  const changeStallMinutes = (raw: string): void => {
-    const next = Number(raw);
-    if (!Number.isFinite(next)) return;
-    setStallMinutesState(next);
-    if (next < MIN_STALL_TIMEOUT_MINUTES) {
-      setStallError(`Minimum is ${MIN_STALL_TIMEOUT_MINUTES} minutes.`);
-      return;
-    }
-    setStallError(null);
-    saveSettings.mutate({ codexStallTimeoutMinutes: next });
-  };
-
   return (
     <section
       className="settings-card flex flex-col gap-2"
@@ -126,10 +103,6 @@ export function CodexSettingsCard() {
           port={port}
           changePort={changePort}
           defaultPort={DEFAULT_CODEXTENDER_PORT}
-          stallMinutes={stallMinutes}
-          changeStallMinutes={changeStallMinutes}
-          stallError={stallError}
-          minStallTimeoutMinutes={MIN_STALL_TIMEOUT_MINUTES}
         />
       </div>
     </section>

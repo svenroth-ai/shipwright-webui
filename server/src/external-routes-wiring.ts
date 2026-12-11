@@ -17,7 +17,7 @@ import type { SnapshotStore } from "./terminal/snapshot-store.js";
 import type { PtyManager } from "./terminal/pty-manager.js";
 import type { ServerConfig } from "./config.js";
 import type { CreateExternalRoutesArgs } from "./external/create-external-routes-args.js";
-import type { CodexTaskWatcher } from "./core/codex-task-watcher.js";
+import type { CodexTaskObserver } from "./core/codex-task-observer.js";
 import type { TrustedOriginPolicy } from "./lib/resolveTrustedOrigins.js";
 import { wireAssistantStart, type AssistantStartWiring } from "./external/assistant-start/wiring.js";
 import { fileOperatorRouteAudit } from "./lib/operator-route-guard.js";
@@ -41,7 +41,7 @@ export interface ExternalRoutesWiringDeps {
   honoHost: string;
   config: ServerConfig;
   /** Codex Light AC6 — feeds `codex_watcher` inbox rows. */
-  codexWatcher?: Pick<CodexTaskWatcher, "snapshot">;
+  codexWatcher?: Pick<CodexTaskObserver, "snapshot">;
   /** Codextender integration Part B.6 — see `CreateExternalRoutesArgs`. */
   getCodexIntegrationMode?: () => Promise<"light" | "codextender" | undefined>;
   getCodextenderPort?: () => Promise<number | undefined>;

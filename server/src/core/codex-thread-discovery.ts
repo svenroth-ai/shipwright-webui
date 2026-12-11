@@ -20,7 +20,7 @@
  * file to the task that spawned it without Codex ever needing to accept a
  * caller-supplied id.
  *
- * Consumed by `CodexTaskWatcher` (`codex-task-watcher.ts`): on every tick,
+ * Consumed by `CodexTaskObserver` (`codex-task-observer.ts`): on every tick,
  * a live Codex task with no `threadId` yet gets one discovery attempt;
  * `null` is not an error (the rollout file may not have flushed to disk
  * yet, or Codex may still be starting up) — the caller just retries next

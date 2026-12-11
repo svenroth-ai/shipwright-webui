@@ -1,0 +1,466 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-11-retire-codex-stall-reminders",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-11T16:26:05.767604+00:00",
+      "disposition": "closed by reason_code independent-review-follows",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "independent-review-follows"
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 13,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "Add an explicit read-side rule: unknown/obsolete reminder kinds are skipped or dropped on load (and ideally filtered out on next save), and pin this with a test loading a fixture inbox containing reminder entries.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "State explicitly that the settings save path drops the obsolete key, and test one save-after-legacy-load cycle to confirm the key disappears on next write.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "Trace every consumer of the activity clocks and either remove them or pin their post-change behavior with a test. Don't keep dead inputs \"just in case.\"",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "dependency",
+          "file": null,
+          "line": null,
+          "finding": "Add an explicit server test: POST/PUT settings containing the legacy key succeeds and the key is not persisted.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "Enumerate the prompt construction sites for both modes in the plan and test each.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "approach",
+          "file": null,
+          "line": null,
+          "finding": "Prefer recording-mock assertion of \"no write calls\" over long wall-clock waits where possible.  Overall assessment: The approach is sound and correctly rejects the flag-based alternative; the deletion is the right call. The main gaps are read-side handling of already-persisted reminder Inbox entries and stale settings keys, plus verifying both native and proxied prompt paths — all addressable within the existing plan structure.  SHIPWRIGHT_VERDICT: revise",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "Step 1 removes \"the reminder variants and obsolete persistence,\" but only Settings gets a stated legacy-read rule. Existing installs may already have stall-reminder Inbox entries and per-task nudge state (budget counters, last-nudge timestamps) stored on disk. If the Inbox or task store deserializes against a closed union or strict schema, loading an old store could throw, drop the whole Inbox, or render an unknown kind badly.",
+          "suggestion": "Define the read rule for legacy Inbox kinds and task fields. Either filter reminder entries on load, or map them to a dismissed/archived state. Ignore unknown task fields. Add a server test that loads a fixture store containing a reminder entry and nudge fields, then asserts that startup succeeds and the launch and delivery notices still appear.  2. Risk — Medium",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "\"Keeps … the completion check at its default polling threshold\" is ambiguous. If the stall-timeout setting fed the observer's polling or quiet-window timing, removing the setting silently changes completion-check cadence. That would affect AC-2's move to Done and the pending-versus-failed delivery distinction.",
+          "suggestion": "State the concrete constant(s) that replace any value previously derived from the timeout. Have the timer-driven tests assert the completion transition at that interval with fake clocks, not just that it eventually happens.  3. Edge case — Medium",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "AC-1 and AC-3 explicitly cover native and proxied mode and \"any integration mode,\" but the plan's tests don't name modes.",
+          "suggestion": "Parameterize the quiet-task server test across native and proxied: no terminal write, and no reminder Inbox entry. - Parameterize the Playwright Settings check across every integration mode.  4. Risk — Medium",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "Removing the \"operator-input reset hook\" touches the manual terminal write path, which AC-2 says must stay untouched. If the hook is wired inline into the manual-write handler, deleting it can regress that path. Existing assistant-answer tests don't necessarily exercise manual operator input.",
+          "suggestion": "Confirm the hook is a separate subscriber, not inline logic. Add or keep a test that an operator write reaches the terminal unchanged after the removal.  5. Edge case — Low",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "\"Ignore old settings … without rewriting on read\" doesn't say what happens on the next save.",
+          "suggestion": "Ensure a later Settings save does not write the obsolete key back out. - Ensure GET never echoes it. - If the API validates strictly, make sure it doesn't reject the key: AC-3 says the key must be ignored, not answered with a 400. - Assert all three in the API test, including a client POST that contains the key.  6. Edge case — Low",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "Native tasks launched before the upgrade still carry the old prompt footer and may keep printing structured status reports after the parser is gone.",
+          "suggestion": "Verify that such output is treated as plain terminal activity. It should keep the task \"active\" for the start notice, without errors or stray Inbox entries. A single test fixture is enough.  7. Approach / reducibility — Low",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "\"Replace the mixed watcher with a Codex task observer\" could mean adding a new abstraction next to the old one.",
+          "suggestion": "Prefer deleting the write branches from the existing watcher and narrowing its dependencies so it receives no terminal-write handle, renaming it if that helps. Don't build a parallel class. Making the observer structurally unable to write is a good property to keep. Pass it read-only clocks or readers, not the terminal object.  8. Security — Low (positive) - Removing an automated terminal-input path shrinks the attack and accident surface. - The no-write-capability constraint is the right enforcement point. A test asserting zero terminal writes over a long fake-timer quiet period gives it a regression guard.",
+          "source": "external-review"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-11T16:17:22.721039+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] **Findings**\n\n- **Category: edge-case — Severity: medium**\n  Removing the reminder Inbox \"notice kinds\" doesn't address *already-persisted* stall-reminder entries in existing users' inboxes. If the Inbox renderer/store no longer knows the removed kinds, stale entries could fail to deserialize or render as unknown/garbage.\n  *Suggestion:* Add an explicit read-side rule: unknown/obsolete reminder kinds are skipped or dropped on load (and ideally filtered out on next save), and pin this with a test loading a fixture inbox containing reminder entries.\n\n- **Category: edge-case — Severity: low**\n  \"Ignore old settings without rewriting on read\" leaves the obsolete key in files indefinitely, but if the save path reconstructs settings from the API model it will silently drop it — good. If any code path copies the raw settings object (e.g., export, sync, backup), the key could resurrect or be re-fed later.\n  *Suggestion:* State explicitly that the settings *save* path drops the obsolete key, and test one save-after-legacy-load cycle to confirm the key disappears on next write.\n\n- **Category: risk — Severity: medium**\n  Replacing the mixed watcher with a Codex observer that \"accepts the existing terminal activity clocks\" but has no write capability changes the semantics of those clocks: if they were only meaningful because the watcher could act on them (nudge/write), they may now be dead inputs or, worse, drive other logic (e.g., marking tasks stalled elsewhere, logging, UI badges).\n  *Suggestion:* Trace every consumer of the activity clocks and either remove them or pin their post-change behavior with a test. Don't keep dead inputs \"just in case.\"\n\n- **Category: dependency — Severity: low**\n  AC-3 says the settings API ignores the obsolete key \"even when a client sends it.\" Confirm the API currently *rejects* unknown keys rather than silently storing them — if it's permissive, ignoring is automatic; if it's strict, an older client sending the key might get an er […truncated]\n\n[opus] # Review: Retire automatic Codex stall reminders\n\nThe direction is right. Removing the writer outright is better than hiding it behind a flag, and pinning the behaviour you keep before deleting code is the right order. The main gap is compatibility with data already on disk, outside of Settings.\n\n## Findings\n\n**1. Edge case — High**\n- **Finding:** Step 1 removes \"the reminder variants and obsolete persistence,\" but only Settings gets a stated legacy-read rule. Existing installs may already have stall-reminder Inbox entries and per-task nudge state (budget counters, last-nudge timestamps) stored on disk. If the Inbox or task store deserializes against a closed union or strict schema, loading an old store could throw, drop the whole Inbox, or render an unknown kind badly.\n- **Suggestion:** Define the read rule for legacy Inbox kinds and task fields. Either filter reminder entries on load, or map them to a dismissed/archived state. Ignore unknown task fields. Add a server test that loads a fixture store containing a reminder entry and nudge fields, then asserts that startup succeeds and the launch and delivery notices still appear.\n\n**2. Risk — Medium**\n- **Finding:** \"Keeps … the completion check at its default polling threshold\" is ambiguous. If the stall-timeout setting fed the observer's polling or quiet-window timing, removing the setting silently changes completion-check cadence. That would affect AC-2's move to Done and the pending-versus-failed delivery distinction.\n- **Suggestion:** State the concrete constant(s) that replace any value previously derived from the timeout. Have the timer-driven tests assert the completion transition at that interval with fake clocks, not just that it eventually happens.\n\n**3. Edge case — Medium**\n- **Finding:** AC-1 and AC-3 explicitly cover native and proxied mode and \"any integration mode,\" but the plan's tests don't name modes.\n- **Suggestion:**\n  - Parameterize the quiet-task server test across native and proxi […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "opus": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-11T22:23:02.161431+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "791b4bfbef0280e97f6d3313971895d4d64fcac1",
+      "reviewer_notes": "The incoming fixture mocks a text question and a separate Shipwright reminder and triage feed, not a Codex stall notice. The incoming device test checks the retained Inbox rows and manual New reminder form under FR-01.38. Neither incoming path depends on the retired behavior or changes an original link. Approval and all 24 accept verdicts carry forward unchanged. Static review only.",
+      "misfit_verdicts": [
+        {
+          "kind": "verdict",
+          "scope": "client/e2e/flows/inbox-codex-stall-limit.spec.ts::Inbox shows the Codex reminder limit and clears it when the notice resolves::FR-01.74",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/core/codex-nudge-input.test.ts::does not queue a reminder and reports success only after the terminal accepts it::FR-01.74",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/core/codex-nudge-input.test.ts::recognises an empty live Codex composer but not a draft or the shell underneath::FR-01.74",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/core/codex-nudge-store.test.ts::two store instances cannot reserve the same final reminder::FR-01.74",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/core/codex-task-watcher.echo.test.ts::a report for ANOTHER phase (stale scrollback) is ignored — still nudged, never marked done::FR-01.74",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/core/codex-task-watcher.echo.test.ts::a valid done:false report on screen is never nudged again, even with echo::FR-01.74",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/core/codex-task-watcher.echo.test.ts::a valid done:true report is honoured on the FIRST idle check — task done, no nudge::FR-01.74",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/core/codex-task-watcher.echo.test.ts::control: no echo → one self-check, then no_oracle_unresolved::FR-01.74",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/core/codex-task-watcher.echo.test.ts::echo at the grace edge is absorbed; one tick later it is not::FR-01.74",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/core/codex-task-watcher.echo.test.ts::genuinely new agent output AFTER the grace window still starts a new episode::FR-01.74",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/core/codex-task-watcher.echo.test.ts::no_oracle: the reminder's own echo does not re-arm — one write, then unresolved::FR-01.74",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/core/codex-task-watcher.echo.test.ts::not_done: the waker's own echo does not re-arm either::FR-01.74",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/core/codex-task-watcher.nudge.test.ts::clears an old Inbox notice when input resets the budget without producing output::FR-01.74",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/core/codex-task-watcher.nudge.test.ts::clears prior watcher notices and stays silent once the session owns an autonomous campaign::FR-01.74",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/core/codex-task-watcher.nudge.test.ts::clears the Inbox and resets the budget on an authoritative done verdict::FR-01.74",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/core/codex-task-watcher.nudge.test.ts::does not spend a reminder when the terminal attaches during reservation::FR-01.74",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/core/codex-task-watcher.nudge.test.ts::does not submit after Done if the task closes while reserving the slot::FR-01.74",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/core/codex-task-watcher.nudge.test.ts::gives a fresh budget after operator input, without nudging immediately::FR-01.74",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/core/codex-task-watcher.nudge.test.ts::honours a still-working reply on not_done without accepting a contradictory done report::FR-01.74",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/core/codex-task-watcher.nudge.test.ts::keeps the persisted limit across watcher restart and completion-check failure::FR-01.74",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/core/codex-task-watcher.nudge.test.ts::submits the named task with one Enter for %s::FR-01.74",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/core/codex-task-watcher.nudge.test.ts::switches to one Inbox notice after two reminders despite fresh output and terminal replacement::FR-01.74",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/core/codex-task-watcher.test.ts::§5.4 — no_oracle + a done:false (or absent) self-report still falls back to no_oracle_unresolved::FR-01.74",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/core/codex-task-watcher.test.ts::§5.4 — no_oracle + a done:true self-report on-screen after the spent nudge marks the task done (external-review finding)::FR-01.74",
+          "reason_code": "accept"
+        }
+      ]
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 2,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "concurrency & ordering",
+          "file": "server/src/core/codex-task-observer.ts",
+          "line": null,
+          "finding": "Claim under doubt: An existing launch warning clears when the task becomes active. — A launch can be acknowledged while thread discovery or an earlier task's completion check awaits. Initial sweep cannot see the mutation and the active branch no longer clears it.",
+          "suggestion": "Clear launch notices at processing time too and test acknowledgement during a pending tick.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "concurrency & ordering",
+          "file": "server/src/core/codex-task-observer.ts",
+          "line": null,
+          "finding": "Claim under doubt: The completion lifecycle cannot overwrite a newer operator decision. — The baseline and new code both check eligibility at tick entry and do not fence a late completion verdict against an operator backlog action.",
+          "suggestion": "Treat the inherited completion race separately or revalidate before checking and applying a verdict.",
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-11T16:55:42.061718+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 7,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "server/src/core/codex-task-observer.ts (tick / checkTask, notice cleanup)",
+          "line": null,
+          "finding": "When the terminal disappears (`getLastDataAt → null`), all notices for the task are deleted, including an unresolved `delivery_error`. This matches the old watcher's pty-gone behavior, but the spec's new (E) says a delivery-error notice clears only when \"the check or terminal confirms resolution\" — a terminal teardown is neither. A CI-failed delivery notice would silently vanish if the operator closes the terminal.",
+          "suggestion": "Either document this as intended teardown semantics in the spec's (E), or keep `delivery_error` on pty loss and clear it only on a non-error verdict / task done.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "bug",
+          "file": "server/src/core/codex-task-observer.ts — campaign guard placement",
+          "line": null,
+          "finding": "For a campaign-owned active task, thread discovery and the campaign guard only run once silence ≥ 90 s (or a notice exists); between 0–90 s the task falls through to the early return — fine — but the guard threshold reuses `LAUNCH_CONFIRM_TIMEOUT_MS`, so a campaign-owned task's `isAutonomousCampaign` (which may read campaign state from disk) is consulted at 90 s, not at the 15-minute completion boundary. Not user-visible (the guard still blocks the oracle), but the coupling to the launch constant is fragile if the two windows ever diverge again.",
+          "suggestion": "Use the completion window (or an explicit \"any gate\") for the active-state campaign guard.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "server/src/external/inbox/__tests__/routes.codex.test.ts (~line 90)",
+          "line": null,
+          "finding": "The \"clears after acknowledgement\" half patches the task `active` and then immediately `idle` before the next tick, so the observer never actually exercises the active-state clear path via `checkTask`; the notice is removed by the top-of-tick idle cleanup instead. The unit test in codex-task-observer.test.ts covers the active transition directly, so coverage exists, but this route test's name overstates what it verifies.",
+          "suggestion": "Tick once between the `active` and `idle` patches, or rename the case.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "regression (verified non-issue, noting for the record)",
+          "file": "server/src/terminal/pty-manager.ts — removal of `onOperatorInput",
+          "line": null,
+          "finding": "PtyManagerOpts.onOperatorInput` was a public option; its only production caller (index.ts) was removed in the same diff and the dedicated test was updated, so no breakage is visible. If any out-of-tree/test helper still passes it, TS will now flag an excess property. Acceptable given the retirement scope.  Spec-compliance spot-checks that passed: AC-1 (no `ptyManager.write` anywhere in the observer; prompt no longer contains SHIPWRIGHT-STATUS, with a test asserting its absence); AC-2 (90 s warning lifetime incl. terminal-closed clear, 15-min completion gate with an activity-race guard, no new check for idle tasks, manual close untouched in lifecycle.ts); AC-3 (GET strips the key, PUT strips it from both body and merged file, reader strips it, validator drops `codexNudgeBudget` on load — all with tests).  Overall assessment: ship-as-is; the findings above are refinements, none block the acceptance criteria.  SHIPWRIGHT_VERDICT: approve",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "server/src/core/codex-task-observer.ts:58-66` (with the `tasks` filter at 55-56)",
+          "line": null,
+          "finding": "A `delivery_error` notice on a task that has moved to `idle` is deliberately kept. However, the observer never evaluates that task again: idle tasks are excluded from `checkTask`, so neither the completion check nor the terminal-closed path (`lastDataAt === null`) can clear it. Suppose the operator fixes CI and the PR merges while the transcript stays idle. The notice then stays until a manual close or a server restart. On restart it vanishes silently, because notices are in memory only. That partly contradicts the new AC text \"When the check or terminal confirms resolution, the notice clears.\" This behavior largely predates the diff, but the diff now asserts it as intended (`codex-task-observer.test.ts` \"keeps an unresolved delivery failure…\").",
+          "suggestion": "At minimum, clear the notice in the tick cleanup loop when an idle task's terminal is gone (`ptyManager.getLastDataAt(id) === null`). Otherwise, state in the spec that manual close is the only resolution for an idle task.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "server/src/core/codex-task-observer.delivery.test.ts` (the `makeDeps` `write` mock and the `expect(write).not.toHaveBeenCalled()` assertions)",
+          "line": null,
+          "finding": "These assertions can no longer fail, because the observer has no write path. They look like coverage but add none.",
+          "suggestion": "Drop the `write` mock and its assertions here. The new `codex-task-observer.test.ts` already covers \"never writes\".",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "server/src/core/launcher-codex.ts:140-141",
+          "line": null,
+          "finding": "With the footer removed, `buildCodexPrompt` can now return an empty string, for example with `hasAgentsMd: true` and no phase or description. The new `if (promptText)` guard correctly omits the argument instead of passing an empty quoted one. However, no test covers the empty-prompt command shape for any of the three shells.",
+          "suggestion": "Add one `buildCodexCommands` case with no phase or description that checks the posix, cmd and PowerShell forms all end without a trailing empty argument.",
+          "source": "external-review"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-11T16:54:44.323860+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] ## Review\n\nI traced the diff against AC-1/AC-2/AC-3 and the deleted watcher machinery. The core rewrite is coherent: nudge submission, budget store, status-report parser, and the stall-timeout setting are all removed end-to-end (launch prompt, settings type/UI/API, task-store validation, inbox kinds), and the observer preserves launch-warning timing (90 s), completion check (15 min), Done + boardColumn sync, campaign exclusion, thread discovery, and the delivery_pending/error distinction.\n\nFindings:\n\n- Category: edge-case\n  Severity: low\n  File: server/src/core/codex-task-observer.ts (tick / checkTask, notice cleanup)\n  Finding: When the terminal disappears (`getLastDataAt → null`), *all* notices for the task are deleted, including an unresolved `delivery_error`. This matches the old watcher's pty-gone behavior, but the spec's new (E) says a delivery-error notice clears only when \"the check or terminal confirms resolution\" — a terminal teardown is neither. A CI-failed delivery notice would silently vanish if the operator closes the terminal.\n  Suggestion: Either document this as intended teardown semantics in the spec's (E), or keep `delivery_error` on pty loss and clear it only on a non-error verdict / task done.\n\n- Category: bug\n  Severity: low\n  File: server/src/core/codex-task-observer.ts — campaign guard placement\n  Finding: For a campaign-owned *active* task, thread discovery and the campaign guard only run once silence ≥ 90 s (or a notice exists); between 0–90 s the task falls through to the early return — fine — but the guard threshold reuses `LAUNCH_CONFIRM_TIMEOUT_MS`, so a campaign-owned task's `isAutonomousCampaign` (which may read campaign state from disk) is consulted at 90 s, not at the 15-minute completion boundary. Not user-visible (the guard still blocks the oracle), but the coupling to the launch constant is fragile if the two windows ever diverge again.\n  Suggestion: Use the completion window (or an explicit \"any gate\") for the activ […truncated]\n\n[opus] # Review: retire Codex stall reminders (iterate-2026-12-11)\n\n**Spec compliance.** All three acceptance criteria are met.\n\n- **AC-1 (no reminders).** All reminder machinery is gone:\n  - nudge input and store modules\n  - the status-report parser\n  - budget persistence\n  - the `onOperatorInput` hook\n  - the `SHIPWRIGHT-STATUS` prompt footer\n\n  The new observer never writes to the terminal (its pty dependency no longer exposes `write`). Quiet native and proxied tasks are tested.\n- **AC-2 (retained observer outcomes).**\n  - **Launch warning:** fires at 90 s, clears on leaving `awaiting_external_start` or on terminal close (`codex-task-observer.ts:60-65, 78-81, 104-110`).\n  - **Completion check:** runs only for `active` tasks after 15 minutes of input/output silence. It is abandoned if activity or input arrives during the check.\n  - **Delivery states:** `done` moves the task to Done and the board column. A delivery error stays distinct from pending delivery.\n  - **Idle tasks:** filtered out, so they get no new checks.\n  - **Thread discovery:** unchanged.\n- **AC-3 (settings).** `withoutRetiredSettings` is applied on GET, on the existing-file read during PUT, and on the PUT body. The UI control and client and server types are removed. The route test confirms a legacy file is untouched on GET and cleaned on the next PUT.\n\n## Findings\n\n- **Category:** edge-case\n- **Severity:** low\n- **File:line:** `server/src/core/codex-task-observer.ts:58-66` (with the `tasks` filter at 55-56)\n- **Finding:** A `delivery_error` notice on a task that has moved to `idle` is deliberately kept. However, the observer never evaluates that task again: idle tasks are excluded from `checkTask`, so neither the completion check nor the terminal-closed path (`lastDataAt === null`) can clear it. Suppose the operator fixes CI and the PR merges while the transcript stays idle. The notice then stays until a manual close or a server restart. On restart it vanishes silently, because notices are in […truncated]",
+      "verdicts": {
+        "glm": "approve",
+        "opus": "approve"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-11T16:45:38.801053+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "ac_verdicts": [
+        {
+          "ac": "FR-01.74.AC04",
+          "verdict": "matches",
+          "diff_location": "server/src/core/codex-task-observer.ts:55",
+          "reason": "The observer has no terminal-write dependency, retains completion and delivery classification for eligible tasks, and the native launcher no longer requests a structured status report.",
+          "weakens": true
+        },
+        {
+          "ac": "FR-01.74.AC05",
+          "verdict": "matches",
+          "diff_location": "server/src/core/codex-task-observer.ts:100",
+          "reason": "The Inbox retains distinct launch, delivery, approval, and error notices; generic output and transcript idleness do not clear the respective observer notices, while a confirming state, terminal closure for the launch warning, or a resolving check clears them.",
+          "weakens": true
+        },
+        {
+          "ac": "FR-01.74.AC11",
+          "verdict": "matches",
+          "diff_location": "server/src/routes/settings.ts:91",
+          "reason": "The Settings UI no longer renders the timeout and the API drops the obsolete key from stored and submitted settings without changing the remaining controls.",
+          "weakens": true
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-11T16:18:34.954342+00:00",
+      "disposition": null,
+      "recorded_by": "external-prose",
+      "parse_status": "unstructured",
+      "raw_excerpt": "{\"reviewer\":\"opus-plan-reviewer\",\"severity\":\"medium\",\"findings\":[{\"finding\":\"Qualify automatic Done: without the completion check, removing the terminal report removes the fallback.\",\"suggestion\":\"Test no-check results and document manual closure.\"},{\"finding\":\"Start notice only applies to awaiting tasks with a live terminal outside a campaign; several launches are already marked active by websocket acknowledgement.\",\"suggestion\":\"Preserve and test those distinct paths.\"},{\"finding\":\"Mocked Inbox data alone cannot prove the write path is gone; Settings has three independent paths.\",\"suggestion\":\"Exercise the observer directly, real Settings request plumbing and existing launch/terminal behavior.\"},{\"finding\":\"Removing the footer can leave an empty native launch prompt.\",\"suggestion\":\"Omit the argument for interactive launches and test shell wrapping independently.\"}],\"summary\":\"Revise then approve; the separation of terminal observation from writing is correct.\"}",
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-11T16:16:43.991410+00:00",
+      "disposition": null,
+      "recorded_by": "external-prose",
+      "parse_status": "unstructured",
+      "raw_excerpt": "{\"reviewer\":\"architecture-internal-reviewer\",\"severity\":\"low\",\"findings\":[{\"category\":\"completeness\",\"severity\":\"low\",\"finding\":\"The verification summary does not name the checks for no Inbox reminder, no terminal write, and no structured launch footer.\",\"suggestion\":\"Check native and proxied tasks directly and assert the launch footer is absent.\"},{\"category\":\"completeness\",\"severity\":\"low\",\"finding\":\"Read-only can be mistaken for no task-store updates.\",\"suggestion\":\"Explicitly scope read-only to the terminal boundary.\"}],\"summary\":\"Approve removal of the terminal-writing path while retaining launch, discovery and completion/delivery duties.\"}",
+      "model_tier": "opus"
+    }
+  }
+}

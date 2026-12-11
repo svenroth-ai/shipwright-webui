@@ -28,7 +28,8 @@ describe("readGlobalSettings", () => {
     expect(result).not.toHaveProperty("codexRuntimeDefault");
   });
 
-  it("merges the stored fields over the defaults", async () => {
+  // @covers FR-01.74
+  it("merges stored settings without the retired stall timeout", async () => {
     const result = await readGlobalSettings("/x/settings.json", {
       existsSync: () => true,
       readFile: async () => JSON.stringify({ runtimeDefault: "codex", codexStallTimeoutMinutes: 20 }),
@@ -36,8 +37,8 @@ describe("readGlobalSettings", () => {
     expect(result).toMatchObject({
       ...DEFAULT_GLOBAL_SETTINGS,
       runtimeDefault: "codex",
-      codexStallTimeoutMinutes: 20,
     });
+    expect(result).not.toHaveProperty("codexStallTimeoutMinutes");
   });
 
   it("falls back to defaults on malformed JSON", async () => {

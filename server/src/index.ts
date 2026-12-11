@@ -62,11 +62,8 @@ import { resolveCampaignsDir } from "./core/campaign-paths.js";
 import { readCampaigns } from "./core/campaign-store.js";
 import { createTriageLock } from "./core/triage-lock.js";
 import { readGlobalSettings } from "./core/settings-reader.js";
-import { CodexTaskWatcher } from "./core/codex-task-watcher.js";
+import { CodexTaskObserver } from "./core/codex-task-observer.js";
 import { ownsAutonomousCampaign } from "./core/autonomous-session-owner.js";
-import { hasEmptyCodexPrompt, submitCodexNudge } from "./core/codex-nudge-input.js";
-import { replaceNudgeBudget, resetNudgeOnInput } from "./core/codex-nudge-store.js";
-import { readScreen } from "./external/assistant-answer/answer-screen.js";
 import { killAllTrackedCliChildren } from "./core/cli-child-spawn.js";
 import { runCodexOracle } from "./core/codex-oracle-runner.js";
 import { discoverCodexThreadId, defaultCodexThreadDiscoveryDeps } from "./core/codex-thread-discovery.js";
@@ -425,7 +422,6 @@ if (isMainModule) {
       // native binary.
       const ptyManager = new PtyManager({
         spawn: await createNodePtySpawnFn(),
-        onOperatorInput: (id) => resetNudgeOnInput(sdkSessionsStore, id),
         wsBufferBytes: config.terminalWsBufferBytes,
         idleTimeoutMs: config.terminalIdleTimeoutMs,
         scrollbackStore,
@@ -548,12 +544,7 @@ if (isMainModule) {
       }, 24 * 60 * 60 * 1000);
       dailySweepTimer.unref();
 
-      // Codex Light §5.1 — CodexTaskWatcher. Ties the completion oracle
-      // (§1) to the live pty (§4). Tick interval is deliberately much
-      // shorter than the stall-timeout floor (5 min): a not-yet-stalled
-      // task costs nothing per tick (early return before any oracle call).
-      const MIN_STALL_TIMEOUT_MINUTES = 5;
-      const codexTaskWatcher = new CodexTaskWatcher({
+      const codexTaskObserver = new CodexTaskObserver({
         store: sdkSessionsStore,
         ptyManager,
         getProjectById: (id) => {
@@ -563,44 +554,20 @@ if (isMainModule) {
         },
         runOracle: runCodexOracle,
         isAutonomousCampaign: ownsAutonomousCampaign,
-        replaceBudget: (id, expected, next) => replaceNudgeBudget(sdkSessionsStore, id, expected, next),
-        submitNudge: (id, bytes) => submitCodexNudge(ptyManager, id, bytes),
-        canSubmitNudge: (task, screen) => {
-          if (task.codexIntegrationMode !== "codextender") return hasEmptyCodexPrompt(screen);
-          const view = readScreen(screen);
-          return view.kind === "prompt" && view.inputEmpty && /^\s*❯(?:\s|$)/m.test(screen);
-        },
         discoverThreadId: (args) => discoverCodexThreadId(args, defaultCodexThreadDiscoveryDeps),
-        // §5.4 — self-report parser's raw text source; best-effort (see
-        // PtyManager.peekTerminalText's own doc — null-safe by design).
-        peekTerminalText: (taskId) => ptyManager.peekTerminalText(taskId),
-        stallTimeoutMs: async () => {
-          const settings = await readSettings();
-          // PUT /api/settings merges the raw request body with no shape
-          // validation (code-review finding) — a non-numeric value reaching
-          // settings.json would otherwise make Math.max(5, NaN) === NaN,
-          // silently defeating the stall guard (a NaN comparison is always
-          // false, so codex-task-watcher.ts never treats a task as stalled).
-          const raw = Number(settings.codexStallTimeoutMinutes);
-          const minutes = Math.max(
-            MIN_STALL_TIMEOUT_MINUTES,
-            Number.isFinite(raw) ? raw : 15,
-          );
-          return minutes * 60 * 1000;
-        },
       });
-      const codexWatcherTimer = setInterval(() => {
-        codexTaskWatcher.tick().catch((err: unknown) => {
+      const codexObserverTimer = setInterval(() => {
+        codexTaskObserver.tick().catch((err: unknown) => {
           console.warn(
             JSON.stringify({
               level: "warn",
-              message: "codex task watcher tick failed",
+              message: "codex task observer tick failed",
               error: String(err).slice(0, 200),
             }),
           );
         });
       }, 60 * 1000);
-      codexWatcherTimer.unref();
+      codexObserverTimer.unref();
 
       // @hono/node-ws adapter — `upgradeWebSocket` is a Hono middleware
       // factory, `injectWebSocket(server)` patches the underlying
@@ -620,7 +587,7 @@ if (isMainModule) {
             ptyManager,
             honoHost,
             config, trustedOriginPolicy: corsOriginPolicy, // WU 4A1: the CORS policy object itself
-            codexWatcher: codexTaskWatcher,
+            codexWatcher: codexTaskObserver,
             // Codextender B.6 — fresh reads, never cached on the task.
             getCodexIntegrationMode: async () => (await readSettings()).codexIntegrationMode,
             getCodextenderPort: async () => (await readSettings()).codextenderPort,
@@ -825,7 +792,7 @@ if (isMainModule) {
         // per-call 30s timeout alone is not a shutdown guarantee, since
         // hardCap below can fire well inside that window (required-CI
         // PR-review finding, PR #466).
-        clearInterval(codexWatcherTimer);
+        clearInterval(codexObserverTimer);
         try {
           killAllTrackedCliChildren();
         } catch {

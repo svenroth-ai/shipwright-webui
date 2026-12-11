@@ -107,14 +107,15 @@ describe("InboxCard — codex_error (Codex Light §5.3)", () => {
 describe("InboxCard — codex_watcher (Codex Light AC6)", () => {
   beforeEach(() => vi.clearAllMocks());
 
+  // @covers FR-01.74
   it("renders a notice row; the dialog carries the notice-kind label", () => {
-    const item = makeCodexWatcherItem({ noticeKind: "delivery_error" });
+    const item = makeCodexWatcherItem({ noticeKind: "delivery_error", detail: "The PR checks failed." });
     renderCard(<InboxCard item={item} task={makeTask({ taskId: "task-1" })} />);
     expect(screen.getByTestId("inbox-card-cw-task-1")).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("inbox-row-title-cw-task-1"));
     expect(screen.getByText(/delivery failed/i)).toBeInTheDocument();
     expect(screen.getByTestId("inbox-question-text-cw-task-1")).toHaveTextContent(
-      "Sent a nudge",
+      "The PR checks failed.",
     );
   });
 

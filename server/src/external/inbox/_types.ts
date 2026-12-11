@@ -10,7 +10,7 @@
  * different waiting state on the same task, not a JSONL read.
  */
 
-import type { CodexWatcherNoticeKind } from "../../core/codex-task-watcher.js";
+import type { CodexObserverNotice } from "../../core/codex-task-observer.js";
 
 export type AggregatedEntry =
   | {
@@ -60,7 +60,7 @@ export type AggregatedEntry =
       taskId: string;
       sessionUuid: string;
       taskTitle: string;
-      noticeKind: CodexWatcherNoticeKind;
+      noticeKind: CodexObserverNotice["kind"];
       detail: string;
       bestEffort: true;
     }

@@ -1,0 +1,116 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-11-retire-codex-stall-reminders",
+    "date": "2026-12-11",
+    "unit": {
+      "status": "passed",
+      "passed": 13049,
+      "skipped": 53,
+      "total": 13102
+    },
+    "integration": {
+      "status": "not_run",
+      "passed": 0,
+      "skipped": 0,
+      "total": 0
+    },
+    "pgtap": {
+      "status": "not_run",
+      "passed": 0,
+      "skipped": 0,
+      "total": 0
+    },
+    "e2e": {
+      "status": "passed",
+      "passed": 5,
+      "skipped": 0,
+      "total": 5
+    },
+    "design_fidelity": {
+      "status": "passed",
+      "passed": 1,
+      "skipped": 0,
+      "total": 1
+    },
+    "smoke": {
+      "status": "passed"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "Quiet native and proxied Codex tasks receive no reminder or warning for inactivity",
+          "disposition": "tested",
+          "evidence": "codex-task-observer.test.ts \u2014 PASS"
+        },
+        {
+          "behavior": "Launch warning lasts until acknowledgement or terminal close, including during a tick",
+          "disposition": "tested",
+          "evidence": "codex-task-observer.test.ts and routes.codex.test.ts \u2014 PASS"
+        },
+        {
+          "behavior": "Completion and delivery checks still use the existing eligibility and report Done or failed delivery",
+          "disposition": "tested",
+          "evidence": "codex-task-observer.test.ts and codex-task-observer.delivery.test.ts \u2014 PASS"
+        },
+        {
+          "behavior": "Native thread discovery and terminal launch acknowledgement remain available",
+          "disposition": "tested",
+          "evidence": "codex-task-observer.thread-discovery.test.ts and ws-upgrade-handler.parse.test.ts \u2014 PASS"
+        },
+        {
+          "behavior": "Native launch omits the structured report while preserving shell transport",
+          "disposition": "tested",
+          "evidence": "launcher-codex.test.ts \u2014 PASS"
+        },
+        {
+          "behavior": "Legacy task-store budget is discarded without invalidating the task",
+          "disposition": "tested",
+          "evidence": "sdk-sessions-validate.runtime-backfill.test.ts \u2014 PASS"
+        },
+        {
+          "behavior": "Settings ignores old saved and submitted values and removes the control in both modes",
+          "disposition": "tested",
+          "evidence": "settings-reader.test.ts, settings.test.ts and standalone-doors-and-settings.spec.ts \u2014 PASS"
+        },
+        {
+          "behavior": "Inbox presents the launch warning and removes it on refresh",
+          "disposition": "tested",
+          "evidence": "routes.codex.test.ts and inbox-codex-launch-notice.spec.ts \u2014 PASS"
+        },
+        {
+          "behavior": "Explicit assistant and operator terminal input remain independent",
+          "disposition": "tested",
+          "evidence": "answer-route.test.ts and pty-manager.last-input.test.ts \u2014 PASS"
+        }
+      ],
+      "counts": {
+        "testable": 9,
+        "tested": 9,
+        "untestable": 0,
+        "untested_testable": 0
+      },
+      "enumeration_basis": {
+        "acs": 3,
+        "covered_acs": 3
+      }
+    },
+    "surface_verification": {
+      "surface": "web",
+      "runner": "node client/e2e/isolated-stack.mjs --project=chromium --reporter=line,json flows/standalone-doors-and-settings.spec.ts flows/inbox-codex-launch-notice.spec.ts",
+      "exit_code": 0,
+      "tests_run": 5,
+      "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\retire-codex-stall-reminders\\.shipwright\\runs\\iterate-2026-12-11-retire-codex-stall-reminders\\surface_verification.log",
+      "timestamp": "2026-12-11T16:58:23.417Z",
+      "attempts": 1
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-11-retire-codex-stall-reminders",
+    "commit": "1b00d63eb44351b9548ffa25a6b153766702f6a2",
+    "dirty": true,
+    "base": null,
+    "release": null
+  }
+}

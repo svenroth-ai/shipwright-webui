@@ -39,10 +39,7 @@ export interface InboxRowModel {
 }
 
 const NOTICE_LABEL: Record<string, string> = {
-  nudge_sent: "Nudge sent",
-  nudge_limit_reached: "Needs a status check",
   delivery_error: "Delivery failed",
-  no_oracle_unresolved: "Needs a status check",
   launch_confirmation_failed: "Launch may have failed",
 };
 

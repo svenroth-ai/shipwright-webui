@@ -14,7 +14,7 @@ import type { ComplianceReadResult } from "../core/compliance-reader.js";
 import type { OrgRouterDeps } from "./org/routes.js";
 import type { WatchedSessions } from "../routes/org-watcher-items.js";
 import type { ExternalRouteProjectView } from "./_shared/helpers.js";
-import type { CodexTaskWatcher } from "../core/codex-task-watcher.js";
+import type { CodexTaskObserver } from "../core/codex-task-observer.js";
 
 export interface CreateExternalRoutesArgs {
   store: SdkSessionsStore;
@@ -114,11 +114,11 @@ export interface CreateExternalRoutesArgs {
   leadwrightCheckoutRoot?: string;
   /**
    * Codex Light AC6 — feeds `codex_watcher` inbox rows from the singleton
-   * `CodexTaskWatcher`'s ephemeral snapshot. Optional: tests and legacy
+   * `CodexTaskObserver`'s ephemeral snapshot. Optional: tests and legacy
    * callers omit it and simply get no `codex_watcher` rows; production
    * (index.ts) wires the real instance.
    */
-  codexWatcher?: Pick<CodexTaskWatcher, "snapshot">;
+  codexWatcher?: Pick<CodexTaskObserver, "snapshot">;
   /**
    * Codextender integration Part B.6 — fresh global-settings reads threaded
    * to the launch router's runtime chokepoint (never cached on the task

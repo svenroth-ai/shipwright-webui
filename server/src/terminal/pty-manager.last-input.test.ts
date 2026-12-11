@@ -30,8 +30,8 @@ describe("pty manager: lastInputAt", () => {
     expect(m.written).toEqual(["a", "b"]);
   });
 
-  // @covers FR-01.10
-  it("a server write (the answer route, the Codex nudge) reaches the pty but is not operator input", () => {
+  // @covers FR-01.10 FR-01.74
+  it("a server write (the answer route) reaches the pty but is not operator input", () => {
     const m = manager();
     m.mgr.write("t", "2", "server");
     expect(m.written).toEqual(["2"]);

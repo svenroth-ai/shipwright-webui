@@ -19,8 +19,7 @@ import type { LeadQuestionInboxItem } from "./leadQuestionApi";
  *  - `lead_question` (`./leadQuestionApi.ts`) — WRITTEN, not derived; no
  *    `bestEffort` (hence the base/common split below).
  *  - `codex_watcher` (Codex Light AC6) — an ephemeral notice from
- *    `CodexTaskWatcher` (nudge sent, delivery error, unresolved
- *    no_oracle self-check, failed launch confirmation). Informational —
+ *    observer (failed launch confirmation or failed delivery).
  *    no reply is required.
  *  - `codex_approval` (Codex Light §5.3) — a pending Codex approval dialog
  *    detected in the live terminal; read-only, auto-clears once answered
@@ -83,10 +82,7 @@ export interface PhaseGateInboxItem extends InboxItemCommon {
 export interface CodexWatcherInboxItem extends InboxItemCommon {
   kind: "codex_watcher";
   noticeKind:
-    | "nudge_sent"
-    | "nudge_limit_reached"
     | "delivery_error"
-    | "no_oracle_unresolved"
     | "launch_confirmation_failed";
   detail: string;
 }

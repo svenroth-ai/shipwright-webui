@@ -38,10 +38,6 @@ export function CodexSettingsCardFields({
   port,
   changePort,
   defaultPort,
-  stallMinutes,
-  changeStallMinutes,
-  stallError,
-  minStallTimeoutMinutes,
 }: {
   runtime: RuntimeValue;
   changeRuntime: (next: RuntimeValue) => void;
@@ -52,10 +48,6 @@ export function CodexSettingsCardFields({
   port: number;
   changePort: (raw: string) => void;
   defaultPort: number;
-  stallMinutes: number;
-  changeStallMinutes: (raw: string) => void;
-  stallError: string | null;
-  minStallTimeoutMinutes: number;
 }) {
   const phone = useWidthClass() === "compact";
   const modeSelect = (
@@ -141,7 +133,7 @@ export function CodexSettingsCardFields({
         </div>
       </div>
 
-      {/* Claude only: Codex never runs, so how it runs / its stall timeout are moot. */}
+      {/* Claude only: Codex never runs, so how it runs is moot. */}
       {availability !== "claude_only" && (
       <>
         <div
@@ -187,36 +179,6 @@ export function CodexSettingsCardFields({
           </label>
         )}
 
-        <label
-          className="flex flex-col gap-[6px]"
-          style={{ marginTop: "12px" }}
-          data-testid="settings-codex-stall-timeout"
-        >
-          <span className="font-medium" style={{ fontSize: "14px", color: "var(--color-text)" }}>
-            Codex stall timeout (minutes)
-          </span>
-          <span style={{ fontSize: "13px", color: "var(--color-muted)" }} data-settings-help="settings-codex-stall-timeout-input">
-            How long a Codex task's terminal can go silent before Shipwright
-            checks in and, if the work genuinely isn't done, sends a nudge.
-            Minimum {minStallTimeoutMinutes} minutes.
-          </span>
-          <input
-            type="number"
-            min={minStallTimeoutMinutes}
-            value={stallMinutes}
-            onChange={(e) => changeStallMinutes(e.target.value)}
-            data-testid="settings-codex-stall-timeout-input"
-            style={numberInputStyle}
-          />
-          {stallError ? (
-            <span
-              style={{ fontSize: "12px", color: "var(--color-danger, #b91c1c)" }}
-              data-testid="settings-codex-stall-timeout-error"
-            >
-              {stallError}
-            </span>
-          ) : null}
-        </label>
       </>
       )}
     </>

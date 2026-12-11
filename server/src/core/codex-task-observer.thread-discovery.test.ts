@@ -1,14 +1,6 @@
-/*
- * codex-task-watcher.thread-discovery.test.ts — Codex Light §4's threadId
- * discovery integration: `CodexTaskWatcher` attempts `discoverThreadId` for
- * any Codex task that doesn't have one yet, patches + persists a hit, and
- * de-dups against threadIds already claimed elsewhere in the store. Split
- * out from `codex-task-watcher.test.ts` to keep both files under the
- * 300-line guideline.
- */
 import { describe, expect, it, vi } from "vitest";
 
-import { CodexTaskWatcher } from "./codex-task-watcher.js";
+import { CodexTaskObserver } from "./codex-task-observer.js";
 import type { ExternalTask } from "./sdk-sessions-store.js";
 import type { OracleOutcome } from "./codex-oracle-runner.js";
 
@@ -35,10 +27,13 @@ const NOT_DONE_ORACLE: OracleOutcome = {
   result: { verdict: "not_done", phase: "build", session: "sess-1", evidence: {} },
 };
 
-describe("CodexTaskWatcher — §4 threadId discovery", () => {
+// @covers FR-01.74
+describe("CodexTaskObserver — §4 threadId discovery", () => {
   it("patches and persists a discovered threadId onto a task that doesn't have one yet", async () => {
-    const patch = vi.fn();
-    const persist = vi.fn(async () => undefined);
+    const task = makeTask();
+    const persist = vi.fn(async (apply: (sessions: Map<string, ExternalTask>) => void) => {
+      apply(new Map([[task.taskId, task]]));
+    });
     // `excludeThreadIds` is the SAME Set object across the tick (mutated
     // in place as ids get claimed) — snapshot it at call time rather than
     // relying on `toHaveBeenCalledWith`, which would otherwise compare
@@ -49,21 +44,21 @@ describe("CodexTaskWatcher — §4 threadId discovery", () => {
       return "thread-abc";
     });
     const deps = {
-      store: { list: () => [makeTask({ threadId: undefined })], patch, persist },
+      store: { list: () => [task], get: () => task, persist },
       ptyManager: { getLastDataAt: () => 0, attachCount: () => 0, write: vi.fn() },
       getProjectById: () => ({ path: "/proj" }),
       runOracle: vi.fn(async (): Promise<OracleOutcome> => NOT_DONE_ORACLE),
       discoverThreadId,
       now: () => 0, // not stalled — isolates the discovery assertion from the nudge path
     };
-    const w = new CodexTaskWatcher(deps);
+    const w = new CodexTaskObserver(deps);
     await w.tick();
     expect(capturedArgs).toEqual({
       cwd: "/proj",
       sinceIso: "2026-09-16T00:00:00Z",
       excludeThreadIds: new Set(),
     });
-    expect(patch).toHaveBeenCalledWith("t1", { threadId: "thread-abc" });
+    expect(task.threadId).toBe("thread-abc");
     expect(persist).toHaveBeenCalled();
   });
 
@@ -72,6 +67,7 @@ describe("CodexTaskWatcher — §4 threadId discovery", () => {
     const deps = {
       store: {
         list: () => [makeTask({ threadId: "thread-existing" })],
+        get: () => makeTask({ threadId: "thread-existing" }),
         patch: vi.fn(),
         persist: vi.fn(async () => undefined),
       },
@@ -81,7 +77,7 @@ describe("CodexTaskWatcher — §4 threadId discovery", () => {
       discoverThreadId,
       now: () => 0,
     };
-    const w = new CodexTaskWatcher(deps);
+    const w = new CodexTaskObserver(deps);
     await w.tick();
     expect(discoverThreadId).not.toHaveBeenCalled();
   });
@@ -90,10 +86,8 @@ describe("CodexTaskWatcher — §4 threadId discovery", () => {
     const discoverThreadId = vi.fn(async () => null);
     const deps = {
       store: {
-        list: () => [
-          makeTask({ taskId: "t1", threadId: undefined }),
-          makeTask({ taskId: "t2", threadId: "thread-claimed" }),
-        ],
+        list: () => [makeTask(), makeTask({ taskId: "t2", threadId: "thread-claimed" })],
+        get: (taskId: string) => makeTask({ taskId, threadId: taskId === "t2" ? "thread-claimed" : undefined }),
         patch: vi.fn(),
         persist: vi.fn(async () => undefined),
       },
@@ -103,36 +97,39 @@ describe("CodexTaskWatcher — §4 threadId discovery", () => {
       discoverThreadId,
       now: () => 0,
     };
-    const w = new CodexTaskWatcher(deps);
+    const w = new CodexTaskObserver(deps);
     await w.tick();
     expect(discoverThreadId).toHaveBeenCalledWith(
       expect.objectContaining({ excludeThreadIds: new Set(["thread-claimed"]) }),
     );
   });
 
-  it("a discovered threadId is available to the same tick's stall logic (no stale task reference)", async () => {
+  it("completion still runs on the tick that discovers a thread", async () => {
     const discoverThreadId = vi.fn(async () => "thread-fresh");
-    const patch = vi.fn();
-    const write = vi.fn();
+    const task = makeTask();
     const deps = {
-      store: { list: () => [makeTask({ threadId: undefined })], patch, persist: vi.fn(async () => undefined) },
-      ptyManager: { getLastDataAt: () => 0, attachCount: () => 0, write },
+      store: {
+        list: () => [task], get: () => task,
+        persist: async (apply: (sessions: Map<string, ExternalTask>) => void) => { apply(new Map([[task.taskId, task]])); },
+      },
+      ptyManager: { getLastDataAt: () => 0, attachCount: () => 0 },
       getProjectById: () => ({ path: "/proj" }),
       runOracle: vi.fn(async (): Promise<OracleOutcome> => NOT_DONE_ORACLE),
       discoverThreadId,
-      now: () => 20 * 60 * 1000, // past the default stall floor
+      now: () => 20 * 60 * 1000, // after the completion quiet window
     };
-    const w = new CodexTaskWatcher(deps);
+    const w = new CodexTaskObserver(deps);
     await w.tick();
-    expect(patch).toHaveBeenCalledWith("t1", { threadId: "thread-fresh" });
-    expect(write).toHaveBeenCalledTimes(1); // stall logic still ran against the (now-discovered) task
+    expect(task.threadId).toBe("thread-fresh");
+    expect(deps.runOracle).toHaveBeenCalledOnce();
   });
 
   it("skips discovery for a task with no launchedAt (nothing to bound the search by)", async () => {
     const discoverThreadId = vi.fn(async () => "thread-should-not-be-called");
     const deps = {
       store: {
-        list: () => [makeTask({ threadId: undefined, launchedAt: undefined })],
+        list: () => [makeTask({ launchedAt: undefined })],
+        get: () => makeTask({ launchedAt: undefined }),
         patch: vi.fn(),
         persist: vi.fn(async () => undefined),
       },
@@ -142,7 +139,7 @@ describe("CodexTaskWatcher — §4 threadId discovery", () => {
       discoverThreadId,
       now: () => 0,
     };
-    const w = new CodexTaskWatcher(deps);
+    const w = new CodexTaskObserver(deps);
     await w.tick();
     expect(discoverThreadId).not.toHaveBeenCalled();
   });
@@ -160,8 +157,9 @@ describe("CodexTaskWatcher — §4 threadId discovery", () => {
       store: {
         list: () => {
           listCalls++;
-          return [makeTask({ threadId: undefined })];
+          return [makeTask()];
         },
+        get: () => makeTask(),
         patch: vi.fn(),
         persist: vi.fn(async () => undefined),
       },
@@ -171,7 +169,7 @@ describe("CodexTaskWatcher — §4 threadId discovery", () => {
       discoverThreadId,
       now: () => 0,
     };
-    const w = new CodexTaskWatcher(deps);
+    const w = new CodexTaskObserver(deps);
     // Fired back-to-back, NOT awaited between calls — this is what a
     // fire-and-forget setInterval callback does when a prior tick is slow.
     const p1 = w.tick();
@@ -186,6 +184,7 @@ describe("CodexTaskWatcher — §4 threadId discovery", () => {
     const deps = {
       store: {
         list: () => [makeTask({ threadId: "already-has-one" })],
+        get: () => makeTask({ threadId: "already-has-one" }),
         patch: vi.fn(),
         persist: vi.fn(async () => undefined),
       },
@@ -193,9 +192,9 @@ describe("CodexTaskWatcher — §4 threadId discovery", () => {
       getProjectById: () => ({ path: "/proj" }),
       runOracle: vi.fn(async (): Promise<OracleOutcome> => NOT_DONE_ORACLE),
       discoverThreadId,
-      now: () => 20 * 60 * 1000, // past the default stall floor, so runOracle actually runs
+      now: () => 20 * 60 * 1000, // after the completion quiet window, so runOracle actually runs
     };
-    const w = new CodexTaskWatcher(deps);
+    const w = new CodexTaskObserver(deps);
     await w.tick();
     await w.tick();
     expect(deps.runOracle).toHaveBeenCalledTimes(2);

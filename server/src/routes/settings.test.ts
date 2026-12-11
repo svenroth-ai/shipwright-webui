@@ -17,6 +17,28 @@ function setup(existing?: string) {
 }
 
 describe("Settings Routes", () => {
+  // @covers FR-01.74
+  it("ignores the retired timeout on GET and drops it on a normal PUT", async () => {
+    const path = "/tmp/settings.json";
+    const legacy = JSON.stringify({ codexStallTimeoutMinutes: 20, codexIntegrationMode: "codextender" });
+    const { app, storage } = setup(legacy);
+    const get = await app.request("/api/settings");
+    expect(get.status).toBe(200);
+    const { data: read } = await get.json();
+    expect(read).toMatchObject({ codexIntegrationMode: "codextender" });
+    expect(read).not.toHaveProperty("codexStallTimeoutMinutes");
+    expect(storage[path]).toBe(legacy);
+    const put = await app.request("/api/settings", {
+      method: "PUT", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ codexStallTimeoutMinutes: 45, codextenderPort: 4100 }),
+    });
+    expect(put.status).toBe(200);
+    const { data: updated } = await put.json();
+    expect(updated).toMatchObject({ codexIntegrationMode: "codextender", codextenderPort: 4100 });
+    expect(updated).not.toHaveProperty("codexStallTimeoutMinutes");
+    expect(JSON.parse(storage[path]!)).toEqual(updated);
+  });
+
   // @covers FR-01.06
   it("GET /api/settings returns defaults when no file", async () => {
     const { app } = setup();

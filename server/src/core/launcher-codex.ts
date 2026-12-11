@@ -136,13 +136,9 @@ function renderCodex(
   if (args.implementationModel) {
     parts.push("-c", q(`model="${args.implementationModel}"`));
   }
-  // Codex prompts are always multi-paragraph (model pins / SKILL.md pointer
-  // / description / SHIPWRIGHT-STATUS footer, blank-line-separated) — the
-  // PowerShell form needs the PSReadLine-multi-line-corruption-safe quoter
-  // (see qPsMultiline's doc comment); cmd/posix are unaffected, so they keep
-  // the plain per-shell quoter.
   const promptText = buildCodexPrompt(args);
-  parts.push(shellForm === "powershell" ? qPsMultiline(promptText) : q(promptText));
+  // Keep PowerShell multiline prompts on one physical line for PSReadLine.
+  if (promptText) parts.push(shellForm === "powershell" ? qPsMultiline(promptText) : q(promptText));
 
   const cmd = parts.join(" ");
   void cwd; // cwd is already folded into cdPrefix; kept for symmetry with launcher.ts's per-shell renderers.
@@ -213,9 +209,7 @@ function buildReviewEnvPrefix(
  * function composes, not a template file. For a project with no
  * `AGENTS.md` (or a phase it doesn't cover), inline the model pins and
  * review-cascade authorization directly rather than generating a file into
- * someone else's repo. §5.4 — every prompt ends with an instruction to
- * close with a structured `SHIPWRIGHT-STATUS` self-report, cross-checked
- * against the oracle verdict by `CodexTaskWatcher`.
+ * someone else's repo.
  */
 export function buildCodexPrompt(args: {
   phase?: string;
@@ -246,11 +240,5 @@ export function buildCodexPrompt(args: {
   if (description) {
     lines.push(description);
   }
-  lines.push(
-    "When you finish this session's work, close your final message with a " +
-      'fenced block: ```SHIPWRIGHT-STATUS\n{"phase":"' +
-      (phase ?? "") +
-      '","done":true}\n``` (done:false if you could not complete it).',
-  );
   return lines.join("\n\n");
 }

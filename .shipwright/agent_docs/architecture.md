@@ -295,7 +295,7 @@ Current-state rules, one line per rule, grouped by area. The reasoning behind ea
 ### Runtimes
 
 - `codexIntegrationMode` (`light` or `codextender`) is orthogonal to `runtime`; Codextender mode drives ordinary `claude` through a local proxy (`core/launcher-codextender.ts`) and is gated by a liveness probe in `runtime-chokepoint.ts`.
-- Codex CLI is an alternate task runtime beside Claude (per-task or global `RuntimeToggle`): launch and resume in `core/launcher-codex.ts`, completion oracle polled by `CodexTaskWatcher`, thread-id discovery filename-first (`core/codex-thread-discovery.ts`), and a launch-time Codex availability gate.
+- Codex CLI is an alternate task runtime beside Claude (per-task or global `RuntimeToggle`): launch and resume in `core/launcher-codex.ts`, thread-id discovery filename-first (`core/codex-thread-discovery.ts`), and a launch-time Codex availability gate. `core/codex-task-observer.ts` checks launch confirmation and completion/delivery without writing to the terminal. Its completion check does not replace the campaign owner or the explicit assistant answer route.
 
 ### Deploy
 

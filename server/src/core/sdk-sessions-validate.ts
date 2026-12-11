@@ -12,7 +12,6 @@
  */
 
 import { isBoardColumn } from "./board-column.js";
-import { readNudgeBudget } from "./codex-task-watcher-types.js";
 import { readFixNowTriageId, readPromoteTriageLink } from "./task-triage-link.js";
 import { readTaskLeadKindFields } from "./task-lead-kind.js";
 import { readTaskAssistantSession } from "./task-assistant-session.js";
@@ -258,7 +257,6 @@ export function validateExternalTask(
     ...(runtime === "codex" && (r.codexIntegrationMode === "light" || r.codexIntegrationMode === "codextender")
       ? { codexIntegrationMode: r.codexIntegrationMode } : {}),
     ...(threadId ? { threadId } : {}),
-    ...(runtime === "codex" ? readNudgeBudget(r.codexNudgeBudget) : {}),
     createdAt: r.createdAt,
     launchedAt: typeof r.launchedAt === "string" ? r.launchedAt : undefined,
     firstJsonlObservedAt: typeof r.firstJsonlObservedAt === "string" ? r.firstJsonlObservedAt : undefined,
