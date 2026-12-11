@@ -1,6 +1,6 @@
 {
   "run_id": "iterate-2026-12-11-retire-codex-stall-reminders",
-  "date": "2026-12-11T20:48:26.479311Z",
+  "date": "2026-12-11T21:53:49.387569Z",
   "event_at": "2026-12-11T20:24:15.681129+00:00",
   "type": "change",
   "complexity": "medium",
@@ -74,20 +74,15 @@
     "exit_code": 0,
     "tests_run": 5,
     "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\retire-codex-stall-reminders\\.shipwright\\runs\\iterate-2026-12-11-retire-codex-stall-reminders\\surface_verification.log",
-    "timestamp": "2026-12-11T20:48:12.307Z",
+    "timestamp": "2026-12-11T21:30:08.880Z",
     "attempts": 1
   },
   "exemptions": {
-    "count": 26,
+    "count": 24,
     "items": [
       {
         "kind": "test_exemption",
         "scope": "client/e2e/flows/inbox-codex-stall-limit.spec.ts::Inbox shows the Codex reminder limit and clears it when the notice resolves::FR-01.74",
-        "reason_code": "tag-misfit"
-      },
-      {
-        "kind": "test_exemption",
-        "scope": "client/src/components/wizard/IntentWizard/standalone-doors.test.tsx::hides run-mode and stall-timeout sections::FR-01.51",
         "reason_code": "tag-misfit"
       },
       {
@@ -203,11 +198,6 @@
       {
         "kind": "test_exemption",
         "scope": "server/src/core/codex-task-watcher.test.ts::\u00a75.4 \u2014 no_oracle + a done:true self-report on-screen after the spent nudge marks the task done (external-review finding)::FR-01.74",
-        "reason_code": "tag-misfit"
-      },
-      {
-        "kind": "test_exemption",
-        "scope": "server/src/terminal/pty-manager.last-input.test.ts::a server write (the answer route, the Codex nudge) reaches the pty but is not operator input::FR-01.10",
         "reason_code": "tag-misfit"
       }
     ]

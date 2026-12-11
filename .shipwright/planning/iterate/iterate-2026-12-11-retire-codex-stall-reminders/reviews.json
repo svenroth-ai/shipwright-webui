@@ -152,60 +152,22 @@
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 3,
-      "findings": [
-        {
-          "severity": "medium",
-          "category": "correctness",
-          "file": "server/src/core/codex-task-observer.ts",
-          "line": 55,
-          "finding": "If a warned task becomes active and then transcript-idle between observer ticks, the unconfirmed launch notice remains visible even after the terminal closes.",
-          "suggestion": "Clean up launch notices when the task is no longer awaiting confirmation or when its terminal is gone; keep active-only completion eligibility and unresolved delivery notices.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "medium",
-          "category": "correctness",
-          "file": "client/e2e/flows/standalone-doors-and-settings.spec.ts",
-          "line": 65,
-          "finding": "The retired Inbox browser case was removed without a retained launch/delivery notice case promised by the mini-plan.",
-          "suggestion": "Exercise rendering, opening and automatic removal of a retained notice in a browser.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": "server/src/core/codex-task-observer.test.ts",
-          "line": 72,
-          "finding": "The idle delivery regression test would pass even if the observer continued to check completion on idle tasks.",
-          "suggestion": "Assert that the oracle is called exactly once across active and idle ticks; queue a positive verdict that the idle tick must not consume.",
-          "source": "code-reviewer"
-        }
-      ],
+      "findings_count": 0,
+      "findings": [],
       "provider": null,
-      "completed_at": "2026-12-11T16:50:29.042080+00:00",
+      "completed_at": "2026-12-11T21:53:30.169342+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "79c9e5a20c9b45c2ed538118bc80459123866404",
-      "reviewer_notes": "The Settings filtering is narrow and the explicit assistant answer and manual terminal write paths retain their writer.",
+      "reviewed_commit": "5eac571bcb41f506a91287cde3be827697037111",
+      "reviewer_notes": "Previous retained or moved dispositions remain unchanged. Static re-review only.",
       "misfit_verdicts": [
         {
           "kind": "verdict",
           "scope": "client/e2e/flows/inbox-codex-stall-limit.spec.ts::Inbox shows the Codex reminder limit and clears it when the notice resolves::FR-01.74",
-          "reason_code": "accept"
-        },
-        {
-          "kind": "verdict",
-          "scope": "client/e2e/flows/standalone-doors-and-settings.spec.ts::Claude only hides the Codex run-mode and stall-timeout sections::FR-01.51",
-          "reason_code": "refuse"
-        },
-        {
-          "kind": "verdict",
-          "scope": "client/src/components/wizard/IntentWizard/standalone-doors.test.tsx::hides run-mode and stall-timeout sections::FR-01.51",
           "reason_code": "accept"
         },
         {
@@ -321,11 +283,6 @@
         {
           "kind": "verdict",
           "scope": "server/src/core/codex-task-watcher.test.ts::§5.4 — no_oracle + a done:true self-report on-screen after the spent nudge marks the task done (external-review finding)::FR-01.74",
-          "reason_code": "accept"
-        },
-        {
-          "kind": "verdict",
-          "scope": "server/src/terminal/pty-manager.last-input.test.ts::a server write (the answer route, the Codex nudge) reaches the pty but is not operator input::FR-01.10",
           "reason_code": "accept"
         }
       ]
