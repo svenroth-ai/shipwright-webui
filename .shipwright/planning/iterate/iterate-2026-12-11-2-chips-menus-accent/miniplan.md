@@ -1,0 +1,17 @@
+# Mini-plan: Consistent chips, menus, accents and switch sizing
+
+## Scope and decision
+Fold into the existing responsive-layout requirement. Fix only presentation drift reproduced on an isolated, seeded stack and retain the real 44-pixel action-target assertion. No API, persisted data, keyboard or routing change. Keep the current desktop layout, grade semantics and the Org primary action. The only cross-input visual exception added is a smaller mouse switch.
+
+## Work breakdown
+1. Use scoped Chromium probes on the unchanged app to inventory the current card, list and header chips; card and header menu entries and icons; Triage snooze and checkbox presentation; lane, grade, log and link colours; switch geometry in its real placements. Record existing passes and do not rewrite those behaviours. Use seeded writable projects, draft and custom states, phase, long and short titles, a launchable campaign and pipeline, and mock Inbox sources where the existing fixture does.
+2. Make the shared state and phase chip markup and styling input-independent. Reuse the current phase resolver and state model, preserve test IDs and state metadata, and make the card icon non-shrinking. Distinguish session state from named task state. Share the existing grey-with-dot visual treatment with Settings; label the bundled source in the project dialog without changing its value or the canonical profile name elsewhere.
+3. Make the existing phone action rows the single presentation authority for card and task menus. Preserve Radix focus, async action ordering, disabled entries, clipboard timing and confirmation boundaries. Put Delete last after a separator, use distinct Close and Stop symbols. Reserve at least 44 pixels for touch rows, including the existing phone Edit task assertion. Keep Snooze mutation and error handling while aligning its choices and visible icons; make empty filter checkboxes visible without replacing the existing menu semantics.
+4. Reuse the card Launch colour in both lane variants; retain role-specific buttons and interaction. Remove the current step's default black border without removing real focus outlines; keep grade colours and use neutral menu icon tiles and the existing link colour.
+5. Change shared switch geometry in CSS with the shell's mouse input attribute, not a width or pointer media breakpoint. Size the 36 × 22 track, thumb and travel as one unit. Keep the input element, label, state, focus and forced colours. Verify touch at the same desktop width as well as tablet; check all placements and a narrow mouse layout against clipping or row growth.
+
+## Alternative considered
+Screen-specific variants were rejected because the existing code already duplicates chip and menu presentation, and further copies would preserve cross-input drift. No new runtime mechanism is needed.
+
+## Verification and delivery
+Run failing assertions before app edits and rerun the same isolated specifications afterwards. Exercise conditions that hide or disable menu actions, real keyboard activation, confirmation and focus return, and reduced motion. Run lint, typecheck and F0 through the WSL harness with collected reports. Capture all changed screens at 390, 820, 1180 and 1440 for independent visual review, including the same-screen comparison. Accept only authorized PNGs from the Linux workflow. Write F5 and F5c after the last tests and verify F11 on the exact candidate.

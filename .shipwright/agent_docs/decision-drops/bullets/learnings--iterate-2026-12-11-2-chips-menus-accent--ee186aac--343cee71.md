@@ -1,0 +1,1 @@
+- (2026-12-11) Browser verification — Check the computed outline style as well as width; a CSS utility can leave a 2 px outline invisible.

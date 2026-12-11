@@ -1,0 +1,257 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-11-2-chips-menus-accent",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-11T12:59:45.353646+00:00",
+      "disposition": "closed by reason_code independent-review-follows",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "independent-review-follows"
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 7,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "Step 5 keys switch geometry off \"the shell's mouse input attribute\", and step 3's touch-row sizing likely needs the same signal. Radix `DropdownMenu`, `Popover` and `Dialog` content portals to `document.body` by default. That would put the card/task menus, Triage Snooze/Filters and probably the Project settings dialog outside the shell subtree. A descendant selector would then silently fall back to the default size in exactly the placements the spec names.",
+          "suggestion": "Confirm where the attribute lives. If it is not on `<html>`/`<body>`, either mirror it there or select on `:root[data-input=…]`. Add an assertion that measures the switch inside the Project settings dialog, and a menu row inside a portaled menu, under both input modes.  2. Grade tint removal is not planned",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "dependency",
+          "file": null,
+          "line": null,
+          "finding": "The spec says \"Remove Grade tint without changing grade colours\". Step 4 only says \"keep grade colours\". Nothing in the plan removes the tint, so this item could be skipped while still looking covered.",
+          "suggestion": "Add an explicit step that removes the tinted background or fill and keeps the grade text/icon colour tokens. Assert the computed background is neutral and the foreground colour is unchanged.  3. Phone row sizing leaking into mouse menus on desktop",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "Making \"phone action rows the single presentation authority\" for tablet and desktop menus could carry phone row height and padding into mouse menus. That changes desktop density, which the spec rules out (\"no Desktop layout changes\"). The spec only asks for phone order, icons and divider.",
+          "suggestion": "Share order, icons and separator from one source. Keep row height driven by the input mode (44 px for touch, current height for mouse). Add a 1440 mouse assertion that menu row height is unchanged.  4. The 44 × 44 target is stated as a row height only",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "The spec requires the phone Edit task menu target to be at least 44 × 44. The plan says \"reserve at least 44 pixels for touch rows\", which only constrains height. If the target is the menu trigger (icon button) rather than a row, width can still fail.",
+          "suggestion": "Identify which element the existing assertion measures. Make sure both dimensions meet 44 px on that element, with the hit area expanded through padding or a pseudo-element rather than visual growth where the header would wrap.  5. Cause of the pipeline step's black border is unconfirmed",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "approach",
+          "file": null,
+          "line": null,
+          "finding": "The current step's black border is likely one of two things: a UA `:focus` outline from programmatic or auto focus on mount, or a deliberate `aria-current` style. Removing the border without knowing which risks two failures: - suppressing a real outline, if the fix is `outline: none` on `:focus`; - leaving focus stolen on mount, if only the style is changed.",
+          "suggestion": "Determine the cause in the step 1 probe first. - If it is programmatic focus, stop focusing on mount, or move the styling to `:focus-visible`. - If it is a style, replace it with a non-focus-like current indicator.  Verify that Tab still shows an outline on the step.  6. Touch switch target and input-mode transitions are not verified",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "The plan specifies only the 36 × 22 mouse size. It does not confirm the 51 × 31 touch size, or what happens when the attribute is missing on first paint or flips mid-session (hybrid devices).",
+          "suggestion": "Assert 51 × 31 under touch. Define a default for when the attribute is absent, preferably touch-size so it fails safe for tap targets. Add one test that flips the input mode at runtime and checks the thumb position still matches the checked state.  7. \"Draft\" capitalisation is not called out",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "The spec explicitly requires \"Draft\" with a capital D. If the label currently comes from a lowercased enum, or from CSS `text-transform`, unifying markup could reintroduce the inconsistency on one surface.",
+          "suggestion": "Source the label from a single display map rather than `text-transform`. Assert the exact text on the card, list, header and Settings.  No security concerns: this is presentation-only, with no data or auth surface touched. The plan is not over-built. Reusing the existing resolvers and phone rows avoids duplication, and rejecting per-screen variants is correct.",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-11T13:01:09.252537+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Findings\n\n- **Category: edge-case** — **Severity: medium** — The switch resize is driven by a shell \"mouse input attribute.\" If that attribute is set from pointer type at session start (or via `matchMedia('(pointer: fine)')`), hybrid devices (laptop with touchscreen, stylus) will get the small switch even for touch taps, and a device switching input modes mid-session won't update. The spec says \"input mode rather than viewport selects the size,\" which implies dynamic switching; the plan doesn't state whether the attribute is live-updated or static. Suggestion: state the mechanism explicitly (e.g., update on `pointerdown`/`pointermedia` change) and confirm the tests cover a live switch, not just a static attribute. Also confirm forced-colors mode still renders a legible switch at 36 × 22 — the plan mentions forced colours only as \"keep.\"\n\n- **Category: edge-case** — **Severity: medium** — Making the card icon non-shrinking (\"wrapped card title must not shrink the status circle\") needs a stated technique (flex `min-width: 0` on the title text vs `flex-shrink: 0` on the circle). If the title wrap is fixed by shrinking the title element's min-width, RTL locales and very long single-word titles may cause horizontal overflow in cards — the spec's overflow requirement covers this, but the plan doesn't call out long-unbreakable-title testing.\n\n- **Category: risk** — **Severity: medium** — Reusing \"the phone action rows as the single presentation authority\" for desktop menus is a good consolidation, but desktop menus may currently contain actions absent on phone or rely on desktop-only positioning (submenu, shortcuts). The plan says \"preserve every action,\" but doesn't inventory which desktop-only entries exist before unifying markup. Run the probe inventory (step 1) *before* deciding unification is safe, and treat it as a gate, not a formality.\n\n- **Category: risk** — **Severity: low** — \"Remove the current step's default black border without removing real f […truncated]\n\n[opus] ## Findings\n\n**1. Portaled surfaces may miss the shell's input attribute**\n- **Category:** risk\n- **Severity:** high\n- **Finding:** Step 5 keys switch geometry off \"the shell's mouse input attribute\", and step 3's touch-row sizing likely needs the same signal. Radix `DropdownMenu`, `Popover` and `Dialog` content portals to `document.body` by default. That would put the card/task menus, Triage Snooze/Filters and probably the Project settings dialog outside the shell subtree. A descendant selector would then silently fall back to the default size in exactly the placements the spec names.\n- **Suggestion:** Confirm where the attribute lives. If it is not on `<html>`/`<body>`, either mirror it there or select on `:root[data-input=…]`. Add an assertion that measures the switch inside the Project settings dialog, and a menu row inside a portaled menu, under both input modes.\n\n**2. Grade tint removal is not planned**\n- **Category:** dependency\n- **Severity:** medium\n- **Finding:** The spec says \"Remove Grade tint without changing grade colours\". Step 4 only says \"keep grade colours\". Nothing in the plan removes the tint, so this item could be skipped while still looking covered.\n- **Suggestion:** Add an explicit step that removes the tinted background or fill and keeps the grade text/icon colour tokens. Assert the computed background is neutral and the foreground colour is unchanged.\n\n**3. Phone row sizing leaking into mouse menus on desktop**\n- **Category:** risk\n- **Severity:** medium\n- **Finding:** Making \"phone action rows the single presentation authority\" for tablet and desktop menus could carry phone row height and padding into mouse menus. That changes desktop density, which the spec rules out (\"no Desktop layout changes\"). The spec only asks for phone order, icons and divider.\n- **Suggestion:** Share order, icons and separator from one source. Keep row height driven by the input mode (44 px for touch, current height for mouse). Add a 1440 mouse asserti […truncated]",
+      "verdicts": {
+        "glm": "approve",
+        "opus": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-11T16:01:09.472937+00:00",
+      "disposition": "Fresh R9 code review of this commit. External check of compiled focus style is addressed separately before delivery.",
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "4f1ea4a675675b2ab42d5f25aaa232e1f7e2beb1",
+      "reviewer_notes": "Stage 2 targeted R6 to R9 re-review for 4f1ea4a675675b2ab42d5f25aaa232e1f7e2beb1. Only Ship's Log opts out of the Guided icon accent; the shared default stays tinted (client/src/components/shipslog/ShipsLogHeadActions.tsx:92, client/src/components/external/CreateMenuIntentItems.tsx:61-72). The full-height slide is unchanged; the browser test checks the offscreen start, waits for the settled transform, and measures actual 44 px hit areas using elementFromPoint (client/src/styles/sheet.css:21-34, client/e2e/flows/117-task-detail-app.spec.ts:154-171, client/e2e/helpers/touch-measure.ts:67-93). The same keyboard focus outline applies to Rename and Delete, and the desktop browser test focuses both by keyboard (client/src/components/external/TaskDetailHeader/HeaderMenuItems.tsx:11-18, client/e2e/flows/117-task-detail-app.spec.ts:282-290). The capped phase cell truncates a long label without removing its icon or full tooltip; browser checks at 820 and 1440 px keep both Launch and […truncated]"
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-11T16:05:10.269339+00:00",
+      "disposition": "The full sheet entrance, wide-table action geometry, and visible solid keyboard outline were rechecked on R10; all three previous objections are closed.",
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "49e0d958e8604294155319d975d7a5324f3c4573"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 1,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "client/e2e/flows/125b-launch-failure-layout.spec.ts:33-38",
+          "line": null,
+          "finding": "The geometry assertions confirm the code badge stays inside the notice panel. They don't confirm the badge stays clear of the icon and title. A future change, such as removing `flex-wrap` and adding absolute positioning or a negative margin, could keep the badge inside the panel but overlap the heading. The test would still pass. The current implementation can't produce that overlap, because the flex items wrap instead of overlapping.",
+          "suggestion": "If this matters, also check that the badge either starts below the title's bottom edge or begins to the right of the title's right edge. The `-title` test id is already available for this.",
+          "source": "external-review"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-11T16:59:47.634956+00:00",
+      "disposition": "Fresh scoped recheck of shared launch notice containment; both configured legs approve the measured red-to-green case.",
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] **Review**\n\n1. **Spec compliance** — The spec requires: full technical reason stays inside the panel at tablet and desktop widths, wrapping allowed below icon/heading, no change to recovery behavior, wording, or alert semantics. The diff delivers exactly that: `flex-wrap` + `gap-y-1` on the heading row allows the code badge to wrap to a second row; `min-w-0 max-w-full [overflow-wrap:anywhere]` lets a long code break rather than overflow. The component's text content, `title=\"machine reason\"`, and role/structure are untouched. Both viewport cases (TABLET with touch flags, DESKTOP) are exercised, matching the observed red-to-green at the actual 820 px geometry.\n\n2. **Correctness** — No bugs found. One subtlety worth confirming: with `ml-auto`, when the code wraps to its own row it right-aligns on that row. That is consistent with the screenshot evidence (\"code on a second row inside the panel\") and the spec permits wrapping, so it's not a defect. The geometry assertions (x/y within panel bounds, after `document.fonts.ready`) are the right way to catch the overflow the pre-change run exhibited (code right edge 542.97 vs panel right edge 528.33).\n\n3. **Security** — No new risks. The route interception only mutates synthetic test fixture data; no production string change, no secrets, no untrusted-data sinks touched.\n\n4. **Test quality** — The test would fail against the old implementation (it did, per the observed before/after), so it's not vacuous. It checks both horizontal and vertical containment. Minor gap: it doesn't assert the title/code don't overlap when wrapped, but overlap can't occur in a flex-wrap container, so this is not a real defect. Error paths (cleanup via nested `finally`) are handled correctly, including `seedTask` failure before `task` assignment — the inner `try` only wraps after `seedTask` returns, so no use of an undefined task.\n\n5. **Regressions** — The outer div's class changes affect every `LaunchFailureNotice` consumer, but the ch […truncated]\n\n[opus] # Review: launch failure notice layout\n\n## Findings\n\nNo blocking defects. One low-severity test-coverage note, which is a refinement only.\n\n- **Category:** test\n- **Severity:** low\n- **File:line:** `client/e2e/flows/125b-launch-failure-layout.spec.ts:33-38`\n- **Finding:** The geometry assertions confirm the code badge stays inside the notice panel. They don't confirm the badge stays clear of the icon and title. A future change, such as removing `flex-wrap` and adding absolute positioning or a negative margin, could keep the badge inside the panel but overlap the heading. The test would still pass. The current implementation can't produce that overlap, because the flex items wrap instead of overlapping.\n- **Suggestion:** If this matters, also check that the badge either starts below the title's bottom edge or begins to the right of the title's right edge. The `-title` test id is already available for this.\n\n## Spec compliance\n\n- **Code stays inside the panel.** Three changes work together:\n  - `flex-wrap` on the header row.\n  - `min-w-0 max-w-full` on the code span.\n  - `[overflow-wrap:anywhere]` on the code span, so a long code with no spaces can break instead of overflowing.\n\n  The observed results back this up. At 820×1180 touch, the code's right edge was at 542.97 px against the panel's 528.33 px before the change, and the test failed. After the change, both viewports pass, and the screenshot shows the code on a second row inside the panel.\n- **Wrapping below the icon and heading is allowed by the spec.** The icon and title are grouped in one `inline-flex` wrapper, so they stay together on the first row. `ml-auto` with `text-right` keeps the code right-aligned whether or not it wraps.\n- **No change to wording, recovery behavior, or accessible alert semantics.** The diff only touches the header row's markup and classes. All test ids, the `title=\"machine reason\"` attribute, the rendered text, and the outer container are unchanged. `aria-hidden` stays o […truncated]",
+      "verdicts": {
+        "glm": "approve",
+        "opus": "approve"
+      },
+      "verdict": "pass",
+      "reviewed_commit": "3f2c35104f9f4f543e7ff431db789fe03816b269"
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-11T15:56:19.615201+00:00",
+      "disposition": "Fresh R9 spec review of this exact HEAD, including the full bottom entrance, keyboard focus, long phase table label, and eight frozen claims.",
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "4f1ea4a675675b2ab42d5f25aaa232e1f7e2beb1",
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "client/src/components/external/TaskList.tsx:320",
+          "reason": "The table caps the phase column without changing the shared blue chip or its full label, and client/e2e/flows/116b-board-touch-sizes.spec.ts:133 verifies that Launch and the row menu remain reachable at 820 and 1440 pixels with a long saved label.",
+          "weakens": null
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "client/e2e/flows/125-polish-chips-menus.spec.ts:272",
+          "reason": "No R9 change affects the Settings state chips or the Project settings Bundled label; the R6 verdict stands.",
+          "weakens": null
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "client/src/components/external/TaskCard.tsx:185",
+          "reason": "No R9 change affects the card status circle, which remains non-shrinking when the title wraps; the R6 verdict stands.",
+          "weakens": null
+        },
+        {
+          "ac": "item-4",
+          "verdict": "matches",
+          "diff_location": "client/src/components/external/TaskDetailHeader/HeaderMenuItems.tsx:11",
+          "reason": "The header dropdown preserves the shared action entries and applies the same inset accent focus outline to ordinary and destructive rows; client/e2e/flows/117-task-detail-app.spec.ts:282 verifies keyboard focus on Rename and Delete.",
+          "weakens": null
+        },
+        {
+          "ac": "item-5",
+          "verdict": "matches",
+          "diff_location": "client/src/components/triage/TriageSnoozeMenu.tsx:117",
+          "reason": "No R9 change affects the shared Snooze choices or outlined unchecked Filter boxes; the R6 verdict stands.",
+          "weakens": null
+        },
+        {
+          "ac": "item-6",
+          "verdict": "matches",
+          "diff_location": "client/src/components/shipslog/ShipsLogHeadActions.tsx:92",
+          "reason": "Ship's Log opts into the neutral Guided icon while the shared component keeps its tinted default elsewhere, and client/e2e/flows/125-polish-chips-menus.spec.ts:276 checks the Ship's Log tile is transparent.",
+          "weakens": null
+        },
+        {
+          "ac": "item-7",
+          "verdict": "matches",
+          "diff_location": "client/e2e/helpers/desktop-control-proof.ts:229",
+          "reason": "The existing placement proof asserts both track dimensions, 36 by 22 for mouse and 51 by 31 for touch, and the same-width browser cases independently check that pointer mode selects the size.",
+          "weakens": null
+        },
+        {
+          "ac": "FR-01.38.AC15",
+          "verdict": "matches",
+          "diff_location": "client/e2e/flows/117-task-detail-app.spec.ts:153",
+          "reason": "The test pauses the actual bottom entrance at its first frame, verifies the sheet starts below the viewport, releases it to its resting position, and then runs the unchanged smallTargets(44) assertion.",
+          "weakens": null
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-11T12:59:45.189939+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-11T12:39:54.556106+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}
