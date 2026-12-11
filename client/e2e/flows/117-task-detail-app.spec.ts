@@ -151,10 +151,13 @@ test.describe("phone", { tag: ["@FR-01.38"] }, () => {
   });
 
   // @covers FR-01.38.AC15
-  test("the header menu is a sheet", async ({ page }) => {
+  test("the header menu slides up and keeps its touch targets", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
     await openTask(page);
     await page.getByTestId("task-detail-menu-trigger").tap();
-    await expect(page.getByTestId("task-detail-menu")).toHaveClass(/sw-sheet--bottom/);
+    const menu = page.getByTestId("task-detail-menu");
+    await expect(menu).toHaveClass(/sw-sheet--bottom/);
+    await expect(menu).toHaveCSS("animation-name", "sw-sheet-up");
     await expect(page.getByTestId("task-detail-menu-move-project")).toBeVisible();
     await expect(page.getByTestId("task-detail-menu").locator(".sw-actions > button").last()).toHaveText("Delete task");
     expect(await measure(page, "smallTargets(44)")).toEqual([]);

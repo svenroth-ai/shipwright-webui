@@ -9,7 +9,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { describe, it, expect, vi } from "vitest";
@@ -245,16 +245,10 @@ describe("TaskCard — project pill (ADR-105)", () => {
     expect(metaRow.firstElementChild).toBe(
       screen.getByTestId("task-card-project-task-1"),
     );
-    // The status pill text ("active") must appear after the project pill.
-    const pill = screen.getByTestId("task-card-project-task-1");
-    const statePillText = Array.from(metaRow.children).find(
-      (el) => el.textContent === "active",
-    );
-    expect(statePillText).toBeTruthy();
-    expect(
-      pill.compareDocumentPosition(statePillText as Node) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    const statePill = within(metaRow).getByTestId("session-state");
+    expect(statePill).toHaveAttribute("data-state", "active");
+    expect(statePill).toHaveTextContent(/^In progress$/);
+    expect(statePill.previousElementSibling).toBe(metaRow.firstElementChild);
   });
 
   it("colors the pill with the project's custom accent color when settings.color is set", () => {

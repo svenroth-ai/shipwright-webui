@@ -26,17 +26,8 @@ html[data-input="touch"] [data-testid^="campaign-step-launch-"] { display: inlin
    turn white: pin both to their dark values. */
 html[data-input="touch"] :is(.sw-chip, .sw-session-state) { --body: #44403C; --muted: #79716B; }
 
-/* ── task state: grey pill with a coloured dot ───────────────────────────── */
-.sw-chip {
-  display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; border: 0; border-radius: 999px;
-  background: var(--g100); color: var(--g700); font-size: 13px; font-weight: 500; white-space: nowrap;
-}
-.sw-chip::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 999px; background: var(--dot-c, var(--g500)); }
-.sw-chip > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-
 /* Ship's Log keeps its plain session word. Board, list and title bar share the badge. */
 html[data-input="touch"] .lb-chip.sw-session-state { padding: 0; background: none !important; color: var(--muted) !important; }
-.sw-session-draft::before { content: none; }
 html[data-input="touch"] .sw-session-word { display: inline-block; }
 html[data-input="touch"] .sw-session-word::first-letter { text-transform: uppercase; }
 
