@@ -1,0 +1,1 @@
+- (2026-12-11) Verification — A child must see an inherited classifier opt-out removed without clearing the parent POSIX shell. Assert both states in the same real-shell test on success and failure.

@@ -1,0 +1,1 @@
+- **iterate-2026-12-11-codextender-auto-mode** (2026-12-11): Data-flow — The shared Codextender launch wrapper selects auto mode for interactive Claude commands without loading Codextender settings; the checked claim executor keeps its own permission mode. → decision_log (ADR via Run-ID: iterate-2026-12-11-codextender-auto-mode)

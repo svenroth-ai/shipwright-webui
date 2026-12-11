@@ -1,0 +1,18 @@
+{
+  "run_id": "iterate-2026-12-11-codextender-auto-mode",
+  "date": "2026-12-11",
+  "section": "Iterate: Codextender auto mode",
+  "title": "Use Codextender's permission classifier for interactive launches",
+  "context": "Codextender 0.8.0 serves the Claude Code auto mode classifier through its LiteLLM proxy. The WebUI previously forced the server classifier off to hide a notice.",
+  "decision": "Start interactive Codextender sessions with auto permission and clear the inherited classifier opt-out. Preserve the checked claim executor's permission mode, and retain ADR-357's context-window cleanup behavior.",
+  "consequences": "Manual, Iterate, and Campaign starts use Codextender auto mode. Plain Claude and Codex Light launches are unchanged. Codextender action templates must render one direct, single-line Claude invocation.",
+  "rationale": "The shared launcher applies the interactive default without creating new launch paths. In a real WebUI launch, the classifier reported Enabled, a fixture read succeeded, and no classifier billing notice was observed.",
+  "rejected": "Bundled Codextender settings select dontAsk and include a tool hook that denies unknown calls. Neither is needed to enable the server classifier.",
+  "commit": "",
+  "architecture_impact": "data-flow",
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes": [
+    "ADR-357"
+  ]
+}
