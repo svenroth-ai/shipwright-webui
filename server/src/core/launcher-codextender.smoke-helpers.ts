@@ -104,6 +104,7 @@ export function runPowershell(exitCode: number, powershellBin: string): SmokeRes
   const wrapper =
     "function claude {\n" +
     "  Set-Content -LiteralPath $env:SMOKE_CAPTURE_FILE -Value $env:ANTHROPIC_AUTH_TOKEN -NoNewline\n" +
+    '  if (-not (Test-Path Env:CLAUDE_CODE_AUTO_MODE_SERVER)) { Write-Output "SMOKE_CLASSIFIER_UNSET" }\n' +
     "  $global:LASTEXITCODE = [int]$env:SMOKE_EXIT_CODE\n" +
     "}\n" +
     command +
@@ -117,7 +118,7 @@ export function runPowershell(exitCode: number, powershellBin: string): SmokeRes
   const result = spawnSync(powershellBin, ["-NoProfile", "-Command", wrapper], {
     stdio: "pipe",
     timeout: SPAWN_TIMEOUT_MS,
-    env: { ...process.env, ...POWERSHELL_QUIET_ENV, SMOKE_CAPTURE_FILE: captureFile, SMOKE_EXIT_CODE: String(exitCode) },
+    env: { ...process.env, ...POWERSHELL_QUIET_ENV, CLAUDE_CODE_AUTO_MODE_SERVER: "0", SMOKE_CAPTURE_FILE: captureFile, SMOKE_EXIT_CODE: String(exitCode) },
   });
   const stdout = result.stdout?.toString() ?? "";
   return {
@@ -137,12 +138,14 @@ export function runBash(exitCode: number): SmokeResult {
   const wrapper =
     "claude() {\n" +
     '  printf "%s" "$ANTHROPIC_AUTH_TOKEN" > "$SMOKE_CAPTURE_FILE"\n' +
+    '  if [ -z "${CLAUDE_CODE_AUTO_MODE_SERVER+x}" ]; then echo SMOKE_CLASSIFIER_UNSET; fi\n' +
     "  return $SMOKE_EXIT_CODE\n" +
     "}\n" +
     command +
     "\n" +
+    'echo "SMOKE_PARENT_CLASSIFIER=${CLAUDE_CODE_AUTO_MODE_SERVER:-unset}"\n' +
     'remaining=""\n' +
-    `for n in ${ENV_NAMES.join(" ")}; do\n` +
+    `for n in ${ENV_NAMES.filter((n) => n !== "CLAUDE_CODE_AUTO_MODE_SERVER").join(" ")}; do\n` +
     '  v=$(eval "printf \'%s\' \\"\\${$n:-}\\"")\n' +
     '  if [ -n "$v" ]; then remaining="$remaining$n,"; fi\n' +
     "done\n" +
@@ -151,7 +154,7 @@ export function runBash(exitCode: number): SmokeResult {
   const result = spawnSync("bash", ["-c", wrapper], {
     stdio: "pipe",
     timeout: SPAWN_TIMEOUT_MS,
-    env: { ...process.env, SMOKE_CAPTURE_FILE: captureFile, SMOKE_EXIT_CODE: String(exitCode) },
+    env: { ...process.env, CLAUDE_CODE_AUTO_MODE_SERVER: "0", SMOKE_CAPTURE_FILE: captureFile, SMOKE_EXIT_CODE: String(exitCode) },
   });
   const stdout = result.stdout?.toString() ?? "";
   return {
@@ -176,6 +179,7 @@ export function runCmd(exitCode: number): SmokeResult {
     path.join(stubDir, "claude.cmd"),
     "@echo off\r\n" +
       '>"%SMOKE_CAPTURE_FILE%" echo %ANTHROPIC_AUTH_TOKEN%\r\n' +
+      "if not defined CLAUDE_CODE_AUTO_MODE_SERVER echo SMOKE_CLASSIFIER_UNSET\r\n" +
       "exit /b %SMOKE_EXIT_CODE%\r\n",
   );
   // Diagnostics MUST be chained with `&` onto the SAME logical line as
@@ -214,7 +218,7 @@ export function runCmd(exitCode: number): SmokeResult {
   const result = spawnSync("cmd", ["/c", wrapperFile], {
     stdio: "pipe",
     timeout: SPAWN_TIMEOUT_MS,
-    env: { ...process.env },
+    env: { ...process.env, CLAUDE_CODE_AUTO_MODE_SERVER: "0" },
   });
   const stdout = result.stdout?.toString() ?? "";
   return {

@@ -1,0 +1,67 @@
+{
+  "run_id": "iterate-2026-12-11-codextender-auto-mode",
+  "date": "2026-12-11T10:32:51.938245Z",
+  "event_at": "2026-12-10T23:57:49.434181+00:00",
+  "type": "change",
+  "complexity": "small",
+  "branch": "iterate/codextender-auto-mode",
+  "spec": ".shipwright/planning/01-adopted/spec.md",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-11-codextender-auto-mode",
+  "risk_flags": [],
+  "declared_removals": [],
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "surface_verification": {
+    "surface": "web",
+    "runner": "node client/e2e/isolated-stack.mjs --project=chromium --reporter=list,json codextender-integration.spec.ts 74-auto-launch-disk-persistence.spec.ts --grep Codextender.integration.mode|Launch.CTA.flips",
+    "exit_code": 0,
+    "tests_run": 4,
+    "evidence_path": ".shipwright/runs/iterate-2026-12-11-codextender-auto-mode/surface_verification.log",
+    "timestamp": "2026-12-11T10:30:12.638Z",
+    "attempts": 1
+  },
+  "test_completeness": {
+    "status": "complete",
+    "counts": {
+      "testable": 5,
+      "tested": 5,
+      "untestable": 0,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "acs": 1,
+      "covered_acs": 1
+    },
+    "behaviors": [
+      {
+        "behavior": "Manual, Iterate, Campaign, and Resume select auto without adding a settings file.",
+        "disposition": "tested",
+        "evidence": "server/src/core/launcher-codextender.auto-mode-server.test.ts"
+      },
+      {
+        "behavior": "PowerShell, cmd, and POSIX do not propagate the inherited classifier opt-out to Claude. POSIX keeps the parent shell's existing value.",
+        "disposition": "tested",
+        "evidence": "server/src/core/launcher-codextender.smoke.test.ts, also run natively with all three shells"
+      },
+      {
+        "behavior": "Direct templates handle existing auto, quoted values, and one command boundary without altering the task title.",
+        "disposition": "tested",
+        "evidence": "server/src/core/launcher-codextender.auto-mode-server.test.ts"
+      },
+      {
+        "behavior": "The Claude, Codex Light, and claim-authorized routing boundaries are preserved.",
+        "disposition": "tested",
+        "evidence": "server/src/external/launch/runtime-chokepoint.codextender.test.ts and Chromium codextender-integration.spec.ts"
+      },
+      {
+        "behavior": "A real WebUI launch uses the Codextender classifier, performs a read, and shows no classifier billing notice.",
+        "disposition": "tested",
+        "category": "integration",
+        "evidence": "Operator-driven isolated WebUI launch: /status showed Auto mode server: Enabled; read returned AUTO_MODE_FIXTURE; no classifier billing notice observed."
+      }
+    ]
+  }
+}

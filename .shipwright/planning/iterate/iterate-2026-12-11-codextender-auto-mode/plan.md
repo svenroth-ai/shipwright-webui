@@ -1,0 +1,5 @@
+Goal: Start Codextender manual, Iterate and Campaign tasks in Claude Code auto mode without disabling the proxy classifier or loading a settings override.
+Reason: The same launcher receives the rendered commands for these tasks. Add the default there, preserving the explicit claim permission perimeter, rather than changing the plain Claude launcher or each producer independently.
+Reference: FR-01.74
+AC item: {"confirmed": false, "decided_by": "code", "files": ["server/src/core/launcher-codextender-env.ts", "server/src/core/launcher-codextender.ts"], "kind": "add", "new_text": "Given Codextender is the selected runtime, when a user launches a manual, Iterate, or Campaign session from the Command Center, then the session starts in Claude Code auto mode and uses Codextender's server-side permission checks without loading the Codextender settings file.", "owner_fr": "FR-01.74"}
+AC decisions: [{"ac": "FR-01.74.new", "mode": "auto", "answer": "auto", "kind": "add", "answered_via": "none", "decided_by": "code", "confirmed": false}]

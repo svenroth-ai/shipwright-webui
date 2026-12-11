@@ -13,6 +13,7 @@
 
 import {
   buildCodextenderCommands,
+  CodextenderCommandContractError,
   CodextenderCwdMismatchError,
 } from "../../core/launcher-codextender.js";
 import type { CopyCommandForms } from "../../core/launcher.js";
@@ -31,6 +32,7 @@ export async function applyCodextenderChokepoint(args: {
   commands: CopyCommandForms;
   taskUpdate: Partial<ExternalTask>;
   codextenderPort: number;
+  claimAuthorized?: boolean;
   checkCodextenderProxyAvailable: () => Promise<boolean>;
   getCodextenderAuthToken: () => string | undefined;
   /** Test seam — defaults to a real probe of the proxy's `/v1/models` for
@@ -68,8 +70,12 @@ export async function applyCodextenderChokepoint(args: {
       authToken: codextenderAuthToken,
       claudeCommands: commands,
       maxContextTokens,
+      claimAuthorized: args.claimAuthorized,
     });
   } catch (err) {
+    if (err instanceof CodextenderCommandContractError) {
+      return { error: { error: "codextender_action_template_unsupported", detail: err.message }, status: 400 };
+    }
     if (!(err instanceof CodextenderCwdMismatchError)) throw err;
     return { error: codextenderCwdMismatchError(), status: 500 };
   }

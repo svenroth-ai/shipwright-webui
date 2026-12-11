@@ -1,105 +1,140 @@
-/*
- * launcher-codextender.auto-mode-server.test.ts — operator finding
- * (2026-09-27): every gateway-routed session (which a Codextender launch
- * always is) shows a recurring "auto mode isn't eligible for classifier
- * billing changes" notice on every classifier-gated action, because Claude
- * Code detects the non-Anthropic base URL. Cosmetic (billing unaffected
- * either way), but re-fires for the life of the session. Covers
- * `buildCodextenderCommands` setting `CLAUDE_CODE_AUTO_MODE_SERVER=0` to
- * suppress it — split out of launcher-codextender.test.ts (bloat
- * anti-ratchet) as its own concern, same pattern as the sibling
- * max-context-tokens test file.
- */
+import { unlinkSync } from "node:fs";
 
-import { readFileSync, unlinkSync } from "node:fs";
+import { describe, expect, it } from "vitest";
 
-import { describe, it, expect } from "vitest";
-
-import { buildCopyCommands } from "./launcher.js";
+import { substitutePlaceholders, type SubstitutionContext } from "./actions-substitute.js";
+import { buildCdPrefix, buildCopyCommands, type CopyCommandForms } from "./launcher.js";
 import { buildCodextenderCommands } from "./launcher-codextender.js";
+import { extractTokenFilePath } from "./launcher-codextender.smoke-helpers.js";
 
-const SESSION_UUID = "00000000-0000-0000-0000-000000000001";
-const CWD = "C:\\01_Development\\demo";
-const FIXTURE_MASTER_KEY = "test-master-key";
+const sessionUuid = "00000000-0000-0000-0000-000000000001";
+const cwd = "C:\\01_Development\\demo";
+const shellForms = ["powershell", "cmd", "posix"] as const;
 
-function claudeCommands() {
-  return buildCopyCommands({
-    sessionUuid: SESSION_UUID,
-    cwd: CWD,
-    resume: false,
-    fork: false,
-    pluginDirs: [],
-    title: "demo task",
+function wrap(claudeCommands: CopyCommandForms, maxContextTokens?: number) {
+  const commands = buildCodextenderCommands({
+    cwd,
+    baseUrl: "http://127.0.0.1:4000",
+    authToken: "test-master-key",
+    claudeCommands,
+    maxContextTokens,
   });
+  unlinkSync(extractTokenFilePath(commands.posix, "posix"));
+  return commands;
 }
 
-/** Same extraction idiom as the sibling test files — the auth token is never
- *  a literal in any generated command, only its temp-file path is. */
-function readAndDeleteTokenFile(command: string, shellForm: "powershell" | "cmd" | "posix"): string {
-  let filePath: string;
-  if (shellForm === "powershell") {
-    const m = command.match(/Get-Content -LiteralPath '([^']+)'/);
-    if (!m) throw new Error("token file path not found in powershell command");
-    filePath = m[1];
-  } else if (shellForm === "cmd") {
-    const m = command.match(/set \/p ANTHROPIC_AUTH_TOKEN=<"([^"]+)"/);
-    if (!m) throw new Error("token file path not found in cmd command");
-    filePath = m[1];
-  } else {
-    const m = command.match(/\$\(cat '([^']+)'\)/);
-    if (!m) throw new Error("token file path not found in posix command");
-    filePath = m[1];
-  }
-  const content = readFileSync(filePath, "utf8").trimEnd();
-  unlinkSync(filePath);
-  return content;
-}
-
-describe("buildCodextenderCommands — CLAUDE_CODE_AUTO_MODE_SERVER", () => {
-  it("operator finding (2026-09-27) — unconditionally sets CLAUDE_CODE_AUTO_MODE_SERVER=0 on all 3 shells, regardless of maxContextTokens", () => {
-    const result = buildCodextenderCommands({
-      cwd: CWD,
-      baseUrl: "http://127.0.0.1:4000",
-      authToken: FIXTURE_MASTER_KEY,
-      claudeCommands: claudeCommands(),
+describe("interactive Codextender launches", () => {
+  // @covers FR-01.74
+  it("supports quoted executables and an existing auto flag without touching a prompt that names the flag", () => {
+    const commands = wrap({
+      powershell: buildCdPrefix("powershell", cwd) + "& 'claude' --permission-mode 'auto' 'mention --permission-mode default'",
+      cmd: buildCdPrefix("cmd", cwd) + '"claude.exe" --permission-mode="auto" "mention --permission-mode default"',
+      posix: buildCdPrefix("posix", cwd) + "'claude' --name 'mention --permission-mode default'",
     });
-    expect(result.powershell).toContain("$env:CLAUDE_CODE_AUTO_MODE_SERVER = '0'; ");
-    expect(result.cmd).toContain('set "CLAUDE_CODE_AUTO_MODE_SERVER=0" && ');
-    expect(result.posix).toContain("CLAUDE_CODE_AUTO_MODE_SERVER='0' ");
-    readAndDeleteTokenFile(result.posix, "posix");
+    expect(commands.powershell).toContain("& 'claude' --permission-mode 'auto' 'mention --permission-mode default'");
+    expect(commands.cmd).toContain('"claude.exe" --permission-mode="auto" "mention --permission-mode default"');
+    expect(commands.posix).toContain("'claude' --permission-mode auto --name 'mention --permission-mode default'");
   });
 
-  it("still sets CLAUDE_CODE_AUTO_MODE_SERVER=0 when maxContextTokens is also given, and cleans up both vars after", () => {
-    const result = buildCodextenderCommands({
-      cwd: CWD,
-      baseUrl: "http://127.0.0.1:4000",
-      authToken: FIXTURE_MASTER_KEY,
-      claudeCommands: claudeCommands(),
-      maxContextTokens: 1_050_000,
-    });
-    expect(result.posix).toContain("CLAUDE_CODE_AUTO_MODE_SERVER='0' ");
-    expect(result.posix).toContain("CLAUDE_CODE_MAX_CONTEXT_TOKENS='1050000' ");
+  // @covers FR-01.74
+  it.each(['--permission-mode="auto"', '"--permission-mode" "auto"'])(
+    "preserves one auto option in a shared template: %s", (option) => {
+      const commands = wrap({
+        powershell: buildCdPrefix("powershell", cwd) + `claude ${option}`,
+        cmd: buildCdPrefix("cmd", cwd) + `claude ${option}`,
+        posix: buildCdPrefix("posix", cwd) + `claude ${option}`,
+      });
+      for (const shell of shellForms) expect(commands[shell]).toContain(`claude ${option}`);
+    },
+  );
 
-    // Cleanup suffix drops both on all 3 shells — neither may outlive this
-    // one `claude` invocation in the long-lived pty shell (a later
-    // Relaunch-as-Claude/Codex-Light in the same tab must not inherit
-    // either).
-    expect(result.powershell.trimEnd()).toContain("Env:CLAUDE_CODE_AUTO_MODE_SERVER");
-    expect(result.cmd.trimEnd()).toContain(" & set CLAUDE_CODE_AUTO_MODE_SERVER=");
-    readAndDeleteTokenFile(result.posix, "posix");
+  // @covers FR-01.74
+  it("recognizes a POSIX flag formed from adjacent quoted segments", () => {
+    const plain = buildCopyCommands({ sessionUuid, cwd });
+    plain.posix = buildCdPrefix("posix", cwd) + `claude --permission-"mode" auto`;
+    expect(wrap(plain).posix).toContain(`claude --permission-"mode" auto`);
   });
 
-  it("never emits the literal auth-token value alongside CLAUDE_CODE_AUTO_MODE_SERVER (no accidental adjacency/quoting bug)", () => {
-    const result = buildCodextenderCommands({
-      cwd: CWD,
-      baseUrl: "http://127.0.0.1:4000",
-      authToken: "another-fixture-value",
-      claudeCommands: claudeCommands(),
-    });
-    expect(result.powershell).not.toContain("another-fixture-value");
-    expect(result.cmd).not.toContain("another-fixture-value");
-    expect(result.posix).not.toContain("another-fixture-value");
-    expect(result.posix).toContain("CLAUDE_CODE_AUTO_MODE_SERVER='0' ");
-    readAndDeleteTokenFile(result.posix, "posix");
+  // @covers FR-01.74
+  it("rejects a shared mode value with literal single quotes in cmd", () => {
+    const invocation = "claude --permission-mode='auto'";
+    const forms = Object.fromEntries(shellForms.map((shell) => [shell, buildCdPrefix(shell, cwd) + invocation]));
+    expect(() => wrap(forms as CopyCommandForms)).toThrow(/Codextender requires auto permission mode/);
+  });
+
+  // @covers FR-01.74
+  it("treats a flag-shaped task title as the value of --name", () => {
+    const commands = wrap(buildCopyCommands({ sessionUuid, cwd, title: "--permission-mode=default" }));
+    for (const shell of shellForms) {
+      expect(commands[shell]).toMatch(/claude --permission-mode auto/);
+      expect(commands[shell]).toMatch(/--name ['"]--permission-mode=default['"]/);
+    }
+  });
+
+  // @covers FR-01.74
+  it.each([
+    "claude --permission-mode default",
+    "claude --permission-mode auto --permission-mode auto",
+    "helper claude",
+    "claude --name demo; echo --permission-mode auto",
+    "claude --name demo # --permission-mode auto",
+    "claude --permission-mode auto\n",
+    "claude --name 'demo\r\ntext'",
+  ])(
+    "rejects an ambiguous or conflicting template: %s", (invocation) => {
+      const commands = buildCopyCommands({ sessionUuid, cwd });
+      commands.posix = buildCdPrefix("posix", cwd) + invocation;
+      expect(() => wrap(commands)).toThrow(/Codextender requires/);
+    },
+  );
+  // @covers FR-01.74
+  it.each([undefined, 1_050_000])("leaves the server classifier flag unassigned with context window %s", (maxContextTokens) => {
+    const commands = wrap(buildCopyCommands({ sessionUuid, cwd }), maxContextTokens);
+    for (const shell of shellForms) {
+      const start = commands[shell].indexOf("claude --");
+      expect(start).toBeGreaterThan(0);
+      // Clearing an inherited value is allowed; giving Claude a value is not.
+      const prefix = commands[shell].slice(0, start);
+      const unset = {
+        powershell: "$env:CLAUDE_CODE_AUTO_MODE_SERVER = $null; ",
+        cmd: 'set "CLAUDE_CODE_AUTO_MODE_SERVER=" && ',
+        posix: "unset CLAUDE_CODE_AUTO_MODE_SERVER && ",
+      }[shell];
+      expect(prefix).toContain(unset);
+      expect(prefix.replace(unset, "")).not.toContain("CLAUDE_CODE_AUTO_MODE_SERVER");
+    }
+  });
+
+  // @covers FR-01.74
+  it.each([
+    { label: "manual", slashCommand: undefined },
+    { label: "campaign", slashCommand: "/shipwright-iterate --campaign test" },
+    { label: "resume", slashCommand: undefined, resume: true },
+  ])("adds auto mode without replacing the $label command arguments", ({ slashCommand, resume }) => {
+    const plain = buildCopyCommands({ sessionUuid, cwd, title: "demo task", slashCommand, resume });
+    const commands = wrap(plain);
+    for (const shell of shellForms) {
+      const original = plain[shell].slice(buildCdPrefix(shell, cwd).length);
+      expect(commands[shell]).toContain(original.replace("claude ", "claude --permission-mode auto "));
+      expect(commands[shell]).not.toMatch(/--settings|dontAsk/);
+    }
+  });
+
+  // @covers FR-01.74
+  it.each(["", " \t"])("adds auto mode to a rendered Iterate template with extra whitespace %j", (padding) => {
+    const ctx: SubstitutionContext = {
+      project: { id: "demo", path: cwd },
+      task: { uuid: sessionUuid, title: "Iterate fixture", phase: "", phase_label: "" },
+      pluginDirs: [],
+      allowedPhaseIds: new Set(),
+      actionId: "new-iterate",
+    };
+    const render = (shell: (typeof shellForms)[number]) => substitutePlaceholders(
+      `{cd.prefix}${padding}claude --session-id {task.uuid} /shipwright-iterate`, ctx, shell,
+    );
+    const commands = wrap({ powershell: render("powershell"), cmd: render("cmd"), posix: render("posix") });
+    for (const shell of shellForms) {
+      expect(commands[shell]).toContain(`${padding}claude --permission-mode auto --session-id ${sessionUuid} /shipwright-iterate`);
+    }
   });
 });

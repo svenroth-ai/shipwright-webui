@@ -11,7 +11,10 @@
 import { describe, expect, it } from "vitest";
 
 import { applyRuntimeChokepoint, isCodexCampaignBlocked, isCodexNewPipelineBlocked } from "./runtime-chokepoint.js";
-import { buildCdPrefix } from "../../core/launcher.js";
+import { unlinkSync } from "node:fs";
+
+import { buildCdPrefix, buildCopyCommands } from "../../core/launcher.js";
+import { extractTokenFilePath } from "../../core/launcher-codextender.smoke-helpers.js";
 import type { ExternalTask } from "../../core/sdk-sessions-store.js";
 import type { ParsedLaunchBody } from "./parse-body.js";
 
@@ -57,11 +60,7 @@ function makeParsed(over: Partial<ParsedLaunchBody> = {}): ParsedLaunchBody {
 // integration: it now throws on a mismatch rather than silently
 // double-prefixing).
 const TASK_CWD = "/tmp/proj";
-const CLAUDE_COMMANDS = {
-  powershell: buildCdPrefix("powershell", TASK_CWD) + "claude-ps",
-  cmd: buildCdPrefix("cmd", TASK_CWD) + "claude-cmd",
-  posix: buildCdPrefix("posix", TASK_CWD) + "claude-posix",
-};
+const CLAUDE_COMMANDS = buildCopyCommands({ cwd: TASK_CWD, sessionUuid: "uuid-1" });
 const PROXY_UP = () => Promise.resolve(true);
 const PROXY_DOWN = () => Promise.resolve(false);
 const FIXTURE_TOKEN = () => "test-fixture-token";
@@ -125,11 +124,31 @@ describe("applyRuntimeChokepoint — Codextender branch (Part B.3)", () => {
     });
     expect("commands" in result).toBe(true);
     if ("commands" in result) {
-      expect(result.commands.posix).toContain("claude-posix");
+      expect(result.commands.posix).toContain("claude --permission-mode auto --session-id 'uuid-1'");
       expect(result.commands.posix).toContain("ANTHROPIC_BASE_URL");
       expect(result.commands.posix).toContain("http://127.0.0.1:4000");
       expect(result.taskUpdate.state).toBe("awaiting_external_start");
       expect(result.taskUpdate.codexIntegrationMode).toBe("codextender");
+    }
+  });
+
+  // @covers FR-01.74
+  it("does not override or supply the permission mode for a claim-authorized executor", async () => {
+    const task = makeTask();
+    for (const permissionMode of ["dontAsk", undefined]) {
+      const commands = buildCopyCommands({ cwd: task.cwd, sessionUuid: task.sessionUuid, permissionMode });
+      const result = await applyRuntimeChokepoint({
+        task, parsed: makeParsed(), project: undefined, commands, taskUpdate: {},
+        codexIntegrationMode: "codextender", claimAuthorized: true,
+        checkCodextenderProxyAvailable: PROXY_UP, getCodextenderAuthToken: FIXTURE_TOKEN,
+        getCodextenderMaxContextTokens: async () => undefined,
+      });
+      if (!("commands" in result)) throw new Error("Expected a Codextender command");
+      unlinkSync(extractTokenFilePath(result.commands.posix, "posix"));
+      for (const shell of ["powershell", "cmd", "posix"] as const) {
+        expect(result.commands[shell]).toContain(commands[shell].slice(buildCdPrefix(shell, task.cwd).length));
+        expect(result.commands[shell]).not.toContain("--permission-mode auto");
+      }
     }
   });
 

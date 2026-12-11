@@ -11,7 +11,7 @@
 import { describe, expect, it } from "vitest";
 
 import { applyRuntimeChokepoint } from "./runtime-chokepoint.js";
-import { buildCdPrefix } from "../../core/launcher.js";
+import { buildCopyCommands } from "../../core/launcher.js";
 import type { ExternalTask } from "../../core/sdk-sessions-store.js";
 import type { ParsedLaunchBody } from "./parse-body.js";
 
@@ -53,11 +53,7 @@ function makeParsed(over: Partial<ParsedLaunchBody> = {}): ParsedLaunchBody {
 // Same cd-prefix-matching requirement as the sibling test file — see its
 // own comment for why TASK_CWD must agree with makeTask's default cwd.
 const TASK_CWD = "/tmp/proj";
-const CLAUDE_COMMANDS = {
-  powershell: buildCdPrefix("powershell", TASK_CWD) + "claude-ps",
-  cmd: buildCdPrefix("cmd", TASK_CWD) + "claude-cmd",
-  posix: buildCdPrefix("posix", TASK_CWD) + "claude-posix",
-};
+const CLAUDE_COMMANDS = buildCopyCommands({ cwd: TASK_CWD, sessionUuid: "uuid-1" });
 const PROXY_UP = () => Promise.resolve(true);
 const FIXTURE_TOKEN = () => "test-fixture-token";
 

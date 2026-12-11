@@ -68,7 +68,8 @@ function readAndDeleteTokenFile(command: string, shellForm: "powershell" | "cmd"
 }
 
 describe("buildCodextenderCommands", () => {
-  it("prepends the plain env vars (ANTHROPIC_*/CODEXTENDER_*/CLAUDE_CODE_AUTO_MODE_SERVER) right after the cd-prefix, before the claude invocation, on all 3 shells", () => {
+  // @covers FR-01.74
+  it("prepends the proxy env vars right after the cd-prefix, before the claude invocation, on all 3 shells", () => {
     const claude = claudeCommands();
     const result = buildCodextenderCommands({
       cwd: CWD,
@@ -89,17 +90,14 @@ describe("buildCodextenderCommands", () => {
     expect(result.powershell).toContain(`$env:ANTHROPIC_MODEL = '${DEFAULT_CODEXTENDER_MODEL_ALIAS}'; `);
     expect(result.powershell).toContain("$env:CODEXTENDER_ACTIVE = '1'; ");
     expect(result.powershell).toContain(`$env:CODEXTENDER_MODEL = '${DEFAULT_CODEXTENDER_MODEL_ALIAS}'; `);
-    expect(result.powershell).toContain("$env:CLAUDE_CODE_AUTO_MODE_SERVER = '0'; ");
 
     expect(result.cmd).toContain('set "ANTHROPIC_BASE_URL=http://127.0.0.1:4000" && ');
     expect(result.cmd).toContain("ANTHROPIC_AUTH_TOKEN");
     expect(result.cmd).toContain("set \"CODEXTENDER_ACTIVE=1\" && ");
-    expect(result.cmd).toContain('set "CLAUDE_CODE_AUTO_MODE_SERVER=0" && ');
 
     expect(result.posix).toContain("ANTHROPIC_BASE_URL='http://127.0.0.1:4000' ");
     expect(result.posix).toContain("ANTHROPIC_AUTH_TOKEN");
     expect(result.posix).toContain("CODEXTENDER_ACTIVE='1' ");
-    expect(result.posix).toContain("CLAUDE_CODE_AUTO_MODE_SERVER='0' ");
 
     // PR-review round 8 — none of the 3 shells ever contain the literal
     // token value; only its temp-file path does.
@@ -109,7 +107,8 @@ describe("buildCodextenderCommands", () => {
     expect(readAndDeleteTokenFile(result.posix, "posix")).toBe(FIXTURE_MASTER_KEY);
   });
 
-  it("the env prefix sits between the cd-prefix and the claude invocation, and the tail is preserved verbatim before the cleanup suffix", () => {
+  // @covers FR-01.74
+  it("the env prefix sits before the Claude invocation and the original arguments precede cleanup", () => {
     const claude = claudeCommands();
     const result = buildCodextenderCommands({
       cwd: CWD,
@@ -119,7 +118,7 @@ describe("buildCodextenderCommands", () => {
     });
     // posix cd-prefix is `cd '<posix-path>' && `
     expect(result.posix.startsWith("cd '")).toBe(true);
-    expect(result.posix).toContain(claude.posix.replace(/^cd '[^']*' && /, ""));
+    expect(result.posix).toContain(claude.posix.replace(/^cd '[^']*' && claude /, "claude --permission-mode auto "));
     expect(result.posix).toContain(SESSION_UUID);
     readAndDeleteTokenFile(result.posix, "posix");
   });
@@ -207,6 +206,7 @@ describe("buildCodextenderCommands", () => {
     readAndDeleteTokenFile(result.posix, "posix");
   });
 
+  // @covers FR-01.74
   it("plan-review HIGH + PR-review round 8 — cleans up all 7 env vars AND deletes the temp token file after the claude invocation, on all 3 shells", () => {
     const result = buildCodextenderCommands({
       cwd: CWD,
@@ -229,7 +229,7 @@ describe("buildCodextenderCommands", () => {
     expect(result.cmd.trimEnd()).toMatch(
       / & set ANTHROPIC_BASE_URL= & set ANTHROPIC_AUTH_TOKEN= & set ANTHROPIC_MODEL= & set CODEXTENDER_ACTIVE= & set CODEXTENDER_MODEL= & set CLAUDE_CODE_MAX_CONTEXT_TOKENS= & set CLAUDE_CODE_AUTO_MODE_SERVER= & set ANTHROPIC_DEFAULT_OPUS_MODEL= & set ANTHROPIC_DEFAULT_SONNET_MODEL= & set ANTHROPIC_DEFAULT_HAIKU_MODEL= & del \/f \/q ".+"$/,
     );
-    expect(result.posix.trimEnd()).toMatch(/ ; rm -f '.+'$/);
+    expect(result.posix.trimEnd()).toMatch(/ \) ; rm -f '.+'$/);
     expect(result.posix).not.toContain("Remove-Item");
     expect(result.posix).not.toContain(" & set ");
 

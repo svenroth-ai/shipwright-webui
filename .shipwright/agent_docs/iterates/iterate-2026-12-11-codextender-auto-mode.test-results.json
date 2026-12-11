@@ -1,0 +1,99 @@
+{
+  "last_updated": "2026-12-11",
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-11-codextender-auto-mode",
+    "date": "2026-12-11",
+    "unit": {
+      "status": "passed",
+      "passed": 13084,
+      "skipped": 53,
+      "total": 13137
+    },
+    "integration": {
+      "status": "not_run",
+      "passed": 0,
+      "skipped": 0,
+      "total": 0
+    },
+    "pgtap": {
+      "status": "not_run",
+      "passed": 0,
+      "skipped": 0,
+      "total": 0
+    },
+    "e2e": {
+      "status": "partial",
+      "passed": 4,
+      "skipped": 0,
+      "total": 4
+    },
+    "design_fidelity": {
+      "status": "not_run",
+      "passed": 0,
+      "total": 0
+    },
+    "smoke": {
+      "status": "passed"
+    },
+    "degraded": [
+      "The opt-in live Playwright probe did not complete. The real proxy was verified manually through a disposable WebUI launch; the four automated browser checks below exercise runtime selection and the launch interaction, not the live classifier."
+    ],
+    "surface_verification": {
+      "surface": "web",
+      "runner": "node client/e2e/isolated-stack.mjs --project=chromium --reporter=list,json codextender-integration.spec.ts 74-auto-launch-disk-persistence.spec.ts --grep Codextender.integration.mode|Launch.CTA.flips",
+      "exit_code": 0,
+      "tests_run": 4,
+      "evidence_path": ".shipwright/runs/iterate-2026-12-11-codextender-auto-mode/surface_verification.log",
+      "timestamp": "2026-12-11T10:30:12.638Z",
+      "attempts": 1
+    },
+    "test_completeness": {
+      "status": "complete",
+      "counts": {
+        "testable": 5,
+        "tested": 5,
+        "untestable": 0,
+        "untested_testable": 0
+      },
+      "enumeration_basis": {
+        "acs": 1,
+        "covered_acs": 1
+      },
+      "behaviors": [
+        {
+          "behavior": "Manual, Iterate, Campaign, and Resume select auto without adding a settings file.",
+          "disposition": "tested",
+          "evidence": "server/src/core/launcher-codextender.auto-mode-server.test.ts"
+        },
+        {
+          "behavior": "PowerShell, cmd, and POSIX do not propagate the inherited classifier opt-out to Claude. POSIX keeps the parent shell's existing value.",
+          "disposition": "tested",
+          "evidence": "server/src/core/launcher-codextender.smoke.test.ts, also run natively with all three shells"
+        },
+        {
+          "behavior": "Direct templates handle existing auto, quoted values, and one command boundary without altering the task title.",
+          "disposition": "tested",
+          "evidence": "server/src/core/launcher-codextender.auto-mode-server.test.ts"
+        },
+        {
+          "behavior": "The Claude, Codex Light, and claim-authorized routing boundaries are preserved.",
+          "disposition": "tested",
+          "evidence": "server/src/external/launch/runtime-chokepoint.codextender.test.ts and Chromium codextender-integration.spec.ts"
+        },
+        {
+          "behavior": "A real WebUI launch uses the Codextender classifier, performs a read, and shows no classifier billing notice.",
+          "disposition": "tested",
+          "category": "integration",
+          "evidence": "Operator-driven isolated WebUI launch: /status showed Auto mode server: Enabled; read returned AUTO_MODE_FIXTURE; no classifier billing notice observed."
+        }
+      ]
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-11-codextender-auto-mode",
+    "commit": "b12e8a012f4faf933997bf844ce1673292e46ecc",
+    "dirty": false,
+    "base": null,
+    "release": null
+  }
+}

@@ -177,6 +177,7 @@ export function createLaunchRouter(deps: LaunchRouterDeps): Hono {
         await deps.getCodexIntegrationMode?.(),
       ),
       codextenderPort: await deps.getCodextenderPort?.(),
+      claimAuthorized,
     });
     if ("error" in runtimeResult) {
       return c.json(runtimeResult.error, runtimeResult.status);

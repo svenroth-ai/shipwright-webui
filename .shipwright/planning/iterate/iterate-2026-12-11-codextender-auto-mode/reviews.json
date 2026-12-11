@@ -1,0 +1,132 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-11-codextender-auto-mode",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-11T10:12:56.087733+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-11T10:19:05.146820+00:00",
+      "disposition": "These review arms apply at medium complexity and above; this iterate is small.",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-11T10:24:42.967788+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "b975603f91c5ab57bbe39a4d7a7bf1b5d0a6ba7d",
+      "reviewer_notes": "PASS for the two prior findings. Shell-specific decoding preserves literal cmd single quotes and recognizes adjacent POSIX quote segments (server/src/core/launcher-codextender.ts:142). The launcher rejects CR and LF before tokenization (server/src/core/launcher-codextender.ts:164). The regression fixtures cover both fixes (server/src/core/launcher-codextender.auto-mode-server.test.ts:39). Static recheck only."
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 1,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "Hidden coupling and blast radius",
+          "file": "server/src/core/launcher-codextender-env.ts",
+          "line": null,
+          "finding": "Claim under doubt: Removing the inherited classifier opt-out affects only the Codextender invocation. — POSIX unset was performed in the parent terminal, changing later launches in that shell.",
+          "suggestion": "Scope the unset to the launched process, and verify that the parent retains its original value.",
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-11T10:30:21.383810+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "reviewed_commit": "b975603f91c5ab57bbe39a4d7a7bf1b5d0a6ba7d"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-11T10:19:05.673699+00:00",
+      "disposition": "These review arms apply at medium complexity and above; this iterate is small.",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-11T10:26:14.200210+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "server/src/core/launcher-codextender.ts:160",
+          "reason": "Die Modusprüfung überspringt den Wert von `--name`, sodass der Titel `--permission-mode=default` unverändert bleibt und der Start Auto anfordert.",
+          "weakens": null
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-11T10:19:05.314780+00:00",
+      "disposition": "These review arms apply at medium complexity and above; this iterate is small.",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-11T10:19:05.489073+00:00",
+      "disposition": "These review arms apply at medium complexity and above; this iterate is small.",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    }
+  }
+}
