@@ -7,7 +7,7 @@ function oracle(verdict: OracleVerdict, delivery_state?: "error" | "indeterminat
   return { kind: "ok", result: { verdict, phase: "iterate", session: "session", evidence: { delivery_state } } };
 }
 
-function setup(overrides: Partial<ExternalTask> = {}) {
+function setup(overrides: Partial<ExternalTask> = {}, discoverThreadId?: () => Promise<string | null>) {
   const task: ExternalTask = {
     taskId: "task", sessionUuid: "session", cwd: "/project", pluginDirs: [],
     projectId: "project", title: "Review a draft", state: "active", runtime: "codex", phase: "iterate",
@@ -22,7 +22,7 @@ function setup(overrides: Partial<ExternalTask> = {}) {
   const isAutonomousCampaign = vi.fn(() => false);
   const observer = new CodexTaskObserver({
     store, ptyManager, getProjectById: () => ({ path: "/project" }), runOracle,
-    isAutonomousCampaign, now: () => clock.now,
+    isAutonomousCampaign, discoverThreadId, now: () => clock.now,
   });
   return { task, clock, store, ptyManager, runOracle, isAutonomousCampaign, observer };
 }
@@ -58,6 +58,17 @@ describe("Codex task observation", () => {
     expect(observer.snapshot()).toEqual([]);
     expect(runOracle).not.toHaveBeenCalled();
     expect(store.patch).not.toHaveBeenCalled();
+  });
+
+  it("clears a launch warning when the start is acknowledged during thread discovery", async () => {
+    const discovery = vi.fn<() => Promise<string | null>>().mockResolvedValue(null);
+    const { observer, clock, task } = setup({ state: "awaiting_external_start" }, discovery);
+    clock.now = 90_000;
+    await observer.tick();
+    expect(observer.snapshot()).toHaveLength(1);
+    discovery.mockImplementationOnce(async () => { task.state = "active"; return null; });
+    await observer.tick();
+    expect(observer.snapshot()).toEqual([]);
   });
 
   it("does not confuse shell output with confirmation of a launch", async () => {

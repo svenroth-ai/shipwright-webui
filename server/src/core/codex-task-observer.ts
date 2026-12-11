@@ -110,6 +110,8 @@ export class CodexTaskObserver {
       // Terminal output alone does not confirm that the session started.
       return;
     }
+    // The launch can be acknowledged while thread discovery awaits.
+    if (this.notices.get(taskId)?.kind === "launch_confirmation_failed") this.notices.delete(taskId);
     if (silenceMs < COMPLETION_CHECK_QUIET_MS || !project) return;
 
     const outcome = await this.deps.runOracle({
