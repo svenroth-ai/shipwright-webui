@@ -31,7 +31,6 @@
   .ft-more { display: inline-flex; width: 44px; height: 44px; }
   .ft-node { min-height: 44px; }
   .ft-foot { min-height: 44px; }
-  .ft-foot input { width: 24px; height: 24px; }
 }
 
 /* flat variant: directly in the pane, slim bar + footer */
@@ -43,7 +42,6 @@
   display: flex; align-items: center; gap: 10px; margin: 6px 8px 0; padding: 10px 0 0;
   border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); user-select: none;
 }
-.ft-foot input { width: 18px; height: 18px; accent-color: var(--accent); }
 
 .ft-toast {
   position: absolute; left: 50%; bottom: 52px; transform: translateX(-50%);

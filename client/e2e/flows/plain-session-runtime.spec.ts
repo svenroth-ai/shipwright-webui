@@ -12,7 +12,8 @@ function presetAction(id: string, label: string, runtimeDefault: "claude" | "cod
 const claudeAction = presetAction("new-chat", "New with Claude", "claude");
 const codextenderAction = presetAction("new-chat-codextender", "New with Codextender", "codex");
 
-async function saveRuntime(page: Page, request: APIRequestContext, testInfo: TestInfo, action?: ReturnType<typeof presetAction>) {
+async function saveRuntime(page: Page, request: APIRequestContext, testInfo: TestInfo, choice?: ReturnType<typeof presetAction> | "keyboard") {
+  const action = choice === "keyboard" ? undefined : choice;
   const project = await seedProject(request, { name: "plain-session-runtime", adopted: true });
   let taskId: string | undefined;
   try {
@@ -49,7 +50,14 @@ async function saveRuntime(page: Page, request: APIRequestContext, testInfo: Tes
     const runtime = action?.runtime_default ?? "codex";
     if (!action) {
       await expect(dialog.getByRole("radio", { name: "Claude" })).toBeChecked();
-      await dialog.getByRole("radio", { name: "Codex" }).click();
+      if (choice === "keyboard") {
+        await dialog.getByRole("radio", { name: "Claude" }).press("ArrowRight");
+        const codex = dialog.getByRole("radio", { name: "Codex" });
+        await expect(codex).toBeFocused();
+        await expect(codex).toHaveCSS("outline-color", "rgb(14, 122, 107)");
+      } else {
+        await dialog.getByRole("radio", { name: "Codex" }).click();
+      }
     }
     await expect(dialog.getByRole("radio", { name: runtime === "codex" ? "Codex" : "Claude" })).toBeChecked();
     await dialog.getByTestId("new-issue-title-input").fill("Plain session runtime test");
@@ -76,6 +84,11 @@ async function saveRuntime(page: Page, request: APIRequestContext, testInfo: Tes
 // @covers FR-01.74/AC09
 test("Plain Claude saves the selected runtime", async ({ page, request }, testInfo) => {
   await saveRuntime(page, request, testInfo);
+});
+
+// @covers FR-01.74/AC09
+test("Plain Claude saves the keyboard-selected runtime", async ({ page, request }, testInfo) => {
+  await saveRuntime(page, request, testInfo, "keyboard");
 });
 
 // @covers FR-01.74/AC10

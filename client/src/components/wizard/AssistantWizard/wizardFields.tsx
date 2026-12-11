@@ -6,6 +6,7 @@
  * keeps its own copy of the answers and the wizard keeps its reducer.
  */
 import type { UseQueryResult } from "@tanstack/react-query";
+import { WrappedSelect } from "../../common/WrappedSelect";
 import { SegmentedControl } from "../../common/SegmentedControl";
 
 import { wizardErrorText, type WakeOptionsView } from "../../../lib/assistantWizardApi";
@@ -26,41 +27,50 @@ export function WakeFields({
   set,
   options,
   currentCron,
+  wrapSelectedLabels,
 }: {
   answers: AssistantWizardAnswers;
   set: Set;
   options: UseQueryResult<WakeOptionsView>;
   /** An Edit's cron that is none of the presets: offered as "Keep the current schedule". */
   currentCron?: string | null;
+  wrapSelectedLabels?: boolean;
 }) {
   const selectedEvent = answers.wakeEvent ? eventKey(answers.wakeEvent.type, answers.wakeEvent.from) : "";
   const picked = answers.wakeEvent;
-  const pickedListed = picked === null || (options.data?.options ?? []).some((o) => eventKey(o.type, o.from) === selectedEvent);
+  const pickedOption = options.data?.options.find((o) => eventKey(o.type, o.from) === selectedEvent);
+  const pickedListed = picked === null || pickedOption !== undefined;
+  const eventLabel = pickedOption ? `${pickedOption.label}${pickedOption.sourceStatus === "inactive" ? " (wakes on an inactive assistant)" : ""}` : picked?.label;
+  const keepLabel = currentCron ? `Keep the current schedule (${currentCron})` : undefined;
   return (
     <fieldset className="aw-fs">
       <legend>Wakes</legend>
       <label className="aw-row">
         <input type="radio" name="aw-wake" data-testid="assistant-wizard-wake-schedule" checked={answers.wakeKind === "schedule"} onChange={() => set({ wakeKind: "schedule" })} />
         <span>On a schedule</span>
-        <select
+        <WrappedSelect
+          wrap={wrapSelectedLabels ?? false}
+          selectedLabel={wrapSelectedLabels && answers.scheduleKey === CURRENT_SCHEDULE_KEY ? keepLabel : undefined}
           aria-label="Schedule"
           data-testid="assistant-wizard-schedule"
           disabled={answers.wakeKind !== "schedule"}
           value={answers.scheduleKey}
           onChange={(e) => set({ scheduleKey: e.target.value })}
         >
-          {currentCron ? <option value={CURRENT_SCHEDULE_KEY}>Keep the current schedule ({currentCron})</option> : null}
+          {currentCron ? <option value={CURRENT_SCHEDULE_KEY}>{keepLabel}</option> : null}
           {SCHEDULE_OPTIONS.map((s) => (
             <option key={s.key} value={s.key}>
               {s.label}
             </option>
           ))}
-        </select>
+        </WrappedSelect>
       </label>
       <label className="aw-row">
         <input type="radio" name="aw-wake" data-testid="assistant-wizard-wake-event" checked={answers.wakeKind === "event"} onChange={() => set({ wakeKind: "event" })} />
         <span>When something happens</span>
-        <select
+        <WrappedSelect
+          wrap={wrapSelectedLabels ?? false}
+          selectedLabel={wrapSelectedLabels ? eventLabel : undefined}
           aria-label="Event"
           data-testid="assistant-wizard-event"
           disabled={answers.wakeKind !== "event" || !options.data}
@@ -79,7 +89,7 @@ export function WakeFields({
               {o.sourceStatus === "inactive" ? " (wakes on an inactive assistant)" : ""}
             </option>
           ))}
-        </select>
+        </WrappedSelect>
       </label>
       {options.isPending ? (
         <p className="aw-pending" role="status" data-testid="assistant-wizard-wake-pending">
@@ -132,10 +142,14 @@ export function StageField({ answers, set }: { answers: AssistantWizardAnswers; 
 /** Approved by: you, or the assistant above it; greyed in watches (nobody approves there). */
 export function ApproverField({ answers, set, superiorName }: { answers: AssistantWizardAnswers; set: Set; superiorName?: string | null }) {
   const watches = answers.stage === "watches";
+  const superiorLabel = superiorName ? `${superiorName}, the assistant above it` : "The assistant above it";
+  const wrappedValue = superiorName && answers.approver === "superior" ? superiorLabel : null;
   return (
     <label className="aw-row">
       <span className="aw-label">Approved by</span>
-      <select
+      <WrappedSelect
+        wrap={Boolean(superiorName)}
+        selectedLabel={wrappedValue ?? undefined}
         aria-label="Approved by"
         data-testid="assistant-wizard-approver"
         disabled={watches}
@@ -144,8 +158,8 @@ export function ApproverField({ answers, set, superiorName }: { answers: Assista
         onChange={(e) => set({ approver: e.target.value === "superior" ? "superior" : "you" })}
       >
         <option value="you">You</option>
-        {superiorName !== null ? <option value="superior">{superiorName ? `${superiorName}, the assistant above it` : "The assistant above it"}</option> : null}
-      </select>
+        {superiorName !== null ? <option value="superior">{superiorLabel}</option> : null}
+      </WrappedSelect>
       <span className="aw-muted">never itself</span>
     </label>
   );

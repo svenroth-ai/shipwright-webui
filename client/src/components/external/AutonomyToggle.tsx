@@ -11,8 +11,6 @@
  *
  * Controlled by the parent: default comes from `actions.defaults.autonomy`.
  *
- * Visual language matches new-pipeline-dialog.html (.segmented / .segmented-row).
- *
  * Iterate 3.7c-3 — the hint block is wrapped in a fixed-height slot
  * (min-h-[50px]) so switching Guided↔Autonomous does not reflow the
  * modal. Autonomous copy is the taller of the two (3 wrapped lines at
@@ -21,6 +19,8 @@
  */
 
 import { CheckCircle, Gauge } from "lucide-react";
+
+import { SegmentedControl } from "../common/SegmentedControl";
 
 export type AutonomyValue = "guided" | "autonomous";
 
@@ -45,6 +45,11 @@ const DEFAULT_AUTONOMOUS_HINT = (
   </>
 );
 
+const AUTONOMY = [
+  { value: "guided", label: <><Gauge size={12} aria-hidden /> Guided</>, testId: "autonomy-guided" },
+  { value: "autonomous", label: <><CheckCircle size={12} aria-hidden /> Autonomous</>, testId: "autonomy-autonomous" },
+] as const;
+
 export function AutonomyToggle({
   value,
   onChange,
@@ -53,27 +58,8 @@ export function AutonomyToggle({
 }: AutonomyToggleProps) {
   const hint = value === "autonomous" ? autonomousHint : guidedHint;
   return (
-    <div className="flex items-start gap-3" data-testid="autonomy-toggle">
-      <div
-        className="inline-flex overflow-hidden rounded-[var(--radius-button,8px)] border-[1.5px] border-[var(--color-border,#e0dbd4)]"
-        role="radiogroup"
-        aria-label="Autonomy"
-      >
-        <SegmentButton
-          active={value === "guided"}
-          onClick={() => onChange("guided")}
-          label="Guided"
-          icon={<Gauge size={12} />}
-          testId="autonomy-guided"
-        />
-        <SegmentButton
-          active={value === "autonomous"}
-          onClick={() => onChange("autonomous")}
-          label="Autonomous"
-          icon={<CheckCircle size={12} />}
-          testId="autonomy-autonomous"
-        />
-      </div>
+    <div className="autonomy-field" data-testid="autonomy-toggle">
+      <SegmentedControl<AutonomyValue> options={AUTONOMY} value={value} onChange={onChange} label="Autonomy" />
       {/*
         Fixed-height slot: 50 px holds the taller Autonomous copy (3 lines)
         and leaves Guided's 2 lines top-aligned so the modal does not shift
@@ -86,37 +72,5 @@ export function AutonomyToggle({
         {hint}
       </div>
     </div>
-  );
-}
-
-function SegmentButton({
-  active,
-  onClick,
-  label,
-  icon,
-  testId,
-}: {
-  active: boolean;
-  onClick: () => void;
-  label: string;
-  icon: React.ReactNode;
-  testId: string;
-}) {
-  return (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={active}
-      data-active={active ? "true" : undefined}
-      data-testid={testId}
-      onClick={onClick}
-      className={`inline-flex items-center gap-1.5 border-0 px-3 py-1.5 text-[12px] font-medium transition-colors first:border-r-[1.5px] first:border-[var(--color-border,#e0dbd4)] ${
-        active
-          ? "bg-[var(--color-primary,#6b5e56)] text-white"
-          : "bg-white text-[var(--color-muted,#6b7280)] hover:bg-[var(--color-muted-bg,#ede8e1)] hover:text-[var(--color-text,#1a1a1a)]"
-      }`}
-    >
-      {icon} {label}
-    </button>
   );
 }

@@ -105,8 +105,14 @@ html[data-kbd-open] .tab-bar { display: none; }
    filters stay on screen while a query is active */
 .page-head:not([data-fit="4"]) .page-head-search { min-width: 200px; }
 
-/* the open Board / List tab on the dark bar: the teal of the page is 3.7:1 here, this one 4.9:1 (WCAG AA) */
-.page-head [data-testid="view-toggle-root"] button[aria-selected="true"] { color: #5ad1be; }
+.page-head .board-view-switch {
+  /* A light control on the dark header keeps the same palette as the form version. */
+  --color-surface: #fff;
+  --color-text: var(--g900);
+  --accent: #0e7a6b;
+  --nav-active-rail: var(--accent);
+  padding-block: 0;
+}
 
 /* fit levels — see components/shell/useHeaderFit.ts. Level 4 gives the tools a
    row of their own, so the labels come back there. */

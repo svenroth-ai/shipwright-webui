@@ -96,7 +96,7 @@ export function ModelTierOverrideFields({
   if (supportedFields.length === 0) return null;
 
   return (
-    <div className="grid grid-cols-2 gap-3" data-testid="model-tier-override-fields">
+    <div className="grid grid-cols-2 gap-3 pointer-coarse:grid-cols-1 max-sm:grid-cols-1" data-testid="model-tier-override-fields">
       {supportedFields.map((field) => {
         const role = ROLE_BY_PARAMETER[field.name];
         const defaultTier = data?.tiers?.[role];
@@ -115,7 +115,7 @@ export function ModelTierOverrideFields({
                 setParamValues((previous) => ({ ...previous, [field.name]: nextValue }));
                 setParamEnabled((previous) => ({ ...previous, [field.name]: nextValue !== "" }));
               }}
-              className="w-full rounded-[var(--radius-button,8px)] border-[1.5px] border-[var(--color-border,#e0dbd4)] bg-[var(--color-surface,#fff)] px-3 py-2 text-[13px] outline-none focus:border-[var(--color-primary,#6b5e56)]"
+              className="sw-select w-full rounded-[var(--radius-button,8px)] border-[1.5px] border-[var(--color-border,#e0dbd4)] bg-[var(--color-surface,#fff)] px-3 py-2 text-[13px] outline-none focus:border-[var(--color-primary,#6b5e56)]"
               data-testid={`model-tier-override-${field.name}`}
             >
               <option value="">{defaultOptionLabel(defaultTier, isLoading, isError)}</option>

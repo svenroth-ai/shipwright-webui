@@ -1,0 +1,1 @@
+- **iterate-2026-12-10-1-desktop-controls-resume** (2026-12-11): Component — WrappedSelect keeps the native picker as the only interactive target and uses a decorative text layer to show the full selected label. → decision_log (ADR via Run-ID: iterate-2026-12-10-1-desktop-controls-resume)

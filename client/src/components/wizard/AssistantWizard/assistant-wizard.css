@@ -68,6 +68,15 @@
 .aw-row select,
 .aw-fs select {
   min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-input, 6px);
+  background-color: var(--color-bg);
+  color: var(--color-text);
+}
+.aw-row select:disabled,
+.aw-fs select:disabled {
+  color: var(--color-muted);
 }
 .aw-small {
   min-height: 72px;
@@ -112,4 +121,9 @@ html[data-width="compact"] .assistant-wizard-page .wz-left.wz-block { padding: 1
 html[data-input="touch"] .assistant-wizard-page .wz-foot button,
 html[data-input="touch"] .assistant-wizard-page .wz-foot .btn-primary,
 html[data-input="touch"] .assistant-wizard-page .aw-link { min-height: 44px; }
-html[data-input="touch"] .assistant-wizard-page :is(.aw-row select, .aw-fs select) { min-height: 44px; font-size: 16px; }
+/* Scope to the shared Assistant fields, not their desktop dialog or phone sheet. */
+html[data-input="touch"] :is(.aw-row, .aw-fs) select {
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 16px;
+}

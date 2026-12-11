@@ -4,10 +4,10 @@
  * guideline. Every value/handler comes from the container; this file owns
  * no state.
  */
-import { RuntimeToggle, type RuntimeValue } from "../external/RuntimeToggle";
+import { RUNTIME_OPTIONS, type RuntimeValue } from "../external/RuntimeToggle";
+import { SegmentedControl } from "../common/SegmentedControl";
 import type { GlobalSettings } from "../../types/settings";
-import { useInputMode, useWidthClass } from "../../hooks/useWidthClass";
-import { SegmentedControl, type Segment } from "../common/SegmentedControl";
+import { useWidthClass } from "../../hooks/useWidthClass";
 
 type IntegrationMode = NonNullable<GlobalSettings["codexIntegrationMode"]>;
 type Availability = NonNullable<GlobalSettings["codexAvailability"]>;
@@ -27,11 +27,6 @@ const numberInputStyle = {
   ...selectStyle,
   width: "100px",
 };
-
-const RUNTIME_SEGMENTS: readonly Segment<RuntimeValue>[] = [
-  { value: "claude", label: "Claude" },
-  { value: "codex", label: "Codex" },
-];
 
 export function CodexSettingsCardFields({
   runtime,
@@ -63,7 +58,6 @@ export function CodexSettingsCardFields({
   minStallTimeoutMinutes: number;
 }) {
   const phone = useWidthClass() === "compact";
-  const touch = useInputMode() === "touch";
   const modeSelect = (
     <select
       key="select"
@@ -141,11 +135,9 @@ export function CodexSettingsCardFields({
           tasks. Only applies when both runtimes are available above.
         </span>
         <div className="settings-seg" style={{ marginTop: "2px" }}>
-          {!touch ? (
-            <RuntimeToggle value={runtime} onChange={changeRuntime} availability={availability} />
-          ) : availability === "both" ? (
-            <SegmentedControl label="Runtime" testId="runtime-toggle" options={RUNTIME_SEGMENTS} value={runtime} onChange={changeRuntime} />
-          ) : null}
+          {availability === "both" && (
+            <SegmentedControl label="Runtime" testId="runtime-toggle" options={RUNTIME_OPTIONS} value={runtime} onChange={changeRuntime} manual />
+          )}
         </div>
       </div>
 

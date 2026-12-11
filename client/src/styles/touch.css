@@ -76,5 +76,4 @@ html[data-input="touch"] [role="dialog"] [aria-label^="Remove tag "] {
   display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; min-width: 44px; min-height: 44px;
 }
 html[data-input="touch"] [role="dialog"] [data-testid="tag-chip"] { padding-block: 0; padding-right: 0; gap: 0; font-size: 13px; }
-html[data-input="touch"] [role="dialog"] [data-testid^="autonomy-"] { min-height: 32px; }
 html[data-input="touch"] [data-testid="new-issue-phase-override"] { display: inline-flex; align-items: center; min-height: 32px; }

@@ -1,0 +1,1 @@
+- (2026-12-11) Browser verification: inspect focus on its first frame; a nonzero reduced-motion duration still transitions from the old outline colour when the focused rule inherits transition-property: all.

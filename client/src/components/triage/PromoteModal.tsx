@@ -138,7 +138,7 @@ export function PromoteModal({
       subtitle={SUBTITLE}
       ground="plain"
       header={header}
-      className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 flex max-h-[90vh] w-[540px] max-w-[min(90vw,var(--safe-w))] flex-col overflow-hidden bg-[var(--color-surface)] rounded-[var(--radius-card)] shadow-[var(--shadow-card)] kbd-dialog"
+      className="shared-select-fields fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 flex max-h-[90vh] w-[540px] max-w-[min(90vw,var(--safe-w))] flex-col overflow-hidden bg-[var(--color-surface)] rounded-[var(--radius-card)] shadow-[var(--shadow-card)] kbd-dialog"
     >
       <form onSubmit={onSubmit} className="flex min-h-0 flex-col">
         <div className="triage-promote-fields min-h-0 overflow-y-auto px-6">

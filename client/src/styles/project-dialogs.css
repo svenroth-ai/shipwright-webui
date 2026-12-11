@@ -32,10 +32,6 @@
   border-color: var(--color-text) !important; box-shadow: 0 0 0 2px var(--color-surface) inset !important;
 }
 .ps-shared { display: flex; align-items: flex-start; gap: 12px; padding: 12px; border-radius: 8px; background: var(--inset); cursor: pointer; }
-/* touch draws the box as a switch (switch.css): size it for a mouse only */
-@media (pointer: fine) {
-  .ps-shared > input[type="checkbox"] { flex-shrink: 0; width: 16px; height: 16px; margin-top: 2px; }
-}
 .ps-migrate { margin-top: 8px; min-height: 36px; font-size: 14px; font-weight: 600; text-decoration: underline; color: var(--color-text); }
 .ps-error { padding: 12px; border: 1px solid var(--err-line); border-radius: 8px; background: var(--err-tint); color: var(--err); font-size: 14px; }
 .ps-foot {
