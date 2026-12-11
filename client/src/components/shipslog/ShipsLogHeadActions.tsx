@@ -89,7 +89,7 @@ function NewMenu() {
           data-testid="shipslog-create-content"
           className={`${SURFACE_CLS} min-w-[240px]`}
         >
-          <GuidedWizardSection />
+          <GuidedWizardSection neutralIcon />
           <RegisterManuallyMenuItem />
         </DropdownMenu.Content>
       </DropdownMenu.Portal>

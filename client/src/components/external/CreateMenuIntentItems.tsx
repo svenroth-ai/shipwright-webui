@@ -58,7 +58,7 @@ export function CreateMenuSeparator() {
 }
 
 /** The recommended lead item — opens the guided three-door wizard. */
-export function GuidedWizardMenuItem() {
+export function GuidedWizardMenuItem({ neutralIcon = false }: { neutralIcon?: boolean }) {
   const navigate = useNavigate();
   return (
     <DropdownMenu.Item
@@ -68,7 +68,8 @@ export function GuidedWizardMenuItem() {
     >
       <span
         aria-hidden="true"
-        className="flex h-7 w-7 shrink-0 items-center justify-center text-[var(--color-muted)]"
+        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] text-[var(--color-muted)]"
+        style={neutralIcon ? undefined : { background: "#CCFBF1", color: "#0F766E" }}
       >
         <Sparkles size={14} />
       </span>
@@ -109,13 +110,13 @@ export function RegisterManuallyMenuItem() {
  * Shipwright plugins, so the Standalone view omits the whole unit (a bare
  * heading over nothing would be worse than none).
  */
-export function GuidedWizardSection() {
+export function GuidedWizardSection({ neutralIcon = false }: { neutralIcon?: boolean }) {
   const standalone = useStandaloneView();
   if (standalone) return null;
   return (
     <>
       <CreateMenuHeading />
-      <GuidedWizardMenuItem />
+      <GuidedWizardMenuItem neutralIcon={neutralIcon} />
       <CreateMenuSeparator />
     </>
   );
