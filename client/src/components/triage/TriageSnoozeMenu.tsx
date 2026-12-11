@@ -10,11 +10,16 @@
 
 import { useState } from "react";
 import * as Popover from "@radix-ui/react-popover";
-import { ChevronDown, Loader2 } from "lucide-react";
+import { Calendar, ChevronDown, Clock, Loader2 } from "lucide-react";
 
 import { useSnoozeTriageItem } from "../../hooks/useTriage";
 import { minRevisitDate, snoozePresets } from "../../lib/triageSnooze";
 import { MENU_CONTENT, MENU_ITEM, MENU_LABEL } from "./triageMenuStyles";
+
+// The date panel replaces the focused button inside an already-open popover.
+function focusDateField(field: HTMLInputElement | null) {
+  field?.focus();
+}
 
 interface Props {
   projectId: string;
@@ -39,6 +44,7 @@ export function TriageSnoozeMenu({
   const snooze = useSnoozeTriageItem(projectId);
   const [open, setOpen] = useState(false);
   const [date, setDate] = useState("");
+  const [picking, setPicking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const presets = snoozePresets();
   const min = minRevisitDate();
@@ -57,6 +63,7 @@ export function TriageSnoozeMenu({
         return;
       }
       setOpen(false);
+      setPicking(false);
       onSnoozed?.();
     } catch (err) {
       setError(`Snooze failed — could not reach the server. ${String(err).slice(0, 120)}`);
@@ -71,13 +78,16 @@ export function TriageSnoozeMenu({
       data-testid={testId}
       className={`${MENU_ITEM} w-full text-left disabled:opacity-50`}
     >
-      <span className="flex-1">{label}</span>
-      {value && <span className="font-mono text-[12px] text-[var(--color-muted)]">{value}</span>}
+      <Clock size={18} aria-hidden="true" className="shrink-0 text-[var(--color-muted)]" />
+      <span>{value ? `${label} (${value})` : label}</span>
     </button>
   );
 
   return (
-    <Popover.Root open={open} onOpenChange={setOpen}>
+    <Popover.Root open={open} onOpenChange={(next) => {
+      setOpen(next);
+      if (!next) setPicking(false);
+    }}>
       <Popover.Trigger asChild>
         <button
           type="button"
@@ -103,14 +113,21 @@ export function TriageSnoozeMenu({
           className={`${MENU_CONTENT} z-[70] w-[230px] p-1.5`}
         >
           <div className={MENU_LABEL}>Snooze until</div>
-          {preset("Tomorrow", presets.tomorrow, "triage-snooze-tomorrow")}
-          {preset("In 1 week", presets.week, "triage-snooze-week")}
-          {preset("In 1 month", presets.month, "triage-snooze-month")}
-          {preset("No date", undefined, "triage-snooze-nodate")}
-          <div className="mt-1 grid gap-1.5 border-t border-[var(--color-border)] px-1 pt-2">
+          {!picking && <>
+            {preset("Tomorrow", presets.tomorrow, "triage-snooze-tomorrow")}
+            {preset("In 1 week", presets.week, "triage-snooze-week")}
+            {preset("In 1 month", presets.month, "triage-snooze-month")}
+            {preset("No date", undefined, "triage-snooze-nodate")}
+            <div className="my-1 border-t border-[var(--color-border)]" />
+            <button type="button" className={`${MENU_ITEM} w-full text-left`} onClick={() => setPicking(true)} data-testid="triage-snooze-pick">
+              <Calendar size={18} aria-hidden="true" className="shrink-0 text-[var(--color-muted)]" /> Pick a date…
+            </button>
+          </>}
+          {picking && <div className="grid gap-1.5 px-1 pt-2">
             <label className="grid gap-1 text-xs font-medium text-[var(--color-text)]">
               Pick a date
               <input
+                ref={focusDateField}
                 type="date"
                 min={min}
                 value={date}
@@ -128,7 +145,7 @@ export function TriageSnoozeMenu({
             >
               Snooze until this date
             </button>
-          </div>
+          </div>}
           {error && (
             <div
               className="mt-2 rounded border border-[var(--err-line)] bg-err-tint p-2 text-xs text-err"

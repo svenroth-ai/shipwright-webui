@@ -27,16 +27,16 @@ html[data-input="touch"] [data-testid^="campaign-step-launch-"] { display: inlin
 html[data-input="touch"] :is(.sw-chip, .sw-session-state) { --body: #44403C; --muted: #79716B; }
 
 /* ── task state: grey pill with a coloured dot ───────────────────────────── */
-html[data-input="touch"] .sw-chip {
+.sw-chip {
   display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; border: 0; border-radius: 999px;
-  background: var(--g100) !important; color: var(--body) !important; font-size: 13px; font-weight: 500; white-space: nowrap;
+  background: var(--g100); color: var(--g700); font-size: 13px; font-weight: 500; white-space: nowrap;
 }
-html[data-input="touch"] .sw-chip::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 999px; background: var(--dot-c, var(--muted)); }
-html[data-input="touch"] .sw-chip > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.sw-chip::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 999px; background: var(--dot-c, var(--g500)); }
+.sw-chip > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
-/* ── session state: the word in its colour, no dot and no fill ───────────── */
-html[data-input="touch"] .sw-session-state { padding: 0; background: none !important; color: var(--muted) !important; }
-html[data-input="touch"] .sw-session-state > [aria-hidden="true"] { display: none; }
+/* Ship's Log keeps its plain session word. Board, list and title bar share the badge. */
+html[data-input="touch"] .lb-chip.sw-session-state { padding: 0; background: none !important; color: var(--muted) !important; }
+.sw-session-draft::before { content: none; }
 html[data-input="touch"] .sw-session-word { display: inline-block; }
 html[data-input="touch"] .sw-session-word::first-letter { text-transform: uppercase; }
 
@@ -44,17 +44,10 @@ html[data-input="touch"] .sw-session-word::first-letter { text-transform: upperc
 html[data-input="touch"] .sw-list-title {
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere;
 }
-html[data-input="touch"] .sw-session-state:is([data-state="awaiting_external_start"], [data-state="idle"]) { color: var(--info) !important; }
-html[data-input="touch"] .sw-session-state[data-state="active"] { color: var(--color-warning-text) !important; }
-html[data-input="touch"] .sw-session-state[data-state="done"] { color: var(--ok) !important; }
-html[data-input="touch"] .sw-session-state:is([data-state="launch_failed"], [data-state="jsonl_missing"]) { color: var(--err) !important; }
-
-/* task detail header: idle and waiting for launch are blue, not grey or amber */
-html[data-input="touch"] [data-testid="task-state-badge"]:is([data-state="idle"], [data-state="awaiting_external_start"]) {
-  background: var(--info-tint); color: var(--info);
-}
-html[data-input="touch"] [data-testid="task-state-badge"]:is([data-state="idle"], [data-state="awaiting_external_start"]) > [data-testid="task-detail-state-dot"],
-html[data-input="touch"] [data-testid="task-detail-state-dot"]:is([data-state="idle"], [data-state="awaiting_external_start"]) { background: var(--info); }
+html[data-input="touch"] .lb-chip.sw-session-state:is([data-state="awaiting_external_start"], [data-state="idle"]) { color: var(--info) !important; }
+html[data-input="touch"] .lb-chip.sw-session-state[data-state="active"] { color: var(--color-warning-text) !important; }
+html[data-input="touch"] .lb-chip.sw-session-state[data-state="done"] { color: var(--ok) !important; }
+html[data-input="touch"] .lb-chip.sw-session-state:is([data-state="launch_failed"], [data-state="jsonl_missing"]) { color: var(--err) !important; }
 
 /* pipeline and campaign status: a normal-case pill */
 html[data-input="touch"] .sw-lane-pill { display: inline-block; border-radius: 999px; padding: 2px 8px; font-size: 13px; font-weight: 500; text-transform: none; letter-spacing: 0; }
@@ -99,14 +92,6 @@ html[data-input="touch"] .swipe-act { flex: 0 1 auto; min-width: 0; white-space:
 html[data-width="compact"] .sw-confirm-text { padding-inline: 20px; }
 html[data-width="compact"] .sw-confirm-foot { padding-inline: 20px; }
 html[data-width="compact"] .sw-confirm-foot > button { min-height: 48px; }
-
-/* phase chip: a blue pill with the layers icon, like the prototype's info chip */
-html[data-input="touch"] .sw-phase-chip {
-  gap: 4px; height: 24px; padding: 0 8px; font-size: 13px; line-height: 18px;
-  background: var(--info-tint) !important; color: var(--info) !important; border: 1px solid var(--info-line);
-}
-html[data-input="touch"] .sw-phase-chip .sw-phase-dot { display: none; }
-html[data-input="touch"] .sw-phase-chip .sw-phase-ic { display: inline-block; flex: none; }
 
 /* tablet create dropdown: rows at least 44px, the label at the shared size */
 html[data-input="touch"] [data-testid="create-menu-dropdown"] [role="menuitem"] { min-height: 44px; align-items: center; font-size: 16px; }

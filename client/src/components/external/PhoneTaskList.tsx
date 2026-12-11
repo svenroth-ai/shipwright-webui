@@ -13,6 +13,8 @@ import { groupByColumn } from "./boardGrouping";
 import { orderPhoneList, type PhoneListSort } from "./phoneListSort";
 import { iconClass, StatePill, stateIcon } from "./taskCardState";
 import { useTaskActions } from "./useTaskActions";
+import { TaskCardPhaseBadge } from "./TaskCardPhaseBadge";
+import { TaskStateBadge } from "./TaskStateBadge";
 
 function ago(ms: number): string {
   const delta = Date.now() - ms;
@@ -53,7 +55,11 @@ function PhoneListRow({ task, project }: { task: ExternalTask; project: string }
             <span className="phone-list-title" data-testid={`task-list-title-${task.taskId}`}>{task.title}</span>
             <span className="phone-list-meta">
               <span className="phone-list-project">{project}</span>
-              <span><StatePill state={task.state} /></span>
+              <span className="inline-flex"><StatePill state={task.state} /></span>
+              {task.taskStateId && (
+                <span className="inline-flex"><TaskStateBadge taskStateId={task.taskStateId} taskId={task.taskId} /></span>
+              )}
+              <TaskCardPhaseBadge task={task} testId={`task-list-phase-${task.taskId}`} />
               {stamp ? <span>{ago(stamp)}</span> : null}
             </span>
           </span>

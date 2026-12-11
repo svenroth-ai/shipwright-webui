@@ -150,6 +150,7 @@ test.describe("phone", { tag: ["@FR-01.38"] }, () => {
     await expect(page.getByTestId("folder-tree-row-notes.md")).toBeVisible();
   });
 
+  // @covers FR-01.38.AC15
   test("the header menu is a sheet", async ({ page }) => {
     await openTask(page);
     await page.getByTestId("task-detail-menu-trigger").tap();

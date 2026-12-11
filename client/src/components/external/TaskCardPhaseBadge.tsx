@@ -11,29 +11,21 @@
 import { Layers } from "lucide-react";
 
 import type { ExternalTask } from "../../lib/externalApi";
-import { getPhaseStyle, resolveTaskPhase } from "../../lib/phaseStyle";
+import { resolveTaskPhase } from "../../lib/phaseStyle";
 
-export function TaskCardPhaseBadge({ task }: { task: ExternalTask }) {
+export function TaskCardPhaseBadge({ task, testId, empty = null }: { task: ExternalTask; testId?: string; empty?: React.ReactNode }) {
   const resolved = resolveTaskPhase(task);
-  if (!resolved) return null;
-  const style = getPhaseStyle(resolved.id);
-  const phaseSource =
-    task.phase && task.phaseLabel
-      ? "task"
-      : task.actionId === "new-iterate"
-        ? "action-default"
-        : "title-fallback";
+  if (!resolved) return empty;
   return (
     <span
-      className={`sw-phase-chip inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[12px] font-medium ${style.cls}`}
-      data-testid={`task-card-phase-${task.taskId}`}
+      className="sw-phase-chip inline-flex h-6 min-w-0 max-w-full shrink-0 items-center gap-1 rounded-full border border-[var(--info-line)] bg-info-tint px-2 font-sans text-[13px] font-medium text-info"
+      data-testid={testId ?? `task-card-phase-${task.taskId}`}
       data-phase={resolved.id}
-      data-phase-source={phaseSource}
+      data-phase-source={resolved.source}
       title={`Phase: ${resolved.label}`}
     >
-      <span className={`sw-phase-dot inline-block h-1.5 w-1.5 rounded-full ${style.dot}`} aria-hidden="true" />
-      <Layers size={13} className="sw-phase-ic hidden" aria-hidden="true" />
-      {resolved.label}
+      <Layers size={13} className="shrink-0" aria-hidden="true" />
+      <span className="truncate">{resolved.label}</span>
     </span>
   );
 }

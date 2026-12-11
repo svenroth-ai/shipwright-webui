@@ -32,6 +32,8 @@
 html[data-kbd-open] .sw-sheet--bottom { bottom: var(--app-bottom, 0px); max-height: calc(var(--app-vh, 100dvh) - 24px); padding-bottom: 0; }
 html[data-kbd-open] .sw-sheet--bottom[data-detent="full"] { height: calc(var(--app-vh, 100dvh) - 24px); }
 @keyframes sw-sheet-up { from { transform: translateY(100%); } }
+/* Task menu actions must be fully hit-testable when focus enters the sheet. */
+.sw-sheet--bottom[data-testid="task-detail-menu"] { animation: none; }
 
 .sw-sheet--panel {
   top: 0;

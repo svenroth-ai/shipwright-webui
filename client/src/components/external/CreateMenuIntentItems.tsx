@@ -68,8 +68,7 @@ export function GuidedWizardMenuItem() {
     >
       <span
         aria-hidden="true"
-        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px]"
-        style={{ background: "#CCFBF1", color: "#0F766E" }}
+        className="flex h-7 w-7 shrink-0 items-center justify-center text-[var(--color-muted)]"
       >
         <Sparkles size={14} />
       </span>

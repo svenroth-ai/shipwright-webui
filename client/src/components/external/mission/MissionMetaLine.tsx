@@ -8,11 +8,12 @@
  * stays reachable elsewhere (project via the chip, session metadata via ⋯).
  */
 
-import { useMemo, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import type { ExternalTask } from "../../../lib/externalApi";
 import { formatRelativeTime } from "../../../lib/formatTime";
-import { getPhaseStyle, resolveTaskPhase } from "../../../lib/phaseStyle";
+import { TaskCardPhaseBadge } from "../TaskCardPhaseBadge";
+import { resolveTaskPhase } from "../../../lib/phaseStyle";
 
 interface Props {
   task: ExternalTask;
@@ -24,12 +25,7 @@ interface Props {
 }
 
 export function MissionMetaLine({ task, startedAt, lastEventAt, modelName, trailing }: Props) {
-  const phase = useMemo(() => {
-    const resolved = resolveTaskPhase(task);
-    if (!resolved) return null;
-    const style = getPhaseStyle(resolved.id);
-    return { label: resolved.label, cls: style.cls, dot: style.dot };
-  }, [task]);
+  const phase = resolveTaskPhase(task);
 
   return (
     <div
@@ -38,10 +34,7 @@ export function MissionMetaLine({ task, startedAt, lastEventAt, modelName, trail
     >
       {phase && (
         <>
-          <span className={`inline-flex items-center gap-1.5 rounded-[10px] px-2 py-0.5 font-sans text-[12px] font-semibold uppercase tracking-[0.04em] ${phase.cls}`}>
-            <span className={`inline-block h-[5px] w-[5px] rounded-full ${phase.dot}`} />
-            {phase.label}
-          </span>
+          <TaskCardPhaseBadge task={task} testId="task-detail-phase" />
           <span aria-hidden="true" className="inline-block h-[10px] w-px bg-[var(--color-border,#e0dbd4)]" />
         </>
       )}

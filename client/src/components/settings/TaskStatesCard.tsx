@@ -19,7 +19,6 @@ import {
   MAX_CUSTOM_TASK_STATES,
   MAX_TASK_STATE_LABEL,
   TASK_STATE_COLORS,
-  taskStateBadgeStyle,
   taskStateHex,
   type TaskStateColor,
   type TaskStateDef,
@@ -90,7 +89,7 @@ export function TaskStatesCard() {
           {builtins.map((b) => (
             <li key={b.id} className="ts-row ts-row--fixed" data-testid={`task-state-builtin-${b.id}`}>
               <Lock size={13} aria-hidden className="text-[var(--color-muted)]" />
-              <span className="sw-chip rounded-full px-2 py-0.5 text-[12px] font-semibold" style={{ ...taskStateBadgeStyle(b.color), ["--dot-c" as string]: taskStateHex(b.color) }}>
+              <span className="sw-chip" style={{ ["--dot-c" as string]: taskStateHex(b.color) }}>
                 {b.label}
               </span>
               <span className="text-xs text-[var(--color-muted)]">board column — fixed</span>

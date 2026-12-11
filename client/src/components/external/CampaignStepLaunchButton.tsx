@@ -116,7 +116,7 @@ export function CampaignStepLaunchButton({
 
   const copyCommand = () => void navigator.clipboard?.writeText(command);
 
-  const look = strip ? "lane-strip-btn lane-strip-btn--primary" : compact ? "lane-body-btn lane-body-btn--row lane-body-btn--primary" : "lane-body-btn";
+  const look = strip ? "lane-strip-btn" : compact ? "lane-body-btn lane-body-btn--row" : "lane-body-btn";
   const testId = (verb: string) => (strip ? "strip-" : "") + `campaign-step-${verb}-${slug}` + (stepId ? `-${stepId}` : "");
 
   return (
@@ -138,7 +138,7 @@ export function CampaignStepLaunchButton({
         onClick={() => launchable && session.known && onOpenChange(true)}
         disabled={!launchable || !session.known || submitting}
         data-testid={testId("launch")}
-        className={look}
+        className={attached ? look : `${look}${strip ? " lane-strip-btn--primary" : " lane-body-btn--primary"}`}
         title={
           attached
             ? "A run is already attached to this campaign — launching again would spawn a second orchestrator."

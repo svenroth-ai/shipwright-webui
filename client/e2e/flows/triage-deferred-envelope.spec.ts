@@ -180,7 +180,10 @@ test.describe("Triage Deferred section", () => {
     await expect(modal).toBeVisible();
     // The Snooze menu is a portaled popover (never clipped by the dialog).
     await modal.getByTestId("triage-snooze-menu-trg-a0000001").click();
-    await page.getByTestId("triage-snooze-date").fill("2099-12-25");
+    await page.getByRole("button", { name: "Pick a date…" }).press("Enter");
+    const date = page.getByTestId("triage-snooze-date");
+    await expect(date).toBeFocused();
+    await date.fill("2099-12-25");
     await page.getByTestId("triage-snooze-date-go").click();
     await expect(modal).toBeHidden();
 

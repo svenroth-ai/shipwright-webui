@@ -22,9 +22,9 @@ const STATE_BADGE: Record<
     pulse: false,
   },
   awaiting_external_start: {
-    bg: "bg-warn-tint",
-    fg: "text-warn",
-    dot: "bg-[var(--warn-solid)]",
+    bg: "bg-[var(--info-tint)]",
+    fg: "text-[var(--info)]",
+    dot: "bg-[var(--info)]",
     label: "Awaiting launch",
     pulse: true,
   },
@@ -36,9 +36,9 @@ const STATE_BADGE: Record<
     pulse: true,
   },
   idle: {
-    bg: "bg-[var(--color-muted-bg,#ede8e1)]",
-    fg: "text-[var(--color-muted,#6b7280)]",
-    dot: "bg-[var(--color-muted,#6b7280)]",
+    bg: "bg-[var(--info-tint)]",
+    fg: "text-[var(--info)]",
+    dot: "bg-[var(--info)]",
     label: "Idle",
     pulse: false,
   },
@@ -70,6 +70,9 @@ export interface StateBadgeProps {
   state: ExternalTaskState;
   /** Phone title row: the dot alone; the word stays for screen readers. */
   dotOnly?: boolean;
+  /** Keep the header's pulse, but not on board cards or list rows. */
+  animate?: boolean;
+  testId?: string;
 }
 
 /**
@@ -83,23 +86,26 @@ export interface StateBadgeProps {
 export const STATE_BADGE_KEYFRAMES =
   `@keyframes taskDetailPulseDot { 0%,100% { opacity: 1 } 50% { opacity: 0.4 } }`;
 
-export function StateBadge({ state, dotOnly = false }: StateBadgeProps) {
+export function StateBadge({ state, dotOnly = false, animate = true, testId = "task-state-badge" }: StateBadgeProps) {
   const badge = STATE_BADGE[state];
   return (
     <span
       className={dotOnly
         ? "inline-flex shrink-0 items-center"
-        : `inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${badge.bg} ${badge.fg}`}
-      data-testid="task-state-badge"
+        : state === "draft"
+          ? "sw-chip sw-session-state sw-session-draft shrink-0"
+          : `sw-session-state inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${badge.bg} ${badge.fg}`}
+      data-testid={testId}
       data-state={state}
       title={dotOnly ? badge.label : undefined}
     >
       <span
-        className={`inline-block h-[7px] w-[7px] shrink-0 rounded-full ${badge.dot}`}
-        data-testid="task-detail-state-dot"
+        className={`inline-block h-[7px] w-[7px] shrink-0 rounded-full ${state === "draft" && !dotOnly ? "bg-[var(--g500)]" : badge.dot}`}
+        aria-hidden="true"
+        data-testid={testId === "task-state-badge" ? "task-detail-state-dot" : undefined}
         data-state={state}
         style={
-          badge.pulse
+          animate && badge.pulse
             ? { animation: "taskDetailPulseDot 1.5s infinite" }
             : undefined
         }

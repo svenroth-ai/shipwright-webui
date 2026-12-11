@@ -110,7 +110,7 @@ export function TriageFilterMenu({ view, facets, parkedCount }: TriageFilterMenu
                   data-testid={`triage-filter-${s.group}-${v}`}
                   className={MENU_ITEM}
                 >
-                  <span className={MENU_CHECK}>
+                  <span aria-hidden="true" className={`${MENU_CHECK} shrink-0 rounded-[3px] border border-[var(--g500)]`}>
                     <DropdownMenu.ItemIndicator>
                       <Check size={13} />
                     </DropdownMenu.ItemIndicator>
@@ -129,7 +129,7 @@ export function TriageFilterMenu({ view, facets, parkedCount }: TriageFilterMenu
             data-testid="triage-filter-show-parked"
             className={MENU_ITEM}
           >
-            <span className={MENU_CHECK}>
+            <span aria-hidden="true" className={`${MENU_CHECK} shrink-0 rounded-[3px] border border-[var(--g500)]`}>
               <DropdownMenu.ItemIndicator>
                 <Check size={13} />
               </DropdownMenu.ItemIndicator>

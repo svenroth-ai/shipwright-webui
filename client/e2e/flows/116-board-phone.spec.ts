@@ -222,7 +222,7 @@ test.describe("board on a phone", { tag: ["@FR-01.38"] }, () => {
     const { taskId } = board!.task;
     await expect(page.getByRole("region", { name: "Backlog" })).toBeVisible();
     const row = page.getByTestId(`task-list-row-${taskId}`);
-    await expect(row.getByTestId("session-state")).toHaveText("draft");
+    await expect(row.getByTestId("session-state")).toHaveText("Draft");
     // "project · state · time": nothing cut off, and no dot left at a line's edge
     const meta = await row.locator(".phone-list-meta").evaluate((line) => {
       const left = line.getBoundingClientRect().left;
@@ -400,7 +400,17 @@ test.describe("board on a tablet", { tag: ["@FR-01.38"] }, () => {
     expect(rows.map((r) => r.height)).toEqual(rows.map(() => 44));
     for (const r of rows) expect(r.offCentre).toBeLessThanOrEqual(2);
     const gaps = rows.slice(1).map((r, i) => Math.round(r.top - rows[i]!.bottom));
-    expect(new Set(gaps).size, `gaps ${gaps.join(",")}`).toBe(1);
+    const ordinaryGaps = gaps.slice(0, -1);
+    expect(new Set(ordinaryGaps).size, `action gaps ${ordinaryGaps.join(",")}`).toBe(1);
+    const separator = menu.getByRole("separator");
+    await expect(separator).toHaveCount(1);
+    const destructive = menu.getByRole("menuitem").last();
+    await expect(destructive).toHaveAttribute("data-testid", `task-card-delete-${board!.task.taskId}`);
+    await expect(destructive).toHaveText("Delete (remove from board)");
+    const line = (await separator.boundingBox())!;
+    expect(line.y).toBeGreaterThanOrEqual(rows.at(-2)!.bottom);
+    expect(line.y + line.height).toBeLessThanOrEqual(rows.at(-1)!.top);
+    expect(gaps.at(-1)).toBeGreaterThan(ordinaryGaps[0]!);
   });
 
   test("a long card title is shown in full in the three columns", async ({ page, request }) => {

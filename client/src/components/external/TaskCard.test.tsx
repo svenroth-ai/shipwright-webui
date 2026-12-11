@@ -55,6 +55,7 @@ describe("TaskCard — phase badge (AC-B)", () => {
     const badge = screen.getByTestId("task-card-phase-task-1");
     expect(badge.textContent).toContain("Compliance");
     expect(badge.dataset.phase).toBe("compliance");
+    expect(badge.querySelector("svg.lucide-layers[aria-hidden=true]")).toBeInTheDocument();
   });
 
   it("does NOT render a phase badge when phase is missing (pre-iterate task)", () => {
@@ -62,17 +63,16 @@ describe("TaskCard — phase badge (AC-B)", () => {
     expect(screen.queryByTestId("task-card-phase-task-1")).toBeNull();
   });
 
-  it("does NOT render a phase badge when only phase (no label) is set", () => {
-    // Defensive — the server persists them together, but if a corrupt row
-    // has only phase, we prefer no badge over a badge with an empty label.
-    renderCard(baseTask({ phase: "build" }));
-    expect(screen.queryByTestId("task-card-phase-task-1")).toBeNull();
+  // @covers FR-01.38
+  it("preserves a persisted phase ID when its label is missing and the title suggests a different phase", () => {
+    renderCard(baseTask({ phase: "compliance", title: "Fix delivery" }));
+    const badge = screen.getByTestId("task-card-phase-task-1");
+    expect(badge).toHaveTextContent("Compliance");
+    expect(badge).toHaveAttribute("data-phase", "compliance");
+    expect(badge).toHaveAttribute("data-phase-source", "task");
   });
 
-  it("falls back to build palette for unknown phase ids (render-safe)", () => {
-    // We render the label verbatim but the dot + chip color fall back
-    // to the `build` palette via getPhaseStyle. Just assert the badge
-    // renders — the fallback is covered in phaseStyle unit tests.
+  it("shows a custom persisted phase label", () => {
     renderCard(baseTask({ phase: "future-unknown", phaseLabel: "Future" }));
     const badge = screen.getByTestId("task-card-phase-task-1");
     expect(badge.textContent).toContain("Future");

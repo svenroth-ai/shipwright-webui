@@ -16,8 +16,8 @@ html[data-input="touch"] .lane-strip-chevron { width: 44px; height: 44px; }
 /* the next step's button on the line: 32px, the touch halo makes it 44px */
 .lane-strip-btn { display: inline-flex; flex-shrink: 0; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; border-radius: 8px; color: var(--ink); font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; }
 .lane-strip-btn:enabled:hover { background: var(--g100); }
-.lane-strip-btn--primary { background: var(--btn-primary-bg); color: #fff; }
-.lane-strip-btn--primary:enabled:hover { background: var(--btn-primary-bg); filter: brightness(1.08); }
+.lane-strip-btn--primary, .lane-strip-btn--primary:enabled:hover { background: var(--ok); color: #fff; }
+.lane-strip-btn--primary:enabled:hover { filter: brightness(1.08); }
 .lane-strip-btn:disabled { opacity: .5; cursor: not-allowed; }
 /* a refused launch gets a line of its own under the strip's line */
 .lane-strip-row > :not(button) { order: 9; flex-basis: 100%; margin-bottom: 8px; }
@@ -50,12 +50,13 @@ html[data-input="touch"] .lane-strip-body > :not(.lane-strip-close) > :first-chi
 
 /* one bordered row per step; the one that can be started stands out */
 .lane-step { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; row-gap: 2px; min-width: 0; min-height: 36px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 8px; color: var(--muted); font-size: 13px; }
-.lane-step:is([data-dag-kind="ready"], [data-dag-kind="next"]) { background: var(--card); border-color: var(--ink); }
+.lane-step:is([data-dag-kind="ready"], [data-dag-kind="next"]) { background: var(--card); }
 
 .lane-body-btn { display: inline-flex; flex-shrink: 0; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--card); color: var(--ink); font-size: 13px; font-weight: 600; box-shadow: 0 1px 2px rgba(0, 0, 0, .06); cursor: pointer; }
 .lane-body-btn:enabled:hover { background: var(--g100); }
 .lane-body-btn:disabled { opacity: .5; cursor: not-allowed; }
-.lane-body-btn--primary, .lane-body-btn--primary:enabled:hover { border-color: var(--btn-primary-bg); background: var(--btn-primary-bg); color: #fff; }
+.lane-body-btn--primary, .lane-body-btn--primary:enabled:hover { border-color: var(--ok); background: var(--ok); color: #fff; }
+.lane-body-btn--primary:enabled:hover { filter: brightness(1.08); }
 .lane-body-btn--row { min-height: 28px; padding: 0 10px; font-size: 12px; }
 html[data-input="touch"] .lane-body-btn:not(.lane-body-btn--row) { min-height: 44px; }
 html[data-input="touch"] .lane-body-btn--row { min-height: 32px; }

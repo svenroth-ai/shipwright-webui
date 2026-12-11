@@ -74,7 +74,9 @@ export function MasterRunLaunchButton({
   // `lastJsonlSeenMtimeMs` overlay so the label flips to "Resume" the instant
   // the transcript hits disk, matching the server's disk-truth launch decision.
   const established = masterShadow ? masterShadowIsEstablished(masterShadow) : false;
-  const label = established ? "Resume" : "Launch";
+  const label = override ?? (established ? "Resume" : "Launch");
+  const look = strip ? "lane-strip-btn" : "lane-body-btn";
+  const primary = !established && label === "Launch";
   const canLaunch = Boolean(project);
 
   const onClick = async () => {
@@ -104,7 +106,7 @@ export function MasterRunLaunchButton({
         disabled={!canLaunch || submitting}
         data-testid={`${prefix}master-run-launch-${config.runId}`}
         data-mode={established ? "resume" : "launch"}
-        className={strip ? "lane-strip-btn" + (established ? "" : " lane-strip-btn--primary") : "lane-body-btn"}
+        className={primary ? `${look} ${look}--primary` : look}
         title={
           !canLaunch
             ? "No project resolved — cannot launch the pipeline master."
@@ -114,7 +116,7 @@ export function MasterRunLaunchButton({
         }
       >
         <Play size={12} />
-        {submitting ? "Launching…" : (override ?? label)}
+        {submitting ? "Launching…" : label}
       </button>
   );
   const failed = error && (

@@ -71,7 +71,8 @@ export function TaskCardStateSubmenu({ task }: { task: Pick<ExternalTask, "taskI
         className={`${ITEM} justify-between data-[state=open]:bg-[var(--color-muted-bg)]`}
         data-testid={`task-card-taskstate-trigger-${task.taskId}`}
       >
-        <span>Task state…</span>
+        <Flag size={16} aria-hidden="true" />
+        <span className="flex-1">Task state…</span>
         <ChevronRight size={14} aria-hidden="true" />
       </DropdownMenu.SubTrigger>
       <DropdownMenu.Portal>

@@ -9,6 +9,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { cleanupBoard, seedBoard, type BoardFixture } from "../helpers/board-fixture";
 import { seedCampaigns } from "../helpers/campaign-fixture";
 import { apiUrl } from "../helpers/env";
+import { patchStoreRow } from "../helpers/isolated-store";
 import { PIPELINE_RUN_ID as RUN_ID, seedPipeline } from "../helpers/pipeline-fixture";
 
 const TABLET = { width: 820, height: 1180 };
@@ -99,6 +100,33 @@ test.describe("touch sizes on a tablet", { tag: ["@FR-01.38"] }, () => {
     await page.getByTestId(`task-card-edit-${taskId}`).click();
     await expect(page.getByTestId("edit-task-modal-body")).toBeVisible();
     expect(await smallControls(page, '[data-testid="edit-task-modal"]')).toEqual([]);
+  });
+});
+
+test.describe("phone list sizing", { tag: ["@FR-01.38"] }, () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+  test("bounds a long phase label inside the phone list without obscuring the row actions", async ({ page, request }) => {
+    const { taskId } = board!.task;
+    const label = "Compliance review with a custom phase label that exceeds the available phone width";
+    patchStoreRow(taskId, { phase: "compliance", phaseLabel: label });
+    const refreshed = await request.patch(`/api/external/tasks/${taskId}`, { data: { tags: [] } });
+    expect(refreshed.ok()).toBe(true);
+    await page.goto("/?view=list");
+    const row = page.getByTestId(`task-list-row-${taskId}`);
+    const phase = row.getByTestId(`task-list-phase-${taskId}`);
+    await expect(phase).toHaveText(label);
+    await expect(phase).toHaveAttribute("title", `Phase: ${label}`);
+    await expect(phase.locator("svg.lucide-layers")).toBeVisible();
+    const meta = (await row.locator(".phone-list-meta").boundingBox())!;
+    const chip = (await phase.boundingBox())!;
+    expect(chip.x).toBeGreaterThanOrEqual(meta.x);
+    expect(chip.x + chip.width).toBeLessThanOrEqual(meta.x + meta.width + 0.5);
+    const launch = row.getByTestId(`task-list-launch-${taskId}`).getByRole("button");
+    await expect(launch).toContainText("Launch");
+    await launch.click({ trial: true });
+    await row.getByTestId(`task-card-menu-${taskId}`).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
   });
 });
 
