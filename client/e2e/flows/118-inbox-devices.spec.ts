@@ -15,7 +15,7 @@ import { test, expect, type Locator, type Page } from "@playwright/test";
 import path from "node:path";
 
 import { contrastRatio } from "../helpers/contrast";
-import { mockInbox } from "../helpers/inbox-fixture";
+import { inboxPanelGeometry, mockInbox } from "../helpers/inbox-fixture";
 import { expectWideActions, touchSwipe } from "../helpers/inbox-swipe";
 import { measure } from "../helpers/touch-measure";
 
@@ -143,15 +143,18 @@ test.describe("inbox with a mouse", { tag: ["@FR-01.38"] }, () => {
       await title.click();
       const panel = page.getByTestId("inbox-detail-panel");
       await expect(page.getByTestId("inbox-assistant-item-detail-item-1")).toBeVisible();
-      // Level with the list as it stands unscrolled.
-      await page.evaluate(() => document.querySelector(".inbox-scroll")!.scrollTo(0, 0));
-      const p = (await panel.boundingBox())!;
-      const list = (await page.getByTestId("inbox-list-column").boundingBox())!;
-      expect(Math.abs(p.y - list.y), `top at ${size.width}`).toBeLessThanOrEqual(1);
-      expect(p.x, "right of the list").toBeGreaterThan(list.x + list.width - 1);
+      const { topDelta, panelLeft, listRight } = await inboxPanelGeometry(page);
+      expect(topDelta, `top at ${size.width}`).toBeLessThanOrEqual(1);
+      expect(panelLeft, "right of the list").toBeGreaterThan(listRight - 1);
       expect(await titleContrast(panel.getByRole("button", { name: "Discuss" })), "panel buttons stay readable").toBeGreaterThanOrEqual(4.5);
       expect(await titleContrast(panel.getByRole("heading", { name: "Assistant proposes" })), "panel heading").toBeGreaterThanOrEqual(4.5);
       await shot(page, `${size.width}-mouse-detail`);
+      if (size === TABLET_WIDE) {
+        await page.locator(".inbox-scroll").evaluate((el) => el.scrollTo({ top: 120, behavior: "instant" }));
+        const scrolled = await inboxPanelGeometry(page);
+        expect(scrolled.scrollTop).toBe(120);
+        expect(scrolled.topDelta, "top with the list scrolled").toBeLessThanOrEqual(1);
+      }
       await page.keyboard.press("Escape");
       await expect(page.getByTestId("inbox-assistant-item-detail-item-1")).toHaveCount(0);
       await expect(title).toBeFocused();
@@ -224,11 +227,10 @@ for (const size of [PHONE, TABLET, TABLET_WIDE]) {
       const detail = page.getByTestId("inbox-assistant-item-detail-item-1");
       await expect(detail).toBeVisible();
       if (size === TABLET_WIDE) {
-        const p = (await page.getByTestId("inbox-detail-panel").boundingBox())!;
-        const list = (await page.getByTestId("inbox-list-column").boundingBox())!;
-        expect(Math.abs(p.y - list.y)).toBeLessThanOrEqual(1);
+        const { topDelta, panelRight } = await inboxPanelGeometry(page);
+        expect(topDelta).toBeLessThanOrEqual(1);
         const header = (await page.getByTestId("inbox-new-reminder").boundingBox())!;
-        expect(p.x + p.width, "ends at the page gutter").toBeLessThanOrEqual(header.x + header.width + 1);
+        expect(panelRight, "ends at the page gutter").toBeLessThanOrEqual(header.x + header.width + 1);
         await expect(page.getByTestId("inbox-assistant-item-title-item-1")).toBeInViewport();
       } else {
         await expect(page.locator(".sw-sheet--bottom")).toBeVisible();
