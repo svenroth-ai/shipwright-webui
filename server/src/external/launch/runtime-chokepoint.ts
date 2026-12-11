@@ -173,6 +173,7 @@ export async function applyRuntimeChokepoint(args: {
   /** The `codextenderPort` global setting; defaults to 4000 (matches the
    *  `codextender` CLI's own default) when omitted. */
   codextenderPort?: number;
+  claimAuthorized?: boolean;
   /** Test seam — defaults to a real `codex --version` probe. */
   checkCodexCliAvailable?: () => Promise<boolean>;
   /** Test seam — defaults to a real `GET /health/liveliness` probe of the
@@ -236,6 +237,7 @@ export async function applyRuntimeChokepoint(args: {
       commands,
       taskUpdate,
       codextenderPort,
+      claimAuthorized: args.claimAuthorized,
       checkCodextenderProxyAvailable,
       getCodextenderAuthToken,
       getCodextenderMaxContextTokens,

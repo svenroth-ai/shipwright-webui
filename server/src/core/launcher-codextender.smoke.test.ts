@@ -55,11 +55,13 @@ afterEach(() => {
 });
 
 describe("launcher-codextender smoke — generated commands actually run in real shells", () => {
+  // @covers FR-01.74
   it.skipIf(powershellSkip())(
     "PowerShell: token reaches the child, never printed, cleanup runs on a SUCCESSFUL exit",
     () => {
       const r = runPowershell(0, requirePowerShell());
       expect(r.stderr).toBe("");
+      expect(r.stdout).toContain("SMOKE_CLASSIFIER_UNSET");
       expect(r.tokenSeenByChild).toBe(MARKER_VALUE);
       expect(r.stdout).not.toContain(MARKER_VALUE);
       expect(r.stderr).not.toContain(MARKER_VALUE);
@@ -69,10 +71,12 @@ describe("launcher-codextender smoke — generated commands actually run in real
     SPAWN_TIMEOUT_MS,
   );
 
+  // @covers FR-01.74
   it.skipIf(powershellSkip())(
     "PowerShell: cleanup still runs after the child exits NON-ZERO",
     () => {
       const r = runPowershell(1, requirePowerShell());
+      expect(r.stdout).toContain("SMOKE_CLASSIFIER_UNSET");
       expect(r.tokenSeenByChild).toBe(MARKER_VALUE);
       expect(r.stdout).not.toContain(MARKER_VALUE);
       expect(r.remainingEnv).toBe("");
@@ -81,11 +85,13 @@ describe("launcher-codextender smoke — generated commands actually run in real
     SPAWN_TIMEOUT_MS,
   );
 
+  // @covers FR-01.74
   it.skipIf(!findBash())(
     "POSIX/bash: token reaches the child, never printed, cleanup runs on a SUCCESSFUL exit",
     () => {
       const r = runBash(0);
       expect(r.stderr).toBe("");
+      expect(r.stdout).toContain("SMOKE_CLASSIFIER_UNSET");
       expect(r.tokenSeenByChild).toBe(MARKER_VALUE);
       expect(r.stdout).not.toContain(MARKER_VALUE);
       expect(r.stderr).not.toContain(MARKER_VALUE);
@@ -95,10 +101,12 @@ describe("launcher-codextender smoke — generated commands actually run in real
     SPAWN_TIMEOUT_MS,
   );
 
+  // @covers FR-01.74
   it.skipIf(!findBash())(
     "POSIX/bash: cleanup still runs after the child exits NON-ZERO",
     () => {
       const r = runBash(1);
+      expect(r.stdout).toContain("SMOKE_CLASSIFIER_UNSET");
       expect(r.tokenSeenByChild).toBe(MARKER_VALUE);
       expect(r.stdout).not.toContain(MARKER_VALUE);
       expect(r.remainingEnv).toBe("");
@@ -107,10 +115,12 @@ describe("launcher-codextender smoke — generated commands actually run in real
     SPAWN_TIMEOUT_MS,
   );
 
+  // @covers FR-01.74
   it.skipIf(!findCmd())(
     "cmd.exe: token reaches the child, never printed, cleanup runs on a SUCCESSFUL exit",
     () => {
       const r = runCmd(0);
+      expect(r.stdout).toContain("SMOKE_CLASSIFIER_UNSET");
       expect(r.tokenSeenByChild).toBe(MARKER_VALUE);
       expect(r.stdout).not.toContain(MARKER_VALUE);
       expect(r.stderr).not.toContain(MARKER_VALUE);
@@ -125,10 +135,12 @@ describe("launcher-codextender smoke — generated commands actually run in real
     SPAWN_TIMEOUT_MS,
   );
 
+  // @covers FR-01.74
   it.skipIf(!findCmd())(
     "cmd.exe: cleanup still runs after the child exits NON-ZERO",
     () => {
       const r = runCmd(1);
+      expect(r.stdout).toContain("SMOKE_CLASSIFIER_UNSET");
       expect(r.tokenSeenByChild).toBe(MARKER_VALUE);
       expect(r.stdout).not.toContain(MARKER_VALUE);
       expect(r.tokenFileExists).toBe(false);

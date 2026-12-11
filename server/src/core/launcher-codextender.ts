@@ -84,6 +84,8 @@ export interface CodextenderLaunchArgs {
    * for a Codex-runtime task.
    */
   claudeCommands: CopyCommandForms;
+  /** Do not add auto mode to a claim-authorized executor's command. */
+  claimAuthorized?: boolean;
 }
 
 /**
@@ -133,6 +135,47 @@ export function buildCodextenderCommands(args: CodextenderLaunchArgs): CopyComma
   }
 }
 
+export class CodextenderCommandContractError extends Error {}
+
+// Match a complete direct invocation head, not arbitrary shell code. Quoted
+// argv values must stay whole so prompt text cannot look like a mode flag.
+function withCodextenderAutoMode(command: string, shell: keyof CopyCommandForms): string {
+  const head = /^[ \t]*(?:&[ \t]*)?(?:claude(?:\.exe)?|"claude(?:\.exe)?"|'claude(?:\.exe)?')(?=[ \t]|$)/i.exec(command)?.[0];
+  if (!head) {
+    throw new CodextenderCommandContractError("Codextender requires a direct Claude command in the project action template.");
+  }
+  const rest = command.slice(head.length);
+  const tokens = rest.match(shell === "cmd"
+    ? /(?:"(?:\\.|[^"\\])*"|[^\s"])+/g
+    : shell === "powershell"
+      ? /(?:'(?:''|[^'])*'|"(?:`.|[^"`])*"|`.|[^\s'"`])+/g
+      : /(?:'[^']*'|"(?:\\.|[^"\\])*"|\\.|[^\s'"\\])+/g) ?? [];
+  const unquote = (value: string) => value.replace(/^(?:'([^']*)'|"([^"]*)")$/, "$1$2");
+  const modes: string[] = [];
+  for (let i = 0; i < tokens.length; i++) {
+    const token = unquote(tokens[i]);
+    if (token === "--") break;
+    if (token === "--permission-mode") modes.push(unquote(tokens[++i] ?? ""));
+    else if (token.startsWith("--permission-mode=")) modes.push(unquote(token.slice("--permission-mode=".length)));
+    // These launcher options take a value, even when it looks like a flag.
+    else if (["--session-id", "--resume", "--name", "-n", "--add-dir", "--plugin-dir", "--tools"].includes(token)) i++;
+  }
+  if (modes.length > 1 || (modes.length === 1 && modes[0] !== "auto")) {
+    throw new CodextenderCommandContractError("Codextender requires auto permission mode. Remove the conflicting --permission-mode from the project action template.");
+  }
+  // Action templates are shared across shells. Normalize a quoted bare
+  // program with PowerShell's call operator to the other shells' syntax.
+  const quotedWindowsProgram = /['"]claude(?:\.exe)?['"]$/i.test(head);
+  let program = head;
+  if (shell === "powershell" && quotedWindowsProgram && !head.includes("&")) {
+    program = "& " + head;
+  } else if (shell !== "powershell" && head.includes("&")) {
+    program = head.replace(/&[ \t]*/, "");
+  }
+  if (shell === "cmd") program = program.replace(/'((?:claude)(?:\.exe)?)'$/i, '"$1"');
+  return program + (modes.length ? "" : " --permission-mode auto") + rest;
+}
+
 function injectEnvPrefix(
   args: CodextenderLaunchArgs,
   shellForm: "powershell" | "cmd" | "posix",
@@ -145,10 +188,11 @@ function injectEnvPrefix(
     throw new CodextenderCwdMismatchError(args.cwd);
   }
   const rest = full.slice(cdPrefix.length);
+  const invocation = args.claimAuthorized ? rest : withCodextenderAutoMode(rest, shellForm);
   return (
     cdPrefix +
     buildCodextenderEnvPrefix(args, q, shellForm, tokenFilePath) +
-    rest +
+    invocation +
     buildCodextenderEnvCleanupSuffix(shellForm, q, tokenFilePath)
   );
 }
