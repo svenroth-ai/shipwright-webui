@@ -2008,8 +2008,7 @@ write surface; gated, path-guarded, and concurrency-safe.
 - (E) **(iterate-2026-12-10-plain-session-runtime)** Given both runtimes are enabled, when a user creates a Plain Claude session, or opens a custom project action configured for a runtime choice with Codextender enabled, then the dialog lets them choose Claude or Codex and saves that choice for the new task.
 - (E) **(iterate-2026-12-10-plain-session-runtime)** Given a project offers New with Claude and New with Codextender, when a user chooses either entry, then the corresponding runtime is selected before they save or launch; an unavailable preset cannot silently start the other runtime.
 - (E) **(iterate-2026-12-10-bounded-codex-stall-nudges)** Given a Codex task that has already received two automatic reminders, when it stalls again, then the Command Center shows an Inbox notice instead of sending another reminder. The notice clears when the task resumes output, the operator types in the terminal, or the task finishes.
-
-- (E) Given Codextender is the selected runtime, when a user launches a manual, Iterate, or Campaign session from the Command Center, then the session starts in Claude Code auto mode and uses Codextender's server-side permission checks without loading the Codextender settings file. **(iterate-2026-12-11-codextender-auto-mode)**
+- (E) **(iterate-2026-12-11-codextender-auto-mode)** Given Codextender is the selected runtime, when a user launches a manual, Iterate, or Campaign session from the Command Center, then the session starts in Claude Code auto mode and uses Codextender's server-side permission checks without loading the Codextender settings file.
 
 ### FR-01.75 Custom stack profiles
 
