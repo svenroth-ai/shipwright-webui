@@ -1072,10 +1072,10 @@ write surface; gated, path-guarded, and concurrency-safe.
 - (AW) Given a phone, when a person looks at the title bar and the bottom bar, then the back arrow has no dark square behind it and the current bottom bar entry is shown in the teal accent colour.
 - (AX) Given a phone, when the task board opens, then its title bar holds the project name, the search and a plus button, and the menu behind the plus offers every way to start something, including a plain Claude chat.
 - (AY) Given a task without a running session, when a person asks to delete it, then the confirmation does not claim that the command line tool may still be running.
-- (E) **(iterate-2026-12-10-1-desktop-controls-resume, MODIFY)** The Board and List choice, task Runtime, default Runtime in Settings, and Runtime and Autonomy in Fix now use a grey track and a white selected segment with either mouse or touch.
-- (E) **(iterate-2026-12-10-1-desktop-controls-resume, MODIFY)** Reminder mail, the empty summary, GPU acceleration, hiding Triage and Ship's Log, keeping Web UI data in the repo and showing ignored entries use the same on and off switch with their existing names and states.
-- (E) **(iterate-2026-12-10-1-desktop-controls-resume, MODIFY)** The drop-down fields in Settings, Edit task, Triage promotion and edit, Assistant edit and Fix now use the shared chevron and show the full selected value without changing the choices.
-- (E) **(iterate-2026-12-10-1-desktop-controls-resume, MODIFY)** Buttons next to each other in the Org title bar and the Assistant edit footer have the same height. The affected controls, including Close in Edit task, work with the keyboard and show a teal focus ring.
+- (E) Given a person uses a mouse or touch, when they see the Board and List choice, task Runtime, default Runtime in Settings, or Runtime and Autonomy in Fix now, then the control has a grey track and a white selected segment.
+- (E) Given the person sees the options for reminder mail, an empty summary, GPU acceleration, hiding Triage and Ship's Log, keeping Web UI data in the repo or showing ignored entries, when an option is shown, then it uses the shared on and off switch with its existing name and state.
+- (E) Given Settings, Edit task, Triage promotion or edit, Assistant edit or Fix now is open, when a drop-down displays a selected value, then it shows the full value and shared chevron without changing its choices.
+- (E) Given the Org title bar or the Assistant edit footer, when buttons are next to each other, then they have the same height; when a person uses the keyboard, the affected controls, including Close in Edit task, work by keyboard and show a teal focus ring.
 
 ### FR-01.43 Compliance Grade surface (badge + detail modal)
 
