@@ -1,11 +1,216 @@
 {
   "run_id": "iterate-2026-12-11-retire-codex-stall-reminders",
-  "date": "2026-12-11T20:24:15.386394Z",
-  "event_at": "2026-12-11T10:32:52.289094+00:00",
+  "date": "2026-12-11T20:48:26.479311Z",
+  "event_at": "2026-12-11T20:24:15.681129+00:00",
   "type": "change",
   "complexity": "medium",
   "branch": "iterate/retire-codex-stall-reminders",
   "spec": ".shipwright/planning/iterate/iterate-2026-12-11-retire-codex-stall-reminders/spec.md",
   "tests_passed": true,
-  "adr": "iterate-2026-12-11-retire-codex-stall-reminders"
+  "adr": "iterate-2026-12-11-retire-codex-stall-reminders",
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "Quiet native and proxied Codex tasks receive no reminder or warning for inactivity",
+        "disposition": "tested",
+        "evidence": "codex-task-observer.test.ts \u2014 PASS"
+      },
+      {
+        "behavior": "Launch warning lasts until acknowledgement or terminal close, including during a tick",
+        "disposition": "tested",
+        "evidence": "codex-task-observer.test.ts and routes.codex.test.ts \u2014 PASS"
+      },
+      {
+        "behavior": "Completion and delivery checks still use the existing eligibility and report Done or failed delivery",
+        "disposition": "tested",
+        "evidence": "codex-task-observer.test.ts and codex-task-observer.delivery.test.ts \u2014 PASS"
+      },
+      {
+        "behavior": "Native thread discovery and terminal launch acknowledgement remain available",
+        "disposition": "tested",
+        "evidence": "codex-task-observer.thread-discovery.test.ts and ws-upgrade-handler.parse.test.ts \u2014 PASS"
+      },
+      {
+        "behavior": "Native launch omits the structured report while preserving shell transport",
+        "disposition": "tested",
+        "evidence": "launcher-codex.test.ts \u2014 PASS"
+      },
+      {
+        "behavior": "Legacy task-store budget is discarded without invalidating the task",
+        "disposition": "tested",
+        "evidence": "sdk-sessions-validate.runtime-backfill.test.ts \u2014 PASS"
+      },
+      {
+        "behavior": "Settings ignores old saved and submitted values and removes the control in both modes",
+        "disposition": "tested",
+        "evidence": "settings-reader.test.ts, settings.test.ts and standalone-doors-and-settings.spec.ts \u2014 PASS"
+      },
+      {
+        "behavior": "Inbox presents the launch warning and removes it on refresh",
+        "disposition": "tested",
+        "evidence": "routes.codex.test.ts and inbox-codex-launch-notice.spec.ts \u2014 PASS"
+      },
+      {
+        "behavior": "Explicit assistant and operator terminal input remain independent",
+        "disposition": "tested",
+        "evidence": "answer-route.test.ts and pty-manager.last-input.test.ts \u2014 PASS"
+      }
+    ],
+    "counts": {
+      "testable": 9,
+      "tested": 9,
+      "untestable": 0,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "acs": 3,
+      "covered_acs": 3
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "runner": "cmd.exe /d /c npm --prefix client run test:e2e:chromium -- --reporter=line,json client/e2e/flows/standalone-doors-and-settings.spec.ts client/e2e/flows/inbox-codex-launch-notice.spec.ts",
+    "exit_code": 0,
+    "tests_run": 5,
+    "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\retire-codex-stall-reminders\\.shipwright\\runs\\iterate-2026-12-11-retire-codex-stall-reminders\\surface_verification.log",
+    "timestamp": "2026-12-11T20:48:12.307Z",
+    "attempts": 1
+  },
+  "exemptions": {
+    "count": 26,
+    "items": [
+      {
+        "kind": "test_exemption",
+        "scope": "client/e2e/flows/inbox-codex-stall-limit.spec.ts::Inbox shows the Codex reminder limit and clears it when the notice resolves::FR-01.74",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/src/components/wizard/IntentWizard/standalone-doors.test.tsx::hides run-mode and stall-timeout sections::FR-01.51",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "server/src/core/codex-nudge-input.test.ts::does not queue a reminder and reports success only after the terminal accepts it::FR-01.74",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "server/src/core/codex-nudge-input.test.ts::recognises an empty live Codex composer but not a draft or the shell underneath::FR-01.74",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "server/src/core/codex-nudge-store.test.ts::two store instances cannot reserve the same final reminder::FR-01.74",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "server/src/core/codex-task-watcher.echo.test.ts::a report for ANOTHER phase (stale scrollback) is ignored \u2014 still nudged, never marked done::FR-01.74",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "server/src/core/codex-task-watcher.echo.test.ts::a valid done:false report on screen is never nudged again, even with echo::FR-01.74",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "server/src/core/codex-task-watcher.echo.test.ts::a valid done:true report is honoured on the FIRST idle check \u2014 task done, no nudge::FR-01.74",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "server/src/core/codex-task-watcher.echo.test.ts::control: no echo \u2192 one self-check, then no_oracle_unresolved::FR-01.74",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "server/src/core/codex-task-watcher.echo.test.ts::echo at the grace edge is absorbed; one tick later it is not::FR-01.74",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "server/src/core/codex-task-watcher.echo.test.ts::genuinely new agent output AFTER the grace window still starts a new episode::FR-01.74",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "server/src/core/codex-task-watcher.echo.test.ts::no_oracle: the reminder's own echo does not re-arm \u2014 one write, then unresolved::FR-01.74",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "server/src/core/codex-task-watcher.echo.test.ts::not_done: the waker's own echo does not re-arm either::FR-01.74",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "server/src/core/codex-task-watcher.nudge.test.ts::clears an old Inbox notice when input resets the budget without producing output::FR-01.74",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "server/src/core/codex-task-watcher.nudge.test.ts::clears prior watcher notices and stays silent once the session owns an autonomous campaign::FR-01.74",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "server/src/core/codex-task-watcher.nudge.test.ts::clears the Inbox and resets the budget on an authoritative done verdict::FR-01.74",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "server/src/core/codex-task-watcher.nudge.test.ts::does not spend a reminder when the terminal attaches during reservation::FR-01.74",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "server/src/core/codex-task-watcher.nudge.test.ts::does not submit after Done if the task closes while reserving the slot::FR-01.74",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "server/src/core/codex-task-watcher.nudge.test.ts::gives a fresh budget after operator input, without nudging immediately::FR-01.74",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "server/src/core/codex-task-watcher.nudge.test.ts::honours a still-working reply on not_done without accepting a contradictory done report::FR-01.74",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "server/src/core/codex-task-watcher.nudge.test.ts::keeps the persisted limit across watcher restart and completion-check failure::FR-01.74",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "server/src/core/codex-task-watcher.nudge.test.ts::submits the named task with one Enter for %s::FR-01.74",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "server/src/core/codex-task-watcher.nudge.test.ts::switches to one Inbox notice after two reminders despite fresh output and terminal replacement::FR-01.74",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "server/src/core/codex-task-watcher.test.ts::\u00a75.4 \u2014 no_oracle + a done:false (or absent) self-report still falls back to no_oracle_unresolved::FR-01.74",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "server/src/core/codex-task-watcher.test.ts::\u00a75.4 \u2014 no_oracle + a done:true self-report on-screen after the spent nudge marks the task done (external-review finding)::FR-01.74",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "server/src/terminal/pty-manager.last-input.test.ts::a server write (the answer route, the Codex nudge) reaches the pty but is not operator input::FR-01.10",
+        "reason_code": "tag-misfit"
+      }
+    ]
+  },
+  "risk_flags": []
 }

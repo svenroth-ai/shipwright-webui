@@ -47,6 +47,7 @@ function fakeWatcher(notices: CodexObserverNotice[]) {
   return { snapshot: () => notices };
 }
 
+// @covers FR-01.74
 describe("appendCodexObserverNotices", () => {
   it("surfaces a launch_confirmation_failed notice as kind codex_watcher", async () => {
     const store = await makeStore();

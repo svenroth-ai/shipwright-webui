@@ -62,8 +62,7 @@ test.describe("standalone view", () => {
   });
 });
 
-// @covers FR-01.74
-test("Codex Settings keeps integration controls but retires the stall timeout", async ({ page }) => {
+test("Claude only hides the Codex run-mode and stall-timeout sections", { tag: ["@FR-01.51", "@FR-01.74"] }, async ({ page }) => {
   const original = (await (await page.request.get("/api/settings")).json()).data;
   const put = (data: object) => page.request.put("/api/settings", { data });
   try {

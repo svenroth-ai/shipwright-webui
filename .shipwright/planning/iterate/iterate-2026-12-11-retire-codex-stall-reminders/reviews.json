@@ -191,7 +191,144 @@
       "model_tier": "opus",
       "verdict": "pass",
       "reviewed_commit": "79c9e5a20c9b45c2ed538118bc80459123866404",
-      "reviewer_notes": "The Settings filtering is narrow and the explicit assistant answer and manual terminal write paths retain their writer."
+      "reviewer_notes": "The Settings filtering is narrow and the explicit assistant answer and manual terminal write paths retain their writer.",
+      "misfit_verdicts": [
+        {
+          "kind": "verdict",
+          "scope": "client/e2e/flows/inbox-codex-stall-limit.spec.ts::Inbox shows the Codex reminder limit and clears it when the notice resolves::FR-01.74",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/e2e/flows/standalone-doors-and-settings.spec.ts::Claude only hides the Codex run-mode and stall-timeout sections::FR-01.51",
+          "reason_code": "refuse"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/src/components/wizard/IntentWizard/standalone-doors.test.tsx::hides run-mode and stall-timeout sections::FR-01.51",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/core/codex-nudge-input.test.ts::does not queue a reminder and reports success only after the terminal accepts it::FR-01.74",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/core/codex-nudge-input.test.ts::recognises an empty live Codex composer but not a draft or the shell underneath::FR-01.74",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/core/codex-nudge-store.test.ts::two store instances cannot reserve the same final reminder::FR-01.74",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/core/codex-task-watcher.echo.test.ts::a report for ANOTHER phase (stale scrollback) is ignored — still nudged, never marked done::FR-01.74",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/core/codex-task-watcher.echo.test.ts::a valid done:false report on screen is never nudged again, even with echo::FR-01.74",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/core/codex-task-watcher.echo.test.ts::a valid done:true report is honoured on the FIRST idle check — task done, no nudge::FR-01.74",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/core/codex-task-watcher.echo.test.ts::control: no echo → one self-check, then no_oracle_unresolved::FR-01.74",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/core/codex-task-watcher.echo.test.ts::echo at the grace edge is absorbed; one tick later it is not::FR-01.74",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/core/codex-task-watcher.echo.test.ts::genuinely new agent output AFTER the grace window still starts a new episode::FR-01.74",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/core/codex-task-watcher.echo.test.ts::no_oracle: the reminder's own echo does not re-arm — one write, then unresolved::FR-01.74",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/core/codex-task-watcher.echo.test.ts::not_done: the waker's own echo does not re-arm either::FR-01.74",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/core/codex-task-watcher.nudge.test.ts::clears an old Inbox notice when input resets the budget without producing output::FR-01.74",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/core/codex-task-watcher.nudge.test.ts::clears prior watcher notices and stays silent once the session owns an autonomous campaign::FR-01.74",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/core/codex-task-watcher.nudge.test.ts::clears the Inbox and resets the budget on an authoritative done verdict::FR-01.74",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/core/codex-task-watcher.nudge.test.ts::does not spend a reminder when the terminal attaches during reservation::FR-01.74",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/core/codex-task-watcher.nudge.test.ts::does not submit after Done if the task closes while reserving the slot::FR-01.74",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/core/codex-task-watcher.nudge.test.ts::gives a fresh budget after operator input, without nudging immediately::FR-01.74",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/core/codex-task-watcher.nudge.test.ts::honours a still-working reply on not_done without accepting a contradictory done report::FR-01.74",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/core/codex-task-watcher.nudge.test.ts::keeps the persisted limit across watcher restart and completion-check failure::FR-01.74",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/core/codex-task-watcher.nudge.test.ts::submits the named task with one Enter for %s::FR-01.74",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/core/codex-task-watcher.nudge.test.ts::switches to one Inbox notice after two reminders despite fresh output and terminal replacement::FR-01.74",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/core/codex-task-watcher.test.ts::§5.4 — no_oracle + a done:false (or absent) self-report still falls back to no_oracle_unresolved::FR-01.74",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/core/codex-task-watcher.test.ts::§5.4 — no_oracle + a done:true self-report on-screen after the spent nudge marks the task done (external-review finding)::FR-01.74",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/terminal/pty-manager.last-input.test.ts::a server write (the answer route, the Codex nudge) reaches the pty but is not operator input::FR-01.10",
+          "reason_code": "accept"
+        }
+      ]
     },
     "doubt": {
       "review_type": "doubt",

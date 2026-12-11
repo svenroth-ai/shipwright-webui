@@ -1937,8 +1937,8 @@ write surface; gated, path-guarded, and concurrency-safe.
   then it persists and is reflected back the next time the dialog opens
   pre-launch, and renders as the frozen read-only label from the
   immutability guarantee above once the task has been launched.
-- (E) **(iterate-2026-12-11-retire-codex-stall-reminders)** When a Codex task goes quiet, the Command Center sends no automatic reminder. A positive completion check still moves a finished task to Done and distinguishes waiting on delivery from a delivery error. The check still applies only to active tasks with a live terminal, outside autonomous campaigns. The native launch prompt no longer asks for a status report.
-- (E) **(iterate-2026-12-11-retire-codex-stall-reminders)** When task observation reports an unconfirmed start or failed delivery, or the terminal shows an approval or an error, the Inbox shows a distinct notice. Ordinary terminal output is not confirmation of launch, and an idle transcript is not proof that delivery succeeded. When the check or terminal confirms resolution, the notice clears.
+- (E) **(iterate-2026-12-11-retire-codex-stall-reminders)** Given a Codex task, when its terminal goes quiet, then the Command Center sends no automatic reminder. A positive completion check still moves a finished task to Done and distinguishes waiting on delivery from a delivery error. The check still applies only to active tasks with a live terminal, outside autonomous campaigns. The native launch prompt no longer asks for a status report.
+- (E) **(iterate-2026-12-11-retire-codex-stall-reminders)** Given a Codex task, when task observation reports an unconfirmed start or failed delivery, or the terminal shows an approval or an error, then the Inbox shows a distinct notice. Ordinary terminal output is not confirmation of launch, and an idle transcript is not proof that delivery succeeded. When the check or terminal confirms resolution, the notice clears.
 - (E) **(iterate-2026-09-16-codex-light-webui)** Given a task's `runtime`
   is `codex`, when a campaign launch (slug, step, or master-run) or a
   multi-phase pipeline launch is attempted on it, then the server blocks
@@ -2001,7 +2001,7 @@ write surface; gated, path-guarded, and concurrency-safe.
   own conservative 200K default, not a guessed number.
 - (E) **(iterate-2026-12-10-plain-session-runtime)** Given both runtimes are enabled, when a user creates a Plain Claude session, or opens a custom project action configured for a runtime choice with Codextender enabled, then the dialog lets them choose Claude or Codex and saves that choice for the new task.
 - (E) **(iterate-2026-12-10-plain-session-runtime)** Given a project offers New with Claude and New with Codextender, when a user chooses either entry, then the corresponding runtime is selected before they save or launch; an unavailable preset cannot silently start the other runtime.
-- (E) **(iterate-2026-12-11-retire-codex-stall-reminders)** The Codex settings no longer offer a stall timeout, and the settings API ignores a saved or submitted value from an older version.
+- (E) **(iterate-2026-12-11-retire-codex-stall-reminders)** Given a newer Command Center, when the operator opens Codex settings or an older client submits a stall timeout, then the settings no longer offer the timeout and the settings API ignores the legacy value.
 - (E) **(iterate-2026-12-11-codextender-auto-mode)** Given Codextender is the selected runtime, when a user launches a manual, Iterate, or Campaign session from the Command Center, then the session starts in Claude Code auto mode and uses Codextender's server-side permission checks without loading the Codextender settings file.
 
 ### FR-01.75 Custom stack profiles
