@@ -155,15 +155,15 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-11T21:53:30.169342+00:00",
+      "completed_at": "2026-12-11T22:23:02.161431+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "5eac571bcb41f506a91287cde3be827697037111",
-      "reviewer_notes": "Previous retained or moved dispositions remain unchanged. Static re-review only.",
+      "reviewed_commit": "791b4bfbef0280e97f6d3313971895d4d64fcac1",
+      "reviewer_notes": "The incoming fixture mocks a text question and a separate Shipwright reminder and triage feed, not a Codex stall notice. The incoming device test checks the retained Inbox rows and manual New reminder form under FR-01.38. Neither incoming path depends on the retired behavior or changes an original link. Approval and all 24 accept verdicts carry forward unchanged. Static review only.",
       "misfit_verdicts": [
         {
           "kind": "verdict",
