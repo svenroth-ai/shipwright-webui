@@ -1,0 +1,1 @@
+- (2026-12-11) Verification — Preserve both launch-warning transitions: acknowledgement can arrive during an async observer tick or be followed by transcript idleness before the next tick. Ordinary terminal output alone is not acknowledgement.

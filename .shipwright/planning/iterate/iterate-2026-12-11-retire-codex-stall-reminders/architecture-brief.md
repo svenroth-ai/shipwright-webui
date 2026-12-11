@@ -1,0 +1,3 @@
+# A terminal observer must not send reminders
+
+The operator is retiring the native-runtime status reminder. One background component currently combines terminal writes with start warnings, native resume discovery and completion/delivery checks. Remove the terminal-writing responsibility and keep the remaining tasks in a read-only terminal observer. The shared terminal interface still supports explicit operator and authenticated assistant answers, which are out of scope. Do not restart or change guard behavior. The alternative is keeping the writer behind a mode flag, which retains the input path and preferences without a supported use case. The remaining observer can be removed independently once its consumers retire.

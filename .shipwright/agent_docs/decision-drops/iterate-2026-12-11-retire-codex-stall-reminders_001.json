@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-11-retire-codex-stall-reminders",
+  "date": "2026-12-11",
+  "section": "Iterate — Change: Retire Codex stall reminders",
+  "title": "Observe Codex tasks without writing reminders into their terminals",
+  "context": "The native Codex self-check also reached Codextender tasks. Bounding reminders did not remove unattended terminal input, and the operator is retiring the native runtime separately.",
+  "decision": "Remove the automatic terminal writer, nudge state, structured status report and timeout setting. Keep one terminal observer for existing launch confirmation, native thread discovery and completion or delivery checks.",
+  "consequences": "A quiet task receives no prompt. An existing completion check can still move an eligible task to Done. Without a check, the operator closes the task manually; assistant answers and the Stop guard are unchanged.",
+  "rationale": "The remaining task observations do not require a terminal write capability.",
+  "rejected": "Restrict reminders to native Codex and keep a settings switch: it retains an unused write path and configuration.",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": ".shipwright/planning/iterate/iterate-2026-12-11-retire-codex-stall-reminders/spec.md",
+  "kind": "decision",
+  "supersedes_none": true
+}

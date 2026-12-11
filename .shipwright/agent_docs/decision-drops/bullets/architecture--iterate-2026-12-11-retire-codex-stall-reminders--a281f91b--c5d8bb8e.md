@@ -1,0 +1,1 @@
+- **iterate-2026-12-11-retire-codex-stall-reminders** (2026-12-11): Component — The Codex task observer retains launch and delivery notices, completion checks, and thread discovery without any terminal write capability. → decision_log (ADR via Run-ID: iterate-2026-12-11-retire-codex-stall-reminders)
