@@ -1,6 +1,6 @@
 {
   "run_id": "iterate-2026-12-11-retire-codex-stall-reminders",
-  "date": "2026-12-11T22:23:23.953502Z",
+  "date": "2026-12-11T22:26:11.926195Z",
   "event_at": "2026-12-11T20:53:12.387096+00:00",
   "type": "change",
   "complexity": "medium",
@@ -70,11 +70,11 @@
   },
   "surface_verification": {
     "surface": "web",
-    "runner": "cmd.exe /d /c npm --prefix client run test:e2e:chromium -- --reporter=line,json client/e2e/flows/standalone-doors-and-settings.spec.ts client/e2e/flows/inbox-codex-launch-notice.spec.ts client/e2e/flows/118-inbox-devices.spec.ts",
+    "runner": "cmd.exe /d /c npm --prefix client run test:e2e:chromium -- --reporter=line,json client/e2e/flows/standalone-doors-and-settings.spec.ts client/e2e/flows/inbox-codex-launch-notice.spec.ts",
     "exit_code": 0,
-    "tests_run": 15,
+    "tests_run": 5,
     "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\retire-codex-stall-reminders\\.shipwright\\runs\\iterate-2026-12-11-retire-codex-stall-reminders\\surface_verification.log",
-    "timestamp": "2026-12-11T22:02:32.929Z",
+    "timestamp": "2026-12-11T22:25:45.004Z",
     "attempts": 1
   },
   "exemptions": {
