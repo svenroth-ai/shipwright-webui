@@ -16,8 +16,7 @@ interface CodexTaskObserverDeps {
   store: {
     list(): ExternalTask[];
     get(taskId: string): ExternalTask | undefined;
-    patch(taskId: string, patch: Partial<ExternalTask>): ExternalTask | undefined;
-    persist(): Promise<void>;
+    persist(underLock: (sessions: Map<string, ExternalTask>) => void): Promise<void>;
   };
   ptyManager: {
     getLastDataAt(taskId: string): number | null;
@@ -85,18 +84,24 @@ export class CodexTaskObserver {
     }
     // The store can mutate or replace its rows while discovery and the oracle await.
     const { sessionUuid, launchedAt, cwd, projectId, phase } = initial;
+    const sameLaunch = (row: ExternalTask | undefined): row is ExternalTask =>
+      row?.runtime === "codex" && row.sessionUuid === sessionUuid && row.launchedAt === launchedAt &&
+      row.cwd === cwd && row.projectId === projectId && row.phase === phase;
     const currentLaunch = (): ExternalTask | undefined => {
       const row = store.get(taskId);
-      return row?.runtime === "codex" && row.sessionUuid === sessionUuid && row.launchedAt === launchedAt &&
-        row.cwd === cwd && row.projectId === projectId && row.phase === phase ? row : undefined;
+      return sameLaunch(row) ? row : undefined;
     };
     if (!initial.threadId && launchedAt && discoverThreadId) {
       const threadId = await discoverThreadId({ cwd, sinceIso: launchedAt, excludeThreadIds: claimedThreadIds });
       const live = currentLaunch();
       if (threadId && live && !live.threadId) {
-        claimedThreadIds.add(threadId);
-        store.patch(taskId, { threadId });
-        await store.persist();
+        await store.persist((sessions) => {
+          const merged = sessions.get(taskId);
+          if (!sameLaunch(merged) || merged.threadId || claimedThreadIds.has(threadId)) return;
+          if ([...sessions.values()].some((row) => row.threadId === threadId)) return;
+          merged.threadId = threadId;
+          claimedThreadIds.add(threadId);
+        });
       }
     }
 
@@ -144,12 +149,21 @@ export class CodexTaskObserver {
       this.setNotice(taskId, "delivery_error", "Codex's PR delivery failed (CI failed or the PR was closed) — needs your attention.");
       return;
     }
-    this.notices.delete(taskId);
-    if (verdict === "done") {
-      // Mirror /close so the board cannot show a completed task in another column.
-      store.patch(taskId, { state: "done", boardColumn: "done" });
-      await store.persist();
+    if (verdict !== "done") {
+      this.notices.delete(taskId);
+      return;
     }
+    let closed = false;
+    await store.persist((sessions) => {
+      const merged = sessions.get(taskId);
+      if (!sameLaunch(merged) || merged.state !== "active" || campaignOwnsSession()) return;
+      if (ptyManager.getLastDataAt(taskId) !== lastDataAt || lastInput() !== lastInputAt) return;
+      // Mirror /close so the board cannot show a completed task in another column.
+      merged.state = "done";
+      merged.boardColumn = "done";
+      closed = true;
+    });
+    if (closed) this.notices.delete(taskId);
   }
 
   private clearLaunchNotice(taskId: string): void {

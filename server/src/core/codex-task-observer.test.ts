@@ -18,7 +18,14 @@ function setup(overrides: Partial<ExternalTask> = {}, discoverThreadId?: () => P
   const clock = { now: 0, output: 0 as number | null, input: null as number | null };
   let row = task;
   const replaceRow = (patch: Partial<ExternalTask>) => { row = { ...row, ...patch }; };
-  const store = { list: () => [row], get: () => row, patch: vi.fn().mockReturnValue(task), persist: vi.fn(async () => {}) };
+  const beforePersist = vi.fn();
+  const store = {
+    list: () => [row], get: () => row,
+    persist: vi.fn(async (apply: (rows: Map<string, ExternalTask>) => void) => {
+      beforePersist();
+      apply(new Map([[row.taskId, row]]));
+    }),
+  };
   const ptyManager = { getLastDataAt: () => clock.output, lastInputAt: () => clock.input, write: vi.fn(), attachCount: () => 0 };
   const runOracle = vi.fn<() => Promise<OracleOutcome>>().mockResolvedValue(oracle("not_done"));
   const isAutonomousCampaign = vi.fn(() => false);
@@ -26,7 +33,7 @@ function setup(overrides: Partial<ExternalTask> = {}, discoverThreadId?: () => P
     store, ptyManager, getProjectById: () => ({ path: "/project" }), runOracle,
     isAutonomousCampaign, discoverThreadId, now: () => clock.now,
   });
-  return { task, clock, store, replaceRow, ptyManager, runOracle, isAutonomousCampaign, observer };
+  return { task, clock, store, beforePersist, replaceRow, ptyManager, runOracle, isAutonomousCampaign, observer };
 }
 
 // @covers FR-01.74
@@ -42,7 +49,7 @@ describe("Codex task observation", () => {
     }
     expect(runOracle).toHaveBeenCalledTimes(3);
     expect(ptyManager.write).not.toHaveBeenCalled();
-    expect(store.patch).not.toHaveBeenCalled();
+    expect(store.persist).not.toHaveBeenCalled();
   });
 
   it.each(["active", "closed"] as const)("clears the launch warning on %s", async (resolution) => {
@@ -59,7 +66,7 @@ describe("Codex task observation", () => {
     await observer.tick();
     expect(observer.snapshot()).toEqual([]);
     expect(runOracle).not.toHaveBeenCalled();
-    expect(store.patch).not.toHaveBeenCalled();
+    expect(store.persist).not.toHaveBeenCalled();
   });
 
   it("clears a launch warning when the start is acknowledged during thread discovery", async () => {
@@ -114,7 +121,7 @@ describe("Codex task observation", () => {
     await observer.tick();
     expect(observer.snapshot()).toEqual([expect.objectContaining({ kind: "delivery_error" })]);
     expect(runOracle).toHaveBeenCalledOnce();
-    expect(store.patch).not.toHaveBeenCalled();
+    expect(store.persist).not.toHaveBeenCalled();
   });
 
   it("runs completion only after 15 minutes of inactivity and keeps Done and the board aligned", async () => {
@@ -126,7 +133,7 @@ describe("Codex task observation", () => {
     clock.now++;
     runOracle.mockResolvedValue(oracle("done"));
     await observer.tick();
-    expect(store.patch).toHaveBeenCalledWith("task", { state: "done", boardColumn: "done" });
+    expect(store.get()).toMatchObject({ state: "done", boardColumn: "done" });
     expect(store.persist).toHaveBeenCalledOnce();
     expect(ptyManager.write).not.toHaveBeenCalled();
   });
@@ -136,7 +143,7 @@ describe("Codex task observation", () => {
     clock.now = 15 * 60 * 1000;
     runOracle.mockImplementation(async () => { clock.output = clock.now; return oracle("done"); });
     await observer.tick();
-    expect(store.patch).not.toHaveBeenCalled();
+    expect(store.persist).not.toHaveBeenCalled();
   });
 
   it.each(["idle", "relaunch"] as const)("ignores a late completion result after %s", async (change) => {
@@ -149,8 +156,31 @@ describe("Codex task observation", () => {
       return oracle("done");
     });
     await observer.tick();
-    expect(store.patch).not.toHaveBeenCalled();
+    expect(store.persist).not.toHaveBeenCalled();
     expect(observer.snapshot()).toEqual([expect.objectContaining({ kind: "delivery_error" })]);
+  });
+
+  it.each(["idle", "relaunch"] as const)("does not close a task after a concurrent %s is merged under the lock", async (change) => {
+    const { observer, clock, replaceRow, runOracle, store, beforePersist } = setup();
+    clock.now = 15 * 60 * 1000;
+    runOracle.mockResolvedValueOnce(oracle("delivery_pending", "error"));
+    await observer.tick();
+    const concurrent = change === "idle" ? { state: "idle" as const } : { launchedAt: "2026-12-11T00:01:00Z" };
+    beforePersist.mockImplementationOnce(() => replaceRow(concurrent));
+    runOracle.mockResolvedValueOnce(oracle("done"));
+    await observer.tick();
+    expect(store.get()).toMatchObject(concurrent);
+    expect(store.get().state).not.toBe("done");
+    expect(observer.snapshot()).toEqual([expect.objectContaining({ kind: "delivery_error" })]);
+  });
+
+  it("does not attach an old thread when a relaunch was merged under the lock", async () => {
+    const { observer, replaceRow, store, beforePersist } = setup({}, async () => "older-thread");
+    const launchedAt = "2026-12-11T00:01:00Z";
+    beforePersist.mockImplementationOnce(() => replaceRow({ launchedAt }));
+    await observer.tick();
+    expect(store.get().launchedAt).toBe(launchedAt);
+    expect(store.get().threadId).toBeUndefined();
   });
 
   it.each(["active", "awaiting_external_start"] as const)("leaves a campaign-owned %s task to its campaign", async (state) => {
@@ -159,7 +189,7 @@ describe("Codex task observation", () => {
     isAutonomousCampaign.mockReturnValue(true);
     await observer.tick();
     expect(runOracle).not.toHaveBeenCalled();
-    expect(store.patch).not.toHaveBeenCalled();
+    expect(store.persist).not.toHaveBeenCalled();
     expect(observer.snapshot()).toEqual([]);
   });
 

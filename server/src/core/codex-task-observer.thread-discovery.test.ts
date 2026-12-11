@@ -30,8 +30,10 @@ const NOT_DONE_ORACLE: OracleOutcome = {
 // @covers FR-01.74
 describe("CodexTaskObserver — §4 threadId discovery", () => {
   it("patches and persists a discovered threadId onto a task that doesn't have one yet", async () => {
-    const patch = vi.fn();
-    const persist = vi.fn(async () => undefined);
+    const task = makeTask();
+    const persist = vi.fn(async (apply: (sessions: Map<string, ExternalTask>) => void) => {
+      apply(new Map([[task.taskId, task]]));
+    });
     // `excludeThreadIds` is the SAME Set object across the tick (mutated
     // in place as ids get claimed) — snapshot it at call time rather than
     // relying on `toHaveBeenCalledWith`, which would otherwise compare
@@ -42,7 +44,7 @@ describe("CodexTaskObserver — §4 threadId discovery", () => {
       return "thread-abc";
     });
     const deps = {
-      store: { list: () => [makeTask()], get: () => makeTask(), patch, persist },
+      store: { list: () => [task], get: () => task, persist },
       ptyManager: { getLastDataAt: () => 0, attachCount: () => 0, write: vi.fn() },
       getProjectById: () => ({ path: "/proj" }),
       runOracle: vi.fn(async (): Promise<OracleOutcome> => NOT_DONE_ORACLE),
@@ -56,7 +58,7 @@ describe("CodexTaskObserver — §4 threadId discovery", () => {
       sinceIso: "2026-09-16T00:00:00Z",
       excludeThreadIds: new Set(),
     });
-    expect(patch).toHaveBeenCalledWith("t1", { threadId: "thread-abc" });
+    expect(task.threadId).toBe("thread-abc");
     expect(persist).toHaveBeenCalled();
   });
 
@@ -104,9 +106,12 @@ describe("CodexTaskObserver — §4 threadId discovery", () => {
 
   it("completion still runs on the tick that discovers a thread", async () => {
     const discoverThreadId = vi.fn(async () => "thread-fresh");
-    const patch = vi.fn();
+    const task = makeTask();
     const deps = {
-      store: { list: () => [makeTask()], get: () => makeTask(), patch, persist: vi.fn(async () => undefined) },
+      store: {
+        list: () => [task], get: () => task,
+        persist: async (apply: (sessions: Map<string, ExternalTask>) => void) => { apply(new Map([[task.taskId, task]])); },
+      },
       ptyManager: { getLastDataAt: () => 0, attachCount: () => 0 },
       getProjectById: () => ({ path: "/proj" }),
       runOracle: vi.fn(async (): Promise<OracleOutcome> => NOT_DONE_ORACLE),
@@ -115,7 +120,7 @@ describe("CodexTaskObserver — §4 threadId discovery", () => {
     };
     const w = new CodexTaskObserver(deps);
     await w.tick();
-    expect(patch).toHaveBeenCalledWith("t1", { threadId: "thread-fresh" });
+    expect(task.threadId).toBe("thread-fresh");
     expect(deps.runOracle).toHaveBeenCalledOnce();
   });
 
