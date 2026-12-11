@@ -1,21 +1,21 @@
 {
   "status": "completed",
-  "timestamp": "2026-12-10T06:47:40.888193+00:00",
-  "provider": null,
-  "findings_count": 6,
+  "timestamp": "2026-12-11T15:57:24.419701+00:00",
+  "provider": "claude_cli",
+  "findings_count": 18,
   "self_review_fallback_ran": false,
-  "reason": null,
+  "reason": "Both authorized R9 reviewers returned revise. Findings remain open for local verification; this receipt is not delivery approval.",
   "review_mode": "code",
-  "marker_schema": 4,
+  "marker_schema": 5,
   "verdicts": {
-    "glm": "approve",
-    "openai": "revise"
+    "glm": "revise",
+    "opus": "revise"
   },
   "contradiction": {
     "detected": false,
     "comparable": true,
     "requires_resolution": false,
-    "reason": "verdicts agree within one step: glm=approve, openai=revise"
+    "reason": "verdicts agree within one step: glm=revise, opus=revise"
   },
   "contradiction_resolution": null
 }

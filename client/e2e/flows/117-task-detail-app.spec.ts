@@ -286,7 +286,7 @@ test.describe("desktop", { tag: ["@FR-01.38"] }, () => {
       if (id === "delete") await page.keyboard.press("End");
       const item = page.getByTestId(`task-detail-menu-${id}`);
       await expect(item).toBeFocused();
-      await expect(item).toHaveCSS("outline-width", "2px");
+      await expect(item).toHaveCSS("outline", "rgb(14, 122, 107) solid 2px");
     }
   });
   test("a Ship's Log style link opens Mission without changing the saved tab", async ({ page }) => {
