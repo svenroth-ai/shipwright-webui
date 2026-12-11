@@ -317,7 +317,7 @@ function TaskListRow({ task }: { task: ExternalTask }) {
           </div>
         </td>
         <td
-          className="hidden whitespace-nowrap px-4 py-3 text-[12px] text-[var(--color-muted)] md:table-cell"
+          className="hidden max-w-36 whitespace-nowrap px-4 py-3 text-[12px] text-[var(--color-muted)] md:table-cell"
           data-testid={`task-list-cell-${task.taskId}-phase`}
         >
           {/* v0.4.2 — phase badge using the same source-priority chain

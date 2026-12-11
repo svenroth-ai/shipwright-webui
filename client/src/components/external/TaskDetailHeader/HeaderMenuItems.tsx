@@ -9,7 +9,8 @@ import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { headerSheetEntries, type HeaderMenuEntry, type HeaderMenuItemsProps } from "./headerMenuModel";
 
 const ITEM =
-  "flex w-full cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[12px] outline-none transition ";
+  "flex w-full cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[12px] outline-none transition " +
+  "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent)] ";
 
 function itemClass(entry: HeaderMenuEntry): string {
   if (entry.danger) return `${ITEM}text-[var(--color-error,#DC2626)] hover:bg-[var(--color-error,#DC2626)]/10`;

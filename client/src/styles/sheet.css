@@ -31,9 +31,7 @@
 .sw-sheet--bottom[data-detent="fit"] { max-height: calc(100dvh - var(--safe-t) - 24px); }
 html[data-kbd-open] .sw-sheet--bottom { bottom: var(--app-bottom, 0px); max-height: calc(var(--app-vh, 100dvh) - 24px); padding-bottom: 0; }
 html[data-kbd-open] .sw-sheet--bottom[data-detent="full"] { height: calc(var(--app-vh, 100dvh) - 24px); }
-@keyframes sw-sheet-up { from { transform: translateY(var(--sw-sheet-enter-offset, 100%)); } }
-/* Keep the upward entrance without clipping a 48px action below its 44px hit area. */
-.sw-sheet--bottom[data-testid="task-detail-menu"] { --sw-sheet-enter-offset: 4px; }
+@keyframes sw-sheet-up { from { transform: translateY(100%); } }
 
 .sw-sheet--panel {
   top: 0;

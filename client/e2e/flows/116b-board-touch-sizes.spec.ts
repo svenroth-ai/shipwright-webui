@@ -130,6 +130,30 @@ test.describe("phone list sizing", { tag: ["@FR-01.38"] }, () => {
   });
 });
 
+for (const viewport of [TABLET, { width: 1440, height: 900 }]) {
+  test.describe(`table list sizing at ${viewport.width}`, { tag: ["@FR-01.38"] }, () => {
+    test.use({ viewport, hasTouch: viewport === TABLET });
+
+    test("keeps actions in view with a long persisted phase label", async ({ page, request }) => {
+      const { taskId } = board!.task;
+      const label = "Extended compliance review ".repeat(25).trim();
+      patchStoreRow(taskId, { phase: "compliance", phaseLabel: label });
+      expect((await request.patch(`/api/external/tasks/${taskId}`, { data: { tags: [] } })).ok()).toBe(true);
+      await page.goto("/?view=list");
+      const row = page.getByTestId(`task-list-row-${taskId}`);
+      const phase = row.getByTestId(`task-list-phase-${taskId}`);
+      await expect(phase).toHaveText(label);
+      await expect(phase.locator("svg.lucide-layers")).toBeVisible();
+      const list = (await page.getByTestId("task-list-view").boundingBox())!;
+      const actions = (await row.getByTestId(`task-list-cell-${taskId}-actions`).boundingBox())!;
+      expect(actions.x + actions.width).toBeLessThanOrEqual(list.x + list.width + 0.5);
+      await row.getByTestId(`task-list-launch-${taskId}`).getByRole("button").click({ trial: true });
+      await row.getByTestId(`task-list-menu-${taskId}`).click();
+      await expect(page.getByRole("menu")).toBeVisible();
+    });
+  });
+}
+
 test.describe("Edit on a task deleted elsewhere", { tag: ["@FR-01.38"] }, () => {
   test.use({ hasTouch: true, isMobile: true, viewport: TABLET });
 
