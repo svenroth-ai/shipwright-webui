@@ -32,7 +32,7 @@ describe("shared elements, round 3", () => {
   });
 
   // @covers FR-01.38
-  it("gives the tablet create dropdown 44px rows", () => {
+  it("makes the tablet create rows 44px and the phase chip a blue pill with the layers icon", () => {
     const c = css("touch-elements.css");
     expect(c).toMatch(/\[data-testid="create-menu-dropdown"\] \[role="menuitem"\] \{ min-height: 44px;/);
     // Phase-chip appearance is asserted in Chromium by 125-polish-chips-menus.

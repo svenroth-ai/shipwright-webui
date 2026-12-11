@@ -50,6 +50,7 @@ function renderCard(task: ExternalTask) {
 }
 
 describe("TaskCard — phase badge (AC-B)", () => {
+  // @covers FR-01.38
   it("renders phase badge when task.phaseLabel and task.phase are set", () => {
     renderCard(baseTask({ phase: "compliance", phaseLabel: "Compliance" }));
     const badge = screen.getByTestId("task-card-phase-task-1");
@@ -237,6 +238,7 @@ describe("TaskCard — project pill (ADR-105)", () => {
     expect(pill.textContent).toContain("project-001");
   });
 
+  // @covers FR-01.38
   it("places the project pill as the leftmost element of the meta row (left of the status pill)", () => {
     renderCardWithProjects(baseTask({ projectId: "project-001", state: "active" }), [
       makeProject({ id: "project-001", name: "Webui" }),

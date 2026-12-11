@@ -123,6 +123,7 @@ describe("resolveTaskPhase (2026-05-27 — actionId-aware phase resolution)", ()
     ).toBeNull();
   });
 
+  // @covers FR-01.38
   it("prefers persisted phase + phaseLabel pair", () => {
     expect(
       resolveTaskPhase({
@@ -140,6 +141,7 @@ describe("resolveTaskPhase (2026-05-27 — actionId-aware phase resolution)", ()
   // tasks must always resolve to the iterate phase when no phase is
   // persisted, since the action and the phase share an axis and iterate
   // titles are free-form bug/feature descriptions.
+  // @covers FR-01.38
   it("resolves new-iterate without persisted phase to iterate (never title-derived)", () => {
     expect(
       resolveTaskPhase({
@@ -158,6 +160,7 @@ describe("resolveTaskPhase (2026-05-27 — actionId-aware phase resolution)", ()
     ).toEqual({ id: "iterate", label: "Iterate", source: "action-default" });
   });
 
+  // @covers FR-01.38
   it("server-persisted phase still wins for new-iterate tasks", () => {
     // If the iterate skill ever decides to persist a different phase
     // (currently it doesn't, but the contract should hold), respect it.
@@ -171,6 +174,7 @@ describe("resolveTaskPhase (2026-05-27 — actionId-aware phase resolution)", ()
     ).toEqual({ id: "build", label: "Build", source: "task" });
   });
 
+  // @covers FR-01.38
   it("falls back to title-keyword derivation for non-iterate, non-plain actions", () => {
     expect(
       resolveTaskPhase({ actionId: "new-task", title: "Plan the rewrite" }),

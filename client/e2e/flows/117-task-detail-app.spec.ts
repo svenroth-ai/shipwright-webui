@@ -150,8 +150,8 @@ test.describe("phone", { tag: ["@FR-01.38"] }, () => {
     await expect(page.getByTestId("folder-tree-row-notes.md")).toBeVisible();
   });
 
-  // @covers FR-01.38.AC15
-  test("the header menu slides up and keeps its touch targets", async ({ page }) => {
+  // @covers FR-01.38
+  test("the header menu is a sheet", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await openTask(page);
     // Hold the real entrance at its first frame, then let it finish before measuring the visible targets.
