@@ -1,0 +1,572 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-11-2-chips-menus-accent",
+    "revision": "91f9e42ae6f096096ba0a7d784d2e2044589bfe497f22e2e5936cf6c6d2ac2b0",
+    "screens": [
+      {
+        "id": "board",
+        "route": "/",
+        "state": "Board with both launch lanes expanded",
+        "design": true,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "6fc07ee439e3d4d3d532f0f703aa46d932a356ddd906d918c2c4ba7ed5959cb7",
+            "console_errors": 0,
+            "mockup": "4da255728c43df2de8b465423c040cc686fddac3f7ae96050fc7fa2f622e1166",
+            "distance": 0.7416342592592593
+          },
+          "phone": {
+            "width": 390,
+            "built": "69768025bbd4ca8ef415d36d97e298e11add5264c659a3e4b1724200c028ff2c",
+            "console_errors": 0,
+            "mockup": "af7f1b83709809621fb5a71ac027c5df484b5e17af5d32fd04a98168ac3caa45",
+            "distance": 0.7369577105359096
+          }
+        },
+        "design_ref": "3e93659e2551b7a0c39226722f7b9510496b77bbfb8bd17b488eaf533a2d1753",
+        "design_inputs": "4a376d88cb1e099ff3df370f557f4d0bf122844f65bc10683b36137091642ec7"
+      },
+      {
+        "id": "board-chips",
+        "route": "/",
+        "state": "Board card status and phase chips, including wrapped title",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "0e9506b195766c19584f8f3d0ba57aad67e59a489620b54bf89625991ecababb",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "fb2aca1f77ea1729608260ab55959ac80ab82067f3489f50165136a14439b2bf",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "board-list",
+        "route": "/",
+        "state": "Board list with the same task chips",
+        "design": true,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "531a4ef594850e200284fc7b2afc9d06bff22c6b5269e5ee43a59202d7abfcf5",
+            "console_errors": 0,
+            "mockup": "80d4118813976996ea2ef68894238c7cf8ffe4666594ee8fd7195939fd4cb2da",
+            "distance": 0.742533950617284
+          },
+          "phone": {
+            "width": 390,
+            "built": "f6e9f8d65ba68c09ecff357292935769a4b54a29b8bdd4f7338ded7376899161",
+            "console_errors": 0,
+            "mockup": "5f1b99cf79959b9904d50c3833f2eccd9244e681dd6af3af964f3c68d8a4efd9",
+            "distance": 0.7522602989427634
+          }
+        },
+        "design_ref": "174ccaa8a7571672610542649aaaa101d3e9a970993f90a445115a5bd282bddf",
+        "design_inputs": "8577411498a9f033c66117d64ec78f45257286fd2c6d10512598dcf1f6213c79"
+      },
+      {
+        "id": "board-menu",
+        "route": "/",
+        "state": "Card action menu or phone action sheet",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "ee7fd3c3539b8b23a45a99a6ef19ddbd738568c4457fcb52b3a915da6529998e",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "8574bfbd8ab5bd0f9b91391fddd5bbe5a810efa9235cc1c7177c673e542439e2",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "board-launch-failure",
+        "route": "/",
+        "state": "Board card showing the actual Launch failed state",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "20725fb1ea502b88f557b82fba9e230c73d49bfc3ab98f1ddd1b1dd3d56aa919",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "c2a475ea3b8a1b801b39bdd097e4df3c3afaae2cf515be7f46194c9458c57ea6",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "terminal",
+        "route": "/tasks/example",
+        "state": "Task detail on ready Terminal",
+        "design": true,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "1ee84195758367b9b6eac2b6f88078f1d2a481024a18a3d0283fbad685404b6d",
+            "console_errors": 0,
+            "mockup": "fbbe3dc63416eea99cdbdfa216e31b1061df4343b4167119d7e9008b80e10f4b",
+            "distance": 0.7410509259259259
+          },
+          "phone": {
+            "width": 390,
+            "built": "3eaa120212a45bf10b0058aad832083dd779b8ea1dcd98f341f904d5b7064085",
+            "console_errors": 0,
+            "mockup": "731aabbaef5591cafc1342df283293c82c0c6947e0dd8e225b4fdcd842e75c46",
+            "distance": 0.9041256531777859
+          }
+        },
+        "design_ref": "1aa6076ca76d95dfaf3253a4746523124be1ae3bdb2ed221372cf6db8e2bff19",
+        "design_inputs": "62f7e758f742c0cd27c184a253f0b46180a04767d30f80a2ad2646f02fb4e965"
+      },
+      {
+        "id": "task-menu",
+        "route": "/tasks/example",
+        "state": "Task detail menu or phone action sheet on ready Terminal",
+        "design": true,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "addd573784172f164f2017dc8a78f7333048f9adf76833ebda4ebc77efb0c06b",
+            "console_errors": 0,
+            "mockup": "1d0ff94cc06b521e7f4bf08969f18795103c1bd3a9c7e198094852363609b7e7",
+            "distance": 0.7248117283950617
+          },
+          "phone": {
+            "width": 390,
+            "built": "206d87a95ec04eff5880c78ee1c6d6f1bde406a4e7cd805df7fa6cee31c29e21",
+            "console_errors": 0,
+            "mockup": "c5e247b1882ac627aa93ff57483c8f0b856a54d2048a83a798c401ceb23ea272",
+            "distance": 0.4694252035484263
+          }
+        },
+        "design_ref": "368c15b57546e838f21b71a16b308d142e38607da588ba713f86c663d8fe3d51",
+        "design_inputs": "3bf00e4018404abf2d7786b8b5fc579e2d9806387add60c6ec642968c516f3e2"
+      },
+      {
+        "id": "task-grade",
+        "route": "/tasks/example",
+        "state": "Task grade A in the header or phone Info tab",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "251e7ec5a173efb09d5002ddf57e32a99c26ffe8b6433dd4c8b667e5de01736b",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "db10d72f4220044bc1449f8d3e62c2d2170f077fd0639284b36bc4c08806417b",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "task-mission",
+        "route": "/tasks/example",
+        "state": "Mission tab with populated narrative from a synthetic transcript",
+        "design": true,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "49d2bf161be4f9a247afda05abf4948ac96f360b16c352d1663c0d81c3ace32e",
+            "console_errors": 0,
+            "mockup": "96b9564ea0592cae31ac1cb32b58ca305ff4bc04635c4ecbb36ef89e37112d67",
+            "distance": 0.6233618827160494
+          },
+          "phone": {
+            "width": 390,
+            "built": "162d9ca1621b6c04bf712a36e56243ade0f24265b1364dbfa61cc04efd7dc941",
+            "console_errors": 0,
+            "mockup": "d263e694fa3826c36d7c77e7792e25e685d9dead93ddda3295e77aee017c1bf7",
+            "distance": 0.6019868756835581
+          }
+        },
+        "design_ref": "f31e27efffe14640739f159a119cf2bd5a685742c907c75457e9080b75165c05",
+        "design_inputs": "a3c6e2b42f6e4248d5e260270f92238cfe1b5ca3033f2a92f7881006560cc100"
+      },
+      {
+        "id": "task-live",
+        "route": "/tasks/example",
+        "state": "Live task Mission with task action menu open",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "ad9c260e0b8b35f48affc7a0606b39321c1fdde1e66a0485b77cb6810ec06412",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "dab5a25a57e99f5b843dab6f5dc57c301a9e846e8cf8ceb90da51d605805ab4b",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "task-launch-failure",
+        "route": "/tasks/example",
+        "state": "Task Detail showing the actual Launch failed state",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "a49dcfc39df7cc51a587e9c632d44a25d6773ce834c96eacb723df7e4390fb1a",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "3ea103a07bd2d7f822c4fa50db6c7cd06a673daecec7410dc0f1936682202100",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "triage-snooze",
+        "route": "/triage",
+        "state": "Triage Snooze menu on desktop and action sheet on phone",
+        "design": true,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "c6b66d27b26bf3da017749e36240ffda804027b6d74124be6e2a99f3afb3543d",
+            "console_errors": 0,
+            "mockup": "a403efef25ac2e7406d8da5431723cc0e618e7c59a2b3f8d8d752d921a9acb37",
+            "distance": 0.8178341049382716
+          },
+          "phone": {
+            "width": 390,
+            "built": "8b12a4202fc6dc38a91d37aa2d34795f1327d57f1b8d7ac69553c3e464f9e153",
+            "console_errors": 0,
+            "mockup": "dcd043f053a5e8961b9d0cb132fa0f8a5c28c924f6c25296e895f6fec023be0b",
+            "distance": 0.6085520719406975
+          }
+        },
+        "design_ref": "17424c11c466c72b671f417c0ee76cf9110eed2745a3009c487f74c5fda9df51",
+        "design_inputs": "0d0c813bc4ce12bd84d8e2620a5d7319f8e3e64e6c6f1810bacaa7d8a701add9"
+      },
+      {
+        "id": "triage-filters",
+        "route": "/triage",
+        "state": "Triage severity filters including an unchecked choice",
+        "design": true,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "3930cc28cdc24b01a2ebeb21cfd66e78529e1c44748a4882df276d70cb0920bc",
+            "console_errors": 0,
+            "mockup": "924b1a823d74bffc5e8483d26b86a2fbaa45f3afa8fca90ea366d13050cacaa8",
+            "distance": 0.7388742283950618
+          },
+          "phone": {
+            "width": 390,
+            "built": "8edf372db0c9c1ea79eb07b1eb13f8b74ddeb694ba975620ea9219d7db526465",
+            "console_errors": 0,
+            "mockup": "1c059612a51f6816b88bf204b620cea18506536b92b6bd7d5cf62e07b6f3fa74",
+            "distance": 0.16609247782233563
+          }
+        },
+        "design_ref": "52a1e2323edaa1e78d2b0de93185e6a2e2309ff31c9341b6fa02573f0dbc9a12",
+        "design_inputs": "1f78deefe375cf86d1ec1efb06de30787a4fd417347175a3ddac07f80432ef7b"
+      },
+      {
+        "id": "settings",
+        "route": "/settings",
+        "state": "Task-state chips, inside the Task states group on phone",
+        "design": true,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "f23b9b0a934db7b5dccbd2bcba97f956d606fd5a8a2f3eac16785ba082d38b98",
+            "console_errors": 0,
+            "mockup": "b346e80ea2a98301ff125ccc51a27bce2560832b8ae94895b8c166a631c5557b",
+            "distance": 0.38605555555555554
+          },
+          "phone": {
+            "width": 390,
+            "built": "e28920a6fd3e7540f0d2a2c27df47ba47d5c8b7b750b455a6ae2e347bc08a7b9",
+            "console_errors": 0,
+            "mockup": "78b1e5ff7f2053d76ca6ee007053e75b04d5e75428b3b0e5b34b82af0c6eed95",
+            "distance": 0.598696682464455
+          }
+        },
+        "design_ref": "afa87112397ba8c34328aacc663e8bc4c04628a86bfc4da9f9c9aece1d13d66d",
+        "design_inputs": "d7d7c3316262bfc8909d858d6a187a038d5646311a36012cd89304a03ceb8495"
+      },
+      {
+        "id": "project-settings",
+        "route": "/projects",
+        "state": "Project settings scrolled to the Bundled action source",
+        "design": true,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "b89ffd7cb001699daae146f8caf1848c5aaad94e0f370c918fb9247c4142ed09",
+            "console_errors": 0,
+            "mockup": "9aa5aa4cffa9daaacf8927a01ead67ad2fa221787a7e92f7b68870d06aca9c68",
+            "distance": 0.8576828703703704
+          },
+          "phone": {
+            "width": 390,
+            "built": "505a8a76d767a54fe1637868cca8470056579b621c3097463daec79086eae576",
+            "console_errors": 0,
+            "mockup": "8af337cacad4a2c990cbbc48fa72f283576e82bee22b2c661b77696e1c999502",
+            "distance": 0.5253281079110463
+          }
+        },
+        "design_ref": "c66b088b62e20ea88fbe51650b092a85f123fb950747a033b7eedf93e841e1b8",
+        "design_inputs": "b9cfe722fa653045342e1d62db908dd1e2d5721f18a0395428185a09d141d45b"
+      },
+      {
+        "id": "ships-log",
+        "route": "/projects/example/log",
+        "state": "Ships Log New menu, including the neutral Guided icon",
+        "design": true,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "e751a377e953d983f1587dfc325c94629eabf6d1612d4938e3bd8158b2189742",
+            "console_errors": 0,
+            "mockup": "be1c0af37c09df06b994d83a6a74293572b4e1536402ad5a6cdc94434ac277a2",
+            "distance": 0.6789266975308642
+          },
+          "phone": {
+            "width": 390,
+            "built": "c537aebdfdc54efcd5b338d3b52ac1287259e4c23b0d9f28c5a402752ce86dfe",
+            "console_errors": 0,
+            "mockup": "eed889c8df34af67d25e265703efb1c76e29633c17c7a4fced0a3e8ea6925ff2",
+            "distance": 0.7695588771418155
+          }
+        },
+        "design_ref": "d264f63d4ca9ddc02ff3fd44493c09f3adfafb10db58f19588c0bf381fdde961",
+        "design_inputs": "20ce709340c2b620fbcf7b981b98f714f13c128f36b4519bfe381ffd2c64d2ca"
+      },
+      {
+        "id": "inbox-detail",
+        "route": "/inbox",
+        "state": "Inbox Assistant proposes detail with the Assistant link",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "f064e872e1ebeed46316f6da07ee1e65ea45e8d7a99a7f1b36347203c7b76487",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "f473d8f6920beb3e9aa7e17f072597f8b99c64a404022e3b15cf6264d441a6ac",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "8f436641c4c6678f5d63079a0d825c0f4cfeaaafd851e61acde77cc0700865f2",
+    "verdict": "approve",
+    "scope": "The 17 states at 1440 and 390 px cover Unit 2's status and phase chips, action menus, launch styling and failure recovery, settings, and Inbox link. Desktop Task states is visible, and private text is hidden without obscuring menus. Keyboard, touch and switch measurements are separate browser-test evidence. The 820 px Board toolbar is outside this review.",
+    "screens": {
+      "board": {
+        "desktop": {
+          "layout": "Both expanded lanes fit above the three board columns. The ready pipeline row has a light border, not a black focus-like outline.",
+          "usability": "New task is the only teal-filled button. Launch design, Launch and Launch autonomous are green and fully visible.",
+          "differences": "The reference shows one campaign and more cards. The build shows both launch lanes, with green launch buttons and a neutral ready-row border in place of the reference's black outline."
+        },
+        "phone": {
+          "layout": "The two lanes stack without horizontal overflow; the column selector remains visible above the bottom navigation.",
+          "usability": "Create remains visible in the header. All three green lane launch controls fit with their labels intact.",
+          "differences": "The reference shows a single campaign with white campaign controls and a visible card. The second lane in the build pushes the cards lower, while the green action labels still fit."
+        }
+      },
+      "board-chips": {
+        "desktop": {
+          "layout": "The status circles look the same size on the one-line and wrapped cards. Draft and Blocked use grey chips with dots; Build has a blue outline and layers icon.",
+          "usability": "The wrapped title stays clear of the overflow button; chip labels and green Launch buttons remain legible."
+        },
+        "phone": {
+          "layout": "The longer title wraps and the Build chip moves to its own line without crowding the state chips.",
+          "usability": "Draft, Blocked and Build are readable alongside separate, visible Launch and overflow controls."
+        }
+      },
+      "board-list": {
+        "desktop": {
+          "layout": "State and phase occupy separate aligned columns; Draft and Blocked stack without crowding the blue Build chip.",
+          "usability": "Launch and overflow remain visible at the end of both rows. The long title truncates before the state column.",
+          "differences": "Compared with the grouped, multi-project reference, this fixture shows two rows for one project, a Commit column, state pills rather than plain text and an icon on the Build chip."
+        },
+        "phone": {
+          "layout": "The longer row grows vertically; state and phase chips wrap below the title rather than squeezing the action column.",
+          "usability": "The title is shortened, but Draft, Blocked, Build, Launch and the overflow trigger all remain legible.",
+          "differences": "The reference uses inline text for state and shorter single-line titles. The build uses labelled pills and a second title line while retaining the right-hand action placement."
+        }
+      },
+      "board-menu": {
+        "desktop": {
+          "layout": "The card menu opens upward from the overflow trigger, fits in the viewport and shows a divider immediately before Delete.",
+          "usability": "Edit, Move, Task state, Close and Delete are all visible with distinct icons; the two submenu rows show arrows."
+        },
+        "phone": {
+          "layout": "The bottom sheet shows the same five icon rows in order with Delete separated and Cancel below.",
+          "usability": "All rows, the close control and Cancel fit. The long title truncates without colliding with the close control."
+        }
+      },
+      "board-launch-failure": {
+        "desktop": {
+          "layout": "The failed card shows its red state pill and contains the entire notice, including the technical code and wrapped explanation.",
+          "usability": "Open is visible inside the notice and distinct from Resume on the neighbouring card."
+        },
+        "phone": {
+          "layout": "The selected In progress column shows both cards; the failure explanation wraps inside the alert with no horizontal overhang.",
+          "usability": "The failed state is labelled, and Open and the card overflow remain separately visible."
+        }
+      },
+      "terminal": {
+        "desktop": {
+          "layout": "Files, Terminal and Info retain separate panes. Hidden terminal and folder text does not cover the pane chrome.",
+          "usability": "Launch, overflow, terminal expand and the compact Show ignored entries switch are visible; the still does not establish their behaviour.",
+          "differences": "The reference shows a populated resumed session and a wider-looking switch. The build shows a draft fixture with hidden buffer text, a compact switch and a green Launch button."
+        },
+        "phone": {
+          "layout": "The selected Terminal tab sits above a full-width terminal pane, with the two-row key tray visible below the hidden buffer.",
+          "usability": "Launch, overflow, expand, Paste and the navigation keys fit without competing for space.",
+          "differences": "The reference shows transcript and connection text above a similar key tray. The build suppresses buffer text in the capture and shows Launch and expand instead of the reference's Resume control."
+        }
+      },
+      "task-menu": {
+        "desktop": {
+          "layout": "The Draft menu fits under the trigger; the icons and divider before Delete are unobscured.",
+          "usability": "Rename through Delete are readable. Close uses a checkmark and Stop uses a square, avoiding ambiguity.",
+          "differences": "The reference depicts a resumable task and includes Copy Resume command, Move to Backlog and an extra grouping divider. The draft omits those conditional actions, and Copy session UUID uses a clipboard icon."
+        },
+        "phone": {
+          "layout": "The sheet is fully visible over Terminal. Its title truncates before the close button, and Delete has its own divider.",
+          "usability": "The draft action order matches desktop. All displayed rows, close and Cancel fit in the viewport.",
+          "differences": "The reference uses a resumable task with additional actions and its lower rows extend below the visible crop. The shorter draft sheet shows Delete and Cancel, with the terminal buffer hidden behind it."
+        }
+      },
+      "task-grade": {
+        "desktop": {
+          "layout": "The neutral Grade A chip sits between Draft and Tests and is distinct from the blue Build phase chip.",
+          "usability": "Grade A remains legible without reducing Launch or overflow visibility. No teal fill is used on the grade."
+        },
+        "phone": {
+          "layout": "Info shows Grade A, Tests and Serves in a row beside Shiplog, below the project selector.",
+          "usability": "Grade A is readable without crowding the top action bar, and the hidden folder value does not cover any controls."
+        }
+      },
+      "task-mission": {
+        "desktop": {
+          "layout": "The populated narrative and Run Result fit in the centre pane; progress and artifacts remain to the left and Info remains to the right.",
+          "usability": "Resume, Shiplog, Spec and Requirement are visible. Result text wraps inside its rows.",
+          "differences": "The reference is a design-approval scenario with variants and review buttons. The build shows a transcript and recorded results instead, retaining the same three-pane hierarchy."
+        },
+        "phone": {
+          "layout": "The progress grid sits above the narrative, with the two result actions stacked within their rows.",
+          "usability": "The visible transcript wraps within the panel, and Spec and Requirement have full-width buttons in the result card.",
+          "differences": "The reference places design previews and decision buttons under the progress grid. The build uses that space for transcript and result links, and shows an expand control beside the tabs."
+        }
+      },
+      "task-live": {
+        "desktop": {
+          "layout": "The live menu fits below the header and the divider before Delete is fully visible. The hidden folder value no longer overlaps the menu.",
+          "usability": "Copy Resume command and Move to Backlog are visible; the Close and Stop icons remain distinct and Delete is separated."
+        },
+        "phone": {
+          "layout": "The taller live-task sheet fits from the title to Cancel, with one icon per row and a divider before Delete.",
+          "usability": "The two live-only rows are present in the same order as desktop; Close, Stop, Delete and Cancel are each distinguishable."
+        }
+      },
+      "task-launch-failure": {
+        "desktop": {
+          "layout": "The red notice sits below the task header and above the Mission tabs; the code, explanation and Retry stay inside its bounds.",
+          "usability": "The header badge reinforces the labelled failure, and Retry is clearly visible without hiding the remaining task navigation."
+        },
+        "phone": {
+          "layout": "The notice fits just below the tabs, with the technical code and wrapped message contained within the card.",
+          "usability": "Retry is visible before the progress grid and narrative; the failure is identifiable without relying on the red status dot."
+        }
+      },
+      "triage-snooze": {
+        "desktop": {
+          "layout": "The popup fits under the active row controls, with a divider before the calendar row.",
+          "usability": "Tomorrow, In 1 week, In 1 month, No date and Pick a date are all legible and icon-labelled.",
+          "differences": "The fixture opens Snooze on a lower row and uses different dates and tighter row spacing. It retains the reference's five choices and the separate calendar row."
+        },
+        "phone": {
+          "layout": "The bottom sheet leaves the full choice list and Cancel visible without cropping.",
+          "usability": "All five choices appear in desktop order; the close control and Cancel are both visible.",
+          "differences": "The build opens slightly lower and has no highlighted week row. Dates and background cards differ, but the option order and calendar divider match."
+        }
+      },
+      "triage-filters": {
+        "desktop": {
+          "layout": "The filter popup fits below the toolbar; each severity row has its own empty outlined box and aligned count.",
+          "usability": "Reset view and the unchecked severity choices are easy to distinguish without relying on colour alone.",
+          "differences": "The build popup is narrower and shorter, with a much smaller Source group. It preserves the outlined unchecked boxes and count alignment."
+        },
+        "phone": {
+          "layout": "Grouping, sorting and density precede the severity rows; the fixed footer stays clear of the visible checkboxes.",
+          "usability": "All five unchecked severity boxes are visible, and Reset view and Done remain visible at the bottom.",
+          "differences": "Tighter spacing puts all five severity rows above the footer, whereas the reference fades at Low. Grouping chips wrap differently, without obscuring labels."
+        }
+      },
+      "settings": {
+        "desktop": {
+          "layout": "Task states is fully in view. Fixed rows show grey pills with coloured dots; editable rows retain separate swatches and fields.",
+          "usability": "Locks distinguish fixed states from editable rows. Colour, reorder, delete, Add state and Save controls are visible.",
+          "differences": "The signed image is on Reminder mail with a section navigator; the build is scrolled to Task states. This verifies the requested chip view without claiming a matching settings-page layout."
+        },
+        "phone": {
+          "layout": "The dedicated Task states page stacks editable fields and their controls beneath the fixed-state pills.",
+          "usability": "Fixed labels and the first three custom-state controls are readable above the tab bar; additional rows continue below.",
+          "differences": "The signed image is the settings index. The build is inside its Task states destination, so it shows the editor rather than the category rows."
+        }
+      },
+      "project-settings": {
+        "desktop": {
+          "layout": "The centred dialog contains the Bundled source, upload row and compact switch without crowding the footer. Private directory text is absent.",
+          "usability": "The switch focus ring is visible. Upload, Cancel and Save remain visible, and Reset to default reads as disabled in this state.",
+          "differences": "The reference shows Custom and an enabled reset, plus a name-field focus ring. The build shows Bundled and focus on the smaller storage switch."
+        },
+        "phone": {
+          "layout": "The scrolled sheet shows the larger storage switch and the complete Bundled source block above the fixed footer.",
+          "usability": "Upload, Cancel and Save are visible without overlap; Reset to default is visibly disabled.",
+          "differences": "The reference is near the top of the sheet with Project Name visible. The build is scrolled to the source block, puts the switch beside the storage description and keeps the same footer actions."
+        }
+      },
+      "ships-log": {
+        "desktop": {
+          "layout": "The New popup fits under its trigger; the Guided icon is neutral rather than enclosed in a teal tile.",
+          "usability": "Guided and manual registration are distinct, with the recommended label readable on the Guided row.",
+          "differences": "The build separates the recommendation from the option text and uses a different section caption and manual icon. Empty logbook and grade panels reflect the fixture."
+        },
+        "phone": {
+          "layout": "The New sheet fits with both rows and Cancel. The dimmed header shows a title touching the search icon, outside the New sheet change.",
+          "usability": "Guided and manual registration remain readable; the Guided icon is neutral and close and Cancel are visible.",
+          "differences": "The build puts the recommended label on the right rather than truncating it within the option text. The ungraded background differs from the reference but does not obstruct the sheet."
+        }
+      },
+      "inbox-detail": {
+        "desktop": {
+          "layout": "The proposal sits in a separate detail pane with readable metadata and a footer below the content.",
+          "usability": "The Assistant name is an underlined link in the link colour. Approve output, Decline and Discuss remain visible."
+        },
+        "phone": {
+          "layout": "The proposal and metadata stack in the full-height sheet; Discuss sits on its own row below Approve and Decline.",
+          "usability": "The underlined Assistant link is clear, and close and all three footer actions fit without clipping."
+        }
+      }
+    }
+  }
+}

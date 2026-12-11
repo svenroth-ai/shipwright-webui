@@ -1,0 +1,85 @@
+{
+  "run_id": "iterate-2026-12-11-2-chips-menus-accent",
+  "date": "2026-12-11T21:59:58.812114Z",
+  "event_at": "2026-12-11T21:34:09.275881+00:00",
+  "type": "change",
+  "complexity": "medium",
+  "branch": "iterate/campaign-mobile-app-polish--2-a2",
+  "spec": ".shipwright/planning/iterate/iterate-2026-12-11-2-chips-menus-accent/plan.md",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-11-2-chips-menus-accent",
+  "risk_flags": [],
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "The same task has the same state and phase chips on Board, List, and Task Detail; plain sessions omit the phase and long labels leave actions reachable.",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/125-polish-chips-menus.spec.ts:121,211; client/e2e/flows/116b-board-touch-sizes.spec.ts:133; client/src/lib/phaseStyle.test.ts"
+      },
+      {
+        "behavior": "Settings uses grey task-state badges with coloured dots and Project settings labels the source Bundled.",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/125-polish-chips-menus.spec.ts:265"
+      },
+      {
+        "behavior": "Wrapping a desktop Board card title does not shrink its status circle.",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/125-polish-chips-menus.spec.ts:132-140"
+      },
+      {
+        "behavior": "Tablet and desktop task menus preserve the order, icons, and destructive divider of the phone actions, with visible focus during keyboard navigation.",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/125-polish-chips-menus.spec.ts:121; client/e2e/flows/117-task-detail-app.spec.ts:282; client/src/components/external/taskDetailPhone.test.tsx"
+      },
+      {
+        "behavior": "Triage uses the same Snooze options on desktop and landscape tablet, shows empty checkboxes, and focuses and saves a custom date after keyboard selection.",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/125-polish-chips-menus.spec.ts:240; client/e2e/flows/triage-deferred-envelope.spec.ts"
+      },
+      {
+        "behavior": "Both Board lanes show green Launch; secondary accents remain neutral, the pipeline current step has no black border, the Grade keeps semantic colours, and the Inbox assistant link uses the link colour.",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/125-polish-chips-menus.spec.ts:121,265,290; client/e2e/flows/98-single-session-board.spec.ts; client/src/components/external/CreateMenuIntentItems.test.tsx"
+      },
+      {
+        "behavior": "The native switch keeps its name, state, focus and row fit; mouse input measures 36 by 22 px and touch 51 by 31 px at the same widths.",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/125-polish-chips-menus.spec.ts:98; client/e2e/flows/124-desktop-controls.spec.ts; client/e2e/helpers/desktop-control-proof.ts:218-229"
+      },
+      {
+        "behavior": "FR-01.38.AC15: the phone task menu enters from below the viewport, has no resting targets smaller than 44 px and transfers focus after opening the edit dialog.",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/117-task-detail-app.spec.ts:153-170 :: the header menu is a sheet"
+      },
+      {
+        "behavior": "Launch failure notices keep their full error code within the panel on upright tablet and desktop.",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/125b-launch-failure-layout.spec.ts:12"
+      }
+    ],
+    "counts": {
+      "testable": 9,
+      "tested": 9,
+      "untestable": 0,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "acs": 8,
+      "covered_acs": 8
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "runner": "cmd.exe /d /c npm.cmd --prefix client run test:e2e:chromium -- --workers=1 --retries=0 --reporter=line,json client/e2e/flows/98-single-session-board.spec.ts client/e2e/flows/100-design-gate-review.spec.ts client/e2e/flows/116-board-phone.spec.ts client/e2e/flows/116b-board-touch-sizes.spec.ts client/e2e/flows/117-board-desk.spec.ts client/e2e/flows/117-task-detail-app.spec.ts client/e2e/flows/118-inbox-devices.spec.ts client/e2e/flows/118b-inbox-touch-type.spec.ts client/e2e/flows/118-shipslog-projects.spec.ts client/e2e/flows/119-shared-elements.spec.ts client/e2e/flows/119-triage-devices.spec.ts client/e2e/flows/124-desktop-controls.spec.ts client/e2e/flows/125-polish-chips-menus.spec.ts client/e2e/flows/125b-launch-failure-layout.spec.ts client/e2e/flows/triage-deferred-envelope.spec.ts client/e2e/flows/triage-redesign.spec.ts",
+    "exit_code": 0,
+    "tests_run": 173,
+    "evidence_path": ".shipwright/runs/iterate-2026-12-11-2-chips-menus-accent/surface_verification.log",
+    "timestamp": "2026-12-11T21:57:00.439Z",
+    "attempts": 1
+  },
+  "exemptions": {
+    "count": 0,
+    "items": []
+  }
+}
