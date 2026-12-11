@@ -145,11 +145,20 @@ function withCodextenderAutoMode(command: string, shell: keyof CopyCommandForms)
     throw new CodextenderCommandContractError("Codextender requires a direct Claude command in the project action template.");
   }
   const rest = command.slice(head.length);
-  const tokens = rest.match(shell === "cmd"
-    ? /(?:"(?:\\.|[^"\\])*"|[^\s"])+/g
+  const word = shell === "cmd"
+    ? /[ \t]*((?:"(?:\\.|[^"\\])*"|[^\s";&|<>])+)/y
     : shell === "powershell"
-      ? /(?:'(?:''|[^'])*'|"(?:`.|[^"`])*"|`.|[^\s'"`])+/g
-      : /(?:'[^']*'|"(?:\\.|[^"\\])*"|\\.|[^\s'"\\])+/g) ?? [];
+      ? /[ \t]*((?:'(?:''|[^'])*'|"(?:`.|[^"`])*"|`.|[^\s'"`;&|<>])+)/y
+      : /[ \t]*((?:'[^']*'|"(?:\\.|[^"\\])*"|\\.|[^\s'"\\;&|<>])+)/y;
+  const tokens: string[] = [];
+  const argv = rest.trimEnd();
+  while (word.lastIndex < argv.length) {
+    const match = word.exec(argv);
+    if (!match || match[1].startsWith("#")) {
+      throw new CodextenderCommandContractError("Codextender requires one direct Claude command without shell operators in the project action template.");
+    }
+    tokens.push(match[1]);
+  }
   const unquote = (value: string) => value.replace(/^(?:'([^']*)'|"([^"]*)")$/, "$1$2");
   const modes: string[] = [];
   for (let i = 0; i < tokens.length; i++) {

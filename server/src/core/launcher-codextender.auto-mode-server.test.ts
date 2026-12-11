@@ -46,7 +46,13 @@ describe("interactive Codextender launches", () => {
   });
 
   // @covers FR-01.74
-  it.each(["claude --permission-mode default", "claude --permission-mode auto --permission-mode auto", "helper claude"])(
+  it.each([
+    "claude --permission-mode default",
+    "claude --permission-mode auto --permission-mode auto",
+    "helper claude",
+    "claude --name demo; echo --permission-mode auto",
+    "claude --name demo # --permission-mode auto",
+  ])(
     "rejects an ambiguous or conflicting template: %s", (invocation) => {
       const commands = buildCopyCommands({ sessionUuid, cwd });
       commands.posix = buildCdPrefix("posix", cwd) + invocation;
