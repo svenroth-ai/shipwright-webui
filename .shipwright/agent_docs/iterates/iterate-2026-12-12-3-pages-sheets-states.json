@@ -1,0 +1,83 @@
+{
+  "run_id": "iterate-2026-12-12-3-pages-sheets-states",
+  "date": "2026-12-12T11:32:39.894995Z",
+  "event_at": "2026-12-11T21:34:09.275881+00:00",
+  "type": "change",
+  "complexity": "medium",
+  "branch": "iterate/campaign-mobile-app-polish--3-a3",
+  "spec": ".shipwright/planning/iterate/iterate-2026-12-12-3-pages-sheets-states/plan.md",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-12-3-pages-sheets-states",
+  "declared_removals": [],
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": [
+    "touches_auth"
+  ],
+  "surface_verification": {
+    "surface": "web",
+    "runner": "npm --prefix client run test:e2e:chromium -- --workers=1 mobile-app-dialog-contrast.spec.ts mobile-app-form-footers.spec.ts mobile-app-inbox-swipe.spec.ts mobile-app-pages-surfaces.spec.ts 118-inbox-devices.spec.ts 118b-md-editor-discard.spec.ts md-editor-table-editing.spec.ts",
+    "exit_code": 0,
+    "tests_run": 63,
+    "evidence_path": ".shipwright/runtime/unit3-evidence/r9-final-functional.json",
+    "timestamp": "2026-12-12T11:30:36.099Z"
+  },
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "Empty Inbox and Triage use opaque, high-contrast panels at every review size; the existing explanation and navigation CTA stay usable.",
+        "disposition": "tested",
+        "evidence": "mobile-app-pages-surfaces.spec.ts empty-state contrast cases; independent visual receipt inbox-empty and triage-empty"
+      },
+      {
+        "behavior": "Phone Settings and all seven sections, Diagnostics and More use a solid reading ground; wide More keeps its photo without a painted seam and the phone CLI link stays together.",
+        "disposition": "tested",
+        "evidence": "mobile-app-pages-surfaces.spec.ts compact route ground, CLI arrow and More paint tests; independent visual receipt settings, diagnostics and more"
+      },
+      {
+        "behavior": "All ten named compact forms retain labels, handles and the full-width target pair; the scoped plan Start iterate icon and text fit and the active project swatch is ringed.",
+        "disposition": "tested",
+        "evidence": "mobile-app-form-footers.spec.ts all four journeys and independent phone form captures"
+      },
+      {
+        "behavior": "Creation dialog neutral project and runtime/autonomy surfaces preserve readable text, selection, focus, touch height and forced colors; 820 touch header remains stable and refits after width changes.",
+        "disposition": "tested",
+        "evidence": "mobile-app-dialog-contrast.spec.ts sixteen cases; independent creation-dialog views"
+      },
+      {
+        "behavior": "A 390 touch Inbox swipe leaves a third visible through drag, release and a narrower resize, and all existing actions remain reachable without executing on release.",
+        "disposition": "tested",
+        "evidence": "mobile-app-inbox-swipe.spec.ts four cases: enlarged labels and resizing, trial taps and independent click outcomes; 118-inbox-devices.spec.ts device journeys"
+      },
+      {
+        "behavior": "The phone Board filter uses the actual card status words; empty columns are readable, pending page counts are unnumbered, and Task Detail marks Board in the wide rail.",
+        "disposition": "tested",
+        "evidence": "mobile-app-pages-surfaces.spec.ts Board placeholders, filter comparison, delayed requests and active navigation"
+      },
+      {
+        "behavior": "Markdown editing exposes English formatting and table tools, refuses invalid source without saving, and preserves accepted edits.",
+        "disposition": "tested",
+        "evidence": "md-editor-table-editing.spec.ts, 118b-md-editor-discard.spec.ts, markdownTablePreserve.test.ts, MarkdownEditorTableBar.test.tsx and four invalid-source references in the visual receipt"
+      },
+      {
+        "behavior": "A physical finger tap directly after a physical swipe invokes the intended action on an actual phone.",
+        "disposition": "untestable",
+        "reason_code": "requires-physical-device",
+        "reason": "Chromium's injected drag suppresses the following synthetic tap click even without the application. Geometric reachability, action effect and no release effect have separate passing browser checks."
+      }
+    ],
+    "counts": {
+      "testable": 7,
+      "tested": 7,
+      "untestable": 1,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "acs": 6,
+      "covered_acs": 6
+    }
+  }
+}

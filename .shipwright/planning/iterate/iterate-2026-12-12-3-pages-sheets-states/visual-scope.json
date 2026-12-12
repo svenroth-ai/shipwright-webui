@@ -1,0 +1,19 @@
+{
+  "screens": {
+    "new-task": null,
+    "new-iterate": null,
+    "new-plain": null,
+    "inbox-empty": null,
+    "triage-empty": null,
+    "settings": "afa87112397ba8c34328aacc663e8bc4c04628a86bfc4da9f9c9aece1d13d66d",
+    "diagnostics": "149c64fd02188eb494fedb17fdd159edbc6ef796e9312ec8d2adb0e2e558676c",
+    "more": "1d0f26e8bd45ed8da53defffbeb67c062c2a7dee77f63dd8da03a59b5cd8a924",
+    "inbox-populated": "aeedb891d39e726d72c96a47957d52d4902ca8afcea19b981cd424d4297573af",
+    "triage-populated": "622ecf5e14e442fdea844c8c2c6fd5fa2d52793c33fd0665f6096747ccbf754f",
+    "board-empty-column": null,
+    "task-detail": "1aa6076ca76d95dfaf3253a4746523124be1ae3bdb2ed221372cf6db8e2bff19",
+    "markdown-table": "934e818ccb6809d12560650c79a118a6848aee85ddec61f37d97814b25e041d2",
+    "markdown-table-source-panel": null,
+    "markdown-table-source-invalid": null
+  }
+}
