@@ -147,7 +147,18 @@ html[data-width="compact"] .inbox-column {
   color: #1c1917;
 }
 
-/* Empty state icon; on a phone the card is light. */
+/* Settled empty states share an opaque panel above either scene or stone. */
+.list-empty-panel {
+  --color-text: var(--g25);
+  --color-muted: var(--g200);
+  --color-muted-bg: var(--g700);
+  --color-border: var(--g500);
+  --ink: var(--g25);
+  background: var(--g800);
+  color: var(--color-text);
+  border-radius: var(--radius-card);
+}
+html[data-input="touch"] .list-empty-panel { font-size: 16px; line-height: 22px; }
 .inbox-empty-icon {
   display: flex;
   width: 48px;
@@ -168,10 +179,6 @@ html[data-width="compact"] .inbox-card.inbox-empty-card {
   color: #1c1917;
   box-shadow: none;
 }
-html[data-width="compact"] .inbox-empty-icon {
-  background: #f3f1ee;
-}
-
 /* One title line pair in the row; the full text is in the dialog */
 .inbox-row-clamp {
   display: -webkit-box;

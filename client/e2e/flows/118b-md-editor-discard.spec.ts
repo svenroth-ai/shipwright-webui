@@ -91,7 +91,7 @@ test.describe("phone 390x844", () => {
   test("the table row's label starts where the text starts", async ({ page }) => {
     await openEditor(page);
     await page.getByTestId("md-editor-surface").locator("td").first().tap();
-    const label = page.getByRole("toolbar", { name: "Tabelle" }).locator("span").first();
+    const label = page.getByRole("toolbar", { name: "Table" }).locator("span").first();
     expect((await label.boundingBox())!.x).toBe(16);
   });
 });

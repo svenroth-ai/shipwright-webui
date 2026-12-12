@@ -38,12 +38,12 @@ export function TriageListStates({ model, statuses, showParked, onClear }: Props
   return (
     <>
       {showEmpty && (
-        <p className="py-8 text-center text-sm text-[var(--muted)]" data-testid="triage-empty-state">
+        <p className="list-empty-panel p-4 text-center text-sm" data-testid="triage-empty-state">
           No triage items pending. ✓
         </p>
       )}
       {showFilteredOut && (
-        <p className="py-8 text-center text-sm text-[var(--muted)]" data-testid="triage-all-filtered-out">
+        <p className="list-empty-panel p-4 text-center text-sm" data-testid="triage-all-filtered-out">
           {hiddenTotal > 0 ? `${hiddenTotal} hidden by the current view` : "Nothing matches"} —{" "}
           <button
             type="button"

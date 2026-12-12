@@ -16,7 +16,7 @@ import path from "node:path";
 
 import { contrastRatio } from "../helpers/contrast";
 import { inboxPanelGeometry, mockInbox } from "../helpers/inbox-fixture";
-import { expectWideActions, touchSwipe } from "../helpers/inbox-swipe";
+import { expectWideActions, swipeLeftKeepingOneThird, touchSwipe } from "../helpers/inbox-swipe";
 import { measure } from "../helpers/touch-measure";
 
 const PHONE = { width: 390, height: 844 };
@@ -197,12 +197,15 @@ for (const size of [PHONE, TABLET, TABLET_WIDE]) {
       await shot(page, `${size.width}-swipe-right`);
       await touchSwipe(page, row, -size.width * 0.6);
       await expect(row.locator(".swipe-act")).toHaveCount(0);
-      await touchSwipe(page, row, -size.width * 0.6);
+      if (size === PHONE) await swipeLeftKeepingOneThird(page, row, size.width * 0.6);
+      else await touchSwipe(page, row, -size.width * 0.6);
       swiped.push(...(await row.locator(".swipe-act").allInnerTexts()));
       await expectWideActions(row);
       await shot(page, `${size.width}-swipe-left`);
       expect(swiped.map((s) => s.trim()).sort()).toEqual(inMenu);
       expect(sent, "a swipe never decides").toEqual([]);
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await expect(page).toHaveURL(url => url.pathname === '/inbox');
 
       await page.getByTestId("inbox-row-item-1-swipe-decline").click();
       const reason = page.getByTestId("inbox-row-decline-item-1-decline-reason");

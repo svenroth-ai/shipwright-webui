@@ -21,12 +21,12 @@ export function DiagnosticsBanner() {
     >
       <AlertTriangle size={14} />
       <span className="font-semibold">Claude Code CLI {claudeCli.raw ? "outdated" : "not found"}.</span>
-      <span>
+      <span className="min-w-0 break-words">
         {claudeCli.raw
           ? `Detected ${claudeCli.raw}; need ≥ ${claudeCli.minSupported}.`
           : "Shipwright needs the `claude` CLI on your PATH to observe external sessions."}
       </span>
-      <Link to="/diagnostics" className="ml-auto underline">
+      <Link to="/diagnostics" className="ml-auto shrink-0 whitespace-nowrap underline">
         Diagnostics →
       </Link>
     </div>

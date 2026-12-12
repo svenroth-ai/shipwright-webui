@@ -60,7 +60,7 @@ function promptForLink(editor: Editor): void {
     return;
   }
   const prev = (editor.getAttributes("link").href as string | undefined) ?? "";
-  const url = typeof window === "undefined" ? null : window.prompt("Link-URL:", prev);
+  const url = typeof window === "undefined" ? null : window.prompt("Link URL:", prev);
   if (url === null) return; // cancelled — leave the selection untouched
   if (url.trim() === "") {
     editor.chain().focus().unsetLink().run();
@@ -71,7 +71,7 @@ function promptForLink(editor: Editor): void {
 
 /** Insert an image by URL/path (`![alt](src)`). Empty input or cancel does nothing. */
 function promptForImage(editor: Editor): void {
-  const src = typeof window === "undefined" ? null : window.prompt("Bild-URL oder Pfad:", "");
+  const src = typeof window === "undefined" ? null : window.prompt("Image URL or path:", "");
   if (src === null || src.trim() === "") return;
   editor.chain().focus().setImage({ src: src.trim() }).run();
 }
@@ -80,31 +80,31 @@ function promptForImage(editor: Editor): void {
 // `toggleHeading` collapses a heading back to a paragraph when toggled off.
 const GROUPS: Btn[][] = [
   [
-    { id: "undo", label: "Rückgängig", Icon: Undo2, run: (e) => e.chain().focus().undo().run(), enabled: (e) => e.can().undo() },
-    { id: "redo", label: "Wiederholen", Icon: Redo2, run: (e) => e.chain().focus().redo().run(), enabled: (e) => e.can().redo() },
+    { id: "undo", label: "Undo", Icon: Undo2, run: (e) => e.chain().focus().undo().run(), enabled: (e) => e.can().undo() },
+    { id: "redo", label: "Redo", Icon: Redo2, run: (e) => e.chain().focus().redo().run(), enabled: (e) => e.can().redo() },
   ],
   [
-    { id: "bold", label: "Fett", Icon: Bold, run: (e) => e.chain().focus().toggleBold().run(), active: (e) => e.isActive("bold") },
-    { id: "italic", label: "Kursiv", Icon: Italic, run: (e) => e.chain().focus().toggleItalic().run(), active: (e) => e.isActive("italic") },
-    { id: "strike", label: "Durchgestrichen", Icon: Strikethrough, run: (e) => e.chain().focus().toggleStrike().run(), active: (e) => e.isActive("strike") },
-    { id: "code", label: "Inline-Code", Icon: Code, run: (e) => e.chain().focus().toggleCode().run(), active: (e) => e.isActive("code") },
+    { id: "bold", label: "Bold", Icon: Bold, run: (e) => e.chain().focus().toggleBold().run(), active: (e) => e.isActive("bold") },
+    { id: "italic", label: "Italic", Icon: Italic, run: (e) => e.chain().focus().toggleItalic().run(), active: (e) => e.isActive("italic") },
+    { id: "strike", label: "Strikethrough", Icon: Strikethrough, run: (e) => e.chain().focus().toggleStrike().run(), active: (e) => e.isActive("strike") },
+    { id: "code", label: "Inline code", Icon: Code, run: (e) => e.chain().focus().toggleCode().run(), active: (e) => e.isActive("code") },
   ],
   [
-    { id: "h1", label: "Überschrift 1", Icon: Heading1, run: (e) => e.chain().focus().toggleHeading({ level: 1 }).run(), active: (e) => e.isActive("heading", { level: 1 }) },
-    { id: "h2", label: "Überschrift 2", Icon: Heading2, run: (e) => e.chain().focus().toggleHeading({ level: 2 }).run(), active: (e) => e.isActive("heading", { level: 2 }) },
-    { id: "h3", label: "Überschrift 3", Icon: Heading3, run: (e) => e.chain().focus().toggleHeading({ level: 3 }).run(), active: (e) => e.isActive("heading", { level: 3 }) },
+    { id: "h1", label: "Heading 1", Icon: Heading1, run: (e) => e.chain().focus().toggleHeading({ level: 1 }).run(), active: (e) => e.isActive("heading", { level: 1 }) },
+    { id: "h2", label: "Heading 2", Icon: Heading2, run: (e) => e.chain().focus().toggleHeading({ level: 2 }).run(), active: (e) => e.isActive("heading", { level: 2 }) },
+    { id: "h3", label: "Heading 3", Icon: Heading3, run: (e) => e.chain().focus().toggleHeading({ level: 3 }).run(), active: (e) => e.isActive("heading", { level: 3 }) },
   ],
   [
-    { id: "bullet-list", label: "Aufzählung", Icon: List, run: (e) => e.chain().focus().toggleBulletList().run(), active: (e) => e.isActive("bulletList") },
-    { id: "ordered-list", label: "Nummerierte Liste", Icon: ListOrdered, run: (e) => e.chain().focus().toggleOrderedList().run(), active: (e) => e.isActive("orderedList") },
-    { id: "task-list", label: "Aufgabenliste", Icon: ListChecks, run: (e) => e.chain().focus().toggleTaskList().run(), active: (e) => e.isActive("taskList") },
+    { id: "bullet-list", label: "Bulleted list", Icon: List, run: (e) => e.chain().focus().toggleBulletList().run(), active: (e) => e.isActive("bulletList") },
+    { id: "ordered-list", label: "Numbered list", Icon: ListOrdered, run: (e) => e.chain().focus().toggleOrderedList().run(), active: (e) => e.isActive("orderedList") },
+    { id: "task-list", label: "Task list", Icon: ListChecks, run: (e) => e.chain().focus().toggleTaskList().run(), active: (e) => e.isActive("taskList") },
   ],
   [
-    { id: "table", label: "Tabelle einfügen", Icon: TableIcon, run: (e) => e.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(), enabled: (e) => !e.isActive("table") },
-    { id: "image", label: "Bild einfügen", Icon: ImageIcon, run: (e) => promptForImage(e) },
-    { id: "blockquote", label: "Zitat", Icon: Quote, run: (e) => e.chain().focus().toggleBlockquote().run(), active: (e) => e.isActive("blockquote") },
-    { id: "code-block", label: "Codeblock", Icon: Code2, run: (e) => e.chain().focus().toggleCodeBlock().run(), active: (e) => e.isActive("codeBlock") },
-    { id: "hr", label: "Trennlinie", Icon: Minus, run: (e) => e.chain().focus().setHorizontalRule().run() },
+    { id: "table", label: "Insert table", Icon: TableIcon, run: (e) => e.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(), enabled: (e) => !e.isActive("table") },
+    { id: "image", label: "Insert image", Icon: ImageIcon, run: (e) => promptForImage(e) },
+    { id: "blockquote", label: "Block quote", Icon: Quote, run: (e) => e.chain().focus().toggleBlockquote().run(), active: (e) => e.isActive("blockquote") },
+    { id: "code-block", label: "Code block", Icon: Code2, run: (e) => e.chain().focus().toggleCodeBlock().run(), active: (e) => e.isActive("codeBlock") },
+    { id: "hr", label: "Horizontal rule", Icon: Minus, run: (e) => e.chain().focus().setHorizontalRule().run() },
     { id: "link", label: "Link", Icon: LinkIcon, run: (e) => promptForLink(e), active: (e) => e.isActive("link") },
   ],
 ];
@@ -130,7 +130,7 @@ export function MarkdownEditorToolbar({ editor }: { editor: Editor | null }) {
       className="mde-row flex flex-wrap items-center gap-0.5 border-b border-[var(--color-border,#e0dbd4)] px-3 py-1.5"
       data-testid="md-editor-toolbar"
       role="toolbar"
-      aria-label="Formatierung"
+      aria-label="Formatting"
     >
       {GROUPS.map((group, gi) => (
         <div key={group[0].id} className="flex items-center gap-0.5">

@@ -73,5 +73,5 @@ export const RUNTIME_OPTIONS = [
 
 export function RuntimeToggle({ value, onChange, availability = "both" }: RuntimeToggleProps) {
   if (availability !== "both") return null;
-  return <SegmentedControl<RuntimeValue> options={RUNTIME_OPTIONS} value={value} onChange={onChange} label="Runtime" testId="runtime-toggle" />;
+  return <SegmentedControl<RuntimeValue> options={RUNTIME_OPTIONS} value={value} onChange={onChange} label="Runtime" testId="runtime-toggle" className="dialog-seg-track" />;
 }

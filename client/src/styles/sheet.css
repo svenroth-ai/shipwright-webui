@@ -136,8 +136,16 @@ html[data-input] [role="dialog"] .sw-seg-item:focus-visible {
 .sw-seg--dark { --sw-seg-focus: #5ED6C1; background: rgba(0, 0, 0, .28); }
 .sw-seg--dark .sw-seg-item { color: rgba(255, 255, 255, .68); }
 .sw-seg--dark .sw-seg-item[aria-checked="true"] { background: #2C3038; color: #fff; box-shadow: none; }
+/* Dialog-only neutral track. The inset edge carries selection independently of the white fill. */
+[role="dialog"] .sw-seg.dialog-seg-track { background: var(--g300); }
+[role="dialog"] .autonomy-field > .dialog-seg-track { flex-shrink: 0; }
+[role="dialog"] .dialog-seg-track .sw-seg-item > svg { flex-shrink: 0; }
+[role="dialog"] .sw-seg.dialog-seg-track .sw-seg-item[aria-checked="true"] {
+  box-shadow: inset 0 0 0 1px var(--g700);
+}
 /* the chosen segment stays visible when the system forces its own colours */
 @media (forced-colors: active) {
+  [role="dialog"] .sw-seg.dialog-seg-track .sw-seg-item[aria-checked="true"] { box-shadow: none; }
   .sw-seg-item[aria-checked="true"],
   .sw-seg-item[aria-selected="true"] {
     --sw-seg-focus: HighlightText;

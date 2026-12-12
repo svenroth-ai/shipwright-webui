@@ -83,7 +83,7 @@ describe("table source editing", () => {
   it("validates a pipe table", () => {
     expect(validateTableSource("")).not.toBeNull();
     expect(validateTableSource("just text")).not.toBeNull();
-    expect(validateTableSource(doc("| a | b |", "| - | - |", "| 1 |"))).toMatch(/Zeile 3/);
+    expect(validateTableSource(doc("| a | b |", "| - | - |", "| 1 |"))).toBe("Row 3 has 1 column; expected 2.");
     expect(validateTableSource(doc("| a | b |", "| - | - |", "| 1 | 2 |"))).toBeNull();
   });
 

@@ -12,7 +12,7 @@ import { applyTableSource, tableAtCaret, validateTableSource } from "../../../li
 export function MarkdownTableSourcePanel({ editor, onClose }: { editor: Editor; onClose: () => void }) {
   const [text, setText] = useState(() => tableAtCaret(editor)?.markdown ?? "");
   const [applyFailed, setApplyFailed] = useState(false);
-  const error = validateTableSource(text) ?? (applyFailed ? "Die Tabelle konnte nicht übernommen werden (Cursor nicht in der Tabelle)." : null);
+  const error = validateTableSource(text) ?? (applyFailed ? "Could not apply the table: put the cursor inside the table." : null);
   return (
     <div className="mde-source border-b border-[var(--color-border,#e0dbd4)] bg-[var(--color-muted-bg,#ede8e1)]/30 px-3 py-2" data-testid="md-table-source-panel">
       <textarea
@@ -23,16 +23,16 @@ export function MarkdownTableSourcePanel({ editor, onClose }: { editor: Editor; 
         }}
         spellCheck={false}
         rows={Math.min(12, Math.max(4, text.split("\n").length + 1))}
-        aria-label="Tabelle als Markdown"
+        aria-label="Table as Markdown"
         data-testid="md-table-source-input"
         className="w-full resize-y rounded-[6px] border border-[var(--color-border,#e0dbd4)] bg-[var(--color-surface,#ffffff)] p-2 font-mono text-[12px] leading-snug"
       />
       <div className="mt-1.5 flex items-center gap-2 text-[12px]">
         <span className="min-w-0 flex-1" style={{ color: error ? "var(--color-error, #DC2626)" : "var(--color-muted, #6b7280)" }} data-testid="md-table-source-status">
-          {error ?? "Gültige Tabelle. Zellen mit | müssen als \\| geschrieben werden."}
+          {error ?? "Valid table. Escape literal pipes as \\| inside cells."}
         </span>
         <button type="button" onClick={onClose} data-testid="md-table-source-cancel" className="rounded-[6px] px-2 py-1 hover:bg-[var(--color-muted-bg,#ede8e1)]">
-          Abbrechen
+          Cancel
         </button>
         <button
           type="button"
@@ -44,7 +44,7 @@ export function MarkdownTableSourcePanel({ editor, onClose }: { editor: Editor; 
           data-testid="md-table-source-apply"
           className="rounded-[6px] bg-[var(--color-accent,#857568)] px-2.5 py-1 text-white disabled:opacity-40"
         >
-          Übernehmen
+          Apply
         </button>
       </div>
     </div>

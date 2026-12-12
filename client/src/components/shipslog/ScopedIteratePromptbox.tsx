@@ -250,7 +250,7 @@ export function ScopedIteratePromptbox({ project }: { project: Project }) {
               onClick={go}
               className="btn-primary"
             >
-              <Play size={16} aria-hidden="true" /> {launching ? "Starting…" : "Go — start the iterate"}
+              <Play size={16} className="shrink-0" aria-hidden="true" /> <span>{launching ? "Starting…" : "Start iterate"}</span>
             </button>
           </div>
         </form>

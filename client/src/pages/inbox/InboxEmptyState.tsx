@@ -10,7 +10,7 @@ export function InboxEmptyState() {
   const navigate = useNavigate();
   return (
     <div
-      className="inbox-card inbox-empty-card flex !max-w-[600px] flex-col items-start p-6 text-left"
+      className="list-empty-panel flex max-w-[600px] flex-col items-start p-6 text-left"
       data-testid="inbox-empty"
     >
       <span className="inbox-empty-icon" aria-hidden="true">
