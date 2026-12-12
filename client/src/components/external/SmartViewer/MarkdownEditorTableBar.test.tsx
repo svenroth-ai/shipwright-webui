@@ -36,7 +36,7 @@ describe("Markdown table tools", () => {
     ["Delete column", 3, 1],
   ] as const)("%s preserves an editable table of the expected size", (name, rows, columns) => {
     const { editor, bar } = openTable();
-    const button = bar.getByRole("button", { name, exact: true });
+    const button = bar.getByRole("button", { name });
     expect(button).toBeEnabled();
     fireEvent.click(button);
     const table = editor.state.doc.firstChild!;
@@ -48,7 +48,7 @@ describe("Markdown table tools", () => {
   // @covers FR-01.35
   it.each(["left", "center", "right"] as const)("Align %s marks the active column", direction => {
     const { editor, bar } = openTable();
-    const button = bar.getByRole("button", { name: `Align ${direction}`, exact: true });
+    const button = bar.getByRole("button", { name: `Align ${direction}` });
     fireEvent.click(button);
     expect(editor.getAttributes("tableCell").align).toBe(direction);
     expect(button).toHaveAttribute("aria-pressed", "true");
@@ -57,7 +57,7 @@ describe("Markdown table tools", () => {
   // @covers FR-01.35
   it("removes the table through the English Delete table action", () => {
     const { editor, bar } = openTable();
-    fireEvent.click(bar.getByRole("button", { name: "Delete table", exact: true }));
+    fireEvent.click(bar.getByRole("button", { name: "Delete table" }));
     expect(editor.state.doc.firstChild?.type.name).not.toBe("table");
     expect(screen.queryByRole("toolbar", { name: "Table" })).not.toBeInTheDocument();
   });
@@ -65,7 +65,7 @@ describe("Markdown table tools", () => {
   // @covers FR-01.35
   it("explains a bad column count and leaves Apply disabled", () => {
     const { bar } = openTable();
-    fireEvent.click(bar.getByRole("button", { name: "As Markdown", exact: true }));
+    fireEvent.click(bar.getByRole("button", { name: "As Markdown" }));
     const panel = within(screen.getByTestId("md-table-source-panel"));
     expect(panel.getByRole("button", { name: "Apply" })).toBeEnabled();
     fireEvent.change(panel.getByRole("textbox", { name: "Table as Markdown" }), { target: { value: "| a | b |\n| - | - |\n| 1 |" } });
