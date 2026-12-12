@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-12-3-pages-sheets-states",
+  "date": "2026-12-12",
+  "section": "Iterate: responsive pages, sheets and states",
+  "title": "Reuse shared controls for responsive pages, sheets and states",
+  "context": "Compact pages and sheets mixed photo and solid reading surfaces, had uneven action geometry and did not always show which controls were selected. Open Inbox rows could obscure too much of the original row.",
+  "decision": "Use existing shared sheets and switches, an opaque empty panel and a compact-only Inbox swipe bound. Measure the open strip and row together, and refit the existing header on width rather than self-induced height changes.",
+  "consequences": "Phone actions and empty messages remain readable and reachable. Desktop arrangement, existing gesture actions and application interfaces stay unchanged.",
+  "rationale": "One shared interaction preserves focus, dismissal and execution rules; local presentation changes address the measured behavior without building alternate mobile controls.",
+  "rejected": "Separate phone components, a blanket tablet swipe cap, and a header redesign in this unit.",
+  "commit": "",
+  "architecture_impact": "none",
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-12-3-pages-sheets-states-surfaces.md",
+  "kind": "decision",
+  "supersedes_none": true
+}

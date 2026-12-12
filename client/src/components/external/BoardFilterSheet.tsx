@@ -14,6 +14,7 @@ import { BOARD_LANE_IDS, setLanePref, showAllLanes, useBoardLanePrefs } from "..
 import type { TagMode } from "../../lib/boardFilterModel";
 import type { ExternalTaskState } from "../../lib/externalApi";
 import { taskStateHex, type TaskStateColor } from "../../lib/taskStates";
+import { sessionBadgeLabel } from "../../lib/sessionStateLabel";
 import { SegmentedControl } from "../common/SegmentedControl";
 import { Sheet } from "../common/Sheet";
 import { STATUS_FILTER_OPTIONS } from "./BoardStatusFilter";
@@ -122,7 +123,7 @@ export function BoardFilterSheet({ open, onOpenChange, filters: f, view, onViewC
             key={o.value}
             testId={`filter-sheet-session-${o.value}`}
             checked={f.statusFilter.has(o.value as ExternalTaskState)}
-            label={o.label}
+            label={sessionBadgeLabel(o.value)}
             count={f.statusCounts[o.value] ?? 0}
             onClick={() => f.toggleStatus(o.value)}
           />

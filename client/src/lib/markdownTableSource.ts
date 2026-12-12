@@ -30,20 +30,23 @@ export function tableAtCaret(editor: Editor): TableAtCaret | null {
 }
 
 /**
- * Validate text the user typed as a table. Returns an error message (German, shown
+ * Validate text the user typed as a table. Returns an error message (shown
  * inline) or null when it is exactly one well-formed pipe table.
  */
 export function validateTableSource(text: string): string | null {
   const t = text.trim();
-  if (!t) return "Die Tabelle ist leer.";
+  if (!t) return "The table is empty.";
   const lines = t.split("\n");
   const tables = extractPipeTables(t);
   if (tables.length !== 1 || tables[0].start !== 0 || tables[0].end !== lines.length) {
-    return "Erwartet wird genau eine Tabelle: jede Zeile beginnt mit | und die zweite Zeile ist die Trennzeile (| --- | --- |).";
+    return "Enter exactly one table. Begin each line with | and put the divider on the second line (| --- | --- |).";
   }
   const cols = splitRow(lines[0]).length;
   const bad = lines.findIndex((l) => splitRow(l).length !== cols);
-  if (bad >= 0) return `Zeile ${bad + 1} hat ${splitRow(lines[bad]).length} statt ${cols} Spalten.`;
+  if (bad >= 0) {
+    const actual = splitRow(lines[bad]).length;
+    return `Row ${bad + 1} has ${actual} ${actual === 1 ? "column" : "columns"}; expected ${cols}.`;
+  }
   return null;
 }
 

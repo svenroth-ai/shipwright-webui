@@ -50,7 +50,7 @@ export function ProjectContextStrip({
   const shortPath = shortenProjectPath(path);
   return (
     <div
-      className="flex flex-nowrap items-center gap-2 rounded-[var(--radius-button,8px)] border border-[var(--color-border,#e0dbd4)] bg-[var(--color-muted-bg,#ede8e1)] px-3 py-2 text-[12px] text-[var(--body,#44403c)]"
+      className="flex flex-nowrap items-center gap-2 rounded-[var(--radius-button,8px)] border border-[var(--g400)] bg-[var(--g300)] px-3 py-2 text-[12px] text-[var(--g700)]"
       data-testid="project-context-strip"
     >
       <FolderOpen size={13} className="shrink-0 text-[var(--color-accent,#857568)]" />

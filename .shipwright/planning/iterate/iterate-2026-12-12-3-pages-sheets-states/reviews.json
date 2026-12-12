@@ -1,0 +1,368 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-12-3-pages-sheets-states",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-12T08:49:27.654343+00:00",
+      "disposition": "closed by reason_code independent-review-follows",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "independent-review-follows"
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 9,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "dependency",
+          "file": null,
+          "line": null,
+          "finding": "The spec requires the phone Board empty-column message to be readable and at least 12px. Item 4 covers filter words, loading states, navigation, swatch, editor strings and the CLI link, but not this message.",
+          "suggestion": "Add it to item 4. Add a computed font-size of at least 12px and a contrast check of at least 4.5:1 to the 390 verification.  2. Swipe bound may conflict with \"preserve labels, hit targets and all choices\"",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "Capping the strip at two thirds of a 390px row leaves about 240px once padding is subtracted. If the existing Inbox actions have text labels and are at least 44px each, they may not fit. The plan gives no fallback, and \"every existing action reachable\" is a hard requirement.",
+          "suggestion": "Measure the worst-case seeded row at 390 now, using the longest labels and the maximum action count. - If the actions overflow, state the strategy before building. Options are a stacked or two-line label, or a horizontally scrollable strip inside the bound. Do not silently drop actions. - Recompute the bound on resize and orientation change, not only on mount. - Floor the bound so subpixel rounding cannot leave less than one third of the row visible.  3. Shared swipe component and release semantics",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "The component is shared, so a compact-width cap or a \"no execute on release\" change could alter other lists that use it. The plan also doesn't say whether the component currently commits an action on an overswipe or a full swipe. If it does, removing that is an intentional behavior change and should be named.",
+          "suggestion": "Scope the cap through a prop or option used only by Inbox. - Confirm the current release behavior and state it in the plan. - Add a check that rows in non-Inbox swipe lists are unchanged.  4. Light-theme scoping not stated",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "The spec says to scope the track and strip darkening to light dialog controls. The plan says \"dialog-only\" but never says light theme. Applying a darkened neutral in dark mode could reduce contrast there.",
+          "suggestion": "Scope the selectors to the light theme and dialog context. - Verify that dark-theme dialogs and non-dialog Runtime/Autonomy controls are unchanged.  5. Contrast checks for the darkened tracks and segments",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "\"Selection and focus cues at least 3:1 against adjacent colours\" has two adjacency pairs for each state: - the selected segment against the track and its inset outline against the white segment; - the focus ring against the dialog surface and against the darkened track.  The plan doesn't list these checks, or the 44px touch target in this area.",
+          "suggestion": "Enumerate these pairs and the 44px segment height in the measurement step. Also check that focus on the selected segment is distinguishable from selection alone, including in forced colors.  6. Sheet coverage and handles implicit",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "dependency",
+          "file": null,
+          "line": null,
+          "finding": "\"Normalize compact form footers… using existing wrappers\" assumes all ten sheets use the shared wrapper. The ten are: Inbox decline and reminder; Triage promote, dismiss, edit and fix-now; Assistant edit; Project settings, plan and remove. Any sheet with a bespoke footer will be missed. Retaining handles is also not mentioned. Single-button or destructive sheets, such as Project remove, also need a decision about how the full-width pair applies.",
+          "suggestion": "List the ten sheets explicitly in verification. - Confirm each uses the wrapper, or note the ones that need migrating. - Assert handle presence, label consistency, two full-width buttons and a height of at least 44px at 390 for each.  7. More captions, Settings sections and header seam",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "The spec calls for legible More captions and for every Settings section to use the solid ground. The plan says \"compact Settings\" and doesn't mention the captions. The seam fix (\"remove the painted header edge\") needs a wide-viewport check, since the photo seam is a 1440 concern.",
+          "suggestion": "Include More caption contrast and each Settings section in the 390 and 820 checks. - Add a 1440 header crop to the visual review.  8. \"Already unnumbered\" loading states assumed",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "The plan retains the loading states as already unnumbered, but the spec lists unnumbered loading headers as a requirement.",
+          "suggestion": "Assert this in the Inbox and Triage loading screenshots rather than assuming it.  9. External payload and privacy constraints missing",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "security",
+          "file": null,
+          "line": null,
+          "finding": "The spec says no external payload may include local paths, private data, or the outbox change. The plan's \"independent visual review and finalization\" doesn't address this.",
+          "suggestion": "Use synthetic seed data only. - Strip local paths and usernames from screenshot metadata, file names and logs before any review upload. - Exclude the unrelated outbox change from the diff or commit set at finalization, and verify the staged file list explicitly.",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-12T08:52:01.150568+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] # Review: Compact route, sheet and state consistency\n\n## Findings\n\n**Category: edge-case — Severity: medium**\nThe swipe bound (\"at least one third visible\") is specified as a width constraint on the trailing action strip, but swipes can be spring-animated or momentum-driven. If the swipe component animates to a fixed offset, clamping the strip width alone may not guarantee the row edge stays in view during the animation end-state. Verify the component has no \"open fully\" snap point that exceeds the bound, and add a verification step that measures the resting position of the swipe, not just the CSS width.\n\n**Category: risk — Severity: medium**\nDarkening the neutral Runtime/Autonomy tracks and project strip \"dialog-only\" scopes styling to dialogs, but the same control components are likely shared with non-dialog surfaces (the spec says scope to light dialog controls and project strip). If the change is made via shared token/class overrides rather than a dialog-scoped selector, desktop and non-dialog rendering will silently change. Confirm the selector scope is explicit in the implementation and covered by a desktop diff in verification.\n\n**Category: edge-case — Severity: medium**\nForced-colors preservation is mentioned (\"preserve system highlight\") but the spec also requires focus and selection cues to remain *separately visible* in forced colors. A dark inset outline plus keyboard focus ring can collapse to the same rendered edge in forced-colors mode. Verification lists forced-colors flows but should explicitly check that selection and focus are distinguishable from each other, not just present.\n\n**Category: edge-case — Severity: low**\n\"Remove the painted header edge, not the photo\" — the More header seam fix may rely on a single background image across breakpoints. If the seam is caused by a tiled/repeating background at 820 or 1180 widths, removing the edge treatment could expose it there. Verification should include the header at each listed width, n […truncated]\n\n[opus] # Review: Compact route, sheet and state consistency\n\nThe plan is lean. It reuses the existing surfaces, sheets and swipe component, and it adds no routes, fields or stores. That is the right shape. The gaps are spec items the plan leaves out or states too loosely to verify, plus one design tension in the swipe change.\n\n### Findings\n\n**1. Empty-column message omitted**\n- **Category:** dependency\n- **Severity:** medium\n- **Finding:** The spec requires the phone Board empty-column message to be readable and at least 12px. Item 4 covers filter words, loading states, navigation, swatch, editor strings and the CLI link, but not this message.\n- **Suggestion:** Add it to item 4. Add a computed font-size of at least 12px and a contrast check of at least 4.5:1 to the 390 verification.\n\n**2. Swipe bound may conflict with \"preserve labels, hit targets and all choices\"**\n- **Category:** edge-case\n- **Severity:** medium\n- **Finding:** Capping the strip at two thirds of a 390px row leaves about 240px once padding is subtracted. If the existing Inbox actions have text labels and are at least 44px each, they may not fit. The plan gives no fallback, and \"every existing action reachable\" is a hard requirement.\n- **Suggestion:**\n  - Measure the worst-case seeded row at 390 now, using the longest labels and the maximum action count.\n  - If the actions overflow, state the strategy before building. Options are a stacked or two-line label, or a horizontally scrollable strip inside the bound. Do not silently drop actions.\n  - Recompute the bound on resize and orientation change, not only on mount.\n  - Floor the bound so subpixel rounding cannot leave less than one third of the row visible.\n\n**3. Shared swipe component and release semantics**\n- **Category:** risk\n- **Severity:** medium\n- **Finding:** The component is shared, so a compact-width cap or a \"no execute on release\" change could alter other lists that use it. The plan also doesn't say whether the component currently c […truncated]",
+      "verdicts": {
+        "glm": "approve",
+        "opus": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 1,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/e2e/flows/mobile-app-dialog-contrast.spec.ts",
+          "line": 76,
+          "finding": "Die neue Geometrieprüfung sichert nur das Symbol von «Autonomous». Das zweite Symbol von «Guided» kann verschwinden oder zusammengedrückt werden, ohne dass die Prüfung fehlschlägt. Beide Optionen haben ein eigenes 12-px-Symbol (`client/src/components/external/AutonomyToggle.tsx:48-50`).",
+          "suggestion": "Für beide Optionen im selben Test ein sichtbares Symbol mit mindestens 12 px Breite verlangen.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-12T11:05:57.689220+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "754c38e24744ad5cdc3250cbc2f747cfeea69a0f",
+      "reviewer_notes": "Kein Produktfehler im Delta r5 zu r7 gefunden. Der r5-Befund ist geschlossen: `client/src/components/common/SwipeRow.tsx` misst ohne ResizeObserver wieder nach jedem Render und meldet den Beobachter mit Browserunterstützung nur beim Wechsel der sichtbaren Seite neu an. Das allgemeine Innenpolster von 8 px bleibt erhalten. «Start iterate» behält den Play-Knopf und dieselbe Klickaktion. `.shipwright/runtime/unit3-evidence/r7-final-functional.json:2655-2658` dokumentiert 63 bestandene Browserfälle, keine übersprungenen, unerwarteten oder instabilen Fälle. Kein eigener Lauf und keine visuelle Nachprüfung. In `.shipwright/agent_docs/conventions.md` ist kein markierter Architekturregelblock vorhanden."
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-12T11:07:26.526488+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "754c38e24744ad5cdc3250cbc2f747cfeea69a0f"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 12,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": "client/src/styles/inbox-cards.css (removal of `html[data-width=\"compact\"] .inbox-empty-icon { background: #f3f1ee; }` and the `.inbox-card.inbox-empty-card` rule now orphaned)",
+          "line": null,
+          "finding": "The compact Inbox empty panel is now dark (`--g800`), but the phone-specific light icon background was deleted and the icon's own palette was not re-scoped. The icon (`.inbox-empty-icon`) may now sit on the dark panel with colors tuned for a light card, and no test covers its contrast — the new surfaces test only checks `p, p span, button` text, not the icon. The leftover `html[data-width=\"compact\"] .inbox-card.inbox-empty-card` rule is also dead since the component no longer has `inbox-card inbox-empty-card` classes.",
+          "suggestion": "Verify the icon on the dark panel (screenshot or contrast check) and either re-scope its colors for `list-empty-panel` or restore an appropriate chip background; delete the dead compact card rule.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "regression",
+          "file": "client/src/components/common/SwipeRow.tsx (measure/useLayoutEffect rework)",
+          "line": null,
+          "finding": "The first `useLayoutEffect` (no deps) now runs `measure()` on every render when `ResizeObserver` is undefined, and the second runs `measure()` plus observer setup keyed on `[side, measure]`. In jsdom `offsetWidth` is 0, so `setRowWidth(0)` fires each render — harmless, but the un-depended effect means every render of every open SwipeRow does a layout read even when nothing changed. With ResizeObserver present this effect is a no-op, so cost is jsdom-only; not a production bug, just noting the behavior change from the previous idempotent `w !== measured[side]` guard now applies only to `measured`, not to `setRowWidth`.",
+          "suggestion": "Optionally guard `setRowWidth` with a comparison to avoid redundant state writes; no functional fix required.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "client/e2e/flows/mobile-app-pages-surfaces.spec.ts (\"compact route grounds are solid…\")",
+          "line": null,
+          "finding": "The `diagnostics-banner` link single-line check runs only after the loop navigated to `/more` as the last page; if the banner is absent on `/more`, the test fails for the wrong reason, and the nowrap-vs-overflow behavior on narrow phones (390) with a long `claudeCli.raw` string is only implicitly covered by `scrollWidth` check on the empty-state test, not on the banner itself.",
+          "suggestion": "Add an explicit overflow check (banner within viewport width) at 390 to directly validate the `break-words` + `shrink-0 whitespace-nowrap` combination the spec calls out (\"arrow stays beside its label\").",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "client/e2e/flows/mobile-app-dialog-contrast.spec.ts (ArrowRight focus block)",
+          "line": null,
+          "finding": "await selected.press('ArrowRight'); await expect(selected).toBeFocused();` relies on the locator re-resolving if roving focus moves `aria-checked` along with focus. If the control instead keeps `checked` in place and moves only focus, this assertion fails even though the implementation is correct — the test couples an implementation detail of SegmentedControl to the contrast requirement. It currently passes, so this is a fragility note, not a bug.",
+          "suggestion": "Focus the selected segment directly (`selected.focus()` or click) before measuring the outline, independent of arrow-key semantics.  No security issues: prompts only insert user-typed URLs into their own markdown (pre-existing), synthetic fixtures contain no real paths or secrets, and no auth surface changed.  Overall assessment: ship-with-fixes — the only concrete item worth acting on before merge is confirming the empty-state icon remains legible on the new dark panel and removing the dead CSS; everything else is test robustness.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "client/src/styles/touch-elements.css:95-99`, `client/e2e/flows/118-inbox-devices.spec.ts:200-201",
+          "line": null,
+          "finding": "The spec requires every left swipe to leave at least one third of an Inbox row visible. The new `max-width: calc(200cqw / 3 - 1px)` cap is scoped to `html[data-width=\"compact\"]`. Touch tablets (820 and 1180) still use the old `max-width: 100cqw`. The device spec checks the one-third rule only for `PHONE`; tablet sizes use plain `touchSwipe` and `expectWideActions`, which never measure the visible fraction. Narrow tablet Inbox columns, or larger action labels, can therefore cover more than two thirds of the row without any test failing.",
+          "suggestion": "Apply the cap to `html[data-input=\"touch\"] [data-testid=\"inbox-page\"] .swipe-panel--trailing .swipe-acts`. Use `swipeLeftKeepingOneThird` for all sizes in `118-inbox-devices.spec.ts`.  2. Filtered-out Triage panel is never contrast-checked",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "test",
+          "file": "client/src/components/triage/TriageListStates.tsx:46`, `client/e2e/flows/mobile-app-pages-surfaces.spec.ts:29-47",
+          "line": null,
+          "finding": "triage-all-filtered-out` now uses the dark `list-empty-panel` (`--g800`). That panel overrides `--color-text`, `--color-muted`, `--ink` and others, but not `--color-accent` or link colours. The \"Clear\" button inside it likely keeps its accent or teal colour. For example, `#857568` on `rgb(41,37,36)` is about 3.4:1, below the 4.5:1 target. The new contrast test covers only `triage-empty-state`.",
+          "suggestion": "Add a filtered-out case to the surfaces spec that checks the button's contrast. If it fails, pin the button colour inside `.list-empty-panel`.  3. Desktop StateBadge text now depends on the touch label table",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "regression",
+          "file": "client/src/lib/sessionStateLabel.ts:15-20`, `client/src/components/external/TaskDetailHeader/StateBadge.tsx",
+          "line": 85,
+          "finding": "Before this change, `StateBadge` used an explicit label map. Now it derives labels from `TOUCH_LABELS` and capitalizes them. The special cases for `active` and `jsonl_missing` show that `TOUCH_LABELS` already disagrees with the badge wording. Any other entry that differs, or a future edit, will silently change desktop badge text, against the spec's \"keep existing behavior\". No unit test pins all seven labels.",
+          "suggestion": "Make `sessionBadgeLabel` an explicit `Record<ExternalTaskState, string>`, or add a unit test asserting the seven expected strings.  4. Visible button label renamed without updating callers",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "regression",
+          "file": "client/src/components/shipslog/ScopedIteratePromptbox.tsx",
+          "line": 253,
+          "finding": "\"Go — start the iterate\" became \"Start iterate\". The spec asks for no feature changes. Existing tests or docs that locate the button by its old text are not updated in this diff.",
+          "suggestion": "Search for the old string and update or confirm any references.  5. German strings may still be asserted elsewhere",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "regression",
+          "file": "client/src/components/external/SmartViewer/MarkdownEditorToolbar.tsx:83-108",
+          "line": null,
+          "finding": "All toolbar `aria-label`s and titles changed (for example \"Fett\" became \"Bold\", and the toolbar \"Formatierung\" became \"Formatting\"). Only two specs were updated. Any other e2e or unit test that queries by the old German names will break.",
+          "suggestion": "Search the test folders for the old labels (\"Fett\", \"Kursiv\", \"Formatierung\", \"Tabelle\", \"Übernehmen\", \"Abbrechen\") before merging.  6. Sidebar active matching no longer handles query strings or relative paths",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "client/src/components/sidebar/SidebarNavItem.tsx",
+          "line": 16,
+          "finding": "useMatch({ path: to })` treats `to` as a route pattern. `NavLink` resolved relative paths and ignored search and hash. A nav item whose `to` contains `?…` or is relative would never show as active.",
+          "suggestion": "Confirm that all sidebar `to` values are plain absolute paths. Otherwise, match on `useResolvedPath(to).pathname`.  7. \"Release runs no action\" check can miss a late request",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "client/e2e/flows/mobile-app-inbox-swipe.spec.ts:46-48",
+          "line": null,
+          "finding": "expect(sent).toEqual([])` runs right after the gesture. A request fired on `touchEnd` reaches the route handler asynchronously, so a release-triggered approve could land after this assertion and the test would still pass.",
+          "suggestion": "Wait briefly first, for example `await page.waitForTimeout(250)`, or poll `sent` for a short window and expect it to stay empty.  8. Loading-header AC has no code change and is tested only at phone width",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "spec",
+          "file": "client/e2e/flows/mobile-app-pages-surfaces.spec.ts",
+          "line": 89,
+          "finding": "The diff changes no source code for \"loading headers are unnumbered\", and the new test runs only in the `width <= 390` branch. If this behaviour was already in place, that is fine. If not, wider profiles are unverified.",
+          "suggestion": "Confirm the behaviour already existed, or move the test outside the phone-only branch.",
+          "source": "external-review"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-12T11:12:46.675974+00:00",
+      "disposition": null,
+      "recorded_by": "external-review",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] Reviewing against the spec, this diff is broadly complete: form-sheet footers, labels, grab handles, swipe one-third cap with ResizeObserver-backed re-measurement, dialog segmented-control contrast/forced-colors, shared empty panel, English editor strings, sidebar Board marking, and the unnumbered loading headers are all implemented and tested.\n\nFindings:\n\n- Category: edge-case\n  Severity: medium\n  File: client/src/styles/inbox-cards.css (removal of `html[data-width=\"compact\"] .inbox-empty-icon { background: #f3f1ee; }` and the `.inbox-card.inbox-empty-card` rule now orphaned)\n  Finding: The compact Inbox empty panel is now dark (`--g800`), but the phone-specific light icon background was deleted and the icon's own palette was not re-scoped. The icon (`.inbox-empty-icon`) may now sit on the dark panel with colors tuned for a light card, and no test covers its contrast — the new surfaces test only checks `p, p span, button` text, not the icon. The leftover `html[data-width=\"compact\"] .inbox-card.inbox-empty-card` rule is also dead since the component no longer has `inbox-card inbox-empty-card` classes.\n  Suggestion: Verify the icon on the dark panel (screenshot or contrast check) and either re-scope its colors for `list-empty-panel` or restore an appropriate chip background; delete the dead compact card rule.\n\n- Category: regression\n  Severity: low\n  File: client/src/components/common/SwipeRow.tsx (measure/useLayoutEffect rework)\n  Finding: The first `useLayoutEffect` (no deps) now runs `measure()` on *every* render when `ResizeObserver` is undefined, and the second runs `measure()` plus observer setup keyed on `[side, measure]`. In jsdom `offsetWidth` is 0, so `setRowWidth(0)` fires each render — harmless, but the un-depended effect means every render of every open SwipeRow does a layout read even when nothing changed. With ResizeObserver present this effect is a no-op, so cost is jsdom-only; not a production bug, just noting the behavior change from th […truncated]\n\n[opus] # Review: responsive pages, forms and state cues\n\n## Findings\n\n**1. Swipe one-third cap only applies to compact width**\n- Category: spec\n- Severity: medium\n- File:line: `client/src/styles/touch-elements.css:95-99`, `client/e2e/flows/118-inbox-devices.spec.ts:200-201`\n- Finding: The spec requires every left swipe to leave at least one third of an Inbox row visible. The new `max-width: calc(200cqw / 3 - 1px)` cap is scoped to `html[data-width=\"compact\"]`. Touch tablets (820 and 1180) still use the old `max-width: 100cqw`. The device spec checks the one-third rule only for `PHONE`; tablet sizes use plain `touchSwipe` and `expectWideActions`, which never measure the visible fraction. Narrow tablet Inbox columns, or larger action labels, can therefore cover more than two thirds of the row without any test failing.\n- Suggestion: Apply the cap to `html[data-input=\"touch\"] [data-testid=\"inbox-page\"] .swipe-panel--trailing .swipe-acts`. Use `swipeLeftKeepingOneThird` for all sizes in `118-inbox-devices.spec.ts`.\n\n**2. Filtered-out Triage panel is never contrast-checked**\n- Category: test\n- Severity: medium\n- File:line: `client/src/components/triage/TriageListStates.tsx:46`, `client/e2e/flows/mobile-app-pages-surfaces.spec.ts:29-47`\n- Finding: `triage-all-filtered-out` now uses the dark `list-empty-panel` (`--g800`). That panel overrides `--color-text`, `--color-muted`, `--ink` and others, but not `--color-accent` or link colours. The \"Clear\" button inside it likely keeps its accent or teal colour. For example, `#857568` on `rgb(41,37,36)` is about 3.4:1, below the 4.5:1 target. The new contrast test covers only `triage-empty-state`.\n- Suggestion: Add a filtered-out case to the surfaces spec that checks the button's contrast. If it fails, pin the button colour inside `.list-empty-panel`.\n\n**3. Desktop StateBadge text now depends on the touch label table**\n- Category: regression\n- Severity: low\n- File:line: `client/src/lib/sessionStateLabel.ts:15-20`, `client/src/ […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "opus": "approve"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-12T12:41:59.113686+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "9ea77a8634c19995b266403e67ea9fcb836fec48",
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "client/src/styles/inbox-cards.css:151",
+          "reason": "The restored empty-page trigger preserves the shared readable panel at all review widths and leaves the phone page ground and heading requirements unchanged.",
+          "weakens": false
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "client/src/styles/touch-elements.css:77",
+          "reason": "The listed phone forms retain their handles, consistent labels and even full-width footer pairs with touch targets at least 44 pixels high.",
+          "weakens": false
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "client/src/styles/sheet.css:139",
+          "reason": "The strip and each track that is present remain covered, including Runtime without Autonomy, with white selection, 4.5:1 text contrast, 3:1 cue contrast, distinct selection and focus in forced colors, and 44-pixel touch targets unchanged.",
+          "weakens": false
+        },
+        {
+          "ac": "item-4",
+          "verdict": "matches",
+          "diff_location": "client/src/styles/touch-elements.css:96",
+          "reason": "The phone Inbox left swipe still reveals available actions, leaves at least one third of the row visible, and runs nothing on release.",
+          "weakens": false
+        },
+        {
+          "ac": "item-5",
+          "verdict": "matches",
+          "diff_location": "client/src/components/sidebar/SidebarNavItem.tsx:18",
+          "reason": "The phone Board retains matching state labels and readable empty-column text of at least 12 pixels, Inbox and Triage omit counts while loading, and wider Task Detail marks Board as current.",
+          "weakens": false
+        },
+        {
+          "ac": "item-6",
+          "verdict": "matches",
+          "diff_location": "client/src/components/common/DiagnosticsBanner.tsx:29",
+          "reason": "The Markdown editor retains English labels and messages, the selected project color retains its ring, the wide More photo remains seamless, and the phone warning keeps the arrow with its link label.",
+          "weakens": false
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-12T08:49:27.508450+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-12T08:49:27.360063+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

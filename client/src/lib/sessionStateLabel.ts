@@ -10,3 +10,11 @@ export function sessionStateLabel(state: string, touch: boolean): string {
   if (!touch) return state;
   return TOUCH_LABELS[state] ?? state.replace(/_/g, " ");
 }
+
+/** The same display words on session badges and the compact Board filter. */
+export function sessionBadgeLabel(state: string): string {
+  if (state === "active") return "In progress";
+  if (state === "jsonl_missing") return "JSONL missing";
+  const label = sessionStateLabel(state, true);
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}

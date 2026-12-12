@@ -143,7 +143,7 @@ function DroppableColumn({ meta, items }: DroppableColumnProps) {
           shrink-0 is a grandchild and does NOT guard this container. */}
       <div className="sb-on-dark flex flex-1 flex-col gap-2 overflow-y-auto px-[10px] pb-[14px] [&>*]:shrink-0">
         {items.length === 0 && (
-          <div className="py-1 text-[12px] text-[var(--color-muted)]">none</div>
+          <div className="py-1 text-[12px]" style={{ color: s.header }} data-testid="board-column-empty">none</div>
         )}
         {items.map((t) => (
           <DraggableCard key={t.taskId} task={t} column={meta.col} />

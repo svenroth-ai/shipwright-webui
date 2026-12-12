@@ -1,0 +1,492 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-12-3-pages-sheets-states",
+    "revision": "311031d04bb03d1c9752081f19afe8423ecd532486b35a04f15166a749fc7116",
+    "screens": [
+      {
+        "id": "new-task",
+        "route": "/",
+        "state": "Project-scoped New Task dialog with Runtime",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "154385b7b61a2750fc14643feda69978f5d0a57ee380ab456ba97030c2133763",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "d1e8a5d35e60724d8d6b463180973d2febe7855914ecdb162383e595b28892fc",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "new-iterate",
+        "route": "/",
+        "state": "Project-scoped New Iterate dialog with Runtime and Autonomy",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "cdc12e007e6abda85a4c7f0eef48970e1761e024ccb35b8b7865f60230016178",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "4281991b874630fe8ed1c9f198065708788e5af726509bd6a7493ac7fead2ea1",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "new-plain",
+        "route": "/",
+        "state": "Project-scoped Plain Claude dialog with Runtime",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "1b59fbb36f3ff3a882ea06d48ad321a1c6b8ede43509f8ea4dfb82008996e8c9",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "8ef85533be6dd5d21f79f134ef56ffc0d7ab55fe3f3bfbfd40ebe675787898de",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "inbox-empty",
+        "route": "/inbox",
+        "state": "Inbox with no actionable items",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "541987b26961863c98b52d5b65c35e1833b281901102d1c7afb5ebb01cccd1bf",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "16d10c127a67e8efb64fd8951f859d5425b849e3ff3d2a5c64c63ceb7643440f",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "triage-empty",
+        "route": "/triage",
+        "state": "Triage with no results",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "615c30c637ec7ca8fd7776576dbd9e7b56a4e6273cf5a73569c43a67f98f0c51",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "883bb9067d7ba66c7671286dff0999a596abb184ecea2cd4fc6fbd6cfa63d578",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "settings",
+        "route": "/settings",
+        "state": "Settings reading ground and section entry points",
+        "design": true,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "4b5980cbf241f676280ea9aa0ff92e5edcaeeba03d830ebd9503780cb357ffe1",
+            "console_errors": 0,
+            "mockup": "b346e80ea2a98301ff125ccc51a27bce2560832b8ae94895b8c166a631c5557b",
+            "distance": 0.37096141975308644
+          },
+          "phone": {
+            "width": 390,
+            "built": "2bda74b82cc90acfa958c5ca49bf2aa97ded958bf1198465162de04782958a1f",
+            "console_errors": 0,
+            "mockup": "78b1e5ff7f2053d76ca6ee007053e75b04d5e75428b3b0e5b34b82af0c6eed95",
+            "distance": 0.6540375501275976
+          }
+        },
+        "design_ref": "afa87112397ba8c34328aacc663e8bc4c04628a86bfc4da9f9c9aece1d13d66d",
+        "design_inputs": "d7d7c3316262bfc8909d858d6a187a038d5646311a36012cd89304a03ceb8495"
+      },
+      {
+        "id": "diagnostics",
+        "route": "/diagnostics",
+        "state": "Diagnostics reading ground",
+        "design": true,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "dc79ad2fa86811fbe8a1d08fa3d21f0e2e5d6c46436bb9ba4fcb30de02ded47d",
+            "console_errors": 0,
+            "mockup": "4b25aa70d6ef628f6d71cb628bf35d31b173794dccefeaa1c282d6ec7b2a012f",
+            "distance": 0.6260817901234568
+          },
+          "phone": {
+            "width": 390,
+            "built": "498402db8e3c0ce1973d98aa460f658cee3d1a6c9a82a0ab0b2fccb837b0f6d0",
+            "console_errors": 0,
+            "mockup": "201a0e7521f20de6d4fb9dec74f4f26bedb9f16b90b699d30566adf503e4dffb",
+            "distance": 0.5927269413051404
+          }
+        },
+        "design_ref": "149c64fd02188eb494fedb17fdd159edbc6ef796e9312ec8d2adb0e2e558676c",
+        "design_inputs": "e624a82e3e73ce186f43f1300930d818f46dab275053391df02dfdf96bbcb478"
+      },
+      {
+        "id": "more",
+        "route": "/more",
+        "state": "More section captions, controls and header photo",
+        "design": true,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "5b6e84bfa355d938bf93e970f10019add0b490a0763af8b3f95811c0a6987901",
+            "console_errors": 0,
+            "mockup": "4a375f9475be373c44e8bf86b0b6384465e2cea5be6909711f4cbccfbe4f4af2",
+            "distance": 0.7216180555555556
+          },
+          "phone": {
+            "width": 390,
+            "built": "91a9de01cb27c75fa42b90c2e9a6a0f8525074711a75b1928cbd1187297010c0",
+            "console_errors": 0,
+            "mockup": "d754186c8b6e77b763788f460c34ccfb49e85f8c50d428a905d61ff972c1be99",
+            "distance": 0.7434591080325678
+          }
+        },
+        "design_ref": "1d0f26e8bd45ed8da53defffbeb67c062c2a7dee77f63dd8da03a59b5cd8a924",
+        "design_inputs": "cb8c510670b9bc16577dab51d600dc53e2b32247bc8a264e736f7556711b73c9"
+      },
+      {
+        "id": "inbox-populated",
+        "route": "/inbox",
+        "state": "Inbox populated with synthetic rows",
+        "design": true,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "9eddd01cee5993893e40be7e8ea6690b302e15a1f244936b4f92b7bf2f8fa208",
+            "console_errors": 0,
+            "mockup": "90acd1976f3c6d81b889ebd9c65acfd0a7c253995869afc282e9522746364b46",
+            "distance": 0.7680787037037037
+          },
+          "phone": {
+            "width": 390,
+            "built": "16c4c7f677a16fae2f1e329e339abd625298976ffa43d40657e4838d5bf11a36",
+            "console_errors": 0,
+            "mockup": "f9f68e950a1d9ffd5b6ff6733c89bc7e54c6f96042d0ec696323857961395a3b",
+            "distance": 0.501752946895127
+          }
+        },
+        "design_ref": "aeedb891d39e726d72c96a47957d52d4902ca8afcea19b981cd424d4297573af",
+        "design_inputs": "c2e64af5848e200013c388f050aba2d6fb2261fbae9f4b2b9473dd129fede645"
+      },
+      {
+        "id": "triage-populated",
+        "route": "/triage",
+        "state": "Triage populated with synthetic rows",
+        "design": true,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "cb85f0cb6ed2fafeeb86d1b348afcd2fd6acd289fe13a4e850a3740351666be9",
+            "console_errors": 0,
+            "mockup": "42e544c18fe046f214ea27c02fdda2e2593ed9bf6ca0922c9ead8ef8c3a112ac",
+            "distance": 0.8178371913580247
+          },
+          "phone": {
+            "width": 390,
+            "built": "95af0ac98a0cfffb141a9f159556d155c6c9785e1b94cd68fb29e92efc6bea28",
+            "console_errors": 0,
+            "mockup": "fcc37ca4023400938c2fb71ae02740d989c50a4ecc81f3146d24225e1b3f7d14",
+            "distance": 0.8182464454976304
+          }
+        },
+        "design_ref": "622ecf5e14e442fdea844c8c2c6fd5fa2d52793c33fd0665f6096747ccbf754f",
+        "design_inputs": "d35af86e6adba6e10211c58bb88920c1ada5517a17ecfaf611f466d220b40419"
+      },
+      {
+        "id": "board-empty-column",
+        "route": "/",
+        "state": "Board with readable empty-column placeholder",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "103e796dd8c6af6a1a5c3619a8841d43ad8bf8a3da458eb01f2bdd447d42e83e",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "d41df0cd4a63ae2fe26442e4f250059dec58b25b86bb6fd1ad8088cfd6d19473",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "task-detail",
+        "route": "/tasks/example",
+        "state": "Task detail with Board as current navigation destination",
+        "design": true,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "b95af996b7632a28eb60513bda102c55da92d8cd9588560414d3c7f48da8bccf",
+            "console_errors": 0,
+            "mockup": "fbbe3dc63416eea99cdbdfa216e31b1061df4343b4167119d7e9008b80e10f4b",
+            "distance": 0.7415802469135803
+          },
+          "phone": {
+            "width": 390,
+            "built": "856e4b5e9250dcedcba78a93134795f722dbd0dca663cdcddc009356c28cebd4",
+            "console_errors": 0,
+            "mockup": "731aabbaef5591cafc1342df283293c82c0c6947e0dd8e225b4fdcd842e75c46",
+            "distance": 0.904235022481468
+          }
+        },
+        "design_ref": "1aa6076ca76d95dfaf3253a4746523124be1ae3bdb2ed221372cf6db8e2bff19",
+        "design_inputs": "62f7e758f742c0cd27c184a253f0b46180a04767d30f80a2ad2646f02fb4e965"
+      },
+      {
+        "id": "markdown-table",
+        "route": "/preview",
+        "state": "Markdown editor with table tools visible",
+        "design": true,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "b861589d4fc5af5938ea516e9aca0c0a9b704f3e7cf52fea0b56e1ad47e7a8d6",
+            "console_errors": 0,
+            "mockup": "63d7b24e267719539ce7278aff824927c1ae79833de1e953921214a6d458f858",
+            "distance": 0.8224606481481481
+          },
+          "phone": {
+            "width": 390,
+            "built": "dcbc274f468c622c4053af12802789b7594df7d9e2c9a5da34a42aca75457370",
+            "console_errors": 0,
+            "mockup": "da398795a8d38628d0ef50f7dc0ec69c60db3635bc8c75ce7094ec55dc2e55de",
+            "distance": 0.2783175355450237
+          }
+        },
+        "design_ref": "934e818ccb6809d12560650c79a118a6848aee85ddec61f37d97814b25e041d2",
+        "design_inputs": "f9f7074afc6b8acd39d5a8fda322ba8be825ee0d841c5536f138a72a104729ef"
+      },
+      {
+        "id": "markdown-table-source-panel",
+        "route": "/preview",
+        "state": "Open Markdown table source editor with valid input",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "f3ae4819d74428c4409e86c6cb6bb83cbb14b05b0bf01d3810f73eaf47abfa3c",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "a0f65c0389fa8f5a40f78ac2bf999d70ba9bc762169383a6624c99b8aa3d5d80",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "markdown-table-source-invalid",
+        "route": "/preview",
+        "state": "Invalid Markdown table, legible validation and disabled Apply",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "5a2e67db12f3f19279674df1ad2cd375448a22710005a7906e8ac00d38d515e0",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "1cdc1c3ac1c61cfcdaf1613bff53fdd286dac6772963c760bb576f0e86c628c9",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "ff3821906ef15331ec742fb8d34dd23225086017675fb546d5f20c572d511b44",
+    "verdict": "approve",
+    "scope": "Unit 3 only. The four new invalid Markdown captures close the last evidence gap; prior visual findings carry forward. Compared 820 touch with 1440 mouse for the shared controls, surfaces and navigation. The ten phone form sheets, seven Settings sections, swipe and filter are covered. The inventory records 89 application captures with zero console errors. This is browser evidence, not mobile hardware validation; the Unit 4 title-bar redesign is excluded.",
+    "screens": {
+      "new-task": {
+        "desktop": {
+          "layout": "1440x900-mouse-new-task.png retains the beige dialog and uppercase labels. The project strip, Runtime track, Phase and footer keep their order at 820, with larger touch targets.",
+          "usability": "The outlined white Claude selection is distinct from grey Codex. The project strip reads clearly and both footer actions stay visible."
+        },
+        "phone": {
+          "layout": "390x844-touch-new-task.png uses a sheet with a grab handle, sentence-case labels and a fixed full-width action pair.",
+          "usability": "The project strip, Runtime choices and Phase selector are readable. The footer remains in view while the form scrolls."
+        }
+      },
+      "new-iterate": {
+        "desktop": {
+          "layout": "1440x900-mouse-new-iterate.png and 820x1180-touch-new-iterate.png show the same grey project strip and outlined Runtime and Autonomy tracks, with wider touch targets at 820.",
+          "usability": "Both sizes show the Guided gauge and Autonomous check-circle without clipping. The check-circle is also visible in 1180x820-touch-new-iterate.png."
+        },
+        "phone": {
+          "layout": "390x844-touch-new-iterate.png keeps the shared project strip and choices; the Autonomy help moves below the track and the footer stays fixed.",
+          "usability": "Guided and Autonomous have their icons and labels. Save to Backlog and Launch are fully visible. Triage Fix now uses the same footer pattern in 390x844-touch-form-new-iterate.png."
+        }
+      },
+      "new-plain": {
+        "desktop": {
+          "layout": "1440x900-mouse-new-plain.png shows the grey project strip and outlined Runtime selection also seen in 820x1180-touch-new-plain.png. The desktop retains uppercase labels.",
+          "usability": "Claude and Codex remain distinct without relying on text colour alone. The right-aligned actions remain clear."
+        },
+        "phone": {
+          "layout": "390x844-touch-new-plain.png uses the shared sheet, keeps the project strip above Title and places Save to Backlog and Launch side by side in the footer.",
+          "usability": "The grab handle, two runtime choices and full-width action pair are visible without clipping."
+        }
+      },
+      "inbox-empty": {
+        "desktop": {
+          "layout": "1440x900-mouse-inbox-empty.png places the empty state on an opaque charcoal panel. 820x1180-touch-inbox-empty.png and 1180x820-touch-inbox-empty.png preserve its hierarchy.",
+          "usability": "The heading and next step are readable without relying on the photo for contrast."
+        },
+        "phone": {
+          "layout": "390x844-touch-inbox-empty.png retains the opaque dark panel on the solid phone ground, above the bottom navigation.",
+          "usability": "The empty message and its next step remain distinct and readable."
+        }
+      },
+      "triage-empty": {
+        "desktop": {
+          "layout": "1440x900-mouse-triage-empty.png replaces bare text with an opaque dark panel. The same treatment holds in 820x1180-touch-triage-empty.png and 1180x820-touch-triage-empty.png.",
+          "usability": "The message is readable on its own surface. The wide filter controls remain identifiable."
+        },
+        "phone": {
+          "layout": "390x844-touch-triage-empty.png uses the same dark panel beneath the filter pills rather than a white card.",
+          "usability": "The empty message is clear and does not compete with search or filters in the header."
+        }
+      },
+      "settings": {
+        "desktop": {
+          "layout": "1440x900-mouse-settings.png and 820x1180-touch-settings.png keep the same Reminder mail fields, switches and selects. Their size and alignment adapt to touch.",
+          "usability": "Labels, helper text and switch states stay readable; the long form continues below the fold.",
+          "differences": "settings-desktop-prototype.png uses an inset form with a section index and more right-aligned controls. The implementation retains its existing wide form; Unit 3 changes the phone reading ground."
+        },
+        "phone": {
+          "layout": "390x844-touch-settings.png and the Reminder mail, Task states, Terminal, Standalone view, Codex, Stack profiles and Actions section captures use a solid ground behind the white content.",
+          "usability": "All seven entry rows have readable labels, icons and chevrons.",
+          "differences": "settings-phone-prototype.png uses the same row order and icon-led list. The capture adds the synthetic CLI warning above the header and renders fixture-specific summaries."
+        }
+      },
+      "diagnostics": {
+        "desktop": {
+          "layout": "1440x900-mouse-diagnostics.png and 820x1180-touch-diagnostics.png show the same three stacked groups and support badge.",
+          "usability": "The row labels, values and status read clearly against the white panels.",
+          "differences": "diagnostics-desktop-prototype.png centres narrower cards and right-aligns values. The implementation keeps wider panels with values in a fixed second column; the groups match."
+        },
+        "phone": {
+          "layout": "390x844-touch-diagnostics.png keeps Versions, Claude CLI and Sessions on the solid ground. The warning fits above the title bar.",
+          "usability": "\u2018Diagnostics \u2192\u2019 remains together on one line. The unsupported badge and upgrade note remain readable.",
+          "differences": "diagnostics-phone-prototype.png shows a supported CLI and seeded sessions; this capture deliberately shows an outdated fixture. The solid ground and card order match."
+        }
+      },
+      "more": {
+        "desktop": {
+          "layout": "1440x900-mouse-more.png and 820x1180-touch-more.png preserve the same icon rows and captions. 1180x820-touch-more.png now shows the settled page photo behind the separate rounded hero with no internal seam.",
+          "usability": "Workspace and App captions, row titles and chevrons remain legible at all wide sizes.",
+          "differences": "Compared with pwa/ref-more-820.png, pwa/ref-more-1180.png and pwa/ref-more-1440.png. The hero crop and spacing differ, but the photographic ground and grouped rows hold. Planned install and prototype demo controls are not required."
+        },
+        "phone": {
+          "layout": "390x844-touch-more.png keeps the photo in the hero and puts both white row groups on solid stone.",
+          "usability": "Dark Workspace and App captions read clearly above the separated rows. No row or chevron clips.",
+          "differences": "pwa/ref-more-390.png shares the hero, reading ground and Workspace rows. The built App group uses Search and commands rather than the prototype's planned install row."
+        }
+      },
+      "inbox-populated": {
+        "desktop": {
+          "layout": "1440x900-mouse-inbox-populated.png and the tablet captures keep the filter pills above dark groups with coloured top edges and individual cards.",
+          "usability": "Titles and status chips read clearly. Touch shows the more buttons; their absence at rest on mouse is intentional.",
+          "differences": "inbox-populated-desktop-prototype.png has different seeded counts and notices. The row hierarchy and action placement at rest match."
+        },
+        "phone": {
+          "layout": "390x844-touch-inbox-populated.png stacks notices and project groups. In 390x844-touch-inbox-swipe.png, about a third of the moved row stays visible while Decline and Discuss are exposed.",
+          "usability": "The more buttons remain visible at rest. 390x844-touch-form-decline.png and 390x844-touch-form-new-reminder.png show readable labels, grab handles and a full-width action pair.",
+          "differences": "inbox-populated-phone-prototype.png has shorter notices and different seed rows. inbox/reference/390-swipe-left.png shows one trailing action; the built row fits two and retains the same reveal pattern."
+        }
+      },
+      "triage-populated": {
+        "desktop": {
+          "layout": "1440x900-mouse-triage-populated.png and 820x1180-touch-triage-populated.png retain the tinted groups, row boundaries and numbered severity marks. Tablet wrapping does not hide a control.",
+          "usability": "Filter pills and row titles remain legible; touch exposes the row more buttons.",
+          "differences": "triage-populated-desktop-prototype.png uses different projects and includes a linked task row. The capture preserves the signed group, row and severity hierarchy."
+        },
+        "phone": {
+          "layout": "390x844-touch-triage-populated.png keeps the cards, severity names and overflow rail. The four 390 phone forms for Promote, Dismiss, Edit and Fix now retain grab handles and full-width action pairs.",
+          "usability": "Labels are readable. Project Settings shows the selected-colour ring. Remove and Assistant budget retain their action pairs. In 390x844-touch-form-new-iterate-scoped-plan.png, Play and the full Start iterate label now fit.",
+          "differences": "The phone list follows triage-populated-phone-prototype.png with different fixtures. The paired footers follow triage/reference/390-promote.png, 390-dismiss.png and 390-edit.png; the selected ring follows shipslog-projects/reference/390-projects-settings.png."
+        }
+      },
+      "board-empty-column": {
+        "desktop": {
+          "layout": "1440x900-mouse-board-empty-column.png, 820x1180-touch-board-empty-column.png and 1180x820-touch-board-empty-column.png keep the empty indicators at the start of the corresponding columns.",
+          "usability": "The light \u2018none\u2019 remains readable on both column colours. Tablet header wrapping does not hide an action."
+        },
+        "phone": {
+          "layout": "390x844-touch-board-empty-column.png places \u2018Nothing here yet\u2019 in the selected column's bordered panel above the navigation.",
+          "usability": "390x844-touch-board-filter.png uses display names such as \u2018Awaiting launch\u2019 and \u2018In progress\u2019. Clear filters and Done remain visible in the fixed footer."
+        }
+      },
+      "task-detail": {
+        "desktop": {
+          "layout": "1440x900-mouse-task-detail.png shows Task Board as current. 820x1180-touch-task-detail.png and 1180x820-touch-task-detail.png mark Board in the icon rail.",
+          "usability": "Current navigation is visible through the teal treatment. The wider evidence masks the fixture folder text.",
+          "differences": "task-detail-desktop-prototype.png marks the same destination. Its running session gives a populated terminal and Resume; this draft uses Launch."
+        },
+        "phone": {
+          "layout": "390x844-touch-task-detail.png uses a back control and Mission, Terminal, Files and Info tabs rather than a persistent rail.",
+          "usability": "The four tab labels, Launch and the overflow control are visible. The loading terminal is not part of the navigation judgement.",
+          "differences": "task-detail-phone-prototype.png shows a connected terminal with touch keys and Resume. The capture is a draft with Launch; the navigation hierarchy is retained."
+        }
+      },
+      "markdown-table": {
+        "desktop": {
+          "layout": "1440x900-mouse-markdown-table-source-button.png, 820x1180-touch-markdown-table-source-button.png and 1180x820-touch-markdown-table-source-button.png retain the table-tool order and English labels.",
+          "usability": "Table and As Markdown are legible. Touch enlarges the controls; the main formatting row can wrap without losing the table row.",
+          "differences": "markdown-table-desktop-prototype.png shows a raw-text dialog. The existing rich editor retains its toolbar and review action; the translated labels are the Unit 3 change."
+        },
+        "phone": {
+          "layout": "390x844-touch-markdown-table.png shows Table at the start of the scrollable row above formatting; 390x844-touch-markdown-table-source-button.png shows its other end.",
+          "usability": "The complete As Markdown label becomes visible after scrolling, while the review footer stays in view.",
+          "differences": "markdown-table-phone-prototype.png shows a raw-text sheet with a Save footer. The built rich editor keeps the existing document view, tool rows and Review changes footer."
+        }
+      },
+      "markdown-table-source-panel": {
+        "desktop": {
+          "layout": "1440x900-mouse-markdown-table-source-panel.png and the 820 and 1180 touch captures place the open source field below the table toolbar and above the unchanged rendered document.",
+          "usability": "The selected As Markdown control, English validation hint, Cancel and enabled Apply are all visible. Touch keeps larger controls."
+        },
+        "phone": {
+          "layout": "390x844-touch-markdown-table-source-panel.png places the editor above the bottom tool rows, with status above Cancel and Apply.",
+          "usability": "The English validation hint and both source actions fit without overlapping the formatting rows or the review footer."
+        }
+      },
+      "markdown-table-source-invalid": {
+        "desktop": {
+          "layout": "1440x900-mouse-markdown-table-source-invalid.png, 820x1180-touch-markdown-table-source-invalid.png and 1180x820-touch-markdown-table-source-invalid.png show the same status below the focused field, with no overlap.",
+          "usability": "\u2018Row 3 has 1 column; expected 2.\u2019 stays legible. Apply is visibly disabled; Cancel and the main review footer remain visible."
+        },
+        "phone": {
+          "layout": "390x844-touch-markdown-table-source-invalid.png fits the focused field, single-line error and action row above the toolbars and fixed review footer.",
+          "usability": "The complete error is readable. The faded Apply is distinct from Cancel and the still-visible Review changes button. No clipping or overlap."
+        }
+      }
+    }
+  }
+}

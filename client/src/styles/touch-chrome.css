@@ -53,11 +53,6 @@ html[data-input="touch"] [data-testid="task-detail-back"] svg { width: 22px; hei
 html[data-input="touch"] .triage-view-button { border-color: transparent; background: transparent; }
 html[data-input="touch"] .triage-view-button:active { background: rgba(255, 255, 255, .13); }
 
-/* ── white-on-white: texts the photo scene turned white sit on a solid card ─ */
-html[data-input="touch"] :is([data-testid="triage-empty-state"], [data-testid="triage-all-filtered-out"]) {
-  margin: 16px 12px 0; padding: 16px; border-radius: 12px; background: #fff; color: #44403C; font-size: 16px; line-height: 22px;
-  --muted: #57534e; --body: #44403C;
-}
 /* the phone flight-plan chip: a solid light card with pinned dark text (same as the assistant wizard's) */
 html[data-width="compact"] .fp-chip {
   background: #fff; border-color: #d6d3d1; -webkit-backdrop-filter: none; backdrop-filter: none;

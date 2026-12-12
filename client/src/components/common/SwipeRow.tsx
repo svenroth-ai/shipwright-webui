@@ -6,7 +6,7 @@
  * right edge. A tap on the moved row, or anywhere else, puts it back.
  * Shared by the Inbox and Triage rows (styles/row-card.css).
  */
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import type { RowAction } from "./RowMoreMenu";
 import { useSwipe } from "./useSwipe";
@@ -71,14 +71,28 @@ export function SwipeRow({ leading = [], trailing = [], enabled, testIdBase, chi
 
   const side: Side | null = offset > 0 ? "leading" : offset < 0 ? "trailing" : null;
   const buttons = side === "leading" ? leading : side === "trailing" ? trailing : [];
-  useLayoutEffect(() => {
-    if (side === null) return;
+  const measure = useCallback(() => {
+    if (side === null || !acts.current || !root.current) return;
     // 0 means there is no layout to measure (jsdom).
-    const w = acts.current?.offsetWidth ?? 0;
-    if (w > 0 && w !== measured[side]) setMeasured((m) => ({ ...m, [side]: w }));
-    const row = root.current?.offsetWidth ?? 0;
-    if (row !== rowWidth) setRowWidth(row);
+    const width = acts.current.offsetWidth;
+    if (width > 0) setMeasured(previous => previous[side] === width ? previous : { ...previous, [side]: width });
+    setRowWidth(root.current.offsetWidth);
+  }, [side]);
+  useLayoutEffect(() => {
+    // Without observation, preserve the measurement on each render.
+    if (typeof ResizeObserver === "undefined") measure();
   });
+  useLayoutEffect(() => {
+    const strip = acts.current;
+    const frame = root.current;
+    if (side === null || !strip || !frame || typeof ResizeObserver === "undefined") return;
+    measure();
+    // Keep an open reveal aligned when the available width or its labels change.
+    const resize = new ResizeObserver(measure);
+    resize.observe(strip);
+    resize.observe(frame);
+    return () => resize.disconnect();
+  }, [side, measure]);
   useEffect(() => {
     if (side === null) seen.current = null;
     else seen.current ??= [...leading, ...trailing];

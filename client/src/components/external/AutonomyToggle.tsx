@@ -59,7 +59,7 @@ export function AutonomyToggle({
   const hint = value === "autonomous" ? autonomousHint : guidedHint;
   return (
     <div className="autonomy-field" data-testid="autonomy-toggle">
-      <SegmentedControl<AutonomyValue> options={AUTONOMY} value={value} onChange={onChange} label="Autonomy" />
+      <SegmentedControl<AutonomyValue> options={AUTONOMY} value={value} onChange={onChange} label="Autonomy" className="dialog-seg-track" />
       {/*
         Fixed-height slot: 50 px holds the taller Autonomous copy (3 lines)
         and leaves Guided's 2 lines top-aligned so the modal does not shift

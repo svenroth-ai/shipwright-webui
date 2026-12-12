@@ -1,0 +1,1 @@
+- (2026-12-12) Browser verification — when a responsive title bar oscillates at a fixed width, log the observed width and height separately; an observer reacting to its own height changes can retrigger fit. → iterate-2026-12-12-3-pages-sheets-states

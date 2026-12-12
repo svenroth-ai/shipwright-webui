@@ -87,7 +87,7 @@ test.describe("@smoke markdown editor table editing (FR-01.35)", () => {
 
     // An invalid table is refused inline; a valid one is applied.
     await input.fill("| a | b |" + NL + "| - | - |" + NL + "| 1 |");
-    await expect(page.getByTestId("md-table-source-status")).toContainText("Zeile 3");
+    await expect(page.getByTestId("md-table-source-status")).toHaveText("Row 3 has 1 column; expected 2.");
     await expect(page.getByTestId("md-table-source-apply")).toBeDisabled();
     await input.fill(["| x | y |", "| - | - |", "| 1 | 2 |"].join(NL));
     await page.getByTestId("md-table-source-apply").click();

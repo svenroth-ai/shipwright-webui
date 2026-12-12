@@ -45,16 +45,16 @@ const alignActive = (e: Editor, a: string) =>
   e.isActive("tableCell", { align: a }) || e.isActive("tableHeader", { align: a });
 
 const BUTTONS: TableBtn[] = [
-  { id: "row-before", label: "Zeile oben einfügen", Icon: ArrowUpToLine, run: (e) => e.chain().focus().addRowBefore().run(), enabled: (e) => e.can().addRowBefore() && !e.isActive("tableHeader") },
-  { id: "row-after", label: "Zeile unten einfügen", Icon: ArrowDownToLine, run: (e) => e.chain().focus().addRowAfter().run(), enabled: (e) => e.can().addRowAfter() },
-  { id: "col-before", label: "Spalte links einfügen", Icon: ArrowLeftToLine, run: (e) => e.chain().focus().addColumnBefore().run(), enabled: (e) => e.can().addColumnBefore() },
-  { id: "col-after", label: "Spalte rechts einfügen", Icon: ArrowRightToLine, run: (e) => e.chain().focus().addColumnAfter().run(), enabled: (e) => e.can().addColumnAfter() },
-  { id: "row-del", label: "Zeile löschen", Icon: Rows3, run: (e) => e.chain().focus().deleteRow().run(), enabled: (e) => e.can().deleteRow() },
-  { id: "col-del", label: "Spalte löschen", Icon: Columns3, run: (e) => e.chain().focus().deleteColumn().run(), enabled: (e) => e.can().deleteColumn() },
-  { id: "align-left", label: "Linksbündig", Icon: AlignLeft, run: (e) => align(e, "left"), active: (e) => alignActive(e, "left") },
-  { id: "align-center", label: "Zentriert", Icon: AlignCenter, run: (e) => align(e, "center"), active: (e) => alignActive(e, "center") },
-  { id: "align-right", label: "Rechtsbündig", Icon: AlignRight, run: (e) => align(e, "right"), active: (e) => alignActive(e, "right") },
-  { id: "table-del", label: "Tabelle löschen", Icon: Trash2, run: (e) => e.chain().focus().deleteTable().run() },
+  { id: "row-before", label: "Insert row above", Icon: ArrowUpToLine, run: (e) => e.chain().focus().addRowBefore().run(), enabled: (e) => e.can().addRowBefore() && !e.isActive("tableHeader") },
+  { id: "row-after", label: "Insert row below", Icon: ArrowDownToLine, run: (e) => e.chain().focus().addRowAfter().run(), enabled: (e) => e.can().addRowAfter() },
+  { id: "col-before", label: "Insert column to the left", Icon: ArrowLeftToLine, run: (e) => e.chain().focus().addColumnBefore().run(), enabled: (e) => e.can().addColumnBefore() },
+  { id: "col-after", label: "Insert column to the right", Icon: ArrowRightToLine, run: (e) => e.chain().focus().addColumnAfter().run(), enabled: (e) => e.can().addColumnAfter() },
+  { id: "row-del", label: "Delete row", Icon: Rows3, run: (e) => e.chain().focus().deleteRow().run(), enabled: (e) => e.can().deleteRow() },
+  { id: "col-del", label: "Delete column", Icon: Columns3, run: (e) => e.chain().focus().deleteColumn().run(), enabled: (e) => e.can().deleteColumn() },
+  { id: "align-left", label: "Align left", Icon: AlignLeft, run: (e) => align(e, "left"), active: (e) => alignActive(e, "left") },
+  { id: "align-center", label: "Align center", Icon: AlignCenter, run: (e) => align(e, "center"), active: (e) => alignActive(e, "center") },
+  { id: "align-right", label: "Align right", Icon: AlignRight, run: (e) => align(e, "right"), active: (e) => alignActive(e, "right") },
+  { id: "table-del", label: "Delete table", Icon: Trash2, run: (e) => e.chain().focus().deleteTable().run() },
 ];
 
 const btnCls =
@@ -78,9 +78,9 @@ export function MarkdownEditorTableBar({ editor }: { editor: Editor | null }) {
         className="mde-row flex flex-wrap items-center gap-0.5 border-b border-[var(--color-border,#e0dbd4)] bg-[var(--color-muted-bg,#ede8e1)]/40 px-3 py-1"
         data-testid="md-editor-table-bar"
         role="toolbar"
-        aria-label="Tabelle"
+        aria-label="Table"
       >
-        <span className="mr-2 text-[12px] text-[var(--color-muted,#6b7280)]">Tabelle</span>
+        <span className="mr-2 text-[12px] text-[var(--color-muted,#6b7280)]">Table</span>
         {BUTTONS.map(({ id, label, Icon, run, enabled, active }) => {
           const isActive = active ? active(editor) : false;
           return (
@@ -103,11 +103,11 @@ export function MarkdownEditorTableBar({ editor }: { editor: Editor | null }) {
           type="button"
           data-testid="md-tt-source"
           aria-pressed={sourceOpen}
-          title="Tabelle als Markdown bearbeiten"
+          title="Edit table as Markdown"
           onClick={() => setSourceOpen((v) => !v)}
           className={`ml-2 inline-flex h-7 items-center gap-1 rounded-[6px] px-2 text-[12px] transition hover:bg-[var(--color-muted-bg,#ede8e1)] ${sourceOpen ? btnActiveCls : "text-[var(--color-muted,#6b7280)]"}`}
         >
-          <FileCode2 size={14} aria-hidden={true} /> Als Markdown
+          <FileCode2 size={14} aria-hidden={true} /> As Markdown
         </button>
       </div>
       {sourceOpen && <MarkdownTableSourcePanel key={tableAtCaret(editor)?.from} editor={editor} onClose={() => setSourceOpen(false)} />}

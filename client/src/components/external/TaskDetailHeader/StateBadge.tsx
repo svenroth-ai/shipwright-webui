@@ -9,58 +9,52 @@
  * title-row flex layout bit-perfect (GEM-1 in C6 plan review).
  */
 import type { ExternalTaskState } from "../../../lib/externalApi";
+import { sessionBadgeLabel } from "../../../lib/sessionStateLabel";
 
 const STATE_BADGE: Record<
   ExternalTaskState,
-  { bg: string; fg: string; dot: string; label: string; pulse: boolean }
+  { bg: string; fg: string; dot: string; pulse: boolean }
 > = {
   draft: {
     bg: "bg-[var(--color-muted-bg,#ede8e1)]",
     fg: "text-[var(--color-muted,#6b7280)]",
     dot: "bg-[var(--color-muted,#6b7280)]",
-    label: "Draft",
     pulse: false,
   },
   awaiting_external_start: {
     bg: "bg-[var(--info-tint)]",
     fg: "text-[var(--info)]",
     dot: "bg-[var(--info)]",
-    label: "Awaiting launch",
     pulse: true,
   },
   active: {
     bg: "bg-warn-tint",
     fg: "text-warn",
     dot: "bg-[var(--warn-solid)]",
-    label: "In progress",
     pulse: true,
   },
   idle: {
     bg: "bg-[var(--info-tint)]",
     fg: "text-[var(--info)]",
     dot: "bg-[var(--info)]",
-    label: "Idle",
     pulse: false,
   },
   jsonl_missing: {
     bg: "bg-err-tint",
     fg: "text-err",
     dot: "bg-[var(--color-error,#DC2626)]",
-    label: "JSONL missing",
     pulse: false,
   },
   launch_failed: {
     bg: "bg-err-tint",
     fg: "text-err",
     dot: "bg-[var(--color-error,#DC2626)]",
-    label: "Launch failed",
     pulse: false,
   },
   done: {
     bg: "bg-ok-tint",
     fg: "text-ok",
     dot: "bg-[var(--color-success,#059669)]",
-    label: "Done",
     pulse: false,
   },
 };
@@ -88,6 +82,7 @@ export const STATE_BADGE_KEYFRAMES =
 
 export function StateBadge({ state, dotOnly = false, animate = true, testId = "task-state-badge" }: StateBadgeProps) {
   const badge = STATE_BADGE[state];
+  const label = sessionBadgeLabel(state);
   return (
     <span
       className={dotOnly
@@ -97,7 +92,7 @@ export function StateBadge({ state, dotOnly = false, animate = true, testId = "t
           : `sw-session-state inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${badge.bg} ${badge.fg}`}
       data-testid={testId}
       data-state={state}
-      title={dotOnly ? badge.label : undefined}
+      title={dotOnly ? label : undefined}
     >
       <span
         className={`inline-block h-[7px] w-[7px] shrink-0 rounded-full ${state === "draft" && !dotOnly ? "bg-[var(--g500)]" : badge.dot}`}
@@ -110,7 +105,7 @@ export function StateBadge({ state, dotOnly = false, animate = true, testId = "t
             : undefined
         }
       />
-      {dotOnly ? <span className="sr-only">{badge.label}</span> : badge.label}
+      {dotOnly ? <span className="sr-only">{label}</span> : label}
     </span>
   );
 }

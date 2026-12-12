@@ -8,8 +8,8 @@
  *   3  the project picker narrows and truncates
  *   4  the tool group moves to a second row (always so on a phone)
  *
- * Every measurement restarts at level 0, so the level depends only on the
- * content and the width and cannot flip back and forth.
+ * Every measurement restarts at level 0. Refit when width or content changes,
+ * not when the chosen fit itself changes the height of the header.
  */
 import { useLayoutEffect, type RefObject } from "react";
 
@@ -55,14 +55,18 @@ export function useHeaderFit(ref: RefObject<HTMLElement | null>, compact: boolea
     fit();
     // A phone has one fixed layout: nothing to watch.
     if (compact) return;
-    // Width of the bar and late-arriving controls (grade pill, create button).
-    const resize = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(fit);
+    // Wrapping changes height. Feeding that change back into fit can alternate
+    // between wrapped and unwrapped layouts even when available width is fixed.
+    let observedWidth: number | undefined;
+    const resize = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(([entry]) => {
+      if (!entry || entry.contentRect.width === observedWidth) return;
+      observedWidth = entry.contentRect.width;
+      fit();
+    });
     resize?.observe(header);
     const mutation = typeof MutationObserver === "undefined" ? null : new MutationObserver(fit);
     mutation?.observe(inner, { childList: true, subtree: true, characterData: true });
-    // A web font swapping in widens text without any DOM change. (A level 4
-    // change inside the resize callback makes the browser deliver one more,
-    // idempotent pass on the next frame.)
+    // A web font swapping in widens text without any DOM change.
     const fonts = document.fonts;
     let live = true;
     void fonts?.ready.then(() => live && fit());

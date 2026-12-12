@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { NavLink } from 'react-router-dom';
+import { Link, useMatch } from 'react-router-dom';
 
 interface SidebarNavItemProps {
   icon: LucideIcon;
@@ -13,11 +13,14 @@ interface SidebarNavItemProps {
 }
 
 export function SidebarNavItem({ icon: Icon, label, short, to, badge, collapsed }: SidebarNavItemProps) {
+  const match = useMatch({ path: to, end: to === '/' });
+  const task = useMatch('/tasks/:taskId/*');
+  const isActive = !!match || (to === '/' && !!task);
   return (
-    <NavLink
+    <Link
       to={to}
-      end={to === '/'}
-      className={({ isActive }) =>
+      aria-current={isActive ? 'page' : undefined}
+      className={
         // Active nav (A05): teal-tint ground, white label, teal icon, and a 3px
         // teal left rail (the `before:` pseudo — inset 6px top/bottom, radius
         // 0 3px 3px 0), exactly as the prototype's `.nav-item.active` /
@@ -55,6 +58,6 @@ export function SidebarNavItem({ icon: Icon, label, short, to, badge, collapsed 
         </span>
       )}
       {!collapsed && badge}
-    </NavLink>
+    </Link>
   );
 }

@@ -173,15 +173,20 @@ html[data-width="compact"] .diag-note { margin-top: 12px; font-size: 13px; }
   min-height: 112px;
   padding: 16px;
   background:
-    linear-gradient(180deg, rgba(35, 38, 44, .2), rgba(35, 38, 44, .9)),
-    url("/backdrops/deck-golden.jpg") center 35% / cover var(--taupe);
-  border: 1px solid var(--taupe-line);
+    linear-gradient(180deg, rgba(35, 38, 44, .2), rgba(35, 38, 44, .9)) no-repeat,
+    url("/backdrops/deck-golden.jpg") center 35% / cover no-repeat var(--taupe);
   border-radius: var(--radius-card, 12px);
 }
 .more-brand { font-size: 17px; font-weight: 600; color: #fff; }
 .more-versions { font-size: 12px; color: rgba(255, 255, 255, .78); overflow-wrap: anywhere; }
-/* group captions are plain small capitals; they sit on the photo, hence white
-   with a shadow. The same caption names a settings card on a phone. */
+/* Compact pages match the solid reading ground of Ship's Log. */
+html[data-width="compact"] :is([data-testid="settings-page"], [data-testid="diagnostics-page"], [data-testid="more-page"]) {
+  --color-bg: var(--surface-form);
+  --body: var(--g700);
+  --muted: var(--g700);
+  background: var(--color-bg);
+}
+/* Group captions remain light on the wide photo. */
 .more-group,
 html[data-width="compact"] .settings-card > h2 {
   align-self: flex-start;
@@ -195,6 +200,7 @@ html[data-width="compact"] .settings-card > h2 {
   color: #fff !important;
   text-shadow: 0 1px 2px rgba(0, 0, 0, .85), 0 0 8px rgba(0, 0, 0, .65);
 }
+html[data-width="compact"] :is(.more-group, .settings-card > h2) { color: var(--g700) !important; text-shadow: none; }
 html[data-width="compact"] .settings-card > h2 { margin: 0; }
 .more-warn {
   display: inline-block;
