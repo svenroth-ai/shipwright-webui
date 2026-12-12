@@ -39,7 +39,7 @@ describe("shared elements, round 3", () => {
   });
 
   // @covers FR-01.38
-  it("pins empty-state text and surface together without changing the flight-plan chip", () => {
+  it("puts the touch white-on-white texts on pinned dark tokens", () => {
     expect(css("inbox-cards.css")).toMatch(/\.list-empty-panel \{[^}]*--color-text: var\(--g25\)[^}]*background: var\(--g800\)/);
     expect(css("touch-chrome.css")).toMatch(/html\[data-width="compact"\] \.fp-chip \{[^}]*--ink: #1c1917/);
   });
