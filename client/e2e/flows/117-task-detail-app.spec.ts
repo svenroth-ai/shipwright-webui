@@ -150,10 +150,19 @@ test.describe("phone", { tag: ["@FR-01.38"] }, () => {
     await expect(page.getByTestId("folder-tree-row-notes.md")).toBeVisible();
   });
 
+  // @covers FR-01.38
   test("the header menu is a sheet", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
     await openTask(page);
+    // Hold the real entrance at its first frame, then let it finish before measuring the visible targets.
+    const hold = await page.addStyleTag({ content: '.sw-sheet--bottom[data-testid="task-detail-menu"] { animation-play-state: paused; }' });
     await page.getByTestId("task-detail-menu-trigger").tap();
-    await expect(page.getByTestId("task-detail-menu")).toHaveClass(/sw-sheet--bottom/);
+    const menu = page.getByTestId("task-detail-menu");
+    await expect(menu).toHaveClass(/sw-sheet--bottom/);
+    await expect(menu).toHaveCSS("animation-name", "sw-sheet-up");
+    expect(await menu.evaluate((el) => el.getBoundingClientRect().top)).toBeGreaterThanOrEqual(page.viewportSize()!.height - 1);
+    await hold.evaluate((el) => { el.parentNode?.removeChild(el); });
+    await expect(menu).toHaveCSS("transform", "none");
     await expect(page.getByTestId("task-detail-menu-move-project")).toBeVisible();
     await expect(page.getByTestId("task-detail-menu").locator(".sw-actions > button").last()).toHaveText("Delete task");
     expect(await measure(page, "smallTargets(44)")).toEqual([]);
@@ -270,6 +279,16 @@ test.describe("desktop", { tag: ["@FR-01.38"] }, () => {
     }
   });
 
+  test("the task menu marks ordinary and destructive keyboard focus", async ({ page }) => {
+    await openTask(page);
+    await page.getByTestId("task-detail-menu-trigger").press("ArrowDown");
+    for (const id of ["rename", "delete"]) {
+      if (id === "delete") await page.keyboard.press("End");
+      const item = page.getByTestId(`task-detail-menu-${id}`);
+      await expect(item).toBeFocused();
+      await expect(item).toHaveCSS("outline", "rgb(14, 122, 107) solid 2px");
+    }
+  });
   test("a Ship's Log style link opens Mission without changing the saved tab", async ({ page }) => {
     await openTask(page, "?pane=mission");
     await expect(page.getByTestId("mission-tab-mission")).toHaveAttribute("aria-checked", "true");

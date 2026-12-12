@@ -103,6 +103,22 @@ describe("MasterRunLaunchButton", () => {
     expect(btn).toHaveAttribute("data-mode", "launch");
   });
 
+  // @covers FR-01.38
+  it.each([false, true])("styles only fresh Launch as primary (strip=%s)", (strip) => {
+    const id = strip ? `strip-${TESTID}` : TESTID;
+    const primary = strip ? "lane-strip-btn--primary" : "lane-body-btn--primary";
+    const props = { config: makeConfig(), project: PROJECT, strip };
+    const { rerender } = render(<MasterRunLaunchButton {...props} />);
+    expect(screen.getByTestId(id)).toHaveClass(primary);
+
+    rerender(<MasterRunLaunchButton {...props} label="Resume" />);
+    expect(screen.getByTestId(id)).not.toHaveClass(primary);
+
+    taskList = [masterShadow({ firstJsonlObservedAt: "2026-07-09T00:00:00Z" })];
+    rerender(<MasterRunLaunchButton {...props} />);
+    expect(screen.getByTestId(id)).not.toHaveClass(primary);
+  });
+
   // @covers FR-01.01
   it("labels the button 'Launch' when a master shadow exists but its JSONL is not yet observed", () => {
     taskList = [masterShadow({ firstJsonlObservedAt: undefined })];

@@ -1,0 +1,21 @@
+{
+  "screens": {
+    "board": "3e93659e2551b7a0c39226722f7b9510496b77bbfb8bd17b488eaf533a2d1753",
+    "board-chips": null,
+    "board-list": "174ccaa8a7571672610542649aaaa101d3e9a970993f90a445115a5bd282bddf",
+    "board-menu": null,
+    "board-launch-failure": null,
+    "terminal": "1aa6076ca76d95dfaf3253a4746523124be1ae3bdb2ed221372cf6db8e2bff19",
+    "task-menu": "368c15b57546e838f21b71a16b308d142e38607da588ba713f86c663d8fe3d51",
+    "task-grade": null,
+    "task-mission": "f31e27efffe14640739f159a119cf2bd5a685742c907c75457e9080b75165c05",
+    "task-live": null,
+    "task-launch-failure": null,
+    "triage-snooze": "17424c11c466c72b671f417c0ee76cf9110eed2745a3009c487f74c5fda9df51",
+    "triage-filters": "52a1e2323edaa1e78d2b0de93185e6a2e2309ff31c9341b6fa02573f0dbc9a12",
+    "settings": "afa87112397ba8c34328aacc663e8bc4c04628a86bfc4da9f9c9aece1d13d66d",
+    "project-settings": "c66b088b62e20ea88fbe51650b092a85f123fb950747a033b7eedf93e841e1b8",
+    "ships-log": "d264f63d4ca9ddc02ff3fd44493c09f3adfafb10db58f19588c0bf381fdde961",
+    "inbox-detail": null
+  }
+}

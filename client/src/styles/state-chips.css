@@ -1,0 +1,9 @@
+/* Shared state chips on the board, list, task title bar and in Settings (FR-01.38). */
+.sw-chip {
+  display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; border: 0; border-radius: 999px;
+  background: var(--g100); color: var(--g700); font-size: 13px; font-weight: 500; white-space: nowrap;
+}
+.sw-chip::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 999px; background: var(--dot-c, var(--g500)); }
+.sw-chip > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* The session badge already draws its own dot. */
+.sw-session-draft::before { content: none; }

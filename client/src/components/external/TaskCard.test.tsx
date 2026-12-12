@@ -9,7 +9,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { describe, it, expect, vi } from "vitest";
@@ -50,11 +50,13 @@ function renderCard(task: ExternalTask) {
 }
 
 describe("TaskCard — phase badge (AC-B)", () => {
+  // @covers FR-01.38
   it("renders phase badge when task.phaseLabel and task.phase are set", () => {
     renderCard(baseTask({ phase: "compliance", phaseLabel: "Compliance" }));
     const badge = screen.getByTestId("task-card-phase-task-1");
     expect(badge.textContent).toContain("Compliance");
     expect(badge.dataset.phase).toBe("compliance");
+    expect(badge.querySelector("svg.lucide-layers[aria-hidden=true]")).toBeInTheDocument();
   });
 
   it("does NOT render a phase badge when phase is missing (pre-iterate task)", () => {
@@ -62,17 +64,16 @@ describe("TaskCard — phase badge (AC-B)", () => {
     expect(screen.queryByTestId("task-card-phase-task-1")).toBeNull();
   });
 
-  it("does NOT render a phase badge when only phase (no label) is set", () => {
-    // Defensive — the server persists them together, but if a corrupt row
-    // has only phase, we prefer no badge over a badge with an empty label.
-    renderCard(baseTask({ phase: "build" }));
-    expect(screen.queryByTestId("task-card-phase-task-1")).toBeNull();
+  // @covers FR-01.38
+  it("preserves a persisted phase ID when its label is missing and the title suggests a different phase", () => {
+    renderCard(baseTask({ phase: "compliance", title: "Fix delivery" }));
+    const badge = screen.getByTestId("task-card-phase-task-1");
+    expect(badge).toHaveTextContent("Compliance");
+    expect(badge).toHaveAttribute("data-phase", "compliance");
+    expect(badge).toHaveAttribute("data-phase-source", "task");
   });
 
-  it("falls back to build palette for unknown phase ids (render-safe)", () => {
-    // We render the label verbatim but the dot + chip color fall back
-    // to the `build` palette via getPhaseStyle. Just assert the badge
-    // renders — the fallback is covered in phaseStyle unit tests.
+  it("shows a custom persisted phase label", () => {
     renderCard(baseTask({ phase: "future-unknown", phaseLabel: "Future" }));
     const badge = screen.getByTestId("task-card-phase-task-1");
     expect(badge.textContent).toContain("Future");
@@ -237,6 +238,7 @@ describe("TaskCard — project pill (ADR-105)", () => {
     expect(pill.textContent).toContain("project-001");
   });
 
+  // @covers FR-01.38
   it("places the project pill as the leftmost element of the meta row (left of the status pill)", () => {
     renderCardWithProjects(baseTask({ projectId: "project-001", state: "active" }), [
       makeProject({ id: "project-001", name: "Webui" }),
@@ -245,16 +247,10 @@ describe("TaskCard — project pill (ADR-105)", () => {
     expect(metaRow.firstElementChild).toBe(
       screen.getByTestId("task-card-project-task-1"),
     );
-    // The status pill text ("active") must appear after the project pill.
-    const pill = screen.getByTestId("task-card-project-task-1");
-    const statePillText = Array.from(metaRow.children).find(
-      (el) => el.textContent === "active",
-    );
-    expect(statePillText).toBeTruthy();
-    expect(
-      pill.compareDocumentPosition(statePillText as Node) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    const statePill = within(metaRow).getByTestId("session-state");
+    expect(statePill).toHaveAttribute("data-state", "active");
+    expect(statePill).toHaveTextContent(/^In progress$/);
+    expect(statePill.previousElementSibling).toBe(metaRow.firstElementChild);
   });
 
   it("colors the pill with the project's custom accent color when settings.color is set", () => {

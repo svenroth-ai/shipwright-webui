@@ -196,10 +196,13 @@ describe("TaskList — title-column truncation (no right-cutoff regression)", ()
 });
 
 describe("TaskList — state word (FR-01.38)", () => {
+  // Keep the historical test ID; the shared badge now formats its own label.
   // @covers FR-01.38
   it("shows the state word unchanged inside the word span the touch capital letter hooks onto", () => {
     renderList([baseTask({ taskId: "t-st", state: "awaiting_external_start" })]);
-    const pill = document.querySelector('[data-state="awaiting_external_start"]');
-    expect(pill?.querySelector(".sw-session-word")?.textContent).toBe("awaiting_external_start");
+    const pill = screen.getByTestId("session-state");
+    expect(pill.getAttribute("data-state")).toBe("awaiting_external_start");
+    expect(pill.textContent).toBe("Awaiting launch");
+    expect(pill.querySelector('[aria-hidden="true"]')).not.toBeNull();
   });
 });

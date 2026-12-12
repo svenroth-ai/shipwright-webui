@@ -1,0 +1,18 @@
+{
+  "run_id": "iterate-2026-12-11-2-chips-menus-accent",
+  "date": "2026-12-11",
+  "section": "Iterate — change: task chips, menus and accent",
+  "title": "Share task chips and keep saved phase identity",
+  "context": "Board, List and Task Detail showed the same state or phase differently, and demanding both saved phase fields made tasks with a valid saved ID lose their phase on some surfaces.",
+  "decision": "Share chip rendering and phase resolution. Plain sessions show no phase; a saved ID wins with its saved label or canonical display fallback; an Iterate action without a saved ID remains Iterate; only the other actions fall back to the title.",
+  "consequences": "Long labels truncate without hiding actions. The shared native switch uses mouse dimensions only for mouse mode and keeps touch dimensions otherwise.",
+  "rationale": "A saved phase ID is meaningful by itself; a saved label without an ID can label a recognized title fallback, but cannot establish phase identity.",
+  "rejected": "Do not parse Iterate titles, duplicate label policy by surface, or infer switch sizing from viewport width.",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes": [
+    "ADR-136"
+  ]
+}

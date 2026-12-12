@@ -4,8 +4,8 @@ input.sw-switch[type="checkbox"] {
   appearance: none;
   position: relative;
   flex: none;
-  width: 51px;
-  height: 31px;
+  width: var(--switch-width, 51px);
+  height: var(--switch-height, 31px);
   margin: 0;
   border-radius: 999px;
   border: 1px solid var(--g500);
@@ -15,16 +15,24 @@ input.sw-switch[type="checkbox"] {
 input.sw-switch[type="checkbox"]::before {
   content: "";
   position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 27px;
-  height: 27px;
+  top: var(--switch-inset, 2px);
+  left: var(--switch-inset, 2px);
+  width: var(--switch-thumb, 27px);
+  height: var(--switch-thumb, 27px);
   border-radius: 50%;
   background: var(--color-surface);
   box-shadow: 0 1px 3px rgba(0, 0, 0, .3);
 }
 input.sw-switch[type="checkbox"]:checked { background: var(--color-text); }
-input.sw-switch[type="checkbox"]:checked::before { transform: translateX(20px); }
+input.sw-switch[type="checkbox"]:checked::before { transform: translateX(var(--switch-travel, 20px)); }
+/* Match the shell's primary pointer mode, irrespective of width. */
+html[data-input="mouse"] input.sw-switch[type="checkbox"] {
+  --switch-width: 36px;
+  --switch-height: 22px;
+  --switch-thumb: 18px;
+  --switch-inset: 1px;
+  --switch-travel: 14px;
+}
 input.sw-switch[type="checkbox"]:focus-visible,
 html[data-input] [role="dialog"] input.sw-switch[type="checkbox"]:focus-visible {
   outline: 2px solid var(--accent);

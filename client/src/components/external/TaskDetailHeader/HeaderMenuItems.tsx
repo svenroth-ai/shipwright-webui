@@ -6,10 +6,11 @@
 import { Fragment } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 
-import { headerMenuEntries, type HeaderMenuEntry, type HeaderMenuItemsProps } from "./headerMenuModel";
+import { headerSheetEntries, type HeaderMenuEntry, type HeaderMenuItemsProps } from "./headerMenuModel";
 
 const ITEM =
-  "flex w-full cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[12px] outline-none transition ";
+  "flex w-full cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[12px] outline-none transition " +
+  "focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent)] ";
 
 function itemClass(entry: HeaderMenuEntry): string {
   if (entry.danger) return `${ITEM}text-[var(--color-error,#DC2626)] hover:bg-[var(--color-error,#DC2626)]/10`;
@@ -40,7 +41,7 @@ export function HeaderMenuItems(props: HeaderMenuItemsProps) {
         className="z-50 min-w-[200px] rounded-lg border border-[var(--color-border,#e0dbd4)] bg-[var(--color-surface,#ffffff)] p-1 shadow-[var(--shadow-card,0_6px_30px_rgba(0,0,0,0.10))]"
         data-testid="task-detail-menu"
       >
-        {headerMenuEntries(props).map((entry) => (
+        {headerSheetEntries(props).map((entry) => (
           <Fragment key={entry.id}>
             {entry.separatorBefore && <DropdownMenu.Separator className="my-1 h-px bg-[var(--color-border,#e0dbd4)]" />}
             <DropdownMenu.Item
@@ -50,9 +51,9 @@ export function HeaderMenuItems(props: HeaderMenuItemsProps) {
               data-testid={`task-detail-menu-${entry.id}`}
             >
               <entry.icon
-                size={14}
-                className={entry.danger ? "text-[var(--color-error,#DC2626)]" : "text-[var(--color-muted,#6b7280)]"}
-                style={entry.id === "toggle-debug" ? { transform: props.showDebug ? "none" : "rotate(180deg)" } : undefined}
+                size={16}
+                aria-hidden="true"
+                className={entry.danger ? "shrink-0 text-[var(--color-error,#DC2626)]" : "shrink-0 text-[var(--color-muted,#6b7280)]"}
               />
               {entry.label}
             </DropdownMenu.Item>

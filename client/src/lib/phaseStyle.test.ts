@@ -123,6 +123,7 @@ describe("resolveTaskPhase (2026-05-27 — actionId-aware phase resolution)", ()
     ).toBeNull();
   });
 
+  // @covers FR-01.38
   it("prefers persisted phase + phaseLabel pair", () => {
     expect(
       resolveTaskPhase({
@@ -131,7 +132,7 @@ describe("resolveTaskPhase (2026-05-27 — actionId-aware phase resolution)", ()
         phaseLabel: "Compliance",
         title: "audit drift",
       }),
-    ).toEqual({ id: "compliance", label: "Compliance" });
+    ).toEqual({ id: "compliance", label: "Compliance", source: "task" });
   });
 
   // Regression: iterate-2026-05-27-fix-phase-pill-iterate-title-fallback.
@@ -140,24 +141,26 @@ describe("resolveTaskPhase (2026-05-27 — actionId-aware phase resolution)", ()
   // tasks must always resolve to the iterate phase when no phase is
   // persisted, since the action and the phase share an axis and iterate
   // titles are free-form bug/feature descriptions.
+  // @covers FR-01.38
   it("resolves new-iterate without persisted phase to iterate (never title-derived)", () => {
     expect(
       resolveTaskPhase({
         actionId: "new-iterate",
         title: "Fix for SBOM: 2 undeclared license(s) in plugins/...",
       }),
-    ).toEqual({ id: "iterate", label: "Iterate" });
+    ).toEqual({ id: "iterate", label: "Iterate", source: "action-default" });
     expect(
       resolveTaskPhase({
         actionId: "new-iterate",
         title: "Implement new dashboard layout",
       }),
-    ).toEqual({ id: "iterate", label: "Iterate" });
+    ).toEqual({ id: "iterate", label: "Iterate", source: "action-default" });
     expect(
       resolveTaskPhase({ actionId: "new-iterate", title: "Plan the rewrite" }),
-    ).toEqual({ id: "iterate", label: "Iterate" });
+    ).toEqual({ id: "iterate", label: "Iterate", source: "action-default" });
   });
 
+  // @covers FR-01.38
   it("server-persisted phase still wins for new-iterate tasks", () => {
     // If the iterate skill ever decides to persist a different phase
     // (currently it doesn't, but the contract should hold), respect it.
@@ -168,26 +171,31 @@ describe("resolveTaskPhase (2026-05-27 — actionId-aware phase resolution)", ()
         phaseLabel: "Build",
         title: "anything",
       }),
-    ).toEqual({ id: "build", label: "Build" });
+    ).toEqual({ id: "build", label: "Build", source: "task" });
   });
 
+  // @covers FR-01.38
   it("falls back to title-keyword derivation for non-iterate, non-plain actions", () => {
     expect(
       resolveTaskPhase({ actionId: "new-task", title: "Plan the rewrite" }),
-    ).toEqual({ id: "plan", label: "Plan" });
+    ).toEqual({ id: "plan", label: "Plan", source: "title-fallback" });
     expect(
       resolveTaskPhase({ actionId: "new-task", title: "Random title" }),
     ).toBeNull();
   });
 
-  it("requires both phase + phaseLabel for the persisted path (matches TaskDetailHeader semantics)", () => {
-    // Only phase, no label → falls through to actionId/title logic.
-    expect(
-      resolveTaskPhase({
-        actionId: "new-iterate",
-        phase: "build",
-        title: "anything",
-      }),
-    ).toEqual({ id: "iterate", label: "Iterate" });
+  // @covers FR-01.38
+  it("keeps the saved phase and supplies its own label, not the title's or action's phase", () => {
+    expect(resolveTaskPhase({ actionId: "new-iterate", phase: "compliance", title: "Fix delivery" }))
+      .toEqual({ id: "compliance", label: "Compliance", source: "task" });
+    expect(resolveTaskPhase({ phase: "custom-review", title: "Fix delivery" }))
+      .toEqual({ id: "custom-review", label: "custom-review", source: "task" });
+  });
+
+  // @covers FR-01.38
+  it("keeps a saved label when a legacy title supplies the missing ID", () => {
+    expect(resolveTaskPhase({ phaseLabel: "Delivery audit", title: "Plan delivery" }))
+      .toEqual({ id: "plan", label: "Delivery audit", source: "title-fallback" });
+    expect(resolveTaskPhase({ phaseLabel: "Delivery audit", title: "Release notes" })).toBeNull();
   });
 });

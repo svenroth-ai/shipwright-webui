@@ -70,7 +70,7 @@ describe("TaskCard — whose-session pill (AS-3)", () => {
     expect(pills).toHaveLength(1);
     // Meta row order: project pill, state pill, assistant pill (mockup 03-board).
     const statePill = pills[0].previousElementSibling;
-    expect(statePill).toHaveTextContent("draft");
+    expect(statePill).toHaveTextContent(/^Draft$/);
     expect(statePill?.previousElementSibling).toBe(screen.getByTestId("task-card-project-task-1"));
     expect(screen.queryByTestId("task-card-lead-glyph-task-1")).toBeNull();
     expect(screen.queryByTestId("task-card-claim-task-1")).toBeNull();

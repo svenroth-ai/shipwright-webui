@@ -1,0 +1,1 @@
+- **iterate-2026-12-11-2-chips-menus-accent** (2026-12-11): Component — Board cards, task lists and task headers reuse state and phase rendering; the shared native switch sizes to the shell input mode. → decision_log (ADR via Run-ID: iterate-2026-12-11-2-chips-menus-accent)

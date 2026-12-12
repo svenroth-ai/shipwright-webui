@@ -113,9 +113,12 @@ describe("TriageSnoozeMenu", () => {
   it("the date button stays off until a valid date is picked, then snoozes", async () => {
     h.snooze.mockResolvedValue({ ok: true });
     open();
+    fireEvent.click(await screen.findByRole("button", { name: "Pick a date…" }));
+    const date = screen.getByTestId("triage-snooze-date");
+    expect(document.activeElement).toBe(date);
     const go = (await screen.findByTestId("triage-snooze-date-go")) as HTMLButtonElement;
     expect(go.disabled).toBe(true);
-    fireEvent.change(screen.getByTestId("triage-snooze-date"), { target: { value: "2099-01-01" } });
+    fireEvent.change(date, { target: { value: "2099-01-01" } });
     expect(go.disabled).toBe(false);
     fireEvent.click(go);
     await waitFor(() => expect(h.snooze.mock.calls[0][0].revisitAt).toBe("2099-01-01"));

@@ -21,7 +21,7 @@ import {
   type SeededProject,
 } from "../helpers/fixtures";
 import { apiUrl } from "../helpers/env";
-import { freezeClock, nonDeterministicRegions, settle } from "./stabilize";
+import { freezeClock, nonDeterministicRegions, projectTaskDetailState, settle } from "./stabilize";
 
 test.describe("visual: task detail", () => {
   let project: SeededProject;
@@ -70,30 +70,18 @@ test.describe("visual: task detail", () => {
     });
   });
 
-  // A12, AC6 — the Mission tab in the LIVE (mid-run) state. The isolated harness
-  // has no live Claude to drive a task to `state: "active"`, so we override ONLY
-  // that projected field on the task GET (everything else is the real seeded task):
-  // the Record rail then shows a `now` frontier and the Operation card renders its
-  // live layout. With no run facts the verdict is still the honest neutral state —
-  // the live/done difference here is the rail frontier + the header, not a fake
-  // verdict. This is the ONLY additional route this iterate baselines.
+  // A12, AC6 — capture the active task header and the Mission shell. With no
+  // run facts the Mission verdict stays neutral rather than faking progress.
   // @covers FR-01.66
   test("task-detail-mission-live", async ({ page }) => {
-    await page.route(
-      (u) => u.pathname.endsWith(`/api/external/tasks/${taskId}`),
-      async (route) => {
-        const res = await route.fetch();
-        const body = await res.json();
-        if (body?.task) body.task.state = "active";
-        await route.fulfill({ response: res, json: body });
-      },
-    );
+    await projectTaskDetailState(page, taskId, "active");
 
     await page.goto(`/tasks/${taskId}`);
     await page.getByTestId("mission-tab-mission").click();
     await expect(page.getByTestId("record-rail")).toBeVisible();
     await expect(page.getByTestId("operation-card")).toBeVisible();
     await settle(page);
+    await expect(page.getByTestId("task-state-badge")).toHaveAttribute("data-state", "active");
 
     await expect(page).toHaveScreenshot("task-detail-mission-live.png", {
       fullPage: true,

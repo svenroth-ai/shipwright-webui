@@ -25,14 +25,14 @@ import {
   REGISTER_MANUALLY_ROUTE,
 } from "./CreateMenuIntentItems";
 
-function wrap() {
+function wrap(neutralIcon = false) {
   return render(
     <MemoryRouter>
       <DropdownMenu.Root defaultOpen>
         <DropdownMenu.Trigger>open</DropdownMenu.Trigger>
         <DropdownMenu.Content>
           <CreateMenuHeading />
-          <GuidedWizardMenuItem />
+          <GuidedWizardMenuItem neutralIcon={neutralIcon} />
           <CreateMenuSeparator />
           <RegisterManuallyMenuItem />
         </DropdownMenu.Content>
@@ -63,6 +63,14 @@ describe("CreateMenuIntentItems", () => {
     expect(
       screen.getByTestId("create-menu-register-manually").textContent,
     ).toMatch(/Register a project manually/);
+  });
+
+  // @covers FR-01.38
+  it.each([false, true])("keeps the icon accent unless the caller opts out (neutral=%s)", (neutral) => {
+    wrap(neutral);
+    const icon = screen.getByTestId("create-menu-guided").querySelector<HTMLElement>('span[aria-hidden="true"]');
+    expect(icon).not.toBeNull();
+    expect(icon!.style.background).toBe(neutral ? "" : "rgb(204, 251, 241)");
   });
 
   it("Guided navigates to the wizard", () => {

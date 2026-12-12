@@ -39,6 +39,8 @@ import { HeaderMenu } from "../TaskDetailHeader/HeaderMenu";
 import { useTerminalExpanded } from "../../../hooks/useTerminalExpanded";
 import { Instruments } from "./Instruments";
 import { MissionMetaLine } from "./MissionMetaLine";
+import { TaskCardPhaseBadge } from "../TaskCardPhaseBadge";
+import { TaskStateBadge } from "../TaskStateBadge";
 import { workSessionRunning } from "../../../lib/workSession";
 import { OpenTerminalButton } from "../OpenTerminalButton";
 
@@ -192,10 +194,11 @@ export function MissionTopRow({ task, modelName }: Props) {
                   </span>
                 )}
               </div>
-              {!phoneLayout && (
+              {!smallScreen && (
                 <div className="task-head-sub mc-top-extra flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1" data-testid="task-detail-sub-row">
-                  <Instruments task={task} />
-                  {narrow ? descriptionToggle : (
+                  {!phoneLayout && <Instruments task={task} />}
+                  <TaskStateBadge taskStateId={task.taskStateId} taskId={task.taskId} />
+                  {phoneLayout || narrow ? <><TaskCardPhaseBadge task={task} testId="task-detail-phase" />{!phoneLayout && descriptionToggle}</> : (
                     <MissionMetaLine task={task} startedAt={startedAt} lastEventAt={lastEventAt} modelName={modelName} trailing={descriptionToggle} />
                   )}
                 </div>
@@ -252,7 +255,7 @@ export function MissionTopRow({ task, modelName }: Props) {
               startedAt={startedAt}
               lastEventAt={lastEventAt}
               modelName={modelName}
-              trailing={descriptionToggle}
+              trailing={<><TaskStateBadge taskStateId={task.taskStateId} taskId={task.taskId} />{descriptionToggle}</>}
             />
           </div>
 

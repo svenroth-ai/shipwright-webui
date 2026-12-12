@@ -20,14 +20,14 @@
  */
 import { useState } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { ChevronRight, MoreHorizontal } from "lucide-react";
+import { ArchiveRestore, Check, ChevronRight, MoreHorizontal, Move, Pencil, RotateCcw, Trash2 } from "lucide-react";
 
 import { useWidthClass } from "../../hooks/useWidthClass";
 import { TaskCardActionSheet } from "./TaskCardActionSheet";
 import { MOVE_COLUMNS, type TaskCardMenuProps } from "./taskCardMenuModel";
 
 const ITEM_CLASS =
-  "cursor-pointer rounded px-2 py-1 text-[var(--color-text)] outline-none data-[highlighted]:bg-[var(--color-muted-bg)]";
+  "flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-[var(--color-text)] outline-none data-[highlighted]:bg-[var(--color-muted-bg)] [&>svg]:shrink-0";
 
 const TRIGGER_CLASS =
   "rounded p-1 text-[var(--color-muted)] transition-colors hover:bg-[var(--color-muted-bg)] hover:text-[var(--color-text)]";
@@ -98,7 +98,7 @@ export function TaskCardMenu(props: TaskCardMenuProps) {
             className={ITEM_CLASS}
             data-testid={`task-card-edit-${taskId}`}
           >
-            Edit task
+            <Pencil size={16} aria-hidden="true" /> Edit task
           </DropdownMenu.Item>
           {/* iterate-2026-06-17 — accessible "Move to column" submenu: the
               keyboard / touch / screen-reader path for the board DnD. Pure
@@ -111,7 +111,8 @@ export function TaskCardMenu(props: TaskCardMenuProps) {
                 className={`${ITEM_CLASS} flex items-center justify-between data-[state=open]:bg-[var(--color-muted-bg)]`}
                 data-testid={`task-card-movecol-trigger-${taskId}`}
               >
-                <span>Move to…</span>
+                <Move size={16} aria-hidden="true" />
+                <span className="flex-1">Move to…</span>
                 <ChevronRight size={14} aria-hidden="true" />
               </DropdownMenu.SubTrigger>
               <DropdownMenu.Portal>
@@ -144,11 +145,10 @@ export function TaskCardMenu(props: TaskCardMenuProps) {
               className={ITEM_CLASS}
               data-testid={`task-card-backlog-${taskId}`}
             >
-              Move to Backlog
+              <ArchiveRestore size={16} aria-hidden="true" /> Move to Backlog
             </DropdownMenu.Item>
           )}
-          {/* iterate-2026-05-31-reopen-done-task: done → draft. The card then
-              shows Resume (firstJsonlObservedAt is set), not a fresh Launch. */}
+          {/* Done → draft, preserving the session. */}
           {isDone && (
             <DropdownMenu.Item
               onClick={(ev) => ev.stopPropagation()}
@@ -156,7 +156,7 @@ export function TaskCardMenu(props: TaskCardMenuProps) {
               className={ITEM_CLASS}
               data-testid={`task-card-reopen-${taskId}`}
             >
-              Re-open
+              <RotateCcw size={16} aria-hidden="true" /> Re-open
             </DropdownMenu.Item>
           )}
           <DropdownMenu.Item
@@ -166,15 +166,16 @@ export function TaskCardMenu(props: TaskCardMenuProps) {
             className={`${ITEM_CLASS} data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40`}
             data-testid={`task-card-close-${taskId}`}
           >
-            Close (mark done)
+            <Check size={16} aria-hidden="true" /> Close (mark done)
           </DropdownMenu.Item>
+          <DropdownMenu.Separator className="my-1 h-px bg-[var(--color-border)]" />
           <DropdownMenu.Item
             onClick={(ev) => ev.stopPropagation()}
             onSelect={onDelete}
-            className="cursor-pointer rounded px-2 py-1 text-[var(--color-error)] outline-none data-[highlighted]:bg-[var(--color-error-bg)]"
+            className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-[var(--color-error)] outline-none data-[highlighted]:bg-[var(--color-error-bg)]"
             data-testid={`task-card-delete-${taskId}`}
           >
-            Delete (remove from board)
+            <Trash2 size={16} className="shrink-0" aria-hidden="true" /> Delete (remove from board)
           </DropdownMenu.Item>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>

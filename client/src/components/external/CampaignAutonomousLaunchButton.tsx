@@ -90,7 +90,7 @@ export function CampaignAutonomousLaunchButton({
         onClick={() => canLaunch && setOpen(true)}
         disabled={!canLaunch}
         data-testid={`campaign-autonomous-launch-${slug}`}
-        className="lane-body-btn"
+        className={attached ? "lane-body-btn" : "lane-body-btn lane-body-btn--primary"}
         title={
           attached
             ? "A run is already attached to this campaign — launching again would spawn a second orchestrator."

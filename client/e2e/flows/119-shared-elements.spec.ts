@@ -15,7 +15,6 @@ const ACCENT = "rgb(65, 201, 176)";
 const FIELD_FRAME = "rgb(168, 162, 158)";
 const BARE = "rgba(0, 0, 0, 0)";
 const PILL_TEXT = "rgb(68, 64, 60)";
-const QUIET_TEXT = "rgb(121, 113, 107)";
 
 let board: BoardFixture | undefined;
 test.beforeEach(async ({ page, request }) => {
@@ -155,7 +154,7 @@ for (const viewport of [TABLET, { width: 1180, height: 820 }]) {
     // @covers FR-01.38
     test("state labels render dark and the tapped split button keeps its fill", async ({ page }) => {
       await open(page);
-      await expect(page.getByTestId("session-state").first()).toHaveCSS("color", QUIET_TEXT);
+      await expect(page.getByTestId("session-state").filter({ hasText: /^Draft$/ }).first()).toHaveCSS("color", PILL_TEXT);
       const primary = page.getByTestId("create-menu-primary");
       await primary.hover();
       await expect(primary).not.toHaveCSS("background-color", BARE);

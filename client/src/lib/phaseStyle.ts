@@ -93,9 +93,9 @@ export function getPhaseStyle(phaseId: string | undefined): PhaseStyle {
  *
  * Priority (highest to lowest):
  *   1. `new-plain` action → no phase (free-form chat title).
- *   2. Server-persisted `phase` + `phaseLabel` pair (both required) →
- *      use as-is.
- *   3. `new-iterate` action → always "Iterate", never title-derived.
+ *   2. Server-persisted `phase` → use its saved label, or a label from that
+ *      ID if missing. The title must not override an established identity.
+ *   3. `new-iterate` action without a phase → "Iterate", never title-derived.
  *      The action and the phase share an axis; iterate titles are
  *      free-form bug/feature descriptions (e.g. "Fix for SBOM …") and
  *      would otherwise mis-match the title-keyword regex.
@@ -110,15 +110,22 @@ export function resolveTaskPhase(task: {
   phase?: string | null;
   phaseLabel?: string | null;
   title?: string | null;
-}): { id: string; label: string } | null {
+}): { id: string; label: string; source: "task" | "action-default" | "title-fallback" } | null {
   if (task.actionId === "new-plain") return null;
-  if (task.phase && task.phaseLabel) {
-    return { id: task.phase, label: task.phaseLabel };
+  const id = task.phase?.trim();
+  const label = task.phaseLabel?.trim();
+  if (id) {
+    const key = id.toLowerCase();
+    const defaultLabel = Object.hasOwn(PHASE_STYLES, key)
+      ? key.charAt(0).toUpperCase() + key.slice(1)
+      : id;
+    return { id, label: label || defaultLabel, source: "task" };
   }
   if (task.actionId === "new-iterate") {
-    return { id: "iterate", label: "Iterate" };
+    return { id: "iterate", label: "Iterate", source: "action-default" };
   }
-  return derivePhaseFromTitle(task.title ?? undefined);
+  const fallback = derivePhaseFromTitle(task.title ?? undefined);
+  return fallback ? { id: fallback.id, label: label || fallback.label, source: "title-fallback" } : null;
 }
 
 export function derivePhaseFromTitle(

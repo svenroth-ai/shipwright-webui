@@ -58,7 +58,6 @@ export function Instruments({ task }: Props) {
       <Chip
         label="Grade"
         value={grade}
-        highlight
         emptyHint="grade not available yet"
         testid="instr-grade"
       />
@@ -81,20 +80,18 @@ export function Instruments({ task }: Props) {
 function Chip({
   label,
   value,
-  highlight,
   emptyHint,
   testid,
 }: {
   label: string;
   value: string | null;
-  highlight?: boolean;
   emptyHint: string;
   testid: string;
 }) {
   const empty = value == null;
   return (
     <span
-      className={`instr${highlight ? " hl" : ""}`}
+      className="instr"
       data-testid={testid}
       data-empty={empty || undefined}
     >

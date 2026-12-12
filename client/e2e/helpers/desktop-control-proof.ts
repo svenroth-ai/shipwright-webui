@@ -215,7 +215,7 @@ export async function capture(page: Page, name: string, target: Locator) {
       id: el.getAttribute("data-testid") ?? el.id,
       tag: el.tagName, height: el.getBoundingClientRect().height, width: el.getBoundingClientRect().width,
       background: css.backgroundColor, selected: active ? getComputedStyle(active).backgroundColor : null,
-      appearance: css.appearance, outline: `${css.outlineStyle} ${css.outlineColor}`, arrow: css.backgroundImage !== "none", spare,
+      appearance: css.appearance, outline: `${css.outlineStyle} ${css.outlineColor}`, arrow: css.backgroundImage !== "none", spare, touch: matchMedia("(pointer: coarse)").matches,
     };
   }));
   expect(rows.length, `${name} controls`).toBeGreaterThan(0);
@@ -226,7 +226,7 @@ export async function capture(page: Page, name: string, target: Locator) {
       expect(row.selected, `${control} active segment`).toBe("rgb(255, 255, 255)");
     } else if (row.tag === "INPUT") {
       expect(row.appearance, `${control} switch`).toBe("none");
-      expect(row.height, `${control} switch track`).toBe(31);
+      expect([row.width, row.height], `${control} switch track`).toEqual(row.touch ? [51, 31] : [36, 22]);
     } else if (row.tag === "SELECT") {
       expect(row.appearance, `${control} select`).toBe("none");
       expect(row.arrow, `${control} chevron`).toBe(true);

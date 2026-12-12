@@ -33,7 +33,6 @@ import { useNavigate } from "react-router-dom";
 import {
   AlertTriangle,
   CheckCircle2,
-  Layers,
   ChevronDown,
   ChevronUp,
   Circle,
@@ -53,7 +52,8 @@ import {
 import {
   useDeleteExternalTask,
 } from "../../hooks/useExternalTasks";
-import { getPhaseStyle, derivePhaseFromTitle } from "../../lib/phaseStyle";
+import { TaskCardPhaseBadge } from "./TaskCardPhaseBadge";
+import { TaskStateBadge } from "./TaskStateBadge";
 import { LaunchOrOpenTerminal } from "./LaunchOrOpenTerminal";
 import { taskPrimaryAction } from "./useTaskActions";
 import { ConfirmDeleteDialog } from "./ConfirmDeleteDialog";
@@ -311,10 +311,13 @@ function TaskListRow({ task }: { task: ExternalTask }) {
           className="whitespace-nowrap px-4 py-3"
           data-testid={`task-list-cell-${task.taskId}-state`}
         >
-          <StatePill state={task.state} />
+          <div className="flex flex-wrap items-center gap-1">
+            <StatePill state={task.state} />
+            <TaskStateBadge taskStateId={task.taskStateId} taskId={task.taskId} />
+          </div>
         </td>
         <td
-          className="hidden whitespace-nowrap px-4 py-3 text-[12px] text-[var(--color-muted)] md:table-cell"
+          className="hidden max-w-36 whitespace-nowrap px-4 py-3 text-[12px] text-[var(--color-muted)] md:table-cell"
           data-testid={`task-list-cell-${task.taskId}-phase`}
         >
           {/* v0.4.2 — phase badge using the same source-priority chain
@@ -415,35 +418,7 @@ function TaskListRow({ task }: { task: ExternalTask }) {
  * stable width.
  */
 function PhaseCell({ task }: { task: ExternalTask }) {
-  // Plain Claude (new-plain) has no phase by design — title-keyword
-  // fallback would emit bogus phases for free-form chat titles. Render
-  // the em-dash placeholder so the column keeps a stable width.
-  if (task.actionId === "new-plain") {
-    return <span className="text-[var(--color-muted)]">—</span>;
-  }
-  const fallback = derivePhaseFromTitle(task.title);
-  const phaseId = task.phase ?? fallback?.id ?? null;
-  const phaseLabel = task.phaseLabel ?? fallback?.label ?? null;
-  if (!phaseId || !phaseLabel) {
-    return <span className="text-[var(--color-muted)]">—</span>;
-  }
-  const style = getPhaseStyle(phaseId);
-  return (
-    <span
-      className={`sw-phase-chip inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-medium ${style.cls}`}
-      data-testid={`task-list-phase-${task.taskId}`}
-      data-phase={phaseId}
-      data-phase-source={task.phase ? "task" : "title-fallback"}
-      title={`Phase: ${phaseLabel}`}
-    >
-      <span
-        className={`sw-phase-dot inline-block h-1.5 w-1.5 rounded-full ${style.dot}`}
-        aria-hidden="true"
-      />
-      <Layers size={13} className="sw-phase-ic hidden" aria-hidden="true" />
-      {phaseLabel}
-    </span>
-  );
+  return <TaskCardPhaseBadge task={task} testId={`task-list-phase-${task.taskId}`} empty={<span>—</span>} />;
 }
 
 function stateIcon(state: ExternalTaskState) {

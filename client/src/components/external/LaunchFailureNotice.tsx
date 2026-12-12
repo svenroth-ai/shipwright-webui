@@ -89,11 +89,13 @@ export function LaunchFailureNotice({
       }
       style={{ background: tint, borderColor: `color-mix(in srgb, ${fg} 35%, transparent)` }}
     >
-      <div className="flex items-center gap-1.5 font-semibold" style={{ color: fg }}>
-        <HeadIcon size={14} aria-hidden />
-        <span data-testid={`${testId}-title`}>{failure.title}</span>
+      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 font-semibold" style={{ color: fg }}>
+        <span className="inline-flex min-w-0 items-center gap-1.5">
+          <HeadIcon size={14} aria-hidden className="shrink-0" />
+          <span data-testid={`${testId}-title`}>{failure.title}</span>
+        </span>
         <span
-          className="ml-auto font-mono text-[12px] font-normal opacity-70"
+          className="ml-auto min-w-0 max-w-full text-right font-mono text-[12px] font-normal opacity-70 [overflow-wrap:anywhere]"
           data-testid={`${testId}-code`}
           title="machine reason"
         >

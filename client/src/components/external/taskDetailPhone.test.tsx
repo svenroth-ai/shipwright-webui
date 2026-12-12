@@ -165,7 +165,7 @@ describe("header menu", () => {
     const entries = headerSheetEntries(menuProps("active"));
     expect(entries.filter((e) => e.danger).map((e) => e.id)).toEqual(["delete"]);
     expect(entries.slice(-3).map((e) => e.id)).toEqual(["clear-history", "toggle-debug", "delete"]);
-    expect(entries.filter((e) => e.separatorBefore).map((e) => e.id)).toEqual(["clear-history"]);
+    expect(entries.filter((e) => e.separatorBefore).map((e) => e.id)).toEqual(["delete"]);
     render(<HeaderMenuSheet open onOpenChange={() => {}} entries={entries} />);
     expect(document.querySelectorAll(".sw-action-rule")).toHaveLength(1);
   });

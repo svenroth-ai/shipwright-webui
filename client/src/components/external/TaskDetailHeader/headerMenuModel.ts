@@ -92,7 +92,7 @@ export function headerSheetEntries(p: HeaderMenuItemsProps): HeaderMenuEntry[] {
     icon: SHEET_ICONS[e.id] ?? e.icon,
     danger: e.id === "delete",
     muted: false,
-    separatorBefore: e.id === "clear-history",
+    separatorBefore: e.id === "delete",
   }));
   const first = all.filter((e) => !SHEET_LAST.includes(e.id));
   return [...first, ...SHEET_LAST.flatMap((id) => all.filter((e) => e.id === id))];

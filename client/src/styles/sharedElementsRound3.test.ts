@@ -35,8 +35,7 @@ describe("shared elements, round 3", () => {
   it("makes the tablet create rows 44px and the phase chip a blue pill with the layers icon", () => {
     const c = css("touch-elements.css");
     expect(c).toMatch(/\[data-testid="create-menu-dropdown"\] \[role="menuitem"\] \{ min-height: 44px;/);
-    expect(c).toMatch(/\.sw-phase-chip \.sw-phase-ic \{ display: inline-block/);
-    expect(c).toMatch(/\.sw-phase-chip \.sw-phase-dot \{ display: none; \}/);
+    // Phase-chip appearance is asserted in Chromium by 125-polish-chips-menus.
   });
 
   // @covers FR-01.38

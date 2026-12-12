@@ -9,48 +9,12 @@
 
 import { AlertTriangle, CheckCircle2, Circle, Loader, PauseCircle, Zap } from "lucide-react";
 
-import { useInputMode } from "../../hooks/useWidthClass";
 import type { ExternalTaskState } from "../../lib/externalApi";
-import { sessionStateLabel } from "../../lib/sessionStateLabel";
+import { StateBadge } from "./TaskDetailHeader/StateBadge";
 
-/**
- * The SESSION state, verbatim — a quiet technical indicator (dot + word, no
- * filled pill) so it reads as machine liveness next to the user-owned, coloured
- * TASK-state badge (iterate-2026-12-02-board-task-state-search-triage-perf).
- */
+/** The session badge is separate from the user-owned task state. */
 export function StatePill({ state }: { state: ExternalTaskState }) {
-  const tone = statePillTone(state);
-  return (
-    <span
-      className="sw-session-state inline-flex items-center gap-1 text-[12px] font-medium"
-      data-state={state}
-      style={{ color: tone.fg }}
-      title={`Session state: ${state}`}
-      data-testid="session-state"
-    >
-      <span className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: tone.fg }} aria-hidden="true" />
-      <span className="sw-session-word">{sessionStateLabel(state, useInputMode() === "touch")}</span>
-    </span>
-  );
-}
-
-export function statePillTone(state: ExternalTaskState): { bg: string; fg: string } {
-  switch (state) {
-    case "active":
-      return { bg: "var(--color-warning-bg)", fg: "var(--color-warning-text)" };
-    case "awaiting_external_start":
-      return { bg: "var(--color-warning-bg)", fg: "var(--color-warning-text)" };
-    case "idle":
-      return { bg: "var(--color-muted-bg)", fg: "var(--color-muted)" };
-    case "jsonl_missing":
-    case "launch_failed":
-      return { bg: "var(--color-error-bg)", fg: "var(--color-error)" };
-    case "done":
-      return { bg: "var(--color-info-bg)", fg: "#2563eb" };
-    case "draft":
-    default:
-      return { bg: "var(--color-muted-bg)", fg: "var(--color-muted)" };
-  }
+  return <StateBadge state={state} testId="session-state" animate={false} />;
 }
 
 export function stateIcon(state: ExternalTaskState) {
