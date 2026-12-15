@@ -182,14 +182,14 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-15T14:55:19.124168+00:00",
+      "completed_at": "2026-12-15T15:22:57.937048+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "9fe1447d3c3cd0dc1a12a983271d119fb328b51a",
+      "reviewed_commit": "98e280e02845720fc99d4480581d4793feaaf7b9",
       "misfit_verdicts": [
         {
           "kind": "verdict",
