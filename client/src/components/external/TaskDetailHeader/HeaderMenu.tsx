@@ -214,7 +214,7 @@ export function HeaderMenu({
           <HeaderMenuSheet open={sheetOpen} onOpenChange={setSheetOpen} entries={headerSheetEntries({ ...items, onDeleteClick: onDeleteAsk })} title={task.title} />
         </>
       ) : (
-        <DropdownMenu.Root>
+        <DropdownMenu.Root modal={false}>
           <DropdownMenu.Trigger asChild>{trigger}</DropdownMenu.Trigger>
           <HeaderMenuItems {...items} />
         </DropdownMenu.Root>

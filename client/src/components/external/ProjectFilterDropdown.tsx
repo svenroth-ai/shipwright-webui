@@ -44,6 +44,7 @@ import { useExternalTasks } from "../../hooks/useExternalTasks";
 import { UNASSIGNED_PROJECT_ID } from "../../lib/projectIds";
 import { getProjectColor } from "../../lib/projectColor";
 import type { Project } from "../../types";
+import { menuLayer } from "../../lib/menuLayer";
 
 export interface ProjectFilterDropdownProps {
   /** Optional className forwarded to the root button (outer wrapper). */
@@ -165,7 +166,7 @@ export function ProjectFilterDropdown({
         </button>
       </DropdownMenu.Trigger>
 
-      <DropdownMenu.Portal>
+      <DropdownMenu.Portal container={menuLayer()}>
         <DropdownMenu.Content
           align="start"
           sideOffset={6}

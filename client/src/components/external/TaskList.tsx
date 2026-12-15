@@ -58,6 +58,7 @@ import { LaunchOrOpenTerminal } from "./LaunchOrOpenTerminal";
 import { taskPrimaryAction } from "./useTaskActions";
 import { ConfirmDeleteDialog } from "./ConfirmDeleteDialog";
 import { useDoneGuard } from "./useDoneGuard";
+import { menuLayer } from "../../lib/menuLayer";
 
 const NONTERMINAL_STATES: ExternalTaskState[] = [
   "active",
@@ -356,7 +357,7 @@ function TaskListRow({ task }: { task: ExternalTask }) {
                 {primary ?? <LaunchOrOpenTerminal task={task} variant="solid" color="green" size="xs" />}
               </span>
             )}
-            <DropdownMenu.Root>
+            <DropdownMenu.Root modal={false}>
               <DropdownMenu.Trigger asChild>
                 <button
                   type="button"
@@ -368,7 +369,7 @@ function TaskListRow({ task }: { task: ExternalTask }) {
                   <MoreHorizontal size={14} />
                 </button>
               </DropdownMenu.Trigger>
-              <DropdownMenu.Portal>
+              <DropdownMenu.Portal container={menuLayer()}>
                 <DropdownMenu.Content
                   align="end"
                   sideOffset={4}

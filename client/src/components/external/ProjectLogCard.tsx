@@ -25,7 +25,7 @@ import { ChevronRight, Folder, Settings as SettingsIcon, Target, Trash2 } from "
 import { useProjectFilter } from "../../hooks/useProjectFilter";
 import { useProjectCompliance } from "../../hooks/useProjectCompliance";
 import { buildProjectLogModel } from "../../lib/projectLogStats";
-import { openProjectLog } from "../../lib/projectNav";
+import { openProjectLog, projectLogHref } from "../../lib/projectNav";
 import { useStandaloneView } from "../../lib/standaloneView";
 import type { RunsResponse } from "../../lib/runDataApi";
 import type { Project } from "../../types";
@@ -88,29 +88,44 @@ export function ProjectLogCard({
     <div
       className="card log-card glass-card"
       data-testid={`projects-card-${project.id}`}
-      data-nav-item
-      role="link"
-      tabIndex={0}
-      onClick={openLog}
-      onKeyDown={(e) => {
-        // Enter on a button inside the card is that button's, not the card's.
-        if (e.target !== e.currentTarget) return;
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          openLog();
-        }
+      // A stretched link (FR-01.38): the name below is the link and covers the card, so the card holds buttons
+      // without being a link. This handler serves only a click that reaches the card without the link.
+      onClick={(e) => {
+        if (!e.defaultPrevented && !(e.target as Element).closest("a[href]")) openLog(); // a modified click on the link is the browser's
       }}
       style={{ cursor: project.synthesized ? "default" : "pointer" }}
     >
       <div className="lc-top">
         <span className="dot" aria-hidden="true" style={{ background: color }} />
-        <span className="lc-name" title={project.name}>
-          {project.name}
-          {project.synthesized && <span className="lc-synth"> (synthesized)</span>}
-          {project.shared && (
-            <span className="lc-synth" title="Web UI data is kept in this repository"> (shared)</span>
-          )}
-        </span>
+        {(() => {
+          const name = (
+            <>
+              {project.name}
+              {project.synthesized && <span className="lc-synth"> (synthesized)</span>}
+              {project.shared && (
+                <span className="lc-synth" title="Web UI data is kept in this repository"> (shared)</span>
+              )}
+            </>
+          );
+          return project.synthesized ? (
+            <span className="lc-name" title={project.name}>{name}</span>
+          ) : (
+            <a
+              className="lc-name lc-name-link no-touch-halo"
+              href={projectLogHref(project.id)}
+              data-nav-item
+              data-testid={`projects-link-${project.id}`}
+              title={project.name}
+              onClick={(e) => {
+                if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                e.preventDefault(); // the single navigation seam sets the project filter first
+                openLog();
+              }}
+            >
+              {name}
+            </a>
+          );
+        })()}
         <span className="grow" />
         {project.synthesized ? null : hasGrade ? (
           <ComplianceGradeBadge projectId={project.id} />

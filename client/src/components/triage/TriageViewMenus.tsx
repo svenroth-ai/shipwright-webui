@@ -20,6 +20,7 @@ import {
   MENU_LABEL,
   TOOLBAR_BUTTON,
 } from "./triageMenuStyles";
+import { menuLayer } from "../../lib/menuLayer";
 
 function cap(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
@@ -33,7 +34,7 @@ export function TriageGroupMenu({
   onChange: (g: GroupBy) => void;
 }) {
   return (
-    <DropdownMenu.Root>
+    <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger asChild>
         <button
           type="button"
@@ -48,7 +49,7 @@ export function TriageGroupMenu({
           <ChevronDown size={12} />
         </button>
       </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
+      <DropdownMenu.Portal container={menuLayer()}>
         <DropdownMenu.Content
           align="end"
           sideOffset={6}

@@ -35,6 +35,7 @@ import {
   type LeadTagPrefix,
 } from "../../lib/leadTags";
 import { useOrgChartPresence } from "../../hooks/useOrgChartPresence";
+import { menuLayer } from "../../lib/menuLayer";
 
 export interface LeadTagFilterOption {
   value: LeadTagPrefix;
@@ -67,7 +68,7 @@ interface LeadTagFilterProps {
 export function LeadTagFilterMenu({ counts, total, active, onToggle, onReset }: LeadTagFilterProps) {
   const hasActive = active.size > 0;
   return (
-    <DropdownMenu.Root>
+    <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger asChild>
         <button
           type="button"
@@ -87,7 +88,7 @@ export function LeadTagFilterMenu({ counts, total, active, onToggle, onReset }: 
           )}
         </button>
       </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
+      <DropdownMenu.Portal container={menuLayer()}>
         <DropdownMenu.Content
           align="end"
           sideOffset={6}

@@ -27,6 +27,7 @@ import {
   MENU_SEPARATOR,
   TOOLBAR_ICON_BUTTON,
 } from "./triageMenuStyles";
+import { menuLayer } from "../../lib/menuLayer";
 
 export interface TriageFilterMenuProps {
   view: TriageViewState;
@@ -63,7 +64,7 @@ export function TriageFilterMenu({ view, facets, parkedCount }: TriageFilterMenu
   const sections = filterSections(f, facets);
 
   return (
-    <DropdownMenu.Root>
+    <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger asChild>
         <button
           type="button"
@@ -81,7 +82,7 @@ export function TriageFilterMenu({ view, facets, parkedCount }: TriageFilterMenu
           )}
         </button>
       </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
+      <DropdownMenu.Portal container={menuLayer()}>
         <DropdownMenu.Content
           align="end"
           sideOffset={6}

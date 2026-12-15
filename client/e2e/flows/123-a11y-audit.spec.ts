@@ -3,6 +3,7 @@
  *
  * axe-core on every screen and overlay at 390 and 820 (touch) and 1440 (mouse), plus a keyboard walk (Tab
  * reaches every control, each stop shows a focus ring inside the viewport; open menus are walked inside).
+ * The keyboard-only checks (terminal exit, menus with the arrow keys, dialog focus) are spec 124.
  * No axe rule is disabled; the only exclusion is the xterm DOM (XTERM_EXCLUSION_REASON in helpers/a11y-audit.ts).
  * A11Y_REPORT=<file> appends every run's summary for the audit report.
  *
@@ -11,7 +12,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { auditScreen, checkScreen, expectArrowKeysStayInMenu, walkKeyboard } from "../helpers/a11y-audit";
+import { checkScreen } from "../helpers/a11y-audit";
 import { cleanupProject, cleanupTaskCwd, seedProject, seedTask, setActiveProject, type SeededProject, type SeededTask } from "../helpers/fixtures";
 import { mockInbox } from "../helpers/inbox-fixture";
 import { guardedLeadsRoot, removeLeadsPath } from "../helpers/leads-home-guard";
@@ -202,73 +203,12 @@ test.describe("accessibility audit", { tag: ["@FR-01.38"] }, () => {
           await base.open?.(page, size);
           await page.waitForTimeout(400);
           const walk = await checkScreen(page, base.name, size, SIZES[size].hasTouch, base.popup);
-          // WCAG 2.1.2 (No Keyboard Trap), RECORDED FINDING, NOT FIXED: xterm takes Tab and Shift+Tab for the shell and the
-          // app offers no other key out of the terminal. This assertion pins the gap; it does not claim a fix.
-          expect(walk.terminalTrap, "the terminal takes Tab for the shell and the app has no keyboard escape (WCAG 2.1.2 gap, see audit-report.md)").toBe(base.name === "task-terminal");
+          // WCAG 2.1.2 (No Keyboard Trap): the walk leaves the terminal with the exit chord and carries on after it.
+          expect(walk.terminalTrap, "the exit chord leaves the terminal (no keyboard trap, see spec 124)").toBe(false);
         });
       }
     });
   }
-
-  test("the arrow keys stay in an open create menu and project switcher (non-modal menus)", async ({ page }) => {
-    await page.setViewportSize(SIZES["1440"].viewport);
-    for (const id of ["create-menu-caret", "project-filter-dropdown"]) {
-      await page.goto("/"); // a fresh page for each menu
-      await main(page);
-      await page.waitForLoadState("networkidle").catch(() => {});
-      await expectArrowKeysStayInMenu(page, id);
-    }
-  });
-
-  test("an open dialog holds focus and Escape closes it", async ({ page }) => {
-    await page.setViewportSize(SIZES["1440"].viewport);
-    await page.goto("/");
-    await main(page);
-    const trigger = page.getByTestId("create-menu-primary");
-    await trigger.focus();
-    await page.keyboard.press("Enter");
-    const dialog = page.getByRole("dialog").first();
-    await expect(dialog).toBeVisible();
-    expect(await dialog.evaluate((d) => d.contains(document.activeElement)), "focus moves into the dialog on open").toBe(true);
-    for (let i = 0; i < 30; i++) {
-      await page.keyboard.press("Tab");
-      expect(await dialog.evaluate((d) => d.contains(document.activeElement)), `Tab ${i} stays inside the dialog`).toBe(true);
-    }
-    await page.keyboard.press("Escape");
-    await expect(dialog).toHaveCount(0);
-  });
-
-  test.describe("install steps on an iPhone", () => {
-    test.use({ ...SIZES["390"], userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1" });
-    test("the Install as app sheet passes axe and holds focus", async ({ page }) => {
-      await page.goto("/more");
-      await byId("more-page")(page);
-      await page.getByTestId("nav-row-install").click();
-      const sheet = page.getByTestId("install-sheet");
-      await expect(sheet).toBeVisible();
-      await auditScreen(page, "install-sheet", "390");
-      const walk = await walkKeyboard(page);
-      expect(walk.noRing, "stops without a visible focus ring").toEqual([]);
-      expect(walk.unreachable, "controls Tab does not reach").toEqual([]);
-      for (let i = 0; i < 6; i++) {
-        await page.keyboard.press("Tab");
-        expect(await sheet.evaluate((d) => d.contains(document.activeElement)), `Tab ${i} stays inside the sheet`).toBe(true);
-      }
-    });
-  });
-
-  // Recorded finding (unit 13), kept as a fixme: Escape leaves focus on the page, not on the opener. Follow-up iterate.
-  test.fixme("closing the create dialog returns focus to the control that opened it", async ({ page }) => {
-    await page.setViewportSize(SIZES["1440"].viewport);
-    await page.goto("/");
-    await main(page);
-    const trigger = page.getByTestId("create-menu-primary");
-    await trigger.focus();
-    await page.keyboard.press("Enter");
-    await page.getByRole("dialog").first().waitFor({ state: "visible" });
-    await page.keyboard.press("Escape");
-    await expect(trigger).toBeFocused();
-  });
 
   for (const size of Object.keys(SIZES) as Size[]) {
     test.describe(`filled inbox and empty board @${size}`, () => {

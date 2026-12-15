@@ -210,8 +210,10 @@ describe("TaskBoardColumns — grouping", () => {
     renderBoard([t("k", { state: "active" })]);
     const handle = screen.getByTestId("task-card-draggable-k");
     expect(handle.getAttribute("role")).toBe("group"); // not "button": the card inside holds buttons (axe nested-interactive)
-    expect(handle.getAttribute("tabindex")).toBe("0");
-    expect(handle.getAttribute("aria-roledescription")).toBe("draggable");
+    expect(handle.getAttribute("tabindex")).toBeNull(); // one Tab stop per card: the title link below, not the wrapper
+    const link = screen.getByTestId("task-card-link-k");
+    expect(link.getAttribute("aria-roledescription")).toBe("draggable");
+    expect(link.getAttribute("aria-describedby")).toBeTruthy();
   });
 });
 

@@ -1,0 +1,47 @@
+/** @covers FR-01.38 */
+import { describe, expect, it } from "vitest";
+import { renderHook } from "@testing-library/react";
+import { useReturnFocus } from "./useReturnFocus";
+
+describe("useReturnFocus", () => {
+  it("gives focus back to the control that was focused when the dialog opened", () => {
+    document.body.innerHTML = `<button id="opener">o</button><input id="inside" />`;
+    const opener = document.getElementById("opener") as HTMLElement;
+    const { result, rerender } = renderHook(({ open }) => useReturnFocus(open), { initialProps: { open: false } });
+    opener.focus();
+    rerender({ open: true });
+    (document.getElementById("inside") as HTMLElement).focus(); // an autoFocus field has taken focus by now
+    const e = new Event("focusScope.unmountAutoFocus", { cancelable: true });
+    result.current.onCloseAutoFocus(e);
+    expect(e.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it("leaves Radix alone when the opener is gone, or never existed", () => {
+    document.body.innerHTML = `<button id="opener">o</button>`;
+    const { result, rerender } = renderHook(({ open }) => useReturnFocus(open), { initialProps: { open: false } });
+    (document.getElementById("opener") as HTMLElement).focus();
+    rerender({ open: true });
+    document.body.innerHTML = "";
+    const gone = new Event("x", { cancelable: true });
+    result.current.onCloseAutoFocus(gone);
+    expect(gone.defaultPrevented).toBe(false);
+    (document.activeElement as HTMLElement | null)?.blur();
+    rerender({ open: false });
+    rerender({ open: true }); // nothing focused: body
+    const none = new Event("x", { cancelable: true });
+    result.current.onCloseAutoFocus(none);
+    expect(none.defaultPrevented).toBe(false);
+  });
+
+  it("does not steal focus when Radix already chose where it goes", () => {
+    document.body.innerHTML = `<button id="opener">o</button>`;
+    const { result, rerender } = renderHook(({ open }) => useReturnFocus(open), { initialProps: { open: false } });
+    (document.getElementById("opener") as HTMLElement).focus();
+    rerender({ open: true });
+    const e = new Event("x", { cancelable: true });
+    e.preventDefault();
+    result.current.onCloseAutoFocus(e);
+    expect(document.activeElement).toBe(document.getElementById("opener")); // untouched, still there
+  });
+});
