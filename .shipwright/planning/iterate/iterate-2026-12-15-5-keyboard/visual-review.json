@@ -1,0 +1,128 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-15-5-keyboard",
+    "revision": "5bc68bcd99d38becdb25a6cefc1537748d1780c18251ac7a0aed1e7f4518db2b",
+    "screens": [
+      {
+        "id": "board",
+        "route": "/",
+        "state": "Task Board, a card title focused as its one link",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "af9d89a8e3408160185182ed3b01f01442097b3a246972f5aa6575301723fbc7",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "bca0ea3365d3247cf4165a6978328aa69934cb719189d61671b41c4efd5f2188",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "board-create-menu",
+        "route": "/",
+        "state": "Board with the create menu open (non-modal menu)",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "4a60ffb207f2a99275070120fb86beb5322eab6040ceb3134439297795d408c3",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "97f3db60a60f52ad59d9b859491a68b5bbc424177168a506f79b7f55b04d2dca",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "projects",
+        "route": "/projects",
+        "state": "Projects gallery, project name is the card link",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "f6f0a5fb00c739927cec378d58fc4fb12f5ee1a67d89458fde132b502ed0ab31",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "423d42cce8fbbaa9eb720e5fca28ee132ce657bab561d8e42354a8fae12950dd",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "task-terminal",
+        "route": "/tasks/example",
+        "state": "Task detail with the embedded terminal and its skip link focused",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "016237dab26fe7e0a09b7356b2e7fc460a59adde605d747f691d3864132e9779",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "074f13dc0ba1813ba65a33bd79d3b874da56d00fb80e11fc7b312463c25b9065",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "a04151387903f43e01be569b311e82fdd5f44054845aa188cf69250a26799db2",
+    "verdict": "approve",
+    "scope": "The four screens in the bundle (board, board-create-menu, projects, task-terminal) match visual-scope.json and the unit's visible changes: the stretched card title link, the non-modal menus, the projects name link and the terminal skip link. All 20 PNGs were opened (4 sizes, plus a supplemental task-header-menu). The runtime-ring item was dropped as already fixed (review-dispositions.md). Only the two disclosed 404s appear in the logs. Chromium only; native iOS still pending.",
+    "screens": {
+      "board": {
+        "desktop": {
+          "layout": "1440: three columns, card fully inside Backlog, no overflow. Teal focus ring hugs the title only; the dot menu and Launch are separate, not inside the link. At 1180 and 820 the title wraps to two lines and the ring wraps with it. The ring has the same colour, radius and weight as at 1440 (brief 4 holds). The 820 toolbar collapses the view toggle, but that comes from earlier units, not this diff.",
+          "usability": "The focused title is clearly the single keyboard stop and the ring is legible on the white card. New task, the split chevron and Search stay visible and reachable in the title bar. Launch on the card is unobstructed. No clipping at 1440 or 1180."
+        },
+        "phone": {
+          "layout": "390: Backlog/In progress/Done segmented tabs, one card at full width, bottom nav intact, no horizontal overflow. The teal ring wraps the one-line title and stops well short of the dot menu. 820: the rail plus columns show the third column peeking at the edge, with pager dots below. That is intended horizontal paging, not overflow.",
+          "usability": "The title text is legible and the ring is clearly visible. The + create button (top right) and Launch (on card) are thumb-reachable. The board focus ring matches the 1440 ring in form."
+        }
+      },
+      "board-create-menu": {
+        "desktop": {
+          "layout": "1440: the dropdown is anchored under the split chevron, right-aligned, fully on screen. It shows START SOMETHING, Guided (recommended), New task, New pipeline, New iterate and Register a project manually, each with its icon tile. 1180 and 820 show the same form, with touch-sized type that wraps two labels to two lines. Same element, same structure, density only.",
+          "usability": "Every item has an icon and a readable description, and nothing is clipped at the right edge. The menu is non-modal and the board behind stays visible, as the owner accepted. The trigger stays visible above the menu, so the user knows where the menu came from."
+        },
+        "phone": {
+          "layout": "390: the menu opens as a bottom sheet titled Create, with a close X and drag handle. Plain Claude sits above START SOMETHING, then the same four items and the register row, all with icons. The sheet is full width with no clipping. 820 uses the dropdown form shown under desktop.",
+          "usability": "The rows are large tap targets with legible labels and descriptions. The close button is visible. The scrim dims the header, so the user stays focused on the choice."
+        }
+      },
+      "projects": {
+        "desktop": {
+          "layout": "1440: one project card at top left: name link with dot, Grade it, mono path truncated with ellipsis, body sentence, and a footer with gear, trash, task count and Open log. No overflow. At 820 the name shows as Harbor demo b... next to the larger touch Grade it button. That truncation is the existing lc-name style with a title tooltip, not a change in this unit; non-blocking.",
+          "usability": "The name, as the card link, is visible and reachable, and Open log is still a separate visible action. The captured state has no focus on the name, which the bundle's state description does not require. Text is legible on the white card over the photo background."
+        },
+        "phone": {
+          "layout": "390: the card spans the width with the full name, Grade it, truncated path, body text and footer. The + create button is in the title bar and the bottom nav shows Projects active. No horizontal overflow and nothing clipped.",
+          "usability": "The name link, Grade it, gear, trash and Open log are all visible tap targets with legible text. The primary create action stays reachable top right."
+        }
+      },
+      "task-terminal": {
+        "desktop": {
+          "layout": "1440: Files, Terminal and Info panes side by side. The focused skip link sits at the top left of the terminal body as a white pill with a teal ring. 1180 shows the same pill above the key bar. No pane overflows. The terminal body is still empty while the shell connects; the header-menu shots of the same route show the live PowerShell prompt.",
+          "usability": "The skip link reads Skip terminal (inside it, press Ctrl+Shift+. to leave), so it names the exit chord. It is legible and has a clear focus ring. Launch and the more-actions button stay visible in the header. The supplemental header menu is fully on screen and every item has an icon."
+        },
+        "phone": {
+          "layout": "390: compact header with Launch, then the Mission/Terminal/Files/Info tabs with Terminal selected. The skip link pill sits at the top of the terminal and the key bar at the bottom, all in bounds. 820 shows the same layout with the rail. The pill looks the same as at 1440.",
+          "usability": "The skip-link text and the Ctrl+Shift+. hint are fully legible and not clipped at 390. Launch is visible top right. The key bar (Paste, Esc, Tab, ^C, arrows, Enter) stays reachable below the terminal."
+        }
+      }
+    }
+  }
+}
