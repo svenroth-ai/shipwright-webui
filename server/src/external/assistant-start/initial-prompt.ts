@@ -54,7 +54,8 @@ function writeOnce(write: WriteFn, data: string, state: { bad: boolean }): Promi
 function draftMatches(text: string, prompt: string): boolean {
   const lines = text.trimEnd().split("\n");
   const footer = lines.pop()?.trim();
-  if (footer !== NATIVE_FOOTER && footer !== "? for shortcuts") return false;
+  // Claude shortens its footer while editing. This form never proves an empty input.
+  if (footer !== NATIVE_FOOTER && footer !== "⏸ manual mode on" && footer !== "? for shortcuts") return false;
   if (!/^[─━]{2,}$/.test(lines.pop()?.trim() ?? "")) return false;
   // Compare all visible draft content from the last glyph. A scrolled
   // viewport without a glyph must still contain a substantial exact tail.

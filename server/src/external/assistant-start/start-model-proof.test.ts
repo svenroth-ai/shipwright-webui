@@ -105,6 +105,7 @@ describe("capped assistant terminal admission", () => {
 
   // @covers FR-01.10
   it.each([
+    ["draft-only footer on bare glyph", { terminalText: "❯\n──────────\n⏸ manual mode on" }],
     ["manual draft", { terminalText: "❯ draft\n──────────\n⏸ manual mode on · ? for shortcuts · ← for agents" }],
     ["manual prompt without proof", { receipt: null, terminalText: "❯\n──────────\n⏸ manual mode on · ? for shortcuts · ← for agents" }],
     ["missing", { receipt: null }],
@@ -181,6 +182,9 @@ describe("capped assistant terminal admission", () => {
     ["premature receipt", { premature: true }, 0],
     ["busy terminal", { draft: "esc to interrupt" }, 1],
     ["interrupted", { draft: "❯ " + firstPrompt + "\n──────────\n⏸ manual mode on · ? for shortcuts · ← for agents\nesc to interrupt" }, 1],
+    ["unknown footer", { draft: "❯ " + firstPrompt + "\n──────────\n⏸ manual mode on." }, 1],
+    ["busy short footer", { draft: "esc to interrupt\n❯ " + firstPrompt + "\n──────────\n⏸ manual mode on" }, 1],
+    ["menu short footer", { draft: "Enter to confirm\n❯ " + firstPrompt + "\n──────────\n⏸ manual mode on" }, 1],
     ["wrong draft", { draft: "❯ wrong\n──────────\n⏸ manual mode on · ? for shortcuts · ← for agents" }, 1],
   ] as const)("refuses %s and never retries Enter", async (_label, changes, writes) => {
     const h = setup("start", changes);
@@ -191,10 +195,18 @@ describe("capped assistant terminal admission", () => {
   });
 
   // @covers FR-01.10
-  it.each([true, false])("checks the full digest when only the tail is visible (matching %s)", async (matching) => {
-    const prompt = firstPrompt + "ü" + "x".repeat(1891 - Buffer.byteLength(firstPrompt + "ü"));
-    const draft = "Ready\n──────────\n" + prompt.slice(-829).match(/.{1,110}/g)!.join("\n  ") + "\n──────────\n⏸ manual mode on · ? for shortcuts · ← for agents";
-    const h = setup("start", { prompt, draft, acceptance: { promptSha256: hashOf(matching ? prompt : prompt.slice(-829)) } });
+  it.each([
+    ["⏸ manual mode on", true],
+    ["⏸ manual mode on", false],
+    ["⏸ manual mode on · ? for shortcuts · ← for agents", true],
+  ] as const)("checks the full digest for a clipped %s draft (matching %s)", async (footer, matching) => {
+    const prefix = firstPrompt + "ü";
+    const filler = Array.from({ length: 220 }, (_, i) => " item" + i.toString(16).padStart(4, "0")).join("");
+    const prompt = prefix + filler.slice(0, 1891 - Buffer.byteLength(prefix));
+    const tail = prompt.replace(/\s/g, "").slice(-829);
+    const rows = tail.match(/.{1,93}/g)!.map((row) => row.match(/.{1,12}/g)!.join(" "));
+    const draft = ["Ready", "Workspace", "Context", "──────────", "clipped", ...rows, "─".repeat(120), footer].join("\n");
+    const h = setup("start", { prompt, draft, acceptance: { promptSha256: hashOf(matching ? prompt : tail) } });
     const chunks: string[] = [];
     const writer = new ChunkedPtyWriter();
     const entry = { pty: { write: (data: string) => { chunks.push(data); } } };
