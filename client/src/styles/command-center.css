@@ -141,7 +141,8 @@
 }
 /* The row is the CONTAINER (data-density-row), not the link: a card, list row or project card keeps its
    title as a stretched link that carries data-nav-item, and padding that link would grow the title. */
-[data-density="compact"] .density-surface :is([data-density-row], [data-nav-item]:not(.task-card-link, .task-list-link, .lc-name-link)) {
+[data-density="compact"] .density-surface [data-density-row],
+[data-density="compact"] .density-surface [data-nav-item]:not(.task-card-link, .task-list-link, .lc-name-link) {
   padding-top: var(--density-row-py);
   padding-bottom: var(--density-row-py);
 }
