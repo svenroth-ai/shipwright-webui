@@ -1,0 +1,1 @@
+- (2026-12-15) keyboard — A stretched link makes every non-raised descendant click through to it: raise an open panel (.task-card-raised) and give the link position: static, or tooltips and text selection vanish; the touch halo makes every a[href] position: relative. [→ iterate-2026-12-15-5-keyboard]

@@ -51,7 +51,10 @@ const IN_PAGE = `
     const interactive = () => [...document.querySelectorAll(INTERACTIVE)].filter(
       (el) => !skip(el) && visible(el) && getComputedStyle(el).pointerEvents !== 'none');
     /* a link or file chip inside a running sentence is exempt (WCAG 2.5.8 "inline") */
-    const inlineLink = (el) => el.classList.contains('mc-file') || el.tagName === 'A' && getComputedStyle(el).display === 'inline' &&
+    /* a card's title link is stretched over the whole card (::after): its tap target is the card, cut into pieces by the
+       raised controls, so the box of the title text is not what a finger meets */
+    const stretchedLink = (el) => el.matches('.task-card-link, .lc-name-link');
+    const inlineLink = (el) => stretchedLink(el) || el.classList.contains('mc-file') || el.tagName === 'A' && getComputedStyle(el).display === 'inline' &&
       [...el.parentElement.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim().length > 1);
 
     return {
