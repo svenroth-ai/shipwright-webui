@@ -69,7 +69,7 @@ export interface LeadwrightCliReply {
 }
 
 /** Why a call did not end in a usable reply; logged instead of the reason, which carries stderr and paths. */
-export type TransportFailure = "not_run" | "no_json_reply" | "refusal_with_exit_0" | "reply_for_other_command" | "success_with_nonzero_exit";
+export type TransportFailure = "not_run" | "no_json_reply" | "refusal_with_exit_0" | "reply_for_other_command" | "success_with_nonzero_exit" | "command_unsupported";
 
 export type LeadwrightCliOutcome =
   | { kind: "ok"; reply: LeadwrightCliReply }
@@ -77,7 +77,6 @@ export type LeadwrightCliOutcome =
   | { kind: "not_configured" }
   | { kind: "secret_unavailable"; reason: string; message: string }
   | { kind: "contract_mismatch"; expected: number; actual: unknown }
-  | { kind: "command_unsupported" }
   /** The daemon config the CLI would load names another leads folder or task list (nothing ran). */
   | { kind: "config_mismatch"; code: ConfigMismatchCode; reason: string }
   /** `outcomeUnknown`: the child ran but gave no usable reply (killed at the
@@ -270,7 +269,10 @@ export async function runLeadwrightOperatorCli(
   if (options.requiredCommandUsage !== undefined &&
       (!Array.isArray(contract.reply.commands) || !contract.reply.commands.includes(options.requiredCommandUsage))) {
     options.onClosed?.();
-    return { kind: "command_unsupported" };
+    return {
+      kind: "transport_failed", code: "command_unsupported",
+      reason: "The installed Leadwright CLI does not advertise the required command.", outcomeUnknown: false,
+    };
   }
   const secretDeps: OperatorSecretDeps = { ...options.secretDeps };
   if (secretDeps.env === undefined && options.leadsRoot !== undefined) {
