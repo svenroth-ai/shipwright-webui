@@ -10,7 +10,7 @@ export const HIGH = "trg-1190a002";
 
 const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
 
-function seedTriage(p: SeededProject, items: Record<string, unknown>[]): void {
+export function seedTriage(p: SeededProject, items: Record<string, unknown>[]): void {
   const dir = path.join(p.path, ".shipwright");
   mkdirSync(dir, { recursive: true });
   const lines = items.map((fields, i) =>

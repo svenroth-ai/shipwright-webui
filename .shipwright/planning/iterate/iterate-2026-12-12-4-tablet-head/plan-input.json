@@ -1,0 +1,6 @@
+{
+  "run_id": "iterate-2026-12-12-4-tablet-head",
+  "goal": "Keep Board, Triage and Ship's Log in one stable title row at 820 touch, and make each Board column readable and reachable.",
+  "reason": "The baseline browser run measures Board layout shift above budget. Reuse filter sheets and the existing horizontal gesture instead of tuning the responsive fit loop or reducing control sizes.",
+  "ref": ".shipwright/planning/campaigns/2026-12-10-mobile-app-polish-BRIEF.md"
+}

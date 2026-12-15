@@ -1,0 +1,375 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-12-4-tablet-head",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-12T20:49:11.882711+00:00",
+      "disposition": "closed by reason_code independent-review-follows",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "independent-review-follows"
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 16,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "edge-case |",
+          "file": null,
+          "line": null,
+          "finding": "The \"narrow coarse-pointer band\" media query boundaries are undefined. The spec anchors on 820 × 1180, but changes to pointer/width thresholds interact directly with the 1440 mouse and desktop baselines. If the coarse-pointer band upper bound is set loosely (e.g., any `pointer: coarse`), hybrid devices (touch laptops) or wide tablets in landscape could pick up the new header row and break the 1440 mouse baseline.",
+          "suggestion": "Specify the exact query — e.g., `(max-width: ~900px) and (pointer: coarse)` — and state that all narrow styles are gated inside it so wide-tail captures are provably unaffected.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case |",
+          "file": null,
+          "line": null,
+          "finding": "\"Search and title use remaining width\" without measurement/re-wrap means title truncation behavior is unspecified. A long title (or Ship's Log titles with variable content) may collide with or be clipped by the search control when open at 820px. The spec's \"non-overlapping\" promise is only verified at fixed sample titles.",
+          "suggestion": "Define truncation (ellipsis, min-width, or `flex` shrink rules) and add a long-title case to the five-second sampling on all three screens with search open.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "risk |",
+          "file": null,
+          "line": null,
+          "finding": "Moving Board/Triage toolbar choices into View/filters and \"existing sheets\" risks losing affordance discoverability — the spec requires \"all former toolbar choices\" reachable. Step 2 says the sheets use \"current filter and density state,\" but doesn't enumerate a checklist mapping old toolbar items → new locations. Anything missed silently disappears.",
+          "suggestion": "Include an explicit inventory of every former toolbar control and its new location as a verification item in step 4, not just \"check all controls.\"",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case |",
+          "file": null,
+          "line": null,
+          "finding": "The swipe rail (step 3) has no stated guard against the spec's hard requirement that \"swiping does not open or move a card.\" Axis-locking helps, but vertical column scroll vs. horizontal rail swipe on the same surface is a classic gesture-conflict area, and card taps/swipes inside a horizontally-pannable container are easily misattributed. There's no mention of a tap-vs-swipe threshold or how a card drag is distinguished from rail pan.",
+          "suggestion": "Name the disambiguation mechanism (movement threshold + axis lock, cards not draggable, tap-cancel on scroll start) and test it explicitly: swipe starting on a card must pan the rail and not open the card.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case |",
+          "file": null,
+          "line": null,
+          "finding": "\"Roughly 285px columns\" at 820px width implies roughly 2 columns visible per rail page plus padding/gutters. With swipe paging plus dot buttons, it's unclear whether paging snaps per-column or per-page, and keyboard dot-button count could grow with many columns. Reachability of the last column via keyboard is spec-required but not covered by a named test in the plan.",
+          "suggestion": "State the paging model (per-column snap is simpler and matches \"each column reachable\") and add a keyboard traversal to the final column as an explicit assertion.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "dependency |",
+          "file": null,
+          "line": null,
+          "finding": "Deleting the layout-shift exemption in test 120 (step 4) is a cross-cutting change to an existing test's semantics. If other parts of the app relied on that exemption (unlikely, but it's an app-wide test), removing it could fail on unrelated shifts, muddying attribution for this change.",
+          "suggestion": "Verify test 120's scope is header-specific before deletion; if broader, scope the removal to the title-row region so unrelated shifts still surface distinctly.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case |",
+          "file": null,
+          "line": null,
+          "finding": "Rotation check is mentioned only as \"reserved edges after rotation.\" The single-row header and swipe rail may behave differently at 1180 × 820 (landscape) — column count roughly triples, rail dots change, title row width doubles. No capture is planned for the rotated orientation beyond edge insets.",
+          "suggestion": "Add the rotated orientation to the five-second title-row sampling and rail reachability checks, not just edge insets.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "approach |",
+          "file": null,
+          "line": null,
+          "finding": "The rejected alternative (fit-level second row) is correctly rejected; the chosen approach is proportionate — no new dependencies, reuses existing sheets and swipe logic. Good restraint here. No over-production concern.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "The spec requires the legend to open below its trigger and read at 12px or larger. The plan doesn't mention it. A single-row header will likely move the trigger, so the current popover anchoring may flip or clip.",
+          "suggestion": "Add a step to anchor the legend below the trigger in the band, set text to 12px or larger, and check it with search open and closed. Search open is where the trigger shifts most.  2. Edge-case — High: \"Swiping does not open or move a card\" is not verified",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "Axis locking stops vertical scroll from fighting horizontal scroll. It does not stop the `click` or `pointerup` at the end of a horizontal swipe from reaching a card. It also does not stop a long-press drag from starting, since card actions are kept.",
+          "suggestion": "Suppress the click when a gesture crossed the swipe threshold. Make sure the swipe doesn't start a card drag. Add a test that swipes starting on a card and asserts no navigation or reorder happened.  3. Dependency — Medium: Column width and title-fit targets are missing",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "The spec says columns are about 285px and a 60-character title fits within three lines. The plan only says columns become \"readable\".",
+          "suggestion": "Set the rail column width explicitly at about 285px with scroll-snap alignment. Add a fixture card with a 60-character title and assert its height is three line-heights or less at the default density and at the densest one.  4. Dependency — Medium: Project scope, actions and toolbar icon chrome are not mentioned",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "Step 2 moves filter and density choices into the sheets. The spec also requires project scope and actions to stay reachable and icons to use consistent chrome. Neither is covered.",
+          "suggestion": "List every former toolbar control and where it ends up (row or sheet), and check each one in step 4. Normalize icon button size, border and hit area as part of step 2.  5. Risk — Medium: The band's media query has to exclude 1180 landscape",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "Rotating 820×1180 gives 1180×820. That landscape layout must match the preserved 1180 touch baseline. \"Narrow coarse-pointer band\" doesn't say where the upper bound sits. A `pointer: coarse` query also behaves differently on hybrid devices, and `any-pointer` would behave differently again.",
+          "suggestion": "Define the band by a width range whose upper bound is below 1180, plus `(pointer: coarse)`, and write the bounds down. In the rotation check, confirm the band toggles cleanly. Sheets that were open should close or reflow, and the rail scroll position should not leave a column half-visible when the layout returns to normal.  6. Edge-case — Medium: Title and search sharing remaining width",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "Flex children that \"use remaining width\" overflow unless they have `min-width: 0` and truncation. A long project or board name with search open is the likely case that causes overlap or a hidden wrap.",
+          "suggestion": "Use `min-width: 0`, ellipsis on the title and a minimum width for search. Add a long-name fixture to the synthetic seed so the five-second geometry sample covers this case.  7. Edge-case — Low: Keyboard focus into off-screen columns",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "Cards can take focus. If you tab into a card in an off-screen column, the rail should bring that column into view, and the active dot should update.",
+          "suggestion": "Sync the dot state from scroll position, not only from button presses. Rely on native focus scrolling with `scroll-snap`, and add a Tab-through assertion.  8. Edge-case — Low: Reserved-edge check needs `viewport-fit=cover",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "Checking nonzero insets only means something if `env(safe-area-inset-)` is actually applied to the first and last app-owned controls.",
+          "suggestion": "Confirm the viewport meta and inset padding are in place in the band. Simulate the insets on the isolated browser, as planned, and make no native claim.  Reducibility: No concerns. Reusing the phone swipe and existing sheets avoids new code paths. If the phone swipe is JS-driven, CSS `scroll-snap` plus a small dot/scroll sync might be less code for the rail, but reuse is a sound default.  Security: No concerns. There is no new network, persisted-state or dependency surface.",
+          "source": "external-review"
+        }
+      ],
+      "provider": "claude_cli",
+      "completed_at": "2026-12-12T20:51:00.811675+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] # Review: Narrow touch tablet scope\n\n## Findings\n\n- **Category: edge-case | Severity: medium**\n  **Finding:** The \"narrow coarse-pointer band\" media query boundaries are undefined. The spec anchors on 820 × 1180, but changes to pointer/width thresholds interact directly with the 1440 mouse and desktop baselines. If the coarse-pointer band upper bound is set loosely (e.g., any `pointer: coarse`), hybrid devices (touch laptops) or wide tablets in landscape could pick up the new header row and break the 1440 mouse baseline.\n  **Suggestion:** Specify the exact query — e.g., `(max-width: ~900px) and (pointer: coarse)` — and state that all narrow styles are gated inside it so wide-tail captures are provably unaffected.\n\n- **Category: edge-case | Severity: medium**\n  **Finding:** \"Search and title use remaining width\" without measurement/re-wrap means title truncation behavior is unspecified. A long title (or Ship's Log titles with variable content) may collide with or be clipped by the search control when open at 820px. The spec's \"non-overlapping\" promise is only verified at fixed sample titles.\n  **Suggestion:** Define truncation (ellipsis, min-width, or `flex` shrink rules) and add a long-title case to the five-second sampling on all three screens with search open.\n\n- **Category: risk | Severity: medium**\n  **Finding:** Moving Board/Triage toolbar choices into View/filters and \"existing sheets\" risks losing affordance discoverability — the spec requires \"all former toolbar choices\" reachable. Step 2 says the sheets use \"current filter and density state,\" but doesn't enumerate a checklist mapping old toolbar items → new locations. Anything missed silently disappears.\n  **Suggestion:** Include an explicit inventory of every former toolbar control and its new location as a verification item in step 4, not just \"check all controls.\"\n\n- **Category: edge-case | Severity: medium**\n  **Finding:** The swipe rail (step 3) has no stated guard against the spec's hard  […truncated]\n\n[opus] # Review: Narrow touch tablet mini-plan\n\nThe core approach is right. It uses a single-row CSS layout in a scoped band, puts overflow in the existing sheets, reuses the phone swipe and makes the motion test stricter. The main problem is coverage: several acceptance criteria in the spec have no step or check in the plan.\n\n### Findings\n\n**1. Dependency — High: Triage severity legend is not addressed**\n- **Finding:** The spec requires the legend to open below its trigger and read at 12px or larger. The plan doesn't mention it. A single-row header will likely move the trigger, so the current popover anchoring may flip or clip.\n- **Suggestion:** Add a step to anchor the legend below the trigger in the band, set text to 12px or larger, and check it with search open and closed. Search open is where the trigger shifts most.\n\n**2. Edge-case — High: \"Swiping does not open or move a card\" is not verified**\n- **Finding:** Axis locking stops vertical scroll from fighting horizontal scroll. It does not stop the `click` or `pointerup` at the end of a horizontal swipe from reaching a card. It also does not stop a long-press drag from starting, since card actions are kept.\n- **Suggestion:** Suppress the click when a gesture crossed the swipe threshold. Make sure the swipe doesn't start a card drag. Add a test that swipes starting on a card and asserts no navigation or reorder happened.\n\n**3. Dependency — Medium: Column width and title-fit targets are missing**\n- **Finding:** The spec says columns are about 285px and a 60-character title fits within three lines. The plan only says columns become \"readable\".\n- **Suggestion:** Set the rail column width explicitly at about 285px with scroll-snap alignment. Add a fixture card with a 60-character title and assert its height is three line-heights or less at the default density and at the densest one.\n\n**4. Dependency — Medium: Project scope, actions and toolbar icon chrome are not mentioned**\n- **Finding:** Step 2 moves filter  […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "opus": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-14T07:51:59.590543+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "d6539252ee4b8f9a89ac5e4e893ec3acf616f3df",
+      "reviewer_notes": "Die vier früheren Blocker sind behoben. C:/01_Development/shipwright-webui/.worktrees/campaign-mobile-app-polish--4/client/src/styles/shell.css:139-149 begrenzt den sichtbaren Text der primären Erstellaktion auch oberhalb von 680 px; CreateMenuSplitButton.tsx:87-96 behält den vollständigen zugänglichen Namen. Bei 768 px bleibt der Projektname lesbar: shell.css:177-181 blendet nur die separate Plain-Claude-Schaltfläche aus, und nur wenn deren Menüeintrag vorhanden ist. Die Browserassertionen verlangen mindestens 64 px für den Projektnamen, einen sichtbaren Auswahlpfeil und erreichbare Bedienelemente für Preview und New. C:/01_Development/shipwright-webui/.worktrees/campaign-mobile-app-polish--4/client/src/components/compliance/ComplianceGradeBadge.tsx:75-95 hält den Bericht unabhängig vom jeweils sichtbaren Auslöser offen und gibt beim Schliessen den Fokus an den Auslöser oder an «View and filters» zurück. Der Browserfall prüft beide Drehrichtungen und das Schliessen ohne D […truncated]"
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 2,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "concurrency & ordering",
+          "file": "/client/src/pages/TaskBoardPage.tsx",
+          "line": null,
+          "finding": "Claim under doubt: Beim Drehen mit geöffnetem Filterdialog bleibt der Tastaturfokus bei den Boardfiltern. — Bei 768 × 1024 mit Touch per Tab zu «View and filters» wechseln, mit Enter öffnen und auf 1024 × 768 drehen, ohne den Compliancebericht zu öffnen. TaskBoardPage.tsx:335–342 ersetzt den gesamten Tabletfilter samt Dialog und Auslöser durch die breite Werkzeugleiste. Sheet.tsx:155–165 kann nur zum ursprünglichen Element zurückkehren, das jetzt nicht mehr im DOM ist. Der Dialog verschwindet und der Fokus fällt auf den Dokumentkörper statt auf einen sichtbaren Boardfilter. Die Tastaturnavigation setzt nicht an der bisherigen Stelle fort.",
+          "suggestion": "Beim layoutbedingten Schliessen den Fokus an einen sichtbaren Filter der neuen Werkzeugleiste übergeben. Im Browser den Filterdialog ohne geöffneten Compliancebericht drehen und den konkreten Fokus nach dem Schliessen prüfen.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "boundary & contract",
+          "file": "/client/src/components/compliance/ComplianceGradeBadge.tsx",
+          "line": null,
+          "finding": "Claim under doubt: Beim Schliessen des Complianceberichts geht der Fokus nach einem Layoutwechsel an ein bedienbares Element zurück. — Bei 768 × 1024 mit Touch ein Projekt mit Compliancegrad wählen, die Board-Suche öffnen und danach über «View and filters» den Compliancebericht öffnen. Auf unter 600 px Breite wechseln, etwa im geteilten Fenster, und den Bericht mit Escape schliessen. Der Gradknopf sitzt jetzt wieder in der Titelgruppe, die bei offener Suche im kompakten Modus per display: none ausgeblendet ist (TaskBoardPage.tsx:315–336; shell.css:199–200). ComplianceGradeBadge.tsx:84–88 akzeptiert den Knopf trotzdem, weil er noch im DOM ist, und unterdrückt die Standardbehandlung, bevor focus() am versteckten Knopf scheitert. Der Fokus fällt auf den Dokumentkörper statt auf ein sichtbares Bedienelement.",
+          "suggestion": "Den Fokus nur an einen sichtbaren und fokussierbaren Auslöser zurückgeben. Bei offener Suche im kompakten Modus stattdessen ein sichtbares Bedienelement wie das Suchfeld fokussieren und den Übergang mit anschliessendem Escape im Browser abdecken.",
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-14T07:54:22.606704+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "reviewed_commit": "d6539252ee4b8f9a89ac5e4e893ec3acf616f3df"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 7,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "bug",
+          "file": "client/src/components/common/useSwipe.ts (onClickCapture, diff lines ~99–106)",
+          "line": null,
+          "finding": "When a click with `e.detail === 0` arrives while `dragged.current` is still true, the handler returns without clearing the flag. In the sequence \"drag whose release click never lands on this container (e.g. pointerup outside the swipe area, so no click event reaches the capture handler) → keyboard activation (detail 0) → next genuine mouse click\", the final mouse click is wrongly swallowed even though it is unrelated to the drag.",
+          "suggestion": "In the `e.detail === 0` branch, also reset the gesture: clear `dragged.current` before returning (the drag's release click can never be a detail-0 activation), or clear `dragged` in `end()`/on pointerup so a missing click can't leave the flag set.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "client/src/components/common/PageHead.tsx (new `useLayoutEffect` on `searchOpen`, diff lines ~93–100)",
+          "line": null,
+          "finding": "The layout effect focuses the search toggle whenever `searchOpen` transitions to false, not only on explicit close. If the search text is cleared programmatically (e.g. a filter reset elsewhere setting `search.value` to `''` while `userOpened` is false), keyboard focus is silently moved to the toggle. The old code only focused on an explicit `closeSearch` call.",
+          "suggestion": "Track the explicit close (as `returnSearchFocus` does) for the Escape/close paths only, and don't focus the toggle when `searchOpen` closes because the value was cleared externally (e.g. set `returnSearchFocus` in the Escape handler instead of deriving it from the `searchOpen` transition alone).",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "client/e2e/flows/120-motion-skeletons.spec.ts (new \"shift confined to the tools and end group is counted\" test)",
+          "line": null,
+          "finding": "The test asserts `headerShift` and total `shift` both increase after a synthetic 24px nudge, which validates attribution plumbing but not the spec's actual claim — that real load-induced shifts inside the title bar are counted (i.e. no longer whitelisted away). A regression that re-introduced a whitelist keyed on, say, `.page-head` would still pass this test because the nudge targets `.page-head-tools`/`.page-head-end` specifically.",
+          "suggestion": "Also assert that a nudge on a node inside `.page-head` but outside tools/end (e.g. the title element) increments the total counter — that pins the \"title-bar shifts count\" behavior the spec calls out.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "client/src/components/external/TabletBoardPages.tsx (`onFocus` handler)",
+          "line": null,
+          "finding": "goTo(panel.dataset.boardColumn as BoardColumn)` casts without validating; a nested element with a stale/unknown `data-board-column` value (e.g. during a DnD re-render) would call `centerColumn`, which returns `false` (panel not found) but the cast means `goTo` silently does nothing — acceptable, but if a panel does exist with an unknown id, `setSelected` stores a value `BOARD_COLUMNS.indexOf` returns −1 for, making the next swipe compute `BOARD_COLUMNS[0]` (Backlog) unexpectedly.",
+          "suggestion": "Validate `BOARD_COLUMNS.includes(column)` before calling `goTo` in the focus handler.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "spec",
+          "file": "client/src/components/external/CreateControls.tsx:136` (`plainOverflow={tabletTools && preview && menuActions.length ? plain : undefined}`)",
+          "line": null,
+          "finding": "Plain Claude is added to the create menu at every narrow-touch width with Preview. Above the 528px container width, the inline Plain Claude button is also still shown (it is hidden only by the `@container (max-width: 528px)` rule). So in roomier tablet layouts Plain Claude appears twice. The spec says the menu entry replaces the inline slot only where the row would obscure the project name.",
+          "suggestion": "Accept the duplicate as harmless, or show the menu entry only while the inline button is hidden. For example, render it in both places and hide the menu item with the inverse container query.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "client/src/styles/board.css:151` (`@media (pointer: coarse) and (768px <= width <= 899px)`)",
+          "line": null,
+          "finding": "The three-line title clamp uses media-query range syntax. Safari before 16.4 does not support it. The JS gate `NARROW_TOUCH` uses `min-width`/`max-width`, which works everywhere. On older iPadOS the tablet toolbar and paging would turn on, but card titles would fall back to unlimited lines. That breaks the \"at most three lines\" criterion.",
+          "suggestion": "Use `(pointer: coarse) and (min-width: 768px) and (max-width: 899px)`, matching `useWidthClass.ts`.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "client/src/styles/tablet-board.css:4` (`.tablet-board-rail.board-rail { overflow-x: hidden; ... }`)",
+          "line": null,
+          "finding": "In paged mode the rail has `overflow-x: hidden`. dnd-kit does not auto-scroll `overflow: hidden` containers. A keyboard-sensor drag (Space to lift, arrow keys) toward an off-page column therefore moves the card out of view without paging the rail. The spec points touch users to the card menu, but keyboard dragging is still enabled in this layout and degrades without any visible feedback.",
+          "suggestion": "Either page to the column under the active droppable during a drag (`onDragOver` → `goTo`), or note that the card menu is the supported way to move a card in paged mode.  Overall: Ship-as-is or with the small fixes above. The approach is sound, the spec criteria are implemented, and the tests check real behaviour.  SHIPWRIGHT_VERDICT: approve",
+          "source": "external-review"
+        }
+      ],
+      "provider": "claude_cli",
+      "completed_at": "2026-12-14T08:19:19.463203+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] ## Findings\n\n- Category: bug\n  Severity: low\n  File: client/src/components/common/useSwipe.ts (onClickCapture, diff lines ~99–106)\n  Finding: When a click with `e.detail === 0` arrives while `dragged.current` is still true, the handler returns without clearing the flag. In the sequence \"drag whose release click never lands on this container (e.g. pointerup outside the swipe area, so no click event reaches the capture handler) → keyboard activation (detail 0) → next genuine mouse click\", the final mouse click is wrongly swallowed even though it is unrelated to the drag.\n  Suggestion: In the `e.detail === 0` branch, also reset the gesture: clear `dragged.current` before returning (the drag's release click can never be a detail-0 activation), or clear `dragged` in `end()`/on pointerup so a missing click can't leave the flag set.\n\n- Category: edge-case\n  Severity: low\n  File: client/src/components/common/PageHead.tsx (new `useLayoutEffect` on `searchOpen`, diff lines ~93–100)\n  Finding: The layout effect focuses the search toggle whenever `searchOpen` transitions to false, not only on explicit close. If the search text is cleared programmatically (e.g. a filter reset elsewhere setting `search.value` to `''` while `userOpened` is false), keyboard focus is silently moved to the toggle. The old code only focused on an explicit `closeSearch` call.\n  Suggestion: Track the explicit close (as `returnSearchFocus` does) for the Escape/close paths only, and don't focus the toggle when `searchOpen` closes because the value was cleared externally (e.g. set `returnSearchFocus` in the Escape handler instead of deriving it from the `searchOpen` transition alone).\n\n- Category: test\n  Severity: low\n  File: client/e2e/flows/120-motion-skeletons.spec.ts (new \"shift confined to the tools and end group is counted\" test)\n  Finding: The test asserts `headerShift` and total `shift` both increase after a synthetic 24px nudge, which validates attribution plumbing but not the spec's  […truncated]\n\n[opus] ## Review: narrow-touch tablet header, paged board and compliance-report rotation\n\nThe diff covers the spec's acceptance criteria:\n\n- **Single-row header.** Board, Triage and Ship's Log use it at 768–899px touch.\n- **View and filters sheet.** Board's sheet has the lane reset and density. Sort is correctly left out.\n- **Triage legend button.** It sits in the tablet tools.\n- **Portrait paging.** It is reachable by swipe, the dot buttons, and keyboard focus. Touch drag is turned off while paging.\n- **Card titles.** They clamp to three lines at 768–899px, with `title` on hover.\n- **Motion helper.** The header filter is gone, and a new test proves shifts inside the title bar are counted.\n- **Compliance report across rotation.** The report stays mounted via `ComplianceGradeSlot`, focus hand-off has fallbacks, and the sheet ignores outside-interaction from the report layer.\n\nI traced the rotation and focus paths and found them sound:\n\n- When the sheet unmounts, Radix's unmount auto-focus still fires and `focusReplacement` takes over.\n- Hooks run before the early return in `ComplianceGradeSlot`.\n- The sensor descriptor is created unconditionally, and only its inclusion is conditional.\n\nThe tests are behavioural rather than smoke tests:\n\n- `heldOpacity` checks that a press-and-hold does not lift the card.\n- The centring arithmetic is checked to an exact value.\n- A pointer-cancel no longer swallows the next activation.\n- The added `shift > before.total` check would fail if the title-bar filter came back.\n\nI found only minor issues.\n\n- **Category:** spec\n- **Severity:** low\n- **File:line:** `client/src/components/external/CreateControls.tsx:136` (`plainOverflow={tabletTools && preview && menuActions.length ? plain : undefined}`)\n- **Finding:** Plain Claude is added to the create menu at every narrow-touch width with Preview. Above the 528px container width, the inline Plain Claude button is also still shown (it is hidden only by the `@container (max-width: 528px)` […truncated]",
+      "verdicts": {
+        "glm": "approve",
+        "opus": "approve"
+      },
+      "verdict": "pass",
+      "reviewed_commit": "d6539252ee4b8f9a89ac5e4e893ec3acf616f3df"
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-14T06:49:07.587540+00:00",
+      "disposition": "Fresh Stage 1 PASS on the corrected working diff; round 6 payload retained and original rejection preserved.",
+      "recorded_by": "spec-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "d6539252ee4b8f9a89ac5e4e893ec3acf616f3df",
+      "ac_verdicts": [
+        {
+          "ac": "FR-01.38.AC03",
+          "verdict": "matches",
+          "diff_location": "C:/01_Development/shipwright-webui/.worktrees/campaign-mobile-app-polish--4/client/src/components/external/TaskBoardColumns.tsx:107",
+          "reason": "Outside paging the columns share the rail within the width caps, while the new portrait touch band uses 285 px columns with swipe, visible keyboard-operable paging buttons and no touch drag; list scrolling and sticky headings remain intact.",
+          "weakens": true
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "C:/01_Development/shipwright-webui/.worktrees/campaign-mobile-app-polish--4/client/src/components/common/PageHead.tsx:93",
+          "reason": "All three routes bypass the measured fit loop for the single row at 820 px touch; the Board and Triage sheets keep the displaced choices wired, and Ship's Log now applies the dimensions that bound header height in both search states.",
+          "weakens": null
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "C:/01_Development/shipwright-webui/.worktrees/campaign-mobile-app-polish--4/client/src/components/triage/TriageLegendButton.tsx:20",
+          "reason": "The question-mark button opens the stacked severity key below its trigger, and the 820 px browser test checks both placement and the 12 px text floor.",
+          "weakens": null
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-12T20:49:11.703371+00:00",
+      "disposition": "Plan viable; verify all toolbar routes, gesture side effects, boundary widths, and title-bar-only shifts.",
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-12T20:49:02.673094+00:00",
+      "disposition": "Approve: existing sheets and swipe, confirm focus and swipe cannot trigger actions.",
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

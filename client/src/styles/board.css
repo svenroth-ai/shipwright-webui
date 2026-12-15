@@ -147,6 +147,12 @@ html[data-width="compact"] .task-card div:has(> .task-card-tag) { column-gap: 12
 html[data-input="touch"]:not([data-width="compact"]) .task-card-menu > [role^="menuitem"] { display: flex; align-items: center; height: 44px; margin: 0; }
 html[data-width="medium"] .task-card-title,
 html[data-input="touch"]:not([data-width="compact"]) .task-card-title { display: block; -webkit-line-clamp: none; overflow: visible; overflow-wrap: anywhere; }
+/* The narrow touch board keeps cards scannable in either orientation. */
+@media (pointer: coarse) and (768px <= width <= 899px) {
+  html[data-input="touch"]:not([data-width="compact"]) .task-card-title {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
+  }
+}
 
 /* ── phone: list view, one white card of rows per column ─────────────────── */
 .phone-list { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; gap: 8px; padding: 0 12px 8px; }

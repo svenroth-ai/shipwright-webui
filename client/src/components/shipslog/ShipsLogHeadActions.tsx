@@ -78,8 +78,8 @@ function NewMenu() {
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
-        <button type="button" data-testid="shipslog-create-trigger" aria-label={NEW_LABEL} className="btn-primary shadow-sm">
-          <Plus size={16} /> New <ChevronDown size={12} />
+        <button type="button" data-testid="shipslog-create-trigger" aria-label={NEW_LABEL} className="btn-primary sl-head-create shadow-sm">
+          <Plus size={16} aria-hidden="true" /><span>New</span><ChevronDown size={12} aria-hidden="true" />
         </button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
@@ -106,10 +106,10 @@ export function ShipsLogHeadActions({ compact, onOpenBoard }: { compact: boolean
         data-testid="ships-log-open-board"
         onClick={onOpenBoard}
         className="sl-head-btn chrome-dark-controls"
-        aria-label={compact ? "Open board" : undefined}
+        aria-label="Open board"
       >
         <LayoutGrid size={compact ? 20 : 16} aria-hidden="true" />
-        {compact ? null : " Open board"}
+        {!compact && <span>Open board</span>}
       </button>
     </>
   );

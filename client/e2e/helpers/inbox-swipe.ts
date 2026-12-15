@@ -1,7 +1,9 @@
 /* Swiping an Inbox row by finger, and what the revealed buttons must look like. */
 import { expect, type Locator, type Page } from "@playwright/test";
 
-export async function touchSwipe(page: Page, target: Locator, dx: number, duringDrag?: () => Promise<void>): Promise<void> {
+export async function touchSwipe(
+  page: Page, target: Locator, dx: number, duringDrag?: () => Promise<void>, beforeMove?: () => Promise<void>,
+): Promise<void> {
   await target.scrollIntoViewIfNeeded();
   const box = (await target.boundingBox())!;
   const y = box.y + box.height / 2;
@@ -10,6 +12,7 @@ export async function touchSwipe(page: Page, target: Locator, dx: number, during
   try {
     await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: from, y }] });
     try {
+      await beforeMove?.();
       for (let i = 1; i <= 8; i++) {
         await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: from + (dx * i) / 8, y }] });
         await duringDrag?.();

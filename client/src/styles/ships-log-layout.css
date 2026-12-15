@@ -33,6 +33,9 @@ html[data-width="medium"][data-input="touch"] div.sl-page > * {
 /* ── title bar ───────────────────────────────────────────────────────────── */
 .sl-title { display: inline-flex; max-width: 100%; align-items: center; gap: 12px; }
 .sl-title-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Keep the phone title out of the fixed search and action cluster. */
+html[data-width="compact"] .page-head-lead:has(.sl-title) { flex-shrink: 1; }
+html[data-width="compact"] .page-title:has(.sl-title) { max-width: 100%; }
 .sl-title-pill {
   flex-shrink: 0; padding: 2px 9px; border-radius: 999px; background: var(--card); color: var(--ink-fixed);
   font-size: 12px; font-weight: 600; line-height: 18px;
@@ -45,6 +48,32 @@ html[data-width="medium"][data-input="touch"] div.sl-page > * {
 }
 .sl-head-btn:focus-visible { outline: none; box-shadow: var(--focus); }
 html[data-width="compact"] .sl-head-btn { width: 44px; height: 44px; padding: 0; border-color: transparent; background: transparent; }
+/* Keep the project name readable beside the open narrow-tablet search.
+   Only the labels disappear; the accessible names and menus stay the same. */
+@container tablet-page-head (max-width: 780px) {
+  .page-head[data-search="open"] :is(.sl-head-create, .sl-head-btn) { width: 44px; min-width: 44px; padding: 0; }
+  .page-head[data-search="open"] :is(.sl-head-create, .sl-head-btn) > span { display: none; }
+  .page-head[data-search="open"] .sl-title { gap: 6px; }
+}
+@container tablet-page-head (max-width: 600px) {
+  /* Reserve room for two title lines plus the badge in both search states.
+     Changing these dimensions during search can expose an oversized frame. */
+  .page-head:has(.sl-title) .inner { padding: 8px 16px; }
+  .page-head:has(.sl-title) .sl-title { gap: 4px; }
+  .page-head:has(.sl-title) .sl-title-name { font-size: 18px; line-height: 22px; }
+  /* With expanded navigation, protect the project name before search opens too. */
+  .page-head:not([data-search="open"]) .sl-head-btn { width: 44px; min-width: 44px; padding: 0; }
+  .page-head:not([data-search="open"]) .sl-head-btn > span { display: none; }
+
+  /* Keep the control row fixed. Give the project the full lead width and put
+     the route badge below it, in place of the generic subtitle. */
+  .page-head[data-search="open"]:has(.sl-title) .page-sub { display: none; }
+  .page-head[data-search="open"] .sl-title { display: grid; justify-items: start; }
+  .page-head[data-search="open"] .sl-title-name {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+    white-space: normal; overflow-wrap: anywhere;
+  }
+}
 .sl-action-note { flex-shrink: 0; font-size: 13px; font-weight: 400; color: var(--color-muted); }
 
 /* ── start the next change ───────────────────────────────────────────────── */

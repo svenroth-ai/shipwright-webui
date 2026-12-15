@@ -45,6 +45,13 @@ const smallControls = (page: Page, scope: string) =>
 
 const PAGE = '[data-testid="task-board-page"]';
 
+async function chooseTabletView(page: Page, name: 'Board' | 'List') {
+  await page.getByRole('button', { name: 'View and filters' }).tap();
+  const sheet = page.getByTestId('board-filter-sheet');
+  await sheet.getByRole('radio', { name, exact: true }).tap();
+  await sheet.getByTestId('filter-sheet-done').tap();
+}
+
 test.describe("touch sizes on a tablet", { tag: ["@FR-01.38"] }, () => {
   test.use({ hasTouch: true, isMobile: true, viewport: TABLET });
 
@@ -72,8 +79,8 @@ test.describe("touch sizes on a tablet", { tag: ["@FR-01.38"] }, () => {
   test("the menu button is filled only while its menu is open, on cards and list rows", async ({ page }) => {
     const { taskId } = board!.task;
     await open(page);
-    for (const [view, id] of [["board", `task-card-menu-${taskId}`], ["list", `task-list-menu-${taskId}`]] as const) {
-      await page.getByTestId(`view-toggle-${view}`).click();
+    for (const [view, id] of [["Board", `task-card-menu-${taskId}`], ["List", `task-list-menu-${taskId}`]] as const) {
+      await chooseTabletView(page, view);
       const menu = page.getByTestId(id);
       await expect(menu).toHaveCSS("background-color", BARE);
       await menu.click();
@@ -91,10 +98,10 @@ test.describe("touch sizes on a tablet", { tag: ["@FR-01.38"] }, () => {
     await expect(page.getByTestId("campaign-lane-card-sizes-demo")).toBeVisible();
     expect(await smallControls(page, PAGE)).toEqual([]);
 
-    await page.getByTestId("view-toggle-list").click();
+    await chooseTabletView(page, 'List');
     await expect(page.getByTestId("task-list-view")).toBeVisible();
     expect(await smallControls(page, '[data-testid="task-list-view"]')).toEqual([]);
-    await page.getByTestId("view-toggle-board").click();
+    await chooseTabletView(page, 'Board');
 
     await page.getByTestId(`task-card-menu-${taskId}`).click();
     await page.getByTestId(`task-card-edit-${taskId}`).click();

@@ -1,10 +1,10 @@
 {
   "status": "completed",
-  "timestamp": "2026-12-11T16:59:47.640982+00:00",
-  "provider": null,
-  "findings_count": 1,
+  "timestamp": "2026-12-14T08:19:19.467725+00:00",
+  "provider": "claude_cli",
+  "findings_count": 7,
   "self_review_fallback_ran": false,
-  "reason": "Fresh scoped recheck of shared launch notice containment; both configured legs approve the measured red-to-green case. \u2014 only some provider legs could be itemized \u2014 the count (1) may understate what was found",
+  "reason": null,
   "review_mode": "code",
   "marker_schema": 5,
   "verdicts": {

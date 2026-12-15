@@ -134,6 +134,62 @@ html:not([data-width="compact"]) .page-head[data-fit="4"] .page-head-search { or
 .page-head[data-fit="4"] .page-head-tools--end { order: 3; flex: 0 0 100%; flex-wrap: wrap; margin: 0; row-gap: 8px; }
 .page-head[data-fit="4"] .page-head-tools--end + .page-head-end { margin-left: auto; }
 
+/* Narrow touch toolbars use a predetermined control set, not the measured
+   fit levels. The title and search take only the width left by the controls. */
+.page-head[data-single-row] { container: tablet-page-head / inline-size; }
+.page-head[data-single-row] .inner { gap: 8px; }
+.page-head[data-single-row] .page-head-lead { flex: 0 1 auto; overflow: hidden; }
+.page-head[data-single-row] .page-head-lead > [data-testid="project-filter-dropdown"] { min-width: 44px; overflow: hidden; }
+/* Custom action labels must not set the minimum width of the action group. */
+.page-head[data-single-row] .btn-primary-split .fit-label { max-width: 5rem; overflow: hidden; text-overflow: ellipsis; }
+/* Match the existing fit-level action treatment without changing the row. */
+@container tablet-page-head (max-width: 680px) {
+  .page-head[data-single-row] :is(.btn-primary-split, .btn-primary) .fit-label { display: none; }
+  .page-head[data-single-row] :is(.btn-primary-split, .btn-primary-split .bps-main, [data-testid="create-menu-cascade-trigger"]) { min-width: 44px; }
+}
+@container tablet-page-head (max-width: 540px) {
+  .page-head[data-single-row] .inner { padding-inline: 16px; }
+}
+/* With expanded navigation, give the project label the space saved by the
+   compact gutters and the count that Triage already shows below the header. */
+@container tablet-page-head (max-width: 600px) {
+  .page-head[data-search="open"]:has([data-testid="project-filter-dropdown"]) .inner { padding-inline: 16px; }
+  /* The open field already has a Close search button. */
+  .page-head[data-search="open"]:has([data-testid="project-filter-dropdown"], .sl-title) .page-head-search-toggle { display: none; }
+  .page-head[data-search="open"] [data-testid="project-filter-dropdown"] { gap: 4px; padding-inline: 8px; }
+  .page-head[data-search="open"]:has(.triage-tools) .page-head-lead { flex-shrink: 0; }
+  .page-head[data-search="open"]:has(.triage-tools) .page-title > small { display: none; }
+}
+/* Reserve the Preview footprint before opening search, so the first open
+   frame has the same action and gutter budgets as the settled row. */
+.page-head[data-single-row] [data-testid="preview-button"] { width: 44px; height: 44px; justify-content: center; padding: 0; }
+.page-head[data-single-row] [data-testid="preview-button"] > span:last-child { display: none; }
+.page-head[data-single-row]:has([data-testid="preview-button"]) .page-head-lead { min-width: 44px; }
+.page-head[data-single-row][data-search="open"]:has([data-testid="preview-button"]) .page-head-search-toggle { display: none; }
+@container tablet-page-head (max-width: 680px) {
+  /* Give the project name the first 540px budget; only surplus row width
+     restores the standard 32px gutters, split evenly between both sides. */
+  .page-head[data-single-row]:has([data-testid="preview-button"]) .inner { padding-inline: clamp(8px, calc(8px + (100cqi - 540px) / 2), 32px); gap: 4px; }
+  .page-head[data-single-row]:has([data-testid="preview-button"]) .page-head-search { min-width: 154px; gap: 0; }
+  .page-head[data-single-row]:has([data-testid="preview-button"]) .page-head-search > svg { display: none; }
+  .page-head[data-single-row]:has([data-testid="preview-button"]) [data-testid="project-filter-dropdown"] { padding-inline: 6px; gap: 4px; }
+}
+@container tablet-page-head (max-width: 528px) {
+  /* Keep Preview and New inline. Plain Claude is in the create menu already
+     on this variant, so the redundant shortcut can yield to the project name. */
+  .page-head[data-single-row] :has(> [data-plain-overflow]) > [data-testid="plain-claude-button"] { display: none; }
+}
+.page-head[data-single-row] :is(.page-title, .page-sub) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.page-head[data-single-row] .page-head-tools { gap: 8px; margin-inline: 0; }
+.page-head[data-single-row] .page-head-tools--end { flex: 0 1 auto; min-width: 0; margin-inline-start: auto; }
+.page-head[data-single-row] .page-head-tools--end > [data-testid="project-filter-dropdown"] { max-width: 180px; }
+.page-head[data-single-row] .page-head-tools--end > :not([data-testid="project-filter-dropdown"]) { flex-shrink: 0; }
+.page-head[data-single-row] .page-head-end { gap: 8px; }
+.page-head[data-single-row] .page-head-search { min-width: 192px; }
+.page-head[data-single-row] .page-head-search-toggle,
+.page-head[data-single-row] [data-testid="triage-legend-button"] { border-color: transparent; background: transparent; }
+.page-head[data-single-row] :is(.page-head-search-toggle, [data-testid="triage-legend-button"]):active { background: rgba(255, 255, 255, .13); }
+
 /* phone: one compact app bar */
 html[data-width="compact"] .page-head { min-height: 56px; }
 html[data-width="compact"] .page-head .inner { min-height: 55px; gap: 8px; padding: 5px 12px; align-content: flex-start; }

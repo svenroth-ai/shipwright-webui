@@ -15,7 +15,7 @@ import { cleanupProject, type SeededProject } from "../helpers/fixtures";
 import { mockInbox } from "../helpers/inbox-fixture";
 import { CRIT, seedTriageDevices } from "../helpers/triage-devices-fixture";
 import { measure } from "../helpers/touch-measure";
-import { DESKTOP, PHONE, TABLET, TABLET_WIDE, running, shift, shifts, shot, slowApi, watchShift } from "../helpers/motion-measure";
+import { DESKTOP, PHONE, TABLET, TABLET_WIDE, headerShift, running, shift, shifts, shot, slowApi, watchShift } from "../helpers/motion-measure";
 
 let board: BoardFixture | undefined;
 let triage: SeededProject[] = [];
@@ -31,8 +31,8 @@ test.afterEach(async ({ request }) => {
 });
 
 /** The skeleton stands first, then the ready state replaces it, with almost no shift. */
-async function expectLoadThenReady(page: Page, url: string, skeleton: string, ready: ReturnType<Page["getByTestId"]>, name: string, headFlap = false): Promise<void> {
-  await watchShift(page, headFlap);
+async function expectLoadThenReady(page: Page, url: string, skeleton: string, ready: ReturnType<Page["getByTestId"]>, name: string): Promise<void> {
+  await watchShift(page);
   await page.goto(url);
   const stand = page.getByTestId(skeleton).first();
   await expect(stand).toBeVisible();
@@ -58,8 +58,8 @@ for (const [name, viewport, touch] of WIDTHS) {
 
     test(`${name}: board: skeleton, then the board; nothing moves`, async ({ page }) => {
       await slowApi(page);
-      await expectLoadThenReady(page, "/", "board-skeleton", page.getByTestId(/^task-card-|task-board-columns|phone-board-pane/).first(), `${name}-board`, name === "tablet");
-      await expect.poll(() => running(page, name === "tablet")).toEqual([]);
+      await expectLoadThenReady(page, "/", "board-skeleton", page.getByTestId(/^task-card-|task-board-columns|phone-board-pane/).first(), `${name}-board`);
+      await expect.poll(() => running(page)).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     });
 
@@ -72,8 +72,8 @@ for (const [name, viewport, touch] of WIDTHS) {
 
     test(`${name}: triage: skeleton, then the findings`, async ({ page }) => {
       await slowApi(page);
-      await expectLoadThenReady(page, "/triage", "triage-skeleton", page.getByTestId(`triage-item-${CRIT}`), `${name}-triage`, name === "tablet");
-      await expect.poll(() => running(page, name === "tablet")).toEqual([]);
+      await expectLoadThenReady(page, "/triage", "triage-skeleton", page.getByTestId(`triage-item-${CRIT}`), `${name}-triage`);
+      await expect.poll(() => running(page)).toEqual([]);
     });
 
     test(`${name}: projects: skeleton, then the gallery`, async ({ page }) => {
@@ -160,13 +160,13 @@ test.describe("phone navigation", { tag: ["@FR-01.64"] }, () => {
   });
 });
 
-for (const [label, viewport, flap] of [["phone", PHONE, false], ["820px touch, title-bar exclusion on", TABLET, true]] as const) {
+for (const [label, viewport] of [["phone", PHONE], ["820px touch", TABLET]] as const) {
   test.describe(`the shift counter works (${label})`, { tag: ["@FR-01.64"] }, () => {
     test.use({ viewport, hasTouch: true, isMobile: viewport === PHONE, contextOptions: { reducedMotion: "reduce" } });
     test("a 200px banner that arrives with the data is counted, so a pass means something", async ({ page }) => {
       await mockInbox(page);
       await slowApi(page);
-      await watchShift(page, flap);
+      await watchShift(page);
       await page.goto("/inbox");
       await expect(page.getByTestId("inbox-card-q-a")).toBeVisible({ timeout: 35_000 });
       await page.waitForTimeout(400);
@@ -184,10 +184,10 @@ for (const [label, viewport, flap] of [["phone", PHONE, false], ["820px touch, t
 
 test.describe("the shift counter works (820px touch: a shell sibling above the body)", { tag: ["@FR-01.64"] }, () => {
   test.use({ viewport: TABLET, hasTouch: true, contextOptions: { reducedMotion: "reduce" } });
-  test("a 200px banner inserted ABOVE .inbox-body is still counted with the title-bar exclusion on", async ({ page }) => {
+  test("a 200px banner inserted ABOVE .inbox-body is still counted", async ({ page }) => {
     await mockInbox(page);
     await slowApi(page);
-    await watchShift(page, true);
+    await watchShift(page);
     await page.goto("/inbox");
     await expect(page.getByTestId("inbox-card-q-a")).toBeVisible({ timeout: 35_000 });
     await page.waitForTimeout(400);
@@ -204,9 +204,9 @@ test.describe("the shift counter works (820px touch: a shell sibling above the b
 
 test.describe("the shift counter works (820px touch: Triage tiles)", { tag: ["@FR-01.64"] }, () => {
   test.use({ viewport: TABLET, hasTouch: true, contextOptions: { reducedMotion: "reduce" } });
-  test("triage: a tile row pushed on its own (no title-bar node in the entry) is counted with the title-bar exclusion on", async ({ page }) => {
+  test("triage: a tile row pushed on its own (no title-bar node in the entry) is counted", async ({ page }) => {
     await slowApi(page);
-    await watchShift(page, true);
+    await watchShift(page);
     await page.goto("/triage");
     await expect(page.getByTestId(`triage-item-${CRIT}`)).toBeVisible({ timeout: 35_000 });
     await page.waitForTimeout(400);
@@ -216,6 +216,28 @@ test.describe("the shift counter works (820px touch: Triage tiles)", { tag: ["@F
       document.querySelector('[data-testid="triage-summary"]')!.before(gap);
     });
     await expect.poll(() => shift(page)).toBeGreaterThan(0.1);
+  });
+});
+
+test.describe("the shift counter works inside the tablet title bar", { tag: ["@FR-01.64"] }, () => {
+  test.use({ viewport: TABLET, hasTouch: true, contextOptions: { reducedMotion: "reduce" } });
+  test("a shift confined to the tools and end group is counted", async ({ page }) => {
+    await watchShift(page);
+    await page.goto("/");
+    await expect(page.getByTestId("task-board-columns")).toBeVisible();
+    const head = page.getByTestId('task-board-header');
+    for (const selector of ['.page-head-end', '.page-head-tools']) {
+      const group = head.locator(selector);
+      await expect(group).toBeVisible();
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      });
+      const before = { total: await shift(page), header: await headerShift(page) };
+      await group.evaluate((el) => Object.assign((el as HTMLElement).style, { position: 'relative', top: '24px' }));
+      await expect.poll(() => headerShift(page), { message: `attributed shift from ${selector}` }).toBeGreaterThan(before.header);
+      expect(await shift(page)).toBeGreaterThan(before.total);
+    }
   });
 });
 

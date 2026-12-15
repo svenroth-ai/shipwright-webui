@@ -40,6 +40,10 @@ import { useDoneGuard } from "./useDoneGuard";
 import { TaskCard } from "./TaskCard";
 
 import { COLUMN_META, COLUMN_STYLES, type ColumnMeta } from "./boardColumnStyles";
+import { useTabletBoardPaging } from "../../hooks/useWidthClass";
+import { TabletBoardPages } from "./TabletBoardPages";
+
+const RAIL_CLASSES = "density-surface page-container flex w-full flex-1 items-start justify-start gap-6 overflow-x-auto overflow-y-hidden pt-6 pb-8 board-end-gap board-rail snap-x snap-mandatory scroll-pl-6 md:snap-none md:scroll-pl-0 lg:justify-between lg:snap-none lg:scroll-pl-0";
 
 /**
  * Let dnd-kit's drag listeners see only events whose target is INSIDE this
@@ -100,13 +104,10 @@ function DroppableColumn({ meta, items }: DroppableColumnProps) {
   return (
     <div
       ref={setNodeRef}
-      // md+ (tablet AND desktop): the three lanes SHARE the width (basis-0 grow,
-      // min 200, capped at the 360px design width) so they never need a
-      // horizontal scroll — iPad landscape (1024–1366px) used to hit the old
-      // fixed `lg:w-[360px]` x3 and scroll sideways. Wide desktops still cap
-      // at 360 and `lg:justify-between` spreads them exactly as before. Only
-      // phones (<768px) keep the 360px swipe carousel.
-      className="flex max-h-full w-[360px] min-w-[360px] shrink-0 snap-start flex-col overflow-hidden rounded-[var(--radius-card)] md:w-auto md:min-w-[200px] md:max-w-[360px] md:shrink md:grow md:basis-0"
+      // Side-by-side columns share the available width after gutters and
+      // navigation. board-desk.css owns the expanded width cap and tablet-board.css
+      // owns portrait paging; narrower windows keep the original swipe layout.
+      className="flex max-h-full w-[360px] min-w-[360px] shrink-0 snap-start flex-col overflow-hidden rounded-[var(--radius-card)] md:w-auto md:min-w-0 md:max-w-[360px] md:shrink md:grow md:basis-0"
       style={{
         // Colored-GLASS lane panel (Sven feedback 2026-07-17): a translucent
         // dark tint in the column's own colour + a backdrop blur, so the deck
@@ -141,7 +142,7 @@ function DroppableColumn({ meta, items }: DroppableColumnProps) {
           components/common/ModalScrollBody.tsx for the invariant. NB the
           direct child is DraggableCard's wrapper div, so TaskCard's own
           shrink-0 is a grandchild and does NOT guard this container. */}
-      <div className="sb-on-dark flex flex-1 flex-col gap-2 overflow-y-auto px-[10px] pb-[14px] [&>*]:shrink-0">
+      <div className="board-column-scroll sb-on-dark flex flex-1 flex-col gap-2 overflow-y-auto px-[10px] pb-[14px] [&>*]:shrink-0">
         {items.length === 0 && (
           <div className="py-1 text-[12px]" style={{ color: s.header }} data-testid="board-column-empty">none</div>
         )}
@@ -161,14 +162,15 @@ export function TaskBoardColumns({ tasks }: { tasks: ExternalTask[] }) {
   const columns = useMemo(() => groupByColumn(tasks), [tasks]);
   const done = useDoneGuard();
   const [activeTask, setActiveTask] = useState<ExternalTask | null>(null);
+  const paged = useTabletBoardPaging();
+  const touchDrag = useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } });
 
-  // Multi-input activation so a click (open detail) / ⋯-menu / touch tap /
-  // touch scroll are never swallowed by the drag (plan-review MED fold):
-  //   mouse → 8 px distance · touch → 200 ms press-hold (scroll preserved)
-  //   keyboard → KeyboardSensor (Space to lift, arrows to move, Space to drop).
+  // On the paged portrait board, a finger belongs to scrolling and paging.
+  // A delayed swipe must not lift a card; explicit moves remain in its menu.
+  // Wide layouts keep press-hold drag; mouse and keyboard work in both layouts.
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 8 } }),
-    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }),
+    paged ? undefined : touchDrag,
     useSensor(KeyboardSensor),
   );
 
@@ -195,6 +197,10 @@ export function TaskBoardColumns({ tasks }: { tasks: ExternalTask[] }) {
     if (task) done.move(task, target);
   };
 
+  const panels = COLUMN_META.map((meta) => (
+    <DroppableColumn key={meta.col} meta={meta} items={columns[meta.col]} />
+  ));
+
   return (
     <DndContext
       sensors={sensors}
@@ -202,15 +208,13 @@ export function TaskBoardColumns({ tasks }: { tasks: ExternalTask[] }) {
       onDragEnd={onDragEnd}
       onDragCancel={() => setActiveTask(null)}
     >
-      <div
-        className="density-surface page-container flex w-full flex-1 items-start justify-start gap-6 overflow-x-auto overflow-y-hidden pt-6 pb-8 board-end-gap board-rail snap-x snap-mandatory scroll-pl-6 md:snap-none md:scroll-pl-0 lg:justify-between lg:snap-none lg:scroll-pl-0"
-        data-testid="task-board-columns"
-        data-page-container="true"
-      >
-        {COLUMN_META.map((meta) => (
-          <DroppableColumn key={meta.col} meta={meta} items={columns[meta.col]} />
-        ))}
-      </div>
+      {paged ? (
+        <TabletBoardPages railClassName={RAIL_CLASSES}>{panels}</TabletBoardPages>
+      ) : (
+        <div className={RAIL_CLASSES} data-testid="task-board-columns" data-page-container="true">
+          {panels}
+        </div>
+      )}
       {/* dropAnimation={null} — dnd-kit's default drop animation flies the
           dragged clone back to the SOURCE draggable's position on release.
           A board move relocates the card to the target column (optimistic

@@ -1,0 +1,24 @@
+{
+  "stage": "doubt",
+  "gating": "advisory-must-address",
+  "trigger": "Reihenfolge der Fokusübergabe bei Layoutwechsel und Zusammenspiel von Komponenten, CSS und Browserereignissen",
+  "doubts": [
+    {
+      "severity": "medium",
+      "lens": "concurrency & ordering",
+      "claim_under_doubt": "Beim Drehen mit geöffnetem Filterdialog bleibt der Tastaturfokus bei den Boardfiltern.",
+      "disproof_attempt": "Bei 768 × 1024 mit Touch per Tab zu «View and filters» wechseln, mit Enter öffnen und auf 1024 × 768 drehen, ohne den Compliancebericht zu öffnen. TaskBoardPage.tsx:335–342 ersetzt den gesamten Tabletfilter samt Dialog und Auslöser durch die breite Werkzeugleiste. Sheet.tsx:155–165 kann nur zum ursprünglichen Element zurückkehren, das jetzt nicht mehr im DOM ist. Der Dialog verschwindet und der Fokus fällt auf den Dokumentkörper statt auf einen sichtbaren Boardfilter. Die Tastaturnavigation setzt nicht an der bisherigen Stelle fort.",
+      "file": "/client/src/pages/TaskBoardPage.tsx",
+      "what_would_resolve_it": "Beim layoutbedingten Schliessen den Fokus an einen sichtbaren Filter der neuen Werkzeugleiste übergeben. Im Browser den Filterdialog ohne geöffneten Compliancebericht drehen und den konkreten Fokus nach dem Schliessen prüfen."
+    },
+    {
+      "severity": "medium",
+      "lens": "boundary & contract",
+      "claim_under_doubt": "Beim Schliessen des Complianceberichts geht der Fokus nach einem Layoutwechsel an ein bedienbares Element zurück.",
+      "disproof_attempt": "Bei 768 × 1024 mit Touch ein Projekt mit Compliancegrad wählen, die Board-Suche öffnen und danach über «View and filters» den Compliancebericht öffnen. Auf unter 600 px Breite wechseln, etwa im geteilten Fenster, und den Bericht mit Escape schliessen. Der Gradknopf sitzt jetzt wieder in der Titelgruppe, die bei offener Suche im kompakten Modus per display: none ausgeblendet ist (TaskBoardPage.tsx:315–336; shell.css:199–200). ComplianceGradeBadge.tsx:84–88 akzeptiert den Knopf trotzdem, weil er noch im DOM ist, und unterdrückt die Standardbehandlung, bevor focus() am versteckten Knopf scheitert. Der Fokus fällt auf den Dokumentkörper statt auf ein sichtbares Bedienelement.",
+      "file": "/client/src/components/compliance/ComplianceGradeBadge.tsx",
+      "what_would_resolve_it": "Den Fokus nur an einen sichtbaren und fokussierbaren Auslöser zurückgeben. Bei offener Suche im kompakten Modus stattdessen ein sichtbares Bedienelement wie das Suchfeld fokussieren und den Übergang mit anschliessendem Escape im Browser abdecken."
+    }
+  ],
+  "summary": "Zwei mittlere Fokusdefekte aus dem Quelltext hergeleitet. Beide vor dem Commit beheben oder schriftlich widerlegen. Kein konkreter Verlust von Plain Claude: CSS blendet die Abkürzung nur mit vorhandenem Menüeintrag aus. Kein konkreter Einwand zu pointercancel oder Tastaturaktivierung auf dem geprüften Pfad: Abbruch setzt die Geste zurück, Tastaturklicks passieren die Klicksperre. Der vorhandene Chromium-Beleg deckt die Fokusübergabe des Berichts zwischen 768 und 1024 px ab, aber nicht die zwei beschriebenen Fälle. Optional, kein Defekt: Den Plain-Claude-Menüeintrag im Browser auswählen, statt nur seine Sichtbarkeit zu prüfen. Keine Tests ausgeführt."
+}

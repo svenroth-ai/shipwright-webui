@@ -11,7 +11,7 @@
  */
 import * as Dialog from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
-import { useCallback, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode, type RefObject } from "react";
+import { useCallback, useRef, useState, type ComponentProps, type CSSProperties, type PointerEvent, type ReactNode, type RefObject } from "react";
 
 import { useWidthClass } from "../../hooks/useWidthClass";
 
@@ -50,8 +50,9 @@ interface Props {
   /** As high as its content, never switched to a detent (a short form). */
   fit?: boolean;
   onOpenAutoFocus?: (e: Event) => void;
+  onInteractOutside?: ComponentProps<typeof Dialog.Content>["onInteractOutside"];
   /** Called as the closed sheet hands the focus back (useDialogHandoff). */
-  onCloseAutoFocus?: () => void;
+  onCloseAutoFocus?: (event: Event) => void;
 }
 
 /** Assumed until the popover's own height is measured. */
@@ -83,6 +84,7 @@ export function Sheet({
   pinned = false,
   fit = false,
   onOpenAutoFocus,
+  onInteractOutside,
   onCloseAutoFocus,
 }: Props) {
   const narrow = useWidthClass() === "compact";
@@ -154,9 +156,10 @@ export function Sheet({
             returnFocus.current = document.activeElement as HTMLElement | null;
             onOpenAutoFocus?.(e);
           }}
+          onInteractOutside={onInteractOutside}
           onCloseAutoFocus={(e) => {
-            onCloseAutoFocus?.();
-            if (!returnFocus.current?.isConnected) return;
+            onCloseAutoFocus?.(e);
+            if (e.defaultPrevented || !returnFocus.current?.isConnected) return;
             e.preventDefault();
             returnFocus.current.focus();
           }}

@@ -27,7 +27,7 @@ for (const [width, height, touch] of profiles) {
           await page.goto('/');
           await expect(page.getByTestId('plain-claude-button')).toBeEnabled();
           const header = page.locator('.page-head');
-          await expect(header).toHaveAttribute('data-fit', '4');
+          await expect(header).toHaveAttribute('data-single-row', 'true');
           const frames = await header.evaluate(async node => {
             const sizes = [];
             for (let n = 0; n < 16; n++) {
@@ -38,6 +38,7 @@ for (const [width, height, touch] of profiles) {
           });
           expect(new Set(frames).size).toBe(1);
           await page.setViewportSize({ width: 1440, height: 900 });
+          await expect(header).not.toHaveAttribute('data-single-row', 'true');
           await expect(header).toHaveAttribute('data-fit', /^[0-3]$/);
           const inner = header.locator('.inner');
           expect(await inner.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);

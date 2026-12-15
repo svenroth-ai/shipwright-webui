@@ -1,0 +1,20 @@
+{
+  "items": [
+    {
+      "kind": "change",
+      "ac": "FR-01.38.AC03",
+      "old_text": "- (G) **(iterate-2026-12-08-2-board-desk, MODIFY; was iterate-2026-10-08-tablet-mobile-layout-polish)** Given a tablet or desktop window, when the Task Board shows its three columns, then they share the available width without sideways scrolling, each at most 360 pixels wide and, on a window of 1200 pixels or more, 300 to 400 pixels wide whenever three such columns fit; only windows narrower than 768 pixels swipe between columns and a phone shows one column at a time; and the list view scrolls in one area below the title bar with its column headings staying in place.",
+      "new_text": "Given a tablet or desktop window, when the Task Board shows its three columns, then, outside the swipe layouts below, they share the available width without sideways scrolling. Each is at most 360 pixels wide, except on windows of 1200 pixels or more where three columns 300 to 400 pixels wide fit. In that case each column is 300 to 400 pixels wide. Only windows narrower than 768 pixels or upright touch viewports from 768 through 899 pixels wide swipe between columns. A phone shows one column at a time. In the upright touch band, columns about 285 pixels wide are reachable by swipe, visible column buttons, and keyboard; a swipe does not open or move a task. The list view scrolls in one area below the title bar with its column headings staying in place."
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.38",
+      "new_text": "Given an 820 pixel touch viewport, when the Task Board, Triage or Ship's Log opens or its search is used, then the title bar remains one row of constant height without overlapping controls; opening View and filters on the Task Board or Triage keeps all former toolbar choices available."
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.38",
+      "new_text": "Given Triage on an 820 pixel touch viewport, when the person opens the severity legend, then the key appears below the question mark button in text at least 12 pixels high."
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-12-4-tablet-head",
+  "risk_recheck": {
+    "changed_file_count": 65,
+    "diff_loc": 1319,
+    "risk_flags": [
+      "touches_io_boundary",
+      "touches_shared_infra"
+    ],
+    "diff_risk_flags": [
+      "touches_io_boundary"
+    ],
+    "complexity_floor": "small",
+    "stage1_complexity": "medium",
+    "declared_complexity": "medium",
+    "effective_complexity": "medium",
+    "upgraded": false,
+    "plan_review_required": true,
+    "ci_ack_recorded": false,
+    "escalate": {
+      "required": false,
+      "reason_code": null,
+      "paths": []
+    }
+  }
+}

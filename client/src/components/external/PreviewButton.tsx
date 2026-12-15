@@ -146,6 +146,7 @@ export function PreviewButton({
         onClick={() => void onClick()}
         disabled={loading || !projectId}
         data-testid="preview-button"
+        aria-label="Preview"
         title="Spawn dev server for this project (npm run dev)"
         className="inline-flex items-center gap-1.5 rounded-[var(--radius-button)] border-[1.5px] border-[var(--info-line)] bg-[var(--color-info-bg)] px-3 py-1.5 text-[13px] font-medium text-[var(--color-info)] transition-colors hover:border-[var(--color-info)] disabled:cursor-not-allowed disabled:opacity-60"
       >
