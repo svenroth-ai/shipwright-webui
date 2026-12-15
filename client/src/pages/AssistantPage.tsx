@@ -27,6 +27,7 @@ import { PageHead } from "../components/common/PageHead";
 import { DetailProvider } from "../components/common/detailSelection";
 import { LeadwrightNotSetUp } from "../components/org/LeadwrightNotSetUp";
 import { AssistantJob } from "../components/org/assistant/AssistantJob";
+import { AssistantObservationStatus } from "../components/org/assistant/AssistantObservationStatus";
 import { AssistantSettings } from "../components/org/assistant/AssistantSettings";
 import { AssistantDoingNow, AssistantWaiting } from "../components/org/assistant/AssistantSections";
 import { AssistantLearned } from "../components/org/assistant/AssistantLearned";
@@ -69,6 +70,7 @@ function AssistantBody({ view }: { view: AssistantPageView }) {
           </div>
           <div className="assistant-col">
             <AssistantLearned id={view.id} />
+            <AssistantObservationStatus id={view.id} />
             <AssistantFinished view={view} />
           </div>
         </div>

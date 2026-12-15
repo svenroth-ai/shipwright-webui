@@ -57,6 +57,7 @@ import type { BeatRegisterLockOptions } from "../external/org/beat-register-rele
 import { requireChartLead } from "./org-chart-lead-guard.js";
 import { registerOrgWriteActions } from "./org-writes.js";
 import { registerObservationEvidenceRoute } from "./org-observation-evidence.js";
+import { registerObservationStatusRoute } from "./org-observation-status.js";
 import { orgWriteGuard } from "./org-write-guard.js";
 import { registerAssistantPageRoutes } from "./org-assistant.js";
 import { registerLearningRoutes } from "./org-learnings.js";
@@ -238,6 +239,7 @@ export function createOrgApiRouter(deps: OrgApiRouterDeps): Hono {
   });
 
   registerObservationEvidenceRoute(app, deps);
+  registerObservationStatusRoute(app, deps);
   registerOrgWriteActions(app, {
     leadsRoot,
     lstatSync: deps.lstatSync,
