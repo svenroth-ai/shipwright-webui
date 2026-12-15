@@ -18,6 +18,8 @@ describe("isTerminalExitChord", () => {
     expect(isTerminalExitChord(key({ altKey: true }))).toBe(false); // Ctrl+Alt is AltGr on Swiss/German layouts
     expect(isTerminalExitChord(key({ metaKey: true }))).toBe(false);
     expect(isTerminalExitChord(key({ code: "Comma" }))).toBe(false);
+    expect(isTerminalExitChord(key({ key: "v" }))).toBe(false); // Dvorak: Ctrl+Shift+V (plain paste) sits on that key
+    expect(isTerminalExitChord(key({ key: ">" }))).toBe(true);
   });
 });
 

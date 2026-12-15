@@ -12,8 +12,15 @@ import { useCallback, useRef } from "react";
 
 /** A menu item that opens the dialog unmounts with its menu: the control to return to is the menu's trigger. */
 function menuTriggerOf(el: HTMLElement): HTMLElement {
-  const id = el.closest("[role=menu]")?.getAttribute("aria-labelledby");
-  return (id ? document.getElementById(id) : null) ?? el;
+  let at = el;
+  // a submenu item resolves to its SubTrigger, which leaves with the outer menu: climb to the outermost trigger
+  for (let i = 0; i < 4; i++) {
+    const id = at.closest("[role=menu]")?.getAttribute("aria-labelledby");
+    const trigger = id ? document.getElementById(id) : null;
+    if (!trigger) break;
+    at = trigger;
+  }
+  return at;
 }
 
 export function useOpenerFocusReturn(open: boolean) {

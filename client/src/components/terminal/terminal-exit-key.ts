@@ -9,6 +9,8 @@
  *  - Claude Code (interactive-mode + keybindings docs): binds Ctrl+Enter, Ctrl+Shift+C and the usual
  *    Ctrl letters, no Ctrl+Shift+Period. Codex CLI TUI: Ctrl+Shift+P is its only Ctrl+Shift chord.
  *  - Chrome (shortcut table, support.google.com/chrome/answer/157179): no Ctrl+Shift+Period.
+ *  - Firefox (support.mozilla.org) and Safari (support.apple.com) shortcut pages are script-rendered and could not be
+ *    read by the checker: Ctrl+Shift+Period is UNVERIFIED there and recorded as such in the unit result.
  *  - Rejected: Ctrl+Shift+M (Firefox responsive design mode), Ctrl+Shift+Tab (previous tab in every
  *    browser), Ctrl+Shift+Enter (one key from Claude Code's Ctrl+Enter), any Ctrl+Alt chord (AltGr on
  *    Swiss and German layouts), Escape and Tab (the shell's own).
@@ -19,7 +21,9 @@
 /** What the user reads, in the skip link. */
 export const TERMINAL_EXIT_KEY_LABEL = "Ctrl+Shift+.";
 
-export function isTerminalExitChord(ev: Pick<KeyboardEvent, "code" | "ctrlKey" | "shiftKey" | "altKey" | "metaKey">): boolean {
+export function isTerminalExitChord(ev: Pick<KeyboardEvent, "code" | "ctrlKey" | "shiftKey" | "altKey" | "metaKey"> & { key?: string }): boolean {
+  // a letter on that physical key (Dvorak puts V there: Ctrl+Shift+V is the plain-text paste) is not our chord
+  if (/^[a-z]$/i.test(ev.key ?? "")) return false;
   return ev.code === "Period" && ev.ctrlKey && ev.shiftKey && !ev.altKey && !ev.metaKey;
 }
 

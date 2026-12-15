@@ -58,3 +58,17 @@ describe("useOpenerFocusReturn from a menu item", () => {
     expect(document.activeElement?.id).toBe("trig");
   });
 });
+
+describe("useOpenerFocusReturn from a submenu item", () => {
+  it("climbs to the outermost menu's trigger", () => {
+    document.body.innerHTML = `<button id="trig">t</button><div role="menu" aria-labelledby="trig"><button id="sub">s</button></div><div role="menu" aria-labelledby="sub"><button id="item">i</button></div>`;
+    const { result, rerender } = renderHook(({ open }) => useOpenerFocusReturn(open), { initialProps: { open: false } });
+    (document.getElementById("item") as HTMLElement).focus();
+    rerender({ open: true });
+    document.querySelectorAll("[role=menu]").forEach((m) => m.remove());
+    document.getElementById("sub")?.remove();
+    const e = new Event("x", { cancelable: true });
+    result.current.onCloseAutoFocus(e);
+    expect(document.activeElement?.id).toBe("trig");
+  });
+});
