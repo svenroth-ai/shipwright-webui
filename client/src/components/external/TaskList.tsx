@@ -29,7 +29,7 @@
  *   task-list-launch-<id>.
  */
 import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -272,22 +272,14 @@ function TaskListRow({ task }: { task: ExternalTask }) {
   return (
     <>
       <tr
-        role="button"
-        tabIndex={0}
         onClick={go}
-        onKeyDown={(ev) => {
-          if (ev.key === "Enter" || ev.key === " ") {
-            ev.preventDefault();
-            go();
-          }
-        }}
         className={
           "cursor-pointer border-t border-[var(--color-border)] " +
           "transition-colors hover:bg-[var(--color-muted-bg)] " +
-          "focus:outline-none focus-visible:bg-[var(--color-muted-bg)]"
+          "has-[:focus-visible]:bg-[var(--color-muted-bg)]"
         }
         data-testid={`task-list-row-${task.taskId}`}
-        data-task-state={task.state} data-nav-item
+        data-task-state={task.state}
       >
         <td
           className="w-full max-w-0 px-4 py-3"
@@ -295,17 +287,26 @@ function TaskListRow({ task }: { task: ExternalTask }) {
         >
           <div className="flex min-w-0 items-center gap-2">
             <Icon className={"shrink-0 " + iconClass(task.state)} size={14} />
-            <span
-              className={
-                "sw-list-title truncate font-medium " +
-                (isDone
-                  ? "text-[var(--color-muted)]"
-                  : "text-[var(--color-text)]")
-              }
-              data-testid={`task-list-title-${task.taskId}`}
+            {/* the title IS the row's one Tab stop (FR-01.38); the row click stays for mouse and touch */}
+            <Link
+              to={`/tasks/${task.taskId}`}
+              onClick={(ev) => ev.stopPropagation()}
+              data-nav-item
+              data-testid={`task-list-link-${task.taskId}`}
+              className="min-w-0 rounded-sm no-touch-halo"
             >
-              {task.title}
-            </span>
+              <span
+                className={
+                  "sw-list-title block truncate font-medium " +
+                  (isDone
+                    ? "text-[var(--color-muted)]"
+                    : "text-[var(--color-text)]")
+                }
+                data-testid={`task-list-title-${task.taskId}`}
+              >
+                {task.title}
+              </span>
+            </Link>
           </div>
         </td>
         <td

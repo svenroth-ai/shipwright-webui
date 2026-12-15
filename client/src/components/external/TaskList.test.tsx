@@ -77,6 +77,22 @@ describe("TaskList — the row's Launch is the card's button", () => {
   });
 });
 
+// @covers FR-01.38
+describe("TaskList — a row is one Tab stop, its title link", () => {
+  it("has no role=button row, no nested control, and the title is the only link", () => {
+    renderList([baseTask({ taskId: "t-one", state: "draft" })]);
+    const row = screen.getByTestId("task-list-row-t-one");
+    expect(row.hasAttribute("role")).toBe(false);
+    expect(row.hasAttribute("tabindex")).toBe(false);
+    expect(row.querySelectorAll('[role="button"] button')).toHaveLength(0);
+    const links = row.querySelectorAll("a[href]");
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveAttribute("href", "/tasks/t-one");
+    expect(links[0]).toHaveAttribute("data-testid", "task-list-link-t-one");
+    expect(links[0].contains(screen.getByTestId("task-list-title-t-one"))).toBe(true);
+  });
+});
+
 describe("TaskList — default sort order (iterate board-sort-last-modified)", () => {
   function rowIds(): (string | null)[] {
     return Array.from(

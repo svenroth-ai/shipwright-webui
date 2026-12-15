@@ -91,10 +91,9 @@ test.describe("keyboard-only checks", { tag: ["@FR-01.38"] }, () => {
 
   test.describe("menus @1440", () => {
     test.use({ ...SIZES["1440"], contextOptions: { reducedMotion: "reduce" } });
-    const MENUS: Array<{ name: string; url: () => string; trigger: (p: Page) => ReturnType<Page["getByTestId"]>; allProjects?: boolean; axeSkipsRow?: boolean }> = [
+    const MENUS: Array<{ name: string; url: () => string; trigger: (p: Page) => ReturnType<Page["getByTestId"]>; allProjects?: boolean }> = [
       { name: "state filter", url: () => "/", trigger: (p) => p.getByTestId("board-task-state-filter-trigger") },
-      // the list view's <tr role=button> holds the menu button (axe nested-interactive on the ROW, not the menu): known, outside this unit's card item
-      { name: "list row menu", axeSkipsRow: true, url: () => "/?view=list", trigger: (p) => p.getByTestId(`task-list-menu-${task.taskId}`) },
+      { name: "list row menu", url: () => "/?view=list", trigger: (p) => p.getByTestId(`task-list-menu-${task.taskId}`) },
       { name: "plain project picker", url: () => "/", allProjects: true, trigger: (p) => p.getByTestId("plain-cascade-trigger") },
       { name: "all-projects create cascade", url: () => "/", allProjects: true, trigger: (p) => p.getByTestId("create-menu-cascade-trigger") },
       { name: "task card menu", url: () => "/", trigger: (p) => p.getByTestId(`task-card-menu-${task.taskId}`) },
@@ -117,8 +116,7 @@ test.describe("keyboard-only checks", { tag: ["@FR-01.38"] }, () => {
           await expect.poll(() => page.locator("[role=menu] [role=menuitem], [role=menu] [role=menuitemradio], [role=menu] [role=menuitemcheckbox]").count()).toBeGreaterThan(0);
           return runAxe(page, `menu-${m.name}`, "1440");
         })();
-        const serious = m.axeSkipsRow ? summary.serious.filter((l) => !l.startsWith("nested-interactive ")) : summary.serious;
-        expect(serious, `axe serious/critical with the ${m.name} open`).toEqual([]);
+        expect(summary.serious, `axe serious/critical with the ${m.name} open`).toEqual([]);
         expect(summary.lesser.filter((l) => l.startsWith("region ")), `${m.name}: the menu sits in a landmark`).toEqual([]);
         const walk = await walkOpenMenu(page);
         expect(walk.leftMenu, `${m.name}: ArrowDown stays inside the menu`).toEqual([]);
@@ -249,6 +247,30 @@ test.describe("keyboard-only checks", { tag: ["@FR-01.38"] }, () => {
       expect(walk.unreachable).toEqual([]);
       expect(walk.noRing).toEqual([]);
       expect(walk.terminalTrap).toBe(false);
+    });
+  });
+
+  test.describe("moving a card by touch @1180", () => {
+    test.use({ viewport: { width: 1180, height: 820 }, hasTouch: true, isMobile: false, contextOptions: { reducedMotion: "reduce" } });
+    test("a long press on the title, then a move to the next column, drops the card there", async ({ page }) => {
+      await page.goto("/");
+      await main(page);
+      await page.waitForLoadState("networkidle").catch(() => {});
+      const col = () => page.locator(`[data-board-column] [data-testid="task-card-${task.taskId}"]`).evaluate((c) => c.closest("[data-board-column]")?.getAttribute("data-board-column"));
+      const before = await col();
+      // the stretched title link covers the card: the finger lands on an <a>, which must still lift the card
+      const from = await page.getByTestId(`task-card-link-${task.taskId}`).boundingBox();
+      const to = await page.getByTestId("column-in-progress").boundingBox();
+      if (!from || !to) throw new Error("touch drag: missing bounding box");
+      const x = from.x + 20, y = from.y + from.height / 2, tx = to.x + to.width / 2, ty = to.y + 120;
+      const cdp = await page.context().newCDPSession(page);
+      const touch = (type: string, px?: number, py?: number) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: px === undefined ? [] : [{ x: px, y: py! }] });
+      await touch("touchStart", x, y);
+      await page.waitForTimeout(350); // past the 200 ms press delay
+      for (let i = 1; i <= 12; i++) await touch("touchMove", x + ((tx - x) * i) / 12, y + ((ty - y) * i) / 12);
+      await touch("touchEnd");
+      await expect.poll(col, { message: "the card moved to another column by touch" }).not.toBe(before);
+      await expect(page).not.toHaveURL(new RegExp(`/tasks/${task.taskId}`)); // the drop is not a tap on the link
     });
   });
 
