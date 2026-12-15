@@ -84,6 +84,20 @@ describe("AssistantPage — Edit dialogs (WU 9B, AS-14)", () => {
   });
 
   // @covers FR-01.71
+  it("saves a raised cap with the explicitly chosen model", async () => {
+    setup();
+    const calls = stubFetch({ "POST /api/org/leads/planner/settings/budget": { status: 200, body: { id: "planner", rev: 5, changed: true } } });
+    renderPage();
+    fireEvent.click(await screen.findByTestId("assistant-edit-budget"));
+    const dialog = await screen.findByTestId("assistant-edit-dialog-budget");
+    fireEvent.change(within(dialog).getByTestId("assistant-wizard-budget"), { target: { value: "150" } });
+    expect(within(dialog).getByTestId("assistant-edit-save")).toBeDisabled();
+    fireEvent.change(within(dialog).getByLabelText("Claude model for capped starts"), { target: { value: "claude-sonnet-4-6" } });
+    fireEvent.click(within(dialog).getByTestId("assistant-edit-save"));
+    await waitFor(() => expect(posts(calls)[0]?.body).toEqual({ rev: 4, change: { usd: 150, launchModel: "claude-sonnet-4-6" } }));
+  });
+
+  // @covers FR-01.71
   it("the approver Edit offers you or the assistant it reports to, and sends that assistant's id", async () => {
     setup();
     const calls = stubFetch({ "POST /api/org/leads/planner/settings/approver": { status: 200, body: { id: "planner", rev: 5, changed: true } } });

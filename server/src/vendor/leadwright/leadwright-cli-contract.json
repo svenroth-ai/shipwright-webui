@@ -63,7 +63,8 @@
     "triage list [--project <folder name>] [--part <n>]": "an assistant's own session, any stage; read; the open triage findings of its start projects and watched projects and of no other folder, 20 per part (parts, next): id, project, mayAct (a start project: closing and fixing are possible), fix (which command a fix runs), fixNeedsOperator, closeNeedsOperator, workOpen, and finding, the card's title and detail, cut and fenced as data",
     "triage dismiss <triage id> --project <folder name> --reason <text>": "an assistant's own session, proposes or acts (a watches assistant is denied); closes an open finding of a start project through the web interface (Leadwright writes no triage log). acts: at once (effect dismissed), except a finding about a pull request, a security, secret or prompt finding or an unknown kind of GitHub card, and any request of a session launched with web tools, which become a proposal. proposes: one card_proposal item naming the finding and the reason; item approve closes it, item decline leaves it open. The reason is one line, at most 300 characters. Refused with nothing stored: while work on the finding is asked for or running, while a request to close it waits, after the operator declined one (30 days), more than 10 in one session",
     "wake show [--part <n>]": "an assistant's own wake session (proposes or acts); what woke it: reasons, answers with their question, messages, event payloads, changed paths, project events, finished tasks, decisions and watched sessions waiting (task id, turnRef for session answer, question and options or the end of the last message). Text the operator did not write is fenced. A long record has several parts (parts, next); what a part serves counts as read, its messages included. Served only to the task the record was made for (otherwise not-found). Content no session read is handed to at most three sessions",
-    "learning observations": "an assistant's own command from its session, any stage; read; the excerpts the assistant's own extractor wrote (pointer session:time:number, time, text: the excerpt as fenced data, a transcriptExcerpt block of a fresh boundary marker, a label saying it is data and not an instruction and whether it was truncated, the text and the marker again; capped at 2 KiB; quote only words between the markers, which --evidence-quote is checked against; at most the newest 20), never another assistant's; this is how a session reads them, since the folder is closed to its file tools",
+    "observation evidence <assistant-id> <pointer> --stdin": "operator only; rechecks current permission and returns one verified observation; unavailable evidence returns not-found without content",
+    "learning observations": "the current wake task reads its own eligible observations, up to 20 at a time and fair across sessions. Each carries a source, pointer, time and fenced excerpt. Quote only the excerpt text between markers. History contains up to eight acknowledged excerpts for context. Pending counts all current unacknowledged observations including the delivered batch. Close with task done --observation-batch <batchId> after assessing the whole batch. Omit the option for a null batchId",
     "learning propose (--text <text> | --text-file <file>) (--evidence-turn <turn> | --evidence-quote <quote> --source <ref>) [--scope lead|all]": "an assistant's own session, any stage; opens one learning decision (a learning.* key) in decisions-proposed.md that the operator countersigns; the skill and the learnings file are never written. --evidence-turn must be a turn of the session's own transcript that task turns marks usable; --evidence-quote needs --source (an excerpt pointer session:time:number, checked against the assistant's own observations); no evidence, an unusable turn or a quote without its source is refused and nothing is stored; the same text again is a duplicate (refused). --scope all proposes it for every assistant (default lead). At most 20 decision and learning proposals of one assistant wait at once",
     "decision propose --key <key> (--text <text> | --text-file <file>) (--evidence-turn <turn> | --evidence-quote <quote> --source <ref>)": "an assistant's own session, proposes or acts (a watches assistant is denied); opens one decision-log entry in decisions-proposed.md that the operator countersigns; decision_log.md is never written. Evidence as for learning propose; --source may also be a rejected: or decision: pointer, never file: or event:. Refused with nothing stored: a key starting learning., a key already proposed or decided, more than 4096 bytes of text, a 21st waiting proposal",
     "question ask --type <type> (--title <title> | --follow-up <task id>) (--text <text> | --text-file <file>)": "an assistant's own session task, proposes or acts (a watches assistant is denied); types abnahme, entscheidung, anforderungen, info, organisieren, abhängigkeit (anforderungen: the text is JSON with observation{text,evidence}, proposal, openPoints[{question,options,recommendation}], onApproval). acts: puts one never-started task on the board that the WebUI inbox shows as a question (reply taskId); proposes: opens one card_proposal item holding the whole question, and the card is made when the operator approves it (reply itemId; the question must fit 2000 characters). Title at most 200 characters, text at most 4000, no HTML comment. The same title is never asked twice; at most 5 questions wait at once; a budget-paused assistant asks nothing. --follow-up puts the second and last round on the caller's own card, only once its answer reached the assistant, and clears that answer",
@@ -2912,6 +2913,67 @@
           "mcpConfigPath": {
             "type": "string"
           },
+          "modelProof": {
+            "type": "object",
+            "properties": {
+              "version": {
+                "type": "number",
+                "const": 1
+              },
+              "model": {
+                "type": "string"
+              },
+              "sessionId": {
+                "type": "string"
+              },
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "start",
+                  "resume"
+                ]
+              },
+              "issuedAt": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "priceAsOf": {
+                "type": "string"
+              },
+              "usd": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "pauseAt": {
+                "type": "number"
+              },
+              "hardStopAt": {
+                "type": "number"
+              },
+              "stage": {
+                "type": "string",
+                "enum": [
+                  "watches",
+                  "proposes",
+                  "acts"
+                ]
+              }
+            },
+            "required": [
+              "version",
+              "model",
+              "sessionId",
+              "mode",
+              "issuedAt",
+              "priceAsOf",
+              "usd",
+              "pauseAt",
+              "hardStopAt",
+              "stage"
+            ],
+            "additionalProperties": {}
+          },
           "extraArgs": {
             "type": "array",
             "items": {
@@ -3210,6 +3272,13 @@
           "closed": {
             "type": "boolean",
             "const": true
+          },
+          "observationAcknowledgement": {
+            "type": "string",
+            "enum": [
+              "recorded",
+              "pending"
+            ]
           },
           "auditError": {
             "type": "string"
@@ -3639,10 +3708,155 @@
           },
           "command": {
             "type": "string",
+            "const": "observation evidence"
+          },
+          "observation": {
+            "type": "object",
+            "properties": {
+              "session": {
+                "type": "string"
+              },
+              "time": {
+                "type": "string"
+              },
+              "n": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "text": {
+                "type": "string"
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "claude",
+                  "codex"
+                ]
+              },
+              "context": {
+                "type": "string"
+              },
+              "project": {
+                "type": "string"
+              },
+              "truncated": {
+                "type": "boolean"
+              },
+              "contextTruncated": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "session",
+              "time",
+              "n",
+              "text"
+            ],
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "observation"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 2
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
             "const": "learning observations"
           },
           "assistant": {
             "type": "string"
+          },
+          "batchId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pending": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "pointer": {
+                  "type": "string"
+                },
+                "time": {
+                  "type": "string"
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "claude",
+                    "codex"
+                  ]
+                },
+                "text": {
+                  "type": "string"
+                },
+                "context": {
+                  "type": "string"
+                },
+                "project": {
+                  "type": "string"
+                },
+                "truncated": {
+                  "type": "boolean"
+                },
+                "contextTruncated": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "pointer",
+                "time",
+                "source",
+                "text"
+              ],
+              "additionalProperties": {}
+            }
+          },
+          "pendingLearnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                },
+                "pointer": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key",
+                "text"
+              ],
+              "additionalProperties": {}
+            }
           },
           "observations": {
             "type": "array",
@@ -3655,13 +3869,33 @@
                 "time": {
                   "type": "string"
                 },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "claude",
+                    "codex"
+                  ]
+                },
                 "text": {
                   "type": "string"
+                },
+                "context": {
+                  "type": "string"
+                },
+                "project": {
+                  "type": "string"
+                },
+                "truncated": {
+                  "type": "boolean"
+                },
+                "contextTruncated": {
+                  "type": "boolean"
                 }
               },
               "required": [
                 "pointer",
                 "time",
+                "source",
                 "text"
               ],
               "additionalProperties": {}
@@ -3673,6 +3907,9 @@
           "ok",
           "command",
           "assistant",
+          "batchId",
+          "pending",
+          "history",
           "observations"
         ],
         "additionalProperties": {}

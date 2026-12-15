@@ -35,9 +35,13 @@ function stringList(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
 }
 
-function budgetUsd(a: LeadwrightAssistant): number | null {
-  const usd = (a.budget as { usd?: unknown } | undefined)?.usd;
-  return typeof usd === "number" && Number.isFinite(usd) ? usd : null;
+function budgetView(a: LeadwrightAssistant): Pick<AssistantPageView, "budgetUsd" | "budgetModel"> {
+  const budget = a.budget as { usd?: unknown; launch_model?: unknown } | undefined;
+  const usd = budget?.usd;
+  return {
+    budgetUsd: typeof usd === "number" && Number.isFinite(usd) ? usd : null,
+    ...(typeof budget?.launch_model === "string" ? { budgetModel: budget.launch_model } : {}),
+  };
 }
 
 /** `trustApprovals[approver]` of an assistant record: the operator's "Trust its approvals" switch for that approver. */
@@ -90,7 +94,7 @@ export function toAssistantPageView(state: LeadwrightState, id: string): Assista
     approvedInARow: stage === "proposes" && state.itemsInvalid === undefined ? approvedInARow(state.items ?? {}, id) : null,
     readRoots: stringList(a.readRoots),
     writeRoots: stringList(a.writeRoots),
-    budgetUsd: budgetUsd(a),
+    ...budgetView(a),
     finished: finished.slice(0, FINISHED_MAX),
     finishedTotal: finished.length,
     finishedError: state.outputsInvalid ?? null,

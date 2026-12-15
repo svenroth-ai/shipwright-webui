@@ -53,6 +53,7 @@
 
 import path from "node:path";
 
+import { BUDGET_MODELS } from "../external/assistant-start/model-proof.js";
 import type { Context, Hono, MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { every } from "hono/combine";
@@ -149,7 +150,9 @@ function buildChange(group: AssistantEditGroup, change: Record<string, unknown>,
       const usd = change.usd;
       if (usd !== null && (typeof usd !== "number" || !Number.isFinite(usd) || usd < 0 || usd > 1e9)) return bad("invalid_budget");
       const budget = isObject(record.budget) ? record.budget : NEW_BUDGET;
-      return { ok: true, change: { budget: { ...budget, usd } } };
+      const model = change.launchModel;
+      if (model !== undefined && (typeof model !== "string" || !(BUDGET_MODELS as readonly string[]).includes(model))) return bad("invalid_budget");
+      return { ok: true, change: { budget: { ...budget, usd, ...(model === undefined ? {} : { launch_model: model }) } } };
     }
     case "status":
       return (STATUSES as readonly unknown[]).includes(change.status) ? { ok: true, change: { status: change.status } } : bad("invalid_status");
@@ -166,7 +169,8 @@ export function settingsSnapshot(record: unknown): AssistantSettingsSnapshot | n
   const output = isObject(record.output) && typeof record.output.name === "string" ? record.output.name : null;
   const wake = isObject(record.wake) ? record.wake : {};
   const event = isObject(wake.event) ? wake.event : null;
-  const usd = isObject(record.budget) ? record.budget.usd : null;
+  const budget = isObject(record.budget) ? record.budget : {};
+  const usd = budget.usd;
   if (output === null) return null;
   return {
     rev: record.rev,
@@ -181,6 +185,7 @@ export function settingsSnapshot(record: unknown): AssistantSettingsSnapshot | n
     readRoots: strings(record.readRoots),
     writeRoots: strings(record.writeRoots),
     budgetUsd: typeof usd === "number" && Number.isFinite(usd) ? usd : null,
+    ...(typeof budget.launch_model === "string" ? { budgetModel: budget.launch_model } : {}),
   };
 }
 

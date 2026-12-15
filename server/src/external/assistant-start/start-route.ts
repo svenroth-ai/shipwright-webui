@@ -53,6 +53,7 @@ import { claudeArgv, claudeEnv, type ClaudeExecutable } from "./claude-launch.js
 import { checkFolderTrust, type FolderTrust } from "./folder-trust.js";
 import { ASSISTANT_ID_RE, checkLaunchSpec, type LaunchSpecFsDeps } from "./launch-spec-check.js";
 import { SPAWNED_RUNS, STARTS_IN_FLIGHT, STOP_WAIT_MS, assessLiveness, claimStartSlot, recordInterrupted, releaseStartSlot, sessionAssistant, slotOf, type RunStore } from "./session-run.js";
+import { awaitModelProof, budgetReceiptPath, checkModelProof, launchBudgetOf, sameLaunchBudget } from "./model-proof.js";
 import { startCallerOf } from "./start-auth.js";
 
 export const START_ROUTE = "/api/external/tasks/:id/start-in-terminal";
@@ -64,7 +65,7 @@ export interface StartStore extends RunStore {
 
 export interface StartRouteDeps {
   store: StartStore;
-  ptyManager: Pick<PtyManager, "get" | "spawn"> & Partial<Pick<PtyManager, "stoppingSince">>;
+  ptyManager: Pick<PtyManager, "get" | "spawn"> & Partial<Pick<PtyManager, "stoppingSince" | "kill" | "write" | "peekTerminalText">>;
   auth: MiddlewareHandler;
   leadsRoot: string;
   leadwrightCheckoutRoot: string | undefined;
@@ -82,6 +83,7 @@ export interface StartRouteDeps {
   folderTrust?: (folder: string) => FolderTrust;
   specFs?: LaunchSpecFsDeps;
   now?: () => Date;
+  modelProofWaitMs?: number;
 }
 
 export function createStartRouter(deps: StartRouteDeps): Hono {
@@ -144,6 +146,9 @@ export function createStartRouter(deps: StartRouteDeps): Hono {
         return budget?.usd === 0 || (typeof budget?.usd === "number" && budget.pause_at === 0);
       };
       if (stopped(state.state.assistants?.[claimedBy])) return c.json({ error: "assistant_budget_stopped" }, 409);
+      const originalAssistant = state.state.assistants?.[claimedBy];
+      const budget = launchBudgetOf(originalAssistant);
+      const capped = typeof budget.usd === "number" && budget.usd > 0;
       const running = liveTerminal(taskId);
       if (running !== null) return c.json(running, 409);
       let slot = slotOf(task);
@@ -190,7 +195,8 @@ export function createStartRouter(deps: StartRouteDeps): Hono {
         const http = leadwrightCliHttp(contract);
         return c.json(http.body, http.status);
       }
-      const outcome = await runCli(deps.leadwrightCheckoutRoot, ["task-launch-spec", taskId, "--webui-checkout", deps.webuiCheckout], options);
+      const outcome = await runCli(deps.leadwrightCheckoutRoot, ["task-launch-spec", taskId, "--webui-checkout", deps.webuiCheckout,
+        ...(capped ? ["--budget-proof", mode] : [])], options);
       if (outcome.kind !== "ok") {
         const http = leadwrightCliHttp(outcome);
         return c.json(http.body, http.status);
@@ -223,6 +229,12 @@ export function createStartRouter(deps: StartRouteDeps): Hono {
         return c.json({ error: "launch_spec_refused" }, 409);
       }
       const plan = checked.plan;
+      const modelProof = capped ? checkModelProof(outcome.reply.modelProof, { budget, mode, sessionId: task.sessionUuid, now: now().getTime(), stage: originalAssistant?.stage ?? "watches" }) : null;
+      const receipt = modelProof === null ? null : budgetReceiptPath(plan.settingsPath);
+      if (capped && (modelProof === null || receipt === null || deps.ptyManager.peekTerminalText === undefined ||
+          deps.ptyManager.kill === undefined || deps.ptyManager.write === undefined)) {
+        return c.json({ error: "assistant_model_unverified" }, 409);
+      }
 
       // The claim may have moved while Leadwright answered (about a second on Windows, spike 6a).
       const again = await deps.store.refreshRowFromDisk(taskId);
@@ -234,7 +246,7 @@ export function createStartRouter(deps: StartRouteDeps): Hono {
 
       let argv: string[];
       try {
-        argv = claudeArgv(plan, task.sessionUuid, task.title, mode);
+        argv = claudeArgv(plan, task.sessionUuid, task.title, mode, modelProof?.model);
       } catch (err) {
         console.warn(`[assistant-start] argv for ${taskId} refused: ${(err as Error).message}`);
         return c.json({ error: "launch_spec_refused" }, 409);
@@ -256,15 +268,23 @@ export function createStartRouter(deps: StartRouteDeps): Hono {
       }
       const latest = deps.readState(deps.leadsRoot);
       const latestAssistant = latest.ok ? latest.state.assistants?.[claimedBy] : undefined;
-      if (latestAssistant === undefined || stopped(latestAssistant)) {
+      const latestBudget = launchBudgetOf(latestAssistant);
+      if (latestAssistant === undefined || stopped(latestAssistant) || !sameLaunchBudget(budget, latestBudget) ||
+          (capped && (latestAssistant.status !== "active" || latestAssistant.stage !== originalAssistant?.stage))) {
         await releaseStartSlot(deps.store, taskId, claim.record.runId, claim.prior).catch((e: unknown) => console.warn("[assistant-start] start reservation could not be released", e));
         if (!latest.ok) return c.json({ error: "leadwright_state_unusable", reason: latest.reason }, 503);
         if (latestAssistant === undefined) return c.json({ error: "claim_changed" }, 409);
-        return c.json({ error: "assistant_budget_stopped" }, 409);
+        if (stopped(latestAssistant)) return c.json({ error: "assistant_budget_stopped" }, 409);
+        return c.json({ error: "assistant_budget_changed" }, 409);
       }
+      let inputReady = false;
+      let spawned: ReturnType<PtyManager["spawn"]>;
       try {
         // `claude` runs Claude Code itself with an argv array: no shell is started and none parses anything.
-        const spawned = deps.ptyManager.spawn(taskId, { cwd: plan.cwd, claude: { program: exe.file, args: argv }, env: claudeEnv(plan, process.env, agreement.configPath) });
+        spawned = deps.ptyManager.spawn(taskId, {
+          cwd: plan.cwd, claude: { program: exe.file, args: argv }, env: claudeEnv(plan, process.env, agreement.configPath),
+          ...(modelProof === null ? {} : { inputReady: () => inputReady }),
+        });
         SPAWNED_RUNS.set(spawned, claim.record.runId);
       } catch (err) {
         // Take the record back only when no process came up (a throw after node-pty started one keeps it, and its exit is this run's).
@@ -277,6 +297,26 @@ export function createStartRouter(deps: StartRouteDeps): Hono {
         }
         console.warn(`[assistant-start] spawn failed for ${taskId}: ${(err as Error).message}`);
         return c.json({ error: "pty_spawn_failed" }, 500);
+      }
+      if (modelProof !== null && receipt !== null) {
+        const current = () => {
+          if (deps.ptyManager.get(taskId) !== spawned) return false;
+          const row = deps.store.get(taskId);
+          if (row?.assistantSession?.runId !== claim.record.runId || row.claimedBy !== claimedBy || row.state === "done") return false;
+          const state = deps.readState(deps.leadsRoot);
+          const assistant = state.ok ? state.state.assistants?.[claimedBy] : undefined;
+          return assistant?.status === "active" && assistant.stage === originalAssistant?.stage && sameLaunchBudget(budget, launchBudgetOf(assistant));
+        };
+        const verified = await awaitModelProof({
+          filename: receipt, plan: modelProof, current, now: () => now().getTime(),
+          screen: () => deps.ptyManager.peekTerminalText?.(taskId) ?? null, waitMs: deps.modelProofWaitMs,
+        });
+        if (!verified || !current()) {
+          if (deps.ptyManager.get(taskId) === spawned) await deps.ptyManager.kill?.(taskId).catch(() => console.warn("[assistant-start] failed to close a model-unverified terminal"));
+          return c.json({ error: "assistant_model_unverified" }, 409);
+        }
+        inputReady = true;
+        if (mode === "start") deps.ptyManager.write?.(taskId, plan.firstPromptLine + "\r", "server");
       }
       console.info(`[assistant-start] started task ${taskId} for assistant ${plan.assistant} (${mode}, caller: ${caller})`);
       // The state is saved before the start now; `stateSaved` stays in the answer for WU 4A1's callers.

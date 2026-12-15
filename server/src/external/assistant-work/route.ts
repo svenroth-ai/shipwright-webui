@@ -22,6 +22,7 @@ import { findByIdempotencyKey } from "../../core/task-idempotency.js";
 import type { runTriageCli } from "../../core/triage-cli-runner.js";
 import type { PtyManager } from "../../terminal/pty-manager.js";
 import { isClaudeProgram } from "../../terminal/shell-kind.js";
+import { launchBudgetOf } from "../assistant-start/model-proof.js";
 import type { ClaudeExecutable } from "../assistant-start/claude-launch.js";
 import { checkApproval } from "./approval-check.js";
 import { expectedIdempotencyKey, MAX_BODY_BYTES, parseWorkBody, workDigest, type WorkBody } from "./body.js";
@@ -102,6 +103,10 @@ export function createWorkRouter(deps: WorkRouteDeps): Hono {
     if (!read.ok) return no(read.reason === "absent" ? "request_not_found" : "start_failed", `leadwright.json is ${read.reason}`);
     const approval = checkApproval(body, read.snapshot);
     if (!approval.ok) return no(approval.error, approval.detail);
+    const budget = launchBudgetOf(read.snapshot.assistants[body.assistant]);
+    if (typeof budget.usd === "number") return no("limit_reached", budget.usd === 0
+      ? "the assistant budget stops new starts"
+      : "project work cannot verify this assistant’s capped launch model");
     const project = checkProject(body.project, body.assistant, read.snapshot, deps);
     if (!project.ok) return no(project.error, project.detail);
     if (body.triageId !== undefined) {

@@ -288,13 +288,18 @@
                   "oneOf": [
                     {
                       "type": "number",
-                      "exclusiveMinimum": 0
+                      "minimum": 0
                     },
                     {
                       "type": "null"
                     }
                   ],
                   "default": null
+                },
+                "launch_model": {
+                  "type": "string",
+                  "pattern": "^claude-[a-z0-9]+(?:-[a-z0-9]+)*$",
+                  "maxLength": 100
                 },
                 "pause_at": {
                   "type": "number",
@@ -593,13 +598,18 @@
                   "oneOf": [
                     {
                       "type": "number",
-                      "exclusiveMinimum": 0
+                      "minimum": 0
                     },
                     {
                       "type": "null"
                     }
                   ],
                   "default": null
+                },
+                "launch_model": {
+                  "type": "string",
+                  "pattern": "^claude-[a-z0-9]+(?:-[a-z0-9]+)*$",
+                  "maxLength": 100
                 },
                 "pause_at": {
                   "type": "number",

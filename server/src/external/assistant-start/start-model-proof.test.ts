@@ -1,0 +1,97 @@
+import { writeFileSync } from "node:fs";
+import path from "node:path";
+
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { LeadwrightStateResult } from "../../core/leadwright-state-reader.js";
+import type { PtySpawnOpts } from "../../terminal/pty-manager.js";
+import { makeAssistant } from "../../test/leadwright-state-fixture.js";
+import { ASSISTANT, makeLeadsFixture, SESSION_UUID, specReply } from "./assistant-start.test-fixtures.js";
+import { budgetReceiptPath } from "./model-proof.js";
+import { harness, TOKEN } from "./start-route.test-fixtures.js";
+
+const clock = Date.parse("2026-12-01T10:00:00.000Z");
+const budget = { window: "rolling-7d" as const, usd: 10, launch_model: "claude-sonnet-4-6" };
+const daemon = { "x-leadwright-daemon-token": TOKEN };
+const firstPrompt = "/content:content-plan Plan the week - three posts";
+let fx: ReturnType<typeof makeLeadsFixture>;
+
+beforeEach(() => {
+  fx = makeLeadsFixture();
+  fx.settingsPath = path.join(fx.settingsDir, "task-" + "a".repeat(32) + "-" + "b".repeat(16) + ".json");
+  writeFileSync(fx.settingsPath, "{}");
+});
+afterEach(() => fx.cleanup());
+
+function setup(mode: "start" | "resume", changes: {
+  receipt?: Record<string, unknown> | null;
+  reply?: Record<string, unknown>;
+  afterSpawn?: Record<string, unknown>;
+} = {}) {
+  const spec = { version: 1, model: budget.launch_model, sessionId: SESSION_UUID, mode, issuedAt: clock, usd: 10,
+    pauseAt: 0.85, hardStopAt: 0.95, priceAsOf: "2026-12-07", stage: "watches", ...changes.reply };
+  let record = makeAssistant(ASSISTANT, { budget });
+  const state = (): LeadwrightStateResult => ({ ok: true, state: { schemaVersion: 1, assistants: { [ASSISTANT]: record as never } } });
+  let ready: (() => boolean) | undefined;
+  const h = harness(fx, {
+    readState: state, reply: { kind: "ok", reply: specReply(fx, { modelProof: spec }) as never },
+    ...(mode === "resume" ? { transcript: true, task: {
+      state: "awaiting_external_start",
+      launchedAt: "2026-12-01T09:00:00.000Z",
+      assistantSession: { runId: "s0", assistant: ASSISTANT, mode: "start", startedAt: "2026-12-01T09:00:00.000Z",
+        owner: { pid: 123, instance: "previous" }, interruptedAt: "2026-12-01T09:02:00.000Z", interruptReason: "process_exited" },
+    } } : {}),
+    modelProof: { waitMs: 80, spawn: (opts: PtySpawnOpts) => {
+      ready = opts.inputReady;
+      expect(ready?.()).toBe(false);
+      if (changes.afterSpawn !== undefined) record = { ...record, ...changes.afterSpawn };
+      if (changes.receipt !== null) writeFileSync(budgetReceiptPath(fx.settingsPath)!, JSON.stringify({
+        version: 1, model: budget.launch_model, sessionId: SESSION_UUID, mode, issuedAt: clock, observedAt: clock,
+        verified: true, ...changes.receipt,
+      }));
+    } },
+  });
+  return { ...h, get ready() { return ready?.(); } };
+}
+
+describe("capped assistant terminal admission", () => {
+  // @covers FR-01.10
+  it.each(["start", "resume"] as const)("admits a priced %s after matching native evidence and keeps the paid prompt out of argv", async (mode) => {
+    const h = setup(mode);
+    const res = await h.post(daemon);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ mode });
+    expect(h.runCli.mock.calls).toHaveLength(1);
+    expect(h.spawn.mock.calls[0][1]?.claude?.args).toEqual(expect.arrayContaining(["--model", budget.launch_model, "--fallback-model"]));
+    expect(h.spawn.mock.calls[0][1]?.claude?.args).not.toContain(firstPrompt);
+    expect(h.ready).toBe(true);
+    if (mode === "start") expect(h.write).toHaveBeenCalledExactlyOnceWith(h.row().taskId, firstPrompt + "\r", "server");
+    else expect(h.write).not.toHaveBeenCalled();
+  });
+
+  // @covers FR-01.10
+  it.each([
+    ["missing", { receipt: null }],
+    ["substituted", { receipt: { verified: false, model: "claude-haiku-4-5" } }],
+    ["late", { receipt: { observedAt: clock + 1 } }],
+    ["stale", { receipt: { issuedAt: clock - 50_000 } }],
+    ["different launch", { receipt: { mode: "resume" } }],
+    ["changed stage", { afterSpawn: { stage: "acts" } }],
+    ["changed model", { afterSpawn: { budget: { ...budget, launch_model: "claude-haiku-4-5" } } }],
+    ["changed limit", { afterSpawn: { budget: { ...budget, usd: 0 } } }],
+  ] as const)("keeps input blocked and closes the terminal for %s evidence", async (_name, changes) => {
+    const h = setup("start", changes);
+    const res = await h.post(daemon);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "assistant_model_unverified" });
+    expect(h.ready).toBe(false);
+    expect(h.kill).toHaveBeenCalledExactlyOnceWith(h.row().taskId);
+    expect(h.write).not.toHaveBeenCalled();
+  });
+
+  // @covers FR-01.10
+  it("refuses a launch spec for a different price model before spawning", async () => {
+    const h = setup("start", { reply: { model: "claude-haiku-4-5" } });
+    expect((await h.post(daemon)).status).toBe(409);
+    expect(h.spawn).not.toHaveBeenCalled();
+  });
+});
