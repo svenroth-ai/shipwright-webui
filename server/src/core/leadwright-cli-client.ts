@@ -77,6 +77,7 @@ export type LeadwrightCliOutcome =
   | { kind: "not_configured" }
   | { kind: "secret_unavailable"; reason: string; message: string }
   | { kind: "contract_mismatch"; expected: number; actual: unknown }
+  | { kind: "command_unsupported" }
   /** The daemon config the CLI would load names another leads folder or task list (nothing ran). */
   | { kind: "config_mismatch"; code: ConfigMismatchCode; reason: string }
   /** `outcomeUnknown`: the child ran but gave no usable reply (killed at the
@@ -105,7 +106,7 @@ export { leadwrightChildEnv };
  */
 export function expectedCommand(args: string[]): string {
   const [group, sub, verb] = args;
-  if (sub === undefined || sub.startsWith("-") || !["state", "watch", "skill", "learning", "output", "item", "message", "inbox", "wake"].includes(group)) return group;
+  if (sub === undefined || sub.startsWith("-") || !["state", "watch", "skill", "learning", "output", "item", "message", "inbox", "wake", "observation"].includes(group)) return group;
   // `state trust set|clear <id> ...` answers for the full three-word command (WU 6).
   if (group === "state" && sub === "trust" && (args[2] === "set" || args[2] === "clear")) return `state trust ${args[2]}`;
   if (group === "skill" && sub === "check-task" && verb !== undefined && !verb.startsWith("-")) return `skill check-task ${verb}`;
@@ -240,6 +241,8 @@ export async function checkLeadwrightCliContract(
 
 export interface RunLeadwrightOperatorCliOptions extends RunLeadwrightCliOptions {
   secretDeps?: OperatorSecretDeps;
+  /** Optional capability that the CLI must advertise before an authenticated call. */
+  requiredCommandUsage?: string;
 }
 
 /**
@@ -263,6 +266,11 @@ export async function runLeadwrightOperatorCli(
   if (contract.reply.secretsContractVersion !== LEADWRIGHT_SECRETS_CONTRACT_VERSION) {
     options.onClosed?.();
     return { kind: "contract_mismatch", expected: LEADWRIGHT_SECRETS_CONTRACT_VERSION, actual: contract.reply.secretsContractVersion };
+  }
+  if (options.requiredCommandUsage !== undefined &&
+      (!Array.isArray(contract.reply.commands) || !contract.reply.commands.includes(options.requiredCommandUsage))) {
+    options.onClosed?.();
+    return { kind: "command_unsupported" };
   }
   const secretDeps: OperatorSecretDeps = { ...options.secretDeps };
   if (secretDeps.env === undefined && options.leadsRoot !== undefined) {

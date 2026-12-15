@@ -56,6 +56,7 @@ import { auditLogCore, type AuditLogDeps } from "../external/org/audit-log.js";
 import type { BeatRegisterLockOptions } from "../external/org/beat-register-release-core.js";
 import { requireChartLead } from "./org-chart-lead-guard.js";
 import { registerOrgWriteActions } from "./org-writes.js";
+import { registerObservationEvidenceRoute } from "./org-observation-evidence.js";
 import { orgWriteGuard } from "./org-write-guard.js";
 import { registerAssistantPageRoutes } from "./org-assistant.js";
 import { registerLearningRoutes } from "./org-learnings.js";
@@ -236,6 +237,7 @@ export function createOrgApiRouter(deps: OrgApiRouterDeps): Hono {
     return c.json(result.body, result.status);
   });
 
+  registerObservationEvidenceRoute(app, deps);
   registerOrgWriteActions(app, {
     leadsRoot,
     lstatSync: deps.lstatSync,
