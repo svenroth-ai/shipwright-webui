@@ -105,7 +105,7 @@ describe("budgetUsd — an empty field is unlimited and zero stops starts", () =
     const { budgetUsd } = await import("./assistantWizardState");
     expect(budgetUsd("25")).toBe(25);
     expect(budgetUsd("0")).toBe(0);
-    expect(buildAssistantRecord({ ...READY, budgetUsd: "0.00" }).record.budget.usd).toBe(0);
+    expect(buildAssistantRecord({ ...READY, budgetUsd: "0.00" }).record).toMatchObject({ budget: { usd: 0 } });
     expect(finishCheck({ ...READY, budgetUsd: "0" }, [], undefined).ok).toBe(true);
     expect(budgetUsd(" 12.50 ")).toBe(12.5);
     for (const bad of ["1e999", "0x10", "-5", "abc", "1e3"]) expect(budgetUsd(bad)).toBeNull();
