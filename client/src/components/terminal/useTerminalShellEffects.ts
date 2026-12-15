@@ -16,6 +16,8 @@ import { useEffect, useRef, type Dispatch, type RefObject, type SetStateAction }
 import type { Terminal } from "@xterm/xterm";
 import type { FitAddon } from "@xterm/addon-fit";
 
+import { menuIsOpen } from "../../lib/menuLayer";
+import { leftTerminalRecently } from "./terminal-exit-key";
 import { safeFit } from "./useTerminalResize";
 import type {
   TerminalRole,
@@ -118,6 +120,7 @@ export function useTerminalShellEffects(
           /* term mid-dispose */
         }
       }
+      if (menuIsOpen() || leftTerminalRecently()) return; // a menu is open, or the user just skipped the terminal: stealing focus now would undo it
       try {
         term?.focus();
       } catch {

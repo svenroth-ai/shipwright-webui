@@ -77,3 +77,16 @@ describe("focusAfterTerminal", () => {
     expect(() => focusAfterTerminal(null)).not.toThrow();
   });
 });
+
+describe("leftTerminalRecently", () => {
+  it("is true for a few seconds after focus left the terminal, and not before", async () => {
+    const { focusAfterTerminal, leftTerminalRecently } = await import("./terminal-exit-key");
+    expect(leftTerminalRecently(Date.now() + 10 * 60_000)).toBe(false);
+    const root = document.createElement("div");
+    document.body.appendChild(root);
+    focusAfterTerminal(root);
+    expect(leftTerminalRecently()).toBe(true);
+    expect(leftTerminalRecently(Date.now() + 6000)).toBe(false);
+    root.remove();
+  });
+});

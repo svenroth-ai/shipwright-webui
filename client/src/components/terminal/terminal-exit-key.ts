@@ -41,9 +41,20 @@ export function nextTabbableAfter(from: Element): HTMLElement | null {
   return null;
 }
 
+let leftAt = 0;
+
+/**
+ * True when the user left the terminal by keyboard within the last few seconds. The terminal's first-connect focus
+ * asks before it focuses: a late connection must not pull focus back into the terminal the user just skipped.
+ */
+export function leftTerminalRecently(now = Date.now()): boolean {
+  return now - leftAt < 5000;
+}
+
 /** Move focus past the terminal. With no control after it, focus is released so Tab starts at the top again. */
 export function focusAfterTerminal(terminalRoot: Element | null): void {
   if (!terminalRoot) return;
+  leftAt = Date.now();
   const next = nextTabbableAfter(terminalRoot);
   if (next) {
     next.focus();

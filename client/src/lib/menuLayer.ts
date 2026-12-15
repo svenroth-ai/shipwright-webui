@@ -24,3 +24,11 @@ export function menuLayer(): HTMLElement | undefined {
   }
   return el;
 }
+
+/**
+ * True while a dropdown menu is open. A menu is non-modal (the page stays reachable), so anything that moves focus on
+ * its own (the terminal's first-connect focus) would close it: those callers ask first and leave focus where it is.
+ */
+export function menuIsOpen(): boolean {
+  return typeof document !== "undefined" && document.querySelector(`#${MENU_LAYER_ID} [role="menu"]`) !== null;
+}
