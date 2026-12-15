@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -8,6 +8,7 @@ import * as cli from "../../core/leadwright-cli-client.js";
 import { CHECKOUT, SECRET, scriptedSpawn, secretDeps, type Scripted } from "../../core/leadwright-cli-client.test-fixtures.js";
 import { createOperatorRouteGuard } from "../../lib/operator-route-guard.js";
 import { resolveTrustedOrigins } from "../../lib/resolveTrustedOrigins.js";
+import { blockDigest } from "../../external/org/proposed-line.js";
 import { makeAssistant, writeAssistants } from "../../test/leadwright-state-fixture.js";
 import { createOrgApiRouter } from "../org.js";
 
@@ -20,6 +21,7 @@ const quote = "Keep the summary brief.";
 const usage = "observation evidence <assistant-id> <pointer> --stdin";
 const browser = { "content-type": "application/json", "sec-fetch-site": "same-origin", origin: "http://localhost:5173" };
 const unavailable = { available: false };
+const currentDigest = () => blockDigest(readFileSync(path.join(leadsRoot, "decisions-proposed.md"), "utf8"));
 const invokeOperator = cli.runLeadwrightOperatorCli;
 
 let leadsRoot: string;
@@ -73,7 +75,7 @@ function setup(replies: Scripted[]) {
   return {
     calls,
     request: (headers: Record<string, string> = browser, extra = {}) =>
-      app.request(route, { method: "POST", headers, body: JSON.stringify({ timestamp, leadId, ...extra }) }),
+      app.request(route, { method: "POST", headers, body: JSON.stringify({ timestamp, leadId, digest: headers === browser ? currentDigest() : undefined, ...extra }) }),
   };
 }
 
@@ -150,6 +152,15 @@ describe("authenticated proposal observation evidence", () => {
     const { calls, request } = setup([contract(), response({ session: uuid, time, n: 7, text: quote, ...change })]);
     expect(await (await request()).json()).toEqual(unavailable);
     expect(calls).toHaveLength(2);
+  });
+
+  it("refuses a replacement under the same identity before calling the CLI", async () => {
+    seedProposal(uuid);
+    const digest = currentDigest();
+    seedProposal("_codex-" + uuid);
+    const { calls, request } = setup([]);
+    expect(await (await request(browser, { digest })).json()).toEqual(unavailable);
+    expect(calls).toHaveLength(0);
   });
 
   it("withholds a successful process that returns invalid JSON", async () => {

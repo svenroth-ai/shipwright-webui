@@ -1,3 +1,4 @@
+import { blockDigest } from "./orgBlockDigest";
 import { ORG_API } from "./orgApi";
 import type { ProposedDecisionEntry } from "./orgDecisionsApi";
 
@@ -11,13 +12,13 @@ export interface OriginalObservation {
 }
 
 export async function fetchOriginalObservation(
-  { leadId, timestamp }: Pick<ProposedDecisionEntry, "leadId" | "timestamp">,
+  { leadId, timestamp, block }: Pick<ProposedDecisionEntry, "leadId" | "timestamp" | "block">,
   signal: AbortSignal,
 ): Promise<OriginalObservation | null> {
   const response = await fetch(ORG_API + "/decisions/observation-evidence", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ leadId, timestamp }),
+    body: JSON.stringify({ leadId, timestamp, digest: blockDigest(block) }),
     cache: "no-store",
     signal,
   });

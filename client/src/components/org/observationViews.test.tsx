@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { blockDigest } from "../../lib/orgBlockDigest";
 import { OriginalObservationView } from "./OriginalObservationView";
 import { AssistantObservationStatus } from "./assistant/AssistantObservationStatus";
 
@@ -27,7 +28,7 @@ describe("original observation", () => {
     expect(container.querySelector("script")).toBeNull();
     const [url, options] = fetch.mock.calls[0];
     expect(url).toBe("/api/org/decisions/observation-evidence");
-    expect(JSON.parse(options.body)).toEqual({ leadId: entry.leadId, timestamp: entry.timestamp });
+    expect(JSON.parse(options.body)).toEqual({ leadId: entry.leadId, timestamp: entry.timestamp, digest: blockDigest(entry.block) });
     expect(options.cache).toBe("no-store");
     fireEvent.click(screen.getByRole("button", { name: "Check again" }));
     expect(screen.queryByText("Operator words")).toBeNull();

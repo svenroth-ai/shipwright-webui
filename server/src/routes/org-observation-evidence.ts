@@ -3,6 +3,7 @@ import type { Hono, MiddlewareHandler } from "hono";
 import { runLeadwrightOperatorCli } from "../core/leadwright-cli-client.js";
 import { type OrgFileReadDeps, orgFileReadCore } from "../external/org/file-read.js";
 import { decisionOwnerFailure } from "../external/org/decision-owner.js";
+import { blockDigest } from "../external/org/proposed-line.js";
 import { parseDecisionIdentity } from "../external/org/decision-request-common.js";
 import { parseProposedEntries } from "../external/org/proposed-entry-format.js";
 import { daemonTail, EVIDENCE_BULLET_RE, parseEvidence } from "../external/org/proposed-grammar.js";
@@ -65,10 +66,11 @@ export function registerObservationEvidenceRoute(app: Hono, deps: ObservationEvi
       return c.json({ error: "invalid_json" }, 400);
     }
 
-    const id = parseDecisionIdentity((body ?? {}) as { timestamp?: unknown; leadId?: unknown });
+    const request = (body ?? {}) as { timestamp?: unknown; leadId?: unknown; digest?: unknown };
+    const id = parseDecisionIdentity(request);
     if (!id.ok) return c.json({ error: id.body.error }, id.status);
     const match = proposalEvidence(deps, id.timestamp, id.leadId);
-    if (match === null) return c.json(UNAVAILABLE, 200);
+    if (match === null || request.digest !== blockDigest(match.entry.block)) return c.json(UNAVAILABLE, 200);
     const { entry, source } = match;
     const pointer = [source.session, source.time, source.message].join(":");
 
