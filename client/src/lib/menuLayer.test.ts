@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { MENU_LAYER_ID, menuIsOpen, menuLayer } from "./menuLayer";
 
 describe("menuLayer", () => {
+  // @covers FR-01.38
   it("is one labelled region, created once, kept out of aria-hidden by a live-region mark", () => {
     const a = menuLayer()!;
     const b = menuLayer()!;
@@ -15,6 +16,7 @@ describe("menuLayer", () => {
     expect(document.querySelectorAll(`#${MENU_LAYER_ID}`)).toHaveLength(1);
   });
 
+  // @covers FR-01.38
   it("reports an open menu only while a menu sits in the layer", () => {
     const layer = menuLayer()!;
     expect(menuIsOpen()).toBe(false);

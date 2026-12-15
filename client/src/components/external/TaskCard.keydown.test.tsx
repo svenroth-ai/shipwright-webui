@@ -50,6 +50,7 @@ function renderCard() {
 beforeEach(() => navigate.mockClear());
 
 describe("TaskCard keydown navigation guard", () => {
+  // @covers FR-01.38
   it("navigates when Enter is pressed on the card itself", () => {
     // Stretched link (FR-01.38): the title is a real link, so Enter on it navigates natively; the card holds no
     // role=link and no tabindex of its own, so it is ONE keyboard stop.
@@ -64,6 +65,7 @@ describe("TaskCard keydown navigation guard", () => {
     expect(navigate).toHaveBeenCalledWith("/tasks/task-1");
   });
 
+  // @covers FR-01.38
   it("a click on the link navigates once (the card's own handler skips a handled click)", () => {
     renderCard();
     fireEvent.click(screen.getByTestId("task-card-link-task-1"));

@@ -19,6 +19,7 @@ function sources(dir: string): string[] {
 const FILES = sources(path.resolve(__dirname, "../components"));
 
 describe("dropdown menus", () => {
+  // @covers FR-01.38
   it("no DropdownMenu.Root is modal", () => {
     const bad = FILES.filter((f) => {
       const s = readFileSync(f, "utf8");
@@ -27,6 +28,7 @@ describe("dropdown menus", () => {
     expect(bad.map((f) => path.basename(f))).toEqual([]);
   });
 
+  // @covers FR-01.38
   it("every DropdownMenu.Portal goes into the menu layer", () => {
     const bad = FILES.filter((f) => /<DropdownMenu\.Portal>/.test(readFileSync(f, "utf8")));
     expect(bad.map((f) => path.basename(f))).toEqual([]);

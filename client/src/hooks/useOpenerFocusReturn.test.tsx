@@ -4,6 +4,7 @@ import { renderHook } from "@testing-library/react";
 import { useOpenerFocusReturn } from "./useOpenerFocusReturn";
 
 describe("useOpenerFocusReturn", () => {
+  // @covers FR-01.38
   it("gives focus back to the control that was focused when the dialog opened", () => {
     document.body.innerHTML = `<button id="opener">o</button><input id="inside" />`;
     const opener = document.getElementById("opener") as HTMLElement;
@@ -17,6 +18,7 @@ describe("useOpenerFocusReturn", () => {
     expect(document.activeElement).toBe(opener);
   });
 
+  // @covers FR-01.38
   it("leaves Radix alone when the opener is gone, or never existed", () => {
     document.body.innerHTML = `<button id="opener">o</button>`;
     const { result, rerender } = renderHook(({ open }) => useOpenerFocusReturn(open), { initialProps: { open: false } });
@@ -34,6 +36,7 @@ describe("useOpenerFocusReturn", () => {
     expect(none.defaultPrevented).toBe(false);
   });
 
+  // @covers FR-01.38
   it("does not steal focus when Radix already chose where it goes", () => {
     document.body.innerHTML = `<button id="opener">o</button>`;
     const { result, rerender } = renderHook(({ open }) => useOpenerFocusReturn(open), { initialProps: { open: false } });
@@ -47,6 +50,7 @@ describe("useOpenerFocusReturn", () => {
 });
 
 describe("useOpenerFocusReturn from a menu item", () => {
+  // @covers FR-01.38
   it("returns to the menu's trigger when the opener was a menu item that left with its menu", () => {
     document.body.innerHTML = `<button id="trig">t</button><div role="menu" aria-labelledby="trig"><button id="item">i</button></div>`;
     const { result, rerender } = renderHook(({ open }) => useOpenerFocusReturn(open), { initialProps: { open: false } });
@@ -60,6 +64,7 @@ describe("useOpenerFocusReturn from a menu item", () => {
 });
 
 describe("useOpenerFocusReturn from a submenu item", () => {
+  // @covers FR-01.38
   it("climbs to the outermost menu's trigger", () => {
     document.body.innerHTML = `<button id="trig">t</button><div role="menu" aria-labelledby="trig"><button id="sub">s</button></div><div role="menu" aria-labelledby="sub"><button id="item">i</button></div>`;
     const { result, rerender } = renderHook(({ open }) => useOpenerFocusReturn(open), { initialProps: { open: false } });

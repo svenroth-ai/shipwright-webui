@@ -43,6 +43,7 @@ afterEach(() => {
 });
 
 describe("terminal first-connect focus guard", () => {
+  // @covers FR-01.38
   it("focuses the terminal on a normal activation", async () => {
     const t = setup();
     t.render();
@@ -50,6 +51,7 @@ describe("terminal first-connect focus guard", () => {
     expect(t.focus).toHaveBeenCalledTimes(1);
   });
 
+  // @covers FR-01.38
   it("does not take focus while a dropdown menu is open", async () => {
     const t = setup();
     const menu = document.createElement("div");
@@ -60,6 +62,7 @@ describe("terminal first-connect focus guard", () => {
     expect(t.focus).not.toHaveBeenCalled();
   });
 
+  // @covers FR-01.38
   it("does not take focus back right after the user left this terminal", async () => {
     const t = setup();
     focusAfterTerminal(t.root);
@@ -68,6 +71,7 @@ describe("terminal first-connect focus guard", () => {
     expect(t.focus).not.toHaveBeenCalled();
   });
 
+  // @covers FR-01.38
   it("is not affected by the user leaving a different terminal", async () => {
     const t = setup();
     const other = document.createElement("div");

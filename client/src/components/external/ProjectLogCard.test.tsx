@@ -212,6 +212,7 @@ describe("ProjectLogCard", () => {
     expect((await screen.findByTestId("loc")).textContent).toBe("/projects/proj-1/log");
   });
 
+  // @covers FR-01.38
   it("a synthesized project has no link", () => {
     renderCard({ project: { ...PROJECT, id: "unassigned", synthesized: true, path: "" }, runs: undefined });
     expect(screen.queryByTestId("projects-link-unassigned")).toBeNull();

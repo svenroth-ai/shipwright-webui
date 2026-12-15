@@ -10,6 +10,7 @@ afterEach(() => {
 });
 
 describe("isTerminalExitChord", () => {
+  // @covers FR-01.38
   it("is Ctrl+Shift+Period and nothing near it", () => {
     expect(TERMINAL_EXIT_KEY_LABEL).toBe("Ctrl+Shift+.");
     expect(isTerminalExitChord(key())).toBe(true);
@@ -24,6 +25,7 @@ describe("isTerminalExitChord", () => {
 });
 
 describe("withTerminalExit", () => {
+  // @covers FR-01.38
   it("leaves the terminal on the chord and never forwards it", () => {
     const inner = vi.fn(() => true);
     const exit = vi.fn();
@@ -34,6 +36,7 @@ describe("withTerminalExit", () => {
     expect(ev.preventDefault).toHaveBeenCalled();
   });
 
+  // @covers FR-01.38
   it("leaves a held chord, a keyup and every other key alone", () => {
     const inner = vi.fn(() => true);
     const exit = vi.fn();
@@ -52,6 +55,7 @@ describe("focusAfterTerminal", () => {
     return document.getElementById("term")!;
   };
 
+  // @covers FR-01.38
   it("finds the first control after the terminal that Tab would reach", () => {
     const term = dom();
     expect(nextTabbableAfter(term)?.id).toBe("next");
@@ -59,12 +63,14 @@ describe("focusAfterTerminal", () => {
     expect(document.activeElement?.id).toBe("next");
   });
 
+  // @covers FR-01.38
   it("ignores controls before and inside the terminal", () => {
     const term = dom();
     expect(nextTabbableAfter(term)?.id).not.toBe("before");
     expect(nextTabbableAfter(term)?.id).not.toBe("skip");
   });
 
+  // @covers FR-01.38
   it("releases focus when nothing follows the terminal", () => {
     document.body.innerHTML = `<div id="term"><textarea id="x"></textarea></div>`;
     const x = document.getElementById("x")!;
@@ -73,12 +79,14 @@ describe("focusAfterTerminal", () => {
     expect(document.activeElement).not.toBe(x);
   });
 
+  // @covers FR-01.38
   it("does nothing without a terminal", () => {
     expect(() => focusAfterTerminal(null)).not.toThrow();
   });
 });
 
 describe("leftTerminalRecently", () => {
+  // @covers FR-01.38
   it("is true for a few seconds after focus left that terminal, and only for that terminal", () => {
     const a = document.createElement("div");
     const b = document.createElement("div");
