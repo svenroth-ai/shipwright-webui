@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "1. **The question, answered.** Mostly yes \u2014 this is required WCAG level-A remediation of existing components, and the smallest thing that would do is: a skip link, one documented exit chord, `modal={false}` on the remaining Radix menus (an existing pattern in this codebase), a small focus-return hook, and the stretched-link card pattern. No new standing mechanism is needed beyond the chord itself, which is unavoidable.\n\n2. **The smallest thing that would do.** Option A without its one piece of new architecture: the \"persistent page-level layer that hosts open menus\" is not needed. The app already has non-modal menus working (create menu, project switcher) via `modal={false}` plus the typing fence; the remaining menus just need the same treatment. A named page-level layer is a new thing every future menu author must reason about, for zero accessibility gain over the existing pattern. Everything else in A is standard, already-validated patterns.\n\n3. **What it costs to keep.** The exit chord is the one genuine permanent obligation: it must be documented, must not collide with shell/TUI apps (the spec's check against Claude Code/Codex/browsers is the right due diligence), and every future terminal key-handling change must preserve it. The skip link and focus-return hook are cheap and standard. The helper refactor (walkOpenMenu, 300-line split) is test hygiene, not a standing mechanism.\n\n4. **What it forecloses.** The chosen chord is near-permanent \u2014 users learn it, docs document it, and changing it later is a breaking change. That argues for picking the most conventional key available during the required check, not a novel one. Otherwise none identified.\n\n5. **Findings.**\n\n- Category: simpler-alternative\n- Severity: low\n- Finding: The \"persistent page-level layer that hosts open menus\" adds a new standing piece of DOM architecture when the codebase already has a proven non-modal menu pattern (modal={false} + isTypingContext fence) applied to two menus.\n- Suggestion: Drop the page layer; apply the existing non-modal pattern menu by menu as the spec already describes. If a layer is ever genuinely needed, add it then.\n\n- Category: ownership\n- Severity: low\n- Finding: The exit chord only keeps working if future terminal key-handler changes know about it; nothing in the proposal makes that durable beyond the acceptance test.\n- Suggestion: Add the chord to the CLAUDE.md DO-NOT list alongside the existing terminal key-handling entries so the constraint lives where terminal changes are made.\n\nOption B (silence the audit) fails the level-A requirement; option C leaves a level-A trap in place. A, minus the page layer, is right.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "Take A in a smaller form: the terminal needs a dedicated exit, and the menus and dialog can use their existing focus and portal machinery.\n\n**Smallest thing that would do.** Add a skip link, route one documented exit chord through the terminal\u2019s existing key handler, and use the card title as its sole link. Reuse the established non-modal menu pattern and point existing portals at a suitable page region. Restore focus to the opener through the New task dialog\u2019s close behavior.\n\n**What it costs to keep.** The terminal chord and its visible instructions must stay in sync as browser and TUI shortcuts evolve. The card\u2019s link and drag behavior must continue to share one keyboard stop.\n\n**What it forecloses.** The chosen chord is reserved for terminal exit while the terminal has focus.\n\n**Findings**\n\nCategory: simpler-alternative  \nSeverity: medium  \nFinding: A dedicated page-wide menu layer and a reusable focus-return hook add shared infrastructure for fixes that existing portals and the New task dialog can absorb.  \nSuggestion: Target a suitable existing page region with the affected portals and restore focus within the New task dialog.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "architecture",
+  "capture": {
+    "run_id": "iterate-2026-12-15-5-keyboard",
+    "at": "2026-12-15T16:32:53.185913+00:00"
+  },
+  "verdicts": {
+    "glm": "approve",
+    "openai": "revise"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=revise"
+  }
+}

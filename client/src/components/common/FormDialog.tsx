@@ -17,7 +17,7 @@ import { X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { useWidthClass } from "../../hooks/useWidthClass";
-import { useReturnFocus } from "../../hooks/useReturnFocus";
+import { useOpenerFocusReturn } from "../../hooks/useOpenerFocusReturn";
 import { Sheet } from "./Sheet";
 
 interface Props {
@@ -75,7 +75,7 @@ export function FormDialog({
   children,
 }: Props) {
   const narrow = useWidthClass() === "compact";
-  const returnFocus = useReturnFocus(open);
+  const returnFocus = useOpenerFocusReturn(open);
   const compactNow = narrow;
   const [atOpen, setAtOpen] = useState({ open, compact: compactNow });
   if (atOpen.open !== open) setAtOpen({ open, compact: compactNow });

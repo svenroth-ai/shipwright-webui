@@ -91,7 +91,7 @@ function DraggableCard({ task, column }: { task: ExternalTask; column: BoardColu
       {...pointer}
       // the wrapper only groups the card and the drag; it takes no focus of its own
       role="group"
-      aria-label={task.title}
+      aria-label="Task card"
       className="rounded-[10px]"
       style={{ opacity: isDragging ? 0.4 : 1, cursor: "grab" }}
       data-testid={`task-card-draggable-${task.taskId}`}

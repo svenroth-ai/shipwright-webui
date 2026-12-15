@@ -1,0 +1,155 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-15-5-keyboard",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-15T16:36:59.045467+00:00",
+      "disposition": "closed by reason_code independent-review-follows",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "independent-review-follows"
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 5,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "First verify why Radix's default focus return fails today; if a hook is still needed, fall back to a saved `activeElement` and guard against the element being unmounted (`isConnected`).",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "Document this in the unit result and, if feasible, also accept a layout-independent alternative (e.g., `event.key === \".\"`) or at minimum test on one non-QWERTY layout and record it.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "The chord matcher must be exact (all three modifiers, exact key) and must return `true` (do-not-handle) for everything else; add an e2e regression that copy/paste inside the terminal still works after this change.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "Keep the drag handle/listeners explicit and test pointer-down drag on the card body vs. clicking the stretched link; consider `pointer-events: none` on inner decorative content only.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "One manual/e2e check: open a dropdown while terminal is focused.",
+          "suggestion": null,
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-15T16:32:46.645030+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Findings\n\n**Category: risk — Severity: medium**\nThe `useReturnFocus` hook records the opener \"during the opening render.\" If the dialog opens via a keyboard shortcut (not a click on a control), the recorded element may be `document.body` or a stale node (unmounted control). Also, Radix Dialog already returns focus to the trigger by default via `onCloseAutoFocus` — if that's currently broken, find out why (e.g., something disables it) rather than layering a parallel mechanism that can fight Radix.\nSuggestion: First verify why Radix's default focus return fails today; if a hook is still needed, fall back to a saved `activeElement` and guard against the element being unmounted (`isConnected`).\n\n**Category: edge-case — Severity: medium**\nThe exit chord is matched on `event.code === \"Period\"`, but `event.code` is a physical-key code: on non-US layouts the key labeled \".\" sits elsewhere (e.g., AZERTY), so the printed hint (\"Ctrl+Shift+.\") won't match what the user must press. The plan checks candidates for conflicts but not layout portability.\nSuggestion: Document this in the unit result and, if feasible, also accept a layout-independent alternative (e.g., `event.key === \".\"`) or at minimum test on one non-QWERTY layout and record it.\n\n**Category: risk — Severity: medium**\nWrapping the chord around the existing clipboard key handler via `attachCustomKeyEventHandler`: returning `false` from that handler disables xterm's default handling for that event. If the chord or the skip-link logic accidentally matches broader keys (e.g., matching on modifiers too loosely), it can break the existing clipboard shortcuts — the DO-NOT items you cite.\nSuggestion: The chord matcher must be exact (all three modifiers, exact key) and must return `true` (do-not-handle) for everything else; add an e2e regression that copy/paste inside the terminal still works after this change.\n\n**Category: risk — Severity: medium**\nStretched-link overlay via `::after` on the title: the pseudo […truncated]\n\n[openai] 1. **Dependency · High — Verify the terminal escape chord before committing to it.**  \n   **Finding** — Firefox and Safari are still unverified. Matching `event.code` selects a physical key position, so the displayed “Period” label may differ from the key the user needs to press.  \n   **Suggestion** — Check the official shortcut lists and exercise the chord with real keyboard input in Chrome, Firefox, and Safari, including the Swiss/German layouts called out in the plan. Test it with Claude Code and Codex active, then record the result and put the verified instruction where users enter the terminal. [Firefox shortcuts](https://support.mozilla.org/en-US/kb/keyboard-shortcuts-perform-firefox-tasks-quickly), [Safari shortcuts](https://support.apple.com/en-in/guide/safari/cpsh003/mac), [KeyboardEvent.code](https://developer.mozilla.org/en-US/docs/Web/API/KeyboardEvent/code)\n\n2. **Edge-case · High — Give terminal exit and skip a reliable focus destination.**  \n   **Finding** — “Next tabbable” leaves the core escape behavior undefined when a responsive layout hides or disables the expected control. A failed focus call leaves the user inside the trap.  \n   **Suggestion** — Have both paths use one focus operation with a defined fallback immediately after the terminal. Assert the actual focus destination at all three widths. Also verify that the exit chord stays out of the shell and that ordinary Tab, Shift+Tab, and clipboard shortcuts still reach their existing handlers.\n\n3. **Approach · High — Put the typing-context fence in the menu implementation.**  \n   **Finding** — Step 3 specifies Radix props and a source scan, but omits where the required `isTypingContext` fence is applied. The scan can pass while an app shortcut still intercepts a key during menu interaction. A blanket portal redirect also changes menus beyond the reported findings.  \n   **Suggestion** — Reuse the create-menu and project-switcher behavior for each affected menu. Verify ArrowDown moves  […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-15T16:36:51.470824+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-15T16:34:20.822528+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

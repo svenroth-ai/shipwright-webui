@@ -41,8 +41,12 @@ export function nextTabbableAfter(from: Element): HTMLElement | null {
 export function focusAfterTerminal(terminalRoot: Element | null): void {
   if (!terminalRoot) return;
   const next = nextTabbableAfter(terminalRoot);
-  if (next) next.focus();
-  else (document.activeElement as HTMLElement | null)?.blur();
+  if (next) {
+    next.focus();
+    if (document.activeElement === next) return;
+  }
+  // nothing after it, or the control refused focus: release it, so Tab never stays inside the terminal
+  (document.activeElement as HTMLElement | null)?.blur();
 }
 
 /** Wrap xterm's custom key handler: the exit chord leaves the terminal, every other key goes to `inner`. */
