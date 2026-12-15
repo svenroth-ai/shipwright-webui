@@ -2,7 +2,7 @@
   "capture": {
     "schema_version": 1,
     "run_id": "iterate-2026-12-15-5-keyboard",
-    "revision": "62165a0caf0e8d814045df8c9015ab7e039359344a5c436d96fdcec5d41da198",
+    "revision": "1bcca1163124b739a4a25c4ad0c186ec6cf2724db5a4623695081ef00ca0d4fd",
     "screens": [
       {
         "id": "board",
@@ -84,12 +84,12 @@
         "shots": {
           "desktop": {
             "width": 1440,
-            "built": "f565f232a08a319a8f3802f03be6c17200c2398a2394dbfca3c783fb89f861a0",
+            "built": "493d4e29b3f18236f38575178c1e6bfc3b3364e95605537cfce031241c2cbf1d",
             "console_errors": 0
           },
           "phone": {
             "width": 390,
-            "built": "49395bf5458215978e8f7d6d76b40d7a7c2d93d7aecb34dc61c8557d556cd8e1",
+            "built": "409591d993cbad1be9335856be1214ce1cd7899a36f3ab4e56b2ecf738076279",
             "console_errors": 0
           }
         }
@@ -97,58 +97,58 @@
     ]
   },
   "review": {
-    "digest": "d86264fefb4df9d776e66891370a853464a5fc2b14d8148fc397135963b7be37",
+    "digest": "1d454541215f007923c09f4d09cc0411fce377e8bdc0842ad05211849a9cade4",
     "verdict": "approve",
-    "scope": "Five bundle screens cover the visible parts of the unit: board card title link, Board List row link, create menu, project card link, and the terminal skip link naming Ctrl+Shift+. All 24 PNGs open, rendered and in the stated state; I also checked 820/1180 and the task header menu. Settled rings match observations.jsonl. Zero console errors only after filtering two benign 404s (benign-404.json). No design. Chromium only; native iOS pending.",
+    "scope": "The 5 declared screens are covered at 390, 820, 1180 and 1440, plus the header menu. All 24 PNGs are real seeded states with no blank page or login wall. The 4 red Playwright runs fail only at the final zero-console-errors assert, after all shots were taken. Each failure is the disclosed org-chart or watch 404 from the empty registry. Non-blocking: the 390 phone list keeps an amber ring, and 820 touch menus use larger type than 1440.",
     "screens": {
       "board": {
         "desktop": {
-          "layout": "1440: three columns are clear, with one Backlog card. The focused title shows a 2px teal ring that sits fully inside the card, with no clipping and no horizontal overflow. At 1180 and 820 the same ring wraps the two-line title in the same teal, so the same element looks the same at 1440 and 820. At 820 the cut-off Done column is the paged column carousel with its dots, not overflow.",
-          "usability": "The card's one link stop is plainly visible, and the title stays legible inside the ring. New task, the Launch button and the overflow menu (the three dots) stay visible and reachable. Moving cards by mouse, touch and keyboard is not something a still image can prove; the E2E evidence covers it."
+          "layout": "1440: three columns, card fully visible, nothing clipped and no horizontal overflow. 1180/820: the title wraps to two lines inside the card, and the ring encloses both lines without clipping. At 820 the Done column peeks at the right edge on purpose, with pager dots below.",
+          "usability": "The focused title shows a teal 2px ring at 2px offset that reads clearly on the white card. The ring looks the same at 1440 and 820. The card is one Tab stop, and Launch and the more-actions button stay visible and reachable. New task is top right at every width."
         },
         "phone": {
-          "layout": "390: the card fits the width, the ring stays inside the card edge, and the tabs and bottom nav are intact. Nothing is clipped and there is no horizontal scroll.",
-          "usability": "The ring is visible, measured at rgb(14,122,107) solid 2px offset 2px. That is the darker accent fallback (#0E7A6B) and has strong contrast on the white card. Not blocking: it is a teal of the same family, the 1440-vs-820 sameness rule does not cover phone, and the ring is clearly visible."
+          "layout": "390: column tabs, one card at full width, bottom tab bar, no clipping. The title fits on one line inside its ring.",
+          "usability": "The ring is darker teal (14,122,107) than at 820 and up. Non-blocking: it reads clearly, and on a white card it has more contrast than the lighter teal. Launch and the + create button are visible and reachable."
         }
       },
       "board-list": {
         "desktop": {
-          "layout": "1440 (/?view=list): one table row with the column heads. Only the title text carries a teal 2px ring (offset 2px); State, Updated, Launch and the overflow menu sit in line. 1180 looks the same. At 820 the title wraps to two lines and the ring wraps it whole. No clipping, no overflow.",
-          "usability": "The row is one Tab stop through the title link, and its ring matches the board card ring at 1440, 1180 and 820, so the same element looks the same. Launch and the overflow menu stay visible and reachable."
+          "layout": "1440: row height about 48px, title ring sits snugly on one line. 1180: the 44px link box is vertically centred with the state, updated and Launch cells, with no clipping. 820: the title wraps to two lines inside the 44px box, and the row (about 70px) stays aligned. Nothing truncated at any width.",
+          "usability": "Teal 2px ring at offset 2 at 1440, 1180 and 820, matching the board card. The 44px touch target leaves Launch and the more-actions button untouched and reachable. A reasonable row height for touch."
         },
         "phone": {
-          "layout": "390: the paged phone list shows the row title truncated with an ellipsis, plus the project, state and age, a Launch button and the overflow menu. It fits the width with no overflow.",
-          "usability": "This focus ring is the browser default (amber, outline auto 1px) on the phone row's open button. Not blocking: this unit changes the desktop list row link, and its focus style applies to that link only, not to the phone row's open button. The ring is still clearly visible. Optional follow-up: give the phone row the teal ring."
+          "layout": "390 shows the paged phone list, which this unit did not change. The title truncates with an ellipsis to 2 lines, and the meta line, Launch and more-actions fit without overflow.",
+          "usability": "The focus ring is the browser default amber outline. Non-blocking: it is clearly visible on white, and this unit did not touch the phone list. Aligning it with teal is a follow-up for the phone list owner. Launch stays reachable."
         }
       },
       "board-create-menu": {
         "desktop": {
-          "layout": "1440: the non-modal menu hangs off the split button, sits fully inside the viewport, and every item has its coloured icon and description. 1180 and 820 show the same panel, styling and icons; it only wraps two labels at the narrower width. It overlaps the Done column as intended.",
-          "usability": "All five entries are legible and reachable. The board behind stays visible because the menu does not block the page, which the owner accepted. The bundle does not capture keyboard focus on a menu item, so arrow-key movement rests on the E2E evidence."
+          "layout": "The menu sits fully on screen under the split-button caret at 1440, 1180 and 820, with icons, section header and divider present. At 820/1180 touch the item type is larger and two labels wrap, without clipping. The order and icons are the same as at 1440.",
+          "usability": "The non-modal menu leaves the board visible, and every item is readable and reachable. The larger touch type at 820 is a judgement call, not a defect: same structure, icons and order."
         },
         "phone": {
-          "layout": "390: the create menu opens as a bottom sheet with Plain Claude, the four Start something entries and Register, each with an icon. It is fully on screen with a close button, and nothing is clipped.",
-          "usability": "Every entry is legible and has a large tap target, and the close button is reachable. The sheet is the existing phone pattern, not new to this unit."
+          "layout": "At 390 a bottom sheet opens with Create title, close button, Plain Claude entry, START SOMETHING group and Register entry. All of it is fully visible, with no overflow.",
+          "usability": "Item rows are large touch targets with icons and readable descriptions, and the close X is reachable. The New task description wraps cleanly onto a second line."
         }
       },
       "projects": {
         "desktop": {
-          "layout": "1440: one project card with the name, Grade it, the path (truncated with an ellipsis), session text, settings and delete icons, and Open log. 1180 and 820 match, and at 820 the name truncates cleanly. No overflow.",
-          "usability": "The name, Open log and Create Project are legible and reachable. No focus ring is shown, so this capture proves the layout, not how keyboard focus looks on the card. That is acceptable: the state text does not claim a focused element."
+          "layout": "1440/1180: the card shows the full name, path ellipsis, footer actions and Open log. At 820 the name truncates to 'Harbor demo b...' next to the larger Grade it button. No clipping or overflow.",
+          "usability": "Create Project sits top right at every width, and Open log, settings, delete and Grade it are visible. The 820 name truncation is non-blocking cosmetics, not caused by this unit."
         },
         "phone": {
-          "layout": "390: the card fills the width with the name, Grade it, the truncated path, settings and delete icons, and Open log. The bottom nav and the + button are intact. Nothing is clipped.",
-          "usability": "All actions are legible with large tap targets, and the main action (the + button) is at the top right."
+          "layout": "At 390 the card fills the width with the full name, path ellipsis and footer actions. Bottom tab bar, no overflow.",
+          "usability": "The + create button is top right, and Open log and the card actions are reachable and legible. The project name is the card link."
         }
       },
       "task-terminal": {
         "desktop": {
-          "layout": "1440: the skip link is a white pill with a teal 2px ring at the top left of the terminal. While focused it covers the first prompt line, which is normal for a skip link that appears only on focus. 1180 and 820 put it in the same place with the same look. The menu screenshot shows the same terminal with the link not focused, and there the prompt lines are visible.",
-          "usability": "The text 'Skip terminal (inside it, press Ctrl+Shift+. to leave)' is fully legible at every width and names the exit key combination. Launch and the header menu stay reachable. The extra header-menu dropdown is fully on screen with icons at 1440 and 1180. At 820 it is a bottom sheet, the existing touch pattern."
+          "layout": "1440 and 1180 show the three panes with the terminal in the middle. At 820 the tabbed Terminal view has the key bar at the bottom. The skip link overlays the first prompt line while focused, as expected for a skip link, with no clipping.",
+          "usability": "The skip link 'Skip terminal (inside it, press Ctrl+Shift+. to leave)' has a teal 2px ring on a light chip and is legible on the dark terminal. Launch and the more-actions menu stay reachable. The header menu has icons and sits fully on screen at 1440/1180, and as a sheet at 820."
         },
         "phone": {
-          "layout": "390: the skip link fits within the width, below the tabs, and the text is not cut off. It covers part of the first prompt line only while focused. The key bar and header (Launch, header menu) are intact.",
-          "usability": "The skip link is legible with a visible teal ring and names Ctrl+Shift+. The header menu opens as a full-width sheet with icons and Cancel, fully on screen. Launch stays prominent and reachable."
+          "layout": "At 390 the skip link fits the width without being cut off and covers only the prompt line. The tabs, key bar and Launch header fit. The title truncates with an ellipsis.",
+          "usability": "The skip link text with the Ctrl+Shift+. hint is fully legible, and the teal ring is visible. Launch is reachable. The header menu opens as a full-width sheet with icons and Cancel."
         }
       }
     }
