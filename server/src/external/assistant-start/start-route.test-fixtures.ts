@@ -23,7 +23,7 @@ export const TOKEN = "T".repeat(43);
 export const URL = `/api/external/tasks/${TASK_ID}/start-in-terminal`;
 export const BROWSER = { "content-type": "application/json", "sec-fetch-site": "same-origin", origin: "http://localhost:5173", "user-agent": "test" };
 
-export function harness(fx: LeadsFixture, over: { task?: Partial<ExternalTask>; state?: LeadwrightStateResult; reply?: LeadwrightCliOutcome; trusted?: boolean; transcript?: boolean; claimAfter?: string; ptyLive?: boolean | string; ptyAppearsDuringSave?: boolean | string; policyEnv?: Record<string, string>; viteDev?: boolean; beforeLock?: (row: ExternalTask) => void; spawnThrows?: Error } = {}) {
+export function harness(fx: LeadsFixture, over: { task?: Partial<ExternalTask>; state?: LeadwrightStateResult; readState?: () => LeadwrightStateResult; reply?: LeadwrightCliOutcome; trusted?: boolean; transcript?: boolean; claimAfter?: string; ptyLive?: boolean | string; ptyAppearsDuringSave?: boolean | string; policyEnv?: Record<string, string>; viteDev?: boolean; beforeLock?: (row: ExternalTask) => void; spawnThrows?: Error } = {}) {
   let row: ExternalTask = { taskId: TASK_ID, sessionUuid: SESSION_UUID, title: "Weekly plan", state: "draft", claimedBy: ASSISTANT, ...over.task } as ExternalTask;
   let refreshes = 0;
   let ptyLive = over.ptyLive;
@@ -62,7 +62,7 @@ export function harness(fx: LeadsFixture, over: { task?: Partial<ExternalTask>; 
     leadwrightCheckoutRoot: fx.lwRoot,
     webuiCheckout: fx.webuiRoot,
     sdkSessionsPath: fx.sdkSessionsPath,
-    readState: () => over.state ?? { ok: true, state: { schemaVersion: 1, assistants: { [ASSISTANT]: {} as never } } },
+    readState: over.readState ?? (() => over.state ?? { ok: true, state: { schemaVersion: 1, assistants: { [ASSISTANT]: {} as never } } }),
     claudeExecutable: () => ({ ok: true, file: fx.claudeExe }),
     jsonlExistsOnDisk: async () => over.transcript ?? false,
     runCli: runCli as never,

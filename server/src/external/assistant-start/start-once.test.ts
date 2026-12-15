@@ -18,6 +18,8 @@ import { SdkSessionsStore, type ExternalTask, type SdkSessionsStoreDeps } from "
 import type { AssistantSessionRecord } from "../../core/task-assistant-session.js";
 import { ASSISTANT, TASK_ID, makeLeadsFixture, type LeadsFixture } from "./assistant-start.test-fixtures.js";
 import { THIS_SERVER, UNKNOWN_ASSISTANT, claimStartSlot, recordInterrupted, releaseStartSlot } from "./session-run.js";
+import { type LeadwrightStateResult } from "../../core/leadwright-state-reader.js";
+import { makeAssistant } from "../../test/leadwright-state-fixture.js";
 import { TOKEN, harness as harnessFor } from "./start-route.test-fixtures.js";
 
 let fx: LeadsFixture;
@@ -37,7 +39,36 @@ const record = (over: Partial<AssistantSessionRecord> = {}): AssistantSessionRec
   ...over,
 });
 
+function withBudget(usd: number | null): LeadwrightStateResult {
+  const assistant = makeAssistant(ASSISTANT, { budget: { window: "rolling-7d", usd } });
+  return { ok: true, state: { schemaVersion: 1, assistants: { [ASSISTANT]: assistant as never } } };
+}
+
 describe("start once: the route", () => {
+  // @covers FR-01.10
+  it.each([false, true])("stops a zero-budget task before launch preparation (resume=%s)", async (resuming) => {
+    const interrupted = record({ interruptedAt: "2026-12-01T09:30:00.000Z", interruptReason: "process_exited" });
+    const h = harness({ state: withBudget(0), ...(resuming ? {
+      transcript: true,
+      task: { state: "awaiting_external_start", launchedAt: interrupted.startedAt, assistantSession: interrupted },
+    } : {}) });
+    const res = await h.post(daemon);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "assistant_budget_stopped" });
+    expect(h.runCli).not.toHaveBeenCalled();
+    expect(h.spawn).not.toHaveBeenCalled();
+    expect(h.row().assistantSession).toEqual(resuming ? interrupted : undefined);
+  });
+
+  // @covers FR-01.10
+  it("takes back the start reservation when the budget becomes zero during the save", async () => {
+    let usd: number | null = null;
+    const h = harness({ readState: () => withBudget(usd), beforeLock: () => { usd = 0; } });
+    expect(await (await h.post(daemon)).json()).toEqual({ error: "assistant_budget_stopped" });
+    expect(h.spawn).not.toHaveBeenCalled();
+    expect(h.row().assistantSession).toBeUndefined();
+    expect(h.row().launchedAt).toBeUndefined();
+  });
   // @covers FR-01.10
   it("records the start on the row under the lock before the process exists", async () => {
     const h = harness();

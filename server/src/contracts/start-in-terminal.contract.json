@@ -155,6 +155,7 @@
     { "error": "claude_cli_unusable", "status": 503, "on": ["POST"], "source": "start-route" },
     { "error": "leadwright_config_mismatch", "status": 409, "on": ["POST"], "source": "start-route" },
     { "error": "launch_spec_refused", "status": 409, "on": ["POST"], "source": "start-route" },
+    { "error": "assistant_budget_stopped", "status": 409, "on": ["POST"], "source": "start-route" },
     { "error": "claim_changed", "status": 409, "on": ["POST"], "source": "session-run", "note": "the claim moved while Leadwright answered" },
     { "error": "state_not_saved", "status": 503, "on": ["POST"], "source": "start-route", "retryable": true, "note": "nothing started" },
     { "error": "task_cwd_unusable", "status": 409, "on": ["POST"], "source": "start-route" },

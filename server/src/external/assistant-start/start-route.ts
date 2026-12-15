@@ -139,6 +139,11 @@ export function createStartRouter(deps: StartRouteDeps): Hono {
       if (!ASSISTANT_ID_RE.test(claimedBy) || !Object.hasOwn(state.state.assistants ?? {}, claimedBy)) {
         return c.json({ error: "claimed_by_non_assistant", message: "the task is claimed by someone who is not one of Leadwright's assistants" }, 409);
       }
+      const stopped = (assistant: unknown): boolean => {
+        const budget = (assistant as { budget?: { usd?: number | null; pause_at?: number } } | undefined)?.budget;
+        return budget?.usd === 0 || (typeof budget?.usd === "number" && budget.pause_at === 0);
+      };
+      if (stopped(state.state.assistants?.[claimedBy])) return c.json({ error: "assistant_budget_stopped" }, 409);
       const running = liveTerminal(taskId);
       if (running !== null) return c.json(running, 409);
       let slot = slotOf(task);
@@ -248,6 +253,14 @@ export function createStartRouter(deps: StartRouteDeps): Hono {
       if (appeared !== null) {
         await releaseStartSlot(deps.store, taskId, claim.record.runId, claim.prior).catch((e: unknown) => console.warn(`[assistant-start] task ${taskId}: start not taken back: ${(e as Error).message}`));
         return c.json(appeared, 409);
+      }
+      const latest = deps.readState(deps.leadsRoot);
+      const latestAssistant = latest.ok ? latest.state.assistants?.[claimedBy] : undefined;
+      if (latestAssistant === undefined || stopped(latestAssistant)) {
+        await releaseStartSlot(deps.store, taskId, claim.record.runId, claim.prior).catch((e: unknown) => console.warn("[assistant-start] start reservation could not be released", e));
+        if (!latest.ok) return c.json({ error: "leadwright_state_unusable", reason: latest.reason }, 503);
+        if (latestAssistant === undefined) return c.json({ error: "claim_changed" }, 409);
+        return c.json({ error: "assistant_budget_stopped" }, 409);
       }
       try {
         // `claude` runs Claude Code itself with an argv array: no shell is started and none parses anything.
