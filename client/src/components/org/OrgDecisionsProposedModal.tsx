@@ -32,6 +32,7 @@ import { useQuery } from "@tanstack/react-query";
 import { AlertCircle, CheckCircle2, FileQuestion, Inbox, Loader2 } from "lucide-react";
 
 import { fetchProposedDecisions, type ProposedDecisionEntry } from "../../lib/orgDecisionsApi";
+import { fetchPendingLearnings, PENDING_LEARNINGS_KEY } from "../../lib/pendingLearningsApi";
 import { fetchRejectedKeys } from "../../lib/orgRejectApi";
 import { decisionKeyOf } from "../../lib/orgDecisionKey";
 import { ApiError } from "../../lib/externalApi";
@@ -43,13 +44,14 @@ import { useDecisionActions, entryKeys } from "./useDecisionActions";
 
 interface Props {
   open: boolean;
+  learningOnly?: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
-export function OrgDecisionsProposedModal({ open, onOpenChange }: Props) {
+export function OrgDecisionsProposedModal({ open, onOpenChange, learningOnly = false }: Props) {
   const { data: result, isLoading, error, refetch } = useQuery({
-    queryKey: ["org", "decisions-proposed"],
-    queryFn: fetchProposedDecisions,
+    queryKey: learningOnly ? PENDING_LEARNINGS_KEY : ["org", "decisions-proposed"],
+    queryFn: learningOnly ? fetchPendingLearnings : fetchProposedDecisions,
     enabled: open,
     retry: false,
   });
@@ -95,9 +97,9 @@ export function OrgDecisionsProposedModal({ open, onOpenChange }: Props) {
       onOpenChange={onOpenChange}
       testId="org-decisions-proposed-modal"
       closeTestId="org-decisions-proposed-close"
-      title="decisions-proposed.md"
-      subtitle="Waiting decisions."
-      mono
+      title={learningOnly ? "Pending learnings" : "decisions-proposed.md"}
+      subtitle={learningOnly ? "Learning proposals for your review." : "Waiting decisions."}
+      mono={!learningOnly}
       icon={<Inbox size={14} className="shrink-0 text-[var(--color-accent,#857568)]" aria-hidden="true" />}
     >
           <div className="min-h-0 flex-1 overflow-auto p-4">
@@ -117,13 +119,13 @@ export function OrgDecisionsProposedModal({ open, onOpenChange }: Props) {
             {!isLoading && error && !notFound && (
               <div className="flex h-full flex-col items-center justify-center gap-2 text-[12px]" style={{ color: "var(--color-error, #DC2626)" }} data-testid="org-decisions-proposed-error">
                 <AlertCircle size={20} aria-hidden="true" />
-                <span>Couldn't load decisions-proposed.md: {error instanceof Error ? error.message : "unknown error"}</span>
+                <span>{learningOnly ? "Could not load pending learning proposals." : `Couldn’t load decisions-proposed.md: ${error instanceof Error ? error.message : "unknown error"}`}</span>
               </div>
             )}
             {!isLoading && !error && data !== undefined && visibleRows.length === 0 && settledExtras.length === 0 && (
               <div className="flex h-full flex-col items-center justify-center gap-2 text-[12px]" style={{ color: "var(--color-muted, #6b7280)" }} data-testid="org-decisions-proposed-empty">
                 <CheckCircle2 size={20} aria-hidden="true" />
-                <span>No decisions waiting.</span>
+                <span>{learningOnly ? "No learning proposals waiting." : "No decisions waiting."}</span>
               </div>
             )}
             {!isLoading && !error && data !== undefined && (visibleRows.length > 0 || settledExtras.length > 0) && (

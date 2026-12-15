@@ -67,6 +67,7 @@ export interface SkippedEntries {
 export interface ProposedDecisionsResult {
   entries: ProposedDecisionEntry[];
   skipped: SkippedEntries;
+  ambiguous?: number;
 }
 
 /** Same listing as `parseProposedDecisions`, plus what was NOT listed (ambiguous fence, damaged or non-canonical
