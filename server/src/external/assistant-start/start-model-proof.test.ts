@@ -65,8 +65,12 @@ describe("capped assistant terminal admission", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ mode });
     expect(h.runCli.mock.calls).toHaveLength(1);
-    expect(h.spawn.mock.calls[0][1]?.claude?.args).toEqual(expect.arrayContaining(["--model", budget.launch_model, "--fallback-model"]));
-    expect(h.spawn.mock.calls[0][1]?.claude?.args).not.toContain(firstPrompt);
+    const argv = h.spawn.mock.calls[0][1]?.claude?.args ?? [];
+    const modelIndex = argv.indexOf("--model");
+    expect(modelIndex).toBeGreaterThanOrEqual(0);
+    expect(argv[modelIndex + 1]).toBe(budget.launch_model);
+    expect(argv).not.toContain("--fallback-model");
+    expect(argv).not.toContain(firstPrompt);
     expect(h.ready).toBe(true);
     if (mode === "start") expect(h.write).toHaveBeenCalledExactlyOnceWith(h.row().taskId, firstPrompt + "\r", "server", expect.any(Function), expect.any(Function));
     else expect(h.write).not.toHaveBeenCalled();

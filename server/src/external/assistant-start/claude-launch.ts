@@ -99,7 +99,8 @@ export function claudeArgv(plan: LaunchPlan, sessionUuid: string, title: string,
   const opening = mode === "resume" ? ["--resume", sessionUuid] : ["--session-id", sessionUuid, "--name", sessionName(title), ...(deferPrompt ? [] : [plan.firstPromptLine])];
   const argv = [
     ...opening,
-    ...(verifiedPriceModel === undefined ? [] : ["--model", verifiedPriceModel, "--fallback-model", verifiedPriceModel]),
+    // The native proof confirms the active model before input. --fallback-model would enable a fallback.
+    ...(verifiedPriceModel === undefined ? [] : ["--model", verifiedPriceModel]),
     "--settings",
     plan.settingsPath,
     // Leadwright pins the mode per launch ('dontAsk' where the CLI honours it, else 'default'); the operator's own user mode never applies.
