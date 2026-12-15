@@ -1,3 +1,4 @@
+import { makeAssistant, writeAssistants } from "../../../test/leadwright-state-fixture.js";
 // The pinned countersigned decision_log.md sample (iterate-2026-11-28-decision-record-evidence): produced byte for byte by
 // the real countersign writer, read back by the decision-record reader. Leadwright pins the same bytes (its learning
 // promotion and `decision:ADR-<n>` evidence read this exact block shape).
@@ -45,6 +46,7 @@ describe("pinned countersigned decision_log.md sample (cross-repo contract)", ()
   let root: string;
   beforeEach(() => {
     root = mkdtempSync(path.join(tmpdir(), "org-log-sample-"));
+    writeAssistants(root, { "acme-lead": makeAssistant("acme-lead") });
   });
   afterEach(() => rmSync(root, { recursive: true, force: true }));
 

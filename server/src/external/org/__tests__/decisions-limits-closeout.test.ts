@@ -1,3 +1,4 @@
+import { makeAssistant, writeAssistants } from "../../../test/leadwright-state-fixture.js";
 /*
  * Closing the limits left by org-proposals-hardening (iterate org-proposals-limits-closeout): a reject retry with
  * another reason reuses the record, reject on an audit_pending entry says so, and a rewritten entry whose older
@@ -36,6 +37,7 @@ describe("limits closeout", () => {
   let audit: string;
   beforeEach(() => {
     root = mkdtempSync(path.join(tmpdir(), "org-closeout-"));
+    writeAssistants(root, { "acme-lead": makeAssistant("acme-lead") });
     proposed = path.join(root, "decisions-proposed.md");
     logged = path.join(root, "decision_log.md");
     audit = path.join(root, LEAD, "audit.jsonl");

@@ -1,3 +1,4 @@
+import { makeAssistant, writeAssistants } from "../../../test/leadwright-state-fixture.js";
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { Hono } from "hono";
 import { mkdtempSync, rmSync, writeFileSync, readFileSync, lstatSync, existsSync } from "node:fs";
@@ -12,6 +13,7 @@ describe("POST /api/external/org/decisions/countersign", () => {
 
   beforeEach(() => {
     leadsRoot = mkdtempSync(path.join(tmpdir(), "org-countersign-fixture-"));
+    writeAssistants(leadsRoot, { "acme-lead": makeAssistant("acme-lead"), "other-lead": makeAssistant("other-lead") });
   });
 
   afterEach(() => {

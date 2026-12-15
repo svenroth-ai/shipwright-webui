@@ -1,3 +1,4 @@
+import { makeAssistant, writeAssistants } from "../../../test/leadwright-state-fixture.js";
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { Hono } from "hono";
 import { mkdtempSync, rmSync, writeFileSync, readFileSync, existsSync, mkdirSync } from "node:fs";
@@ -36,6 +37,7 @@ describe("countersign with an edited line (W4)", () => {
   let audit: string;
   beforeEach(() => {
     root = mkdtempSync(path.join(tmpdir(), "org-edit-"));
+    writeAssistants(root, { "acme-lead": makeAssistant("acme-lead") });
     proposed = path.join(root, "decisions-proposed.md");
     logged = path.join(root, "decision_log.md");
     audit = path.join(root, LEAD, "audit.jsonl");

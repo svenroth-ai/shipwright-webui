@@ -35,6 +35,7 @@ import { dirname, basename, join } from "node:path";
 import { randomBytes } from "node:crypto";
 
 import { normalizeLine } from "./proposed-grammar.js";
+import { decisionOwnerFailure, type DecisionOwnerFailure } from "./decision-owner.js";
 import { decisionKeyOf } from "./proposed-decision-key.js";
 import { proposalFacts, blockDigest, checkEditedLine, checkOriginalLine, checkNoteText, toLoggedLineBlock, parseLoggedLineBlock, isEdited, type ProposalFacts } from "./proposed-line.js";
 import { withLoggedNote } from "./proposed-entry-format.js";
@@ -81,6 +82,7 @@ export type CountersignOutcome =
    *  (a fenced entry); a pre-W4 whole-entry log block has no single line to compare, so it is never set there. */
   | { status: "already_countersigned"; number: number; loggedLineDiffers?: boolean }
   | { status: "not_found" }
+  | DecisionOwnerFailure
   | { status: "reject_pending" }
   /** The entry was rewritten under the same identity since the operator's view; nothing was written. */
   | { status: "entry_changed" }
@@ -126,6 +128,8 @@ export async function performCountersign(
     });
   };
   return lockFn(deps, (ctx) => {
+    const ownerFailure = decisionOwnerFailure(deps.leadsRoot, leadId);
+    if (ownerFailure !== null) return ownerFailure;
     const loggedRaw = ctx.readLogged();
     const loggedEntries = parseLoggedEntries(loggedRaw);
 

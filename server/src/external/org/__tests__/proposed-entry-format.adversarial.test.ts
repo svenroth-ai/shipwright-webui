@@ -1,3 +1,4 @@
+import { makeAssistant, writeAssistants } from "../../../test/leadwright-state-fixture.js";
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { mkdtempSync, rmSync, writeFileSync, readFileSync, existsSync } from "node:fs";
 import path from "node:path";
@@ -16,6 +17,7 @@ describe("adversarial proposed / logged entries (W1)", () => {
   let leadsRoot: string;
   beforeEach(() => {
     leadsRoot = mkdtempSync(path.join(tmpdir(), "org-w1-adv-"));
+    writeAssistants(leadsRoot, { "acme-lead": makeAssistant("acme-lead"), "a": makeAssistant("a"), "b": makeAssistant("b"), "victim-lead": makeAssistant("victim-lead"), "x-lead": makeAssistant("x-lead"), "s1-lead": makeAssistant("s1-lead") });
   });
   afterEach(() => rmSync(leadsRoot, { recursive: true, force: true }));
   const proposed = () => path.join(leadsRoot, "decisions-proposed.md");
@@ -102,6 +104,7 @@ body
     const key = DAEMON_SAMPLE.replace("— use-weekly-digest-for-status\n", "— k\n## [2026-01-01T00:00:00Z] lead-b\n");
     expect(parseProposedEntries(key).map((e) => e.timestamp)).toEqual([T2]);
     const leadsRoot = mkdtempSync(path.join(tmpdir(), "org-w1-inj-"));
+    writeAssistants(leadsRoot, { "acme-lead": makeAssistant("acme-lead"), "a": makeAssistant("a"), "b": makeAssistant("b"), "victim-lead": makeAssistant("victim-lead"), "x-lead": makeAssistant("x-lead"), "s1-lead": makeAssistant("s1-lead") });
     try {
       writeFileSync(path.join(leadsRoot, "decisions-proposed.md"), evidence);
       expect(await performCountersign({ leadsRoot }, T1, "acme-lead")).toEqual({ status: "not_found" });

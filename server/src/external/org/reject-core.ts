@@ -27,6 +27,7 @@ import {
   type DecisionsLockDeps,
 } from "./decisions-lock.js";
 import { atomicWrite } from "./countersign-core.js";
+import { decisionOwnerFailure, type DecisionOwnerFailure } from "./decision-owner.js";
 import { decisionKeyOf } from "./proposed-decision-key.js";
 import { blockDigest, checkNoteText, checkEditedLine, proposalFacts, LINE_MAX, type ProposalFacts } from "./proposed-line.js";
 import { proposedBodyOf } from "./proposed-entry-format.js";
@@ -46,7 +47,7 @@ export type RejectOutcome =
   /** The entry IS in the log, but its countersign audit record is missing (the audit file failed after the log write). */
   | { status: "audit_pending"; number: number }
   | { status: "not_found" }
-  | { status: "lead_unknown" }
+  | DecisionOwnerFailure
   | { status: "duplicate_identity"; count: number };
 
 export interface RejectCoreDeps extends DecisionsLockDeps, DecisionAuditDeps {
@@ -65,6 +66,8 @@ export async function performReject(
 ): Promise<RejectOutcome> {
   const lockFn = deps.withDecisionsLock ?? withDecisionsLock;
   return lockFn(deps, (ctx): RejectOutcome => {
+    const ownerFailure = decisionOwnerFailure(deps.leadsRoot, leadId);
+    if (ownerFailure !== null) return ownerFailure;
     const proposedRaw = ctx.readProposed();
     const matches = parseProposedEntries(proposedRaw).filter(
       (e) => e.timestamp === timestamp && e.leadId === leadId,

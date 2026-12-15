@@ -1,3 +1,4 @@
+import { makeAssistant, writeAssistants } from "../../../test/leadwright-state-fixture.js";
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { Hono } from "hono";
 import { mkdtempSync, rmSync, writeFileSync, readFileSync, existsSync, mkdirSync, symlinkSync } from "node:fs";
@@ -32,6 +33,7 @@ describe("reject hardening (W3 fix round)", () => {
   let audit: string;
   beforeEach(() => {
     root = mkdtempSync(path.join(tmpdir(), "org-reject-h-"));
+    writeAssistants(root, { "acme-lead": makeAssistant("acme-lead") });
     outside = mkdtempSync(path.join(tmpdir(), "org-reject-out-"));
     proposed = path.join(root, "decisions-proposed.md");
     audit = path.join(root, LEAD, "audit.jsonl");
