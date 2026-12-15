@@ -35,7 +35,7 @@
       "surface": "web",
       "runner": "npm --prefix client run test:e2e:chromium -- --workers=1 (6 changed spec files: 116b, 117, 123, 124-a11y-keyboard, V5, lead-board-surface); the full suite of 1239 tests was also run and compared with the base",
       "exit_code": 0,
-      "tests_run": 136,
+      "tests_run": 134,
       "evidence_path": ".shipwright/runtime/unit5-final/e2e-changed.json",
       "timestamp": "2026-12-15T21:19:00.000Z"
     },

@@ -66,6 +66,7 @@ test.describe("Lead board surface", () => {
     await cleanupProject(request, project);
   });
 
+  // @covers FR-01.38
   test("Bot menu and BellDot filter by the three lead-tag prefixes", async ({ page, request }) => {
     const originated = await seedTask(request, {
       title: "Lead-originated task",
