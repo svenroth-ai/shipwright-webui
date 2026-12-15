@@ -280,6 +280,7 @@ function TaskListRow({ task }: { task: ExternalTask }) {
         }
         data-testid={`task-list-row-${task.taskId}`}
         data-task-state={task.state}
+        data-density-row
       >
         <td
           className="w-full max-w-0 px-4 py-3"

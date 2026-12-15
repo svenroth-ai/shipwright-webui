@@ -88,6 +88,7 @@ export function ProjectLogCard({
     <div
       className="card log-card glass-card"
       data-testid={`projects-card-${project.id}`}
+      data-density-row
       // A stretched link (FR-01.38): the name below is the link and covers the card, so the card holds buttons
       // without being a link. This handler serves only a click that reaches the card without the link.
       onClick={(e) => {

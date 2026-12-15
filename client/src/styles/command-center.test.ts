@@ -45,3 +45,16 @@ describe("command-center.css — a visible selection ring (AC4/AC7)", () => {
     expect(css).toMatch(/outline:\s*2px solid/);
   });
 });
+
+describe("command-center.css — compact density pads the ROW, not its stretched title link (FR-01.38)", () => {
+  it("keys the row padding on the container hook and keeps the title links out of the nav-item rule", () => {
+    expect(css).toContain("[data-density-row]");
+    expect(css).toContain("tr[data-density-row] > td");
+    // the old selector reached the title link once data-nav-item moved onto it
+    expect(css).not.toMatch(/\.density-surface\s+\[data-nav-item\]\s*\{/);
+    expect(css).not.toContain("tr[data-nav-item]");
+    for (const link of [".task-card-link", ".task-list-link", ".lc-name-link"]) {
+      expect(css).toContain(link);
+    }
+  });
+});

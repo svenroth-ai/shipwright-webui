@@ -139,6 +139,7 @@ export function TaskCard({ task, dragHandle }: Props) {
         }
         style={{ borderRadius: "10px" }}
         data-testid={`task-card-${task.taskId}`}
+        data-density-row
         data-task-state={task.state}
         data-project-id={task.projectId}
         title={`UUID ${task.sessionUuid.slice(0, 8)} · cwd ${cwdBase}`}
@@ -231,7 +232,7 @@ export function TaskCard({ task, dragHandle }: Props) {
             card is no longer silent: the SAME words as the task-detail header +
             campaign card, with recovery. Not a toast (it persists). */}
         {!workRunning && (task.state === "launch_failed" || task.state === "jsonl_missing") && (
-          <div className="mt-2" onClick={(e) => e.stopPropagation()}>
+          <div className="mt-2 task-card-raised" onClick={(e) => e.stopPropagation()}>
             <LaunchFailureNotice
               testId={`task-card-failure-${task.taskId}`}
               failure={resolveLaunchFailure({ source: "task", state: task.state })!}
