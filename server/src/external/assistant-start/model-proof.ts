@@ -69,8 +69,7 @@ async function checkReceipt(filename: string, plan: ModelProof, now: number): Pr
 }
 
 export async function awaitModelProof(input: {
-  filename: string;
-  plan: ModelProof;
+  proof: { filename: string; plan: ModelProof } | null;
   current: () => boolean;
   screen: () => string | null;
   now: () => number;
@@ -79,7 +78,7 @@ export async function awaitModelProof(input: {
   const deadline = performance.now() + (input.waitMs ?? WAIT_MS);
   do {
     if (!input.current()) return false;
-    const receipt = await checkReceipt(input.filename, input.plan, input.now());
+    const receipt = input.proof === null ? "verified" : await checkReceipt(input.proof.filename, input.proof.plan, input.now());
     if (receipt === "refused") return false;
     const screen = readScreen(input.screen());
     if (receipt === "verified" && screen.kind === "prompt" && screen.inputEmpty) return input.current();

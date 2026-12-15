@@ -2,6 +2,7 @@ import { writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { AssistantSessionRecord } from "../../core/task-assistant-session.js";
 import type { LeadwrightStateResult } from "../../core/leadwright-state-reader.js";
 import type { PtySpawnOpts } from "../../terminal/pty-manager.js";
 import { makeAssistant } from "../../test/leadwright-state-fixture.js";
@@ -26,6 +27,9 @@ function setup(mode: "start" | "resume", changes: {
   receipt?: Record<string, unknown> | null;
   reply?: Record<string, unknown>;
   afterSpawn?: Record<string, unknown>;
+  prior?: AssistantSessionRecord;
+  writeError?: string;
+  replaceOnWrite?: boolean;
 } = {}) {
   const spec = { version: 1, model: budget.launch_model, sessionId: SESSION_UUID, mode, issuedAt: clock, usd: 10,
     pauseAt: 0.85, hardStopAt: 0.95, priceAsOf: "2026-12-07", stage: "watches", ...changes.reply };
@@ -37,10 +41,10 @@ function setup(mode: "start" | "resume", changes: {
     ...(mode === "resume" ? { transcript: true, task: {
       state: "awaiting_external_start",
       launchedAt: "2026-12-01T09:00:00.000Z",
-      assistantSession: { runId: "s0", assistant: ASSISTANT, mode: "start", startedAt: "2026-12-01T09:00:00.000Z",
+      assistantSession: changes.prior ?? { runId: "s0", assistant: ASSISTANT, mode: "start", startedAt: "2026-12-01T09:00:00.000Z",
         owner: { pid: 123, instance: "previous" }, interruptedAt: "2026-12-01T09:02:00.000Z", interruptReason: "process_exited" },
     } } : {}),
-    modelProof: { waitMs: 80, spawn: (opts: PtySpawnOpts) => {
+    modelProof: { waitMs: 80, writeError: changes.writeError, replaceOnWrite: changes.replaceOnWrite, spawn: (opts: PtySpawnOpts) => {
       ready = opts.inputReady;
       expect(ready?.()).toBe(false);
       if (changes.afterSpawn !== undefined) record = { ...record, ...changes.afterSpawn };
@@ -64,7 +68,7 @@ describe("capped assistant terminal admission", () => {
     expect(h.spawn.mock.calls[0][1]?.claude?.args).toEqual(expect.arrayContaining(["--model", budget.launch_model, "--fallback-model"]));
     expect(h.spawn.mock.calls[0][1]?.claude?.args).not.toContain(firstPrompt);
     expect(h.ready).toBe(true);
-    if (mode === "start") expect(h.write).toHaveBeenCalledExactlyOnceWith(h.row().taskId, firstPrompt + "\r", "server");
+    if (mode === "start") expect(h.write).toHaveBeenCalledExactlyOnceWith(h.row().taskId, firstPrompt + "\r", "server", expect.any(Function), expect.any(Function));
     else expect(h.write).not.toHaveBeenCalled();
   });
 
@@ -86,6 +90,35 @@ describe("capped assistant terminal admission", () => {
     expect(h.ready).toBe(false);
     expect(h.kill).toHaveBeenCalledExactlyOnceWith(h.row().taskId);
     expect(h.write).not.toHaveBeenCalled();
+  });
+
+  // @covers FR-01.10
+  it.each([{ writeError: "write refused" }, { replaceOnWrite: true }])("keeps delivery ambiguous if the write fails or its terminal is replaced", async (changes) => {
+    const h = setup("start", changes);
+    const result = await h.post(daemon);
+    expect(result.status).toBe(409);
+    expect(await result.json()).toEqual({ error: "assistant_prompt_outcome_unknown" });
+    expect(h.write).toHaveBeenCalledTimes(1);
+    expect(h.row().assistantSession?.initialPrompt).toBe("dispatching");
+    expect(h.kill).toHaveBeenCalledTimes(changes.replaceOnWrite ? 0 : 1);
+    const prior: AssistantSessionRecord = { ...h.row().assistantSession!, interruptedAt: new Date(clock).toISOString() };
+    const retried = setup("resume", { prior });
+    expect(await (await retried.post(daemon)).json()).toEqual({ error: "assistant_prompt_outcome_unknown" });
+    expect(retried.spawn).not.toHaveBeenCalled();
+  });
+
+  // @covers FR-01.10
+  it("sends the still-pending first prompt on retry even when an unproductive transcript exists", async () => {
+    const first = setup("start", { receipt: null });
+    expect((await first.post(daemon)).status).toBe(409);
+    expect(first.row().assistantSession?.initialPrompt).toBe("pending");
+    expect(first.write).not.toHaveBeenCalled();
+    const prior: AssistantSessionRecord = { ...first.row().assistantSession!, interruptedAt: new Date(clock).toISOString() };
+    const resumed = setup("resume", { prior });
+    expect((await resumed.post(daemon)).status).toBe(200);
+    expect(resumed.spawn.mock.calls[0][1]?.claude?.args.slice(0, 2)).toEqual(["--resume", SESSION_UUID]);
+    expect(resumed.row().assistantSession?.initialPrompt).toBe("dispatched");
+    expect(resumed.write).toHaveBeenCalledExactlyOnceWith(resumed.row().taskId, firstPrompt + "\r", "server", expect.any(Function), expect.any(Function));
   });
 
   // @covers FR-01.10

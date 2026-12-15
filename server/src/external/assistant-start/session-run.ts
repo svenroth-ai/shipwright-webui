@@ -201,10 +201,10 @@ export function slotOf(row: Pick<ExternalTask, "launchedAt" | "assistantSession"
  * (`free`, or `interrupted` for a start again). Throws when the task list
  * cannot be written; then nothing may start.
  */
-export async function claimStartSlot(store: RunStore, taskId: string, assistant: string, plan: { mode: AssistantSessionMode; from: "free" | "interrupted" }, now: Date, self = THIS_SERVER): Promise<SlotClaim> {
+export async function claimStartSlot(store: RunStore, taskId: string, assistant: string, plan: { mode: AssistantSessionMode; from: "free" | "interrupted"; pendingInitialPrompt?: boolean }, now: Date, self = THIS_SERVER): Promise<SlotClaim> {
   const { mode, from } = plan;
   let result: SlotClaim = { ok: false, error: "task_not_found" };
-  const record: AssistantSessionRecord = { runId: randomUUID(), assistant, mode, startedAt: now.toISOString(), owner: { pid: self.pid, instance: self.instance } };
+  const record: AssistantSessionRecord = { runId: randomUUID(), assistant, mode, startedAt: now.toISOString(), owner: { pid: self.pid, instance: self.instance }, ...(plan.pendingInitialPrompt ? { initialPrompt: "pending" as const } : {}) };
   let touched: ExternalTask | undefined;
   let prior: Prior | undefined;
   try {
@@ -257,6 +257,17 @@ async function writeRow(store: RunStore, taskId: string, change: (row: ExternalT
     throw err;
   }
   return touched !== undefined;
+}
+
+/** The current run alone may advance the durable first-prompt dispatch state. */
+export async function advanceInitialPrompt(store: RunStore, taskId: string, runId: string, to: "dispatching" | "dispatched"): Promise<boolean> {
+  return writeRow(store, taskId, (row) => {
+    const current = row.assistantSession;
+    const from = to === "dispatching" ? "pending" : "dispatching";
+    if (current?.runId !== runId || current.initialPrompt !== from || current.interruptedAt !== undefined || row.state === "done") return false;
+    row.assistantSession = { ...current, initialPrompt: to };
+    return true;
+  });
 }
 
 /** The spawn failed: put the row back as it was, if the record is still this run's. */

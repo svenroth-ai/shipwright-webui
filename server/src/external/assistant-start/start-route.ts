@@ -54,6 +54,7 @@ import { checkFolderTrust, type FolderTrust } from "./folder-trust.js";
 import { ASSISTANT_ID_RE, checkLaunchSpec, type LaunchSpecFsDeps } from "./launch-spec-check.js";
 import { SPAWNED_RUNS, STARTS_IN_FLIGHT, STOP_WAIT_MS, assessLiveness, claimStartSlot, recordInterrupted, releaseStartSlot, sessionAssistant, slotOf, type RunStore } from "./session-run.js";
 import { awaitModelProof, budgetReceiptPath, checkModelProof, launchBudgetOf, sameLaunchBudget } from "./model-proof.js";
+import { dispatchInitialPrompt } from "./initial-prompt.js";
 import { startCallerOf } from "./start-auth.js";
 
 export const START_ROUTE = "/api/external/tasks/:id/start-in-terminal";
@@ -172,11 +173,14 @@ export function createStartRouter(deps: StartRouteDeps): Hono {
         }
         slot = "interrupted";
       }
+      if (task.assistantSession?.initialPrompt === "dispatching") return c.json({ error: "assistant_prompt_outcome_unknown" }, 409);
       const transcript = (await deps.jsonlExistsOnDisk?.(task.sessionUuid)) ?? false;
       if (slot === "free" && transcript) {
         return c.json({ error: "session_already_exists", message: "this task already has a session that was not started here" }, 409);
       }
       const mode = slot === "interrupted" && transcript ? "resume" : "start";
+      const sendInitial = task.assistantSession?.initialPrompt === "pending" || (capped && mode === "start");
+      const holdInput = capped || sendInitial;
       // Before Leadwright writes any guard file: the trust dialog would stop the session anyway.
       const trust = trusted(path.join(deps.leadsRoot, claimedBy, "work"));
       if (!trust.trusted) {
@@ -231,8 +235,8 @@ export function createStartRouter(deps: StartRouteDeps): Hono {
       const plan = checked.plan;
       const modelProof = capped ? checkModelProof(outcome.reply.modelProof, { budget, mode, sessionId: task.sessionUuid, now: now().getTime(), stage: originalAssistant?.stage ?? "watches" }) : null;
       const receipt = modelProof === null ? null : budgetReceiptPath(plan.settingsPath);
-      if (capped && (modelProof === null || receipt === null || deps.ptyManager.peekTerminalText === undefined ||
-          deps.ptyManager.kill === undefined || deps.ptyManager.write === undefined)) {
+      if ((capped && (modelProof === null || receipt === null)) || (holdInput && (deps.ptyManager.peekTerminalText === undefined ||
+          deps.ptyManager.kill === undefined || deps.ptyManager.write === undefined))) {
         return c.json({ error: "assistant_model_unverified" }, 409);
       }
 
@@ -246,7 +250,7 @@ export function createStartRouter(deps: StartRouteDeps): Hono {
 
       let argv: string[];
       try {
-        argv = claudeArgv(plan, task.sessionUuid, task.title, mode, modelProof?.model);
+        argv = claudeArgv(plan, task.sessionUuid, task.title, mode, modelProof?.model, sendInitial);
       } catch (err) {
         console.warn(`[assistant-start] argv for ${taskId} refused: ${(err as Error).message}`);
         return c.json({ error: "launch_spec_refused" }, 409);
@@ -254,7 +258,7 @@ export function createStartRouter(deps: StartRouteDeps): Hono {
       // Start once across WebUI servers: the row says "started" under the lock before the process exists.
       let claim: Awaited<ReturnType<typeof claimStartSlot>>;
       try {
-        claim = await claimStartSlot(deps.store, taskId, plan.assistant, { mode, from: slot }, now());
+        claim = await claimStartSlot(deps.store, taskId, plan.assistant, { mode, from: slot, pendingInitialPrompt: sendInitial }, now());
       } catch (err) {
         console.warn(`[assistant-start] task ${taskId}: start not recorded, nothing started: ${(err as Error).message}`);
         return c.json({ error: "state_not_saved" }, 503);
@@ -283,7 +287,7 @@ export function createStartRouter(deps: StartRouteDeps): Hono {
         // `claude` runs Claude Code itself with an argv array: no shell is started and none parses anything.
         spawned = deps.ptyManager.spawn(taskId, {
           cwd: plan.cwd, claude: { program: exe.file, args: argv }, env: claudeEnv(plan, process.env, agreement.configPath),
-          ...(modelProof === null ? {} : { inputReady: () => inputReady }),
+          ...(holdInput ? { inputReady: () => inputReady } : {}),
         });
         SPAWNED_RUNS.set(spawned, claim.record.runId);
       } catch (err) {
@@ -298,7 +302,7 @@ export function createStartRouter(deps: StartRouteDeps): Hono {
         console.warn(`[assistant-start] spawn failed for ${taskId}: ${(err as Error).message}`);
         return c.json({ error: "pty_spawn_failed" }, 500);
       }
-      if (modelProof !== null && receipt !== null) {
+      if (holdInput) {
         const current = () => {
           if (deps.ptyManager.get(taskId) !== spawned) return false;
           const row = deps.store.get(taskId);
@@ -308,15 +312,29 @@ export function createStartRouter(deps: StartRouteDeps): Hono {
           return assistant?.status === "active" && assistant.stage === originalAssistant?.stage && sameLaunchBudget(budget, launchBudgetOf(assistant));
         };
         const verified = await awaitModelProof({
-          filename: receipt, plan: modelProof, current, now: () => now().getTime(),
+          proof: modelProof !== null && receipt !== null ? { filename: receipt, plan: modelProof } : null,
+          current, now: () => now().getTime(),
           screen: () => deps.ptyManager.peekTerminalText?.(taskId) ?? null, waitMs: deps.modelProofWaitMs,
         });
         if (!verified || !current()) {
           if (deps.ptyManager.get(taskId) === spawned) await deps.ptyManager.kill?.(taskId).catch(() => console.warn("[assistant-start] failed to close a model-unverified terminal"));
           return c.json({ error: "assistant_model_unverified" }, 409);
         }
+        if (sendInitial) {
+          const sent = await dispatchInitialPrompt({
+            store: deps.store, taskId, runId: claim.record.runId, current, prompt: plan.firstPromptLine,
+            write: (data, onDone) => {
+              inputReady = true;
+              deps.ptyManager.write?.(taskId, data, "server", onDone, () => !current());
+              inputReady = false;
+            },
+          });
+          if (!sent || !current()) {
+            if (deps.ptyManager.get(taskId) === spawned) await deps.ptyManager.kill?.(taskId).catch(() => console.warn("[assistant-start] failed to close an incomplete launch"));
+            return c.json({ error: "assistant_prompt_outcome_unknown" }, 409);
+          }
+        }
         inputReady = true;
-        if (mode === "start") deps.ptyManager.write?.(taskId, plan.firstPromptLine + "\r", "server");
       }
       console.info(`[assistant-start] started task ${taskId} for assistant ${plan.assistant} (${mode}, caller: ${caller})`);
       // The state is saved before the start now; `stateSaved` stays in the answer for WU 4A1's callers.

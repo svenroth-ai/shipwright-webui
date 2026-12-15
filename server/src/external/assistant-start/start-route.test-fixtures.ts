@@ -24,7 +24,7 @@ export const TOKEN = "T".repeat(43);
 export const URL = `/api/external/tasks/${TASK_ID}/start-in-terminal`;
 export const BROWSER = { "content-type": "application/json", "sec-fetch-site": "same-origin", origin: "http://localhost:5173", "user-agent": "test" };
 
-export function harness(fx: LeadsFixture, over: { task?: Partial<ExternalTask>; state?: LeadwrightStateResult; readState?: () => LeadwrightStateResult; reply?: LeadwrightCliOutcome; trusted?: boolean; transcript?: boolean; claimAfter?: string; ptyLive?: boolean | string; ptyAppearsDuringSave?: boolean | string; policyEnv?: Record<string, string>; viteDev?: boolean; beforeLock?: (row: ExternalTask) => void; spawnThrows?: Error; modelProof?: { waitMs: number; spawn: (opts: PtySpawnOpts) => void } } = {}) {
+export function harness(fx: LeadsFixture, over: { task?: Partial<ExternalTask>; state?: LeadwrightStateResult; readState?: () => LeadwrightStateResult; reply?: LeadwrightCliOutcome; trusted?: boolean; transcript?: boolean; claimAfter?: string; ptyLive?: boolean | string; ptyAppearsDuringSave?: boolean | string; policyEnv?: Record<string, string>; viteDev?: boolean; beforeLock?: (row: ExternalTask) => void; spawnThrows?: Error; modelProof?: { waitMs: number; spawn: (opts: PtySpawnOpts) => void; writeError?: string; replaceOnWrite?: boolean } } = {}) {
   let row: ExternalTask = { taskId: TASK_ID, sessionUuid: SESSION_UUID, title: "Weekly plan", state: "draft", claimedBy: ASSISTANT, ...over.task } as ExternalTask;
   let refreshes = 0;
   let ptyLive = over.ptyLive;
@@ -43,7 +43,7 @@ export function harness(fx: LeadsFixture, over: { task?: Partial<ExternalTask>; 
       if (over.ptyAppearsDuringSave) ptyLive = over.ptyAppearsDuringSave; // a terminal came up while the record was written
     }),
   };
-  const proofTerminal = { shell: fx.claudeExe };
+  let proofTerminal = { shell: fx.claudeExe };
   let proofRunning = false;
   const spawn = vi.fn((_task?: string, options?: PtySpawnOpts) => {
     if (over.modelProof !== undefined && options !== undefined) {
@@ -54,7 +54,10 @@ export function harness(fx: LeadsFixture, over: { task?: Partial<ExternalTask>; 
     if (over.spawnThrows) throw over.spawnThrows;
     return { shell: fx.claudeExe } as never; // the pty's meta (the start route keys its run by it)
   });
-  const write = vi.fn();
+  const write = vi.fn((_taskId: string, _data: string, _from: string, done?: (error?: Error) => void) => {
+    if (over.modelProof?.replaceOnWrite) proofTerminal = { shell: fx.claudeExe };
+    done?.(over.modelProof?.writeError === undefined ? undefined : new Error(over.modelProof.writeError));
+  });
   const kill = vi.fn(async () => { proofRunning = false; });
   const ptyManager = { write, kill, peekTerminalText: () => "❯ ", get: () => proofRunning ? proofTerminal : (ptyLive ? ({ shell: typeof ptyLive === "string" ? ptyLive : fx.claudeExe } as never) : undefined), spawn };
   const cfg = path.join(fx.leadsRoot, "daemon-config.json");
