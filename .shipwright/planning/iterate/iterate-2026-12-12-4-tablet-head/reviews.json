@@ -190,7 +190,7 @@
       "model_tier": "opus",
       "verdict": "pass",
       "reviewed_commit": "d6539252ee4b8f9a89ac5e4e893ec3acf616f3df",
-      "reviewer_notes": "Die vier früheren Blocker sind behoben. C:/01_Development/shipwright-webui/.worktrees/campaign-mobile-app-polish--4/client/src/styles/shell.css:139-149 begrenzt den sichtbaren Text der primären Erstellaktion auch oberhalb von 680 px; CreateMenuSplitButton.tsx:87-96 behält den vollständigen zugänglichen Namen. Bei 768 px bleibt der Projektname lesbar: shell.css:177-181 blendet nur die separate Plain-Claude-Schaltfläche aus, und nur wenn deren Menüeintrag vorhanden ist. Die Browserassertionen verlangen mindestens 64 px für den Projektnamen, einen sichtbaren Auswahlpfeil und erreichbare Bedienelemente für Preview und New. C:/01_Development/shipwright-webui/.worktrees/campaign-mobile-app-polish--4/client/src/components/compliance/ComplianceGradeBadge.tsx:75-95 hält den Bericht unabhängig vom jeweils sichtbaren Auslöser offen und gibt beim Schliessen den Fokus an den Auslöser oder an «View and filters» zurück. Der Browserfall prüft beide Drehrichtungen und das Schliessen ohne D […truncated]"
+      "reviewer_notes": "Die vier früheren Blocker sind behoben. client/src/styles/shell.css:139-149 begrenzt den sichtbaren Text der primären Erstellaktion auch oberhalb von 680 px; CreateMenuSplitButton.tsx:87-96 behält den vollständigen zugänglichen Namen. Bei 768 px bleibt der Projektname lesbar: shell.css:177-181 blendet nur die separate Plain-Claude-Schaltfläche aus, und nur wenn deren Menüeintrag vorhanden ist. Die Browserassertionen verlangen mindestens 64 px für den Projektnamen, einen sichtbaren Auswahlpfeil und erreichbare Bedienelemente für Preview und New. client/src/components/compliance/ComplianceGradeBadge.tsx:75-95 hält den Bericht unabhängig vom jeweils sichtbaren Auslöser offen und gibt beim Schliessen den Fokus an den Auslöser oder an «View and filters» zurück. Der Browserfall prüft beide Drehrichtungen und das Schliessen ohne D […truncated]"
     },
     "doubt": {
       "review_type": "doubt",
@@ -325,21 +325,21 @@
         {
           "ac": "FR-01.38.AC03",
           "verdict": "matches",
-          "diff_location": "C:/01_Development/shipwright-webui/.worktrees/campaign-mobile-app-polish--4/client/src/components/external/TaskBoardColumns.tsx:107",
+          "diff_location": "client/src/components/external/TaskBoardColumns.tsx:107",
           "reason": "Outside paging the columns share the rail within the width caps, while the new portrait touch band uses 285 px columns with swipe, visible keyboard-operable paging buttons and no touch drag; list scrolling and sticky headings remain intact.",
           "weakens": true
         },
         {
           "ac": "item-2",
           "verdict": "matches",
-          "diff_location": "C:/01_Development/shipwright-webui/.worktrees/campaign-mobile-app-polish--4/client/src/components/common/PageHead.tsx:93",
+          "diff_location": "client/src/components/common/PageHead.tsx:93",
           "reason": "All three routes bypass the measured fit loop for the single row at 820 px touch; the Board and Triage sheets keep the displaced choices wired, and Ship's Log now applies the dimensions that bound header height in both search states.",
           "weakens": null
         },
         {
           "ac": "item-3",
           "verdict": "matches",
-          "diff_location": "C:/01_Development/shipwright-webui/.worktrees/campaign-mobile-app-polish--4/client/src/components/triage/TriageLegendButton.tsx:20",
+          "diff_location": "client/src/components/triage/TriageLegendButton.tsx:20",
           "reason": "The question-mark button opens the stacked severity key below its trigger, and the 820 px browser test checks both placement and the 12 px text floor.",
           "weakens": null
         }
