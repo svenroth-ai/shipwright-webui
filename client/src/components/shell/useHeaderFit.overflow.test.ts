@@ -1,6 +1,7 @@
+import { renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { rowOverflows } from "./useHeaderFit";
+import { rowOverflows, useHeaderFit } from "./useHeaderFit";
 
 // A 400px row with 20px right padding: its content box ends at 380.
 function row(endRight: number, marginRight = 0): HTMLElement {
@@ -27,5 +28,18 @@ describe("header row overflow", () => {
 
   it("allows a deliberate negative margin", () => {
     expect(rowOverflows(row(384, -4))).toBe(false);
+  });
+});
+
+// @covers FR-01.38
+describe("single-row headers", () => {
+  it("drops the measured fit marker and measures nothing", () => {
+    const header = document.createElement("header");
+    header.dataset.fit = "4";
+    header.appendChild(Object.assign(document.createElement("div"), { className: "inner" }));
+    const ref = { current: header };
+    const { unmount } = renderHook(() => useHeaderFit(ref, false, false, true));
+    expect(header.dataset.fit).toBeUndefined();
+    unmount();
   });
 });
