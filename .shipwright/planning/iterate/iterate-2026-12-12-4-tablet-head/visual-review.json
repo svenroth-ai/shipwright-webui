@@ -2,7 +2,7 @@
   "capture": {
     "schema_version": 1,
     "run_id": "iterate-2026-12-12-4-tablet-head",
-    "revision": "c196d758eb671031cbfe509e2cf05a13ab86de1815ddf8dc3af53b2d948bbe59",
+    "revision": "16c76bd4b55a1dd41f569718aaf16dabd1e28d4bf8e00b62154cbfa6667089ca",
     "screens": [
       {
         "id": "board",
@@ -36,7 +36,7 @@
         "shots": {
           "phone": {
             "width": 390,
-            "built": "1a1331a8a60ff200f771b37a7ec6c9f5006b318d991185e665643e5e39a97724",
+            "built": "abedc0c8a9f9233e922eb6ff64df939b1b88fce8a7b98de3939a3ed298211461",
             "console_errors": 0
           },
           "desktop": {
@@ -78,12 +78,12 @@
         "shots": {
           "phone": {
             "width": 390,
-            "built": "95219c0cb9bc8c85c88fafe78e82be8741969dab2842a8d61f41e029f57f7d07",
+            "built": "38f46b041ef65e16a2734a39cfdeeb83ae70fb5d004480e826ef423099987d31",
             "console_errors": 0
           },
           "desktop": {
             "width": 1440,
-            "built": "f922e8e4634a8c5d555163f40a1806b9ba64b8ec9bd8d9ceca9362ff5d737e3f",
+            "built": "f4ad784790f16a8eed21bd5fb714bfe7188ef0b0af8a780e30e26e64b29b2c20",
             "console_errors": 0
           }
         }
@@ -96,14 +96,14 @@
         "shots": {
           "phone": {
             "width": 390,
-            "built": "4a8135696d2a496616fa9c25a5f09ac4ca64ddc40df0f4e7b4d50b3a0b9514a5",
+            "built": "d1ee6c4b8199dfbea633b0caea30fb6b1d8c44fbcc16cb60394a4f81ba8ed8b0",
             "console_errors": 0,
             "mockup": "8a06a60723a23811b85e870034776cefbe056fd4f87e87ed2fab74cd8fa405b3",
-            "distance": 0.6456404180337829
+            "distance": 0.6456859885769838
           },
           "desktop": {
             "width": 1440,
-            "built": "0c14f019ac252da837f6cd9678a90ba1568a7a9bdb932dcd843c6013546b9fb7",
+            "built": "369dca3a5af153b6bb28f284f5dc8b3f3b4915b0e7faeec97cf9a01799a9f38a",
             "console_errors": 0,
             "mockup": "a8bdaa7b11084a8ffe393a0b988f59ce34f7402a795329c12a79fc934e87a057",
             "distance": 0.6808711419753086
@@ -120,12 +120,12 @@
         "shots": {
           "phone": {
             "width": 390,
-            "built": "24cc9b48c07a073f66dc748c448d2deee26b2b2fe4a54d0916a53239238639fc",
+            "built": "791948d0953ec766a89c9133aed25352e476c7988bd0253b878a35c0789b9ffb",
             "console_errors": 0
           },
           "desktop": {
             "width": 1440,
-            "built": "05d065383334f2e2cd31de0d111513183524266c3f5428c952fd0981a02c3cda",
+            "built": "8a50f7047b5902aa9aeb7f5cfb8385ee5acbbf01c45cfe94733ff5545d90fae1",
             "console_errors": 0
           }
         }
@@ -133,41 +133,41 @@
     ]
   },
   "review": {
-    "digest": "113eb1559a28cc1c5b699d8833db660e13d18d412bab6b4956016260e3039a0c",
+    "digest": "3d9ff13f6a41db77346335c77381fba8ded0fc260907631cfa60ede608561537",
     "verdict": "approve",
-    "scope": "Checked every capture in .shipwright/tablet-head-evidence/visual-r19 against the shared-elements reference set: 390/820/1180/1440, search open and closed, plus expanded 820, sheets, legend, 768-892 preview, create menu, grade and paging. Nothing blocks. Non-blocking: 'Synth...' label at 768; mixed boxed icons at 1180/1440 (out of scope). Recapture: logo missing in the 820 expanded closed-search board shot. Chromium only, native iOS pending.",
+    "scope": "Reviewed every capture in .shipwright/tablet-head-evidence/visual-r20 from scratch against the shared-elements reference set: 390/820/1180/1440 with search open and closed, plus expanded 820, both sheets, legend, 768-892 preview, create menu, grade shots and paging. After the CSS move the Ship's Log bar (title, pill, New, Open board) is intact. Nothing blocks; the 768 'Synth...' label is not blocking. The r19 missing logo is fixed. Chromium only; native iOS pending.",
     "screens": {
       "board": {
         "desktop": {
-          "layout": "1440 and 1180: one-row bar, three lanes, no clipping or overflow. 820: one row (picker, sliders, terminal, New task, search). Lanes about 285 px with dots and a partly visible neighbour. In the expanded 820 shot a 59-character title wraps to 3 lines.",
-          "usability": "New task stays top right and reachable at every width. Every 820 tool is in the View and filters sheet. Plain Claude moves into the 768 create menu. After a resize at 768 and 820 the selected lane stays centred, its dot active and focus-ringed. The grade sheet and report are legible.",
-          "differences": "Against 1440/1180 the build keeps its existing tool row and drops the reference's 'Task board' title; the unit requires desktop unchanged. Against 820 the paging model matches. The title and separate tools fold into one sliders button, per the owner's decision. The other differences come from the seed data."
+          "layout": "1440 and 1180: one-row bar, three lanes, no clipping or overflow. 820: one row (picker, sliders, terminal, New task, search). Lanes about 285 px with dots and a partly visible neighbour lane. In the expanded 820 shot the logo is present and the 59-character title wraps to 3 lines.",
+          "usability": "New task stays top right and reachable. Every 820 tool is in View and filters. Plain Claude moves into the 768 create menu. After a resize at 768 and 820 the selected lane is centred, its middle dot active and focus-ringed. Grade sheet and report are legible.",
+          "differences": "At 1440/1180 the build keeps its existing tool row and has no 'Task board' title; the unit requires desktop unchanged. At 820 the paging model matches the reference. The title and tools fold into one sliders button, per the owner's decision. The other differences are seed content."
         },
         "phone": {
-          "layout": "390: title picker, search and '+'. Segmented lanes with counts, boxed filter, full-width card. No overflow.",
-          "usability": "'+' and Launch are reachable, every lane is reachable through the tabs, text is legible.",
-          "differences": "Matches board-390 in structure. Differences in project name and counts come from the seed; not material."
+          "layout": "390: title picker, search, '+'. Segmented lanes with counts, boxed filter, full-width card. No overflow.",
+          "usability": "'+' and Launch are reachable, all lanes reachable through the tabs, text legible.",
+          "differences": "Matches board-390 in structure. The project name and counts differ because of the seed; not material."
         }
       },
       "board-search": {
         "desktop": {
-          "layout": "1440: the field sits inline and the bar stays one row. 1180: the field gets its own row, which is the existing arrangement. 820 collapsed: the field fits in the one row. With the expanded sidebar and Preview on, 768/820/888/892 all stay one 92 px row.",
-          "usability": "The picker reads 'Synth...' at 768/820, 'Syntheti...' at 888 and 'Synthetic...' at 892. The 768 label is tightest but legible: it keeps its dot and chevron and still opens the picker. Not blocking. The create action and clear button stay reachable."
+          "layout": "1440: the field sits inline and the bar stays one row. 1180: the field gets its own row, the existing arrangement (the Board segment icon renders as a tiny dot, cosmetic). 820: the field is in the one row. Expanded with Preview at 768/820/888/892: one 92 px row.",
+          "usability": "The label reads 'Synth...' at 768/820, 'Syntheti...' at 888 and 'Synthetic...' at 892. At 768 it is tight but legible and keeps its dot, chevron and tap target; not blocking. The create action and clear button stay reachable."
         },
         "phone": {
           "layout": "390: the field replaces the title; the active toggle and '+' stay in the row. No overflow.",
-          "usability": "The field fits its placeholder and has a clear button. '+' and filter are reachable."
+          "usability": "Placeholder fits and the clear button works. '+' and filter are reachable."
         }
       },
       "triage": {
         "desktop": {
-          "layout": "1440/1180: one-row bar (project select, filter, group, sort, density, search). Legend on the chip row. 820: one row (title, select, sliders, '?', search), all plain icons. Rows wrap cleanly.",
-          "usability": "Every Triage tool is in the 820 sheet (group, sort, then-by, density, severity, source, priority, domain, complexity). The legend opens under '?' with text of about 12 px. Text is legible.",
-          "differences": "1440/1180 match the reference order, with a density icon instead of layers. The 1440 row menu is probably hover-only. At 820 the tools fold into sliders, '?' and search, per the owner's decision. The chip count comes from the seed."
+          "layout": "1440/1180: one-row bar (select, filter, group, sort, density, search). Legend on the chip row. 820: one row (title, select, sliders, '?', search), all plain icons. Rows wrap cleanly.",
+          "usability": "Every tool is in the 820 sheet (group, sort, then-by, density, severity, source, priority, domain, complexity). The legend opens under '?' at about 12 px. Text is legible.",
+          "differences": "At 1440/1180 the order matches the reference, with a density icon instead of layers. The 1440 row menu appears to be hover-only. At 820 the tools fold into sliders, '?' and search, per the owner's decision. The chip count comes from the seed."
         },
         "phone": {
-          "layout": "390: project select, search, sliders. The chip row scrolls on purpose; the grouped cards are intact.",
-          "usability": "Filters and card menus are reachable, text is legible.",
+          "layout": "390: project select, search, sliders. The chip row scrolls on purpose; the cards are intact.",
+          "usability": "Filters and card menus are reachable, text legible.",
           "differences": "Matches triage-390 in structure. The other differences come from the seed."
         }
       },
@@ -183,19 +183,19 @@
       },
       "log": {
         "desktop": {
-          "layout": "1440: head with back, title, pill and subtitle, then search, New and Open board; two-column body. 1180: one column. 820: one row; the subtitle truncates. In the expanded 820 shot Open board becomes an icon. No overflow.",
-          "usability": "New and Open board are reachable at every width. Text is legible.",
-          "differences": "Matches the 1440/1180/820 references in head order and body. The build boxes search and back where the reference draws them plain; this is minor and not this unit's change. The thinner body comes from the seed."
+          "layout": "Title bar checked after the CSS move. 1440: back, title, pill and subtitle, then search, New and Open board in one row. 1180: same head. 820: one row; the subtitle truncates and the pill stays beside the title. In the expanded 820 shot the title truncates and Open board becomes an icon. No overflow.",
+          "usability": "New (with chevron) and Open board are visible and reachable at every width. Pill and title stay legible and nothing overlaps.",
+          "differences": "Matches the 1440/1180/820 references in head order and body. The build boxes the search and back buttons where the reference draws them plain; this is minor and not this unit's change. The thinner body comes from the seed."
         },
         "phone": {
           "layout": "390: back, truncated title, search, '+', board icon; single-column cards. No overflow.",
-          "usability": "'+' and Plan it are reachable. Text is legible.",
+          "usability": "'+' and Plan it are reachable. Text legible.",
           "differences": "Matches log-390 in structure. The missing grade and logbook come from the seed."
         }
       },
       "log-search": {
         "desktop": {
-          "layout": "1440: the field opens inline. 1180: own row, the existing arrangement. 820: inside the one row (title truncated, New becomes '+', Open board an icon). In the expanded 820 shot the title wraps within the 92 px bar. No overlap.",
+          "layout": "1440: the field opens inline before the boxed toggle in one row. 1180: own row, the existing arrangement. 820: inside the one row (title truncated, pill kept, New becomes '+', Open board an icon). Expanded 820: the title wraps above the pill within the 92 px bar. No overlap.",
           "usability": "Create, Open board and the clear button stay reachable."
         },
         "phone": {
