@@ -23,7 +23,7 @@
  *                                       the state file; a newer record is 412 anyway)
  *   stage        { stage }
  *   roots        { readRoots, writeRoots }  absolute folders
- *   budget       { usd }                usd > 0 or null (no cap); the window and
+ *   budget       { usd }                usd >= 0 or null (no cap); the window and
  *                                       thresholds are kept; without a budget only
  *                                       the window is sent and Leadwright's own
  *                                       schema fills its thresholds' defaults
@@ -147,7 +147,7 @@ function buildChange(group: AssistantEditGroup, change: Record<string, unknown>,
     }
     case "budget": {
       const usd = change.usd;
-      if (usd !== null && (typeof usd !== "number" || !Number.isFinite(usd) || usd <= 0 || usd > 1e9)) return bad("invalid_budget");
+      if (usd !== null && (typeof usd !== "number" || !Number.isFinite(usd) || usd < 0 || usd > 1e9)) return bad("invalid_budget");
       const budget = isObject(record.budget) ? record.budget : NEW_BUDGET;
       return { ok: true, change: { budget: { ...budget, usd } } };
     }

@@ -188,7 +188,7 @@ export function finishCheck(a: AssistantWizardAnswers, existingIds: readonly str
   if (a.wakeKind === "event" && a.wakeEvent === null) return no("Pick the event that wakes it (step 4).");
   if (a.stage !== "watches" && a.approver === "superior" && a.reportsTo === null) return no("Approved by the assistant above it needs a place under another assistant.");
   if (![...pathLines(a.readRoots), ...pathLines(a.writeRoots)].every(isAbsolutePath)) return no("Every folder must be an absolute path.");
-  if (a.budgetUsd.trim() !== "" && budgetUsd(a.budgetUsd) === null) return no("The weekly budget must be a positive number, or empty for no cap.");
+  if (a.budgetUsd.trim() !== "" && budgetUsd(a.budgetUsd) === null) return no("The weekly budget must be zero or greater, or empty for no cap.");
   return { ok: true, blocker: null };
 }
 
@@ -245,10 +245,9 @@ export function deriveRows(a: AssistantWizardAnswers): FlightRow[] {
   ];
 }
 
-/** A plain positive decimal in dollars, or null (empty or not such a number). */
+/** A plain nonnegative decimal in dollars, or null (empty or not such a number). */
 export function budgetUsd(text: string): number | null {
   const t = text.trim();
   if (!/^\d{1,9}(\.\d{1,2})?$/.test(t)) return null;
-  const n = Number(t);
-  return Number.isFinite(n) && n > 0 ? n : null;
+  return Number(t);
 }

@@ -99,13 +99,16 @@ describe("reducer", () => {
   });
 });
 
-describe("budgetUsd — only a plain positive decimal is a cap", () => {
+describe("budgetUsd — an empty field is unlimited and zero stops starts", () => {
   // @covers FR-01.73
-  it("refuses 1e999, hex, zero and negatives instead of sending no cap", async () => {
+  it("preserves zero as a stop and rejects malformed and negative amounts", async () => {
     const { budgetUsd } = await import("./assistantWizardState");
     expect(budgetUsd("25")).toBe(25);
+    expect(budgetUsd("0")).toBe(0);
+    expect(buildAssistantRecord({ ...READY, budgetUsd: "0.00" }).record.budget.usd).toBe(0);
+    expect(finishCheck({ ...READY, budgetUsd: "0" }, [], undefined).ok).toBe(true);
     expect(budgetUsd(" 12.50 ")).toBe(12.5);
-    for (const bad of ["1e999", "0x10", "0", "-5", "abc", "1e3"]) expect(budgetUsd(bad)).toBeNull();
+    for (const bad of ["1e999", "0x10", "-5", "abc", "1e3"]) expect(budgetUsd(bad)).toBeNull();
     expect(finishCheck({ ...READY, budgetUsd: "1e999" }, [], undefined).ok).toBe(false);
   });
 });

@@ -65,19 +65,19 @@ describe("AssistantPage — Edit dialogs (WU 9B, AS-14)", () => {
   });
 
   // @covers FR-01.71
-  it("a saved edit closes the dialog and the page reads the assistant again", async () => {
+  it.each([{ value: "", usd: null }, { value: "0", usd: 0 }])("saves $value as $usd, closes and reloads the assistant", async ({ value, usd }) => {
     setup();
     const calls = stubFetch({ "POST /api/org/leads/planner/settings/budget": { status: 200, body: { id: "planner", rev: 5, changed: true } } });
     renderPage();
     fireEvent.click(await screen.findByTestId("assistant-edit-budget"));
     const dialog = await screen.findByTestId("assistant-edit-dialog-budget");
-    fireEvent.change(within(dialog).getByTestId("assistant-wizard-budget"), { target: { value: "0" } });
+    fireEvent.change(within(dialog).getByTestId("assistant-wizard-budget"), { target: { value: "-1" } });
     expect(within(dialog).getByTestId("assistant-edit-save")).toBeDisabled();
-    expect(within(dialog).getByTestId("assistant-edit-blocker")).toHaveTextContent("positive number");
-    fireEvent.change(within(dialog).getByTestId("assistant-wizard-budget"), { target: { value: "" } });
+    expect(within(dialog).getByTestId("assistant-edit-blocker")).toHaveTextContent("zero or greater");
+    fireEvent.change(within(dialog).getByTestId("assistant-wizard-budget"), { target: { value } });
     fireEvent.click(within(dialog).getByTestId("assistant-edit-save"));
     await waitFor(() => expect(screen.queryByTestId("assistant-edit-dialog-budget")).toBeNull());
-    expect(posts(calls)[0].body).toEqual({ rev: 4, change: { usd: null } });
+    expect(posts(calls)[0].body).toEqual({ rev: 4, change: { usd } });
     await waitFor(() => expect(page.mock.calls.length).toBeGreaterThanOrEqual(2));
     // A dialog without a wake picker spawns no `wake options` (code review).
     expect(calls.some((c) => c.url.includes("wake-options"))).toBe(false);

@@ -81,7 +81,7 @@ export function changeFor(group: Exclude<AssistantEditGroup, "skill" | "stage" |
     case "budget": {
       if (a.budgetUsd.trim() === "") return { ok: true, change: { usd: null } };
       const usd = budgetUsd(a.budgetUsd);
-      return usd === null ? no("The weekly budget must be a positive number, or empty for no cap.") : { ok: true, change: { usd } };
+      return usd === null ? no("The weekly budget must be zero or greater, or empty for no cap.") : { ok: true, change: { usd } };
     }
   }
 }

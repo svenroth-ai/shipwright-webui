@@ -139,6 +139,7 @@ describe("POST /api/org/leads/:id/settings/:group — `leadwright state update -
       ["approver", { approver: "you" }, { approver: "you" }],
       ["roots", { readRoots: ["C:/content", "/srv/data"], writeRoots: [] }, { readRoots: ["C:/content", "/srv/data"], writeRoots: [] }],
       ["budget", { usd: 35.5 }, { budget: { window: "rolling-7d", usd: 35.5, pause_at: 0.8, hard_stop_at: 0.9 } }],
+      ["budget", { usd: 0 }, { budget: { window: "rolling-7d", usd: 0, pause_at: 0.8, hard_stop_at: 0.9 } }],
       ["budget", { usd: null }, { budget: { window: "rolling-7d", usd: null, pause_at: 0.8, hard_stop_at: 0.9 } }],
       ["status", { status: "inactive" }, { status: "inactive" }],
       ["status", { status: "archived" }, { status: "archived" }],
@@ -187,7 +188,7 @@ describe("POST /api/org/leads/:id/settings/:group — `leadwright state update -
     expect((await ask("approver", { rev: 3, change: { approver: "planner" } })).status).toBe(400);
     expect((await ask("roots", { rev: 3, change: { readRoots: ["content"], writeRoots: [] } })).status).toBe(400);
     expect((await ask("roots", { rev: 3, change: { readRoots: ["C:/a/../b"], writeRoots: [] } })).status).toBe(400);
-    expect((await ask("budget", { rev: 3, change: { usd: 0 } })).status).toBe(400);
+    expect((await ask("budget", { rev: 3, change: { usd: -1 } })).status).toBe(400);
     expect((await ask("wake-output", { rev: 3, change: { wake: { event: { type: "anything" } }, outputName: "x" } })).status).toBe(400);
     expect((await ask("wake-output", { rev: 3, change: { wake: { schedule: "0 8 * * *" }, outputName: " " } })).status).toBe(400);
     expect((await ask("stage", { rev: 3, change: { stage: "rules" } })).status).toBe(400);

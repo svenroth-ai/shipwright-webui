@@ -197,7 +197,7 @@ export function BudgetField({ answers, set }: { answers: AssistantWizardAnswers;
   return (
     <>
       <label className="aw-label" htmlFor="assistant-wizard-budget">
-        Weekly budget in USD (empty: no cap)
+        Weekly budget in USD (empty for no cap, 0 to stop starts)
       </label>
       <input
         id="assistant-wizard-budget"
