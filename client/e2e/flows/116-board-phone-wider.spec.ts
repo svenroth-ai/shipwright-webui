@@ -61,17 +61,28 @@ test.describe("board on a tablet", { tag: ["@FR-01.38"] }, () => {
     const title = "Rewrite the onboarding checklist so that every long step name stays readable in a narrow column";
     expect((await request.patch(apiUrl(`/api/external/tasks/${taskId}`), { data: { title } })).ok()).toBe(true);
     await open(page);
+    // Three columns share the width from 900px up; there the title is not clamped (the narrower touch band pages instead).
+    await page.setViewportSize({ width: 1180, height: 820 });
+    const text = page.getByTestId(`task-card-${taskId}`).locator(".task-card-title");
+    await expect(text).toHaveText(title);
+    await expect(page.getByTestId("column-draft")).toBeVisible();
+    await expect(page.getByTestId("column-in-progress")).toBeVisible();
+    await expect(page.getByTestId("column-done")).toBeInViewport();
+    await expect(text).toHaveCSS("-webkit-line-clamp", "none");
+    expect(await text.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0);
+  });
+
+  test("a long card title is cut after three lines in the paged narrow touch columns", async ({ page, request, board }) => {
+    const { taskId } = board.task;
+    const title = "Rewrite the onboarding checklist so that every long step name stays readable in a narrow column";
+    expect((await request.patch(apiUrl(`/api/external/tasks/${taskId}`), { data: { title } })).ok()).toBe(true);
+    await open(page);
     const text = page.getByTestId(`task-card-${taskId}`).locator(".task-card-title");
     await expect(text).toHaveText(title);
     await expect(text).toHaveCSS("-webkit-line-clamp", "3");
     expect(await text.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(0);
     await expect(page.getByTestId("column-draft")).toBeVisible();
     await expect(page.getByTestId("column-done")).toBeInViewport();
-
-    // The narrow touch cap must not change the wider tablet's title treatment.
-    await page.setViewportSize({ width: 1180, height: 820 });
-    await expect(text).toHaveCSS("-webkit-line-clamp", "none");
-    expect(await text.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0);
   });
 
   test("the Undo toast starts right of the icon rail and the focus ring in a dialog is teal", async ({ page, board }) => {
