@@ -182,15 +182,66 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-14T07:51:59.590543+00:00",
+      "completed_at": "2026-12-15T14:55:19.124168+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": null,
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "d6539252ee4b8f9a89ac5e4e893ec3acf616f3df",
-      "reviewer_notes": "Die vier früheren Blocker sind behoben. client/src/styles/shell.css:139-149 begrenzt den sichtbaren Text der primären Erstellaktion auch oberhalb von 680 px; CreateMenuSplitButton.tsx:87-96 behält den vollständigen zugänglichen Namen. Bei 768 px bleibt der Projektname lesbar: shell.css:177-181 blendet nur die separate Plain-Claude-Schaltfläche aus, und nur wenn deren Menüeintrag vorhanden ist. Die Browserassertionen verlangen mindestens 64 px für den Projektnamen, einen sichtbaren Auswahlpfeil und erreichbare Bedienelemente für Preview und New. client/src/components/compliance/ComplianceGradeBadge.tsx:75-95 hält den Bericht unabhängig vom jeweils sichtbaren Auslöser offen und gibt beim Schliessen den Fokus an den Auslöser oder an «View and filters» zurück. Der Browserfall prüft beide Drehrichtungen und das Schliessen ohne D […truncated]"
+      "reviewed_commit": "9fe1447d3c3cd0dc1a12a983271d119fb328b51a",
+      "misfit_verdicts": [
+        {
+          "kind": "verdict",
+          "scope": "client/e2e/flows/116-board-phone.spec.ts::New task and Edit task are full-height sheets with their buttons in reach::FR-01.38",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/e2e/flows/116-board-phone.spec.ts::a lane can be hidden from the title bar's lane filter::FR-01.38",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/e2e/flows/116-board-phone.spec.ts::a long card title is shown in full in the three columns::FR-01.38",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/e2e/flows/116-board-phone.spec.ts::keeps the three columns, with lanes that collapse and a narrow bottom gap::FR-01.38",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/e2e/flows/116-board-phone.spec.ts::keeps the title-bar controls and offers no Undo::FR-01.38",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/e2e/flows/116-board-phone.spec.ts::the Undo toast starts right of the icon rail and the focus ring in a dialog is teal::FR-01.38",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/e2e/flows/116-board-phone.spec.ts::the card menu has equal 44px rows with centred labels::FR-01.38",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/e2e/flows/116-board-phone.spec.ts::turning the phone keeps the Edit sheet and what was typed::FR-01.38",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/e2e/flows/120-motion-skeletons.spec.ts::a 200px banner inserted ABOVE .inbox-body is still counted with the title-bar exclusion on::FR-01.64",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/e2e/flows/120-motion-skeletons.spec.ts::triage: a tile row pushed on its own (no title-bar node in the entry) is counted with the title-bar exclusion on::FR-01.64",
+          "reason_code": "accept"
+        }
+      ]
     },
     "doubt": {
       "review_type": "doubt",
