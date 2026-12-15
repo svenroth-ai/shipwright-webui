@@ -44,6 +44,7 @@ const MODE_LINE = /^(?:!|#)(?=\s|$)/;
 const FOOTER_LINE = /^(?:\?|⏵|esc\b|ctrl[-+]|shift[-+])/i;
 /** A row of only horizontal box-drawing glyphs: a rule under the prompt (some Claude Code layouts frame the input with rules, not corners). Never part of a draft. */
 const RULE_LINE = /^[─━]{2,}$/;
+const NATIVE_FOOTER = "⏸ manual mode on · ? for shortcuts · ← for agents";
 const trailingOk = (rows: string[]): boolean => rows.every((r) => r === "" || RULE_LINE.test(r) || FOOTER_LINE.test(r));
 /** The dim placeholder is the whole row: `Try "..."` and nothing after the closing quote. */
 const PLACEHOLDER = /^Try ".*"$/;
@@ -81,6 +82,14 @@ function inputBoxEmpty(screen: string): boolean {
   const rows = lines.map((l) => l.replace(BOX, ""));
   const glyph = lastIndexWhere(rows, (r) => PROMPT_LINE.test(r) || MODE_LINE.test(r));
   if (glyph < 0 || !promptRowEmpty(rows[glyph])) return false;
+  // Never treat the pause glyph alone as a footer or strip box edges from this check.
+  const after = lines.slice(glyph + 1).map((l) => l.trim());
+  if (
+    lines[glyph].trim() === "❯" &&
+    RULE_LINE.test(after[0] ?? "") &&
+    after[1] === NATIVE_FOOTER &&
+    after.slice(2).every((l) => l === "")
+  ) return true;
   return trailingOk(rows.slice(glyph + 1));
 }
 

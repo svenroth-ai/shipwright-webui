@@ -125,4 +125,25 @@ describe("the input box is anchored to its structure", () => {
     expect(readScreen(`● Done.\n${rule}\n> \n${rule}\n  ? for shortcuts`)).toEqual({ kind: "prompt", inputEmpty: true });
     expect(readScreen(`● Done.\n${rule}\n> draft\n${rule}`)).toEqual({ kind: "prompt", inputEmpty: false });
   });
+
+  const manual = "⏸ manual mode on · ? for shortcuts · ← for agents";
+  const line = "─".repeat(20);
+  const prompt = `❯\n${line}\n${manual}`;
+
+  // @covers FR-01.10
+  it("accepts the exact manual mode footer only below an empty glyph and a rule", () => {
+    expect(readScreen(`❯  \n${line}  \n  ${manual}  \n\n`)).toEqual({ kind: "prompt", inputEmpty: true });
+    for (const text of [
+      `❯ draft\n${line}\n${manual}`, `❯\nwrapped draft\n${line}\n${manual}`, `❯ Try "go"\n${line}\n${manual}`,
+      `${prompt}\n${manual}`, `${prompt}\nextra`, `${prompt}.`, `❯\n${manual}`, `│ ❯ │\n│ ${line} │\n${manual}`,
+      prompt.replace("·", "-"), prompt.replace("❯", "!"), prompt.replace("❯", "#"),
+    ]) expect(readScreen(text)).toEqual({ kind: "prompt", inputEmpty: false });
+  });
+
+  // @covers FR-01.10
+  it("does not treat the manual footer as readiness over trust, permissions, a menu or busy state", () => {
+    for (const cue of ["Do you trust the files in this folder", "Do you want to proceed?\n❯ 1. Yes", "Enter to confirm", "esc to interrupt"]) {
+      expect(readScreen(`${cue}\n${prompt}`).kind).not.toBe("prompt");
+    }
+  });
 });

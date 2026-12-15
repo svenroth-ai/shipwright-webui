@@ -60,6 +60,14 @@ function setup(mode: "start" | "resume", changes: {
 
 describe("capped assistant terminal admission", () => {
   // @covers FR-01.10
+  it("requires a matching receipt and a genuinely empty manual prompt before the first write", async () => {
+    const screen = "❯\n──────────\n⏸ manual mode on · ? for shortcuts · ← for agents";
+    const h = setup("start", { terminalText: screen });
+    expect((await h.post(daemon)).status).toBe(200);
+    expect(h.write).toHaveBeenCalledTimes(1);
+  });
+
+  // @covers FR-01.10
   it.each(["start", "resume"] as const)("admits a priced %s after matching native evidence and keeps the paid prompt out of argv", async (mode) => {
     const h = setup(mode);
     const res = await h.post(daemon);
@@ -79,6 +87,8 @@ describe("capped assistant terminal admission", () => {
 
   // @covers FR-01.10
   it.each([
+    ["manual draft", { terminalText: "❯ draft\n──────────\n⏸ manual mode on · ? for shortcuts · ← for agents" }],
+    ["manual prompt without proof", { receipt: null, terminalText: "❯\n──────────\n⏸ manual mode on · ? for shortcuts · ← for agents" }],
     ["missing", { receipt: null }],
     ["substituted", { receipt: { verified: false, model: "claude-sonnet-5" } }],
     ["sign-in screen", { terminalText: "Choose a login method\n  Claude account\n  Anthropic Console" }],
