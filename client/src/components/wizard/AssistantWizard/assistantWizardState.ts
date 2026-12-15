@@ -66,6 +66,7 @@ export interface AssistantWizardAnswers {
   readRoots: string;
   writeRoots: string;
   budgetUsd: string;
+  budgetModel: string;
 }
 
 export interface AssistantWizardState {
@@ -97,6 +98,7 @@ export const INITIAL_STATE: AssistantWizardState = {
     readRoots: "",
     writeRoots: "",
     budgetUsd: "",
+    budgetModel: "",
   },
 };
 
@@ -188,7 +190,9 @@ export function finishCheck(a: AssistantWizardAnswers, existingIds: readonly str
   if (a.wakeKind === "event" && a.wakeEvent === null) return no("Pick the event that wakes it (step 4).");
   if (a.stage !== "watches" && a.approver === "superior" && a.reportsTo === null) return no("Approved by the assistant above it needs a place under another assistant.");
   if (![...pathLines(a.readRoots), ...pathLines(a.writeRoots)].every(isAbsolutePath)) return no("Every folder must be an absolute path.");
-  if (a.budgetUsd.trim() !== "" && budgetUsd(a.budgetUsd) === null) return no("The weekly budget must be a positive number, or empty for no cap.");
+  const usd = budgetUsd(a.budgetUsd);
+  if (a.budgetUsd.trim() !== "" && usd === null) return no("The weekly budget must be zero or greater, or empty for no cap.");
+  if (usd !== null && usd > 0 && !isBudgetModel(a.budgetModel)) return no("Choose the Claude model for a positive weekly budget.");
   return { ok: true, blocker: null };
 }
 
@@ -216,7 +220,8 @@ export function buildAssistantRecord(a: AssistantWizardAnswers): { id: string; r
     output: { name: a.outputName.trim() },
     readRoots: pathLines(a.readRoots),
     writeRoots: pathLines(a.writeRoots),
-    budget: { window: "rolling-7d", usd: budgetUsd(a.budgetUsd), pause_at: 0.85, hard_stop_at: 0.95 },
+    budget: { window: "rolling-7d", usd: budgetUsd(a.budgetUsd), pause_at: 0.85, hard_stop_at: 0.95,
+      ...(isBudgetModel(a.budgetModel) ? { launch_model: a.budgetModel } : {}) },
     learnings_path: "learnings.md",
     max_concurrent_tasks: 1,
     model: "balanced",
@@ -245,10 +250,13 @@ export function deriveRows(a: AssistantWizardAnswers): FlightRow[] {
   ];
 }
 
-/** A plain positive decimal in dollars, or null (empty or not such a number). */
+/** Mirrors the priced launch candidates in the WebUI server and Leadwright. */
+export const BUDGET_MODELS = ["claude-sonnet-5-5"] as const;
+export const isBudgetModel = (model: string) => (BUDGET_MODELS as readonly string[]).includes(model);
+
+/** A plain nonnegative decimal in dollars, or null (empty or not such a number). */
 export function budgetUsd(text: string): number | null {
   const t = text.trim();
   if (!/^\d{1,9}(\.\d{1,2})?$/.test(t)) return null;
-  const n = Number(t);
-  return Number.isFinite(n) && n > 0 ? n : null;
+  return Number(t);
 }

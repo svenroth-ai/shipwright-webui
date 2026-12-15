@@ -204,7 +204,7 @@ export function AssistantSettings({ view }: { view: AssistantPageView }) {
       />
       <Row label="Reads" value={rootsText(view.readRoots, "Only its own folder")} edit="reads" onEdit={open("roots")} />
       <Row label="Writes" value={rootsText(view.writeRoots, "Only its own folder")} edit="writes" onEdit={open("roots")} />
-      <Row label="Budget" value={view.budgetUsd === null ? "No limit set" : `$${view.budgetUsd} per 7 days`} edit="budget" onEdit={open("budget")} />
+      <Row label="Budget" value={view.budgetUsd === null ? "No limit set" : view.budgetUsd === 0 ? "$0 · starts stopped" : `$${view.budgetUsd} per 7 days${view.budgetModel ? ` · ${view.budgetModel}` : ""}`} edit="budget" onEdit={open("budget")} />
       <Row label="Status" value={<StatusActions view={view} />} />
       {editing !== null && <SettingsEditDialog key={editing} group={editing} view={view} onClose={() => setEditing(null)} />}
     </Sheet>

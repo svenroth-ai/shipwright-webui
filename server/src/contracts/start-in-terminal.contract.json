@@ -73,6 +73,7 @@
       "mode": { "type": "string", "enum": ["start", "resume"] },
       "startedAt": { "type": "string", "note": "ISO time; also written to the row's launchedAt, with state awaiting_external_start" },
       "owner": { "type": "object", "fields": { "pid": "number", "instance": "string" } },
+      "initialPrompt": { "type": "string", "optional": true, "enum": ["pending", "dispatching", "dispatched"] },
       "interruptedAt": { "type": "string", "optional": true },
       "interruptReason": { "type": "string", "optional": true, "enum": ["process_exited", "owner_gone", "owner_unknown"] }
     }
@@ -87,6 +88,8 @@
     "already_started: the session runs; keep the claim, do not release or retry",
     "state_not_saved: nothing started; retry later, it is not a launch failure",
     "liveness interrupted followed by a new POST resumes (claude --resume <uuid>) with the same freshly checked perimeter",
+    "a pending initial prompt was never dispatched and can be sent after verified recovery; dispatching is ambiguous and must not be replayed",
+    "assistant_prompt_outcome_unknown: stop automated retries and review the existing task session",
     "session_already_exists: a transcript exists for a session this WebUI never started; the owner is unknown",
     "waiting_for_you is never reported as running; did_not_start means no transcript FILE within 120 seconds of a fresh start (the current rule is file existence; whether the CLI writes the file before the first turn is a pending live proof)"
   ],
@@ -155,6 +158,10 @@
     { "error": "claude_cli_unusable", "status": 503, "on": ["POST"], "source": "start-route" },
     { "error": "leadwright_config_mismatch", "status": 409, "on": ["POST"], "source": "start-route" },
     { "error": "launch_spec_refused", "status": 409, "on": ["POST"], "source": "start-route" },
+    { "error": "assistant_prompt_outcome_unknown", "status": 409, "on": ["POST"], "source": "start-route" },
+    { "error": "assistant_model_unverified", "status": 409, "on": ["POST"], "source": "start-route" },
+    { "error": "assistant_budget_changed", "status": 409, "on": ["POST"], "source": "start-route" },
+    { "error": "assistant_budget_stopped", "status": 409, "on": ["POST"], "source": "start-route" },
     { "error": "claim_changed", "status": 409, "on": ["POST"], "source": "session-run", "note": "the claim moved while Leadwright answered" },
     { "error": "state_not_saved", "status": 503, "on": ["POST"], "source": "start-route", "retryable": true, "note": "nothing started" },
     { "error": "task_cwd_unusable", "status": 409, "on": ["POST"], "source": "start-route" },

@@ -1,3 +1,4 @@
+import { makeAssistant, writeAssistants } from "../../../test/leadwright-state-fixture.js";
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { mkdtempSync, rmSync, writeFileSync, readFileSync, existsSync, mkdirSync } from "node:fs";
 import path from "node:path";
@@ -36,6 +37,7 @@ describe("decisions-rejected.md (iterate-2026-11-28-decision-reject-reason)", ()
   let audit: string;
   beforeEach(() => {
     root = mkdtempSync(path.join(tmpdir(), "org-rejected-"));
+    writeAssistants(root, { "acme-lead": makeAssistant("acme-lead") });
     proposed = path.join(root, "decisions-proposed.md");
     logged = path.join(root, "decision_log.md");
     rejected = path.join(root, "decisions-rejected.md");

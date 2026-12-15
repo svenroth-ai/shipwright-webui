@@ -7,11 +7,14 @@
  * "approval gate" glossary tooltip, and EXACTLY one call to action.
  */
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 
 import InboxPage from "./InboxPage";
+import { ORG_CHART_QUERY_KEY } from "../hooks/useOrgChart";
+import { LeadwrightAbsentError } from "../lib/orgApi";
+import { PENDING_LEARNINGS_KEY } from "../lib/pendingLearningsApi";
 import { glossaryLookup } from "../lib/glossary";
 
 vi.mock("../hooks/useExternalInbox", () => ({
@@ -35,8 +38,7 @@ vi.mock("../hooks/useLaunchTask", () => ({
   useLaunchTask: vi.fn(() => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false })),
 }));
 
-function renderPage() {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function renderPage(qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   return render(
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={["/inbox"]}>
@@ -61,6 +63,26 @@ describe("InboxPage teaching empty state (A07 / FR-01.50)", () => {
     const gloss = screen.getByTestId("inbox-empty-gloss-approval-gate");
     expect(gloss).toHaveTextContent("approval gate");
     expect(gloss).toHaveAttribute("title", glossaryLookup("approval gate"));
+  });
+
+  it("drops cached learning rows and counts when the organization disappears", async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+    qc.setQueryData(ORG_CHART_QUERY_KEY, { leads: {} });
+    qc.setQueryData(PENDING_LEARNINGS_KEY, {
+      entries: [{ leadId: "planner", timestamp: "2026-12-15T10:01:00.000Z" }],
+      ambiguous: 1,
+    });
+    renderPage(qc);
+    expect(screen.getByTestId("inbox-pending-learnings")).toBeVisible();
+    expect(screen.getByTestId("inbox-header-count")).toHaveTextContent("(1 open)");
+    await act(async () => {
+      await qc.fetchQuery({ queryKey: ORG_CHART_QUERY_KEY, staleTime: 0, queryFn: async () => {
+        throw new LeadwrightAbsentError();
+      } }).catch(() => undefined);
+    });
+    await waitFor(() => expect(screen.queryByTestId("inbox-pending-learnings")).toBeNull());
+    expect(screen.getByTestId("inbox-header-count")).toHaveTextContent("(0 open)");
+    expect(screen.getByText("Your inbox is clear")).toBeVisible();
   });
 
   it("offers EXACTLY one call to action", () => {

@@ -25,6 +25,7 @@
  */
 
 export type AssistantSessionMode = "start" | "resume";
+export type InitialPromptState = "pending" | "dispatching" | "dispatched";
 
 export type AssistantInterruptReason =
   /** The session's process exited in this server (closed, reaped, crashed, or Claude Code quit). */
@@ -42,6 +43,8 @@ export interface AssistantSessionRecord {
   mode: AssistantSessionMode;
   startedAt: string;
   owner: { pid: number; instance: string };
+  /** Pending means no input was attempted; dispatching records an outcome that can be ambiguous. */
+  initialPrompt?: InitialPromptState;
   interruptedAt?: string;
   interruptReason?: AssistantInterruptReason;
 }
@@ -61,6 +64,7 @@ export function readTaskAssistantSession(src: Record<string, unknown>): TaskAssi
   if (!isNonEmpty(v.runId) || !isNonEmpty(v.assistant) || (v.mode !== "start" && v.mode !== "resume") || !isNonEmpty(v.startedAt)) return {};
   if (typeof owner !== "object" || owner === null || !Number.isInteger(owner.pid) || !isNonEmpty(owner.instance)) return {};
   const record: AssistantSessionRecord = { runId: v.runId, assistant: v.assistant, mode: v.mode, startedAt: v.startedAt, owner: { pid: owner.pid as number, instance: owner.instance } };
+  if (v.initialPrompt === "pending" || v.initialPrompt === "dispatching" || v.initialPrompt === "dispatched") record.initialPrompt = v.initialPrompt;
   if (isNonEmpty(v.interruptedAt)) {
     record.interruptedAt = v.interruptedAt;
     if (INTERRUPT_REASONS.includes(v.interruptReason as AssistantInterruptReason)) record.interruptReason = v.interruptReason as AssistantInterruptReason;

@@ -1,3 +1,4 @@
+import { makeAssistant, writeAssistants } from "../../../test/leadwright-state-fixture.js";
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -115,6 +116,7 @@ describe("countersign - both forms move exactly once", () => {
   let leadsRoot: string;
   beforeEach(() => {
     leadsRoot = mkdtempSync(path.join(tmpdir(), "org-w1-"));
+    writeAssistants(leadsRoot, { "acme-lead": makeAssistant("acme-lead") });
   });
   afterEach(() => rmSync(leadsRoot, { recursive: true, force: true }));
   const proposed = () => path.join(leadsRoot, "decisions-proposed.md");

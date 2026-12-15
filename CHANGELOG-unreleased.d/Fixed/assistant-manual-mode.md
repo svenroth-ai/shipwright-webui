@@ -1,0 +1,1 @@
+- Assistant starts recognise the Claude Code manual mode hint under an empty input and a horizontal rule. Drafts and unrecognised trailing text still block automated input.

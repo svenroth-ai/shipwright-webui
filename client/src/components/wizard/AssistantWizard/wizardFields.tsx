@@ -10,7 +10,7 @@ import { WrappedSelect } from "../../common/WrappedSelect";
 import { SegmentedControl } from "../../common/SegmentedControl";
 
 import { wizardErrorText, type WakeOptionsView } from "../../../lib/assistantWizardApi";
-import { SCHEDULE_OPTIONS, type AssistantWizardAnswers, type Stage } from "./assistantWizardState";
+import { BUDGET_MODELS, budgetUsd, SCHEDULE_OPTIONS, type AssistantWizardAnswers, type Stage } from "./assistantWizardState";
 
 type Set = (patch: Partial<AssistantWizardAnswers>) => void;
 
@@ -197,7 +197,7 @@ export function BudgetField({ answers, set }: { answers: AssistantWizardAnswers;
   return (
     <>
       <label className="aw-label" htmlFor="assistant-wizard-budget">
-        Weekly budget in USD (empty: no cap)
+        Weekly budget in USD (empty for no cap, 0 to stop starts)
       </label>
       <input
         id="assistant-wizard-budget"
@@ -207,6 +207,16 @@ export function BudgetField({ answers, set }: { answers: AssistantWizardAnswers;
         value={answers.budgetUsd}
         onChange={(e) => set({ budgetUsd: e.target.value })}
       />
+      {(budgetUsd(answers.budgetUsd) ?? 0) > 0 && (
+        <>
+          <label className="aw-label" htmlFor="assistant-budget-model">Claude model for capped starts</label>
+          <select id="assistant-budget-model" className="wz-input" value={answers.budgetModel} onChange={(e) => set({ budgetModel: e.target.value })}>
+            <option value="">Choose a model</option>
+            {BUDGET_MODELS.map((model) => <option key={model} value={model}>{model}</option>)}
+          </select>
+          <p className="org-meta">The rolling limit uses API list-price equivalents to check new starts and resumes. Costs can continue during a running session.</p>
+        </>
+      )}
     </>
   );
 }

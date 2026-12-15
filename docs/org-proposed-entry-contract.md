@@ -5,6 +5,12 @@ Two repositories write/read `decisions-proposed.md` under one lock
 (`lib/decisions-proposed.ts`, `renderEntry`) and this WebUI (countersign
 routes only). Campaign `shadow-proposals-webui`, unit W1.
 
+## Observation evidence and learning Inbox
+
+The Inbox reads one list of unique, registered learning proposals through the existing org-read guards. An ambiguous identity is counted once as an issue and exposes no Inbox write action. Both decision writes identify the stored proposal by timestamp and lead ID and check the assistant registry under the decision lock. Archived owners remain valid.
+
+Original observation lookups use the operator route and a fingerprint of the proposal version shown. The server takes the pointer from the matching stored proposal, asks Leadwright through its authenticated CLI and checks the stored proposal again before returning. The browser discards the result on close and fresh checks. Original operator text, recorded proposal quotes and preceding assistant context have separate labels. Source counts and source problems come from the independent projected status records.
+
 ## Accepted header forms
 
 | Form | Shape | Lead id comes from |

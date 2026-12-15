@@ -1,0 +1,1 @@
+- Assistant starts, resumes and session status now use the selected Claude profile. Invalid relative profile paths fail at startup.

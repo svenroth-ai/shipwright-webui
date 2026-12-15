@@ -15,7 +15,7 @@ import { osAuthor, parseDecisionIdentity, auditUnwritableResult, FINGERPRINT_RE 
 export type HandleCountersignRequestDeps = CountersignCoreDeps;
 
 export interface CountersignRequestResult {
-  status: 200 | 400 | 403 | 404 | 409;
+  status: 200 | 400 | 403 | 404 | 409 | 503;
   body: Record<string, unknown>;
 }
 
@@ -60,6 +60,8 @@ export async function handleCountersignRequest(
     throw err;
   }
 
+  if (outcome.status === "lead_unknown") return { status: 404, body: { error: "lead_unknown", leadId } };
+  if (outcome.status === "decision_owner_registry_unavailable") return { status: 503, body: { error: outcome.status } };
   if (outcome.status === "not_found") {
     return { status: 404, body: { error: "proposal_not_found", timestamp, leadId } };
   }

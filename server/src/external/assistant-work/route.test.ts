@@ -61,6 +61,19 @@ describe("POST /api/external/assistant-work: what is started", () => {
     expect(saved).toContain("\"assistantWork\"");
   });
 
+  // @covers FR-01.82
+  it.each([0, 12])("does not bypass a %s USD cap using the separate project launch", async (usd) => {
+    const h = await harness(fx);
+    const body = arrange(fx);
+    const filename = path.join(fx.leads, "leadwright.json");
+    const state = JSON.parse(readFileSync(filename, "utf8"));
+    state.assistants.planner.budget = { window: "rolling-7d", usd, launch_model: "claude-sonnet-5-5" };
+    writeFileSync(filename, JSON.stringify(state));
+    expect((await h.post(body)).json).toEqual({ error: "limit_reached" });
+    expect(h.spawn).not.toHaveBeenCalled();
+    expect(h.store.list()).toHaveLength(0);
+  });
+
   const approvals: [string, Scenario][] = [
     ["approved in the Inbox", { item: {} }],
     ["approved by the operator's turn in a session", { item: { decidedBy: "operator-turn:abc" } }],

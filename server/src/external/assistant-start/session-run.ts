@@ -187,7 +187,7 @@ type Prior = Pick<ExternalTask, "state" | "launchedAt" | "assistantSession">;
 
 export type SlotClaim =
   | { ok: true; record: AssistantSessionRecord; prior: Prior }
-  | { ok: false; error: "task_not_found" | "launch_invalid_state" | "claim_changed" | "already_started" | "session_of_another_assistant" };
+  | { ok: false; error: "task_not_found" | "launch_invalid_state" | "claim_changed" | "already_started" | "session_of_another_assistant" | "assistant_prompt_outcome_unknown" };
 
 /** "free": never started; "interrupted": may start again (resume); "taken": refuse. */
 export function slotOf(row: Pick<ExternalTask, "launchedAt" | "assistantSession">): "free" | "interrupted" | "taken" {
@@ -201,10 +201,10 @@ export function slotOf(row: Pick<ExternalTask, "launchedAt" | "assistantSession"
  * (`free`, or `interrupted` for a start again). Throws when the task list
  * cannot be written; then nothing may start.
  */
-export async function claimStartSlot(store: RunStore, taskId: string, assistant: string, plan: { mode: AssistantSessionMode; from: "free" | "interrupted" }, now: Date, self = THIS_SERVER): Promise<SlotClaim> {
+export async function claimStartSlot(store: RunStore, taskId: string, assistant: string, plan: { mode: AssistantSessionMode; from: "free" | "interrupted"; pendingInitialPrompt?: boolean }, now: Date, self = THIS_SERVER): Promise<SlotClaim> {
   const { mode, from } = plan;
   let result: SlotClaim = { ok: false, error: "task_not_found" };
-  const record: AssistantSessionRecord = { runId: randomUUID(), assistant, mode, startedAt: now.toISOString(), owner: { pid: self.pid, instance: self.instance } };
+  const record: AssistantSessionRecord = { runId: randomUUID(), assistant, mode, startedAt: now.toISOString(), owner: { pid: self.pid, instance: self.instance }, ...(plan.pendingInitialPrompt ? { initialPrompt: "pending" as const } : {}) };
   let touched: ExternalTask | undefined;
   let prior: Prior | undefined;
   try {
@@ -215,6 +215,11 @@ export async function claimStartSlot(store: RunStore, taskId: string, assistant:
       if (row.claimedBy !== assistant) return void (result = { ok: false, error: "claim_changed" });
       if (slotOf(row) !== from) return void (result = { ok: false, error: "already_started" });
       if (row.assistantSession !== undefined && sessionAssistant(row.assistantSession) !== assistant) return void (result = { ok: false, error: "session_of_another_assistant" });
+      const initial = row.assistantSession?.initialPrompt;
+      if (initial === "dispatching" || (initial === "dispatched" && (mode !== "resume" || plan.pendingInitialPrompt))) {
+        return void (result = { ok: false, error: "assistant_prompt_outcome_unknown" });
+      }
+      if (initial === "dispatched") record.initialPrompt = initial;
       prior = { state: row.state, launchedAt: row.launchedAt, assistantSession: row.assistantSession };
       touched = row;
       Object.assign(row, { state: "awaiting_external_start", launchedAt: record.startedAt, assistantSession: record });
@@ -257,6 +262,17 @@ async function writeRow(store: RunStore, taskId: string, change: (row: ExternalT
     throw err;
   }
   return touched !== undefined;
+}
+
+/** The current run alone may advance the durable first-prompt dispatch state. */
+export async function advanceInitialPrompt(store: RunStore, taskId: string, runId: string, to: "dispatching" | "dispatched"): Promise<boolean> {
+  return writeRow(store, taskId, (row) => {
+    const current = row.assistantSession;
+    const from = to === "dispatching" ? "pending" : "dispatching";
+    if (current?.runId !== runId || current.initialPrompt !== from || current.interruptedAt !== undefined || row.state === "done") return false;
+    row.assistantSession = { ...current, initialPrompt: to };
+    return true;
+  });
 }
 
 /** The spawn failed: put the row back as it was, if the record is still this run's. */

@@ -11,6 +11,7 @@ import { vi } from "vitest";
 import type { LeadwrightCliOutcome } from "../../core/leadwright-cli-client.js";
 import type { DaemonTokenCheck } from "../../core/leadwright-daemon-token.js";
 import type { LeadwrightStateResult } from "../../core/leadwright-state-reader.js";
+import type { PtySpawnOpts } from "../../terminal/pty-manager.js";
 import type { ExternalTask } from "../../core/sdk-sessions-store.js";
 import { createOperatorRouteGuard } from "../../lib/operator-route-guard.js";
 import { resolveTrustedOrigins } from "../../lib/resolveTrustedOrigins.js";
@@ -23,7 +24,7 @@ export const TOKEN = "T".repeat(43);
 export const URL = `/api/external/tasks/${TASK_ID}/start-in-terminal`;
 export const BROWSER = { "content-type": "application/json", "sec-fetch-site": "same-origin", origin: "http://localhost:5173", "user-agent": "test" };
 
-export function harness(fx: LeadsFixture, over: { task?: Partial<ExternalTask>; state?: LeadwrightStateResult; reply?: LeadwrightCliOutcome; trusted?: boolean; transcript?: boolean; claimAfter?: string; ptyLive?: boolean | string; ptyAppearsDuringSave?: boolean | string; policyEnv?: Record<string, string>; viteDev?: boolean; beforeLock?: (row: ExternalTask) => void; spawnThrows?: Error } = {}) {
+export function harness(fx: LeadsFixture, over: { task?: Partial<ExternalTask>; state?: LeadwrightStateResult; readState?: () => LeadwrightStateResult; reply?: LeadwrightCliOutcome; trusted?: boolean; transcript?: boolean; claimAfter?: string; ptyLive?: boolean | string; ptyAppearsDuringSave?: boolean | string; policyEnv?: Record<string, string>; viteDev?: boolean; beforeLock?: (row: ExternalTask) => void; spawnThrows?: Error; modelProof?: { waitMs: number; terminalText?: string; echo?: (data: string) => string; spawn: (opts: PtySpawnOpts) => void; writeError?: string; replaceOnWrite?: boolean } } = {}) {
   let row: ExternalTask = { taskId: TASK_ID, sessionUuid: SESSION_UUID, title: "Weekly plan", state: "draft", claimedBy: ASSISTANT, ...over.task } as ExternalTask;
   let refreshes = 0;
   let ptyLive = over.ptyLive;
@@ -42,11 +43,25 @@ export function harness(fx: LeadsFixture, over: { task?: Partial<ExternalTask>; 
       if (over.ptyAppearsDuringSave) ptyLive = over.ptyAppearsDuringSave; // a terminal came up while the record was written
     }),
   };
-  const spawn = vi.fn(() => {
+  let proofTerminal = { shell: fx.claudeExe };
+  let proofRunning = false;
+  const spawn = vi.fn((_task?: string, options?: PtySpawnOpts) => {
+    if (over.modelProof !== undefined && options !== undefined) {
+      proofRunning = true;
+      over.modelProof.spawn(options);
+      return proofTerminal as never;
+    }
     if (over.spawnThrows) throw over.spawnThrows;
     return { shell: fx.claudeExe } as never; // the pty's meta (the start route keys its run by it)
   });
-  const ptyManager = { get: () => (ptyLive ? ({ shell: typeof ptyLive === "string" ? ptyLive : fx.claudeExe } as never) : undefined), spawn };
+  let echo: string | undefined;
+  const write = vi.fn((_taskId: string, _data: string, _from: string, done?: (error?: Error) => void) => {
+    echo = over.modelProof?.echo?.(_data);
+    if (over.modelProof?.replaceOnWrite) proofTerminal = { shell: fx.claudeExe };
+    done?.(over.modelProof?.writeError === undefined ? undefined : new Error(over.modelProof.writeError));
+  });
+  const kill = vi.fn(async () => { proofRunning = false; });
+  const ptyManager = { write, kill, peekTerminalText: () => echo ?? over.modelProof?.terminalText ?? "❯ ", get: () => proofRunning ? proofTerminal : (ptyLive ? ({ shell: typeof ptyLive === "string" ? ptyLive : fx.claudeExe } as never) : undefined), spawn };
   const cfg = path.join(fx.leadsRoot, "daemon-config.json");
   const configDeps = { existsSync: (p: string) => path.resolve(p) === path.resolve(cfg), readFileSync: () => JSON.stringify({ leadsRoot: fx.leadsRoot, sdkSessionsPath: fx.sdkSessionsPath }) };
   const runCli = vi.fn(async () => over.reply ?? ({ kind: "ok", reply: specReply(fx) } as LeadwrightCliOutcome));
@@ -62,7 +77,7 @@ export function harness(fx: LeadsFixture, over: { task?: Partial<ExternalTask>; 
     leadwrightCheckoutRoot: fx.lwRoot,
     webuiCheckout: fx.webuiRoot,
     sdkSessionsPath: fx.sdkSessionsPath,
-    readState: () => over.state ?? { ok: true, state: { schemaVersion: 1, assistants: { [ASSISTANT]: {} as never } } },
+    readState: over.readState ?? (() => over.state ?? { ok: true, state: { schemaVersion: 1, assistants: { [ASSISTANT]: {} as never } } }),
     claudeExecutable: () => ({ ok: true, file: fx.claudeExe }),
     jsonlExistsOnDisk: async () => over.transcript ?? false,
     runCli: runCli as never,
@@ -70,7 +85,8 @@ export function harness(fx: LeadsFixture, over: { task?: Partial<ExternalTask>; 
     checkContract: checkContract as never,
     folderTrust: () => (over.trusted === false ? { trusted: false, reason: "untrusted" } : { trusted: true, by: fx.leadsRoot }),
     now: () => new Date("2026-12-01T10:00:00Z"),
+    modelProofWaitMs: over.modelProof?.waitMs,
   });
   const post = (headers: Record<string, string>, body?: string) => app.request(URL, { method: "POST", headers, body });
-  return { post, spawn, store, runCli, verifyToken, row: () => row };
+  return { post, spawn, write, kill, store, runCli, verifyToken, row: () => row };
 }

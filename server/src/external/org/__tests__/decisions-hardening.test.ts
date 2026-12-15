@@ -10,6 +10,7 @@ import { tmpdir, userInfo } from "node:os";
 import { createOrgApiRouter } from "../../../routes/org.js";
 import { parseProposedEntries } from "../decisions-lock.js";
 import { blockDigest } from "../proposed-line.js";
+import { makeAssistant, writeAssistants } from "../../../test/leadwright-state-fixture.js";
 import { TS, LEAD, KEY, entry } from "./decisions-hardening.fixtures.js";
 
 describe("decision hardening", () => {
@@ -23,6 +24,7 @@ describe("decision hardening", () => {
     logged = path.join(root, "decision_log.md");
     audit = path.join(root, LEAD, "audit.jsonl");
     mkdirSync(path.join(root, LEAD), { recursive: true });
+    writeAssistants(root, { [LEAD]: makeAssistant(LEAD) });
   });
   afterEach(() => rmSync(root, { recursive: true, force: true }));
 

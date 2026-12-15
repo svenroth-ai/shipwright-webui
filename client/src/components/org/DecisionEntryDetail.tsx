@@ -13,6 +13,8 @@ import { decisionKeyOf } from "../../lib/orgDecisionKey";
 import { isLearningKey, normalizeDecisionKey } from "../../lib/orgLearningLabel";
 import { DocumentMarkdown } from "../external/SmartViewer/DocumentMarkdown";
 import { LearningLabelView } from "./LearningLabelView";
+import { blockDigest } from "../../lib/orgBlockDigest";
+import { OriginalObservationView } from "./OriginalObservationView";
 import { OperatorWordsEvidence } from "./OperatorWordsEvidence";
 
 const MUTED = { color: "var(--color-muted, #6b7280)" } as const;
@@ -41,7 +43,7 @@ function recordPointer(s: SourceRef): { form: "rejected" | "decision"; pointer: 
   return null;
 }
 
-export function DecisionEntryDetail({ rowKey, entry, labelId, lineSlot }: { rowKey: string; entry: ProposedDecisionEntry; labelId: string; /** Replaces the proposed line (the line editor). */ lineSlot?: ReactNode }) {
+export function DecisionEntryDetail({ rowKey, entry, labelId, lineSlot, showOriginal }: { rowKey: string; entry: ProposedDecisionEntry; labelId: string; showOriginal?: boolean; /** Replaces the proposed line (the line editor). */ lineSlot?: ReactNode }) {
   const view = buildEntryView(entry.block, entry.evidence);
   const quotesId = `${labelId}-quotes`;
   const record = recordPointer(view.source);
@@ -76,6 +78,9 @@ export function DecisionEntryDetail({ rowKey, entry, labelId, lineSlot }: { rowK
         </dd>
       </dl>
 
+      {showOriginal && view.source.kind === "known" && (
+        <OriginalObservationView key={blockDigest(entry.block)} entry={entry} quote={view.evidenceQuote} />
+      )}
       {record !== null && view.evidenceQuote !== null && (
         <OperatorWordsEvidence rowKey={rowKey} form={record.form} pointer={record.pointer} quote={view.evidenceQuote} />
       )}

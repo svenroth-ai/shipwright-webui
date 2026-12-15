@@ -13,7 +13,7 @@
  * version, so an older Leadwright cannot start a task at all: that refusal
  * IS the runtime compatibility check. This module only names the revision, so
  * a person (and the test next to it) can say which Leadwright to update to.
- * Revisions are Leadwright commits on its main branch.
+ * The base compatibility revision is on Leadwright main. The local budget extension is recorded separately.
  */
 
 /**
@@ -21,6 +21,9 @@
  * optional mcpConfigPath reply field of task-launch-spec is part of Leadwright's own contract at this commit).
  */
 export const VENDORED_LEADWRIGHT_REVISION = "7c2375c";
+
+/** Source of the vendored state and CLI contracts carrying the optional managed budget fields. */
+export const VENDORED_LEADWRIGHT_BUDGET_REVISION = "ba73a5d944d840af44324a7015918f6466fb8299";
 
 /**
  * The oldest Leadwright commit this WebUI works with. 4a927cc is the first of CLI contract version 2 (it can start

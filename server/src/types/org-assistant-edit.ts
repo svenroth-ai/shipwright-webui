@@ -38,4 +38,5 @@ export interface AssistantSettingsSnapshot {
   readRoots: string[];
   writeRoots: string[];
   budgetUsd: number | null;
+  budgetModel?: string;
 }

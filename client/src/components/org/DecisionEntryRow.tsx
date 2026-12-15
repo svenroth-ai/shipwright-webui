@@ -180,6 +180,7 @@ export function DecisionEntryRow({
         rowKey={rowKey}
         entry={entry}
         labelId={labelId}
+        showOriginal={!settled && !pending && !changed}
         lineSlot={canEdit && editing ? <DecisionLineEditor rowKey={rowKey} value={draft} original={original ?? ""} disabled={pending} learning={isLearningEntry(entry.block)} onChange={(v) => { setDraft(v); setEditDiscarded(false); }} /> : undefined}
       />
 

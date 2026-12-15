@@ -61,9 +61,9 @@ describe("classifyAssistantTask (presence gating)", () => {
 describe("checkFolderTrust", () => {
   const deps = (projects: Record<string, unknown>, platform: NodeJS.Platform = "win32") => ({
     platform,
-    env: { CLAUDE_CONFIG_DIR: "/cfg" },
+    env: { CLAUDE_CONFIG_DIR: path.resolve("/cfg") },
     readFileSync: (p: string) => {
-      expect(p).toBe(path.join("/cfg", ".claude.json"));
+      expect(p).toBe(path.join(path.resolve("/cfg"), ".claude.json"));
       return JSON.stringify({ projects });
     },
   });

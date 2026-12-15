@@ -88,6 +88,8 @@ interface PtySpawnCommon {
    * passing it here would be safe but not beneficial for those tasks.
    */
   env?: Record<string, string | undefined>;
+  /** Managed Claude start: hold all external input until the native model is verified. */
+  inputReady?: () => boolean;
 }
 
 /**
@@ -192,6 +194,7 @@ export class PtySpawnFailedError extends Error {
 interface PtyEntry {
   meta: PtyHandleMeta;
   pty: PtyHandleApi;
+  inputReady?: () => boolean;
   /**
    * Iterate-2026-05-11 (ADR-088) — optional @xterm/headless mirror.
    * Present when `headlessMirrorEnabled` was true at construction time.
@@ -517,7 +520,7 @@ export class PtyManager {
     }
     // ADR-088: optional headless mirror — lifetime co-extensive with the
     // entry (disposed in cleanup()); dims match the pty-spawn defaults.
-    const mirror = this.headlessMirrorEnabled
+    const mirror = this.headlessMirrorEnabled || opts.inputReady !== undefined
       ? new HeadlessMirror({
           taskId,
           cols: opts.cols ?? 120,
@@ -529,6 +532,7 @@ export class PtyManager {
       meta,
       pty,
       mirror,
+      inputReady: opts.inputReady,
       dataSubs: new Set(),
       connSubs: new Map(),
       writer: null,
@@ -641,6 +645,7 @@ export class PtyManager {
   write(taskId: string, data: string, from: "operator" | "server" = "operator", onDone?: (err?: Error) => void, shouldAbort?: () => boolean): void {
     const entry = this.entries.get(taskId);
     if (!entry) return void onDone?.(new Error("no session"));
+    if (entry.inputReady?.() === false) return void onDone?.(new Error("model evidence pending"));
     this.touchIdle(entry);
     entry.hadDataWritten = true; // "no longer virgin": real input, never attach-time (iterate-2026-08-16-task-lifecycle-ux-fixes)
     if (from === "operator") entry.lastInputAt = this.nowFn();
@@ -648,24 +653,16 @@ export class PtyManager {
   }
 
   lastInputAt(taskId: string): number | null { return this.entries.get(taskId)?.lastInputAt ?? null; } // WU 11: the operator's last input (ms)
-  writeIdle(taskId: string): boolean { const e = this.entries.get(taskId); return e !== undefined && !e.chunkWriteBusy && !e.pendingWrites?.length; } // WU 11: an answer is written now, never queued
+  writeIdle(taskId: string): boolean { const e = this.entries.get(taskId); return e !== undefined && e.inputReady?.() !== false && !e.chunkWriteBusy && !e.pendingWrites?.length; } // WU 11: an answer is written now, never queued
 
   /**
-   * Sibling of `write()` for a `mouse`-tagged SGR report (iterate-2026-08-24-
-   * terminal-readonly-scroll-copy) — the ws-upgrade-handler writer gate lets
-   * BOTH roles reach this, since it is how a reader scrolls/selects inside
-   * Claude's live TUI. Deliberately skips the `hadDataWritten` latch above:
-   * a scroll or selection gesture is not "real input" for the reused-pty
-   * heuristic that latch feeds. Routed through the SAME `ChunkedPtyWriter`
-   * as `write()` (doubt-review finding, 2026-09-05): a mouse report used to
-   * write straight to `entry.pty`, which was safe when every write() call
-   * was one atomic statement, but chunking opened a real multi-tick window
-   * during which a reader's scroll gesture could splice bytes into the
-   * middle of a still-draining launch-command burst.
+   * Both connection roles can send mouse reports for scrolling and selection.
+   * Skip the input latch used for launch detection. Use the same chunked
+   * writer as keyboard input so a report cannot interrupt a queued command.
    */
   writeMouseReport(taskId: string, data: string): void {
     const entry = this.entries.get(taskId);
-    if (!entry) return;
+    if (!entry || entry.inputReady?.() === false) return;
     this.touchIdle(entry);
     this.chunkedWriter.write(entry, data);
   }

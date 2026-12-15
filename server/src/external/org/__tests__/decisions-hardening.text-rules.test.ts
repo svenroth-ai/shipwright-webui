@@ -1,3 +1,4 @@
+import { makeAssistant, writeAssistants } from "../../../test/leadwright-state-fixture.js";
 /*
  * decisions-hardening.text-rules.test.ts - failure/concurrency guarantees and the write-path text rules of
  * decisions-hardening.test (split out to keep each file under 300 lines; pure move, setup repeated).
@@ -20,6 +21,7 @@ describe("decision hardening (failure, concurrency, text rules)", () => {
   let audit: string;
   beforeEach(() => {
     root = mkdtempSync(path.join(tmpdir(), "org-harden-"));
+    writeAssistants(root, { "acme-lead": makeAssistant("acme-lead") });
     proposed = path.join(root, "decisions-proposed.md");
     logged = path.join(root, "decision_log.md");
     audit = path.join(root, LEAD, "audit.jsonl");

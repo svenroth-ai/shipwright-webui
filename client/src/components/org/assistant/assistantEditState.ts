@@ -13,6 +13,7 @@ import {
   budgetUsd,
   buildWake,
   isAbsolutePath,
+  isBudgetModel,
   pathLines,
   type AssistantWizardAnswers,
 } from "../../wizard/AssistantWizard/assistantWizardState";
@@ -47,6 +48,7 @@ export function answersFromSnapshot(s: AssistantSettingsSnapshot, nameOf?: (id: 
     readRoots: s.readRoots.join("\n"),
     writeRoots: s.writeRoots.join("\n"),
     budgetUsd: s.budgetUsd === null ? "" : String(s.budgetUsd),
+    budgetModel: s.budgetModel !== undefined && isBudgetModel(s.budgetModel) ? s.budgetModel : "",
   };
 }
 
@@ -81,7 +83,10 @@ export function changeFor(group: Exclude<AssistantEditGroup, "skill" | "stage" |
     case "budget": {
       if (a.budgetUsd.trim() === "") return { ok: true, change: { usd: null } };
       const usd = budgetUsd(a.budgetUsd);
-      return usd === null ? no("The weekly budget must be a positive number, or empty for no cap.") : { ok: true, change: { usd } };
+      if (usd === null) return no("The weekly budget must be zero or greater, or empty for no cap.");
+      const model = isBudgetModel(a.budgetModel) ? a.budgetModel : undefined;
+      if (usd > 0 && model === undefined && (base.budgetUsd === null || usd > base.budgetUsd)) return no("Choose the Claude model for a positive weekly budget.");
+      return { ok: true, change: { usd, ...(model === undefined || usd === 0 ? {} : { launchModel: model }) } };
     }
   }
 }

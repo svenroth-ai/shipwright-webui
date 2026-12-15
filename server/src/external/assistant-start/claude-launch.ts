@@ -94,11 +94,13 @@ export function assertArgvSurvivesWindows(argv: readonly string[]): void {
  * the same perimeter, freshly checked; no name and no first prompt (the skill
  * already ran once, the transcript carries the task).
  */
-export function claudeArgv(plan: LaunchPlan, sessionUuid: string, title: string, mode: "start" | "resume" = "start"): string[] {
+export function claudeArgv(plan: LaunchPlan, sessionUuid: string, title: string, mode: "start" | "resume" = "start", verifiedPriceModel?: string, deferPrompt = verifiedPriceModel !== undefined): string[] {
   if (!UUID_RE.test(sessionUuid)) throw new Error(`session id '${sessionUuid}' is not a UUID`);
-  const opening = mode === "resume" ? ["--resume", sessionUuid] : ["--session-id", sessionUuid, "--name", sessionName(title), plan.firstPromptLine];
+  const opening = mode === "resume" ? ["--resume", sessionUuid] : ["--session-id", sessionUuid, "--name", sessionName(title), ...(deferPrompt ? [] : [plan.firstPromptLine])];
   const argv = [
     ...opening,
+    // The native proof confirms the active model before input. --fallback-model would enable a fallback.
+    ...(verifiedPriceModel === undefined ? [] : ["--model", verifiedPriceModel]),
     "--settings",
     plan.settingsPath,
     // Leadwright pins the mode per launch ('dontAsk' where the CLI honours it, else 'default'); the operator's own user mode never applies.

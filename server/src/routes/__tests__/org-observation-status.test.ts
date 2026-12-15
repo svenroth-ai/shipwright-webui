@@ -1,0 +1,67 @@
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { makeAssistant, writeAssistants } from "../../test/leadwright-state-fixture.js";
+import { createOrgApiRouter } from "../org.js";
+
+const lastAttemptAt = "2026-12-15T10:10:00.000Z";
+const lastSuccessAt = "2026-12-15T10:00:00.000Z";
+const claude = { lastAttemptAt, lastSuccessAt: lastAttemptAt, pending: 4, excluded: 1, problem: null };
+const codex = { lastAttemptAt, lastSuccessAt, pending: null, excluded: null, problem: "read_failed" };
+const unknown = { claude: null, codex: null };
+let root: string;
+let status: string;
+
+beforeEach(() => {
+  root = mkdtempSync(path.join(tmpdir(), "org-observation-status-"));
+  const dir = path.join(root, "planner", "observations");
+  mkdirSync(dir, { recursive: true });
+  status = path.join(dir, "status.json");
+  writeAssistants(root, { planner: makeAssistant("planner"), other: makeAssistant("other") });
+});
+afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+function request(id = "planner") {
+  return createOrgApiRouter({ leadsRoot: root, honoHost: "127.0.0.1" })
+    .request("/api/org/leads/" + id + "/observation-status");
+}
+
+describe("observations status display metadata", () => {
+  it("projects the two sources independently without returning private or arbitrary data", async () => {
+    writeFileSync(status, JSON.stringify({ version: 1, sources: {
+      claude: { ...claude, text: "private excerpt" },
+      codex: { ...codex, path: "/private/rollout.jsonl", pending: 7, excluded: 4 },
+    } }));
+    const result = await request();
+    expect(result.status).toBe(200);
+    expect(result.headers.get("cache-control")).toBe("no-store");
+    expect(await result.json()).toEqual({ claude, codex });
+  });
+
+  it("keeps the healthy source when the other uses an unknown problem or has invalid fields", async () => {
+    writeFileSync(status, JSON.stringify({ version: 1, sources: { claude, codex: { ...codex, problem: "raw error" } } }));
+    expect(await (await request()).json()).toEqual({ claude, codex: null });
+    writeFileSync(status, JSON.stringify({ version: 1, sources: { claude: { ...claude, lastAttemptAt: "yesterday" }, codex } }));
+    expect(await (await request()).json()).toEqual({ claude: null, codex });
+  });
+
+  it("reports both sources unknown when missing, malformed, oversized or on an unsupported version", async () => {
+    expect(await (await request()).json()).toEqual(unknown);
+    for (const body of ["{ invalid", " ".repeat(20_000), JSON.stringify({ version: 2, sources: { claude, codex } })]) {
+      writeFileSync(status, body);
+      expect(await (await request()).json()).toEqual(unknown);
+    }
+    expect((await request("missing")).status).toBe(403);
+  });
+
+  it("refuses an observations directory linked to a different assistant, even inside the leads root", async () => {
+    const other = path.join(root, "other", "observations");
+    mkdirSync(other, { recursive: true });
+    writeFileSync(path.join(other, "status.json"), JSON.stringify({ version: 1, sources: { claude, codex } }));
+    rmSync(path.dirname(status), { recursive: true });
+    symlinkSync(other, path.dirname(status), process.platform === "win32" ? "junction" : "dir");
+    expect(await (await request()).json()).toEqual(unknown);
+  });
+});

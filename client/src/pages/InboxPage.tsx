@@ -43,6 +43,7 @@ import { MailFailedBanner } from "./inbox/MailFailedBanner";
 import { useReminderMail } from "../hooks/useReminderMail";
 import { useFoldReminders } from "./inbox/FoldReminders";
 import { useAssistantItems } from "./inbox/AssistantItems";
+import { InboxPendingLearnings, usePendingLearnings } from "./inbox/InboxPendingLearnings";
 import { InboxLateSources } from "./inbox/InboxLateSources";
 import { useLateSlot } from "./inbox/useLateSlot";
 import { AssistantItemDialog } from "../components/assistant-items/AssistantItemDialog";
@@ -53,6 +54,7 @@ import { useInboxData } from "./inbox/useInboxData";
 import { mergeReminders, useInboxReminders } from "./inbox/useInboxReminders";
 import { useReminderActions } from "./inbox/useReminderActions";
 import { PageHead } from "../components/common/PageHead";
+import { useOrgChartPresence } from "../hooks/useOrgChartPresence";
 import { useInboxViewState } from "../hooks/useInboxViewState";
 import { useProjectFilter } from "../hooks/useProjectFilter";
 import { useProjects } from "../hooks/useProjects";
@@ -87,8 +89,13 @@ export default function InboxPage() {
   // No server: no skeleton, "Loading…" or dash. Else the skeleton waits for what places ROWS (sessions, tasks, reminders)
   // and the mail warning; Leadwright's answers can take seconds and never hold the rows (FR-01.64).
   const away = useConnection() !== "online";
+  // The app shell already reads the org chart. Observe it without issuing another GET from Inbox.
+  const checkLearnings = useOrgChartPresence(false) === "present" && !away;
+  const pendingLearnings = usePendingLearnings(checkLearnings);
+  const learningCount = checkLearnings && !pendingLearnings.isError ? pendingLearnings.data?.entries.length ?? 0 : 0;
+  const learningIssue = checkLearnings && (pendingLearnings.isError || (pendingLearnings.data?.ambiguous ?? 0) > 0);
   const isLoading = !away && (sessionsLoading || tasksLoading || reminders.isLoading || mail.isPending);
-  const latePending = !away && (assistantItems.isPending || folds.isPending);
+  const latePending = !away && (assistantItems.isPending || folds.isPending || (checkLearnings && pendingLearnings.isPending));
   const slot = useLateSlot(isLoading, latePending, away);
   // A watcher's proposed answer (WU 12 rework) is ALWAYS placed per FR-01.71: under the question it answers, else a plain row
   // at the end of its project group (also when Leadwright answers late); one whose question was answered is not listed or counted.
@@ -96,7 +103,7 @@ export default function InboxPage() {
   // Not placed while the task list loads (a watcher would land in Unassigned, then move).
   const placeable = useMemo(() => (tasksLoading ? NO_WATCHERS : assistantItems.items.filter((i) => isWatcherItem(i) && inboxListed(i))), [tasksLoading, assistantItems.items]);
   const lateItems = useMemo(() => assistantItems.items.filter((i) => !isWatcherItem(i)), [assistantItems.items]);
-  const openCount = sessionCount + reminders.entries.length + folds.reminders.length + lateItems.length + placeable.length;
+  const openCount = sessionCount + reminders.entries.length + folds.reminders.length + lateItems.length + placeable.length + learningCount;
   const nameOf = (id: string): string => projectsById.get(id)?.name ?? id;
   const { ui: reminderUi, startModal } = useReminderActions();
   const [newOpen, setNewOpen] = useState(false);
@@ -136,7 +143,7 @@ export default function InboxPage() {
     [projectGroups, activeFilter, placeable, tasksById, projectsById, holdPlain, view.projectOrder],
   );
   const hasGroups = projectGroups.length > 0 || placeable.length > 0;
-  const showOfflineNote = away && !hasGroups && folds.reminders.length === 0 && lateItems.length === 0; // entries on screen keep their count
+  const showOfflineNote = away && !hasGroups && folds.reminders.length === 0 && lateItems.length === 0 && learningCount === 0; // entries on screen keep their count
   // The Inbox reads every 3 s, the items every 30 s: when the question row a proposal sat under leaves or is replaced by
   // another question (answered in the terminal), the proposal's own status is stale. Read the items again at once, and
   // until that read lands show a proposal that would move under ANOTHER question plain, never as that question's answer.
@@ -255,8 +262,9 @@ export default function InboxPage() {
                     <InboxFilterBar counts={counts} active={activeFilter} onChange={setFilter} damagedLines={reminders.problems.corruptLines} pending={latePending} />
                   )}
                   <InboxLateSources {...late} at="top" part="items" />
+                  {slot === "top" && checkLearnings && <InboxPendingLearnings query={pendingLearnings} />}
 
-                  {!away && !latePending && !hasGroups && !reminders.problems.any && folds.reminders.length === 0 && lateItems.length === 0 && (
+                  {!away && !latePending && !hasGroups && !reminders.problems.any && folds.reminders.length === 0 && lateItems.length === 0 && learningCount === 0 && !learningIssue && (
                     <InboxEmptyState />
                   )}
 
@@ -271,6 +279,7 @@ export default function InboxPage() {
                       onOpenWatcher={(id) => setSelected(`a:${id}`)}
                     />
                   )}
+                  {slot === "below" && checkLearnings && <InboxPendingLearnings query={pendingLearnings} />}
                   <InboxLateSources {...late} at="below" part="all" checking={latePending && !hasGroups && !reminders.problems.any && folds.reminders.length === 0} />
                 </>
               )}

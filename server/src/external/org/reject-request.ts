@@ -16,7 +16,7 @@ export interface HandleRejectRequestDeps extends RejectCoreDeps {
 }
 
 export interface RejectRequestResult {
-  status: 200 | 400 | 403 | 404 | 409;
+  status: 200 | 400 | 403 | 404 | 409 | 503;
   body: Record<string, unknown>;
 }
 
@@ -63,6 +63,8 @@ export async function handleRejectRequest(
   switch (outcome.status) {
     case "not_found":
       return { status: 404, body: { error: "proposal_not_found", timestamp, leadId } };
+    case "decision_owner_registry_unavailable":
+      return { status: 503, body: { error: outcome.status } };
     case "lead_unknown":
       return { status: 404, body: { error: "lead_unknown", leadId } };
     case "entry_changed":

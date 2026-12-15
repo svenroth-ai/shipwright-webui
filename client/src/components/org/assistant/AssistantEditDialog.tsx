@@ -31,7 +31,7 @@ import { ModalScrollBody } from "../../common/ModalScrollBody";
 import { useReturnFocus } from "../../common/useReturnFocus";
 import { useWakeOptions } from "../../wizard/AssistantWizard/useAssistantWizardQueries";
 import { ApproverField, BudgetField, OutputField, RootsFields, WakeFields } from "../../wizard/AssistantWizard/wizardFields";
-import type { AssistantWizardAnswers } from "../../wizard/AssistantWizard/assistantWizardState";
+import { isBudgetModel, type AssistantWizardAnswers } from "../../wizard/AssistantWizard/assistantWizardState";
 import { answersFromSnapshot, changeFor, currentCron, snapshotLines } from "./assistantEditState";
 import "../../wizard/IntentWizard/intent-wizard.css";
 import "../../wizard/IntentWizard/intent-wizard-panels.css";
@@ -193,7 +193,14 @@ export function SettingsEditDialog({ group, view, onClose }: { group: SettingsGr
       );
       break;
     case "budget":
-      fields = <BudgetField answers={answers} set={set} />;
+      fields = (
+        <>
+          <BudgetField answers={answers} set={set} />
+          {base.budgetUsd !== null && base.budgetUsd > 0 && base.budgetModel && !isBudgetModel(base.budgetModel) ? (
+            <p className="aw-muted">Saved model: {base.budgetModel}. Choose Sonnet 5.5 to allow capped starts and resumes.</p>
+          ) : null}
+        </>
+      );
       break;
   }
 

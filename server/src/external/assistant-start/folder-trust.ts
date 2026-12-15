@@ -21,6 +21,8 @@ import { readFileSync as realReadFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
+import { configuredClaudeProfile } from "../../core/claude-profile.js";
+
 export interface FolderTrustDeps {
   readFileSync?: (p: string, enc: "utf8") => string;
   env?: Record<string, string | undefined>;
@@ -31,9 +33,8 @@ export interface FolderTrustDeps {
 export type FolderTrust = { trusted: true; by: string } | { trusted: false; reason: string };
 
 function claudeJsonPath(deps: FolderTrustDeps): string {
-  const env = deps.env ?? process.env;
-  const dir = env.CLAUDE_CONFIG_DIR?.trim();
-  return dir ? path.join(dir, ".claude.json") : path.join((deps.homedir ?? os.homedir)(), ".claude.json");
+  const dir = configuredClaudeProfile(deps.env ?? process.env);
+  return path.join(dir ?? (deps.homedir ?? os.homedir)(), ".claude.json");
 }
 
 function normalise(p: string, platform: NodeJS.Platform): string {
@@ -55,9 +56,9 @@ function selfAndParents(folder: string): string[] {
 
 export function checkFolderTrust(folder: string, deps: FolderTrustDeps = {}): FolderTrust {
   const platform = deps.platform ?? process.platform;
-  const file = claudeJsonPath(deps);
   let projects: Record<string, unknown>;
   try {
+    const file = claudeJsonPath(deps);
     const parsed: unknown = JSON.parse((deps.readFileSync ?? realReadFileSync)(file, "utf8"));
     const map = typeof parsed === "object" && parsed !== null ? (parsed as { projects?: unknown }).projects : undefined;
     projects = typeof map === "object" && map !== null && !Array.isArray(map) ? (map as Record<string, unknown>) : {};

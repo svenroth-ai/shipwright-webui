@@ -16,8 +16,8 @@
  *     `handleCountersignRequest` (`countersign-request.ts`). Not
  *     lead-scoped (no `:leadId` path segment — the request body's own
  *     `{timestamp, leadId}` pair identifies the proposal), so it carries no
- *     `requireChartLead` gate; the FR-04.28 lock + allowlist-resolved paths
- *     are the only guards, same as the gated route.
+ *     `requireChartLead` gate. The shared decision core checks stored ownership
+ *     against the registry under the decision lock and uses allowlist-resolved paths.
  */
 
 import type { Hono } from "hono";

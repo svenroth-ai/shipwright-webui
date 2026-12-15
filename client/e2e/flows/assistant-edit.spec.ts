@@ -58,6 +58,7 @@ test.describe("Assistant page Edit dialogs (assistant-sessions WU 9B)", () => {
     const dialog = page.getByTestId("assistant-edit-dialog-budget");
     await expect(dialog).toBeVisible();
     await dialog.getByTestId("assistant-wizard-budget").fill("25");
+    await dialog.getByLabel("Claude model for capped starts").selectOption("claude-sonnet-5-5");
     otherWriterChangesPlanner();
     await dialog.getByTestId("assistant-edit-save").click();
     const conflict = dialog.getByTestId("assistant-edit-conflict");
