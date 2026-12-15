@@ -212,7 +212,7 @@ describe("TaskBoardColumns — grouping", () => {
     expect(handle.getAttribute("role")).toBe("group"); // not "button": the card inside holds buttons (axe nested-interactive)
     expect(handle.getAttribute("tabindex")).toBeNull(); // one Tab stop per card: the title link below, not the wrapper
     const link = screen.getByTestId("task-card-link-k");
-    expect(link.getAttribute("aria-roledescription")).toBe("draggable");
+    expect(link.getAttribute("aria-roledescription")).toBe("draggable link");
     expect(link.getAttribute("aria-describedby")).toBeTruthy();
   });
 });

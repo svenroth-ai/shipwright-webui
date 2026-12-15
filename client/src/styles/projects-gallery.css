@@ -23,7 +23,7 @@ html[data-width="compact"] .log-gallery .log-card { padding: 16px; }
   .log-gallery .log-card:hover { transform: translateY(-3px); box-shadow: 0 22px 48px -16px rgba(28, 22, 14, 0.5); }
 }
 /* the name is the card's one link; its ::after stretches over the card (FR-01.38) and the buttons sit above it */
-.log-gallery .log-card { position: relative; }
+.log-card { position: relative; }
 /* position: static, or the touch halo layer (position: relative on every a[href]) makes the link, not the card, the containing block */
 .lc-name-link { position: static; text-decoration: none; }
 .lc-name-link::after { content: ""; position: absolute; inset: 0; border-radius: 12px; }

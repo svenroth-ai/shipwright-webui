@@ -75,6 +75,8 @@ function DraggableCard({ task, column }: { task: ExternalTask; column: BoardColu
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } = useDraggable({
     id: task.taskId,
     data: { column },
+    // the title is a real link that also lifts with Space: say both, or a screen reader hides that Enter opens the task
+    attributes: { roleDescription: "draggable link" },
   });
   // A board card is ONE Tab stop (FR-01.38): its title link. Mouse and touch lift the card from anywhere on it (the
   // wrapper); the keyboard lifts it with Space on the link (Enter still opens the task), through the same sensor.

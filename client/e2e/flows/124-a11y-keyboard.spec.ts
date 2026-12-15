@@ -11,9 +11,8 @@
  * @covers FR-01.38
  */
 import { test, expect, type Page } from "@playwright/test";
-import { runAxe } from "../helpers/a11y-audit";
 import { expectArrowKeysStayInMenu, walkOpenMenu } from "../helpers/a11y-menu-walk";
-import { auditScreen } from "../helpers/a11y-audit";
+import { auditScreen, runAxe } from "../helpers/a11y-audit";
 import { walkKeyboard, TERMINAL_EXIT_CHORD } from "../helpers/a11y-keyboard-walk";
 import { ACTIVE_PROJECT_STORAGE_KEY, cleanupProject, cleanupTaskCwd, seedProject, seedTask, setActiveProject, type SeededProject, type SeededTask } from "../helpers/fixtures";
 import { seedTriageDevices } from "../helpers/triage-devices-fixture";
