@@ -1,6 +1,6 @@
 /** @covers FR-01.38 */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { focusAfterTerminal, isTerminalExitChord, nextTabbableAfter, TERMINAL_EXIT_KEY_LABEL, withTerminalExit } from "./terminal-exit-key";
+import { focusAfterTerminal, isTerminalExitChord, leftTerminalRecently, nextTabbableAfter, TERMINAL_EXIT_KEY_LABEL, withTerminalExit } from "./terminal-exit-key";
 
 const key = (over: Partial<KeyboardEvent> = {}) =>
   ({ code: "Period", ctrlKey: true, shiftKey: true, altKey: false, metaKey: false, type: "keydown", repeat: false, preventDefault: vi.fn(), stopPropagation: vi.fn(), ...over }) as unknown as KeyboardEvent;
@@ -79,14 +79,15 @@ describe("focusAfterTerminal", () => {
 });
 
 describe("leftTerminalRecently", () => {
-  it("is true for a few seconds after focus left the terminal, and not before", async () => {
-    const { focusAfterTerminal, leftTerminalRecently } = await import("./terminal-exit-key");
-    expect(leftTerminalRecently(Date.now() + 10 * 60_000)).toBe(false);
-    const root = document.createElement("div");
-    document.body.appendChild(root);
-    focusAfterTerminal(root);
-    expect(leftTerminalRecently()).toBe(true);
-    expect(leftTerminalRecently(Date.now() + 6000)).toBe(false);
-    root.remove();
+  it("is true for a few seconds after focus left that terminal, and only for that terminal", () => {
+    const a = document.createElement("div");
+    const b = document.createElement("div");
+    document.body.append(a, b);
+    expect(leftTerminalRecently(a)).toBe(false);
+    focusAfterTerminal(a);
+    expect(leftTerminalRecently(a)).toBe(true);
+    expect(leftTerminalRecently(b)).toBe(false);
+    expect(leftTerminalRecently(a, Date.now() + 6000)).toBe(false);
+    expect(leftTerminalRecently(null)).toBe(false);
   });
 });

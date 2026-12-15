@@ -120,7 +120,7 @@ export function useTerminalShellEffects(
           /* term mid-dispose */
         }
       }
-      if (menuIsOpen() || leftTerminalRecently()) return; // a menu is open, or the user just skipped the terminal: stealing focus now would undo it
+      if (menuIsOpen() || leftTerminalRecently(term?.element?.closest('[data-testid="embedded-terminal"]'))) return; // a menu is open, or the user just skipped the terminal: stealing focus now would undo it
       try {
         term?.focus();
       } catch {

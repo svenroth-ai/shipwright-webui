@@ -41,20 +41,22 @@ export function nextTabbableAfter(from: Element): HTMLElement | null {
   return null;
 }
 
-let leftAt = 0;
+const leftAt = new WeakMap<Element, number>();
 
 /**
- * True when the user left the terminal by keyboard within the last few seconds. The terminal's first-connect focus
+ * True when the user left THIS terminal by keyboard within the last few seconds. The terminal's first-connect focus
  * asks before it focuses: a late connection must not pull focus back into the terminal the user just skipped.
+ * Kept per terminal root, so leaving one task's terminal never changes how another one takes focus.
  */
-export function leftTerminalRecently(now = Date.now()): boolean {
-  return now - leftAt < 5000;
+export function leftTerminalRecently(root: Element | null | undefined, now = Date.now()): boolean {
+  const at = root ? leftAt.get(root) : undefined;
+  return at !== undefined && now - at < 5000;
 }
 
 /** Move focus past the terminal. With no control after it, focus is released so Tab starts at the top again. */
 export function focusAfterTerminal(terminalRoot: Element | null): void {
   if (!terminalRoot) return;
-  leftAt = Date.now();
+  leftAt.set(terminalRoot, Date.now());
   const next = nextTabbableAfter(terminalRoot);
   if (next) {
     next.focus();
