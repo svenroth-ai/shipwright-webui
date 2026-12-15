@@ -4,9 +4,9 @@
     "date": "2026-12-15",
     "unit": {
       "status": "passed",
-      "passed": 13081,
+      "passed": 13087,
       "skipped": 53,
-      "total": 13134
+      "total": 13140
     },
     "integration": {
       "status": "not_run",
@@ -36,8 +36,8 @@
       "runner": "npm --prefix client run test:e2e:chromium -- --workers=1 (24 spec files: tablet head/columns/edges/paging/card titles/preview, board 116/116b/117, shipslog 118, shared elements 119, motion 120, late sources 122, top bar 115, form footers, dialog contrast, board dnd, compliance grade 95, inbox devices 118)",
       "exit_code": 0,
       "tests_run": 177,
-      "evidence_path": ".shipwright/runtime/unit4-evidence/e2e-final2.json",
-      "timestamp": "2026-12-15T14:55:02.000Z"
+      "evidence_path": ".shipwright/runtime/unit4-evidence/e2e-final3.json",
+      "timestamp": "2026-12-15T15:18:57.000Z"
     },
     "test_completeness": {
       "status": "complete",
