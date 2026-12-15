@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -21,11 +21,11 @@ beforeEach(() => {
 });
 afterEach(() => { rmSync(leadsRoot, { recursive: true, force: true }); });
 
-function decide(action: "countersign" | "reject", deps: Partial<OrgApiRouterDeps> = {}) {
+function decide(action: "countersign" | "reject", deps: Partial<OrgApiRouterDeps> = {}, bodyLeadId = leadId) {
   return createOrgApiRouter({ leadsRoot, honoHost: "127.0.0.1", ...deps }).request("/api/org/decisions/" + action, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ timestamp, leadId }),
+    body: JSON.stringify({ timestamp, leadId: bodyLeadId }),
   });
 }
 
@@ -37,6 +37,17 @@ describe("proposal ownership under the decision lock", () => {
     expect(await res.json()).toEqual({ error: "lead_unknown", leadId });
     expect(readFileSync(path.join(leadsRoot, "decisions-proposed.md"), "utf8")).toBe(proposal);
     expect(readFileSync(path.join(leadsRoot, "decision_log.md"), "utf8")).toBe("# Decision log\n");
+  });
+
+  it.each(["countersign", "reject"] as const)("refuses %s for a different registered assistant at the same timestamp", async (action) => {
+    writeAssistants(leadsRoot, { [leadId]: makeAssistant(leadId), other: makeAssistant("other") });
+    mkdirSync(path.join(leadsRoot, "other"));
+    const res = await decide(action, {}, "other");
+    expect(res.status).toBe(404);
+    expect(readFileSync(path.join(leadsRoot, "decisions-proposed.md"), "utf8")).toBe(proposal);
+    expect(readFileSync(path.join(leadsRoot, "decision_log.md"), "utf8")).toBe("# Decision log\n");
+    expect(readdirSync(path.join(leadsRoot, "other"))).toEqual([]);
+    expect(readdirSync(path.join(leadsRoot, leadId))).toEqual([]);
   });
 
   it.each(["countersign", "reject"] as const)("refuses %s when ownership cannot be verified", async (action) => {

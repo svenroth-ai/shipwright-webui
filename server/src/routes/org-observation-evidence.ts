@@ -2,6 +2,7 @@ import type { Hono, MiddlewareHandler } from "hono";
 
 import { runLeadwrightOperatorCli } from "../core/leadwright-cli-client.js";
 import { type OrgFileReadDeps, orgFileReadCore } from "../external/org/file-read.js";
+import { decisionOwnerFailure } from "../external/org/decision-owner.js";
 import { parseDecisionIdentity } from "../external/org/decision-request-common.js";
 import { parseProposedEntries } from "../external/org/proposed-entry-format.js";
 import { daemonTail, EVIDENCE_BULLET_RE, parseEvidence } from "../external/org/proposed-grammar.js";
@@ -19,6 +20,7 @@ const CODEX_KEY = /^_codex-[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 const UNAVAILABLE = { available: false };
 
 function proposalEvidence(deps: OrgFileReadDeps, timestamp: string, leadId: string) {
+  if (decisionOwnerFailure(deps.leadsRoot, leadId) !== null) return null;
   const file = orgFileReadCore(deps, "decisions-proposed.md");
   if (file.kind !== "file") return null;
   const matches = parseProposedEntries(file.body.toString("utf8")).filter(

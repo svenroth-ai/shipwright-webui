@@ -8,6 +8,7 @@ import * as cli from "../../core/leadwright-cli-client.js";
 import { CHECKOUT, SECRET, scriptedSpawn, secretDeps, type Scripted } from "../../core/leadwright-cli-client.test-fixtures.js";
 import { createOperatorRouteGuard } from "../../lib/operator-route-guard.js";
 import { resolveTrustedOrigins } from "../../lib/resolveTrustedOrigins.js";
+import { makeAssistant, writeAssistants } from "../../test/leadwright-state-fixture.js";
 import { createOrgApiRouter } from "../org.js";
 
 const route = "/api/org/decisions/observation-evidence";
@@ -22,7 +23,10 @@ const unavailable = { available: false };
 const invokeOperator = cli.runLeadwrightOperatorCli;
 
 let leadsRoot: string;
-beforeEach(() => { leadsRoot = mkdtempSync(path.join(tmpdir(), "org-observation-evidence-")); });
+beforeEach(() => {
+  leadsRoot = mkdtempSync(path.join(tmpdir(), "org-observation-evidence-"));
+  writeAssistants(leadsRoot, { [leadId]: makeAssistant(leadId) });
+});
 afterEach(() => {
   vi.restoreAllMocks();
   rmSync(leadsRoot, { recursive: true, force: true });
@@ -109,6 +113,22 @@ describe("authenticated proposal observation evidence", () => {
     expect(await (await request()).json()).toMatchObject({ available: true });
     expect(await (await request()).json()).toEqual(unavailable);
     expect(calls).toHaveLength(4);
+  });
+
+  it("withholds matching evidence if the proposal owner disappears during lookup", async () => {
+    seedProposal(uuid);
+    const { calls, request } = setup([contract(), response({ session: uuid, time, n: 7, text: quote })]);
+    const current = cli.runLeadwrightOperatorCli;
+    const lookup = vi.mocked(current).getMockImplementation()!;
+    vi.mocked(current).mockImplementation(async (...args) => {
+      const result = await lookup(...args);
+      writeAssistants(leadsRoot, {});
+      return result;
+    });
+    expect(await (await request()).json()).toEqual(unavailable);
+    expect(calls).toHaveLength(2);
+    expect(await (await request()).json()).toEqual(unavailable);
+    expect(calls).toHaveLength(2);
   });
 
   it("does not spawn an evidence command when the installed CLI does not advertise it", async () => {
