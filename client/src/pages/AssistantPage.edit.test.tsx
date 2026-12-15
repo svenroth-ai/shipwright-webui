@@ -84,17 +84,21 @@ describe("AssistantPage — Edit dialogs (WU 9B, AS-14)", () => {
   });
 
   // @covers FR-01.71
-  it("saves a raised cap with the explicitly chosen model", async () => {
+  it("replaces a saved older model only when the operator chooses Sonnet 5.5", async () => {
     setup();
+    page.mockResolvedValue(view({ budgetModel: "claude-sonnet-4-6" }));
     const calls = stubFetch({ "POST /api/org/leads/planner/settings/budget": { status: 200, body: { id: "planner", rev: 5, changed: true } } });
     renderPage();
     fireEvent.click(await screen.findByTestId("assistant-edit-budget"));
     const dialog = await screen.findByTestId("assistant-edit-dialog-budget");
+    const model = within(dialog).getByLabelText("Claude model for capped starts");
+    expect(model).toHaveValue("");
+    expect(within(dialog).getByText(/Saved model: claude-sonnet-4-6/)).toBeVisible();
     fireEvent.change(within(dialog).getByTestId("assistant-wizard-budget"), { target: { value: "150" } });
     expect(within(dialog).getByTestId("assistant-edit-save")).toBeDisabled();
-    fireEvent.change(within(dialog).getByLabelText("Claude model for capped starts"), { target: { value: "claude-sonnet-4-6" } });
+    fireEvent.change(within(dialog).getByLabelText("Claude model for capped starts"), { target: { value: "claude-sonnet-5-5" } });
     fireEvent.click(within(dialog).getByTestId("assistant-edit-save"));
-    await waitFor(() => expect(posts(calls)[0]?.body).toEqual({ rev: 4, change: { usd: 150, launchModel: "claude-sonnet-4-6" } }));
+    await waitFor(() => expect(posts(calls)[0]?.body).toEqual({ rev: 4, change: { usd: 150, launchModel: "claude-sonnet-5-5" } }));
   });
 
   // @covers FR-01.71

@@ -1,0 +1,1 @@
+- The learning Inbox groups pending proposals, and each observation source reports its status separately. Assistant budget settings offer Claude Sonnet 5.5 for verified managed starts and resumes. Existing model selections change only when edited.

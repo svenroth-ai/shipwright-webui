@@ -11,7 +11,7 @@ import { budgetReceiptPath } from "./model-proof.js";
 import { harness, TOKEN } from "./start-route.test-fixtures.js";
 
 const clock = Date.parse("2026-12-01T10:00:00.000Z");
-const budget = { window: "rolling-7d" as const, usd: 10, launch_model: "claude-sonnet-4-6" };
+const budget = { window: "rolling-7d" as const, usd: 10, launch_model: "claude-sonnet-5-5" };
 const daemon = { "x-leadwright-daemon-token": TOKEN };
 const firstPrompt = "/content:content-plan Plan the week - three posts";
 let fx: ReturnType<typeof makeLeadsFixture>;
@@ -30,9 +30,10 @@ function setup(mode: "start" | "resume", changes: {
   prior?: AssistantSessionRecord;
   writeError?: string;
   replaceOnWrite?: boolean;
+  terminalText?: string;
 } = {}) {
   const spec = { version: 1, model: budget.launch_model, sessionId: SESSION_UUID, mode, issuedAt: clock, usd: 10,
-    pauseAt: 0.85, hardStopAt: 0.95, priceAsOf: "2026-12-07", stage: "watches", ...changes.reply };
+    pauseAt: 0.85, hardStopAt: 0.95, priceAsOf: "2026-12-15", stage: "watches", ...changes.reply };
   let record = makeAssistant(ASSISTANT, { budget });
   const state = (): LeadwrightStateResult => ({ ok: true, state: { schemaVersion: 1, assistants: { [ASSISTANT]: record as never } } });
   let ready: (() => boolean) | undefined;
@@ -44,7 +45,7 @@ function setup(mode: "start" | "resume", changes: {
       assistantSession: changes.prior ?? { runId: "s0", assistant: ASSISTANT, mode: "start", startedAt: "2026-12-01T09:00:00.000Z",
         owner: { pid: 123, instance: "previous" }, interruptedAt: "2026-12-01T09:02:00.000Z", interruptReason: "process_exited" },
     } } : {}),
-    modelProof: { waitMs: 80, writeError: changes.writeError, replaceOnWrite: changes.replaceOnWrite, spawn: (opts: PtySpawnOpts) => {
+    modelProof: { waitMs: 80, terminalText: changes.terminalText, writeError: changes.writeError, replaceOnWrite: changes.replaceOnWrite, spawn: (opts: PtySpawnOpts) => {
       ready = opts.inputReady;
       expect(ready?.()).toBe(false);
       if (changes.afterSpawn !== undefined) record = { ...record, ...changes.afterSpawn };
@@ -79,7 +80,8 @@ describe("capped assistant terminal admission", () => {
   // @covers FR-01.10
   it.each([
     ["missing", { receipt: null }],
-    ["substituted", { receipt: { verified: false, model: "claude-haiku-4-5" } }],
+    ["substituted", { receipt: { verified: false, model: "claude-sonnet-5" } }],
+    ["sign-in screen", { terminalText: "Choose a login method\n  Claude account\n  Anthropic Console" }],
     ["late", { receipt: { observedAt: clock + 1 } }],
     ["stale", { receipt: { issuedAt: clock - 50_000 } }],
     ["different launch", { receipt: { mode: "resume" } }],
@@ -93,6 +95,16 @@ describe("capped assistant terminal admission", () => {
     expect(await res.json()).toEqual({ error: "assistant_model_unverified" });
     expect(h.ready).toBe(false);
     expect(h.kill).toHaveBeenCalledExactlyOnceWith(h.row().taskId);
+    expect(h.write).not.toHaveBeenCalled();
+  });
+
+  // @covers FR-01.10
+  it.each(["claude-sonnet-4-6", "claude-sonnet-5", "sonnet"])("refuses a process when the launch plan reports %s", async (model) => {
+    const h = setup("start", { reply: { model } });
+    const response = await h.post(daemon);
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: "assistant_model_unverified" });
+    expect(h.spawn).not.toHaveBeenCalled();
     expect(h.write).not.toHaveBeenCalled();
   });
 

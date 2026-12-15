@@ -251,7 +251,7 @@ export function deriveRows(a: AssistantWizardAnswers): FlightRow[] {
 }
 
 /** Mirrors the priced launch candidates in the WebUI server and Leadwright. */
-export const BUDGET_MODELS = ["claude-sonnet-4-6"] as const;
+export const BUDGET_MODELS = ["claude-sonnet-5-5"] as const;
 export const isBudgetModel = (model: string) => (BUDGET_MODELS as readonly string[]).includes(model);
 
 /** A plain nonnegative decimal in dollars, or null (empty or not such a number). */

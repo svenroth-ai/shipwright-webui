@@ -5,7 +5,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { readSmallRegularFile } from "../../core/session-info/small-file.js";
 import { readScreen } from "../assistant-answer/answer-screen.js";
 
-export const BUDGET_MODELS = ["claude-sonnet-4-6"] as const;
+export const BUDGET_MODELS = ["claude-sonnet-5-5"] as const;
 const PROOF_TTL_MS = 45_000;
 const WAIT_MS = 8_000;
 type Mode = "start" | "resume";

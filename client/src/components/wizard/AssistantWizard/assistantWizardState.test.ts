@@ -108,9 +108,9 @@ describe("budgetUsd — an empty field is unlimited and zero stops starts", () =
     expect(buildAssistantRecord({ ...READY, budgetUsd: "0.00" }).record).toMatchObject({ budget: { usd: 0 } });
     expect(finishCheck({ ...READY, budgetUsd: "0" }, [], undefined).ok).toBe(true);
     expect(finishCheck({ ...READY, budgetUsd: "12" }, [], undefined).ok).toBe(false);
-    const priced = { ...READY, budgetUsd: "12", budgetModel: "claude-sonnet-4-6" };
+    const priced = { ...READY, budgetUsd: "12", budgetModel: "claude-sonnet-5-5" };
     expect(finishCheck(priced, [], undefined).ok).toBe(true);
-    expect(buildAssistantRecord(priced).record).toMatchObject({ budget: { usd: 12, launch_model: "claude-sonnet-4-6" } });
+    expect(buildAssistantRecord(priced).record).toMatchObject({ budget: { usd: 12, launch_model: "claude-sonnet-5-5" } });
     expect(budgetUsd(" 12.50 ")).toBe(12.5);
     for (const bad of ["1e999", "0x10", "-5", "abc", "1e3"]) expect(budgetUsd(bad)).toBeNull();
     expect(finishCheck({ ...READY, budgetUsd: "1e999" }, [], undefined).ok).toBe(false);

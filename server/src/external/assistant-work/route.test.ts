@@ -67,7 +67,7 @@ describe("POST /api/external/assistant-work: what is started", () => {
     const body = arrange(fx);
     const filename = path.join(fx.leads, "leadwright.json");
     const state = JSON.parse(readFileSync(filename, "utf8"));
-    state.assistants.planner.budget = { window: "rolling-7d", usd, launch_model: "claude-sonnet-4-6" };
+    state.assistants.planner.budget = { window: "rolling-7d", usd, launch_model: "claude-sonnet-5-5" };
     writeFileSync(filename, JSON.stringify(state));
     expect((await h.post(body)).json).toEqual({ error: "limit_reached" });
     expect(h.spawn).not.toHaveBeenCalled();

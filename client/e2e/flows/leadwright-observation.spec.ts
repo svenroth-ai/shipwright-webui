@@ -71,7 +71,7 @@ test("reviews one pending learning, handles withdrawn evidence and shows indepen
   const edit = page.getByTestId("assistant-edit-dialog-budget");
   await edit.getByTestId("assistant-wizard-budget").fill("15");
   await expect(edit.getByTestId("assistant-edit-save")).toBeDisabled();
-  await edit.getByLabel("Claude model for capped starts").selectOption("claude-sonnet-4-6");
+  await edit.getByLabel("Claude model for capped starts").selectOption("claude-sonnet-5-5");
   await expect(edit.getByTestId("assistant-edit-save")).toBeEnabled();
   await edit.getByTestId("assistant-wizard-budget").fill("0");
   await expect(edit.getByTestId("assistant-edit-save")).toBeEnabled();
