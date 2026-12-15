@@ -1,6 +1,7 @@
 {
   "screens": {
     "board": null,
+    "board-list": null,
     "board-create-menu": null,
     "projects": null,
     "task-terminal": null

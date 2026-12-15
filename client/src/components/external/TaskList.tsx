@@ -293,7 +293,7 @@ function TaskListRow({ task }: { task: ExternalTask }) {
               onClick={(ev) => ev.stopPropagation()}
               data-nav-item
               data-testid={`task-list-link-${task.taskId}`}
-              className="min-w-0 rounded-sm no-touch-halo"
+              className="task-list-link min-w-0 rounded-sm no-touch-halo"
             >
               <span
                 className={
