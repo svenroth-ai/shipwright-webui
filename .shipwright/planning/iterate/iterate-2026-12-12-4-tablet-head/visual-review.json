@@ -1,0 +1,208 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-12-4-tablet-head",
+    "revision": "16c76bd4b55a1dd41f569718aaf16dabd1e28d4bf8e00b62154cbfa6667089ca",
+    "screens": [
+      {
+        "id": "board",
+        "route": "/",
+        "state": "Task Board with closed search and synthetic data",
+        "design": true,
+        "shots": {
+          "phone": {
+            "width": 390,
+            "built": "c004ee92c8810cc5b0957edd333917efe1f5484841ca1a7243c5d900684a47f8",
+            "console_errors": 0,
+            "mockup": "8137cb8a357750325e3bde91dc437a6e8832b53993f05ee8db5588befca1034a",
+            "distance": 0.7573550856726212
+          },
+          "desktop": {
+            "width": 1440,
+            "built": "5f0503b50736de34a41bf49b84e3c1d0a1f5f7b09ff4cd44d53422bdf00f65ca",
+            "console_errors": 0,
+            "mockup": "584c8415984188aa4665d319d36432d1806eeedc27a9904bc21629769bf0eddf",
+            "distance": 0.8021489197530864
+          }
+        },
+        "design_ref": "a053a45d46f7e9a033963c7c0253a5f59816dff051111200f8a18394836c6c58",
+        "design_inputs": "a0ff832a806f9f4012dd3f8e6c50cfd8a85d99757d0b6ff9bdc99340d1409c80"
+      },
+      {
+        "id": "board-search",
+        "route": "/",
+        "state": "Task Board with open search and synthetic data",
+        "design": false,
+        "shots": {
+          "phone": {
+            "width": 390,
+            "built": "abedc0c8a9f9233e922eb6ff64df939b1b88fce8a7b98de3939a3ed298211461",
+            "console_errors": 0
+          },
+          "desktop": {
+            "width": 1440,
+            "built": "ae3dbbf65a2b3d87a0178c34f2908502744061b84f1e651081d2d008aca4562d",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "triage",
+        "route": "/triage",
+        "state": "Triage with closed search and synthetic data",
+        "design": true,
+        "shots": {
+          "phone": {
+            "width": 390,
+            "built": "95af0ac98a0cfffb141a9f159556d155c6c9785e1b94cd68fb29e92efc6bea28",
+            "console_errors": 0,
+            "mockup": "fcc37ca4023400938c2fb71ae02740d989c50a4ecc81f3146d24225e1b3f7d14",
+            "distance": 0.8182464454976304
+          },
+          "desktop": {
+            "width": 1440,
+            "built": "cb85f0cb6ed2fafeeb86d1b348afcd2fd6acd289fe13a4e850a3740351666be9",
+            "console_errors": 0,
+            "mockup": "d231bfa8c26d87b9ffea3c1d7715ee5ad63b82258abf1461e261d26919cfea28",
+            "distance": 0.8178371913580247
+          }
+        },
+        "design_ref": "240919ec424c3cdd810fb8ed70148c1f30fcd326f0871e8a0c7f698089ddc9ce",
+        "design_inputs": "d113306a4652db94a0920de3888cb030bb6de663846053cd98eeb4cb39d19d7f"
+      },
+      {
+        "id": "triage-search",
+        "route": "/triage",
+        "state": "Triage with open search and synthetic data",
+        "design": false,
+        "shots": {
+          "phone": {
+            "width": 390,
+            "built": "38f46b041ef65e16a2734a39cfdeeb83ae70fb5d004480e826ef423099987d31",
+            "console_errors": 0
+          },
+          "desktop": {
+            "width": 1440,
+            "built": "f4ad784790f16a8eed21bd5fb714bfe7188ef0b0af8a780e30e26e64b29b2c20",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "log",
+        "route": "/projects/example/log",
+        "state": "Ship's Log with closed search and synthetic data",
+        "design": true,
+        "shots": {
+          "phone": {
+            "width": 390,
+            "built": "d1ee6c4b8199dfbea633b0caea30fb6b1d8c44fbcc16cb60394a4f81ba8ed8b0",
+            "console_errors": 0,
+            "mockup": "8a06a60723a23811b85e870034776cefbe056fd4f87e87ed2fab74cd8fa405b3",
+            "distance": 0.6456859885769838
+          },
+          "desktop": {
+            "width": 1440,
+            "built": "369dca3a5af153b6bb28f284f5dc8b3f3b4915b0e7faeec97cf9a01799a9f38a",
+            "console_errors": 0,
+            "mockup": "a8bdaa7b11084a8ffe393a0b988f59ce34f7402a795329c12a79fc934e87a057",
+            "distance": 0.6808711419753086
+          }
+        },
+        "design_ref": "b8b42eb2e6336d8fed2a8b05e195bf5e6a3870b4f85f2f1127b6a269eeca82df",
+        "design_inputs": "2e88deeff75447861e020d6e69cb3c022abe670d0d89d14d05823714c2450556"
+      },
+      {
+        "id": "log-search",
+        "route": "/projects/example/log",
+        "state": "Ship's Log with open search and synthetic data",
+        "design": false,
+        "shots": {
+          "phone": {
+            "width": 390,
+            "built": "791948d0953ec766a89c9133aed25352e476c7988bd0253b878a35c0789b9ffb",
+            "console_errors": 0
+          },
+          "desktop": {
+            "width": 1440,
+            "built": "8a50f7047b5902aa9aeb7f5cfb8385ee5acbbf01c45cfe94733ff5545d90fae1",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "3d9ff13f6a41db77346335c77381fba8ded0fc260907631cfa60ede608561537",
+    "verdict": "approve",
+    "scope": "Reviewed every capture in .shipwright/tablet-head-evidence/visual-r20 from scratch against the shared-elements reference set: 390/820/1180/1440 with search open and closed, plus expanded 820, both sheets, legend, 768-892 preview, create menu, grade shots and paging. After the CSS move the Ship's Log bar (title, pill, New, Open board) is intact. Nothing blocks; the 768 'Synth...' label is not blocking. The r19 missing logo is fixed. Chromium only; native iOS pending.",
+    "screens": {
+      "board": {
+        "desktop": {
+          "layout": "1440 and 1180: one-row bar, three lanes, no clipping or overflow. 820: one row (picker, sliders, terminal, New task, search). Lanes about 285 px with dots and a partly visible neighbour lane. In the expanded 820 shot the logo is present and the 59-character title wraps to 3 lines.",
+          "usability": "New task stays top right and reachable. Every 820 tool is in View and filters. Plain Claude moves into the 768 create menu. After a resize at 768 and 820 the selected lane is centred, its middle dot active and focus-ringed. Grade sheet and report are legible.",
+          "differences": "At 1440/1180 the build keeps its existing tool row and has no 'Task board' title; the unit requires desktop unchanged. At 820 the paging model matches the reference. The title and tools fold into one sliders button, per the owner's decision. The other differences are seed content."
+        },
+        "phone": {
+          "layout": "390: title picker, search, '+'. Segmented lanes with counts, boxed filter, full-width card. No overflow.",
+          "usability": "'+' and Launch are reachable, all lanes reachable through the tabs, text legible.",
+          "differences": "Matches board-390 in structure. The project name and counts differ because of the seed; not material."
+        }
+      },
+      "board-search": {
+        "desktop": {
+          "layout": "1440: the field sits inline and the bar stays one row. 1180: the field gets its own row, the existing arrangement (the Board segment icon renders as a tiny dot, cosmetic). 820: the field is in the one row. Expanded with Preview at 768/820/888/892: one 92 px row.",
+          "usability": "The label reads 'Synth...' at 768/820, 'Syntheti...' at 888 and 'Synthetic...' at 892. At 768 it is tight but legible and keeps its dot, chevron and tap target; not blocking. The create action and clear button stay reachable."
+        },
+        "phone": {
+          "layout": "390: the field replaces the title; the active toggle and '+' stay in the row. No overflow.",
+          "usability": "Placeholder fits and the clear button works. '+' and filter are reachable."
+        }
+      },
+      "triage": {
+        "desktop": {
+          "layout": "1440/1180: one-row bar (select, filter, group, sort, density, search). Legend on the chip row. 820: one row (title, select, sliders, '?', search), all plain icons. Rows wrap cleanly.",
+          "usability": "Every tool is in the 820 sheet (group, sort, then-by, density, severity, source, priority, domain, complexity). The legend opens under '?' at about 12 px. Text is legible.",
+          "differences": "At 1440/1180 the order matches the reference, with a density icon instead of layers. The 1440 row menu appears to be hover-only. At 820 the tools fold into sliders, '?' and search, per the owner's decision. The chip count comes from the seed."
+        },
+        "phone": {
+          "layout": "390: project select, search, sliders. The chip row scrolls on purpose; the cards are intact.",
+          "usability": "Filters and card menus are reachable, text legible.",
+          "differences": "Matches triage-390 in structure. The other differences come from the seed."
+        }
+      },
+      "triage-search": {
+        "desktop": {
+          "layout": "The field opens inline at 1440, 1180 and 820 (collapsed and expanded); the bar stays one row with no overlap.",
+          "usability": "Clear button and every tool stay reachable."
+        },
+        "phone": {
+          "layout": "390: the field replaces the title; toggle and sliders stay in the row.",
+          "usability": "Placeholder fits; clear and filters are reachable."
+        }
+      },
+      "log": {
+        "desktop": {
+          "layout": "Title bar checked after the CSS move. 1440: back, title, pill and subtitle, then search, New and Open board in one row. 1180: same head. 820: one row; the subtitle truncates and the pill stays beside the title. In the expanded 820 shot the title truncates and Open board becomes an icon. No overflow.",
+          "usability": "New (with chevron) and Open board are visible and reachable at every width. Pill and title stay legible and nothing overlaps.",
+          "differences": "Matches the 1440/1180/820 references in head order and body. The build boxes the search and back buttons where the reference draws them plain; this is minor and not this unit's change. The thinner body comes from the seed."
+        },
+        "phone": {
+          "layout": "390: back, truncated title, search, '+', board icon; single-column cards. No overflow.",
+          "usability": "'+' and Plan it are reachable. Text legible.",
+          "differences": "Matches log-390 in structure. The missing grade and logbook come from the seed."
+        }
+      },
+      "log-search": {
+        "desktop": {
+          "layout": "1440: the field opens inline before the boxed toggle in one row. 1180: own row, the existing arrangement. 820: inside the one row (title truncated, pill kept, New becomes '+', Open board an icon). Expanded 820: the title wraps above the pill within the 92 px bar. No overlap.",
+          "usability": "Create, Open board and the clear button stay reachable."
+        },
+        "phone": {
+          "layout": "390: the field sits between back and the toggle; the placeholder is cut to 'Search ite'. No overflow.",
+          "usability": "Field, clear and '+' are tappable. The cut placeholder is cosmetic."
+        }
+      }
+    }
+  }
+}

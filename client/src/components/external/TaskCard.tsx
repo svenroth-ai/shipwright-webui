@@ -183,7 +183,7 @@ export function TaskCard({ task }: Props) {
               }
             >
               <Icon className={`shrink-0 ${iconClass(task.state)}`} size={14} aria-hidden="true" />
-              <span className="task-card-title line-clamp-2">{task.title}</span>
+              <span className="task-card-title line-clamp-2" title={task.title}>{task.title}</span>
             </div>
           </div>
 

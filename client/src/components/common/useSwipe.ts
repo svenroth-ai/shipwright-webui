@@ -97,9 +97,14 @@ export function useSwipe({ onSwipe, onDrag, threshold = SWIPE_MIN_PX, enabled = 
       end();
       if (direction) onSwipe?.(direction);
     },
-    onPointerCancel: end,
+    onPointerCancel: (e: PointerEvent<HTMLElement>) => {
+      if (gesture.current?.id !== e.pointerId) return;
+      dragged.current = false;
+      end();
+    },
     onClickCapture: (e: MouseEvent<HTMLElement>) => {
-      if (!dragged.current) return;
+      // A keyboard or assistive-technology click is not the drag's release.
+      if (!dragged.current || e.detail === 0) return;
       dragged.current = false;
       e.preventDefault();
       e.stopPropagation();

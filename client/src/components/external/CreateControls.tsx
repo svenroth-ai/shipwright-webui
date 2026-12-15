@@ -51,6 +51,7 @@ export interface CreateControlsProps {
   actionsLoading: boolean;
   previewEnabled: boolean;
   previewReadyTimeoutSeconds: number | null;
+  tabletTools?: boolean;
   /** projectId is set ONLY in cascade mode (the chosen project). */
   onSelect: (action: ActionDefinition, projectId?: string) => void;
 }
@@ -63,6 +64,7 @@ export function CreateControls({
   actionsLoading,
   previewEnabled,
   previewReadyTimeoutSeconds,
+  tabletTools = false,
   onSelect,
 }: CreateControlsProps) {
   const allProjects = activeProjectId === null;
@@ -132,6 +134,7 @@ export function CreateControls({
           {showMenu && (
             <CreateMenuSplitButton
               actions={menuActions}
+              plainOverflow={tabletTools && preview && menuActions.length ? plain : undefined}
               onSelect={(a) => onSelect(a)}
               isLoading={actionsLoading}
             />

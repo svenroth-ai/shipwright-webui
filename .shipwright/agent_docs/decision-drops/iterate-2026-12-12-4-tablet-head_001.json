@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-12-4-tablet-head",
+  "date": "2026-12-15",
+  "section": "Iterate: tablet title bar and board columns",
+  "title": "One stable title row and paged board columns on tablets",
+  "context": "At 820 pixels touch the Board, Triage and Ship's Log title bars wrapped to two rows and changed height, and the three board columns were too narrow to read.",
+  "decision": "Move the board and Triage tools behind one View and filters sheet at 820, page the board columns at about 285 pixels with the existing swipe primitive, open Ship's Log search inside the row, and count shifts inside the title bar in spec 120.",
+  "consequences": "The title bar keeps a constant height and every tool stays reachable; 1180 and 1440 are unchanged. Shared .page-head rules for Ship's Log live in the global shell stylesheet, not a route sheet.",
+  "rationale": "Reusing the shared sheet and swipe primitives keeps focus, dismissal and gesture rules in one place instead of tuning the responsive fit loop or shrinking controls.",
+  "rejected": "Tuning the width-fit loop, shrinking tool sizes, and a separate tablet toolbar component.",
+  "commit": "",
+  "architecture_impact": "none",
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-12-4-tablet-head-surfaces.md",
+  "kind": "decision",
+  "supersedes_none": true
+}

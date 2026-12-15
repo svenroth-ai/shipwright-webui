@@ -1,0 +1,10 @@
+{
+  "screens": {
+    "board": "a053a45d46f7e9a033963c7c0253a5f59816dff051111200f8a18394836c6c58",
+    "board-search": null,
+    "triage": "240919ec424c3cdd810fb8ed70148c1f30fcd326f0871e8a0c7f698089ddc9ce",
+    "triage-search": null,
+    "log": "b8b42eb2e6336d8fed2a8b05e195bf5e6a3870b4f85f2f1127b6a269eeca82df",
+    "log-search": null
+  }
+}

@@ -67,10 +67,28 @@ describe("useSwipe", () => {
     const onClick = vi.fn();
     render(<Area onClick={onClick} />);
     drag(-30, 0);
-    fireEvent.click(screen.getByText("inside"));
-    expect(onClick).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByText("inside"));
+    const el = screen.getByText("inside");
+    fireEvent.click(el, { detail: 0 }); // Keyboard or assistive technology activation.
     expect(onClick).toHaveBeenCalledTimes(1);
+    fireEvent.click(el, { detail: 1 });
+    expect(onClick).toHaveBeenCalledTimes(1);
+    fireEvent.click(el, { detail: 1 });
+    expect(onClick).toHaveBeenCalledTimes(2);
+  });
+
+  it("clears a cancelled horizontal gesture without swallowing the next activation", () => {
+    const onClick = vi.fn();
+    const onDrag = vi.fn();
+    const onSwipe = vi.fn();
+    render(<Area onClick={onClick} onDrag={onDrag} onSwipe={onSwipe} />);
+    const el = screen.getByText("inside");
+    pointer("pointerdown", el, 200, 200);
+    pointer("pointermove", el, 100, 200);
+    pointer("pointercancel", el, 100, 200);
+    fireEvent.click(el, { detail: 1 });
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(onSwipe).not.toHaveBeenCalled();
+    expect(onDrag.mock.calls).toEqual([[-100], [0]]);
   });
 
   it("reports the live travel for reveal actions and resets it at the end", () => {

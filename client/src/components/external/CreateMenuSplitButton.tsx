@@ -59,12 +59,15 @@ interface CreateMenuSplitButtonProps {
   onSelect: (action: ActionDefinition) => void;
   /** True while `useProjectActions` is loading. Disables the whole button. */
   isLoading?: boolean;
+  /** A shortcut that moves into this menu when the tablet row is very tight. */
+  plainOverflow?: ActionDefinition;
 }
 
 export function CreateMenuSplitButton({
   actions,
   onSelect,
   isLoading = false,
+  plainOverflow,
 }: CreateMenuSplitButtonProps) {
   const [open, setOpen] = useState(false);
   const handoff = useDialogHandoff();
@@ -79,6 +82,7 @@ export function CreateMenuSplitButton({
     <div
       className="btn-primary-split shadow-sm"
       data-testid="create-menu-split-button"
+      data-plain-overflow={Boolean(plainOverflow) || undefined}
     >
       <button
         type="button"
@@ -124,7 +128,7 @@ export function CreateMenuSplitButton({
                 direct pipeline/task/iterate actions follow; register-manually is
                 the escape hatch. */}
             <GuidedWizardSection />
-            {actions.map((a) => {
+            {(plainOverflow ? [...actions, plainOverflow] : actions).map((a) => {
               const v = actionVisual(a.id);
               const Icon = v.icon;
               // Subtitle: prefer the mockup-locked copy; fall back to whatever

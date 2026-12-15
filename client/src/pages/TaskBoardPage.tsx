@@ -52,7 +52,7 @@
  *   board-filter-menu-item-<state>.
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -71,14 +71,15 @@ import { TaskDialogHost } from "../components/external/TaskDialogHost";
 import { ViewToggle, type TaskBoardView } from "../components/external/ViewToggle";
 import { CreateControls } from "../components/external/CreateControls";
 import { ProjectFilterDropdown } from "../components/external/ProjectFilterDropdown";
-import { ComplianceGradeBadge } from "../components/compliance/ComplianceGradeBadge";
+import { ComplianceGradeSlot } from "../components/compliance/ComplianceGradeBadge";
 import { BoardFilterToolbar } from "../components/external/BoardFilterToolbar";
 import { useBoardFilters } from "../hooks/useBoardFilters";
 import { useOrgChartPresence } from "../hooks/useOrgChartPresence";
 import { PageHead } from "../components/common/PageHead";
 import { DensityToggle } from "../components/command/DensityToggle";
 import { useCreateActionParam } from "../hooks/useCreateActionParam";
-import { useWidthClass } from "../hooks/useWidthClass";
+import { useTabletTools, useWidthClass } from "../hooks/useWidthClass";
+import { TabletBoardFilters } from "../components/external/TabletBoardFilters";
 import { NewIssueModal } from "../components/external/NewIssueModal";
 import { PipelineLaneCard } from "../components/external/PipelineLaneCard";
 import { CampaignsLane } from "../components/external/CampaignsLane";
@@ -109,6 +110,17 @@ export default function TaskBoardPage() {
   // Phone: the project picker is the app bar's title; view, density and the
   // filters live in the board's filter sheet (PhoneBoard).
   const isPhone = useWidthClass() === "compact";
+  const tabletTools = useTabletTools();
+  const boardRef = useRef<HTMLDivElement>(null);
+  const tabletFiltersRef = useRef<HTMLButtonElement>(null);
+  const focusBoardTools = () => {
+    const header = boardRef.current?.querySelector('.page-head');
+    const replacement = tabletFiltersRef.current
+      ?? header?.querySelector<HTMLElement>('.board-view-switch [aria-checked="true"]')
+      ?? header?.querySelector<HTMLElement>('.page-head-search input, .page-head-search-toggle');
+    replacement?.focus();
+    return Boolean(replacement && document.activeElement === replacement);
+  };
   // iterate 3.7h (2026-04-22): use the GLOBAL (projectId-less) cache entry —
   // ProjectFilterDropdown also uses this so both consumers share it. Filter
   // happens client-side below via `projectFiltered`. The per-filter query-key
@@ -301,7 +313,7 @@ export default function TaskBoardPage() {
   };
 
   return (
-    <div
+    <div ref={boardRef}
       className="flex h-full flex-col bg-[var(--color-bg)]"
       data-testid="task-board-page"
     >
@@ -309,57 +321,50 @@ export default function TaskBoardPage() {
           (PageHead's `left` slot); `chrome-dark-controls` flips the --color-*
           aliases so the controls read on taupe. The compliance pill (FR-01.43)
           shows for one selected project only — a grade cannot be aggregated. */}
-      <PageHead title="Task board"
-        testId="task-board-header"
-        searchPlacement={isPhone ? "start" : "end"}
-        leftClassName="chrome-dark-controls"
-        toolsClassName="chrome-dark-controls"
-        actionsClassName="chrome-dark-controls"
-        search={{
-          value: filters.search,
-          onChange: filters.setSearch,
-          label: "Filter tasks by title or description",
-          placeholder: "Filter tasks…",
-          testId: "board-search-input",
-        }}
-        left={
-          isPhone ? (
-            <>
-              <ProjectFilterDropdown fluid />
-              {activeProjectId && <ComplianceGradeBadge projectId={activeProjectId} />}
-            </>
+      <ComplianceGradeSlot projectId={activeProjectId} inSheet={tabletTools} fallbackFocus={focusBoardTools}>
+        {(grade) => <PageHead title="Task board"
+          testId="task-board-header"
+          singleRow={tabletTools}
+          searchPlacement={isPhone ? "start" : "end"}
+          leftClassName="chrome-dark-controls"
+          toolsClassName="chrome-dark-controls"
+          actionsClassName="chrome-dark-controls"
+          search={{
+            value: filters.search,
+            onChange: filters.setSearch,
+            label: "Filter tasks by title or description",
+            placeholder: "Filter tasks…",
+            testId: "board-search-input",
+          }}
+          left={<>
+            <ProjectFilterDropdown fluid={isPhone || tabletTools} />
+            {!tabletTools && grade}
+            {!isPhone && !tabletTools && <div className="board-head-divider h-6 w-px bg-[var(--color-border)]" aria-hidden="true" />}
+          </>}
+          tools={isPhone ? undefined : tabletTools ? (
+            <TabletBoardFilters filters={filters} view={view} onViewChange={setView} projectGrade={grade} triggerRef={tabletFiltersRef} focusReplacement={focusBoardTools} />
           ) : (
-            <>
-              <ProjectFilterDropdown />
-              {activeProjectId && <ComplianceGradeBadge projectId={activeProjectId} />}
-              <div className="board-head-divider h-6 w-px bg-[var(--color-border)]" aria-hidden="true" />
-            </>
-          )
-        }
-        tools={
-          isPhone ? undefined : (
             <>
               <ViewToggle value={view} onChange={setView} />
               <BoardFilterToolbar filters={filters} />
               <DensityToggle />
             </>
-          )
-        }
-        actions={
-          <CreateControls
-            activeProjectId={activeProjectId}
-            resolvedProjectId={resolvedProjectId}
-            realProjects={realProjects}
-            actionsList={actionsList}
-            actionsLoading={actionsQuery.isLoading}
-            previewEnabled={Boolean(actionsQuery.data?.preview.enabled)}
-            previewReadyTimeoutSeconds={
-              actionsQuery.data?.preview.ready_timeout_seconds ?? null
-            }
-            onSelect={openModal}
-          />
-        }
-      />
+          )}
+          actions={
+            <CreateControls
+              activeProjectId={activeProjectId}
+              resolvedProjectId={resolvedProjectId}
+              realProjects={realProjects}
+              actionsList={actionsList}
+              actionsLoading={actionsQuery.isLoading}
+              previewEnabled={Boolean(actionsQuery.data?.preview.enabled)}
+              previewReadyTimeoutSeconds={actionsQuery.data?.preview.ready_timeout_seconds ?? null}
+              tabletTools={tabletTools}
+              onSelect={openModal}
+            />
+          }
+        />}
+      </ComplianceGradeSlot>
 
       {/* Body — board (kanban) or list; render-state chain lives in
           TaskBoardBody (extracted so this grandfathered, size-capped file

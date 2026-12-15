@@ -33,11 +33,16 @@ export function rowOverflows(inner: HTMLElement): boolean {
   return end.getBoundingClientRect().right + bleed > limit + 1;
 }
 
-export function useHeaderFit(ref: RefObject<HTMLElement | null>, compact: boolean, searchOpen: boolean): void {
+export function useHeaderFit(ref: RefObject<HTMLElement | null>, compact: boolean, searchOpen: boolean, singleRow = false): void {
   useLayoutEffect(() => {
     const header = ref.current;
     const inner = header?.querySelector<HTMLElement>(".inner");
     if (!header || !inner) return;
+
+    if (singleRow) {
+      delete header.dataset.fit;
+      return;
+    }
 
     const fit = () => {
       if (compact) {
@@ -77,5 +82,5 @@ export function useHeaderFit(ref: RefObject<HTMLElement | null>, compact: boolea
       resize?.disconnect();
       mutation?.disconnect();
     };
-  }, [ref, compact, searchOpen]);
+  }, [ref, compact, searchOpen, singleRow]);
 }

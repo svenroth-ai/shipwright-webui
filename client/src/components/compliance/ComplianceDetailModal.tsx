@@ -17,6 +17,8 @@ import { DocumentMarkdown } from "../external/SmartViewer/DocumentMarkdown";
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  aboveSheet?: boolean;
+  onCloseAutoFocus?: (event: Event) => void;
   grade: string;
   score: number;
   generatedAt: string;
@@ -27,6 +29,8 @@ interface Props {
 export function ComplianceDetailModal({
   open,
   onOpenChange,
+  aboveSheet = false,
+  onCloseAutoFocus,
   grade,
   score,
   generatedAt,
@@ -41,10 +45,12 @@ export function ComplianceDetailModal({
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 bg-black/40 backdrop-blur-[4px] z-40" />
+        <Dialog.Overlay data-compliance-layer className={`fixed inset-0 bg-black/40 backdrop-blur-[4px] ${aboveSheet ? 'z-[62]' : 'z-40'}`} />
         <Dialog.Content
+          data-compliance-layer
           aria-describedby={undefined}
-          className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 w-[760px] max-w-[min(92vw,var(--safe-w))] max-h-[85vh] overflow-y-auto bg-[var(--color-surface)] rounded-[var(--radius-card)] shadow-[var(--shadow-card)]"
+          onCloseAutoFocus={onCloseAutoFocus}
+          className={`fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 ${aboveSheet ? 'z-[63]' : 'z-50'} w-[760px] max-w-[min(92vw,var(--safe-w))] max-h-[85vh] overflow-y-auto bg-[var(--color-surface)] rounded-[var(--radius-card)] shadow-[var(--shadow-card)]`}
           data-testid="compliance-detail-modal"
         >
           <div className="p-6">

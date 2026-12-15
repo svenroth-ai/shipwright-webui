@@ -1,0 +1,106 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-12-4-tablet-head",
+    "date": "2026-12-15",
+    "unit": {
+      "status": "passed",
+      "passed": 13087,
+      "skipped": 53,
+      "total": 13140
+    },
+    "integration": {
+      "status": "not_run",
+      "reason": "No separate integration suite; browser journeys run against the isolated application stack."
+    },
+    "pgtap": {
+      "status": "not_run",
+      "reason": "No database change."
+    },
+    "e2e": {
+      "status": "passed",
+      "passed": 177,
+      "skipped": 0,
+      "total": 177
+    },
+    "design_fidelity": {
+      "status": "not_run",
+      "reason": "Independent visual review of the exact revision is recorded in visual-review.json."
+    },
+    "smoke": {
+      "status": "not_run",
+      "reason": "No separate smoke count; isolated browser journeys are counted as E2E."
+    },
+    "degraded": [],
+    "surface_verification": {
+      "surface": "web",
+      "runner": "npm --prefix client run test:e2e:chromium -- --workers=1 (24 spec files: tablet head/columns/edges/paging/card titles/preview, board 116/116b/117, shipslog 118, shared elements 119, motion 120, late sources 122, top bar 115, form footers, dialog contrast, board dnd, compliance grade 95, inbox devices 118)",
+      "exit_code": 0,
+      "tests_run": 177,
+      "evidence_path": ".shipwright/runtime/unit4-evidence/e2e-final3.json",
+      "timestamp": "2026-12-15T15:18:57.000Z"
+    },
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "At 820 touch the Board, Triage and Ship's Log title bars keep one constant 92 px row over time, search open and closed, with no overlap.",
+          "disposition": "tested",
+          "evidence": "mobile-app-tablet-head.spec.ts, mobile-app-tablet-head-tight.spec.ts, mobile-app-tablet-preview-head.spec.ts (768/820/888/892 with Preview); 120-motion-skeletons.spec.ts layout-shift counter now includes the title bar; independent visual receipt board, triage, log and their search states"
+        },
+        {
+          "behavior": "Every former Board and Triage toolbar tool is reachable and works from the View and filters sheet at 820 touch.",
+          "disposition": "tested",
+          "evidence": "mobile-app-tablet-head.spec.ts sheet journeys, TabletBoardPages.test.tsx, useTabletTools.test.ts; visual receipt sheet captures"
+        },
+        {
+          "behavior": "Board columns page at about 285 px with dots at upright 768-899 touch; every column is reachable by swipe, visible buttons and keyboard; a swipe never opens or moves a task; selection stays centred across a resize.",
+          "disposition": "tested",
+          "evidence": "mobile-app-tablet-columns-fit.spec.ts, mobile-app-tablet-paging-resize.spec.ts, 117-board-desk-lanes.spec.ts, board-dnd-status-decouple.spec.ts, TabletBoardPages.test.tsx, useSwipe.test.tsx"
+        },
+        {
+          "behavior": "A 60 character card title wraps to at most three lines at 820 touch and the full title stays available.",
+          "disposition": "tested",
+          "evidence": "mobile-app-tablet-card-titles.spec.ts"
+        },
+        {
+          "behavior": "The Ship's Log search at 820 opens inside the one row; the Triage legend opens under its question mark at 12 px or more; Plain Claude stays reachable in the create menu on narrow tablets.",
+          "disposition": "tested",
+          "evidence": "mobile-app-tablet-head.spec.ts log and legend cases, mobile-app-tablet-edges.spec.ts, 118-shipslog-projects.spec.ts"
+        },
+        {
+          "behavior": "At 1180 touch and 1440 mouse the Board, Triage and Ship's Log title bars are unchanged and no visual baseline changed.",
+          "disposition": "tested",
+          "evidence": "mobile-app-tablet-head.spec.ts 1180 and 1440 cases; wide-compare of 12 header states against the base (identical); full 177 case impacted Chromium set"
+        },
+        {
+          "behavior": "The compliance report keeps its sheet open when the device is rotated and returns keyboard focus to a visible control on close.",
+          "disposition": "tested",
+          "evidence": "95-compliance-grade.spec.ts rotation and focus cases"
+        },
+        {
+          "behavior": "Behaviour on a physical iPhone or iPad (Safari, Home Screen)",
+          "disposition": "untestable",
+          "reason_code": "requires-physical-device",
+          "reason": "needs a real device; Chromium emulation covers layout only"
+        }
+      ],
+      "counts": {
+        "testable": 7,
+        "tested": 7,
+        "untestable": 1,
+        "untested_testable": 0
+      },
+      "enumeration_basis": {
+        "acs": 3,
+        "covered_acs": 3
+      }
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-12-4-tablet-head",
+    "commit": "5563b995c654c7f8f85fb6e603405b811596668f",
+    "dirty": true,
+    "base": null,
+    "release": null
+  }
+}

@@ -19,7 +19,7 @@
  */
 
 import { Search } from 'lucide-react';
-import { useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 import { useWidthClass } from '../../hooks/useWidthClass';
 import { HeaderSearchField, type HeaderSearchApi } from '../shell/HeaderSearch';
@@ -58,6 +58,8 @@ interface PageHeadProps {
   search?: HeaderSearchApi;
   /** `start` puts the magnifier before the actions, on screen and in Tab order. */
   searchPlacement?: 'start' | 'end';
+  /** The narrow touch toolbar exposes only controls that fit on one row. */
+  singleRow?: boolean;
   /** testid on the `<header>` element. */
   testId?: string;
   /** testid on the title `<h1>`. */
@@ -81,22 +83,31 @@ export function PageHead({
   search,
   searchPlacement = 'end',
   back,
+  singleRow = false,
 }: PageHeadProps) {
   const ref = useRef<HTMLElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
+  const returnSearchFocus = useRef(false);
   const compact = useWidthClass() === 'compact';
   const [userOpened, setUserOpened] = useState(false);
   const searchOpen = !!search && (userOpened || search.value !== '');
-  useHeaderFit(ref, compact, searchOpen);
+  useHeaderFit(ref, compact, searchOpen, singleRow);
+
+  useLayoutEffect(() => {
+    if (!searchOpen && returnSearchFocus.current) {
+      returnSearchFocus.current = false;
+      toggleRef.current?.focus();
+    }
+  }, [searchOpen]);
 
   const closeSearch = () => {
+    returnSearchFocus.current = true;
     setUserOpened(false);
-    toggleRef.current?.focus();
   };
   const hasActions = actions !== undefined && actions !== null;
 
   return (
-    <header ref={ref} className="page-head" data-testid={testId} data-search={searchOpen ? 'open' : undefined}>
+    <header ref={ref} className="page-head" data-testid={testId} data-single-row={singleRow || undefined} data-search={searchOpen ? 'open' : undefined}>
       <div className={`inner${wide ? ' wide' : ''}`}>
         {back && <PageBack {...back} />}
         {left !== undefined ? (

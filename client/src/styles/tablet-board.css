@@ -1,0 +1,16 @@
+/* Only the touch portrait board mounts this wrapper. The desktop rail stays as-is. */
+.tablet-board-pages { display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; min-width: 0; }
+.board-scroll:has(.lane-strip[data-open="true"]) > .tablet-board-pages { flex: 1 0 min(420px, 70%); }
+.tablet-board-rail.board-rail { overflow-x: hidden; scroll-snap-type: none; }
+.tablet-board-rail > [data-board-column] { flex: 0 0 285px; min-width: 0; }
+.tablet-board-rail.board-end-gap { padding-bottom: 0; }
+/* The nearest scroll owner sets the finger's allowed directions. Leaving this
+   at auto lets the browser cancel a sideways pointer gesture inside a card. */
+.tablet-board-rail .board-column-scroll { touch-action: pan-y pinch-zoom; }
+.tablet-board-dots { display: flex; flex: none; justify-content: center; }
+.tablet-board-dots button,
+.tablet-board-filter { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 8px; color: #fff; }
+.tablet-board-dots button span { width: 8px; height: 8px; border-radius: 999px; background: var(--taupe); border: 1px solid #fff; }
+.tablet-board-dots button[aria-current="true"] span { width: 20px; background: #fff; border-color: var(--taupe); }
+.tablet-board-filter:active { background: rgba(255, 255, 255, .13); }
+.tablet-board-filter[data-active]::after { content: ''; position: absolute; width: 6px; height: 6px; border-radius: 50%; top: 10px; right: 10px; background: currentColor; }

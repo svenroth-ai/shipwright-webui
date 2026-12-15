@@ -19,7 +19,7 @@ import { PageHead } from "../components/common/PageHead";
 import { useProjects } from "../hooks/useProjects";
 import { useProjectFilter } from "../hooks/useProjectFilter";
 import { useProjectRuns } from "../hooks/useRunData";
-import { useWidthClass } from "../hooks/useWidthClass";
+import { useTabletTools, useWidthClass } from "../hooks/useWidthClass";
 import { useIntentReport } from "../hooks/useIntentReport";
 import { CaptainsDrawer } from "../components/shipslog/CaptainsDrawer";
 import { ScopedIteratePromptbox } from "../components/shipslog/ScopedIteratePromptbox";
@@ -51,6 +51,7 @@ export default function ShipsLogPage() {
   const setIntentOpen = (open: boolean) => setIntentOpenFor(open ? projectId : null);
   const intentReport = intentData?.status === "ok" ? intentData.report : null;
   const compact = useWidthClass() === "compact";
+  const tabletTools = useTabletTools();
   // The header search filters the iterate specs; keyed by project like the intent view.
   const [search, setSearch] = useState({ projectId, query: "" });
   const query = search.projectId === projectId ? search.query : "";
@@ -113,6 +114,7 @@ export default function ShipsLogPage() {
       <PageHead
         testId="ships-log-header"
         back={BACK}
+        singleRow={tabletTools}
         searchPlacement="start"
         title={
           <span className="sl-title">

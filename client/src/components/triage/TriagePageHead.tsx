@@ -3,11 +3,12 @@
  * title and one "View and filters" button (FR-01.38); else the count and the
  * header tools.
  */
-import { useWidthClass } from "../../hooks/useWidthClass";
+import { useTabletTools, useWidthClass } from "../../hooks/useWidthClass";
 import { PageHead } from "../common/PageHead";
 import { ProjectFilterDropdown } from "../external/ProjectFilterDropdown";
 import type { TriageFilterMenuProps } from "./TriageFilterMenu";
 import { TriageHeaderTools, triageSearch } from "./TriageHeaderTools";
+import { TriageLegendButton } from "./TriageLegendButton";
 import { TriageViewSheet } from "./TriageViewSheet";
 
 interface Props extends TriageFilterMenuProps {
@@ -23,6 +24,7 @@ interface Props extends TriageFilterMenuProps {
 
 export function TriagePageHead({ openCount, scopeId, onScopeChange, search, onSearch, legendHidden, view, facets, parkedCount }: Props) {
   const phone = useWidthClass() === "compact";
+  const tabletTools = useTabletTools();
   const count = <span data-testid="triage-header-count">({openCount ?? "–"})</span>;
   const viewProps = { view, facets, parkedCount };
 
@@ -46,12 +48,19 @@ export function TriagePageHead({ openCount, scopeId, onScopeChange, search, onSe
   return (
     <PageHead
       title="Triage"
+      singleRow={tabletTools}
       small={count}
       testId="triage-header"
       toolsAlign="end"
       toolsClassName="chrome-dark-controls triage-tools"
       search={triageSearch(search, onSearch)}
-      tools={<TriageHeaderTools {...viewProps} scopeId={scopeId} onScopeChange={onScopeChange} legendHidden={legendHidden} />}
+      tools={tabletTools ? (
+        <>
+          <ProjectFilterDropdown showCounts={false} value={scopeId} onChange={onScopeChange} fluid />
+          <TriageViewSheet {...viewProps} />
+          {legendHidden && <TriageLegendButton />}
+        </>
+      ) : <TriageHeaderTools {...viewProps} scopeId={scopeId} onScopeChange={onScopeChange} legendHidden={legendHidden} />}
     />
   );
 }

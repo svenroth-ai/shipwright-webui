@@ -30,8 +30,12 @@ interface Props {
   filters: ReturnType<typeof useBoardFilters>;
   view: TaskBoardView;
   onViewChange: (view: TaskBoardView) => void;
-  sort: PhoneListSort;
-  onSortChange: (sort: PhoneListSort) => void;
+  sort?: PhoneListSort;
+  onSortChange?: (sort: PhoneListSort) => void;
+  title?: string;
+  showLaneReset?: boolean;
+  projectGrade?: ReactNode;
+  onCloseAutoFocus?: (event: Event) => void;
 }
 
 function Row({ testId, checked, label, count, color, radio, onClick }: {
@@ -74,7 +78,7 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-export function BoardFilterSheet({ open, onOpenChange, filters: f, view, onViewChange, sort, onSortChange }: Props) {
+export function BoardFilterSheet({ open, onOpenChange, filters: f, view, onViewChange, sort, onSortChange, title = "Filters and view", showLaneReset, projectGrade, onCloseAutoFocus }: Props) {
   const { stateOptions, stateTotal, tagOptions } = useBoardFacets(f);
   const { density, setDensity } = useDensity();
   const lanes = useBoardLanePrefs();
@@ -83,7 +87,15 @@ export function BoardFilterSheet({ open, onOpenChange, filters: f, view, onViewC
   const sessionTotal = STATUS_FILTER_OPTIONS.reduce((n, o) => n + (f.statusCounts[o.value] ?? 0), 0);
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title="Filters and view" initialDetent="full" testId="board-filter-sheet">
+    <Sheet open={open} onOpenChange={onOpenChange} title={title} initialDetent="full" testId="board-filter-sheet" onCloseAutoFocus={onCloseAutoFocus}
+      onInteractOutside={projectGrade ? (event) => {
+        const target = event.detail.originalEvent.target;
+        // The report stays mounted across orientation changes, outside the
+        // sheet's portal. A touch closing it must not dismiss both layers.
+        if (target instanceof Element && target.closest('[data-compliance-layer]')) event.preventDefault();
+      } : undefined}
+    >
+      {projectGrade}
       <div className="filter-segment">
         <span className="filter-title">View</span>
         <SegmentedControl<TaskBoardView>
@@ -108,7 +120,7 @@ export function BoardFilterSheet({ open, onOpenChange, filters: f, view, onViewC
         />
       </div>
 
-      {view === "list" && (
+      {view === "list" && onSortChange && (
         <Group title="Sort">
           {PHONE_LIST_SORTS.map((o) => (
             <Row key={o.value} radio testId={`filter-sheet-sort-${o.value}`} checked={sort === o.value} label={o.label} onClick={() => onSortChange(o.value)} />
@@ -194,6 +206,9 @@ export function BoardFilterSheet({ open, onOpenChange, filters: f, view, onViewC
       )}
 
       <Group title="Lanes">
+        {showLaneReset && (
+          <Row testId="filter-sheet-show-all-lanes" checked={BOARD_LANE_IDS.every((id) => !lanes[id].hidden)} label="Show all" onClick={showAllLanes} />
+        )}
         {BOARD_LANE_IDS.map((id) => (
           <Toggle
             key={id}

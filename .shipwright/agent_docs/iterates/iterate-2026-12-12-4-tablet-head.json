@@ -1,0 +1,132 @@
+{
+  "run_id": "iterate-2026-12-12-4-tablet-head",
+  "date": "2026-12-15T15:18:57.844120Z",
+  "event_at": "2026-12-15T14:33:06.872775+00:00",
+  "type": "change",
+  "complexity": "medium",
+  "branch": "iterate/campaign-mobile-app-polish--4",
+  "spec": ".shipwright/planning/iterate/iterate-2026-12-12-4-tablet-head/plan.md",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-12-4-tablet-head",
+  "declared_removals": [],
+  "exemptions": {
+    "count": 10,
+    "items": [
+      {
+        "kind": "test_exemption",
+        "scope": "client/e2e/flows/116-board-phone.spec.ts::New task and Edit task are full-height sheets with their buttons in reach::FR-01.38",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/e2e/flows/116-board-phone.spec.ts::a lane can be hidden from the title bar's lane filter::FR-01.38",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/e2e/flows/116-board-phone.spec.ts::a long card title is shown in full in the three columns::FR-01.38",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/e2e/flows/116-board-phone.spec.ts::keeps the three columns, with lanes that collapse and a narrow bottom gap::FR-01.38",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/e2e/flows/116-board-phone.spec.ts::keeps the title-bar controls and offers no Undo::FR-01.38",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/e2e/flows/116-board-phone.spec.ts::the Undo toast starts right of the icon rail and the focus ring in a dialog is teal::FR-01.38",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/e2e/flows/116-board-phone.spec.ts::the card menu has equal 44px rows with centred labels::FR-01.38",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/e2e/flows/116-board-phone.spec.ts::turning the phone keeps the Edit sheet and what was typed::FR-01.38",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/e2e/flows/120-motion-skeletons.spec.ts::a 200px banner inserted ABOVE .inbox-body is still counted with the title-bar exclusion on::FR-01.64",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/e2e/flows/120-motion-skeletons.spec.ts::triage: a tile row pushed on its own (no title-bar node in the entry) is counted with the title-bar exclusion on::FR-01.64",
+        "reason_code": "tag-misfit"
+      }
+    ]
+  },
+  "risk_flags": [],
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "At 820 touch the Board, Triage and Ship's Log title bars keep one constant 92 px row over time, search open and closed, with no overlap.",
+        "disposition": "tested",
+        "evidence": "mobile-app-tablet-head.spec.ts, mobile-app-tablet-head-tight.spec.ts, mobile-app-tablet-preview-head.spec.ts (768/820/888/892 with Preview); 120-motion-skeletons.spec.ts layout-shift counter now includes the title bar; independent visual receipt board, triage, log and their search states"
+      },
+      {
+        "behavior": "Every former Board and Triage toolbar tool is reachable and works from the View and filters sheet at 820 touch.",
+        "disposition": "tested",
+        "evidence": "mobile-app-tablet-head.spec.ts sheet journeys, TabletBoardPages.test.tsx, useTabletTools.test.ts; visual receipt sheet captures"
+      },
+      {
+        "behavior": "Board columns page at about 285 px with dots at upright 768-899 touch; every column is reachable by swipe, visible buttons and keyboard; a swipe never opens or moves a task; selection stays centred across a resize.",
+        "disposition": "tested",
+        "evidence": "mobile-app-tablet-columns-fit.spec.ts, mobile-app-tablet-paging-resize.spec.ts, 117-board-desk-lanes.spec.ts, board-dnd-status-decouple.spec.ts, TabletBoardPages.test.tsx, useSwipe.test.tsx"
+      },
+      {
+        "behavior": "A 60 character card title wraps to at most three lines at 820 touch and the full title stays available.",
+        "disposition": "tested",
+        "evidence": "mobile-app-tablet-card-titles.spec.ts"
+      },
+      {
+        "behavior": "The Ship's Log search at 820 opens inside the one row; the Triage legend opens under its question mark at 12 px or more; Plain Claude stays reachable in the create menu on narrow tablets.",
+        "disposition": "tested",
+        "evidence": "mobile-app-tablet-head.spec.ts log and legend cases, mobile-app-tablet-edges.spec.ts, 118-shipslog-projects.spec.ts"
+      },
+      {
+        "behavior": "At 1180 touch and 1440 mouse the Board, Triage and Ship's Log title bars are unchanged and no visual baseline changed.",
+        "disposition": "tested",
+        "evidence": "mobile-app-tablet-head.spec.ts 1180 and 1440 cases; wide-compare of 12 header states against the base (identical); full 177 case impacted Chromium set"
+      },
+      {
+        "behavior": "The compliance report keeps its sheet open when the device is rotated and returns keyboard focus to a visible control on close.",
+        "disposition": "tested",
+        "evidence": "95-compliance-grade.spec.ts rotation and focus cases"
+      },
+      {
+        "behavior": "Behaviour on a physical iPhone or iPad (Safari, Home Screen)",
+        "disposition": "untestable",
+        "reason_code": "requires-physical-device",
+        "reason": "needs a real device; Chromium emulation covers layout only"
+      }
+    ],
+    "counts": {
+      "testable": 7,
+      "tested": 7,
+      "untestable": 1,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "acs": 3,
+      "covered_acs": 3
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "runner": "npm --prefix client run test:e2e:chromium -- --workers=1 (24 spec files: tablet head/columns/edges/paging/card titles/preview, board 116/116b/117, shipslog 118, shared elements 119, motion 120, late sources 122, top bar 115, form footers, dialog contrast, board dnd, compliance grade 95, inbox devices 118)",
+    "exit_code": 0,
+    "tests_run": 177,
+    "evidence_path": ".shipwright/runtime/unit4-evidence/e2e-final3.json",
+    "timestamp": "2026-12-15T15:18:57.000Z"
+  }
+}
