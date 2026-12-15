@@ -80,90 +80,61 @@
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 8,
+      "findings_count": 2,
       "findings": [
         {
-          "severity": "medium",
-          "category": "correctness",
-          "file": "client/src/components/external/TaskBoardColumns.tsx",
-          "line": 85,
-          "finding": "aria-roledescription draggable on the title link hides the link role from screen readers.",
-          "suggestion": "Use roleDescription draggable link or drop it.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "medium",
-          "category": "correctness",
-          "file": "client/e2e/flows/124-a11y-keyboard.spec.ts",
-          "line": 98,
-          "finding": "list row menu case filters axe nested-interactive on the tr role=button row (axeSkipsRow); exception only in a code comment.",
-          "suggestion": "Record the exception in the unit result as a known finding outside scope.",
-          "source": "code-reviewer"
-        },
-        {
           "severity": "low",
-          "category": "correctness",
-          "file": "client/src/components/external/TaskCard.tsx",
-          "line": 144,
-          "finding": "Stretched link hides card title tooltips and lc-path selection.",
-          "suggestion": "Raise those elements.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "architecture",
-          "file": "client/src/styles/projects-gallery.css",
-          "line": 26,
-          "finding": "Containing block only under .log-gallery .log-card.",
-          "suggestion": "Scope to .log-card.",
+          "category": "readability",
+          "file": "client/src/components/external/TaskList.tsx",
+          "line": 290,
+          "finding": "The inline comment says the title link 'IS the row's one Tab stop', but the row also has Tab stops for its Launch button and its actions menu. What the change actually guarantees, and what TaskList.test.tsx pins, is that the row itself is no longer a Tab stop and that the title is the row's only link.",
+          "suggestion": "Reword the comment to: 'the title link is the row's navigation stop; the row itself takes no Tab stop; the row click stays for mouse and touch'.",
           "source": "code-reviewer"
         },
         {
           "severity": "low",
           "category": "readability",
-          "file": "client/src/components/terminal/EmbeddedTerminal.tsx",
-          "line": 201,
-          "finding": "Line packing to hold the 311 baseline.",
-          "suggestion": "Acceptable.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "readability",
-          "file": "client/e2e/flows/124-a11y-keyboard.spec.ts",
-          "line": 16,
-          "finding": "Two imports from a11y-audit.",
-          "suggestion": "Merge.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "re-review",
-          "file": "delta de41224",
-          "line": 1,
-          "finding": "Re-review of roleDescription, .log-card scope and import merge: no findings, PASS.",
-          "suggestion": "none",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "re-review",
-          "file": "delta 3736d74",
-          "line": 1,
-          "finding": "Re-review round 2 (Dvorak letter guard, submenu climb): no findings, PASS.",
-          "suggestion": "none",
+          "file": "client/src/components/external/TaskList.tsx",
+          "line": 27,
+          "finding": "The testid inventory in the file header (lines 23-29) does not list the new task-list-link-<id>, and line 12 still describes 'Full row click' without mentioning the new title Link.",
+          "suggestion": "Add task-list-link-<id> to the testid list in the header.",
           "source": "code-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-15T17:05:07.175958+00:00",
+      "completed_at": "2026-12-15T22:18:10.210061+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
-      "parse_status": null,
+      "parse_status": "structured",
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "3736d74a1adabb6b7691517e5aa40725bf89736c"
+      "reviewed_commit": "774d43b43ac328ccfc76c4544f2dd1e9f1d66d93",
+      "reviewer_notes": "No shell was available, so I could not diff 3736d74a1..774d43b4 with git. I read the files at the worktree head and used main's tree at 111c34d70, C:/01_Development/shipwright-webui/client/e2e/flows/123-a11y-audit.spec.ts, as the old version of 123. Results by part. (a) The focus guard checks out. focusAfterTerminal marks the root it is given, and both callers pass the same element: EmbeddedTerminal rootRef at line 202 and TerminalSkipLink getRoot. That element carries data-testid=embedded-terminal, which is the element the guard looks up at useTerminalShellEffects.ts line 123 via term.element.closest. The 5 s window is kept per terminal in a WeakMap. The tests cover four cases: a normal focus, an open menu, after leaving this terminal, and after leaving a different terminal. (b) and (c) check out. The row has no role and no tabindex. The title Link stops propagation, so a click does not navigate twice. .task-list-link:focus-visible matches the card link ring exactly. Spec […truncated]",
+      "payload_sha256": "14d5718e75ace3989661f4a1d55587f9712bccd35313f8e2abe567bc22fc3d6f",
+      "payload_reviewed_commit": "774d43b43ac328ccfc76c4544f2dd1e9f1d66d93",
+      "misfit_verdicts": [
+        {
+          "kind": "verdict",
+          "scope": "client/e2e/flows/123-a11y-audit.spec.ts::an open dialog holds focus and Escape closes it::FR-01.38",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/e2e/flows/123-a11y-audit.spec.ts::closing the create dialog returns focus to the control that opened it::FR-01.38",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/e2e/flows/123-a11y-audit.spec.ts::the Install as app sheet passes axe and holds focus::FR-01.38",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/e2e/flows/123-a11y-audit.spec.ts::the arrow keys stay in an open create menu and project switcher (non-modal menus)::FR-01.38",
+          "reason_code": "accept"
+        }
+      ]
     },
     "doubt": {
       "review_type": "doubt",
@@ -330,14 +301,16 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-15T16:51:28.016686+00:00",
+      "completed_at": "2026-12-15T22:18:05.446066+00:00",
       "disposition": null,
       "recorded_by": "spec-reviewer",
-      "parse_status": null,
+      "parse_status": "structured",
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "7036f2c37e6cb03f1fb2b9e493468a2e71ab6f45"
+      "reviewed_commit": "774d43b43ac328ccfc76c4544f2dd1e9f1d66d93",
+      "payload_sha256": "9ddacba020aa365ec64bbec7c276887479f6b3a34f25a7084b3915a4b6645ee2",
+      "payload_reviewed_commit": "774d43b43ac328ccfc76c4544f2dd1e9f1d66d93"
     },
     "plan_internal": {
       "review_type": "plan_internal",
