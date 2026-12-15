@@ -1,0 +1,96 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-15-5-keyboard",
+    "date": "2026-12-15",
+    "unit": {
+      "status": "passed",
+      "passed": 6289,
+      "skipped": 0,
+      "total": 6289
+    },
+    "integration": {
+      "status": "not_run",
+      "reason": "No separate integration suite; browser journeys run against the isolated application stack."
+    },
+    "pgtap": {
+      "status": "not_run",
+      "reason": "No database change."
+    },
+    "e2e": {
+      "status": "passed",
+      "passed": 134,
+      "skipped": 2,
+      "total": 136
+    },
+    "design_fidelity": {
+      "status": "not_run",
+      "reason": "Independent visual review of the exact revision is recorded in visual-review.json."
+    },
+    "smoke": {
+      "status": "not_run",
+      "reason": "No separate smoke count; isolated browser journeys are counted as E2E."
+    },
+    "degraded": [],
+    "surface_verification": {
+      "surface": "web",
+      "runner": "npm --prefix client run test:e2e:chromium -- --workers=1 (6 changed spec files: 116b, 117, 123, 124-a11y-keyboard, V5, lead-board-surface); the full suite of 1239 tests was also run and compared with the base",
+      "exit_code": 0,
+      "tests_run": 136,
+      "evidence_path": ".shipwright/runtime/unit5-final/e2e-changed.json",
+      "timestamp": "2026-12-15T21:19:00.000Z"
+    },
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "A keyboard user leaves the embedded terminal with Ctrl+Shift+. (matched on the physical key, a letter on that key is ignored) or the skip link in front of it; focus lands on the next control; a late first connect never pulls focus back after leaving or into an open menu.",
+          "disposition": "tested",
+          "evidence": "terminal-exit-key.test.ts, TerminalSkipLink.test.tsx, useTerminalShellEffects.focusGuard.test.tsx, 124-a11y-keyboard.spec.ts (terminal at 390, 820, 1440), 123-a11y-audit.spec.ts"
+        },
+        {
+          "behavior": "Every drop-down menu is non-modal in one page layer, passes the accessibility scan and keeps the arrow keys.",
+          "disposition": "tested",
+          "evidence": "menus-non-modal.test.ts, menuLayer.test.ts, a11y-menu-walk helper in 124-a11y-keyboard.spec.ts and 123-a11y-audit.spec.ts, V5-flat-file-tree-context-menu.spec.ts"
+        },
+        {
+          "behavior": "A Board or Projects card is exactly one Tab stop (its title is the link); Space still moves a card between columns; card actions stay reachable.",
+          "disposition": "tested",
+          "evidence": "TaskCard.keydown.test.tsx, TaskCard.lead.test.tsx, TaskBoardColumns.test.tsx, ProjectLogCard.test.tsx, 124-a11y-keyboard.spec.ts, 116b-board-touch-sizes.spec.ts, 117-board-desk.spec.ts, lead-board-surface.spec.ts"
+        },
+        {
+          "behavior": "A create or edit dialog opened with the keyboard returns focus to its opener on Escape, Close and Save.",
+          "disposition": "tested",
+          "evidence": "useOpenerFocusReturn.test.tsx, 124-a11y-keyboard.spec.ts dialog journeys"
+        },
+        {
+          "behavior": "Look of the changed screens at 390, 820, 1180 and 1440 is unchanged or approved (Board, create menu, Projects, task terminal).",
+          "disposition": "tested",
+          "evidence": "independent visual receipt visual-review.json (verdict approve) bound to the exact application revision"
+        },
+        {
+          "behavior": "Behaviour with a real keyboard and screen reader on physical iPhone, iPad and Safari or Firefox shortcut tables",
+          "disposition": "untestable",
+          "reason_code": "requires-physical-device",
+          "reason": "needs a real device or browser not available here; the chord is verified against Claude Code, Codex and Chrome shortcut lists only"
+        }
+      ],
+      "counts": {
+        "testable": 5,
+        "tested": 5,
+        "untestable": 1,
+        "untested_testable": 0
+      },
+      "enumeration_basis": {
+        "acs": 4,
+        "covered_acs": 4
+      }
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-15-5-keyboard",
+    "commit": "55fe65009204a9fcbfe0999b0236fbe7e247e547",
+    "dirty": false,
+    "base": null,
+    "release": null
+  }
+}
