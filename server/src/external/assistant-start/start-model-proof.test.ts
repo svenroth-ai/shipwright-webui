@@ -4,9 +4,11 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { AssistantSessionRecord } from "../../core/task-assistant-session.js";
 import type { LeadwrightStateResult } from "../../core/leadwright-state-reader.js";
+import { ChunkedPtyWriter } from "../../terminal/pty-write-chunker.js";
 import type { PtySpawnOpts } from "../../terminal/pty-manager.js";
 import { makeAssistant } from "../../test/leadwright-state-fixture.js";
 import { ASSISTANT, makeLeadsFixture, SESSION_UUID, specReply } from "./assistant-start.test-fixtures.js";
+import { hashOf } from "../assistant-answer/answer-text.js";
 import { budgetReceiptPath } from "./model-proof.js";
 import { harness, TOKEN } from "./start-route.test-fixtures.js";
 
@@ -25,6 +27,11 @@ afterEach(() => fx.cleanup());
 
 function setup(mode: "start" | "resume", changes: {
   receipt?: Record<string, unknown> | null;
+  acceptance?: Record<string, unknown> | null;
+  premature?: boolean;
+  transcript?: boolean;
+  draft?: string;
+  prompt?: string;
   reply?: Record<string, unknown>;
   afterSpawn?: Record<string, unknown>;
   prior?: AssistantSessionRecord;
@@ -32,20 +39,31 @@ function setup(mode: "start" | "resume", changes: {
   replaceOnWrite?: boolean;
   terminalText?: string;
 } = {}) {
-  const spec = { version: 1, model: budget.launch_model, sessionId: SESSION_UUID, mode, issuedAt: clock, usd: 10,
+  const prompt = changes.prompt ?? firstPrompt;
+  const submit = () => {
+    if (changes.acceptance !== null) writeFileSync(fx.settingsPath.replace(/\.json$/, ".prompt-accepted.json"), JSON.stringify({
+      version: 1, sessionId: SESSION_UUID, mode, model: budget.launch_model, issuedAt: clock, observedAt: clock,
+      promptSha256: hashOf(prompt), ...changes.acceptance,
+    }));
+  };
+  const spec = { promptSha256: mode === "start" || changes.prior?.initialPrompt === "pending" ? hashOf(prompt) : null, version: 1, model: budget.launch_model, sessionId: SESSION_UUID, mode, issuedAt: clock, usd: 10,
     pauseAt: 0.85, hardStopAt: 0.95, priceAsOf: "2026-12-15", stage: "watches", ...changes.reply };
   let record = makeAssistant(ASSISTANT, { budget });
   const state = (): LeadwrightStateResult => ({ ok: true, state: { schemaVersion: 1, assistants: { [ASSISTANT]: record as never } } });
   let ready: (() => boolean) | undefined;
   const h = harness(fx, {
-    readState: state, reply: { kind: "ok", reply: specReply(fx, { modelProof: spec }) as never },
-    ...(mode === "resume" ? { transcript: true, task: {
+    readState: state, reply: { kind: "ok", reply: specReply(fx, { modelProof: spec, firstPromptLine: prompt }) as never },
+    ...(mode === "resume" ? { transcript: changes.transcript ?? true, task: {
       state: "awaiting_external_start",
       launchedAt: "2026-12-01T09:00:00.000Z",
       assistantSession: changes.prior ?? { runId: "s0", assistant: ASSISTANT, mode: "start", startedAt: "2026-12-01T09:00:00.000Z",
         owner: { pid: 123, instance: "previous" }, interruptedAt: "2026-12-01T09:02:00.000Z", interruptReason: "process_exited" },
     } } : {}),
-    modelProof: { waitMs: 80, terminalText: changes.terminalText, writeError: changes.writeError, replaceOnWrite: changes.replaceOnWrite, spawn: (opts: PtySpawnOpts) => {
+    modelProof: { waitMs: 80, terminalText: changes.terminalText, writeError: changes.writeError, replaceOnWrite: changes.replaceOnWrite, echo: (data) => {
+      if (data === "\r") submit();
+      return changes.draft ?? "❯ " + data + "\n──────────\n⏸ manual mode on · ? for shortcuts · ← for agents";
+    }, spawn: (opts: PtySpawnOpts) => {
+      if (changes.premature) submit();
       ready = opts.inputReady;
       expect(ready?.()).toBe(false);
       if (changes.afterSpawn !== undefined) record = { ...record, ...changes.afterSpawn };
@@ -64,7 +82,7 @@ describe("capped assistant terminal admission", () => {
     const screen = "❯\n──────────\n⏸ manual mode on · ? for shortcuts · ← for agents";
     const h = setup("start", { terminalText: screen });
     expect((await h.post(daemon)).status).toBe(200);
-    expect(h.write).toHaveBeenCalledTimes(1);
+    expect(h.write).toHaveBeenCalledTimes(2);
   });
 
   // @covers FR-01.10
@@ -81,7 +99,7 @@ describe("capped assistant terminal admission", () => {
     expect(argv).not.toContain("--fallback-model");
     expect(argv).not.toContain(firstPrompt);
     expect(h.ready).toBe(true);
-    if (mode === "start") expect(h.write).toHaveBeenCalledExactlyOnceWith(h.row().taskId, firstPrompt + "\r", "server", expect.any(Function), expect.any(Function));
+    if (mode === "start") expect(h.write.mock.calls.map((call) => call[1])).toEqual([firstPrompt, "\r"]);
     else expect(h.write).not.toHaveBeenCalled();
   });
 
@@ -144,7 +162,7 @@ describe("capped assistant terminal admission", () => {
     expect((await resumed.post(daemon)).status).toBe(200);
     expect(resumed.spawn.mock.calls[0][1]?.claude?.args.slice(0, 2)).toEqual(["--resume", SESSION_UUID]);
     expect(resumed.row().assistantSession?.initialPrompt).toBe("dispatched");
-    expect(resumed.write).toHaveBeenCalledExactlyOnceWith(resumed.row().taskId, firstPrompt + "\r", "server", expect.any(Function), expect.any(Function));
+    expect(resumed.write.mock.calls.map((call) => call[1])).toEqual([firstPrompt, "\r"]);
   });
 
   // @covers FR-01.10
@@ -152,5 +170,102 @@ describe("capped assistant terminal admission", () => {
     const h = setup("start", { reply: { model: "claude-haiku-4-5" } });
     expect((await h.post(daemon)).status).toBe(409);
     expect(h.spawn).not.toHaveBeenCalled();
+  });
+
+  // @covers FR-01.10
+  it.each([
+    ["missing", { acceptance: null }, 2],
+    ["mismatched digest", { acceptance: { promptSha256: hashOf("other") } }, 2],
+    ["foreign session", { acceptance: { sessionId: "other" } }, 2],
+    ["earlier launch", { acceptance: { issuedAt: clock - 1 } }, 2],
+    ["premature receipt", { premature: true }, 0],
+    ["busy terminal", { draft: "esc to interrupt" }, 1],
+    ["interrupted", { draft: "❯ " + firstPrompt + "\n──────────\n⏸ manual mode on · ? for shortcuts · ← for agents\nesc to interrupt" }, 1],
+    ["wrong draft", { draft: "❯ wrong\n──────────\n⏸ manual mode on · ? for shortcuts · ← for agents" }, 1],
+  ] as const)("refuses %s and never retries Enter", async (_label, changes, writes) => {
+    const h = setup("start", changes);
+    expect(await (await h.post(daemon)).json()).toEqual({ error: "assistant_prompt_outcome_unknown" });
+    expect(h.write).toHaveBeenCalledTimes(writes);
+    expect(h.row().assistantSession?.initialPrompt).toBe("dispatching");
+    expect(h.ready).toBe(false);
+  });
+
+  // @covers FR-01.10
+  it.each([true, false])("checks the full digest when only the tail is visible (matching %s)", async (matching) => {
+    const prompt = firstPrompt + "ü" + "x".repeat(1891 - Buffer.byteLength(firstPrompt + "ü"));
+    const draft = "Ready\n──────────\n" + prompt.slice(-829).match(/.{1,110}/g)!.join("\n  ") + "\n──────────\n⏸ manual mode on · ? for shortcuts · ← for agents";
+    const h = setup("start", { prompt, draft, acceptance: { promptSha256: hashOf(matching ? prompt : prompt.slice(-829)) } });
+    const chunks: string[] = [];
+    const writer = new ChunkedPtyWriter();
+    const entry = { pty: { write: (data: string) => { chunks.push(data); } } };
+    const write = h.write.getMockImplementation()!;
+    let drained = 0;
+    let submitted = 0;
+    h.write.mockImplementation((id, data, from, done) => {
+      if (data === "\r") submitted = performance.now();
+      writer.write(entry, data, (error) => {
+        if (error) return done?.(error);
+        if (data === prompt) drained = performance.now();
+        write(id, data, from, done);
+      });
+    });
+    expect((await h.post(daemon)).status).toBe(matching ? 200 : 409);
+    expect(chunks).toHaveLength(5);
+    expect(chunks.join("")).toBe(prompt + "\r");
+    expect(submitted - drained).toBeGreaterThanOrEqual(400);
+    expect(h.write.mock.calls.map((call) => call[1])).toEqual([prompt, "\r"]);
+  });
+
+  // @covers FR-01.10
+  it.each([undefined, "wrong"])("requires the launch digest before spawn (%s)", async (promptSha256) => {
+    const h = setup("start", { reply: { promptSha256 } });
+    expect((await h.post(daemon)).status).toBe(409);
+    expect(h.spawn).not.toHaveBeenCalled();
+  });
+
+  // @covers FR-01.10
+  it("keeps dispatched through resume and blocks replay while the transcript is absent", async () => {
+    const first = setup("start");
+    expect((await first.post(daemon)).status).toBe(200);
+    const prior = { ...first.row().assistantSession!, interruptedAt: new Date(clock).toISOString() };
+    const resumed = setup("resume", { prior });
+    expect((await resumed.post(daemon)).status).toBe(200);
+    expect(resumed.write).not.toHaveBeenCalled();
+    expect(resumed.row().assistantSession?.initialPrompt).toBe("dispatched");
+    const lost = setup("resume", { prior: { ...resumed.row().assistantSession!, interruptedAt: prior.interruptedAt }, transcript: false });
+    expect(await (await lost.post(daemon)).json()).toEqual({ error: "assistant_prompt_outcome_unknown" });
+    expect(lost.spawn).not.toHaveBeenCalled();
+  });
+
+  // @covers FR-01.10
+  it("accepts the ordinary shortcut footer after a draft", async () => {
+    const h = setup("start", { draft: "❯ " + firstPrompt + "\n──────────\n  ? for shortcuts" });
+    expect((await h.post(daemon)).status).toBe(200);
+    expect(h.write).toHaveBeenCalledTimes(2);
+  });
+
+  // @covers FR-01.10
+  it("rejects an old managed resume contract missing explicit null", async () => {
+    const h = setup("resume", { reply: { promptSha256: undefined } });
+    expect((await h.post(daemon)).status).toBe(409);
+    expect(h.spawn).not.toHaveBeenCalled();
+  });
+
+  // @covers FR-01.10
+  it.each(["duplicate", "throw", "interrupted", "new session", "submit failed"])("stops delivery on %s", async (fault) => {
+    const h = setup("start");
+    const write = h.write.getMockImplementation()!;
+    h.write.mockImplementation((taskId, data, from, done) => {
+      if (fault === "throw") throw Error("closed");
+      if (data === "\r") return done?.(Error("unknown delivery"));
+      write(taskId, data, from, done);
+      if (fault === "duplicate") done?.();
+      if (fault === "new session") h.store.patch(taskId, { sessionUuid: "different" });
+      if (fault === "interrupted") h.store.patch(taskId, { assistantSession: { ...h.row().assistantSession!, interruptedAt: new Date(clock).toISOString() } });
+    });
+    expect((await h.post(daemon)).status).toBe(409);
+    expect(h.write).toHaveBeenCalledTimes(fault === "submit failed" ? 2 : 1);
+    expect(h.row().assistantSession?.initialPrompt).toBe("dispatching");
+    expect(h.ready).toBe(false);
   });
 });

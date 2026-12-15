@@ -187,7 +187,7 @@ type Prior = Pick<ExternalTask, "state" | "launchedAt" | "assistantSession">;
 
 export type SlotClaim =
   | { ok: true; record: AssistantSessionRecord; prior: Prior }
-  | { ok: false; error: "task_not_found" | "launch_invalid_state" | "claim_changed" | "already_started" | "session_of_another_assistant" };
+  | { ok: false; error: "task_not_found" | "launch_invalid_state" | "claim_changed" | "already_started" | "session_of_another_assistant" | "assistant_prompt_outcome_unknown" };
 
 /** "free": never started; "interrupted": may start again (resume); "taken": refuse. */
 export function slotOf(row: Pick<ExternalTask, "launchedAt" | "assistantSession">): "free" | "interrupted" | "taken" {
@@ -215,6 +215,11 @@ export async function claimStartSlot(store: RunStore, taskId: string, assistant:
       if (row.claimedBy !== assistant) return void (result = { ok: false, error: "claim_changed" });
       if (slotOf(row) !== from) return void (result = { ok: false, error: "already_started" });
       if (row.assistantSession !== undefined && sessionAssistant(row.assistantSession) !== assistant) return void (result = { ok: false, error: "session_of_another_assistant" });
+      const initial = row.assistantSession?.initialPrompt;
+      if (initial === "dispatching" || (initial === "dispatched" && (mode !== "resume" || plan.pendingInitialPrompt))) {
+        return void (result = { ok: false, error: "assistant_prompt_outcome_unknown" });
+      }
+      if (initial === "dispatched") record.initialPrompt = initial;
       prior = { state: row.state, launchedAt: row.launchedAt, assistantSession: row.assistantSession };
       touched = row;
       Object.assign(row, { state: "awaiting_external_start", launchedAt: record.startedAt, assistantSession: record });

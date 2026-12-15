@@ -36,7 +36,8 @@
  * task list's lock BEFORE the process exists, and a failed spawn takes it
  * back. An interrupted session is started again only by a request (never by
  * the WebUI itself): with a transcript it resumes (`--resume`, the same
- * freshly checked perimeter), without one it starts fresh.
+ * freshly checked perimeter). Without a transcript, previously dispatched
+ * or uncertain managed input blocks a fresh start to prevent replay.
  */
 import { realpathSync } from "node:fs";
 import path from "node:path";
@@ -53,7 +54,8 @@ import { claudeArgv, claudeEnv, type ClaudeExecutable } from "./claude-launch.js
 import { checkFolderTrust, type FolderTrust } from "./folder-trust.js";
 import { ASSISTANT_ID_RE, checkLaunchSpec, type LaunchSpecFsDeps } from "./launch-spec-check.js";
 import { SPAWNED_RUNS, STARTS_IN_FLIGHT, STOP_WAIT_MS, assessLiveness, claimStartSlot, recordInterrupted, releaseStartSlot, sessionAssistant, slotOf, type RunStore } from "./session-run.js";
-import { awaitModelProof, budgetReceiptPath, checkModelProof, launchBudgetOf, sameLaunchBudget } from "./model-proof.js";
+import { hashOf } from "../assistant-answer/answer-text.js";
+import { promptAdmission, awaitModelProof, budgetReceiptPath, checkModelProof, launchBudgetOf, sameLaunchBudget } from "./model-proof.js";
 import { dispatchInitialPrompt } from "./initial-prompt.js";
 import { startCallerOf } from "./start-auth.js";
 
@@ -174,7 +176,9 @@ export function createStartRouter(deps: StartRouteDeps): Hono {
         slot = "interrupted";
       }
       if (task.assistantSession?.initialPrompt === "dispatching") return c.json({ error: "assistant_prompt_outcome_unknown" }, 409);
-      const transcript = (await deps.jsonlExistsOnDisk?.(task.sessionUuid)) ?? false;
+      const sessionUuid = task.sessionUuid;
+      const transcript = (await deps.jsonlExistsOnDisk?.(sessionUuid)) ?? false;
+      if (!transcript && task.assistantSession?.initialPrompt === "dispatched") return c.json({ error: "assistant_prompt_outcome_unknown" }, 409);
       if (slot === "free" && transcript) {
         return c.json({ error: "session_already_exists", message: "this task already has a session that was not started here" }, 409);
       }
@@ -194,6 +198,8 @@ export function createStartRouter(deps: StartRouteDeps): Hono {
       }
 
       const options: RunLeadwrightCliOptions = { ...deps.cliOptions, leadsRoot: deps.leadsRoot, sdkSessionsPath: deps.sdkSessionsPath };
+      // Leave room for both CLI calls, startup and admission inside the daemon's 60s request.
+      if (capped) options.timeoutMs = Math.min(options.timeoutMs ?? 10_000, 10_000);
       const contract = await checkContract(deps.leadwrightCheckoutRoot, options);
       if (contract.kind !== "ok") {
         const http = leadwrightCliHttp(contract);
@@ -233,7 +239,8 @@ export function createStartRouter(deps: StartRouteDeps): Hono {
         return c.json({ error: "launch_spec_refused" }, 409);
       }
       const plan = checked.plan;
-      const modelProof = capped ? checkModelProof(outcome.reply.modelProof, { budget, mode, sessionId: task.sessionUuid, now: now().getTime(), stage: originalAssistant?.stage ?? "watches" }) : null;
+      const modelProof = capped ? checkModelProof(outcome.reply.modelProof, { budget, mode, sessionId: sessionUuid, now: now().getTime(), stage: originalAssistant?.stage ?? "watches",
+        promptSha256: sendInitial ? hashOf(plan.firstPromptLine) : null }) : null;
       const receipt = modelProof === null ? null : budgetReceiptPath(plan.settingsPath);
       if ((capped && (modelProof === null || receipt === null)) || (holdInput && (deps.ptyManager.peekTerminalText === undefined ||
           deps.ptyManager.kill === undefined || deps.ptyManager.write === undefined))) {
@@ -242,7 +249,7 @@ export function createStartRouter(deps: StartRouteDeps): Hono {
 
       // The claim may have moved while Leadwright answered (about a second on Windows, spike 6a).
       const again = await deps.store.refreshRowFromDisk(taskId);
-      if (again?.claimedBy !== plan.assistant) return c.json({ error: "claim_changed" }, 409);
+      if (again?.claimedBy !== plan.assistant || again.sessionUuid !== sessionUuid) return c.json({ error: "claim_changed" }, 409);
       // A close that landed while Leadwright answered must not be followed by a terminal for the closed task.
       if (again.state === "done") return c.json({ error: "launch_invalid_state", state: again.state }, 409);
       const late = liveTerminal(taskId);
@@ -250,7 +257,7 @@ export function createStartRouter(deps: StartRouteDeps): Hono {
 
       let argv: string[];
       try {
-        argv = claudeArgv(plan, task.sessionUuid, task.title, mode, modelProof?.model, sendInitial);
+        argv = claudeArgv(plan, sessionUuid, task.title, mode, modelProof?.model, sendInitial);
       } catch (err) {
         console.warn(`[assistant-start] argv for ${taskId} refused: ${(err as Error).message}`);
         return c.json({ error: "launch_spec_refused" }, 409);
@@ -307,6 +314,7 @@ export function createStartRouter(deps: StartRouteDeps): Hono {
           if (deps.ptyManager.get(taskId) !== spawned) return false;
           const row = deps.store.get(taskId);
           if (row?.assistantSession?.runId !== claim.record.runId || row.claimedBy !== claimedBy || row.state === "done") return false;
+          if (capped && (row.sessionUuid !== sessionUuid || row.assistantSession.interruptedAt !== undefined)) return false;
           const state = deps.readState(deps.leadsRoot);
           const assistant = state.ok ? state.state.assistants?.[claimedBy] : undefined;
           return assistant?.status === "active" && assistant.stage === originalAssistant?.stage && sameLaunchBudget(budget, launchBudgetOf(assistant));
@@ -321,12 +329,25 @@ export function createStartRouter(deps: StartRouteDeps): Hono {
           return c.json({ error: "assistant_model_unverified" }, 409);
         }
         if (sendInitial) {
+          const admission = modelProof && receipt ? promptAdmission(receipt, modelProof, () => now().getTime(), current, deps.modelProofWaitMs) : null;
           const sent = await dispatchInitialPrompt({
             store: deps.store, taskId, runId: claim.record.runId, current, prompt: plan.firstPromptLine,
+            capped: admission ? {
+              screen: () => deps.ptyManager.peekTerminalText?.(taskId) ?? null,
+              verified: async () => {
+                const row = await deps.store.refreshRowFromDisk(taskId);
+                return row?.assistantSession?.runId === claim.record.runId && row.assistantSession.initialPrompt === "dispatching" &&
+                  row.assistantSession.interruptedAt === undefined && row.sessionUuid === sessionUuid && await admission.ready();
+              },
+              accepted: admission.admitted,
+            } : undefined,
             write: (data, onDone) => {
               inputReady = true;
-              deps.ptyManager.write?.(taskId, data, "server", onDone, () => !current());
-              inputReady = false;
+              try {
+                deps.ptyManager.write?.(taskId, data, "server", onDone, () => !current());
+              } finally {
+                inputReady = false;
+              }
             },
           });
           if (!sent || !current()) {

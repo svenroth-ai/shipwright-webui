@@ -23,7 +23,7 @@
 export const VENDORED_LEADWRIGHT_REVISION = "7c2375c";
 
 /** Source of the vendored state and CLI contracts carrying the optional managed budget fields. */
-export const VENDORED_LEADWRIGHT_BUDGET_REVISION = "24e851cf1706d768fd57354f2a8d2186f466fdca";
+export const VENDORED_LEADWRIGHT_BUDGET_REVISION = "ba73a5d944d840af44324a7015918f6466fb8299";
 
 /**
  * The oldest Leadwright commit this WebUI works with. 4a927cc is the first of CLI contract version 2 (it can start

@@ -44,7 +44,7 @@ const MODE_LINE = /^(?:!|#)(?=\s|$)/;
 const FOOTER_LINE = /^(?:\?|⏵|esc\b|ctrl[-+]|shift[-+])/i;
 /** A row of only horizontal box-drawing glyphs: a rule under the prompt (some Claude Code layouts frame the input with rules, not corners). Never part of a draft. */
 const RULE_LINE = /^[─━]{2,}$/;
-const NATIVE_FOOTER = "⏸ manual mode on · ? for shortcuts · ← for agents";
+export const NATIVE_FOOTER = "⏸ manual mode on · ? for shortcuts · ← for agents";
 const trailingOk = (rows: string[]): boolean => rows.every((r) => r === "" || RULE_LINE.test(r) || FOOTER_LINE.test(r));
 /** The dim placeholder is the whole row: `Try "..."` and nothing after the closing quote. */
 const PLACEHOLDER = /^Try ".*"$/;
