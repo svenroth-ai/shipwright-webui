@@ -16,6 +16,7 @@ const clock = Date.parse("2026-12-01T10:00:00.000Z");
 const budget = { window: "rolling-7d" as const, usd: 10, launch_model: "claude-sonnet-5-5" };
 const daemon = { "x-leadwright-daemon-token": TOKEN };
 const firstPrompt = "/content:content-plan Plan the week - three posts";
+const resumeIdle = "❯\n──────────\n\n⏸ manual mode on · ← for agents\n\n";
 let fx: ReturnType<typeof makeLeadsFixture>;
 
 beforeEach(() => {
@@ -28,6 +29,7 @@ afterEach(() => fx.cleanup());
 function setup(mode: "start" | "resume", changes: {
   receipt?: Record<string, unknown> | null;
   acceptance?: Record<string, unknown> | null;
+  changed?: "startup" | "draft" | "accepted";
   premature?: boolean;
   transcript?: boolean;
   draft?: string;
@@ -40,6 +42,7 @@ function setup(mode: "start" | "resume", changes: {
   terminalText?: string;
 } = {}) {
   const prompt = changes.prompt ?? firstPrompt;
+  const markChanged = () => writeFileSync(fx.settingsPath.replace(/\.json$/, ".model-changed"), "");
   const submit = () => {
     if (changes.acceptance !== null) writeFileSync(fx.settingsPath.replace(/\.json$/, ".prompt-accepted.json"), JSON.stringify({
       version: 1, sessionId: SESSION_UUID, mode, model: budget.launch_model, issuedAt: clock, observedAt: clock,
@@ -61,9 +64,11 @@ function setup(mode: "start" | "resume", changes: {
     } } : {}),
     modelProof: { waitMs: 80, terminalText: changes.terminalText, writeError: changes.writeError, replaceOnWrite: changes.replaceOnWrite, echo: (data) => {
       if (data === "\r") submit();
+      if (changes.changed === (data === "\r" ? "accepted" : "draft")) markChanged();
       return changes.draft ?? "❯ " + data + "\n──────────\n⏸ manual mode on · ? for shortcuts · ← for agents";
     }, spawn: (opts: PtySpawnOpts) => {
       if (changes.premature) submit();
+      if (changes.changed === "startup") markChanged();
       ready = opts.inputReady;
       expect(ready?.()).toBe(false);
       if (changes.afterSpawn !== undefined) record = { ...record, ...changes.afterSpawn };
@@ -87,7 +92,7 @@ describe("capped assistant terminal admission", () => {
 
   // @covers FR-01.10
   it.each(["start", "resume"] as const)("admits a priced %s after matching native evidence and keeps the paid prompt out of argv", async (mode) => {
-    const h = setup(mode);
+    const h = setup(mode, mode === "resume" ? { terminalText: resumeIdle } : {});
     const res = await h.post(daemon);
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ mode });
@@ -106,7 +111,9 @@ describe("capped assistant terminal admission", () => {
   // @covers FR-01.10
   it.each([
     ["draft-only footer on bare glyph", { terminalText: "❯\n──────────\n⏸ manual mode on" }],
+    ["resume status on startup", { terminalText: resumeIdle }],
     ["manual draft", { terminalText: "❯ draft\n──────────\n⏸ manual mode on · ? for shortcuts · ← for agents" }],
+    ["model changed despite receipt", { changed: "startup" }],
     ["manual prompt without proof", { receipt: null, terminalText: "❯\n──────────\n⏸ manual mode on · ? for shortcuts · ← for agents" }],
     ["missing", { receipt: null }],
     ["substituted", { receipt: { verified: false, model: "claude-sonnet-5" } }],
@@ -159,7 +166,7 @@ describe("capped assistant terminal admission", () => {
     expect(first.row().assistantSession?.initialPrompt).toBe("pending");
     expect(first.write).not.toHaveBeenCalled();
     const prior: AssistantSessionRecord = { ...first.row().assistantSession!, interruptedAt: new Date(clock).toISOString() };
-    const resumed = setup("resume", { prior });
+    const resumed = setup("resume", { prior, terminalText: resumeIdle });
     expect((await resumed.post(daemon)).status).toBe(200);
     expect(resumed.spawn.mock.calls[0][1]?.claude?.args.slice(0, 2)).toEqual(["--resume", SESSION_UUID]);
     expect(resumed.row().assistantSession?.initialPrompt).toBe("dispatched");
@@ -175,6 +182,8 @@ describe("capped assistant terminal admission", () => {
 
   // @covers FR-01.10
   it.each([
+    ["model changed before Enter", { changed: "draft" }, 1],
+    ["model changed after Enter", { changed: "accepted" }, 2],
     ["missing", { acceptance: null }, 2],
     ["mismatched digest", { acceptance: { promptSha256: hashOf("other") } }, 2],
     ["foreign session", { acceptance: { sessionId: "other" } }, 2],

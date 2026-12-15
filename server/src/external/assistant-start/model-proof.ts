@@ -53,6 +53,15 @@ export function budgetReceiptPath(settings: string): string | null {
   return settings.slice(0, -".json".length) + ".model-proof.json";
 }
 
+async function absent(filename: string): Promise<boolean> {
+  try {
+    await lstat(filename);
+    return false;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "ENOENT";
+  }
+}
+
 async function checkReceipt(filename: string, plan: ModelProof, now: () => number, submittedAt?: number): Promise<"verified" | "pending" | "refused"> {
   if (now() < plan.issuedAt || now() - plan.issuedAt > PROOF_TTL_MS) return "refused";
   try {
@@ -64,6 +73,8 @@ async function checkReceipt(filename: string, plan: ModelProof, now: () => numbe
     if (receipt?.version !== 1 || receipt.model !== plan.model || receipt.sessionId !== plan.sessionId ||
         receipt.mode !== plan.mode || receipt.issuedAt !== plan.issuedAt || !Number.isSafeInteger(receipt.observedAt) ||
         receipt.observedAt < plan.issuedAt || receipt.observedAt > now()) return "refused";
+    // A later native model change invalidates both previously issued receipts.
+    if (!await absent(filename.replace(/\.(?:model-proof|prompt-accepted)\.json$/, ".model-changed"))) return "refused";
     if (submittedAt === undefined) return receipt.verified === true ? "verified" : "refused";
     if (receipt.observedAt < submittedAt || !plan.promptSha256 || receipt.promptSha256 !== plan.promptSha256) return "refused";
     return "verified";
@@ -84,7 +95,7 @@ export async function awaitModelProof(input: {
     if (!input.current()) return false;
     const receipt = input.proof === null ? "verified" : await checkReceipt(input.proof.filename, input.proof.plan, input.now);
     if (receipt === "refused") return false;
-    const screen = readScreen(input.screen());
+    const screen = readScreen(input.screen(), receipt === "verified" && input.proof?.plan.mode === "resume");
     if (receipt === "verified" && screen.kind === "prompt" && screen.inputEmpty) return input.current();
     await delay(40);
   } while (performance.now() < deadline);
@@ -99,14 +110,9 @@ export function promptAdmission(filename: string, plan: ModelProof, now: () => n
   return {
     async ready(): Promise<boolean> {
       if (await checkReceipt(filename, plan, now) !== "verified") return false;
-      try {
-        await lstat(accepted);
-        return false;
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== "ENOENT") return false;
-        submittedAt = now();
-        return true;
-      }
+      if (!await absent(accepted)) return false;
+      submittedAt = now();
+      return true;
     },
     async admitted(): Promise<boolean> {
       const deadline = performance.now() + waitMs;

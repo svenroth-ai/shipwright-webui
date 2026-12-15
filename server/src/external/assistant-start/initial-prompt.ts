@@ -8,6 +8,7 @@ const POLL_MS = 50;
 const SETTLE_MS = 400;
 
 type Capped = {
+  resume: boolean;
   screen: () => string | null;
   verified: () => Promise<boolean>;
   accepted: () => Promise<boolean>;
@@ -100,7 +101,7 @@ async function sendCapped(
 ): Promise<boolean> {
   if (!await capped.verified()) return false;
   const baseline = capped.screen();
-  const empty = readScreen(baseline);
+  const empty = readScreen(baseline, capped.resume);
   if (baseline === null || empty.kind !== "prompt" || !empty.inputEmpty || prompt.trimEnd().endsWith("\\")) return false;
   if (!current()) return false;
 

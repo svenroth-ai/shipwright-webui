@@ -333,6 +333,7 @@ export function createStartRouter(deps: StartRouteDeps): Hono {
           const sent = await dispatchInitialPrompt({
             store: deps.store, taskId, runId: claim.record.runId, current, prompt: plan.firstPromptLine,
             capped: admission ? {
+              resume: mode === "resume",
               screen: () => deps.ptyManager.peekTerminalText?.(taskId) ?? null,
               verified: async () => {
                 const row = await deps.store.refreshRowFromDisk(taskId);

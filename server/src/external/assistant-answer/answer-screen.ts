@@ -69,7 +69,7 @@ function promptRowEmpty(row: string): boolean {
  * line is not). A screen with no border is read by its lowest glyph row, and only footer hints may follow it. No box
  * found: not visibly empty.
  */
-function inputBoxEmpty(screen: string): boolean {
+function inputBoxEmpty(screen: string, managedResume: boolean): boolean {
   const lines = screen.split("\n");
   const bottom = lastIndexWhere(lines, (l) => BOX_BOTTOM.test(l));
   if (bottom >= 0) {
@@ -87,13 +87,15 @@ function inputBoxEmpty(screen: string): boolean {
   if (
     lines[glyph].trim() === "❯" &&
     RULE_LINE.test(after[0] ?? "") &&
-    after[1] === NATIVE_FOOTER &&
-    after.slice(2).every((l) => l === "")
+    ((after[1] === NATIVE_FOOTER && after.slice(2).every((l) => l === "")) ||
+      // The managed resume status command leaves exactly one blank row.
+      (managedResume && after[1] === "" && after[2] === "⏸ manual mode on · ← for agents" &&
+        after.slice(3).every((l) => l === "")))
   ) return true;
   return trailingOk(rows.slice(glyph + 1));
 }
 
-export function readScreen(screen: string | null): ScreenState {
+export function readScreen(screen: string | null, managedResume = false): ScreenState {
   if (screen === null || screen.trim() === "") return { kind: "unavailable" };
   const tail = screen.split("\n").filter((l) => l.trim() !== "").slice(-WAITING_TAIL_LINES).join("\n");
   if (TRUST_CUES.some((re) => re.test(tail))) return { kind: "trust_dialog" };
@@ -102,7 +104,7 @@ export function readScreen(screen: string | null): ScreenState {
   const block = extractTerminalPrompt(screen);
   if (block !== null || menuMarker) return { kind: "menu", block };
   if (/esc to interrupt/i.test(tail)) return { kind: "busy" };
-  return { kind: "prompt", inputEmpty: inputBoxEmpty(screen) };
+  return { kind: "prompt", inputEmpty: inputBoxEmpty(screen, managedResume) };
 }
 
 const squash = (s: string): string => s.replace(/\s+/g, " ").trim();

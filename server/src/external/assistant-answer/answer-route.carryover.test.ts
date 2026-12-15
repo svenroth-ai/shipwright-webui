@@ -127,6 +127,18 @@ describe("the input box is anchored to its structure", () => {
   });
 
   const manual = "⏸ manual mode on · ? for shortcuts · ← for agents";
+  // @covers FR-01.10
+  it("allows only the managed resume idle shape with exactly one empty status row", () => {
+    const idle = "❯\n──────────\n\n⏸ manual mode on · ← for agents";
+    expect(readScreen(idle)).toEqual({ kind: "prompt", inputEmpty: false });
+    expect(readScreen(idle + "\n\n", true)).toEqual({ kind: "prompt", inputEmpty: true });
+    for (const bad of [idle.replace("❯", "❯ draft"), idle.replace("──────────", ""), idle.replace("\n\n", "\n"),
+      idle.replace("\n\n", "\n\n\n"), idle.replace("\n\n", "\nstatus\n"), idle + ".", idle + "\nmore",
+      "esc to interrupt\n" + idle, "Enter to confirm\n" + idle, "Do you trust the files in this folder\n" + idle]) {
+      expect(readScreen(bad, true)).not.toEqual({ kind: "prompt", inputEmpty: true });
+    }
+  });
+
   const line = "─".repeat(20);
   const prompt = `❯\n${line}\n${manual}`;
 
