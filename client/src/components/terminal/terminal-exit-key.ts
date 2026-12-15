@@ -13,10 +13,10 @@
  *    browser), Ctrl+Shift+Enter (one key from Claude Code's Ctrl+Enter), any Ctrl+Alt chord (AltGr on
  *    Swiss and German layouts), Escape and Tab (the shell's own).
  *
- * The keyboard cheat-sheet and the skip link in front of the terminal both name the chord.
+ * The skip link in front of the terminal names the chord (the shortcut registry maps Ctrl to Cmd on a Mac, so it carries no entry).
  */
 
-/** What the user reads, in the skip link and the cheat-sheet. */
+/** What the user reads, in the skip link. */
 export const TERMINAL_EXIT_KEY_LABEL = "Ctrl+Shift+.";
 
 export function isTerminalExitChord(ev: Pick<KeyboardEvent, "code" | "ctrlKey" | "shiftKey" | "altKey" | "metaKey">): boolean {

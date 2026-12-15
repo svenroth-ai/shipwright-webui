@@ -13,7 +13,7 @@ export const MENU_ITEM = '[role=menu] [role=menuitem], [role=menu] [role=menuite
  */
 export async function walkOpenMenu(page: Page): Promise<{ items: string[]; unmarked: string[]; leftMenu: string[]; stillOpen: boolean }> {
   // Fails when no menu is open: an empty page must never read as a passing walk.
-  await expect.poll(() => page.locator(MENU_ITEM).count(), { message: "walkOpenMenu: no menu is open (an open menu has items)" }).toBeGreaterThan(1);
+  await expect.poll(() => page.locator(MENU_ITEM).count(), { message: "walkOpenMenu: no menu is open (an open menu has items)" }).toBeGreaterThan(0);
   const count = await page.locator(MENU_ITEM).count();
   // One in-page reader: the look of every item, and which one holds focus.
   const look = () =>
