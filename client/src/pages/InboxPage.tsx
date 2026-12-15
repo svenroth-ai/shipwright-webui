@@ -89,10 +89,11 @@ export default function InboxPage() {
   // No server: no skeleton, "Loading…" or dash. Else the skeleton waits for what places ROWS (sessions, tasks, reminders)
   // and the mail warning; Leadwright's answers can take seconds and never hold the rows (FR-01.64).
   const away = useConnection() !== "online";
-  const checkLearnings = useOrgChartPresence() === "present" && !away;
+  // The app shell already reads the org chart. Observe it without issuing another GET from Inbox.
+  const checkLearnings = useOrgChartPresence(false) === "present" && !away;
   const pendingLearnings = usePendingLearnings(checkLearnings);
-  const learningCount = pendingLearnings.isError ? 0 : pendingLearnings.data?.entries.length ?? 0;
-  const learningIssue = pendingLearnings.isError || (pendingLearnings.data?.ambiguous ?? 0) > 0;
+  const learningCount = checkLearnings && !pendingLearnings.isError ? pendingLearnings.data?.entries.length ?? 0 : 0;
+  const learningIssue = checkLearnings && (pendingLearnings.isError || (pendingLearnings.data?.ambiguous ?? 0) > 0);
   const isLoading = !away && (sessionsLoading || tasksLoading || reminders.isLoading || mail.isPending);
   const latePending = !away && (assistantItems.isPending || folds.isPending || (checkLearnings && pendingLearnings.isPending));
   const slot = useLateSlot(isLoading, latePending, away);

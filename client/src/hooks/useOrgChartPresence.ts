@@ -28,8 +28,8 @@ export type OrgChartPresence = "loading" | "present" | "absent" | "broken";
  * cache entry `OrgPage.tsx` reads for the chart body — one fetch, many
  * consumers, no duplicate `GET /api/org/org-chart` (code-review fix).
  */
-export function useOrgChartPresence(): OrgChartPresence {
-  const query = useOrgChart();
+export function useOrgChartPresence(read = true): OrgChartPresence {
+  const query = useOrgChart(read);
 
   if (query.isPending) return "loading";
   if (query.isSuccess) return "present";

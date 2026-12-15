@@ -29,10 +29,11 @@ import { fetchOrgChart } from "../lib/orgApi";
 
 export const ORG_CHART_QUERY_KEY = ["org", "chart"] as const;
 
-export function useOrgChart() {
+export function useOrgChart(enabled = true) {
   return useQuery({
     queryKey: ORG_CHART_QUERY_KEY,
     queryFn: fetchOrgChart,
+    enabled,
     retry: false,
     retryOnMount: false,
     staleTime: 60_000,
