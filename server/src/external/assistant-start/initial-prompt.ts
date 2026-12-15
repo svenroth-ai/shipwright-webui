@@ -52,11 +52,12 @@ function writeOnce(write: WriteFn, data: string, state: { bad: boolean }): Promi
 
 // This is a transport check, never proof of acceptance. Long native drafts may
 // scroll. Only the blocking hook can compare the entire UTF-8 prompt digest.
-function draftMatches(text: string, prompt: string): boolean {
+function draftMatches(text: string, prompt: string, managedResume: boolean): boolean {
   const lines = text.trimEnd().split("\n");
   const footer = lines.pop()?.trim();
   // Claude shortens its footer while editing. This form never proves an empty input.
   if (footer !== NATIVE_FOOTER && footer !== "⏸ manual mode on" && footer !== "? for shortcuts") return false;
+  if (managedResume && footer === "⏸ manual mode on" && lines[lines.length - 1]?.trim() === "") lines.pop();
   if (!/^[─━]{2,}$/.test(lines.pop()?.trim() ?? "")) return false;
   // Compare all visible draft content from the last glyph. A scrolled
   // viewport without a glyph must still contain a substantial exact tail.
@@ -85,7 +86,7 @@ async function waitForDraft(capped: Capped, prompt: string, baseline: string, cu
     const state = readScreen(snap);
     if (snap === null || state.kind !== "prompt") return null;
     if (snap !== eligible) {
-      eligible = snap !== baseline && !state.inputEmpty && draftMatches(snap, prompt) ? snap : null;
+      eligible = snap !== baseline && !state.inputEmpty && draftMatches(snap, prompt, capped.resume) ? snap : null;
       since = performance.now();
     } else if (performance.now() - since >= SETTLE_MS) return snap;
     await sleep(POLL_MS);

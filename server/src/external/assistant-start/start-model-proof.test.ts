@@ -160,17 +160,18 @@ describe("capped assistant terminal admission", () => {
   });
 
   // @covers FR-01.10
-  it("sends the still-pending first prompt on retry even when an unproductive transcript exists", async () => {
-    const first = setup("start", { receipt: null });
+  it.each([firstPrompt, firstPrompt + " synthetic".repeat(204)])("resumes pending input with one empty status row %#", async (prompt) => {
+    const first = setup("start", { receipt: null, prompt });
     expect((await first.post(daemon)).status).toBe(409);
     expect(first.row().assistantSession?.initialPrompt).toBe("pending");
     expect(first.write).not.toHaveBeenCalled();
     const prior: AssistantSessionRecord = { ...first.row().assistantSession!, interruptedAt: new Date(clock).toISOString() };
-    const resumed = setup("resume", { prior, terminalText: resumeIdle });
+    const draft = "❯ " + prompt.match(/.{1,110}/g)!.join("\n  ") + "\n──────────\n\n⏸ manual mode on";
+    const resumed = setup("resume", { prior, terminalText: resumeIdle, prompt, draft });
     expect((await resumed.post(daemon)).status).toBe(200);
     expect(resumed.spawn.mock.calls[0][1]?.claude?.args.slice(0, 2)).toEqual(["--resume", SESSION_UUID]);
     expect(resumed.row().assistantSession?.initialPrompt).toBe("dispatched");
-    expect(resumed.write.mock.calls.map((call) => call[1])).toEqual([firstPrompt, "\r"]);
+    expect(resumed.write.mock.calls.map((call) => call[1])).toEqual([prompt, "\r"]);
   });
 
   // @covers FR-01.10
@@ -191,6 +192,7 @@ describe("capped assistant terminal admission", () => {
     ["premature receipt", { premature: true }, 0],
     ["busy terminal", { draft: "esc to interrupt" }, 1],
     ["interrupted", { draft: "❯ " + firstPrompt + "\n──────────\n⏸ manual mode on · ? for shortcuts · ← for agents\nesc to interrupt" }, 1],
+    ["resume status row on start", { draft: "❯ " + firstPrompt + "\n──────────\n\n⏸ manual mode on" }, 1],
     ["unknown footer", { draft: "❯ " + firstPrompt + "\n──────────\n⏸ manual mode on." }, 1],
     ["busy short footer", { draft: "esc to interrupt\n❯ " + firstPrompt + "\n──────────\n⏸ manual mode on" }, 1],
     ["menu short footer", { draft: "Enter to confirm\n❯ " + firstPrompt + "\n──────────\n⏸ manual mode on" }, 1],
