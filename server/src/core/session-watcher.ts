@@ -20,8 +20,9 @@
  */
 
 import { readdir, stat } from "node:fs/promises";
-import { homedir } from "node:os";
 import path from "node:path";
+
+import { claudeProfileRoot } from "./claude-profile.js";
 
 import {
   ENOENT_FATAL,
@@ -32,7 +33,7 @@ import {
 } from "./session-jsonl-io.js";
 import { awaitingLaunchProbe } from "./session-watcher-debug.js";
 
-export const PROJECTS_DIR = path.join(homedir(), ".claude", "projects");
+export const PROJECTS_DIR = path.join(claudeProfileRoot(), "projects");
 
 export interface JsonlLocation {
   path: string;
@@ -52,7 +53,7 @@ export interface SessionWatcherDeps {
    * would have left an override that silently no longer changes behavior.
    */
   readTail?: (p: string, fromByte: number) => Promise<TailRead>;
-  /** Override for tests; defaults to `~/.claude/projects`. */
+  /** Override for tests. Defaults to the active Claude profile’s projects directory. */
   projectsDir?: string;
 }
 

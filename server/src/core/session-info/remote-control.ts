@@ -8,13 +8,14 @@
  */
 
 import { readdir } from "node:fs/promises";
-import { homedir } from "node:os";
 import path from "node:path";
+
+import { claudeProfileRoot } from "../claude-profile.js";
 
 import { readSmallRegularFile } from "./small-file.js";
 import type { SessionRemoteControl } from "./types.js";
 
-export const CLAUDE_SESSIONS_DIR = path.join(homedir(), ".claude", "sessions");
+export const CLAUDE_SESSIONS_DIR = path.join(claudeProfileRoot(), "sessions");
 
 export interface RemoteControlDeps {
   sessionsDir?: string;
