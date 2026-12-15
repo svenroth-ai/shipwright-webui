@@ -93,7 +93,7 @@ export function TaskCardLeadExpander({ task }: ExpanderProps) {
       {expanded && (
         <div
           data-testid={`task-card-lead-expander-body-${task.taskId}`}
-          className="mt-1 flex flex-wrap items-center gap-1.5 rounded-[var(--radius-button,8px)] border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-1.5"
+          className="task-card-raised mt-1 flex flex-wrap items-center gap-1.5 rounded-[var(--radius-button,8px)] border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-1.5"
         >
           {task.priority && (
             <span

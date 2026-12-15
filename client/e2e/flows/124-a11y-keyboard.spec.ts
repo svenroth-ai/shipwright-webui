@@ -191,6 +191,7 @@ test.describe("keyboard-only checks", { tag: ["@FR-01.38"] }, () => {
       const menu = page.getByTestId("new-issue-phase-menu");
       await expect(menu).toBeVisible();
       await expect.poll(() => menu.evaluate((m) => m.contains(document.activeElement)), { message: "focus is on the phase menu" }).toBe(true);
+      expect((await runAxe(page, "menu-phase", "1440")).serious, "axe serious/critical with the phase menu open").toEqual([]);
       await page.keyboard.press("ArrowDown");
       await expect.poll(() => menu.evaluate((m) => m.contains(document.activeElement))).toBe(true);
       await page.keyboard.press("Enter");

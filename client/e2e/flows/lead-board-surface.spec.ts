@@ -1,3 +1,5 @@
+import { runAxe } from "../helpers/a11y-audit";
+import { walkOpenMenu } from "../helpers/a11y-menu-walk";
 import { test, expect } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -96,6 +98,13 @@ test.describe("Lead board surface", () => {
     await expect(trigger).toBeVisible();
     await trigger.click();
     await expect(page.getByTestId("board-lead-filter-menu")).toBeVisible();
+    // keyboard: ArrowDown stays in the open (non-modal) menu, and axe finds nothing serious or in no landmark (unit keyboard)
+    await page.keyboard.press("ArrowDown"); // a pointer-opened menu keeps focus on the list until the first arrow key
+    const walk = await walkOpenMenu(page);
+    expect(walk.leftMenu, "ArrowDown stays inside the menu").toEqual([]);
+    const axe = await runAxe(page, "menu-lead-filter", "1440");
+    expect(axe.serious, "axe serious/critical with the menu open").toEqual([]);
+    expect(axe.lesser.filter((l) => l.startsWith("region ")), "the menu sits in a landmark").toEqual([]);
     await page.getByTestId("board-lead-filter-menu-item-lead").click();
     await expect(page.getByTestId(`task-card-${originated.taskId}`)).toBeVisible();
     await expect(page.getByTestId(`task-card-${waiting.taskId}`)).toHaveCount(0);

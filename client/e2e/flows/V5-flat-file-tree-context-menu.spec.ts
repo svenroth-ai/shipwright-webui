@@ -6,6 +6,8 @@
  * @covers FR-01.66
  */
 
+import { runAxe } from "../helpers/a11y-audit";
+import { walkOpenMenu } from "../helpers/a11y-menu-walk";
 import { test, expect } from "@playwright/test";
 import {
   cleanupProject,
@@ -70,6 +72,13 @@ test.describe("V5 — flat file tree + context menu", () => {
     await expect(menu).toBeVisible();
     await expect(menu.getByRole("menuitem")).toHaveText(["Open in Viewer", "Copy Path", "Copy Relative Path"]);
     await expect(menu).not.toContainText(/Ctrl|Cmd|⌘/);
+    // keyboard: ArrowDown stays in the open (non-modal) menu, and axe finds nothing serious or in no landmark (unit keyboard)
+    await page.keyboard.press("ArrowDown"); // a pointer-opened menu keeps focus on the list until the first arrow key
+    const walk = await walkOpenMenu(page);
+    expect(walk.leftMenu, "ArrowDown stays inside the menu").toEqual([]);
+    const axe = await runAxe(page, "menu-folder-tree", "1440");
+    expect(axe.serious, "axe serious/critical with the menu open").toEqual([]);
+    expect(axe.lesser.filter((l) => l.startsWith("region ")), "the menu sits in a landmark").toEqual([]);
 
     await menu.getByText("Copy Relative Path").click();
     await expect(side(page).getByTestId("folder-tree-toast")).toHaveText("Path copied");
