@@ -18,9 +18,9 @@
     },
     "e2e": {
       "status": "passed",
-      "passed": 176,
+      "passed": 177,
       "skipped": 0,
-      "total": 176
+      "total": 177
     },
     "design_fidelity": {
       "status": "not_run",
@@ -35,9 +35,9 @@
       "surface": "web",
       "runner": "npm --prefix client run test:e2e:chromium -- --workers=1 (24 spec files: tablet head/columns/edges/paging/card titles/preview, board 116/116b/117, shipslog 118, shared elements 119, motion 120, late sources 122, top bar 115, form footers, dialog contrast, board dnd, compliance grade 95, inbox devices 118)",
       "exit_code": 0,
-      "tests_run": 176,
-      "evidence_path": ".shipwright/runtime/unit4-evidence/e2e-final.json",
-      "timestamp": "2026-12-15T14:32:22.324Z"
+      "tests_run": 177,
+      "evidence_path": ".shipwright/runtime/unit4-evidence/e2e-final2.json",
+      "timestamp": "2026-12-15T14:55:02.000Z"
     },
     "test_completeness": {
       "status": "complete",
@@ -70,7 +70,7 @@
         {
           "behavior": "At 1180 touch and 1440 mouse the Board, Triage and Ship's Log title bars are unchanged and no visual baseline changed.",
           "disposition": "tested",
-          "evidence": "mobile-app-tablet-head.spec.ts 1180 and 1440 cases; wide-compare of 12 header states against the base (identical); full 175 case impacted Chromium set"
+          "evidence": "mobile-app-tablet-head.spec.ts 1180 and 1440 cases; wide-compare of 12 header states against the base (identical); full 177 case impacted Chromium set"
         },
         {
           "behavior": "The compliance report keeps its sheet open when the device is rotated and returns keyboard focus to a visible control on close.",

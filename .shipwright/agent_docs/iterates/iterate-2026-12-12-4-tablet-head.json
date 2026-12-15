@@ -1,7 +1,7 @@
 {
   "run_id": "iterate-2026-12-12-4-tablet-head",
-  "date": "2026-12-15T14:33:05.399831Z",
-  "event_at": "2026-12-12T11:32:40.169724+00:00",
+  "date": "2026-12-15T14:55:08.085813Z",
+  "event_at": "2026-12-15T14:33:06.872775+00:00",
   "type": "change",
   "complexity": "medium",
   "branch": "iterate/campaign-mobile-app-polish--4",
@@ -10,8 +10,59 @@
   "adr": "iterate-2026-12-12-4-tablet-head",
   "declared_removals": [],
   "exemptions": {
-    "count": 0,
-    "items": []
+    "count": 10,
+    "items": [
+      {
+        "kind": "test_exemption",
+        "scope": "client/e2e/flows/116-board-phone.spec.ts::New task and Edit task are full-height sheets with their buttons in reach::FR-01.38",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/e2e/flows/116-board-phone.spec.ts::a lane can be hidden from the title bar's lane filter::FR-01.38",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/e2e/flows/116-board-phone.spec.ts::a long card title is shown in full in the three columns::FR-01.38",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/e2e/flows/116-board-phone.spec.ts::keeps the three columns, with lanes that collapse and a narrow bottom gap::FR-01.38",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/e2e/flows/116-board-phone.spec.ts::keeps the title-bar controls and offers no Undo::FR-01.38",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/e2e/flows/116-board-phone.spec.ts::the Undo toast starts right of the icon rail and the focus ring in a dialog is teal::FR-01.38",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/e2e/flows/116-board-phone.spec.ts::the card menu has equal 44px rows with centred labels::FR-01.38",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/e2e/flows/116-board-phone.spec.ts::turning the phone keeps the Edit sheet and what was typed::FR-01.38",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/e2e/flows/120-motion-skeletons.spec.ts::a 200px banner inserted ABOVE .inbox-body is still counted with the title-bar exclusion on::FR-01.64",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/e2e/flows/120-motion-skeletons.spec.ts::triage: a tile row pushed on its own (no title-bar node in the entry) is counted with the title-bar exclusion on::FR-01.64",
+        "reason_code": "tag-misfit"
+      }
+    ]
   },
   "risk_flags": [],
   "test_completeness": {
@@ -45,7 +96,7 @@
       {
         "behavior": "At 1180 touch and 1440 mouse the Board, Triage and Ship's Log title bars are unchanged and no visual baseline changed.",
         "disposition": "tested",
-        "evidence": "mobile-app-tablet-head.spec.ts 1180 and 1440 cases; wide-compare of 12 header states against the base (identical); full 175 case impacted Chromium set"
+        "evidence": "mobile-app-tablet-head.spec.ts 1180 and 1440 cases; wide-compare of 12 header states against the base (identical); full 177 case impacted Chromium set"
       },
       {
         "behavior": "The compliance report keeps its sheet open when the device is rotated and returns keyboard focus to a visible control on close.",
@@ -74,8 +125,8 @@
     "surface": "web",
     "runner": "npm --prefix client run test:e2e:chromium -- --workers=1 (24 spec files: tablet head/columns/edges/paging/card titles/preview, board 116/116b/117, shipslog 118, shared elements 119, motion 120, late sources 122, top bar 115, form footers, dialog contrast, board dnd, compliance grade 95, inbox devices 118)",
     "exit_code": 0,
-    "tests_run": 176,
-    "evidence_path": ".shipwright/runtime/unit4-evidence/e2e-final.json",
-    "timestamp": "2026-12-15T14:32:22.324Z"
+    "tests_run": 177,
+    "evidence_path": ".shipwright/runtime/unit4-evidence/e2e-final2.json",
+    "timestamp": "2026-12-15T14:55:02.000Z"
   }
 }
