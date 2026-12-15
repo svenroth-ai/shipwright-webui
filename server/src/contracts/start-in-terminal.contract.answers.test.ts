@@ -7,6 +7,7 @@ import { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DAEMON_TOKEN_HEADER } from "../core/leadwright-daemon-token.js";
 import type { LeadwrightStateResult } from "../core/leadwright-state-reader.js";
+import { readTaskAssistantSession } from "../core/task-assistant-session.js";
 import type { ExternalTask } from "../core/sdk-sessions-store.js";
 import { ASSISTANT, SESSION_UUID, TASK_ID, makeLeadsFixture, type LeadsFixture } from "../external/assistant-start/assistant-start.test-fixtures.js";
 import { createLivenessRouter } from "../external/assistant-start/liveness-route.js";
@@ -52,13 +53,20 @@ describe("POST: the real answers", () => {
     expect((await h.post(daemon)).status).toBe(200);
     const spec = (contract as unknown as { taskRow: { assistantSession: Record<string, { optional?: boolean }> } }).taskRow.assistantSession;
     const required = Object.keys(spec).filter((k) => spec[k].optional !== true).sort();
-    const all = Object.keys(spec).sort();
+    const interrupted = [...required, "interruptedAt", "interruptReason"].sort();
     const record = h.row().assistantSession as unknown as Record<string, unknown>;
     expect(Object.keys(record).sort()).toEqual(required);
     expect(Object.keys(record.owner as object).sort()).toEqual(["instance", "pid"]);
     const { recordInterrupted } = await import("../external/assistant-start/session-run.js");
     expect(await recordInterrupted(h.store, TASK_ID, record.runId as string, "process_exited", new Date())).toBe(true);
-    expect(Object.keys(h.row().assistantSession as object).sort()).toEqual(all);
+    expect(Object.keys(h.row().assistantSession as object).sort()).toEqual(interrupted);
+    const promptSpec = spec.initialPrompt as { optional?: boolean; enum: string[] };
+    expect(promptSpec.optional).toBe(true);
+    expect(promptSpec.enum).toEqual(["pending", "dispatching", "dispatched"]);
+    for (const initialPrompt of promptSpec.enum) {
+      const row = JSON.parse(JSON.stringify({ assistantSession: { ...h.row().assistantSession, initialPrompt } }));
+      expect(readTaskAssistantSession(row)).toEqual(row);
+    }
   });
 
   // @covers FR-01.71
