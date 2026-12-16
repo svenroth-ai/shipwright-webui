@@ -100,3 +100,52 @@ it("distinguishes an old CLI and invalid replies including an unconfirmed write"
     .toEqual({ error: "leadwright_reply_invalid", outcomeUnknown: true });
   expect(calls).toHaveLength(5);
 });
+
+const assess = { ...body, action: "assess" };
+const program = { code: "text => text.includes('Next steps')", tests: [
+  { input: "## Next steps", expected: true }, { input: "", expected: false },
+] };
+const assessment = { state: "ready", message: "Two tests match the expected outcomes.", cached: true };
+
+// @covers FR-01.83
+it("coalesces identical assessments, bounds different concurrent assessments and sends the exact selector over stdin", async () => {
+  const { post, calls } = fixture([supported(), success({ ...preview, assessment,
+    suggestions: [{ ...suggestion, program, verification: "Two tests passed.", question: "Is the title fixed?" }] })]);
+  const [first, duplicate, other] = await Promise.all([post(assess), post(assess), post({ ...assess, line: 3 })]);
+  expect(first.status).toBe(200);
+  expect(duplicate.status).toBe(200);
+  expect(other.status).toBe(429);
+  expect(await first.json()).toEqual({ ...preview, assessment,
+    suggestions: [{ ...suggestion, program, verification: "Two tests passed.", question: "Is the title fixed?" }] });
+  expect(calls).toHaveLength(2);
+  expect(JSON.parse(calls[1].stdin).improvement).toEqual(assess);
+});
+
+// @covers FR-01.83
+it("rejects incomplete assessment requests, invalid program limits and unverifiable tokens", async () => {
+  const { post, calls } = fixture([]);
+  for (const input of [
+    { ...assess, line: undefined }, { ...assess, hash: undefined }, { ...assess, source: "skill" }, { ...assess, scope: undefined },
+    { ...assess, token: suggestion.token }, { ...assess, program },
+  ]) expect((await post(input)).status).toBe(400);
+  expect(calls).toHaveLength(0);
+
+  for (const extra of [
+    { program: { ...program, code: "a".repeat(4097) } },
+    { program: { ...program, tests: [program.tests[0]] } },
+    { program: { ...program, tests: [{ input: "a".repeat(1025), expected: true }, program.tests[1]] } },
+    { program: { ...program, tests: [{ input: "", expected: "true" }, program.tests[1]] } },
+    { question: 3 }, { verification: true }, { kind: "configuration", token: suggestion.token },
+  ]) {
+    const route = fixture([supported(), success({ ...preview, assessment, suggestions: [{ ...suggestion, ...extra }] })]);
+    expect((await route.post(assess)).status).toBe(502);
+  }
+});
+
+// @covers FR-01.83
+it("projects advisory configuration and named budget fallback without a token", async () => {
+  const budget = { state: "budget", message: "The rolling budget is used.", cached: false };
+  const advisory = { ...suggestion, kind: "configuration", token: undefined };
+  const { post } = fixture([supported(), success({ ...preview, assessment: budget, suggestions: [advisory] })]);
+  expect(await (await post(assess)).json()).toEqual({ ...preview, assessment: budget, suggestions: [advisory] });
+});

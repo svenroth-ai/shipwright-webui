@@ -76,6 +76,85 @@ for (const [width, height, touch] of sizes) {
       expect(writes).toEqual(["create"]);
     });
 
+    test("reviews a report check before enabling it on a single assistant", async ({ page }, info) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      const requests: string[] = [];
+      const token = "imp-" + "f".repeat(32);
+      await page.route("**/api/org/leads/planner/learnings/list", (route) => route.fulfill({ json: {
+        lines: [{ line: 1, hash, valid: true, folded: false, text: "- 2026-12-16: Reports should end with a Next steps section. → synthetic" }],
+        unfolded: 1, listHash: hash, remind: false,
+      } }));
+      await page.route("**/api/org/leads/planner/messages", (route) => route.fulfill({ json: { messages: [], total: 0 } }));
+      await page.route("**/api/org/leads/planner/skill-overview", (route) => route.fulfill({ json: {
+        skill: "studio", baseline: "present", capabilitiesExcerpt: false, intent: {
+          purpose: "Prepare the studio’s weekly reports.", source: "written", confirmed: true, capabilities: [], scenarios: [], nonGoals: [],
+        },
+      } }));
+      await page.route("**/api/org/leads/planner/skill/improve", (route) => {
+        const request = route.request().postDataJSON();
+        requests.push(request.action);
+        const base = { skill: "studio", affected: ["planner"], active: [] };
+        if (request.action === "assess") {
+          expect(request).toEqual({ action: "assess", source: "learning", line: 1, hash, scope: "personal" });
+          return route.fulfill({ json: { ...base, assessment: { state: "ready", message: "The proposed check passed both tests.", cached: true },
+            suggestions: [{
+              kind: "code", title: "Require a Next steps section", reason: "Give readers a clear place to find their next actions.",
+              change: "Reports must include a Next steps heading before Leadwright accepts them.",
+              verification: "The example with the heading passed. The example without it was refused.",
+              source: "learning", line: 1, hash, scope: "personal", token,
+              program: { code: "report => /^## Next steps$/m.test(report)", tests: [
+                { input: "## Next steps", expected: true }, { input: "## Summary", expected: false },
+              ] },
+            }],
+          } });
+        }
+        expect(request).toEqual({ action: "apply", source: "learning", line: 1, hash, scope: "personal", token });
+        return route.fulfill({ json: { ...base, suggestions: [], active: [
+          { title: "Require a Next steps section", scope: "personal", token, affected: ["planner"] },
+        ] } });
+      });
+
+      await page.goto("/org/assistants/planner");
+      const line = page.getByTestId("assistant-learned-line-1");
+      await line.scrollIntoViewIfNeeded();
+      const inspect = line.getByText("Inspect code and tests");
+      const review = line.getByRole("button", { name: "Review output check" });
+      const summary = line.getByText("Claude’s assessment · saved result.");
+      await expect(summary).toBeVisible();
+      await summary.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: info.outputPath("assessment-summary.png"), animations: "disabled" });
+      await expect(line.getByText("Expected: Refuse")).not.toBeVisible();
+      await review.scrollIntoViewIfNeeded();
+      await expect(review).toBeInViewport({ ratio: 1 });
+      if (touch) expect((await review.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+      await review.click({ trial: true });
+      await page.screenshot({ path: info.outputPath("generated-check.png"), animations: "disabled" });
+      if (touch) await inspect.tap();
+      else {
+        await inspect.focus();
+        await expect(inspect).toBeFocused();
+        await page.keyboard.press("Enter");
+      }
+      const refusal = line.getByText("Expected: Refuse");
+      await refusal.scrollIntoViewIfNeeded();
+      await expect(refusal).toBeInViewport({ ratio: 1 });
+      expect(await overflow(page)).toEqual([]);
+      await page.screenshot({ path: info.outputPath("code-and-tests.png"), animations: "disabled" });
+      await review.click();
+      const dialog = page.getByTestId("skill-improvement-confirm");
+      await expect(dialog).toContainText("Studio planner");
+      await expect(dialog).toContainText("Reports must include a Next steps heading");
+      expect(requests).toEqual(["assess"]);
+      await page.screenshot({ path: info.outputPath("personal-code-confirmation.png"), animations: "disabled" });
+      await dialog.getByRole("button", { name: "Cancel" }).click();
+      expect(requests).toEqual(["assess"]);
+      await review.click();
+      await dialog.getByRole("button", { name: "Apply output check" }).click();
+      await expect(line.getByText("Improvement applied.")).toBeVisible();
+      expect(requests).toEqual(["assess", "apply"]);
+      await expect(page.getByTestId("assistant-fold")).toBeEnabled();
+    });
+
     test("shows only available changes and confirms shared apply and undo", async ({ page }, info) => {
       await page.emulateMedia({ reducedMotion: "reduce" });
       const writes: unknown[] = [];
@@ -103,14 +182,15 @@ for (const [width, height, touch] of sizes) {
           writes.push(request);
           active = false;
         }
-        if (request.action !== "preview") return route.fulfill({ json: status() });
-        if (request.source === "learning") {
-          expect(request).toEqual({ action: "preview", source: "learning", line: 1, hash, scope: "personal" });
-          return route.fulfill({ json: { ...status(), affected: owners, suggestions: [{
+        if (request.action === "assess") {
+          expect(request).toEqual({ action: "assess", source: "learning", line: 1, hash, scope: "personal" });
+          return route.fulfill({ json: { ...status(), affected: owners,
+            assessment: { state: "unavailable", message: "No assessment was run in this fixture.", cached: false }, suggestions: [{
             kind: "guidance", title: "Personal working style", reason: "this learning describes a personal style preference. The learning already keeps it.",
             change: "No change. The learning stays as it is.", source: "learning", line: 1, hash, scope: "personal",
           }] } });
         }
+        if (request.action !== "preview") return route.fulfill({ json: status() });
         return route.fulfill({ json: { ...status(), affected: owners, suggestions: active && shared ? [] : [{
           kind: "code", title: "Keep submitted text short", change: "Each submission must be a text file with at most 120 words. Drafts stay available. You can undo this check.",
           reason: "Leadwright can count the words in a submitted output.", source: "skill",

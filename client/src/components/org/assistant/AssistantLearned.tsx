@@ -87,7 +87,7 @@ function RawLearnings({ id, reason }: { id: string; reason: string }) {
   );
 }
 
-export function AssistantLearned({ id, improvements = false }: { id: string; improvements?: boolean }) {
+export function AssistantLearned({ id, skill }: { id: string; skill?: string }) {
   const qc = useQueryClient();
   // Each list spawns the CLI: no retry, and a window focus within half a minute reuses the list on screen.
   const list = useQuery({ queryKey: learningKeys.list(id), queryFn: () => fetchLearningList(id), retry: false, staleTime: 30_000 });
@@ -165,20 +165,27 @@ export function AssistantLearned({ id, improvements = false }: { id: string; imp
       ) : data.lines.length === 0 ? (
         <SheetNote testId="assistant-learned-empty">Nothing learned yet.</SheetNote>
       ) : (
-        <ul className="org-rows m-0 max-h-[320px] list-none overflow-y-auto p-0" data-testid="assistant-learned-list">
-          {data.lines.map((line) => (
-            <AssistantLearnedLine
-              key={`${line.line}-${line.hash}`}
-              line={line}
-              improvement={improvements && line.valid && !line.folded ? <LearningImprovement id={id} line={line.line} hash={line.hash} /> : undefined}
-              disabled={!idle}
-              pending={changing === line.line}
-              savedNonce={saves[line.line] ?? 0}
-              onEdit={(l, text) => change.mutate({ verb: "save", line: l, text })}
-              onRemove={(l) => change.mutate({ verb: "remove", line: l })}
-            />
-          ))}
-        </ul>
+        <>
+          {skill && data.lines.some((line) => line.valid && !line.folded) && <div className="org-row org-meta">
+            Claude assesses visible learnings within this assistant’s budget and reuses saved assessments. You can still review
+            learnings yourself. Marking a learning reviewed does not approve code.
+          </div>}
+          <ul className={"org-rows m-0 list-none overflow-y-auto p-0 " + (skill ? "max-h-[min(32rem,65dvh)]" : "max-h-[320px]")}
+            data-testid="assistant-learned-list">
+            {data.lines.map((line) => (
+              <AssistantLearnedLine
+                key={`${line.line}-${line.hash}`}
+                line={line}
+                improvement={skill && line.valid && !line.folded ? <LearningImprovement key={skill} id={id} line={line.line} hash={line.hash} expectedSkill={skill} /> : undefined}
+                disabled={!idle}
+                pending={changing === line.line}
+                savedNonce={saves[line.line] ?? 0}
+                onEdit={(l, text) => change.mutate({ verb: "save", line: l, text })}
+                onRemove={(l) => change.mutate({ verb: "remove", line: l })}
+              />
+            ))}
+          </ul>
+        </>
       )}
       <div className="org-row org-meta">
         <button
