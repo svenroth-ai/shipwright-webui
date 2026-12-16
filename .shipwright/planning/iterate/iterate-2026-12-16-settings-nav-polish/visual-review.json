@@ -1,0 +1,100 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-16-settings-nav-polish",
+    "revision": "9d779024939ac66307faf8d30439d4f4857534d3c3f3fd82e029426095db9a6f",
+    "screens": [
+      {
+        "id": "settings",
+        "route": "/settings",
+        "state": "side navigation with the first card",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "ff0133d019a11708578aebb41921e6bbca15683e1ccc01d2af522bc5e1acb5d9",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "a6f4c1158eb7c3cbd1a644c9d2544556fd56bc6a0f5cb19aea26fd71fc34cae9",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "inbox",
+        "route": "/inbox",
+        "state": "inbox with filter pills",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "d7fca5ebe360f69f98182f5eb1504d4fab1b830affe81543e8d000383bcc867a",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "30c1a8c3444b9dccecbaa6e6048f45a3fde907e7c8d067699689a64ca16f9c53",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "triage",
+        "route": "/triage",
+        "state": "triage with filter pills",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "a137111ecbc7ce2f0f6abb889c160894491affa957aee77098fa41055df28a2d",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "2dd33ef92badfbd5db3d8f3283f79cd1696ac6adf975e4a5e90077a8de8dfec6",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "0302b74aaed43cc01d87320df98780146fc5368834bbae87f7b2f24a2dc992c1",
+    "verdict": "approve",
+    "scope": "FR-01.38: Settings side nav (desktop) and list page (phone), same Inbox/Triage pills at all widths. Captured: settings, inbox, triage at 1440 and 390. Tool cannot do 820 px, so Playwright shots of the tablet task header (after the white-on-white Shiplog fix), settings and triage were reviewed too. Not captured: Observation sources (origin/main markup), assistant page (needs Leadwright CLI). Prototype PNGs compared by hand, cosmetic only.",
+    "screens": {
+      "settings": {
+        "desktop": {
+          "layout": "The side navigation (seven rows, icon and label) sits on a solid white rounded card at the left, beside a wide content card. Title bar on top, both cards start at the same height, no clipping or sideways overflow.",
+          "usability": "The chosen row is clearly marked with a grey fill and a dark left bar. Every row is a large target. The form fields and help text are legible on the white card."
+        },
+        "phone": {
+          "layout": "A list page: one white card with seven rows, each with an icon tile, label, status line and chevron. Back arrow and title in the dark top bar, bottom tab bar intact, no overflow.",
+          "usability": "Every row is a full-width touch target and the status lines are legible. The phone keeps the list page as spec line 1098 requires."
+        }
+      },
+      "inbox": {
+        "desktop": {
+          "layout": "Title with a count in the dark bar, the New reminder button top right, a pill row above the grouped card. No clipping or overflow.",
+          "usability": "Light pills with the chosen Open pill filled dark, which reads clearly against the photo. The main action is visible and reachable top right. Row text is legible on the dark group card."
+        },
+        "phone": {
+          "layout": "Title and a + action in the top bar, pills below it, then the group card. Bottom tab bar intact, no overflow.",
+          "usability": "Same pill look as desktop, with the chosen Open pill dark. The + action is reachable and the card text is legible."
+        }
+      },
+      "triage": {
+        "desktop": {
+          "layout": "Title with a count, project picker, filter, group and sort controls in the dark bar. Pill row with the severity legend on the right, then the group cards. No clipping or overflow.",
+          "usability": "The pills look the same as in Inbox, with the chosen Open pill dark. Toolbar controls are visible and reachable, and the row text is legible."
+        },
+        "phone": {
+          "layout": "Project picker, search and filter in the top bar, pills below it, then the grouped cards, with the bottom tab bar intact. The pill row is a sideways-scrolling row inside the page, not page overflow.",
+          "usability": "The chosen Open pill is dark and the other pills are light, matching desktop and Inbox. Reaching Parked needs a sideways swipe, which is acceptable for a scrollable pill row. The cards and links are reachable."
+        }
+      }
+    }
+  }
+}

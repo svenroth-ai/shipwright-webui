@@ -111,7 +111,29 @@
       "verdict": "pass",
       "reviewed_commit": "d615c513bc41f2a644ad4670b936376bf7e2a821",
       "payload_sha256": "1c4e1ba26a191070c119261d574b899f2a7516f403815e757f107faf695c82b5",
-      "payload_reviewed_commit": "d615c513bc41f2a644ad4670b936376bf7e2a821"
+      "payload_reviewed_commit": "d615c513bc41f2a644ad4670b936376bf7e2a821",
+      "misfit_verdicts": [
+        {
+          "kind": "verdict",
+          "scope": "client/e2e/flows/117-settings-diag-more.spec.ts::Settings keeps every card on one page, also by a card address::FR-01.38",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/e2e/flows/117-settings-diag-more.spec.ts::Settings shows every card on one page with touch sizes::FR-01.38",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/e2e/flows/117-settings-diag-more.spec.ts::typing on a landscape phone survives turning to the upright list and back::FR-01.38",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/src/pages/SettingsPage.phone.test.tsx::a wide screen shows every card, whatever the address says::FR-01.38",
+          "reason_code": "accept"
+        }
+      ]
     },
     "doubt": {
       "review_type": "doubt",
