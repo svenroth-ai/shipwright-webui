@@ -264,7 +264,7 @@ test.describe("keyboard-only checks", { tag: ["@FR-01.38"] }, () => {
       if (!from || !to) throw new Error("touch drag: missing bounding box");
       const x = from.x + 20, y = from.y + from.height / 2, tx = to.x + to.width / 2, ty = to.y + 120;
       const cdp = await page.context().newCDPSession(page);
-      const touch = (type: string, px?: number, py?: number) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: px === undefined ? [] : [{ x: px, y: py! }] });
+      const touch = (type: "touchStart" | "touchMove" | "touchEnd", px?: number, py?: number) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: px === undefined ? [] : [{ x: px, y: py! }] });
       await touch("touchStart", x, y);
       await page.waitForTimeout(350); // past the 200 ms press delay
       for (let i = 1; i <= 12; i++) await touch("touchMove", x + ((tx - x) * i) / 12, y + ((ty - y) * i) / 12);
