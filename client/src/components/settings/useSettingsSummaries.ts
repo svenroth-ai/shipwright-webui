@@ -32,6 +32,7 @@ export function useSettingsSummaries(
 
   const out: Partial<Record<SettingsSectionId, string>> = {
     terminal: `${APPEARANCE[getAppearancePref()]} · GPU ${isGpuAccelerationEnabled() ? "on" : "off"}`,
+    leadwright: "Setup and organisation",
     "install-app": "Add Shipwright to your Home Screen",
     "standalone-view": standaloneView ? "On: Triage and Ship's Log hidden" : "Off",
   };

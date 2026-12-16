@@ -1,4 +1,5 @@
 import type { Hono, MiddlewareHandler } from "hono";
+import { isAbsoluteFolder } from "./org-assistant-edit.js";
 import type { AssistantWizardRouteDeps } from "./org-assistant-wizard.js";
 import type { LeadwrightCliOutcome, runLeadwrightCli, runLeadwrightOperatorCli } from "../core/leadwright-cli-client.js";
 
@@ -14,6 +15,17 @@ const text = (value: unknown): value is string => typeof value === "string" && v
 const strings = (value: unknown, limit = 128): value is string[] => Array.isArray(value) && value.length <= limit && value.every(text);
 const object = (value: unknown): Record<string, unknown> | null =>
   typeof value === "object" && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : null;
+
+const localFolder = (value: unknown): value is string => isAbsoluteFolder(value) && /^(?:[A-Za-z]:[\\/]|\/(?![\\/]))/.test(value);
+
+function projectFolders(input: Record<string, unknown>, registered: readonly { id: string; path: string }[]): string[] | null {
+  const known = new Map(registered.map(({ id, path }) => [id, path]));
+  const { projectIds, projectFolders: folders = [] } = input;
+  if (!strings(projectIds, 32) || !strings(folders, 32) || projectIds.some((id) => !known.has(id)) ||
+      !folders.every(localFolder)) return null;
+  const paths = [...new Set([...projectIds.map((id) => known.get(id)!), ...folders])];
+  return paths.length <= 32 ? paths : null;
+}
 
 function setupView(outcome: LeadwrightCliOutcome) {
   if (outcome.kind === "ok") {
@@ -56,7 +68,7 @@ export function mountOrgOnboarding(app: Hono, deps: AssistantWizardRouteDeps, ca
     return c.json({ ...setupView(await read(checkout, ["setup", "status"], { ...root, timeoutMs: SETUP_STATUS_TIMEOUT_MS })), canSetup: loopback,
       projects: loopback ? projects().map(({ id, name }) => ({ id, name })) : [] });
   });
-  app.post(BASE + "/onboarding", cap, deps.operatorGuard, browserIntent, async (c) => {
+  const localSetup: MiddlewareHandler = async (c, next) => {
     const port = deps.setupPort;
     const origin = c.req.header("origin");
     let own = false;
@@ -67,17 +79,33 @@ export function mountOrgOnboarding(app: Hono, deps: AssistantWizardRouteDeps, ca
       } catch { /* Malformed origin. */ }
     }
     if (!own || c.req.header("sec-fetch-site") !== "same-origin") return c.json({ error: "local_setup_required" }, 403);
+    await next();
+  };
+  app.post(BASE + "/onboarding", cap, deps.operatorGuard, browserIntent, localSetup, async (c) => {
     const input = object(await c.req.json().catch(() => null));
-    const known = new Map(projects().map((project) => [project.id, project.path]));
-    if (!input || !strings(input.projectIds, 32) || !strings(input.skillRoots, 32) || !strings(input.syncRoots, 32) ||
+    const readableProjects = input === null ? null : projectFolders(input, projects());
+    if (!input || readableProjects === null || !strings(input.skillRoots, 32) || !strings(input.syncRoots, 32) ||
         Object.hasOwn(input, "syncFolderApprovals") || (input.localOnly !== undefined && input.localOnly !== true) ||
-        (input.syncRoots.length === 0) !== (input.localOnly === true) || input.projectIds.some((id) => !known.has(id))) return c.json({ error: "invalid_setup" }, 400);
+        (input.syncRoots.length === 0) !== (input.localOnly === true)) return c.json({ error: "invalid_setup" }, 400);
     const setup = await read(checkout, ["setup", "init"], { ...root, timeoutMs: SETUP_INIT_TIMEOUT_MS, input: { setup: {
-      port, ipv6: deps.honoHost === "::1" || deps.honoHost === "[::1]", sdkSessionsPath: deps.sdkSessionsPath,
+      port: deps.setupPort, ipv6: deps.honoHost === "::1" || deps.honoHost === "[::1]", sdkSessionsPath: deps.sdkSessionsPath,
       skillRoots: input.skillRoots, syncRoots: input.syncRoots, ...(input.localOnly === true ? { localOnly: true } : {}),
-      readableProjects: input.projectIds.map((id) => known.get(id)!),
+      readableProjects,
     } } });
     return c.json(setupView(setup));
+  });
+  app.post(BASE + "/onboarding/extend", cap, deps.operatorGuard, browserIntent, localSetup, async (c) => {
+    const input = object(await c.req.json().catch(() => null));
+    const readableProjects = input === null ? null : projectFolders(input, projects());
+    if (!input || Object.keys(input).some((key) => !["projectIds", "projectFolders", "skillRoots"].includes(key)) ||
+        readableProjects === null || !strings(input.skillRoots, 32) ||
+        !input.skillRoots.every(localFolder) ||
+        input.skillRoots.length + readableProjects.length === 0) return c.json({ error: "invalid_setup" }, 400);
+    const setup = setupView(await read(checkout, ["setup", "extend"], {
+      ...root, timeoutMs: SETUP_INIT_TIMEOUT_MS, input: { setup: { skillRoots: [...new Set(input.skillRoots)], readableProjects } },
+    }));
+    const { setup: state, findings } = setup;
+    return c.json(state === "missing" ? { setup: "blocked", findings: ["daemon-config"] } : { setup: state, findings });
   });
   app.post(BASE + "/read-folder-check", cap, deps.operatorGuard, browserIntent, async (c) => {
     const input = object(await c.req.json().catch(() => null));

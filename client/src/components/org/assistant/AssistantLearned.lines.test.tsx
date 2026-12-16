@@ -203,9 +203,9 @@ describe("AssistantLearned — Remove a line (WU 14C)", () => {
     list.mockResolvedValue(view([line(1), line(2)]));
     fold.mockRejectedValue(new ApiError("conflict", 412, { error: "conflict", current: { lines: [line(1), line(2), line(3)], unfolded: 3, listHash: "fedcba9876543210" } }));
     renderLearned();
-    await screen.findByText("2 not folded yet");
+    await screen.findByText("2 awaiting review");
     fireEvent.click(screen.getByTestId("assistant-fold"));
-    expect(await screen.findByText("3 not folded yet")).toBeTruthy();
+    expect(await screen.findByText("3 awaiting review")).toBeTruthy();
     expect(list).toHaveBeenCalledTimes(1);
   });
 });
@@ -230,7 +230,7 @@ describe("the words of a line and the error texts", () => {
     const conflict = new ApiError("conflict", 412, { error: "conflict", message: "C:/leads/x" });
     expect(foldErrorText(conflict, "save")).toMatch(/nothing was saved/);
     expect(foldErrorText(conflict, "remove")).toMatch(/nothing was removed/);
-    expect(foldErrorText(conflict)).toMatch(/nothing was folded/);
+    expect(foldErrorText(conflict)).toMatch(/before the review could be recorded/);
     expect(foldErrorText(new ApiError("leadwright_transport_failed", 502, {}), "remove")).toBe("Couldn't remove: Leadwright did not answer");
     // A failed write that may have landed never reads as "nothing happened".
     expect(foldErrorText(new ApiError("leadwright_failed", 502, { applied: true, outcomeUnknown: false }), "save")).toMatch(/saved it but could not record it/);

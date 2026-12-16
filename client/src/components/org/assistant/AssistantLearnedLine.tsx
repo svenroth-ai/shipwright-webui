@@ -94,7 +94,7 @@ export function AssistantLearnedLine({ line, disabled, pending, onEdit, onRemove
           ) : <span className="[overflow-wrap:anywhere]">{shown}</span>}
           {line.folded && (
             <span className="ax-state is-idle" data-testid={`assistant-learned-folded-${n}`}>
-              folded
+              reviewed
             </span>
           )}
           {!line.valid && (

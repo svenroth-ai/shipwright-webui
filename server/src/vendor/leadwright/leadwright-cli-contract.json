@@ -18,6 +18,7 @@
     "daemon stop --stdin": "operator only; request cooperative stop of this organisation's managed daemon",
     "setup status": "read local configuration and prerequisite status without returning credentials",
     "setup init --stdin": "local operator account; stdin.setup contains the selected folders and server settings; create only the previously absent pilot configuration and missing credentials",
+    "setup extend --stdin": "local operator account; stdin.setup is {skillRoots: string[], readableProjects: string[]} of absolute local folders, at least one in total; append only the missing folders to the ready managed configuration, keeping every other entry, credential, approval and assistant; adding a synchronised project does not grant an assistant permission to observe it; takes effect when the daemon next starts",
     "observation sources --stdin": "operator only; list project paths and source identifiers within the configured extraction ceiling, without any session text; optional --assistant <id> uses saved read folders and protected exceptions; --folder <path> checks protection without scanning sessions",
     "state list": "every assistant; read",
     "state get <id>": "one assistant with the ones reporting to it (manages) and the ones waking on its output (subscribers); read",
@@ -336,6 +337,48 @@
           "command": {
             "type": "string",
             "const": "setup init"
+          },
+          "setup": {
+            "type": "string",
+            "enum": [
+              "missing",
+              "ready",
+              "blocked"
+            ]
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "observerSkill": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "setup",
+          "findings"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 2
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "setup extend"
           },
           "setup": {
             "type": "string",

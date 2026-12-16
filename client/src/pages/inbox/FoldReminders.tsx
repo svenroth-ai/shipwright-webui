@@ -1,5 +1,5 @@
 /*
- * FoldReminders — the Inbox's reminder to fold what an assistant learned
+ * FoldReminders — the Inbox's reminder to review what an assistant learned
  * (assistant-sessions WU 10; AS-16, decision 10: "the inbox reminds from 5
  * lines").
  *
@@ -7,7 +7,7 @@
  * (`GET /api/org/learning-fold-reminders`, no CLI call). Leadwright keeps
  * exactly one open per assistant while it has five or more lines not folded
  * yet, so the threshold is Leadwright's own. Each reminder links to the
- * assistant's page, where Fold into the skill is; the Inbox itself folds
+ * assistant's page to mark lines as reviewed; the Inbox itself changes
  * nothing and never writes into a session.
  *
  * Presence gating: no state file (404 `leadwright_absent`) shows nothing; a
@@ -73,7 +73,7 @@ export function FoldReminders({ reminders, error }: { reminders: LearningFoldRem
             ) : (
               <b>Leadwright's reminders could not be loaded</b>
             )}
-            , so reminders to fold what an assistant learned are not shown.
+            , so reminders to review what an assistant learned are not shown.
           </div>
         </div>
       )}
@@ -81,10 +81,10 @@ export function FoldReminders({ reminders, error }: { reminders: LearningFoldRem
         <div key={r.itemId} className="inbox-banner is-info" role="status" data-testid={`inbox-fold-reminder-${r.assistantId}`}>
           <Sparkles size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
           <div className="inbox-banner-body">
-            <b>{r.assistantName}</b> has learned five or more things that are not folded into its skill yet.
+            <b>{r.assistantName}</b> has five or more learnings awaiting review.
           </div>
-          <Link to={`/org/assistants/${encodeURIComponent(r.assistantId)}`} className="inbox-banner-link" aria-label="Open to fold" data-testid={`inbox-fold-reminder-open-${r.assistantId}`}>
-            <BannerLabel full="Open to fold" short="Fold" />
+          <Link to={`/org/assistants/${encodeURIComponent(r.assistantId)}`} className="inbox-banner-link" aria-label="Open to review learnings" data-testid={`inbox-fold-reminder-open-${r.assistantId}`}>
+            <BannerLabel full="Open to review" short="Review" />
           </Link>
         </div>
       ))}
