@@ -1,7 +1,7 @@
 {
   "run_id": "iterate-2026-12-16-settings-nav-polish",
-  "date": "2026-12-16T10:24:13.734066Z",
-  "event_at": "2026-12-16T07:09:04.959221+00:00",
+  "date": "2026-12-16T10:38:47.069414Z",
+  "event_at": "2026-12-16T10:24:14.100510+00:00",
   "type": "change",
   "complexity": "medium",
   "branch": "iterate/settings-nav-polish-gaps",
@@ -10,8 +10,29 @@
   "adr": "iterate-2026-12-16-settings-nav-polish",
   "risk_flags": [],
   "exemptions": {
-    "count": 0,
-    "items": []
+    "count": 4,
+    "items": [
+      {
+        "kind": "test_exemption",
+        "scope": "client/e2e/flows/117-settings-diag-more.spec.ts::Settings keeps every card on one page, also by a card address::FR-01.38",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/e2e/flows/117-settings-diag-more.spec.ts::Settings shows every card on one page with touch sizes::FR-01.38",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/e2e/flows/117-settings-diag-more.spec.ts::typing on a landscape phone survives turning to the upright list and back::FR-01.38",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/src/pages/SettingsPage.phone.test.tsx::a wide screen shows every card, whatever the address says::FR-01.38",
+        "reason_code": "tag-misfit"
+      }
+    ]
   },
   "declared_removals": [],
   "test_completeness": {
