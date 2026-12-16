@@ -215,7 +215,7 @@ export async function capture(page: Page, name: string, target: Locator) {
       id: el.getAttribute("data-testid") ?? el.id,
       tag: el.tagName, height: el.getBoundingClientRect().height, width: el.getBoundingClientRect().width,
       background: css.backgroundColor, selected: active ? getComputedStyle(active).backgroundColor : null,
-      selectedShadow: active ? getComputedStyle(active).boxShadow : null, dialogTrack: el.classList.contains("dialog-seg-track"),
+      selectedShadow: active ? getComputedStyle(active).boxShadow : null, dialogTrack: el.classList.contains("dialog-seg-track") && el.closest('[role="dialog"]') !== null,
       appearance: css.appearance, outline: `${css.outlineStyle} ${css.outlineColor}`, arrow: css.backgroundImage !== "none", spare, touch: matchMedia("(pointer: coarse)").matches,
     };
   }));

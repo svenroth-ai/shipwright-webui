@@ -80,7 +80,9 @@ test.describe("turning a tablet", { tag: ["@FR-01.38"] }, () => {
     await page.getByTestId("folder-tree-row-notes.md").tap();
     await expect(page.getByTestId("viewer-tab-notes.md")).toBeVisible();
     // `t` brings the terminal in front (focus mode); leaving that mode keeps it the front pane.
-    // the terminal takes focus once it connects; `t` only enters focus mode from outside it, so put focus back on the tree row
+    // the terminal may take focus once it connects (accepted behaviour); `t` only enters focus mode from outside it,
+    // so wait for the connection, then put focus back on the tree row
+    await expect(page.getByTestId("embedded-terminal")).toHaveAttribute("data-ws-ready", "true", { timeout: 20_000 });
     await page.getByTestId("folder-tree-row-notes.md").focus();
     await page.keyboard.press("t");
     const maximize = page.getByTestId("terminal-maximize");
