@@ -78,6 +78,24 @@ for (const [width, height, touch] of profiles) {
             const glyph = choice.locator('svg');
             await expect(glyph).toBeVisible();
             expect((await glyph.boundingBox())?.width).toBeGreaterThanOrEqual(12);
+            // switching the value does not move whatever sits below (design-check A2), and the label clears the segment edge
+            const field = dialog.getByTestId('autonomy-toggle');
+            const guidedChoice = dialog.getByRole('radio', { name: 'Guided', exact: true });
+            await activate(guidedChoice);
+            const heightGuided = (await field.boundingBox())!.height;
+            await activate(choice);
+            const heightAutonomous = (await field.boundingBox())!.height;
+            expect(Math.abs(heightGuided - heightAutonomous), 'Autonomy field keeps its height when the value switches').toBeLessThanOrEqual(0.5);
+            const segBox = (await choice.boundingBox())!;
+            const labelBox = await choice.evaluate((el) => {
+              const range = document.createRange();
+              range.selectNodeContents(el);
+              const r = range.getBoundingClientRect();
+              return { left: r.left, right: r.right };
+            });
+            expect(labelBox.left - segBox.x, 'label clears the left segment edge').toBeGreaterThanOrEqual(8);
+            expect(segBox.x + segBox.width - labelBox.right, 'label clears the right segment edge').toBeGreaterThanOrEqual(8);
+            await activate(guidedChoice);
           }
           const strip = dialog.getByTestId('project-context-strip');
           await expect(strip).toHaveCSS('background-color', 'rgb(214, 211, 209)');

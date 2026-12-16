@@ -11,11 +11,10 @@
  *
  * Controlled by the parent: default comes from `actions.defaults.autonomy`.
  *
- * Iterate 3.7c-3 — the hint block is wrapped in a fixed-height slot
- * (min-h-[50px]) so switching Guided↔Autonomous does not reflow the
- * modal. Autonomous copy is the taller of the two (3 wrapped lines at
- * 11px / 1.5 line-height ≈ 49.5 px in the default 540/580-px modal
- * widths); Guided fits inside the same slot without growing it.
+ * The hint sits in one grid cell with an invisible copy of BOTH texts, so the
+ * cell is as tall as the taller text at any width and switching
+ * Guided↔Autonomous never reflows the modal (design check A2; it replaced the
+ * fixed min-h-[50px] slot, which was too short once the text is 12px).
  */
 
 import { CheckCircle, Gauge } from "lucide-react";
@@ -61,15 +60,18 @@ export function AutonomyToggle({
     <div className="autonomy-field" data-testid="autonomy-toggle">
       <SegmentedControl<AutonomyValue> options={AUTONOMY} value={value} onChange={onChange} label="Autonomy" className="dialog-seg-track" />
       {/*
-        Fixed-height slot: 50 px holds the taller Autonomous copy (3 lines)
-        and leaves Guided's 2 lines top-aligned so the modal does not shift
-        vertically when the user toggles. Iterate 3.7c-3.
+        Stable slot: both hints share one grid cell, the hidden one only
+        reserves its height, so the cell is always as tall as the taller copy
+        at ANY width and switching never moves the fields below (design check A2).
       */}
-      <div
-        className="flex-1 min-h-[50px] text-[12px] leading-[1.5] text-[var(--color-muted,#6b7280)]"
-        data-testid="autonomy-hint"
-      >
-        {hint}
+      <div className="grid text-[12px] leading-[1.5] text-[var(--color-muted,#6b7280)]">
+        <div className="col-start-1 row-start-1" data-testid="autonomy-hint">
+          {hint}
+        </div>
+        <div className="col-start-1 row-start-1 invisible grid" aria-hidden="true" data-testid="autonomy-hint-sizer">
+          <div className="col-start-1 row-start-1">{guidedHint}</div>
+          <div className="col-start-1 row-start-1">{autonomousHint}</div>
+        </div>
       </div>
     </div>
   );
