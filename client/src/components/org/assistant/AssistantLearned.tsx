@@ -42,7 +42,7 @@ import {
 import { DocumentMarkdown } from "../../external/SmartViewer/DocumentMarkdown";
 import { SkillEvolutionButton } from "./SkillEvolution";
 import { LearningImprovement } from "./SkillImprovement";
-import { AssistantLearnedLine } from "./AssistantLearnedLine";
+import { AssistantLearnedLine, learningLineWords } from "./AssistantLearnedLine";
 import { Sheet, SheetNote } from "./assistantBits";
 
 /** Plain words for a refused review marker, edit or removal; the CLI's own text stays on the server. */
@@ -178,7 +178,7 @@ export function AssistantLearned({ id, skill }: { id: string; skill?: string }) 
                 key={`${line.line}-${line.hash}`}
                 line={line}
                 improvement={skill && line.valid && !line.folded ? <div key={skill} className="grid w-full min-w-0 basis-full gap-2">
-                  <div><SkillEvolutionButton id={id} skill={skill} learning={{ line: line.line, hash: line.hash }} /></div>
+                  <div><SkillEvolutionButton id={id} skill={skill} words={learningLineWords(line.text)} learning={{ line: line.line, hash: line.hash }} /></div>
                   <LearningImprovement id={id} line={line.line} hash={line.hash} expectedSkill={skill} />
                 </div> : undefined}
                 disabled={!idle}

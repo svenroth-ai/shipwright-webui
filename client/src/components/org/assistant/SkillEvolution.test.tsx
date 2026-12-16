@@ -30,27 +30,32 @@ function fixture(responses: Response[], learning = false) {
 // @covers FR-01.83
 it("requires explicit budget consent and shared confirmation even with only one assistant", async () => {
   const calls = fixture([Response.json({ ...base, draft: version }), Response.json({ ...base, current: version })], true);
-  fireEvent.click(button("Prepare skill change"));
+  fireEvent.click(button("Improve skill"));
   expect(await screen.findByText(/up to USD 0.50/)).toBeVisible();
-  expect(screen.getByText(/A new draft replaces the earlier draft/)).toBeVisible();
+  expect(screen.getByText(/A new suggestion replaces any earlier draft/)).toBeVisible();
   expect(calls).toEqual([]);
-  fireEvent.click(button("Prepare draft"));
+  fireEvent.click(button("Create suggestion"));
   expect(await screen.findByText("Explain the next action.")).toBeVisible();
-  expect(screen.getByText(/Anyone outside this organization/)).toBeVisible();
+  expect(screen.getByText(/anyone else using this skill/)).toBeVisible();
   expect(screen.getByText("Studio planner", { exact: false })).toBeVisible();
   expect(screen.getByText("<script>draft</script>")).not.toBeVisible();
-  fireEvent.click(screen.getByText("Compare SKILL.md"));
+  expect(screen.queryByText(/Leadwright shares/)).toBeNull();
+  expect(screen.getByText("Only the instructions change.")).toBeVisible();
+  expect(screen.queryByText("View code")).toBeNull();
+  expect(screen.getByText("Skill check passed")).not.toBeVisible();
+  fireEvent.click(screen.getByText("More details"));
+  fireEvent.click(screen.getByText("Compare instructions"));
   expect(screen.getByText("<script>draft</script>")).toBeVisible();
   expect(document.querySelector("script")).toBeNull();
-  fireEvent.click(await screen.findByRole("button", { name: "Review activation" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Use this change" }));
   let confirmation = await screen.findByTestId("skill-evolution-confirm");
   expect(confirmation).toHaveTextContent("Studio planner");
   fireEvent.click(within(confirmation).getByRole("button", { name: "Cancel" }));
   expect(calls).toEqual([{ action: "prepare", line, hash }]);
-  fireEvent.click(button("Review activation"));
+  fireEvent.click(button("Use this change"));
   confirmation = await screen.findByTestId("skill-evolution-confirm");
-  fireEvent.click(within(confirmation).getByRole("button", { name: "Activate skill" }));
-  expect(await screen.findByText("Skill version activated.")).toBeVisible();
+  fireEvent.click(within(confirmation).getByRole("button", { name: "Update skill" }));
+  expect(await screen.findByText("Skill updated.")).toBeVisible();
   expect(calls).toEqual([{ action: "prepare", line, hash }, { action: "activate", token }]);
 });
 
@@ -58,17 +63,16 @@ it("requires explicit budget consent and shared confirmation even with only one 
 it("loads installed status independently and requires a new read after a rollback conflict", async () => {
   const calls = fixture([Response.json({ ...base, current: version }),
     Response.json({ error: "conflict" }, { status: 412 }), Response.json({ ...base, current: version }), Response.json(base)]);
-  fireEvent.click(button("Skill versions"));
-  fireEvent.click(await screen.findByRole("button", { name: "Load current versions" }));
-  expect(await screen.findByText(/Only this activation can be rolled back/)).toBeVisible();
-  const rollback = await screen.findByRole("button", { name: "Review rollback" });
+  fireEvent.click(button("Skill changes"));
+  expect(await screen.findByText(/You can undo only the last change/)).toBeVisible();
+  const rollback = await screen.findByRole("button", { name: "Undo last change" });
   fireEvent.click(rollback);
-  fireEvent.click(within(await screen.findByTestId("skill-evolution-confirm")).getByRole("button", { name: "Roll back skill" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent("Load the current versions");
-  expect(screen.queryByRole("button", { name: "Review rollback" })).toBeNull();
-  fireEvent.click(button("Load current versions"));
-  fireEvent.click(await screen.findByRole("button", { name: "Review rollback" }));
-  fireEvent.click(within(await screen.findByTestId("skill-evolution-confirm")).getByRole("button", { name: "Roll back skill" }));
-  expect(await screen.findByText("Previous skill version restored.")).toBeVisible();
+  fireEvent.click(within(await screen.findByTestId("skill-evolution-confirm")).getByRole("button", { name: "Undo change" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Refresh");
+  expect(screen.queryByRole("button", { name: "Undo last change" })).toBeNull();
+  fireEvent.click(button("Refresh"));
+  fireEvent.click(await screen.findByRole("button", { name: "Undo last change" }));
+  fireEvent.click(within(await screen.findByTestId("skill-evolution-confirm")).getByRole("button", { name: "Undo change" }));
+  expect(await screen.findByText("Last change undone.")).toBeVisible();
   expect(calls).toEqual([{ action: "status" }, { action: "rollback", token }, { action: "status" }, { action: "rollback", token }]);
 });

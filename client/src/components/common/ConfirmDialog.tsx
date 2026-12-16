@@ -20,6 +20,7 @@ interface Props {
   title: string;
   text: ReactNode;
   confirmIcon?: ReactNode;
+  tone?: "primary" | "danger";
   keepLabel: string;
   confirmLabel: string;
   onKeep: () => void;
@@ -29,7 +30,7 @@ interface Props {
   testIds?: { dialog: string; keep: string; confirm: string };
 }
 
-export function ConfirmDialog({ open, title, text, confirmIcon, keepLabel, confirmLabel, onKeep, onConfirm, testId, testIds }: Props) {
+export function ConfirmDialog({ open, title, text, confirmIcon, tone = "danger", keepLabel, confirmLabel, onKeep, onConfirm, testId, testIds }: Props) {
   const compactNow = useWidthClass() === "compact";
   // Chosen when it opens: turning the phone must not remount the question.
   const [atOpen, setAtOpen] = useState({ open, compact: compactNow });
@@ -45,7 +46,7 @@ export function ConfirmDialog({ open, title, text, confirmIcon, keepLabel, confi
         <button type="button" className="btn-outline" onClick={onKeep} data-testid={ids.keep}>
           {keepLabel}
         </button>
-        <button type="button" className="btn-outline btn-outline--danger" onClick={onConfirm} data-testid={ids.confirm}>
+        <button type="button" className={tone === "primary" ? "btn-primary" : "btn-outline btn-outline--danger"} onClick={onConfirm} data-testid={ids.confirm}>
           {confirmIcon}
           {confirmLabel}
         </button>
