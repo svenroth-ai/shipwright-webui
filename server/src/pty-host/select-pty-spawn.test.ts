@@ -101,4 +101,16 @@ describe("selectPtySpawn", () => {
     c.endSessions(killAll);
     expect(killAll).toHaveBeenCalledTimes(1);
   });
+
+  it("keep mode: after the host link is lost a task whose pty was kept there gets no in-process twin; other tasks fall back", async () => {
+    const t = setup({ keepSessions: true });
+    const c = await t.choice;
+    c.spawn("pwsh", [], { cwd: ".", key: "task-a" });
+    expect(t.hostSpawn).toHaveBeenCalledTimes(1);
+    t.kill(); // link lost
+    expect(() => c.spawn("pwsh", [], { cwd: ".", key: "task-a" })).toThrow(/still be running in the pty host/);
+    expect(t.inProc).not.toHaveBeenCalled();
+    c.spawn("pwsh", [], { cwd: ".", key: "task-b" });
+    expect(t.inProc).toHaveBeenCalledTimes(1);
+  });
 });

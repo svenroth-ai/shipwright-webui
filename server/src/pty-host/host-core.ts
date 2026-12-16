@@ -267,7 +267,8 @@ export class PtyHostCore {
       conn.send({ t: "error", id: f.id, code, message });
     if (this.sessions.has(f.id)) return fail("exists", "session id already in use");
     // One live pty per task: a second Claude on the same session must never start next to a detached one (DO-NOT #5).
-    if (f.key !== "" && [...this.sessions.values()].some((s) => s.info.key === f.key)) {
+    // Sessions this very connection owns do not count: its own kill/exit may still be in flight (kill, then respawn).
+    if (f.key !== "" && [...this.sessions.values()].some((s) => s.info.key === f.key && s.owner !== conn)) {
       return fail("key_busy", "a session for this task is still running in the host");
     }
     if (f.kind === "claude" ? !isClaudeProgram(f.program) : !isWhitelistedShell(f.program)) {

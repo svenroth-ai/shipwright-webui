@@ -42,11 +42,14 @@ continuity beyond the existing snapshot and redraw path, server-side auto-resume
   that keep-by-default strands sessions on every boot that cannot adopt (host unusable, protocol change, host off):
   they keep running unseen for up to 6 h. Re-adoption needs the keep switch; flipping the default is a decision for
   after a trial period. As a guard the host refuses a second spawn with the key of a live session (`key_busy`), so a
-  Resume can never start a second Claude next to a detached one while the host holds it.
+  Resume cannot start a second Claude next to a detached one while the host holds it. The host does not count the
+  spawning connection's own sessions (kill then respawn must work). If the link to the host drops while the server
+  keeps running, a task whose pty was kept in the host is refused a new terminal instead of getting an in-process one.
 - **Known limits (documented, not fixed here):** protocol bumps strand a kept session in the old host (needs a
   version-agnostic list/kill path, next iterate); an adopted session starts with an empty live mirror, so a shell shows
   only its prompt after the redraw (Claude repaints its own screen); a late attach after the 5 s timeout stays owned
-  by the live link until the server stops; one data dir means one server.
+  by the live link until the server stops; one data dir means one server; a task whose detached session was not adopted (second round still owned, host silent)
+  has no terminal until the next server start or the 6 h orphan TTL (safe against a duplicate Claude, no on-demand adopt).
 - **Pruning.** `installRuntime` removes `runtime/<hash>` dirs of other builds untouched for a day; a copy a running old
   host locks fails to delete silently and is retried at the next start.
 - **PtyManager at its bloat ceiling.** `spawn` is split into `spawn` + private `register` shared with `adopt`;

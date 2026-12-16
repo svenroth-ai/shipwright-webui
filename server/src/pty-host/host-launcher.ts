@@ -14,7 +14,7 @@ import { mkdirSync } from "node:fs";
 import {
   ensureEndpointDir, ensurePrivateRoot, hostEndpoint, hostPaths, hostVersionOf, installRuntime, readOrCreateToken,
 } from "./host-runtime.js";
-import { HostLink, createHostSpawnFn } from "./host-client.js";
+import { HOST_SPAWN_FAILED_EXIT, HostLink, createHostSpawnFn } from "./host-client.js";
 import { randomBytes } from "node:crypto";
 import {
   HOST_PROTOCOL_VERSION, LineSplitter, clientMac, encodeFrame, hostProof, macEqual, tryParse, type HostFrame,
@@ -132,14 +132,27 @@ export async function selectPtySpawn(o: HostLauncherOptions & {
     try {
       const host = await (o.connectHost ?? connectOrStartHost)({ ...o, log });
       let fellBack = false;
+      // Task keys whose pty lives in the host (kept sessions): once the link is gone they may still run there.
+      const hostedKeys = new Set<string>();
+      const track = (key: string | undefined, pty: PtyHandleApi): void => {
+        if (o.keepSessions !== true || !key) return;
+        hostedKeys.add(key);
+        pty.onExit((e) => { if (e.exitCode !== HOST_SPAWN_FAILED_EXIT) hostedKeys.delete(key); }); // -1 = link lost, it may live on
+      };
       const spawn: PtySpawnFn = (shell, args, opts) => {
+        if (host.isDead() && opts.key && hostedKeys.has(opts.key)) {
+          // A detached session of this task may still run in the host: a second Claude beside it is worse than a refusal.
+          throw new Error("the terminal of this task may still be running in the pty host; restart the server to pick it up again");
+        }
         if (host.isDead()) {
           if (!fellBack) log("[pty-host] host link is gone: new terminals start inside the server");
           fellBack = true;
           return inProcess(shell, args, opts);
         }
         try {
-          return host.spawn(shell, args, opts);
+          const pty = host.spawn(shell, args, opts);
+          track(opts.key, pty);
+          return pty;
         } catch (err) {
           // The link died between the isDead() check and the call: still do not cost the user the terminal.
           if (!fellBack) log(`[pty-host] host spawn failed (${(err as Error).message}): new terminals start inside the server`);
@@ -164,7 +177,7 @@ export async function selectPtySpawn(o: HostLauncherOptions & {
           for (const { info, pty } of await host.adoptDetached()) {
             // A task that already has a pty (or a program that is no longer allowed) must not get a second one.
             // A key no task owns (deleted meanwhile) gets no table entry either.
-            if ((isKnownTask?.(info.key) ?? true) && manager.adopt(info.key, pty, info) !== null) adopted.push(info.key);
+            if ((isKnownTask?.(info.key) ?? true) && manager.adopt(info.key, pty, info) !== null) { adopted.push(info.key); track(info.key, pty); }
             else pty.kill();
           }
           if (adopted.length > 0) log(`[pty-host] re-adopted ${adopted.length} session(s) from the previous server`);
