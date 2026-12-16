@@ -95,17 +95,17 @@
     },
     "surface_verification": {
       "surface": "web",
-      "runner": "node client/e2e/isolated-stack.mjs --project=chromium client/e2e/flows/117-settings-diag-more.spec.ts client/e2e/flows/126-tablet-header-and-pills.spec.ts client/e2e/flows/04-settings.spec.ts",
+      "runner": "npm.cmd --prefix client run test:e2e:chromium -- e2e/flows/117-settings-diag-more.spec.ts e2e/flows/126-tablet-header-and-pills.spec.ts e2e/flows/04-settings.spec.ts",
       "exit_code": 0,
       "tests_run": 23,
       "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\settings-nav-polish-gaps\\.shipwright\\runs\\iterate-2026-12-16-settings-nav-polish\\surface_verification.log",
-      "timestamp": "2026-12-16T10:58:30.055Z",
+      "timestamp": "2026-12-16T11:03:16.560Z",
       "attempts": 1
     }
   },
   "source_state": {
     "run_id": "iterate-2026-12-16-settings-nav-polish",
-    "commit": "5817532ea1eb1fb81d71f0c9e97aad0239021bad",
+    "commit": "6f80c482add13d28f2293dfd9394ff84ed7101db",
     "dirty": false,
     "base": null,
     "release": null
