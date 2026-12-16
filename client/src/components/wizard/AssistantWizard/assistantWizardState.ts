@@ -64,6 +64,7 @@ export interface AssistantWizardAnswers {
   idTouched: boolean;
   reportsTo: string | null;
   readRoots: string;
+  protectedReadRoots: string[];
   writeRoots: string;
   budgetUsd: string;
   budgetModel: string;
@@ -96,6 +97,7 @@ export const INITIAL_STATE: AssistantWizardState = {
     idTouched: false,
     reportsTo: null,
     readRoots: "",
+    protectedReadRoots: [],
     writeRoots: "",
     budgetUsd: "",
     budgetModel: "",
@@ -219,6 +221,7 @@ export function buildAssistantRecord(a: AssistantWizardAnswers): { id: string; r
     wake,
     output: { name: a.outputName.trim() },
     readRoots: pathLines(a.readRoots),
+    protectedReadRoots: a.protectedReadRoots.filter((root) => pathLines(a.readRoots).includes(root)),
     writeRoots: pathLines(a.writeRoots),
     budget: { window: "rolling-7d", usd: budgetUsd(a.budgetUsd), pause_at: 0.85, hard_stop_at: 0.95,
       ...(isBudgetModel(a.budgetModel) ? { launch_model: a.budgetModel } : {}) },

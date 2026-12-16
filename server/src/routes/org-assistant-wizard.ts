@@ -87,7 +87,7 @@ export const CONTROL_RE = /[\u0000-\u001f\u007f-\u009f]/;
 /** The record fields the wizard sets; anything else is refused before the CLI runs. */
 export const WIZARD_RECORD_KEYS = new Set([
   "name", "skill", "reports_to", "stage", "wake", "output", "approver", "readRoots", "writeRoots", "budget",
-  "learnings_path", "max_concurrent_tasks", "model", "status", "observationSources",
+  "learnings_path", "max_concurrent_tasks", "model", "status", "observationSources", "protectedReadRoots",
 ]);
 const MAX_RECORD_CHARS = 32 * 1024;
 /** `skill check` runs the skill's own tests in `control.py check` (Leadwright allows it 120 s). */

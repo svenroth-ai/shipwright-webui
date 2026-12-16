@@ -80,13 +80,14 @@ export interface ObservationSources {
 }
 export interface ObservationCatalog {
   projects: string[];
+  protectedProjects?: string[];
   claude: (ClaudeObservation & { at: string })[];
   codex: (CodexObservation & { at: string })[];
   incomplete: boolean;
 }
 interface SetupView { setup: "ready" | "missing" | "blocked"; findings: string[]; observerSkill?: string }
 export interface OnboardingView extends SetupView { canSetup: boolean; projects: { id: string; name: string }[] }
-export interface OnboardingInput { skillRoots: string[]; syncRoots: string[]; syncFolderApprovals: string[]; projectIds: string[] }
+export interface OnboardingInput { skillRoots: string[]; syncRoots: string[]; localOnly?: true; projectIds: string[] }
 
 const BASE = `${ORG_API}/assistants`;
 
@@ -181,9 +182,15 @@ export async function postOrgOnboarding(input: OnboardingInput): Promise<SetupVi
   return json(await call(`${BASE}/onboarding`, postJson(input)));
 }
 
-export async function fetchObservationCatalog(session?: string): Promise<ObservationCatalog> {
-  const query = session === undefined ? "" : `?session=${encodeURIComponent(session)}`;
-  return json(await call(`${BASE}/observation-sources${query}`));
+export async function checkReadFolder(folder: string): Promise<{ access: "local" | "protected" | "blocked" | "unknown" }> {
+  return json(await call(`${BASE}/read-folder-check`, postJson({ folder })));
+}
+
+export async function fetchObservationCatalog(session?: string, assistant?: string): Promise<ObservationCatalog> {
+  const query = new URLSearchParams();
+  if (session !== undefined) query.set("session", session);
+  if (assistant !== undefined) query.set("assistant", assistant);
+  return json(await call(`${BASE}/observation-sources${query.size ? `?${query}` : ""}`));
 }
 
 export async function fetchObservationScope(id: string): Promise<{ rev: number; sources: ObservationSources | null; editable: boolean }> {

@@ -149,13 +149,13 @@ function SourceFields<T extends Session>({ label, value, set, projects, sessions
   );
 }
 
-export function ObservationSourceFields({ value, set }: { value: ObservationSources; set: (value: ObservationSources) => void }) {
+export function ObservationSourceFields({ value, set, assistant }: { value: ObservationSources; set: (value: ObservationSources) => void; assistant?: string }) {
   const [search, setSearch] = useState("");
   const [session, setSession] = useState<string>();
   const id = useId();
   const registry = useProjects();
   const valid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(search.trim());
-  const catalog = useQuery({ queryKey: ["org-observation-catalog", session], queryFn: () => fetchObservationCatalog(session), retry: false });
+  const catalog = useQuery({ queryKey: ["org-observation-catalog", assistant, session], queryFn: () => fetchObservationCatalog(session, assistant), retry: false });
   const current = catalog.isError ? undefined : catalog.data;
   const projectPaths = new Set(current?.projects ?? []);
   for (const item of [...(current?.claude ?? []), ...(current?.codex ?? [])]) projectPaths.add(item.project);
@@ -166,7 +166,8 @@ export function ObservationSourceFields({ value, set }: { value: ObservationSour
   const labels = observationProjectLabels([...projectPaths], Array.isArray(registry.data) ? registry.data : []);
   return (
     <div className="grid min-w-0 gap-3">
-      <p className="org-muted">Observation is independent for each assistant. Only projects within the assistant's read folders can provide evidence.</p>
+      <p className="org-muted">Observation is independent for each assistant. Choosing a source grants no folders. The assistant can observe only sources within its saved read folders.</p>
+      {assistant === undefined && current?.protectedProjects?.length ? <p className="org-muted">To pick individual sessions from a protected project, grant its folder and save the assistant first. Then manage its observation access.</p> : null}
       <div className="flex flex-wrap items-end gap-2">
         <label htmlFor={id} className="org-field flex-[1_1_14rem]">
           Find by full session ID

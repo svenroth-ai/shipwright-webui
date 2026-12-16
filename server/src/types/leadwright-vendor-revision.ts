@@ -26,7 +26,7 @@ export const VENDORED_LEADWRIGHT_REVISION = "7c2375c";
 export const VENDORED_LEADWRIGHT_BUDGET_REVISION = "ba73a5d944d840af44324a7015918f6466fb8299";
 
 /** Source of the vendored CLI and state contracts carrying local onboarding and observation scopes. */
-export const VENDORED_LEADWRIGHT_ONBOARDING_REVISION = "d062eb1c9b10add7f2a38cfd0d98fa5df55153e8";
+export const VENDORED_LEADWRIGHT_ONBOARDING_REVISION = "482c6ed72d5694254cb5e88d3aee02299600e3b0";
 
 /**
  * The oldest Leadwright commit this WebUI works with. 4a927cc is the first of CLI contract version 2 (it can start
