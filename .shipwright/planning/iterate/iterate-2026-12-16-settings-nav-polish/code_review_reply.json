@@ -1,1 +1,24 @@
-{"verdict": "pass", "reviewed_commit": "d615c513bc41f2a644ad4670b936376bf7e2a821", "findings": [{"severity": "low", "file": "client/src/styles/triage-page.css", "line": 16, "summary": "Focus ring may still be clipped: .triage-tile:focus-visible draws its outline outside the pill; below the expanded width .triage-pills and .toggle-pills scroll sideways with overflow-x:auto and no padding. Fix: padding on the scrolling row or an inset outline."}, {"severity": "low", "file": "client/src/pages/SettingsPage.tsx", "line": 78, "summary": "Stale comment: an unknown or hidden card id falls back to the phone's list; on tablet/desktop it now shows the first card. Reword."}, {"severity": "low", "file": "client/src/components/external/taskDetailPhone.test.tsx", "line": 584, "summary": "New PhoneInfoHead tests call restore() at the end of the test body instead of afterEach; a failing assertion leaks the viewport stub."}, {"severity": "low", "file": "client/src/pages/SettingsPage.sidenav.test.tsx", "line": 773, "summary": "Weak assertion: querySelector('[hidden]') does not prove the first card is the one shown; assert settings-reminder-mail visible and another card not visible."}], "review": [{"severity": "low", "finding": "Focus ring may still be clipped: .triage-tile:focus-visible draws its outline outside the pill; below the expanded width .triage-pills and .toggle-pills scroll sideways with overflow-x:auto and no padding. Fix: padding on the scrolling row or an inset outline.", "file": "client/src/styles/triage-page.css", "line": 16}, {"severity": "low", "finding": "Stale comment: an unknown or hidden card id falls back to the phone's list; on tablet/desktop it now shows the first card. Reword.", "file": "client/src/pages/SettingsPage.tsx", "line": 78}, {"severity": "low", "finding": "New PhoneInfoHead tests call restore() at the end of the test body instead of afterEach; a failing assertion leaks the viewport stub.", "file": "client/src/components/external/taskDetailPhone.test.tsx", "line": 584}, {"severity": "low", "finding": "Weak assertion: querySelector('[hidden]') does not prove the first card is the one shown; assert settings-reminder-mail visible and another card not visible.", "file": "client/src/pages/SettingsPage.sidenav.test.tsx", "line": 773}]}
+{
+ "verdict": "pass",
+ "reviewed_commit": "717471413250d59c925e9d95a81f26004374fb11",
+ "misfit_verdicts": [
+  "client/e2e/flows/117-settings-diag-more.spec.ts::Settings keeps every card on one page, also by a card address::FR-01.38=accept",
+  "client/e2e/flows/117-settings-diag-more.spec.ts::Settings shows every card on one page with touch sizes::FR-01.38=accept",
+  "client/e2e/flows/117-settings-diag-more.spec.ts::typing on a landscape phone survives turning to the upright list and back::FR-01.38=accept",
+  "client/src/pages/SettingsPage.phone.test.tsx::a wide screen shows every card, whatever the address says::FR-01.38=accept"
+ ],
+ "review": [
+  {
+   "severity": "low",
+   "file": "client/e2e/flows/126-tablet-header-and-pills.spec.ts",
+   "line": 285,
+   "finding": "The outline-color check rgb(28, 25, 23) would also pass with no focus rule at all, because the pill text is #1c1917 and outline-color falls back to the text colour (currentColor). Only the outline-style 'solid' assertion actually proves the focus ring. Nothing tests the amber (#f79009) focus on the chosen pill, the part that changed in inbox-cards.css:910 and triage-page.css:1038. Optional: also focus a pressed pill and assert outline-color rgb(247, 144, 9)."
+  },
+  {
+   "severity": "low",
+   "file": "client/src/styles/shell.css",
+   "line": 991,
+   "finding": "The .settings-side-row hover and current-row backgrounds use var(--inset). The on-photo rules in on-photo.css neither flip nor reset --inset, so it stays #F5F5F4 (weather-deck.css:60) and sits correctly on the new --color-surface list. The contrast is correct today, but nothing guards it: the new legibility test checks only the ul background. No action required."
+  }
+ ]
+}
