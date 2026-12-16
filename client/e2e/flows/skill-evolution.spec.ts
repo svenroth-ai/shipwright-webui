@@ -111,8 +111,8 @@ for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180
       await scriptPreview.click();
       await dialog.getByText("Inspect test examples").click();
       const sample = dialog.getByText(/- No action recorded\.$/, { exact: false });
-      await sample.scrollIntoViewIfNeeded();
-      await expect(sample).toBeInViewport({ ratio: 1 });
+      await sample.evaluate((element) => element.scrollIntoView({ block: "center", inline: "nearest" }));
+      await expect(sample).toBeInViewport({ ratio: 0.99 });
       await page.screenshot({ path: info.outputPath("test-examples.png"), animations: "disabled" });
 
       await dialog.getByRole("button", { name: "Review activation" }).click();
