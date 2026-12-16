@@ -112,7 +112,7 @@ export interface PtySpawnChoice {
    */
   endSessions(killInProcess: () => void): void;
   /** Re-adopt the ptys a previous server left in the host; resolves to the task ids brought back. */
-  adoptSessions(manager: Pick<PtyManager, "adopt">): Promise<string[]>;
+  adoptSessions(manager: Pick<PtyManager, "adopt">, isKnownTask?: (key: string) => boolean): Promise<string[]>;
 }
 
 /**
@@ -159,11 +159,12 @@ export async function selectPtySpawn(o: HostLauncherOptions & {
           if (o.keepSessions !== true || fellBack || host.isDead()) kill();
           host.detach();
         },
-        adoptSessions: async (manager) => {
+        adoptSessions: async (manager, isKnownTask) => {
           const adopted: string[] = [];
           for (const { info, pty } of await host.adoptDetached()) {
             // A task that already has a pty (or a program that is no longer allowed) must not get a second one.
-            if (manager.adopt(info.key, pty, info) !== null) adopted.push(info.key);
+            // A key no task owns (deleted meanwhile) gets no table entry either.
+            if ((isKnownTask?.(info.key) ?? true) && manager.adopt(info.key, pty, info) !== null) adopted.push(info.key);
             else pty.kill();
           }
           if (adopted.length > 0) log(`[pty-host] re-adopted ${adopted.length} session(s) from the previous server`);
@@ -258,10 +259,20 @@ export async function connectOrStartHost(opts: HostLauncherOptions): Promise<Hos
     detach: () => link.close(),
     adoptDetached: async () => {
       const out: Array<{ info: SessionInfo; pty: PtyHandleApi }> = [];
-      for (const info of await link.listSessions()) {
-        if (info.owned === true || info.key === "") continue; // a live server owns it, or it is not a task's pty
-        const pty = await link.adopt(info, info.cols, info.rows);
-        if (pty !== null) out.push({ info, pty });
+      let timedOut = false;
+      // A quick restart can list while the old server's socket is still closing: ask once more for those.
+      for (let round = 0; round < 2 && !timedOut; round++) {
+        const sessions = await link.listSessions();
+        let stillOwned = false;
+        for (const info of sessions) {
+          if (info.key === "" || out.some((o) => o.info.id === info.id)) continue; // not a task's pty / already ours
+          if (info.owned === true) { stillOwned = true; continue; } // a live server owns it
+          const pty = await link.adopt(info, info.cols, info.rows);
+          if (pty === null) { timedOut = true; break; } // a stalled host must not delay boot N x 5 s
+          out.push({ info, pty });
+        }
+        if (!stillOwned) break;
+        await new Promise((r) => setTimeout(r, 1000));
       }
       return out;
     },

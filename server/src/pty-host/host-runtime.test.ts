@@ -115,6 +115,17 @@ describe("host-runtime", () => {
     expect(pruneOldRuntimes(path.join(root, "missing"), "x", now)).toEqual([]);
   });
 
+  it("does not prune while a host info file exists (a running host may use an old copy)", () => {
+    const root = tmp();
+    const old = path.join(root, "runtime", "old");
+    fs.mkdirSync(old, { recursive: true });
+    fs.writeFileSync(path.join(root, "host.json"), "{}");
+    const aged = new Date(Date.now() - RUNTIME_KEEP_MS - 60_000);
+    fs.utimesSync(old, aged, aged);
+    expect(pruneOldRuntimes(root, "current")).toEqual([]);
+    expect(fs.existsSync(old)).toBe(true);
+  });
+
   it("installRuntime prunes stale copies of earlier builds", () => {
     const root = tmp();
     const stale = path.join(root, "runtime", "0000stale");

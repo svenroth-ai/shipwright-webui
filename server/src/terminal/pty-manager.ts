@@ -520,10 +520,10 @@ export class PtyManager {
     const isClaude = i.kind === "claude";
     if (this.entries.has(taskId) || (isClaude ? !isClaudeProgram(i.program) : !isWhitelistedShell(i.program))) return null;
     const meta: PtyHandleMeta = { taskId, cwd: i.cwd, shell: i.program, shellKind: inferShellKind(i.program) };
-    return this.register(taskId, meta, pty, { cols: i.cols, rows: i.rows, inputReady: undefined }, isClaude);
+    return this.register(taskId, meta, pty, { cols: i.cols, rows: i.rows, inputReady: undefined }, true); // outlived a server: never "fresh" (ptyReused guard, DO-NOT #5)
   }
 
-  private register(taskId: string, meta: PtyHandleMeta, pty: PtyHandleApi, opts: { cols: number; rows: number; inputReady: PtySpawnOpts["inputReady"] }, isClaude: boolean): PtyHandleMeta {
+  private register(taskId: string, meta: PtyHandleMeta, pty: PtyHandleApi, opts: { cols: number; rows: number; inputReady: PtySpawnOpts["inputReady"] }, launched: boolean): PtyHandleMeta {
     // ADR-088: optional headless mirror — lifetime co-extensive with the
     // entry (disposed in cleanup()); dims match the pty-spawn defaults.
     const mirror = this.headlessMirrorEnabled || opts.inputReady !== undefined
@@ -542,8 +542,8 @@ export class PtyManager {
       dataSubs: new Set(),
       connSubs: new Map(),
       writer: null,
-      // A started Claude Code is "launched": the client's one-shot auto-launch guard reads this (ptyReused).
-      hadDataWritten: isClaude,
+      // A started Claude Code (or any adopted pty) is "launched": the client's one-shot auto-launch guard reads this (ptyReused).
+      hadDataWritten: launched,
       lastResizeCols: null,
       lastResizeRows: null,
       pendingByConn: new Map(),

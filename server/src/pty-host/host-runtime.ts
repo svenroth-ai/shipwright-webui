@@ -203,6 +203,7 @@ export const RUNTIME_KEEP_MS = 24 * 3600 * 1000;
 export function pruneOldRuntimes(root: string, currentVersion: string, now: number = Date.now()): string[] {
   const base = path.join(root, "runtime");
   const removed: string[] = [];
+  if (existsSync(path.join(root, "host.json"))) return removed; // a host is (or may be) running from one of them
   let names: string[];
   try { names = readdirSync(base); } catch { return removed; }
   for (const name of names) {

@@ -45,7 +45,11 @@ interface Proxy {
   done: boolean;
   /** The host confirmed the spawn; until then a bad_frame answer means "it will never start". */
   spawned: boolean;
+  /** Output / exit that arrived before anyone subscribed (an adopted session talks as soon as it is attached). */
+  early: string[];
+  earlyExit?: { exitCode: number; signal?: number };
 }
+const MAX_EARLY_BYTES = 1024 * 1024;
 
 export class HostLink {
   private socket: Socket | null = null;
@@ -147,8 +151,16 @@ export class HostLink {
 
   handleFor(id: string, proxy: Proxy): PtyHandleApi {
     return {
-      onData: (cb) => (proxy.data.add(cb), { dispose: () => void proxy.data.delete(cb) }),
-      onExit: (cb) => (proxy.exit.add(cb), { dispose: () => void proxy.exit.delete(cb) }),
+      onData: (cb) => {
+        proxy.data.add(cb);
+        for (const chunk of proxy.early.splice(0)) cb(chunk);
+        return { dispose: () => void proxy.data.delete(cb) };
+      },
+      onExit: (cb) => {
+        proxy.exit.add(cb);
+        if (proxy.earlyExit) { const e = proxy.earlyExit; proxy.earlyExit = undefined; cb(e); }
+        return { dispose: () => void proxy.exit.delete(cb) };
+      },
       write: (data) => this.send({ t: "write", id, data }),
       resize: (c, r) => this.send({ t: "resize", id, cols: c, rows: r }),
       kill: (signal) => this.send({ t: "kill", id, ...(signal !== undefined ? { signal } : {}) }),
@@ -158,7 +170,7 @@ export class HostLink {
   }
 
   register(id: string): Proxy {
-    const p: Proxy = { data: new Set(), exit: new Set(), done: false, spawned: false };
+    const p: Proxy = { data: new Set(), exit: new Set(), done: false, spawned: false, early: [] };
     this.proxies.set(id, p);
     return p;
   }
@@ -204,7 +216,10 @@ export class HostLink {
     } else if (f.t === "attached") {
       this.attachWaiters.get(f.info.id)?.(f.info);
     } else if (f.t === "data") {
-      for (const cb of this.proxies.get(f.id)?.data ?? []) cb(f.data);
+      const p = this.proxies.get(f.id);
+      if (p && p.data.size === 0) {
+        if (p.early.reduce((n, c) => n + c.length, 0) < MAX_EARLY_BYTES) p.early.push(f.data);
+      } else for (const cb of p?.data ?? []) cb(f.data);
     } else if (f.t === "spawned") {
       const p = this.proxies.get(f.id);
       if (p) p.spawned = true;
@@ -229,6 +244,7 @@ export class HostLink {
     if (!p || p.done) return;
     p.done = true;
     this.proxies.delete(id);
+    if (p.exit.size === 0) p.earlyExit = e; // replayed to the first onExit subscriber
     for (const cb of p.exit) cb(e);
   }
 

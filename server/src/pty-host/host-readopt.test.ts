@@ -150,6 +150,34 @@ describe("PTY host re-adoption", () => {
     expect(mgr.adopt("t3", fake, { ...info, kind: "claude", program: "pwsh" })).toBeNull();
   });
 
+  it("an adopted shell counts as launched: the first attach reports a prior writer (no second claude on a live TUI)", () => {
+    const fake = { onData: () => ({ dispose() {} }), onExit: () => ({ dispose() {} }), write() {}, resize() {}, kill() {} } as PtyHandleApi;
+    const mgr = new PtyManager({ spawn: () => fake });
+    mgr.adopt("t1", fake, { program: "pwsh", cwd: "/ok", cols: 100, rows: 30, kind: "shell" });
+    expect(mgr.attach("t1", {}).hadPriorWriter).toBe(true);
+  });
+
+  it("output and the exit of an adopted session that arrive before PtyManager subscribes are replayed, not lost", async () => {
+    const r = await rig();
+    const first = await r.open();
+    createHostSpawnFn(first)("pwsh", [], { cwd: "/ok", key: "task-early" });
+    await vi.waitFor(() => expect(r.ptys).toHaveLength(1));
+    first.close();
+    const second = await r.open();
+    let info: Awaited<ReturnType<HostLink["listSessions"]>>[number] | undefined;
+    await vi.waitFor(async () => { info = (await second.listSessions())[0]; expect(info?.owned).toBe(false); }, { timeout: 3000 });
+    const pty = await second.adopt(info!, 80, 24);
+    r.ptys[0]!.emit("early output");
+    r.ptys[0]!.kill(); // exits before anyone subscribed
+    await new Promise((res) => setTimeout(res, 100));
+    const seen: string[] = [];
+    let exited = false;
+    pty!.onData((d) => seen.push(d));
+    pty!.onExit(() => { exited = true; });
+    expect(seen).toEqual(["early output"]);
+    expect(exited).toBe(true);
+  });
+
   it("selectPtySpawn.adoptSessions adopts what the host hands over and kills duplicates", async () => {
     const mk = (): PtyHandleApi & { kill: ReturnType<typeof vi.fn> } =>
       ({ onData: () => ({ dispose() {} }), onExit: () => ({ dispose() {} }), write() {}, resize() {}, kill: vi.fn() }) as never;

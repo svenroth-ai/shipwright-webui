@@ -477,7 +477,7 @@ if (isMainModule) {
       // repaint through the ordinary attach + redraw path). Never blocks or fails the boot.
       if (ptyChoice.hosted) {
         try {
-          await ptyChoice.adoptSessions(ptyManager);
+          await ptyChoice.adoptSessions(ptyManager, (key) => sdkSessionsStore.get(key) !== undefined);
         } catch (err) {
           console.warn(`[pty-host] re-adoption failed: ${(err as Error).message}`);
         }
