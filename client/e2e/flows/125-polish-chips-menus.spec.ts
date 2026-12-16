@@ -242,8 +242,10 @@ for (const viewport of [PHONE, TABLET, TABLET_WIDE, DESKTOP]) {
       const projects = await seedTriageDevices(request);
       try {
         await openTriage(page);
-        await page.getByTestId("triage-filter-menu-trigger").click();
-        const filter = page.getByRole("menuitemcheckbox", { name: /Critical/ });
+        // a narrow touch tablet (820) shares the phone's "View and filters" sheet; wider screens keep the funnel menu
+        const sheet = viewport === TABLET;
+        await page.getByTestId(sheet ? "triage-view-button" : "triage-filter-menu-trigger").click();
+        const filter = page.getByRole(sheet ? "checkbox" : "menuitemcheckbox", { name: /Critical/ });
         await expect(filter).toHaveAttribute("aria-checked", "false");
         await expect(filter.locator("span").first()).toHaveCSS("border-top-width", "1px");
         await shot(page, "triage-filter");

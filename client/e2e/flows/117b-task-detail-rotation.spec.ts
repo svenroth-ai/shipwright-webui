@@ -80,6 +80,8 @@ test.describe("turning a tablet", { tag: ["@FR-01.38"] }, () => {
     await page.getByTestId("folder-tree-row-notes.md").tap();
     await expect(page.getByTestId("viewer-tab-notes.md")).toBeVisible();
     // `t` brings the terminal in front (focus mode); leaving that mode keeps it the front pane.
+    // the terminal takes focus once it connects; `t` only enters focus mode from outside it, so put focus back on the tree row
+    await page.getByTestId("folder-tree-row-notes.md").focus();
     await page.keyboard.press("t");
     const maximize = page.getByTestId("terminal-maximize");
     await expect(maximize).toHaveAttribute("aria-pressed", "true");
@@ -89,7 +91,7 @@ test.describe("turning a tablet", { tag: ["@FR-01.38"] }, () => {
     await typeAndTurn(page, async () => {
       await expect(page.getByTestId("pane-tab-terminal")).toHaveAttribute("aria-checked", "true");
     });
-    await page.getByRole("button", { name: "Cancel" }).tap();
+    await page.getByTestId("md-editor-cancel").tap();
     await page.getByTestId("md-editor-discard-confirm").tap(); // typed text: touch asks first
     await page.getByTestId("pane-tab-left").tap();
     await page.getByTestId("folder-tree-row-notes.md").tap();

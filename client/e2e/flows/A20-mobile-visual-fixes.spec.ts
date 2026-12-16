@@ -74,7 +74,7 @@ test.describe("Mobile visual fixes — Task Detail header", () => {
     await page.goto(`/tasks/${task.taskId}`);
     await expect(page.getByTestId("task-state-badge")).toHaveText("In progress", { timeout: 5000 });
 
-    const resume = page.getByRole("button", { name: /resume/i });
+    const resume = page.getByRole("button", { name: /^resume/i });
     await expect(resume).toBeVisible();
     // Icon-only: no visible label text, only the accessible name.
     await expect(resume).toHaveText("");

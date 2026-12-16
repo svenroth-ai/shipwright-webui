@@ -102,6 +102,7 @@ export default defineConfig({
         /90b-phone-new-task-touch-safety\.spec\.ts/,
         /mobile-work-mode(-mission)?\.spec\.ts/,
         /A20-mobile-visual-fixes\.spec\.ts/,
+        /mobile-taskdetail-polish\.spec\.ts/, // phone tabs exist only on the touch phone project
         SCHEMA_ISOLATED_SPECS,
         VISUAL_SPECS,
         ...QUARANTINE_SPECS,

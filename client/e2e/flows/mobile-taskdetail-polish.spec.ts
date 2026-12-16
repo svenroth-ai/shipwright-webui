@@ -143,7 +143,8 @@ test("triage list is tight: cards sit 4px apart and stay compact on a phone", as
     for (let i = 1; i < boxes.length; i++) {
       const gap = boxes[i].y - (boxes[i - 1].y + boxes[i - 1].height);
       expect(gap, `gap before card ${i + 1}`).toBeGreaterThanOrEqual(0);
-      expect(gap, `gap before card ${i + 1}`).toBeLessThanOrEqual(6);
+      // touch rows sit 8px apart since the Triage layout of mobile-app unit 6 (TriageLane `pointer-coarse:gap-2`)
+      expect(gap, `gap before card ${i + 1}`).toBeLessThanOrEqual(8);
     }
     // The redesigned page puts tiles above the list and an action row inside each
     // card, so three cards no longer fit; the guard is now "the first card is fully

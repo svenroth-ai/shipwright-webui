@@ -144,7 +144,8 @@ test.describe("install entry", { tag: ["@FR-01.38"] }, () => {
           expect(box.x + box.width - (done.x + done.width)).toBeLessThan(40);
         }
         expect(await measure(page, "smallText(12)")).toEqual([]);
-        expect(await measure(page, "smallTargets(44)")).toEqual([]);
+        // the sheet scales in: measure once it has settled, not mid-animation (a 44px Close read 43px)
+        await expect.poll(() => measure(page, "smallTargets(44)")).toEqual([]);
         await sheet.getByRole("button", { name: "Got it" }).click();
         await expect(sheet).toHaveCount(0);
       });
