@@ -62,7 +62,49 @@
       "reviewed_commit": "50b1b77a4e7b9ad414c393f8af866ee0ac8a368f",
       "reviewer_notes": "I had no git or shell access, only Read/Grep/Glob. data-ws-ready exists in the product: client/src/components/terminal/EmbeddedTerminal.tsx:273. 117b cannot pass vacuously: after t it asserts terminal-maximize aria-pressed=true and that the xterm textarea has focus. md-editor-cancel by test id is tighter than the old role/name lookup. dialogTrack ancestor check matches sheet.css:140-145. 120-pwa: the bounding-box stability poll runs before every geometry read and smallTargets(44) is a plain assertion again. No test titles or describe tags changed. The playwright.config.ts exclusion removes only mobile-taskdetail-polish from the desktop project; it stays in mobile-chromium.",
       "payload_sha256": "d5511a7b93eee0121253177322f67c36f3e5462dc30800b000134a22ceeee653",
-      "payload_reviewed_commit": "50b1b77a4e7b9ad414c393f8af866ee0ac8a368f"
+      "payload_reviewed_commit": "50b1b77a4e7b9ad414c393f8af866ee0ac8a368f",
+      "misfit_verdicts": [
+        {
+          "kind": "verdict",
+          "scope": "client/e2e/flows/117b-task-detail-rotation.spec.ts::a file opened in columns keeps its tab and the unsaved text, also with the terminal in front::FR-01.38",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/e2e/flows/mobile-taskdetail-polish.spec.ts::triage list is tight: cards sit 4px apart and stay compact on a phone::FR-01.38",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/e2e/flows/70-d-task-detail-three-pane.spec.ts::3-pane layout renders header + folder tree + terminal + viewer without legacy components::none",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/e2e/flows/119-triage-devices.spec.ts::view controls: filter pills and the view sheet or header menus::FR-01.38",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/e2e/flows/125-polish-chips-menus.spec.ts::Triage menus expose snooze choices and unchecked choices::FR-01.38",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/e2e/flows/124-desktop-controls.spec.ts::board and new task::FR-01.38",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/e2e/flows/124-desktop-controls.spec.ts::triage fix now, edit and promotion::FR-01.38",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/e2e/flows/120-pwa.spec.ts::More lists Install as app, opens the Share steps in a sheet, and the sheet closes::FR-01.38",
+          "reason_code": "accept"
+        }
+      ]
     },
     "doubt": {
       "review_type": "doubt",

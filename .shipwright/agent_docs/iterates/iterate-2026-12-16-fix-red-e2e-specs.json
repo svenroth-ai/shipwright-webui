@@ -1,0 +1,74 @@
+{
+  "run_id": "iterate-2026-12-16-fix-red-e2e-specs",
+  "date": "2026-12-16T07:09:04.518549Z",
+  "event_at": "2026-12-15T21:21:41.998949+00:00",
+  "type": "change",
+  "complexity": "small",
+  "prior_source": "history",
+  "branch": "iterate/fix-red-e2e-specs",
+  "spec": ".shipwright/planning/iterate/iterate-2026-12-16-fix-red-e2e-specs/plan.md",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-16-fix-red-e2e-specs",
+  "declared_removals": [],
+  "risk_flags": [
+    "touches_shared_infra"
+  ],
+  "exemptions": {
+    "count": 8,
+    "items": [
+      {
+        "kind": "test_exemption",
+        "scope": "client/e2e/flows/117b-task-detail-rotation.spec.ts::a file opened in columns keeps its tab and the unsaved text, also with the terminal in front::FR-01.38",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/e2e/flows/mobile-taskdetail-polish.spec.ts::triage list is tight: cards sit 4px apart and stay compact on a phone::FR-01.38",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/e2e/flows/70-d-task-detail-three-pane.spec.ts::3-pane layout renders header + folder tree + terminal + viewer without legacy components::none",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/e2e/flows/119-triage-devices.spec.ts::view controls: filter pills and the view sheet or header menus::FR-01.38",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/e2e/flows/125-polish-chips-menus.spec.ts::Triage menus expose snooze choices and unchecked choices::FR-01.38",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/e2e/flows/124-desktop-controls.spec.ts::board and new task::FR-01.38",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/e2e/flows/124-desktop-controls.spec.ts::triage fix now, edit and promotion::FR-01.38",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/e2e/flows/120-pwa.spec.ts::More lists Install as app, opens the Share steps in a sheet, and the sheet closes::FR-01.38",
+        "reason_code": "tag-misfit"
+      }
+    ]
+  },
+  "test_completeness": {
+    "status": "n/a",
+    "justification": "test-only repair of existing specs; no new behaviour, the behaviours are covered by the repaired specs themselves"
+  },
+  "surface_verification": {
+    "surface": "web",
+    "runner": "npm.cmd --prefix client run test:e2e -- e2e/flows/117b-task-detail-rotation.spec.ts e2e/flows/119-triage-devices.spec.ts e2e/flows/120-pwa.spec.ts e2e/flows/124-desktop-controls.spec.ts e2e/flows/125-polish-chips-menus.spec.ts e2e/flows/70-d-task-detail-three-pane.spec.ts e2e/flows/A20-mobile-visual-fixes.spec.ts e2e/flows/mobile-taskdetail-polish.spec.ts",
+    "exit_code": 0,
+    "tests_run": 82,
+    "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\fix-red-e2e-specs\\.shipwright\\runs\\iterate-2026-12-16-fix-red-e2e-specs\\surface_verification.log",
+    "timestamp": "2026-12-16T07:06:10.249Z",
+    "attempts": 1
+  }
+}

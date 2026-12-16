@@ -1,0 +1,51 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-16-fix-red-e2e-specs",
+    "date": "2026-12-16",
+    "unit": {
+      "status": "passed",
+      "passed": 6304,
+      "skipped": 0,
+      "total": 6304
+    },
+    "integration": {
+      "status": "not_run"
+    },
+    "pgtap": {
+      "status": "not_run"
+    },
+    "e2e": {
+      "status": "partial",
+      "passed": 82,
+      "skipped": 4,
+      "total": 86
+    },
+    "design_fidelity": {
+      "status": "not_run"
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "n/a",
+      "justification": "test-only repair of existing specs; no new behaviour, the behaviours are covered by the repaired specs themselves"
+    },
+    "surface_verification": {
+      "surface": "web",
+      "runner": "npm.cmd --prefix client run test:e2e -- e2e/flows/117b-task-detail-rotation.spec.ts e2e/flows/119-triage-devices.spec.ts e2e/flows/120-pwa.spec.ts e2e/flows/124-desktop-controls.spec.ts e2e/flows/125-polish-chips-menus.spec.ts e2e/flows/70-d-task-detail-three-pane.spec.ts e2e/flows/A20-mobile-visual-fixes.spec.ts e2e/flows/mobile-taskdetail-polish.spec.ts",
+      "exit_code": 0,
+      "tests_run": 82,
+      "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\fix-red-e2e-specs\\.shipwright\\runs\\iterate-2026-12-16-fix-red-e2e-specs\\surface_verification.log",
+      "timestamp": "2026-12-16T07:06:10.249Z",
+      "attempts": 1
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-16-fix-red-e2e-specs",
+    "commit": "93550f06957d2cc7717f63475c715a2fb38882ef",
+    "dirty": false,
+    "base": null,
+    "release": null
+  }
+}
