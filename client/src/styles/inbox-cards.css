@@ -51,9 +51,13 @@ html[data-width="compact"] { --inbox-stone: #e9e6e1; }
   color: #fff;
   box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .85);
 }
+/* Focus is drawn inside the pill: dark on the light pill, amber on the chosen (dark) one. */
 .inbox-filter-chip:focus-visible {
-  outline: 2px solid rgba(255, 255, 255, .85);
+  outline: 2px solid #1c1917;
   outline-offset: -2px;
+}
+.inbox-filter-chip[aria-pressed="true"]:focus-visible {
+  outline-color: #f79009;
 }
 html[data-width="compact"] .inbox-filter-bar {
   position: sticky;
@@ -64,7 +68,6 @@ html[data-width="compact"] .inbox-filter-bar {
   background: var(--inbox-stone);
 }
 html[data-width="compact"] .inbox-filter-chip[aria-pressed="true"] { box-shadow: none; }
-html[data-width="compact"] .inbox-filter-chip:focus-visible { outline-color: #1c1917; }
 
 /* Project card: dark glass, colour bar, header, rows */
 .inbox-group {

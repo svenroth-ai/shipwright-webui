@@ -59,6 +59,7 @@ test.describe("standalone view", () => {
     await page.goto("/settings/codex");
     await expect(page.getByTestId("settings-codex")).toBeVisible();
     await expect(page.getByTestId("settings-stack-profiles")).toHaveCount(0);
+    await expect(page.getByTestId("settings-nav-stack-profiles")).toHaveCount(0);
   });
 });
 

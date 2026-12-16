@@ -54,6 +54,12 @@ test.describe("filter pills", { tag: ["@FR-01.38"] }, () => {
         if (look.pressed) expect(look.bg).toBe("rgb(28, 25, 23)");
         else expect(look.bg).toBe("rgb(255, 255, 255)");
       }
+      // keyboard focus is a dark mark inside the light pill (never white on white)
+      await page.keyboard.press("Tab");
+      const loose = pills.locator("xpath=self::*[@aria-pressed='false']").first();
+      await loose.focus();
+      await expect(loose).toHaveCSS("outline-color", "rgb(28, 25, 23)");
+      await expect(loose).toHaveCSS("outline-style", "solid");
     });
   }
 });
