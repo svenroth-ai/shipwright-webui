@@ -97,11 +97,12 @@ describe("organisation controls", () => {
         { id: "different", name: "Registered Alpha", path: "C:/elsewhere/Alpha" },
       ] });
       return reply({ projects: ["C:/Alpha", "C:/elsewhere/Alpha"], claude: [], codex: [
-        { threadId: session, rollout: "sessions/fixture.jsonl", project: "C:/Alpha", at: "2026-12-16T09:30:00Z" },
+        { threadId: session, rollout: "sessions/fixture.jsonl", project: "C:/Alpha", at: "2026-12-16T09-30-00" },
         ...["abd", "abe"].map((suffix) => ({
           threadId: `12345678-1234-4123-8123-123456789${suffix}`,
-          rollout: `sessions/${suffix}.jsonl`, project: "C:/elsewhere/Alpha", at: "2026-12-16T09:30:00Z",
+          rollout: `sessions/${suffix}.jsonl`, project: "C:/elsewhere/Alpha", at: "2026-12-16T09-30-00",
         })),
+        { threadId: "12345678-1234-4123-8123-123456789abf", rollout: "sessions/undated.jsonl", project: "C:/Alpha", at: "" },
       ], incomplete: false });
     });
     vi.stubGlobal("fetch", fetch);
@@ -118,7 +119,11 @@ describe("organisation controls", () => {
     expect(screen.getByRole("checkbox", { name: "Registered Alpha C:/elsewhere/Alpha" })).toBeVisible();
     fireEvent.change(mode, { target: { value: "sessions" } });
     expect(screen.queryByText("12345678…56789abc")).not.toBeInTheDocument();
-    expect(screen.getAllByText(/Dec 16, 2026.*9:30/)).toHaveLength(3);
+    const times = screen.getAllByText("Dec 16, 2026, 09:30:00");
+    expect(times).toHaveLength(3);
+    expect(times[0]).toHaveAttribute("datetime", "2026-12-16T09:30:00");
+    expect(screen.getByText("Session date unavailable")).toBeVisible();
+    expect(screen.queryByText("Previously selected")).not.toBeInTheDocument();
     expect(screen.getByText("12345678…56789abd")).toHaveAttribute("aria-hidden", "true");
     expect(screen.getByText("12345678…56789abe")).toHaveAttribute("aria-hidden", "true");
     fireEvent.click(within(screen.getByRole("group", { name: "Codex" })).getByRole("button", { name: "Show full session IDs" }));

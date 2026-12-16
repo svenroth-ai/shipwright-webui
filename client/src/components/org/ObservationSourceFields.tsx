@@ -16,12 +16,24 @@ type Session = { project: string };
 type ProjectLabel = { name: string; detail?: string };
 const sessionDay = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
 const sessionTime = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
+const rolloutTime = /^(\d{4}-\d{2}-\d{2})T([01]\d|2[0-3])-([0-5]\d)-([0-5]\d)$/;
 
-function sessionDate(at: string | undefined): string | undefined {
+function sessionDate(at: string | undefined): { label: string; dateTime: string } | undefined {
   if (!at) return undefined;
+  const rollout = rolloutTime.exec(at);
+  if (rollout) {
+    // The Codex catalogue returns the filename's wall time, with no timezone.
+    const [, day, hour, minute, second] = rollout;
+    const calendarDate = new Date(day);
+    if (Number.isNaN(calendarDate.valueOf()) || calendarDate.toISOString().slice(0, 10) !== day) return undefined;
+    const time = `${hour}:${minute}:${second}`;
+    return { label: `${sessionDay.format(calendarDate)}, ${time}`, dateTime: `${day}T${time}` };
+  }
   const date = new Date(at);
   if (Number.isNaN(date.valueOf())) return undefined;
-  return at.includes("T") ? `${sessionTime.format(date)} UTC` : sessionDay.format(date);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(at)) return { label: sessionDay.format(date), dateTime: at };
+  if (/T.*(?:Z|[+-]\d{2}:\d{2})$/.test(at)) return { label: `${sessionTime.format(date)} UTC`, dateTime: at };
+  return undefined;
 }
 
 function projectPathKey(path: string): string {
@@ -79,7 +91,7 @@ function SourceFields<T extends Session>({ label, value, set, projects, sessions
   const timestampCounts = new Map<string, number>();
   const sessionRows = [...allSessions.entries()].map(([sessionId, session]) => {
     const date = sessionDate(session.at);
-    const timeKey = JSON.stringify([projectPathKey(session.project), date]);
+    const timeKey = JSON.stringify([projectPathKey(session.project), date?.label]);
     timestampCounts.set(timeKey, (timestampCounts.get(timeKey) ?? 0) + 1);
     return { sessionId, session, date, timeKey };
   });
@@ -117,7 +129,7 @@ function SourceFields<T extends Session>({ label, value, set, projects, sessions
             <span>
               <ProjectName project={session.project} labels={labels} />
               <span className="org-meta flex min-w-0 flex-wrap gap-x-2 [overflow-wrap:anywhere]">
-                {date ? <time dateTime={session.at}>{date}</time> : <span>Previously selected</span>}
+                {date ? <time dateTime={date.dateTime}>{date.label}</time> : <span>{picked.has(sessionId) ? "Previously selected" : "Session date unavailable"}</span>}
                 {showSessionIds
                   ? <code aria-hidden="true">{sessionId}</code>
                   : (!date || (timestampCounts.get(timeKey) ?? 0) > 1) && <code aria-hidden="true">{sessionId.slice(0, 8)}…{sessionId.slice(-8)}</code>}
