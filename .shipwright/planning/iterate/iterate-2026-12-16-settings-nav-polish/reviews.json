@@ -67,33 +67,33 @@
         {
           "severity": "low",
           "category": null,
-          "file": "client/e2e/flows/126-tablet-header-and-pills.spec.ts",
-          "line": 285,
-          "finding": "The outline-color check rgb(28, 25, 23) would also pass with no focus rule at all, because the pill text is #1c1917 and outline-color falls back to the text colour (currentColor). Only the outline-style 'solid' assertion actually proves the focus ring. Nothing tests the amber (#f79009) focus on the chosen pill, the part that changed in inbox-cards.css:910 and triage-page.css:1038. Optional: also focus a pressed pill and assert outline-color rgb(247, 144, 9).",
+          "file": "client/e2e/visual/04-chrome-a05.spec.ts",
+          "line": 164,
+          "finding": "The comment is wrong about the mechanism, but the guarantee holds. By the CSS Font Loading spec, and in Chromium, FontFaceSet.load() REJECTS with a NetworkError when a matching face's woff2 fails (404). It does not 'resolve to nothing'. Promise.all then rejects, page.evaluate throws and the test fails. So a 404 still fails the test, by the throw rather than by check() staying false. Fix: rewrite line 164 to say that load() rejects on a failed face and the evaluate throws.",
           "suggestion": null,
           "source": "code-reviewer"
         },
         {
           "severity": "low",
           "category": null,
-          "file": "client/src/styles/shell.css",
-          "line": 991,
-          "finding": "The .settings-side-row hover and current-row backgrounds use var(--inset). The on-photo rules in on-photo.css neither flip nor reset --inset, so it stays #F5F5F4 (weather-deck.css:60) and sits correctly on the new --color-surface list. The contrast is correct today, but nothing guards it: the new legibility test checks only the ul background. No action required.",
+          "file": "client/e2e/visual/04-chrome-a05.spec.ts",
+          "line": 172,
+          "finding": "A weakness that already existed, not introduced by this change. document.fonts.check() returns true when the set holds NO @font-face for the family, and load() then resolves to []. If the @font-face declaration were renamed or removed, the test would still pass. Optional hardening: assert that the arrays from load() are non-empty.",
           "suggestion": null,
           "source": "code-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-16T11:02:05.042489+00:00",
+      "completed_at": "2026-12-16T11:21:43.892574+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": "structured",
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "717471413250d59c925e9d95a81f26004374fb11",
-      "payload_sha256": "ffd04ed8cc843177fc54845f2003ba50c873c935b011351f56f2770991672ee2",
-      "payload_reviewed_commit": "717471413250d59c925e9d95a81f26004374fb11",
+      "reviewed_commit": "34f7a0e29ccd65ba4abf05fadd32ce9dad042c3f",
+      "payload_sha256": "d7fdb00ed559a0bd3865d1b3b824dbb8b758ca520652d90ffe8b3b9262724f2b",
+      "payload_reviewed_commit": "34f7a0e29ccd65ba4abf05fadd32ce9dad042c3f",
       "misfit_verdicts": [
         {
           "kind": "verdict",
