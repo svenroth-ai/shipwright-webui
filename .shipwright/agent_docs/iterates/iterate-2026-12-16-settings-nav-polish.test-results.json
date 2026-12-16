@@ -4,9 +4,9 @@
     "date": "2026-12-16",
     "unit": {
       "status": "passed",
-      "passed": 6314,
-      "skipped": 0,
-      "total": 6314
+      "passed": 6321,
+      "skipped": 1,
+      "total": 6322
     },
     "integration": {
       "status": "not_run"
@@ -15,10 +15,10 @@
       "status": "not_run"
     },
     "e2e": {
-      "status": "partial",
-      "passed": 56,
-      "skipped": 3,
-      "total": 59
+      "status": "passed",
+      "passed": 23,
+      "skipped": 0,
+      "total": 23
     },
     "design_fidelity": {
       "status": "not_run"
@@ -99,13 +99,13 @@
       "exit_code": 0,
       "tests_run": 23,
       "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\settings-nav-polish-gaps\\.shipwright\\runs\\iterate-2026-12-16-settings-nav-polish\\surface_verification.log",
-      "timestamp": "2026-12-16T10:20:58.961Z",
+      "timestamp": "2026-12-16T10:58:30.055Z",
       "attempts": 1
     }
   },
   "source_state": {
     "run_id": "iterate-2026-12-16-settings-nav-polish",
-    "commit": "cd460e85dd94a477c8481a8e0380b3d2b5b8f9db",
+    "commit": "5817532ea1eb1fb81d71f0c9e97aad0239021bad",
     "dirty": false,
     "base": null,
     "release": null
