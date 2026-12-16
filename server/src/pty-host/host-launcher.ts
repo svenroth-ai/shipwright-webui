@@ -218,7 +218,8 @@ export async function adoptAll(
     let stillOwned = false;
     const sessions = await link.listSessions();
     for (const info of sessions) {
-      if (info.key === "" || out.some((o) => o.info.id === info.id)) continue; // not a task's pty / already ours
+      // Not a task's pty / already ours / an assistant's own claude (its exit bookkeeping is bound at spawn time; left to its TTL).
+      if (info.key === "" || info.kind === "claude" || out.some((o) => o.info.id === info.id)) continue;
       if (info.owned === true) { stillOwned = true; continue; }
       const got = await link.adopt(info, info.cols, info.rows);
       if (got === "timeout") {

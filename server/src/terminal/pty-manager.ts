@@ -518,7 +518,7 @@ export class PtyManager {
   /** Re-adoption (PTY host): register a pty that outlived the previous server. Null if the task has one or the program is not allowed. */
   adopt(taskId: string, pty: PtyHandleApi, i: { program: string; cwd: string; cols: number; rows: number; kind: "shell" | "claude" }): PtyHandleMeta | null {
     const isClaude = i.kind === "claude";
-    if (this.entries.has(taskId) || (isClaude ? !isClaudeProgram(i.program) : !isWhitelistedShell(i.program))) return null;
+    if (this.entries.has(taskId) || (isClaude ? !isClaudeProgram(i.program) : !isWhitelistedShell(i.program) || this.createGate?.(taskId))) return null; // same create gate as spawn (rule 17)
     const meta: PtyHandleMeta = { taskId, cwd: i.cwd, shell: i.program, shellKind: inferShellKind(i.program) };
     const m = this.register(taskId, meta, pty, { cols: i.cols, rows: i.rows, inputReady: undefined }, true); // outlived a server: never "fresh" (ptyReused guard, DO-NOT #5)
     return this.entries.has(taskId) ? m : null; // it may already have exited (replayed exit)

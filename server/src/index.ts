@@ -473,16 +473,6 @@ if (isMainModule) {
         );
       }
 
-      // PTY host: take over the ptys the previous server left running (browser tabs reconnect and
-      // repaint through the ordinary attach + redraw path). Never blocks or fails the boot.
-      if (ptyChoice.hosted) {
-        try {
-          await ptyChoice.adoptSessions(ptyManager, (key) => sdkSessionsStore.get(key) !== undefined);
-        } catch (err) {
-          console.warn(`[pty-host] re-adoption failed: ${(err as Error).message}`);
-        }
-      }
-
       // Boot-time TTL sweep — bounded, oldest-first, active-aware.
       // AC-11 active definition: task in sdk-sessions.json with state ∈
       // {active, idle, awaiting_external_start, jsonl_missing} OR live
@@ -900,6 +890,16 @@ if (isMainModule) {
             `untrusted Wi-Fi.`,
         );
       }
+      // PTY host: take over the ptys the previous server left running (browser tabs reconnect and
+      // repaint through the ordinary attach + redraw path). Runs after the assistant create gate is wired and before the first request; never fails the boot.
+      if (ptyChoice.hosted) {
+        try {
+          await ptyChoice.adoptSessions(ptyManager, (key) => sdkSessionsStore.get(key) !== undefined);
+        } catch (err) {
+          console.warn(`[pty-host] re-adoption failed: ${(err as Error).message}`);
+        }
+      }
+
       const server = serve(
         { fetch: app.fetch, port: config.port, hostname: honoHost },
         (info) => {

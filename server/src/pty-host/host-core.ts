@@ -200,8 +200,8 @@ export class PtyHostCore {
 
   private control(conn: HostConn, frame: ControlFrame): void {
     const s = this.sessions.get(frame.id);
-    // Another live server's session is not ours to write to or kill; a detached (ownerless) one may be taken over.
-    if (!s || (s.owner !== null && s.owner !== conn)) {
+    // Not ours to touch: another live server owns it, or it is detached and must be attached first.
+    if (!s || s.owner !== conn) {
       conn.send({ t: "error", id: frame.id, code: "no_session", message: "unknown session" });
       return;
     }

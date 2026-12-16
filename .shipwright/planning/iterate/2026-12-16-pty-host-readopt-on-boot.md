@@ -8,7 +8,7 @@
 ## Goal
 
 Iteration 1 (PR 753) lets a terminal outlive the server, but nothing picks it up again. This iteration re-adopts the
-detached sessions of the PTY host when the server starts, keeps sessions by default while the host is on, prunes stale
+detached sessions of the PTY host when the server starts (needs the keep switch, which stays opt-in), prunes stale
 runtime copies of earlier builds, and repairs the embedded terminal e2e spec 73 (red on main, not caused by the host).
 
 ## Acceptance Criteria
@@ -73,3 +73,26 @@ continuity beyond the existing snapshot and redraw path, server-side auto-resume
 - **Test Completeness Ledger:** see F5 `test_completeness`.
 - **Confidence-pattern check:** the full browser round trip (server restart with a tab open) is covered by the real-host
   test plus the existing attach/redraw specs, not by one restart e2e. Not verified on macOS.
+
+## Internal Architecture Review
+
+architecture-internal-reviewer (opus, late review after the build): **revise**, build option A kept opt-in. Findings:
+- High: the duplicate-Claude guard only holds while the host is reachable and speaks protocol 3 (key_busy lives in the
+  host). A boot that cannot reach it (protocol bump, unusable host, host off) strands kept sessions. NOT done here:
+  persist hosted keys in the data dir and refuse a terminal for them at boot, or ship a version-agnostic list/kill path.
+  Committed follow-up, see Known limits.
+- Medium: check that the task still exists before adopting (done: `isKnownTask`); Goal/opt-in contradiction (fixed above);
+  spec 73 shares this iterate (decided by the operator: take it along, own commit and own AC item).
+- Low: late attach has no recovery except a restart (known limit); exit criterion for the trial: flip the default only
+  once the boot-time guard exists and a trial ran clean, otherwise retire keep mode.
+
+## Internal Plan Review
+
+opus-plan-reviewer (opus, late review after the build): **approve**; the built code matches the five ACs. Findings and answers:
+- M1 assistant `claude`-kind sessions lose their exit bookkeeping on adoption (bound at spawn time): FIXED by not adopting
+  `claude`-kind sessions (left running, `key_busy` still guards the task, ended by the orphan TTL).
+- M2 adopt skipped the shell create gate (rule 17): FIXED. `PtyManager.adopt` asks the same gate as spawn; boot adoption now runs
+  after the assistant gate is wired, just before the server listens.
+- Control frames (write/resize/kill) now need ownership: a detached session must be attached first (FIXED, tests updated).
+- Pruning only runs when a new host is started and never while `host.json` exists (a crashed host's leftover file pauses it
+  until a host exits cleanly); boot waits up to about 11 s in the worst case for a silent host (list 5 s + attach 5 s + retry). Known limits.

@@ -152,6 +152,7 @@ d("real PTY host (compiled, real node-pty, real shell)", () => {
     await new Promise<void>((resolve) => {
       const s = net.createConnection(p.endpoint);
       handshake(s, token, () => {}, () => {
+        s.write(proto.encodeFrame({ t: "attach", id: items[0]!.id, cols: 80, rows: 24 }));
         s.write(proto.encodeFrame({ t: "kill", id: items[0]!.id }));
         setTimeout(() => { s.destroy(); resolve(); }, 500);
       });
