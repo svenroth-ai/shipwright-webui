@@ -19,6 +19,7 @@ import { EditButton } from "./assistantBits";
 import { AssistantSkillOverview } from "./AssistantSkillOverview";
 import { AssistantSkillEdit } from "./AssistantSkillEdit";
 import { SkillImprovements } from "./SkillImprovement";
+import { SkillEvolutionButton } from "./SkillEvolution";
 import { AssistantSkillMd } from "./AssistantSkillMd";
 
 export function AssistantJob({ view }: { view: AssistantPageView }) {
@@ -49,6 +50,7 @@ export function AssistantJob({ view }: { view: AssistantPageView }) {
           <AssistantSkillMd key={view.id} assistantId={view.id} skill={view.skill} />
         </div>
         <AssistantSkillOverview key={JSON.stringify([view.id, view.skill])} id={view.id} skill={view.skill} />
+        <div className="org-row"><SkillEvolutionButton key={view.skill} id={view.id} skill={view.skill} /></div>
         <SkillImprovements key={view.skill} id={view.id} initiallyOpen={params.get("skill") === "improve"} />
       </div>
       {editOpen && <AssistantSkillEdit view={view} onClose={() => setEditOpen(false)} />}
