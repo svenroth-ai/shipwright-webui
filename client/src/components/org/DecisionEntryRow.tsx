@@ -31,6 +31,7 @@ export function DecisionEntryRow({
   onReject,
   isRepeat,
   appeared = false,
+  compactLearning = false,
 }: {
   /** Caller's per-row identity key — (timestamp, lead, ordinal among rows sharing that pair; see decisionEntryKeys.ts), so two
    *  entries sharing (timestamp, leadId) (409 duplicate_proposal_identity)
@@ -47,6 +48,7 @@ export function DecisionEntryRow({
   isRepeat: boolean;
   /** The row showed up after the window was opened (a new or rewritten proposal): acknowledge it before deciding. */
   appeared?: boolean;
+  compactLearning?: boolean;
 }) {
   const pending = status.kind === "pending";
   const settled = status.kind === "done";
@@ -73,6 +75,14 @@ export function DecisionEntryRow({
     setDraft(original ?? "");
   }, [digest]); // eslint-disable-line react-hooks/exhaustive-deps
   const labelId = `org-proposed-label-${rowKey.replace(/[^A-Za-z0-9_-]/g, "_")}`;
+  const detail = <DecisionEntryDetail
+    rowKey={rowKey}
+    entry={entry}
+    labelId={labelId}
+    compactLearning={compactLearning}
+    showOriginal={!settled && !pending && !changed}
+    lineSlot={canEdit && editing ? <DecisionLineEditor rowKey={rowKey} value={draft} original={original ?? ""} disabled={pending} learning={isLearningEntry(entry.block)} onChange={(v) => { setDraft(v); setEditDiscarded(false); }} /> : undefined}
+  />;
 
   return (
     <li
@@ -80,10 +90,11 @@ export function DecisionEntryRow({
       data-testid={`org-decisions-proposed-entry-${rowKey}`}
       aria-labelledby={labelId}
     >
+      {compactLearning && detail}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span id={labelId} className="font-mono text-[12px] text-[var(--color-muted,#6b7280)]">
           <span className="sr-only">Proposal from </span>
-          {entry.timestamp} — {entry.leadId}
+          {compactLearning ? <span title={entry.timestamp}>{entry.leadId}</span> : <>{entry.timestamp} — {entry.leadId}</>}
         </span>
         {isRepeat && !settled && (
           <span
@@ -176,13 +187,7 @@ export function DecisionEntryRow({
           </button>
         </div>
       )}
-      <DecisionEntryDetail
-        rowKey={rowKey}
-        entry={entry}
-        labelId={labelId}
-        showOriginal={!settled && !pending && !changed}
-        lineSlot={canEdit && editing ? <DecisionLineEditor rowKey={rowKey} value={draft} original={original ?? ""} disabled={pending} learning={isLearningEntry(entry.block)} onChange={(v) => { setDraft(v); setEditDiscarded(false); }} /> : undefined}
-      />
+      {!compactLearning && detail}
 
       {status.kind === "done" && (
         <div

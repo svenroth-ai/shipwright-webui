@@ -2,6 +2,9 @@ import { useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { fetchObservationCatalog, type ObservationSources, type SourceChoice } from "../../lib/assistantWizardApi";
 import { WrappedSelect } from "../common/WrappedSelect";
+import { useProjects } from "../../hooks/useProjects";
+import { baseName } from "../../lib/sessionInfoFormat";
+import type { Project } from "../../types";
 
 export const NO_OBSERVATION: ObservationSources = { claude: { mode: "none" }, codex: { mode: "none" } };
 export function completeObservationChoice(sources: ObservationSources): boolean {
@@ -10,18 +13,58 @@ export function completeObservationChoice(sources: ObservationSources): boolean 
 }
 
 type Session = { project: string };
-const folder = (value: string): string => value.split(/[\\/]/).filter(Boolean).at(-1) ?? value;
+type ProjectLabel = { name: string; detail?: string };
+const sessionDay = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
+const sessionTime = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
+
+function sessionDate(at: string | undefined): string | undefined {
+  if (!at) return undefined;
+  const date = new Date(at);
+  if (Number.isNaN(date.valueOf())) return undefined;
+  return at.includes("T") ? `${sessionTime.format(date)} UTC` : sessionDay.format(date);
+}
+
+function projectPathKey(path: string): string {
+  return /^[A-Za-z]:[\\/]/.test(path)
+    ? path.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase()
+    : path.replace(/\/+$/, "") || "/";
+}
+
+function observationProjectLabels(paths: readonly string[], registry: readonly Project[]): Map<string, ProjectLabel> {
+  const projects = registry.filter((project) => !project.synthesized && project.name.trim() && project.path);
+  const labels = paths.map((projectPath) => {
+    const exact = projects.filter((project) => project.path === projectPath);
+    const matches = exact.length > 0 ? exact : projects.filter((project) => projectPathKey(project.path) === projectPathKey(projectPath));
+    const name = matches.length === 1 ? matches[0].name : undefined;
+    return { path: projectPath, name: name ?? (baseName(projectPath) || projectPath), registered: name !== undefined };
+  });
+  const counts = new Map<string, number>();
+  for (const { name } of labels) counts.set(name.toLowerCase(), (counts.get(name.toLowerCase()) ?? 0) + 1);
+  return new Map(labels.map(({ name, path, registered }) => [path, {
+    name, detail: !registered || (counts.get(name.toLowerCase()) ?? 0) > 1 ? path : undefined,
+  }]));
+}
+
+function ProjectName({ project, labels }: { project: string; labels: ReadonlyMap<string, ProjectLabel> }) {
+  const label = labels.get(project);
+  return <>
+    <span className="block font-medium">{label?.name ?? project}</span>
+    {label?.detail && label.detail !== label.name && <span className="org-meta block [overflow-wrap:anywhere]">{label.detail}</span>}
+  </>;
+}
 const modes = {
   none: "None",
   sessions: "Only selected sessions",
   projects: "Entire selected projects, including future sessions",
 };
 
-function SourceFields<T extends Session>({ label, value, set, projects, sessions, idOf }: {
+function SourceFields<T extends Session>({ label, value, set, projects, sessions, idOf, labels }: {
   label: string; value: SourceChoice<T>; set: (value: SourceChoice<T>) => void;
   projects: readonly string[]; sessions: readonly (T & { at: string })[]; idOf: (item: T) => string;
+  labels: ReadonlyMap<string, ProjectLabel>;
 }) {
   const id = useId();
+  const [showSessionIds, setShowSessionIds] = useState(false);
   function mode(next: string) {
     if (next === value.mode) return;
     if (next === "sessions") set({ mode: "sessions", sessions: [] });
@@ -33,6 +76,13 @@ function SourceFields<T extends Session>({ label, value, set, projects, sessions
   const allSessions = new Map<string, T & { at?: string }>(sessions.map((session) => [idOf(session), session]));
   for (const session of selectedSessions) if (!allSessions.has(idOf(session))) allSessions.set(idOf(session), session);
   const picked = new Set(selectedSessions.map(idOf));
+  const timestampCounts = new Map<string, number>();
+  const sessionRows = [...allSessions.entries()].map(([sessionId, session]) => {
+    const date = sessionDate(session.at);
+    const timeKey = JSON.stringify([projectPathKey(session.project), date]);
+    timestampCounts.set(timeKey, (timestampCounts.get(timeKey) ?? 0) + 1);
+    return { sessionId, session, date, timeKey };
+  });
   return (
     <fieldset className="org-fieldset">
       <legend>{label}</legend>
@@ -45,18 +95,19 @@ function SourceFields<T extends Session>({ label, value, set, projects, sessions
       {value.mode === "projects" && (
         <div className="org-choices" aria-label={`${label} projects`}>
           {allProjects.length === 0 && <p>No projects are available.</p>}
-          {allProjects.map((project) => <label key={project} className="org-choice sw-switch-row">
+          {allProjects.map((project) => <label key={project} className="org-choice sw-switch-row" title={project}>
             <input type="checkbox" className="sw-switch" checked={value.projects.includes(project)}
               disabled={!value.projects.includes(project) && value.projects.length >= 32}
               onChange={(e) => set({ mode: "projects", projects: e.target.checked ? [...value.projects, project] : value.projects.filter((p) => p !== project) })} />
-            <span>{project}</span>
+            <span><ProjectName project={project} labels={labels} /></span>
           </label>)}
         </div>
       )}
       {value.mode === "sessions" && (
+        <>
         <div className="org-choices" aria-label={`${label} sessions`}>
           {allSessions.size === 0 && <p>No sessions are available.</p>}
-          {[...allSessions.entries()].map(([sessionId, session]) => <label key={sessionId} title={`${session.project} · ${sessionId}`} className="org-choice sw-switch-row">
+          {sessionRows.map(({ sessionId, session, date, timeKey }) => <label key={sessionId} title={session.project} className="org-choice sw-switch-row">
             <input type="checkbox" className="sw-switch" checked={picked.has(sessionId)} disabled={!picked.has(sessionId) && picked.size >= 32}
               onChange={(e) => {
                 const { at: _at, ...grant } = session;
@@ -64,15 +115,23 @@ function SourceFields<T extends Session>({ label, value, set, projects, sessions
                   ? [...selectedSessions, grant as unknown as T] : selectedSessions.filter((s) => idOf(s) !== sessionId) });
               }} />
             <span>
-              <span className="block font-medium">{folder(session.project)}</span>
-              <span className="org-meta flex flex-wrap gap-x-2">
-                <span>{session.at?.slice(0, 10) ?? "Previously selected"}</span>
-                <code aria-hidden="true">{sessionId.slice(0, 8)}…{sessionId.slice(-8)}</code>
+              <ProjectName project={session.project} labels={labels} />
+              <span className="org-meta flex min-w-0 flex-wrap gap-x-2 [overflow-wrap:anywhere]">
+                {date ? <time dateTime={session.at}>{date}</time> : <span>Previously selected</span>}
+                {showSessionIds
+                  ? <code aria-hidden="true">{sessionId}</code>
+                  : (!date || (timestampCounts.get(timeKey) ?? 0) > 1) && <code aria-hidden="true">{sessionId.slice(0, 8)}…{sessionId.slice(-8)}</code>}
                 <span className="sr-only">{sessionId}</span>
               </span>
             </span>
           </label>)}
         </div>
+        {sessionRows.length > 0 && <div className="org-actions">
+          <button type="button" className="btn-outline btn-row-level" aria-pressed={showSessionIds} onClick={() => setShowSessionIds(!showSessionIds)}>
+            Show full session IDs
+          </button>
+        </div>}
+        </>
       )}
     </fieldset>
   );
@@ -82,9 +141,17 @@ export function ObservationSourceFields({ value, set }: { value: ObservationSour
   const [search, setSearch] = useState("");
   const [session, setSession] = useState<string>();
   const id = useId();
+  const registry = useProjects();
   const valid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(search.trim());
   const catalog = useQuery({ queryKey: ["org-observation-catalog", session], queryFn: () => fetchObservationCatalog(session), retry: false });
   const current = catalog.isError ? undefined : catalog.data;
+  const projectPaths = new Set(current?.projects ?? []);
+  for (const item of [...(current?.claude ?? []), ...(current?.codex ?? [])]) projectPaths.add(item.project);
+  for (const source of [value.claude, value.codex]) {
+    if (source.mode === "projects") for (const project of source.projects) projectPaths.add(project);
+    if (source.mode === "sessions") for (const item of source.sessions) projectPaths.add(item.project);
+  }
+  const labels = observationProjectLabels([...projectPaths], Array.isArray(registry.data) ? registry.data : []);
   return (
     <div className="grid min-w-0 gap-3">
       <p className="org-muted">Observation is independent for each assistant. Only projects within the assistant's read folders can provide evidence.</p>
@@ -103,9 +170,9 @@ export function ObservationSourceFields({ value, set }: { value: ObservationSour
         <p role="status">{catalog.isError ? "Available sources could not be listed." : "The source list is incomplete."}</p>
         <button type="button" className="btn-outline btn-row-level" disabled={catalog.isFetching} onClick={() => void catalog.refetch()}>Check again</button>
       </div>}
-      <SourceFields label="Claude Code" value={value.claude} set={(claude) => set({ ...value, claude })} projects={current?.projects ?? []}
+      <SourceFields label="Claude Code" value={value.claude} set={(claude) => set({ ...value, claude })} projects={current?.projects ?? []} labels={labels}
         sessions={current?.claude ?? []} idOf={(session) => session.sessionId} />
-      <SourceFields label="Codex" value={value.codex} set={(codex) => set({ ...value, codex })} projects={current?.projects ?? []}
+      <SourceFields label="Codex" value={value.codex} set={(codex) => set({ ...value, codex })} projects={current?.projects ?? []} labels={labels}
         sessions={current?.codex ?? []} idOf={(session) => session.threadId} />
     </div>
   );

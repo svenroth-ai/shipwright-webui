@@ -11,7 +11,7 @@ import { normalizeLine } from "../../lib/orgProposedGrammar";
 
 const CHIP = "rounded-[4px] border border-[var(--color-border,#e0dbd4)] px-1.5 py-[1px] text-[12px]";
 
-export function LearningLabelView({ line, testId, showRule = true }: { line: string; testId: string; showRule?: boolean }) {
+export function LearningLabelView({ line, testId, showRule = true, ruleFirst = false }: { line: string; testId: string; showRule?: boolean; ruleFirst?: boolean }) {
   // the label is read from the line as it will be LOGGED (the countersign normalises an edited line: newlines, space
   // runs, NBSP and invisible characters), so the preview never shows a narrower reach than the leads will get
   const parsed = parseLearningLabel(normalizeLine(line));
@@ -33,8 +33,14 @@ export function LearningLabelView({ line, testId, showRule = true }: { line: str
     );
   }
   const { label, labelled } = parsed;
+  const rule = showRule && (
+    <p className={`whitespace-pre-wrap break-words font-medium ${ruleFirst ? "text-sm" : "text-[12px]"}`} data-testid={`${testId}-rule`}>
+      {label.rule}
+    </p>
+  );
   return (
     <div className="flex flex-col gap-1" data-testid={testId} data-state={labelled ? "labelled" : "unlabelled"}>
+      {ruleFirst && rule}
       <div className="flex flex-wrap items-center gap-1" aria-label="Learning label">
         <span className={`${CHIP} font-medium`}>Learning</span>
         <span className={CHIP} data-testid={`${testId}-scope`}>{label.scope === "all" ? "for all leads" : "for this lead only"}</span>
@@ -43,11 +49,7 @@ export function LearningLabelView({ line, testId, showRule = true }: { line: str
         {label.replaces !== undefined && <span className={CHIP} data-testid={`${testId}-replaces`}>replaces {label.replaces}</span>}
         {!labelled && <span className="text-[12px]" style={{ color: "var(--color-muted, #6b7280)" }}>(no label: counts as this lead, importance 3)</span>}
       </div>
-      {showRule && (
-        <p className="whitespace-pre-wrap break-words text-[12px] font-medium" data-testid={`${testId}-rule`}>
-          {label.rule}
-        </p>
-      )}
+      {!ruleFirst && rule}
     </div>
   );
 }
