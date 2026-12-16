@@ -28,8 +28,18 @@ const PRE_AUTH_DEADLINE_MS = 5000;
 const PRE_AUTH_MAX_BYTES = 4096;
 const HOST_LOG_MAX_BYTES = 256 * 1024;
 
-/** A client that stops reading is cut off (its sessions detach) rather than buffered without bound. */
-const MAX_WRITE_BACKLOG_BYTES = 8 * 1024 * 1024;
+/**
+ * A client that stops reading is throttled (its ptys pause until the socket drains). Only a client
+ * that is hopelessly stuck is cut off at the hard limit, which ends its sessions under the default
+ * policy, so it is far above the point where flow control normally resolves things.
+ */
+const MAX_WRITE_BACKLOG_BYTES = 64 * 1024 * 1024;
+
+/** A positive integer from the environment, else the default (NaN would fire a timer after ~1 ms). */
+function posInt(name: string, fallback: number): number {
+  const n = Number(process.env[name]);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : fallback;
+}
 
 function env(name: string): string {
   const v = process.env[name];
@@ -80,8 +90,8 @@ async function runHost(): Promise<void> {
     spawn: spawnImpl,
     token: env("SHIPWRIGHT_PTY_HOST_TOKEN"),
     hostVersion: env("SHIPWRIGHT_PTY_HOST_VERSION"),
-    idleMs: Number(process.env.SHIPWRIGHT_PTY_HOST_IDLE_MS ?? 600_000),
-    orphanTtlMs: Number(process.env.SHIPWRIGHT_PTY_HOST_ORPHAN_TTL_MS ?? 6 * 60 * 60_000),
+    idleMs: posInt("SHIPWRIGHT_PTY_HOST_IDLE_MS", 600_000),
+    orphanTtlMs: posInt("SHIPWRIGHT_PTY_HOST_ORPHAN_TTL_MS", 6 * 60 * 60_000),
     onIdle: () => {
       removeInfo();
       server.close(() => process.exit(0));
@@ -91,20 +101,37 @@ async function runHost(): Promise<void> {
 
   server.on("connection", (socket: Socket) => {
     socket.setEncoding("utf8");
+    let throttled = false;
     const conn: HostConn = {
       send: (frame: HostFrame) => {
         if (socket.destroyed) return;
-        if (socket.writableLength > MAX_WRITE_BACKLOG_BYTES) return void socket.destroy();
-        socket.write(encodeFrame(frame));
+        if (socket.writableLength > MAX_WRITE_BACKLOG_BYTES) {
+          trace("backpressure-cut", `client not reading, ${socket.writableLength} bytes queued`);
+          return void socket.destroy();
+        }
+        // write() false = the socket is full: stop reading the ptys of this client until it drains.
+        if (!socket.write(encodeFrame(frame)) && !throttled) {
+          throttled = true;
+          core.throttle(conn, true);
+        }
       },
       close: () => socket.end(),
     };
+    socket.on("drain", () => {
+      if (!throttled) return;
+      throttled = false;
+      core.throttle(conn, false);
+    });
     core.connect(conn);
     const preAuth = setTimeout(() => { if (!core.isAuthed(conn)) socket.destroy(); }, PRE_AUTH_DEADLINE_MS);
     preAuth.unref?.();
     const splitter = new LineSplitter();
+    let preAuthBytes = 0;
     socket.on("data", (chunk: string) => {
-      if (!core.isAuthed(conn) && chunk.length > PRE_AUTH_MAX_BYTES) return void socket.destroy();
+      if (!core.isAuthed(conn)) {
+        preAuthBytes += chunk.length; // cumulative: many small chunks without a newline are cut too
+        if (preAuthBytes > PRE_AUTH_MAX_BYTES) return void socket.destroy();
+      }
       for (const line of splitter.push(chunk)) core.handle(conn, tryParse(line));
       if (splitter.overflow) socket.destroy();
     });

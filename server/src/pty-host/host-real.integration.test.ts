@@ -45,7 +45,7 @@ function hasShell(): boolean {
 
 /** Ask a running host for its sessions over a fresh connection (what a new server does). */
 function listSessions(dir: string = dataDir): Promise<Array<{ id: string }>> {
-  const p = runtime.hostPaths(dir);
+  const p = { ...runtime.hostPaths(dir), endpoint: runtime.hostEndpointOnDisk(dir) };
   const token = runtime.readOrCreateToken(p.tokenFile);
   return new Promise((resolve, reject) => {
     const s = net.createConnection(p.endpoint);
@@ -136,7 +136,7 @@ d("real PTY host (compiled, real node-pty, real shell)", () => {
     h2.detach();
 
     // end the surviving session over a new connection, then the empty host leaves on its own
-    const p = runtime.hostPaths(dataDir);
+    const p = { ...runtime.hostPaths(dataDir), endpoint: runtime.hostEndpointOnDisk(dataDir) };
     const token = runtime.readOrCreateToken(p.tokenFile);
     await new Promise<void>((resolve) => {
       const s = net.createConnection(p.endpoint);

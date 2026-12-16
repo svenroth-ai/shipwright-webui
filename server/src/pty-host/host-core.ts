@@ -21,6 +21,7 @@ import {
   type HostFrame,
   type SessionInfo,
   type SpawnFrame,
+  readyProof,
 } from "./protocol.js";
 
 /** The per-session frames: everything that names a session and is not a spawn. */
@@ -55,7 +56,10 @@ interface Session {
   pty: HostPty;
   info: SessionInfo;
   owner: HostConn | null;
+  /** The client asked to pause (replay flow). */
   paused: boolean;
+  /** The host paused it because the client socket is not draining. */
+  throttled: boolean;
 }
 
 export interface HostCoreOptions {
@@ -125,11 +129,15 @@ export class PtyHostCore {
       s.owner = null;
       if (!keep) {
         try { s.pty.kill(); } catch { /* already gone */ }
+        // If the child ignores or survives the kill, it must not pin the host forever.
+        this.armOrphan(s, Math.min(this.opts.orphanTtlMs || 10_000, 10_000));
         continue;
       }
-      this.armOrphan(s);
+      this.armOrphan(s, this.opts.orphanTtlMs ?? 0);
       // A paused pty with nobody left to resume it would stall forever.
-      if (s.paused) this.setPaused(s, false);
+      s.paused = false;
+      s.throttled = false;
+      this.applyPause(s);
     }
     this.armIdle();
   }
@@ -138,7 +146,8 @@ export class PtyHostCore {
   handle(conn: HostConn, raw: unknown): void {
     const frame = validateClientFrame(raw);
     if (frame === null) {
-      conn.send({ t: "error", code: "bad_frame", message: "malformed frame" });
+      const id = typeof (raw as { id?: unknown } | null)?.id === "string" ? (raw as { id: string }).id : undefined;
+      conn.send({ t: "error", ...(id !== undefined ? { id } : {}), code: "bad_frame", message: "malformed frame" });
       return;
     }
     if (frame.t === "hello") {
@@ -154,6 +163,7 @@ export class PtyHostCore {
         protocol: HOST_PROTOCOL_VERSION,
         hostVersion: this.opts.hostVersion,
         sessions: this.sessions.size,
+        ...(frame.nonce !== undefined ? { proof: readyProof(this.opts.token, frame.nonce) } : {}),
       });
       return;
     }
@@ -196,11 +206,24 @@ export class PtyHostCore {
 
   private setPaused(s: Session, paused: boolean): void {
     s.paused = paused;
+    this.applyPause(s);
+  }
+
+  private applyPause(s: Session): void {
     try {
-      if (paused) s.pty.pause?.();
+      if (s.paused || s.throttled) s.pty.pause?.();
       else s.pty.resume?.();
     } catch {
       /* a failed pause never takes the host down */
+    }
+  }
+
+  /** Flow control: the connection's socket is full (`on`) or drained again; its ptys stop/resume reading. */
+  throttle(conn: HostConn, on: boolean): void {
+    for (const s of this.sessions.values()) {
+      if (s.owner !== conn || s.throttled === on) continue;
+      s.throttled = on;
+      this.applyPause(s);
     }
   }
 
@@ -226,7 +249,7 @@ export class PtyHostCore {
     const info: SessionInfo = {
       id: f.id, pid: pty.pid, kind: f.kind, program: f.program, cwd: f.cwd, cols: f.cols, rows: f.rows,
     };
-    const session: Session = { pty, info, owner: conn, paused: false };
+    const session: Session = { pty, info, owner: conn, paused: false, throttled: false };
     this.sessions.set(f.id, session);
     this.disarmIdle();
     pty.onData((data) => session.owner?.send({ t: "data", id: f.id, data }));
@@ -240,8 +263,7 @@ export class PtyHostCore {
   }
 
   /** Nobody can reach a detached session in iteration 1: bound its life instead of keeping the host forever. */
-  private armOrphan(s: Session): void {
-    const ttl = this.opts.orphanTtlMs ?? 0;
+  private armOrphan(s: Session, ttl: number): void {
     if (ttl <= 0 || s.orphanTimer) return;
     s.orphanTimer = setTimeout(() => {
       s.orphanTimer = undefined;

@@ -2,12 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 import type { PtyHandleApi, PtySpawnFn } from "../terminal/pty-manager.js";
 import { selectPtySpawn, type HostHandle } from "./host-launcher.js";
 
-const fakeHandle = (tag: string): PtyHandleApi => ({
-  onData: () => ({ dispose() {} }), onExit: () => ({ dispose() {} }),
-  write() {}, resize() {}, kill() {}, ...{ tag },
-}) as PtyHandleApi;
+const fakeHandle = (tag: string): PtyHandleApi =>
+  Object.assign({ onData: () => ({ dispose() {} }), onExit: () => ({ dispose() {} }), write() {}, resize() {}, kill() {} }, { tag }) as PtyHandleApi;
 
-function setup(over: { connect?: () => Promise<HostHandle>; enabled?: boolean } = {}) {
+function setup(over: { connect?: () => Promise<HostHandle>; enabled?: boolean; keepSessions?: boolean } = {}) {
   const inProc: PtySpawnFn = vi.fn(() => fakeHandle("in-process"));
   const hostSpawn: PtySpawnFn = vi.fn(() => fakeHandle("hosted"));
   let dead = false;
@@ -16,7 +14,7 @@ function setup(over: { connect?: () => Promise<HostHandle>; enabled?: boolean } 
   const connectHost = vi.fn(over.connect ?? (async () => handle));
   const log = vi.fn();
   const choice = selectPtySpawn({
-    enabled: over.enabled ?? true, dataDir: "x", distDir: "y", log,
+    enabled: over.enabled ?? true, keepSessions: over.keepSessions, dataDir: "x", distDir: "y", log,
     inProcess: async () => inProc, connectHost,
   });
   return { choice, inProc, hostSpawn, connectHost, log, detach, kill: () => { dead = true; } };
@@ -46,11 +44,20 @@ describe("selectPtySpawn", () => {
     expect(t.inProc).toHaveBeenCalledTimes(1);
   });
 
-  it("hosted: spawns through the host; shutdown only detaches", async () => {
+  it("hosted, default policy: shutdown runs the SAME teardown as in-process (killAll) and detaches", async () => {
     const t = setup();
     const c = await t.choice;
     c.spawn("pwsh", [], opts);
     expect(t.hostSpawn).toHaveBeenCalledTimes(1);
+    const killAll = vi.fn();
+    c.endSessions(killAll);
+    expect(killAll).toHaveBeenCalledTimes(1);
+    expect(t.detach).toHaveBeenCalledTimes(1);
+  });
+
+  it("hosted with keepSessions: shutdown only detaches (the sessions live on in the host)", async () => {
+    const t = setup({ keepSessions: true });
+    const c = await t.choice;
     const killAll = vi.fn();
     c.endSessions(killAll);
     expect(t.detach).toHaveBeenCalledTimes(1);

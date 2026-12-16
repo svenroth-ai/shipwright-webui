@@ -152,9 +152,11 @@ describe("host client <-> host over a real local socket", () => {
     let exit: unknown = null;
     handle.onExit((e) => { exit = e; });
     await until(() => rig.ptys.length === 1);
-    rig.ptys[0]!.write = () => { throw new Error("EPIPE"); };
+    let writeAttempts = 0;
+    rig.ptys[0]!.write = () => { writeAttempts++; throw new Error("EPIPE"); };
     handle.write("x");
-    await new Promise((r) => setTimeout(r, 200));
+    await until(() => writeAttempts === 1); // the host really tried (and failed) -> op_failed was sent back
+    await new Promise((r) => setTimeout(r, 100));
     expect(exit).toBeNull();
     expect(rig.core.sessionCount).toBe(1);
   });
@@ -234,6 +236,51 @@ describe("host client <-> host over a real local socket", () => {
     links.push(second);
     await until(() => seen >= 0);
     expect(seen).toBe(1);
+  });
+
+  it("a spawn the host rejects as malformed ends the proxy instead of leaving it hanging", async () => {
+    const rig = await startRig();
+    const handle = createHostSpawnFn(openLink(rig))("pwsh", [], { cwd: process.cwd(), cols: 5000 });
+    let exit: { exitCode: number } | null = null;
+    handle.onExit((e) => { exit = e; });
+    await until(() => exit !== null);
+    expect(exit).toEqual({ exitCode: HOST_SPAWN_FAILED_EXIT });
+    expect(rig.ptys).toHaveLength(0);
+  });
+
+  it("an impostor on the endpoint (no token proof) gets NOTHING: queued spawn frames are never sent", async () => {
+    const ep = endpoint();
+    const received: string[] = [];
+    const accepted: net.Socket[] = [];
+    const impostor = net.createServer((sock) => {
+      accepted.push(sock);
+      sock.setEncoding("utf8");
+      sock.on("error", () => {});
+      sock.on("data", (c: string) => {
+        received.push(c);
+        // pretends to be the host: a ready WITHOUT the proof
+        if (received.length === 1) sock.write(encodeFrame({ t: "ready", protocol: 1, hostVersion: "x", sessions: 0 }));
+      });
+    });
+    await new Promise<void>((r) => impostor.listen(ep, r));
+    try {
+      let lost = "";
+      const link = new HostLink(() => net.createConnection(ep), TOKEN, (r) => { lost = r; });
+      link.open();
+      links.push(link);
+      const handle = createHostSpawnFn(link)("pwsh", [], { cwd: process.cwd() });
+      let exit: { exitCode: number } | null = null;
+      handle.onExit((e) => { exit = e; });
+      await until(() => exit !== null);
+      expect(lost).toMatch(/prove the token/);
+      await new Promise((r) => setTimeout(r, 100));
+      const all = received.join("");
+      expect(all).toContain('"t":"hello"'); // the hello carries a nonce, never more than the token it was told to send
+      expect(all).not.toContain('"t":"spawn"'); // the spawn frame (with the server environment) never left
+    } finally {
+      for (const s of accepted) s.destroy();
+      await new Promise<void>((r) => impostor.close(() => r()));
+    }
   });
 
   it("probeHost: ok with the token, refused with a wrong one, ENOENT when no host runs", async () => {

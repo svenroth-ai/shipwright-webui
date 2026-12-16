@@ -22,7 +22,6 @@ export interface HostPaths {
   root: string;
   infoFile: string;
   tokenFile: string;
-  endpoint: string;
 }
 
 /** Files copied next to the host, relative to the compiled `dist/` directory. */
@@ -35,15 +34,25 @@ export const HOST_FILES = [
 
 export function hostPaths(dataDir: string): HostPaths {
   const root = path.join(dataDir, "pty-host");
-  const tag = createHash("sha1").update(path.resolve(dataDir)).digest("hex").slice(0, 12);
-  // Windows: a named pipe. POSIX: a socket in a 0700 directory under tmp (a socket
-  // path is capped at ~104 bytes on macOS, so it cannot sit in a long data dir).
+  return { root, infoFile: path.join(root, "host.json"), tokenFile: path.join(root, "host.token") };
+}
+
+/**
+ * The endpoint name is derived from the SECRET token, so another local account cannot guess it and
+ * squat it before the host does. Windows: a named pipe. POSIX: a socket in a 0700 directory under tmp
+ * (a socket path is capped at ~104 bytes on macOS, so it cannot sit in a long data dir).
+ */
+export function hostEndpoint(dataDir: string, token: string): string {
+  const tag = createHash("sha256").update(`${path.resolve(dataDir)}\n${token}`).digest("hex").slice(0, 24);
   const uid = typeof process.getuid === "function" ? process.getuid() : 0;
-  const endpoint =
-    process.platform === "win32"
-      ? `\\\\.\\pipe\\shipwright-pty-host-${tag}`
-      : path.join(os.tmpdir(), `swpty-${uid}`, `${tag}.sock`);
-  return { root, infoFile: path.join(root, "host.json"), tokenFile: path.join(root, "host.token"), endpoint };
+  return process.platform === "win32"
+    ? `\\\\.\\pipe\\shipwright-pty-host-${tag}`
+    : path.join(os.tmpdir(), `swpty-${uid}`, `${tag.slice(0, 16)}.sock`);
+}
+
+/** Endpoint of the host of `dataDir` as seen from disk (creates the token when missing). */
+export function hostEndpointOnDisk(dataDir: string): string {
+  return hostEndpoint(dataDir, readOrCreateToken(hostPaths(dataDir).tokenFile));
 }
 
 /** Create the private directory of a POSIX socket; refuse one that is not ours or not 0700. */
@@ -94,8 +103,19 @@ export function readOrCreateToken(tokenFile: string): string {
   }
   mkdirSync(path.dirname(tokenFile), { recursive: true });
   const token = randomBytes(32).toString("hex");
-  writeFileSync(tokenFile, token, { mode: 0o600 });
-  return token;
+  try {
+    // 'wx': two servers booting at once must not overwrite each other's token.
+    writeFileSync(tokenFile, token, { mode: 0o600, flag: "wx" });
+    return token;
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
+    for (let i = 0; i < 20; i++) {
+      const t = readFileSync(tokenFile, "utf8").trim();
+      if (t.length >= 32) return t;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25); // the winner is still writing
+    }
+    throw new Error("pty host token file is unreadable");
+  }
 }
 
 export function hostVersionOf(distDir: string): string {

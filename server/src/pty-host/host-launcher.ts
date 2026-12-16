@@ -12,11 +12,12 @@ import { sep as nodePathSep } from "node:path";
 import lockfile from "proper-lockfile";
 import { mkdirSync } from "node:fs";
 import {
-  ensureEndpointDir, ensurePrivateRoot, hostPaths, installRuntime, readOrCreateToken,
+  ensureEndpointDir, ensurePrivateRoot, hostEndpoint, hostPaths, installRuntime, readOrCreateToken,
 } from "./host-runtime.js";
 import { HostLink, createHostSpawnFn } from "./host-client.js";
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import {
-  HOST_PROTOCOL_VERSION, LineSplitter, encodeFrame, tryParse, type HostFrame,
+  HOST_PROTOCOL_VERSION, LineSplitter, encodeFrame, readyProof, tryParse, type HostFrame,
 } from "./protocol.js";
 import type { PtySpawnFn } from "../terminal/pty-manager.js";
 
@@ -58,20 +59,25 @@ export function probeHost(endpoint: string, token: string, timeoutMs = 1500): Pr
     };
     const timer = setTimeout(() => done({ ok: false, reason: "timeout" }), timeoutMs);
     socket.setEncoding("utf8");
-    socket.on("connect", () => socket.write(encodeFrame({ t: "hello", token, protocol: HOST_PROTOCOL_VERSION })));
+    const nonce = randomBytes(16).toString("hex");
+    socket.on("connect", () => socket.write(encodeFrame({ t: "hello", token, protocol: HOST_PROTOCOL_VERSION, nonce })));
     socket.on("error", (e) => done({ ok: false, reason: (e as NodeJS.ErrnoException).code ?? "error" }));
     socket.on("close", () => done({ ok: false, reason: "closed" }));
     socket.on("data", (chunk: string) => {
       for (const line of splitter.push(chunk)) {
         const f = tryParse(line) as HostFrame | undefined;
-        if (f?.t === "ready") done({ ok: true });
+        if (f?.t === "ready") {
+          const want = Buffer.from(readyProof(token, nonce));
+          const got = Buffer.from(typeof f.proof === "string" ? f.proof : "");
+          done(want.length === got.length && timingSafeEqual(want, got) ? { ok: true } : { ok: false, reason: "no_proof" });
+        }
         else if (f?.t === "error") done({ ok: false, reason: f.code });
       }
     });
   });
 }
 
-function startHost(opts: HostLauncherOptions, entry: string, version: string, token: string): Promise<void> {
+function startHost(opts: HostLauncherOptions, endpoint: string, entry: string, version: string, token: string): Promise<void> {
   const paths = hostPaths(opts.dataDir);
   return new Promise((resolve, reject) => {
     // The intermediate re-spawns the host detached and exits at once, which orphans the
@@ -81,7 +87,7 @@ function startHost(opts: HostLauncherOptions, entry: string, version: string, to
       windowsHide: true,
       env: {
         ...process.env,
-        SHIPWRIGHT_PTY_HOST_ENDPOINT: paths.endpoint,
+        SHIPWRIGHT_PTY_HOST_ENDPOINT: endpoint,
         SHIPWRIGHT_PTY_HOST_TOKEN: token,
         SHIPWRIGHT_PTY_HOST_VERSION: version,
         SHIPWRIGHT_PTY_HOST_INFO_FILE: paths.infoFile,
@@ -133,7 +139,8 @@ export async function selectPtySpawn(o: HostLauncherOptions & {
         spawn,
         hosted: true,
         endSessions: (kill) => {
-          if (fellBack || host.isDead()) kill();
+          // Same teardown as in-process (closing marker, finalize, scrollback) unless sessions are kept.
+          if (o.keepSessions !== true || fellBack || host.isDead()) kill();
           host.detach();
         },
       };
@@ -147,13 +154,14 @@ export async function selectPtySpawn(o: HostLauncherOptions & {
 export async function connectOrStartHost(opts: HostLauncherOptions): Promise<HostHandle> {
   const log = opts.log ?? (() => {});
   const paths = hostPaths(opts.dataDir);
-  ensureEndpointDir(paths.endpoint);
   if (!ensurePrivateRoot(paths.root).restricted) {
-    log("[pty-host] could not restrict the host directory to the current user; the token file is the only guard");
+    log("[pty-host] could not restrict the host directory to the current user; the token is the only guard");
   }
   const token = readOrCreateToken(paths.tokenFile);
+  const endpoint = hostEndpoint(opts.dataDir, token);
+  ensureEndpointDir(endpoint);
 
-  let probe = await probeHost(paths.endpoint, token);
+  let probe = await probeHost(endpoint, token);
   if (!probe.ok && (probe.reason === "auth_failed" || probe.reason === "closed")) {
     // A host answers, but it is not ours to use (other protocol or token): starting a second
     // one on the same endpoint cannot work. The caller falls back to in-process ptys.
@@ -165,18 +173,20 @@ export async function connectOrStartHost(opts: HostLauncherOptions): Promise<Hos
     mkdirSync(paths.root, { recursive: true });
     const release = await lockfile.lock(paths.root, {
       lockfilePath: `${paths.root}${nodePathSep}start.lock`, stale: 30_000, realpath: false,
+      // The default handler throws from a timer (= crash during boot); the probe below still decides.
+      onCompromised: (err) => log(`[pty-host] start lock compromised: ${err.message}`),
       retries: { retries: 40, minTimeout: 100, maxTimeout: 250 },
     });
     try {
-      probe = await probeHost(paths.endpoint, token);
+      probe = await probeHost(endpoint, token);
       if (!probe.ok) {
         const { entry, version } = installRuntime(paths.root, opts.distDir);
         log(`[pty-host] starting host ${version}`);
-        await startHost(opts, entry, version, token);
+        await startHost(opts, endpoint, entry, version, token);
         const deadline = Date.now() + (opts.startTimeoutMs ?? 8000);
         do {
           await new Promise((r) => setTimeout(r, 150));
-          probe = await probeHost(paths.endpoint, token);
+          probe = await probeHost(endpoint, token);
         } while (!probe.ok && Date.now() < deadline);
       }
     } finally {
@@ -186,7 +196,7 @@ export async function connectOrStartHost(opts: HostLauncherOptions): Promise<Hos
   }
 
   const link = new HostLink(
-    () => net.createConnection(paths.endpoint),
+    () => net.createConnection(endpoint),
     token,
     (reason) => log(`[pty-host] ${reason}`),
     (inHost) => {

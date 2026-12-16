@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PtyHostCore, type HostConn, type HostPty, type HostSpawnImpl } from "./host-core.js";
-import { HOST_PROTOCOL_VERSION, type HostFrame } from "./protocol.js";
+import { HOST_PROTOCOL_VERSION, readyProof, type HostFrame } from "./protocol.js";
 
 const TOKEN = "t".repeat(40);
 
@@ -229,5 +229,50 @@ describe("PtyHostCore: orphans", () => {
     expect(core.isAuthed(c)).toBe(false);
     login(core, c);
     expect(core.isAuthed(c)).toBe(true);
+  });
+});
+
+// @covers FR-01.28
+describe("PtyHostCore: proof, flow control, bounded orphans", () => {
+  it("answers a hello that carries a nonce with the HMAC proof of the token", () => {
+    const { core, c } = setup();
+    core.handle(c, { t: "hello", token: TOKEN, protocol: HOST_PROTOCOL_VERSION, nonce: "abc" });
+    expect(c.frames[0]).toMatchObject({ t: "ready", proof: readyProof(TOKEN, "abc") });
+    expect(readyProof(TOKEN, "abc")).not.toBe(readyProof(TOKEN, "abd"));
+    expect(readyProof(TOKEN, "abc")).not.toBe(readyProof("x".repeat(40), "abc"));
+  });
+
+  it("echoes the session id in bad_frame so the client can end a spawn that will never start", () => {
+    const { core, c } = setup();
+    login(core, c);
+    core.handle(c, spawnFrame({ id: "bad", cols: 5000 }));
+    expect(c.frames.at(-1)).toMatchObject({ t: "error", id: "bad", code: "bad_frame" });
+  });
+
+  it("throttle pauses the connection's ptys, drain resumes them, a client pause survives a drain", () => {
+    const { core, c, ptys } = setup();
+    login(core, c);
+    core.handle(c, spawnFrame());
+    core.throttle(c, true);
+    expect(ptys[0]!.paused).toBe(true);
+    core.throttle(c, false);
+    expect(ptys[0]!.paused).toBe(false);
+    core.handle(c, { t: "pause", id: "s1" });
+    core.throttle(c, true);
+    core.throttle(c, false);
+    expect(ptys[0]!.paused).toBe(true); // the client's own pause is still in force
+  });
+
+  it("a non-keep disconnect whose kill is ignored cannot pin the host: it is killed again", () => {
+    vi.useFakeTimers();
+    const { core, c, ptys } = setup();
+    login(core, c);
+    core.handle(c, spawnFrame());
+    let kills = 0;
+    ptys[0]!.kill = () => { kills++; };
+    core.disconnect(c);
+    expect(kills).toBe(1);
+    vi.advanceTimersByTime(10_001);
+    expect(kills).toBe(2);
   });
 });

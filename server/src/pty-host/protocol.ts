@@ -2,9 +2,11 @@
  * pty-host/protocol.ts — wire format between the server's host client and the
  * PTY host process. Newline-delimited JSON, one frame per line.
  *
- * Pure module: no I/O, no node imports. It is copied verbatim into the host's
+ * Pure module: no I/O (only node:crypto for the token proof). It is copied verbatim into the host's
  * own runtime directory (host-runtime.ts), so it must stay dependency-free.
  */
+
+import { createHmac } from "node:crypto";
 
 /** Bumped on any incompatible frame change. A host of another version is never reused for NEW sessions. */
 export const HOST_PROTOCOL_VERSION = 1;
@@ -28,7 +30,7 @@ export interface SpawnFrame {
 }
 
 export type ClientFrame =
-  | { t: "hello"; token: string; protocol: number; keep?: boolean }
+  | { t: "hello"; token: string; protocol: number; keep?: boolean; nonce?: string }
   | SpawnFrame
   | { t: "write"; id: string; data: string }
   | { t: "resize"; id: string; cols: number; rows: number }
@@ -48,7 +50,7 @@ export interface SessionInfo {
 }
 
 export type HostFrame =
-  | { t: "ready"; protocol: number; hostVersion: string; sessions: number }
+  | { t: "ready"; protocol: number; hostVersion: string; sessions: number; proof?: string }
   | { t: "spawned"; id: string; pid: number }
   | { t: "data"; id: string; data: string }
   | { t: "exit"; id: string; exitCode: number; signal?: number }
@@ -70,7 +72,12 @@ export function validateClientFrame(raw: unknown): ClientFrame | null {
     case "hello":
       if (!isStr(raw.token) || !isInt(raw.protocol)) return null;
       if (raw.keep !== undefined && typeof raw.keep !== "boolean") return null;
-      return { t: "hello", token: raw.token, protocol: raw.protocol, ...(raw.keep === true ? { keep: true } : {}) };
+      if (raw.nonce !== undefined && (!isStr(raw.nonce) || raw.nonce.length > 128)) return null;
+      return {
+        t: "hello", token: raw.token, protocol: raw.protocol,
+        ...(raw.keep === true ? { keep: true } : {}),
+        ...(isStr(raw.nonce) ? { nonce: raw.nonce } : {}),
+      };
     case "spawn": {
       if (!isStr(raw.id) || (raw.kind !== "shell" && raw.kind !== "claude")) return null;
       if (!isStr(raw.program) || !isStr(raw.cwd) || !isStr(raw.name)) return null;
@@ -150,4 +157,13 @@ export function tryParse(line: string): unknown {
   } catch {
     return undefined;
   }
+}
+
+/**
+ * Proof that the peer knows the token, without sending it: HMAC-SHA256(token, "ready:" + nonce).
+ * The client sends a fresh nonce in `hello`; the host answers with the proof in `ready`. A process
+ * that merely squatted the endpoint name cannot produce it, so the client sends nothing else to it.
+ */
+export function readyProof(token: string, nonce: string): string {
+  return createHmac("sha256", token).update(`ready:${nonce}`).digest("hex");
 }

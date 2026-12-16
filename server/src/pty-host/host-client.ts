@@ -8,7 +8,7 @@
  * `onExit` with `HOST_SPAWN_FAILED_EXIT`; the server pre-checks the cwd itself
  * so the WS-upgrade rejection (task_cwd_unusable) keeps its synchronous path.
  */
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import type { Socket } from "node:net";
 import type { PtyHandleApi, PtySpawnFn } from "../terminal/pty-manager.js";
 import { isClaudeProgram } from "../terminal/shell-kind.js";
@@ -17,6 +17,7 @@ import {
   HOST_PROTOCOL_VERSION,
   LineSplitter,
   encodeFrame,
+  readyProof,
   tryParse,
   type ClientFrame,
   type HostFrame,
@@ -37,6 +38,8 @@ interface Proxy {
   data: Set<DataCb>;
   exit: Set<ExitCb>;
   done: boolean;
+  /** The host confirmed the spawn; until then a bad_frame answer means "it will never start". */
+  spawned: boolean;
 }
 
 export class HostLink {
@@ -44,6 +47,7 @@ export class HostLink {
   private ready = false;
   private dead = false;
   private handshakeTimer: NodeJS.Timeout | null = null;
+  private readonly nonce = randomBytes(16).toString("hex");
   private readonly queue: ClientFrame[] = [];
   private readonly proxies = new Map<string, Proxy>();
 
@@ -75,7 +79,9 @@ export class HostLink {
     socket.on("error", () => socket.destroy());
     socket.on("close", () => this.lost("host connection closed"));
     socket.on("connect", () => {
-      socket.write(encodeFrame({ t: "hello", token: this.token, protocol: HOST_PROTOCOL_VERSION, ...(this.keep ? { keep: true } : {}) }));
+      socket.write(encodeFrame({
+        t: "hello", token: this.token, protocol: HOST_PROTOCOL_VERSION, nonce: this.nonce, ...(this.keep ? { keep: true } : {}),
+      }));
     });
     this.handshakeTimer = setTimeout(() => {
       if (!this.ready) this.lost("host did not answer hello in time");
@@ -94,7 +100,7 @@ export class HostLink {
   }
 
   register(id: string): Proxy {
-    const p: Proxy = { data: new Set(), exit: new Set(), done: false };
+    const p: Proxy = { data: new Set(), exit: new Set(), done: false, spawned: false };
     this.proxies.set(id, p);
     return p;
   }
@@ -108,18 +114,29 @@ export class HostLink {
   private onFrame(f: HostFrame | undefined): void {
     if (!f || typeof f !== "object") return;
     if (f.t === "ready") {
+      // The host must prove it knows the token BEFORE we send it anything (spawn frames carry the
+      // server's environment): a process that only squatted the endpoint name cannot.
+      const want = Buffer.from(readyProof(this.token, this.nonce));
+      const got = Buffer.from(typeof f.proof === "string" ? f.proof : "");
+      if (want.length !== got.length || !timingSafeEqual(want, got)) return this.lost("host failed to prove the token");
       this.ready = true;
       if (this.handshakeTimer) clearTimeout(this.handshakeTimer);
       for (const q of this.queue.splice(0)) this.socket?.write(encodeFrame(q));
       this.onReady(f.sessions);
     } else if (f.t === "data") {
       for (const cb of this.proxies.get(f.id)?.data ?? []) cb(f.data);
+    } else if (f.t === "spawned") {
+      const p = this.proxies.get(f.id);
+      if (p) p.spawned = true;
     } else if (f.t === "exit") {
       this.finish(f.id, { exitCode: f.exitCode, ...(f.signal !== undefined ? { signal: f.signal } : {}) });
     } else if (f.t === "error") {
       // Only a refused SPAWN ends a proxy. A failed write/resize/kill (`op_failed`, `no_session`) leaves
       // the pty alive in the host; reporting it as exited would let the UI start a second Claude on it.
-      if (f.id !== undefined && SPAWN_ERROR_CODES.has(f.code)) this.finish(f.id, { exitCode: HOST_SPAWN_FAILED_EXIT });
+      const proxy = f.id !== undefined ? this.proxies.get(f.id) : undefined;
+      if (f.id !== undefined && (SPAWN_ERROR_CODES.has(f.code) || (f.code === "bad_frame" && proxy && !proxy.spawned))) {
+        this.finish(f.id, { exitCode: HOST_SPAWN_FAILED_EXIT });
+      }
       else if (f.code === "auth_failed") this.lost("host rejected the token");
     }
   }
@@ -136,6 +153,7 @@ export class HostLink {
     if (this.dead) return;
     this.dead = true;
     if (this.handshakeTimer) clearTimeout(this.handshakeTimer);
+    this.queue.length = 0; // queued keystrokes of a dead link must not stay in memory
     this.socket?.destroy();
     for (const id of this.proxies.keys()) this.finish(id, { exitCode: HOST_SPAWN_FAILED_EXIT });
     this.onLinkLost(reason);
