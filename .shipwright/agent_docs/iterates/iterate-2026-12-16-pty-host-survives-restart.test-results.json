@@ -4,9 +4,9 @@
     "date": "2026-12-16",
     "unit": {
       "status": "passed",
-      "passed": 7001,
+      "passed": 7005,
       "skipped": 54,
-      "total": 7055
+      "total": 7059
     },
     "integration": {
       "status": "not_run"
@@ -95,13 +95,13 @@
       "exit_code": 0,
       "tests_run": 4,
       "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\pty-host-survives-restart\\.shipwright\\runs\\iterate-2026-12-16-pty-host-survives-restart\\surface_verification.log",
-      "timestamp": "2026-12-16T15:08:14.790Z",
+      "timestamp": "2026-12-16T15:27:04.920Z",
       "attempts": 1
     }
   },
   "source_state": {
     "run_id": "iterate-2026-12-16-pty-host-survives-restart",
-    "commit": "07382148167f25e1114de3151263fee5288acc58",
+    "commit": "c3f51f7b6d3798aa9786c5494ae8e0a76b1ecc26",
     "dirty": false,
     "base": null,
     "release": null
