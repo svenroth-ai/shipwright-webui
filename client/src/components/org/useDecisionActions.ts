@@ -21,6 +21,7 @@ import { rejectDecision } from "../../lib/orgRejectApi";
 import { PENDING_LEARNINGS_KEY } from "../../lib/pendingLearningsApi";
 import { RECORD_EVIDENCE_KEY } from "../../lib/orgRecordEvidenceApi";
 import { blockDigest } from "../../lib/orgBlockDigest";
+import { pluginReviewOf } from "../../lib/orgPluginReview";
 import type { EntryStatus } from "./DecisionEntryRow";
 import { LINE_PROBLEMS, CHANGED, UNWRITABLE, rejectFailureStatus, rejectNotice } from "./decisionMessages";
 
@@ -70,8 +71,10 @@ export function useDecisionActions(refetch: () => Promise<unknown>) {
     inFlight.current.add(flightKey);
     setNotice(null); // a new action starts: the previous "Rejected" line no longer describes the window
     put(key, entry, { kind: "pending" });
+    const review = pluginReviewOf(entry) !== null;
     try {
-      const result = await rejectDecision(entry.timestamp, entry.leadId, reason, blockDigest(entry.block));
+      const request = [entry.timestamp, entry.leadId, reason, blockDigest(entry.block)] as const;
+      const result = review ? await rejectDecision(...request, true) : await rejectDecision(...request);
       const status: EntryStatus = result.ok ? { kind: "rejected", alreadyRejected: result.alreadyRejected } : rejectFailureStatus(result);
       settle(key, entry, status);
       // The rejected row leaves the list (it is filtered below); the notice carries no quote text and only
@@ -82,7 +85,8 @@ export function useDecisionActions(refetch: () => Promise<unknown>) {
         await Promise.all([refreshProposals(), queryClient.invalidateQueries({ queryKey: ["org", "decisions-rejected-keys"] }), queryClient.invalidateQueries({ queryKey: RECORD_EVIDENCE_KEY })]);
       }
     } catch (err) {
-      fail(key, entry, err);
+      if (review) put(key, entry, { kind: "blocked", message: "Rejection could not be confirmed. Check the Inbox and rejected decisions before trying again." });
+      else fail(key, entry, err);
     } finally {
       inFlight.current.delete(flightKey);
     }
@@ -94,8 +98,10 @@ export function useDecisionActions(refetch: () => Promise<unknown>) {
     inFlight.current.add(flightKey);
     setNotice(null);
     put(key, entry, { kind: "pending" });
+    const review = pluginReviewOf(entry) !== null;
     try {
-      const result = await countersignDecision(entry.timestamp, entry.leadId, line, blockDigest(entry.block), note);
+      const request = [entry.timestamp, entry.leadId, line, blockDigest(entry.block), note] as const;
+      const result = review ? await countersignDecision(...request, true) : await countersignDecision(...request);
       if (result.ok) {
         settle(key, entry, { kind: "done", alreadyCountersigned: result.alreadyCountersigned, adr: result.adr, edited: result.edited, loggedLineDiffers: result.loggedLineDiffers });
         // Both surfaces observe the same countersign action's effect: refresh the proposed list (the entry is
@@ -114,7 +120,7 @@ export function useDecisionActions(refetch: () => Promise<unknown>) {
         case "audit-unwritable":
           if (result.adr !== undefined) void queryClient.invalidateQueries({ queryKey: ["org", "shared-doc", "decision_log.md"] });
           blocked(result.adr !== undefined
-            ? `Logged as ${result.adr}, but the audit record could not be written. ${result.message}. Then countersign again to finish.`
+            ? `Logged as ${result.adr}, but the audit record could not be written. ${result.message}. Then ${review ? "record the review request" : "countersign"} again to finish.`
             : UNWRITABLE(result.message));
           return;
         case "entry-changed":
@@ -130,7 +136,8 @@ export function useDecisionActions(refetch: () => Promise<unknown>) {
           return;
       }
     } catch (err) {
-      fail(key, entry, err);
+      if (review) put(key, entry, { kind: "blocked", message: "Recording could not be confirmed. Check the decisions log before trying again." });
+      else fail(key, entry, err);
     } finally {
       inFlight.current.delete(flightKey);
     }

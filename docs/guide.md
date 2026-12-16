@@ -15,6 +15,7 @@ workflow they already love.
 5. [Your first project — step by step](#5-your-first-project--step-by-step)
    - [5.4 Use it without Shipwright — where the data lives](#54-use-it-without-shipwright--where-the-data-lives)
 6. [Daily workflow](#6-daily-workflow)
+   - [6.11 Leadwright setup and daily use](leadwright-setup.md)
 7. [Updating the Command Center](#7-updating-the-command-center)
 8. [Autostart on Windows](#8-autostart-on-windows)
 9. [Configuration](#9-configuration)
@@ -604,6 +605,11 @@ read-only observer. Saving shows a mandatory diff first and uses
 optimistic concurrency: if the file changed on disk since you opened it,
 you get a conflict prompt that keeps your edits instead of clobbering the
 other change.
+
+### 6.11 Leadwright setup and daily use
+
+Open **Settings > Leadwright** on the host. The [Leadwright setup and field guide](leadwright-setup.md)
+explains initial setup, assistant permissions, budgets and reviewing observations.
 
 ---
 

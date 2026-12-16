@@ -3,6 +3,7 @@ import type { Hono } from "hono";
 import { readLeadwrightState } from "../core/leadwright-state-reader.js";
 import { orgFileReadCore, type OrgFileReadDeps } from "../external/org/file-read.js";
 import { decisionKeyOf } from "../external/org/proposed-decision-key.js";
+import { pluginReviewKind } from "../external/org/plugin-review.js";
 import { parseProposedEntries } from "../external/org/proposed-entry-format.js";
 
 export function registerPendingLearningsRoute(app: Hono, deps: OrgFileReadDeps): void {
@@ -28,7 +29,9 @@ export function registerPendingLearningsRoute(app: Hono, deps: OrgFileReadDeps):
     for (const entry of entries) {
       if (!Object.hasOwn(read.state.assistants ?? {}, entry.leadId)) continue;
       const key = decisionKeyOf(entry.block)?.toLowerCase() ?? "";
-      if (!key.startsWith("learning.") || key.length === "learning.".length) continue;
+      const learning = key.startsWith("learning.") && key.length > "learning.".length;
+      const review = pluginReviewKind(entry.block);
+      if (review === "invalid" || (!learning && review === null)) continue;
       const id = pair(entry);
       if (counts.get(id) !== 1) ambiguous.add(id);
       else blocks.push(entry.block);

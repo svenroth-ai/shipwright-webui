@@ -10,6 +10,7 @@ export const LINE_PROBLEMS: Record<string, string> = {
   line_too_long: "The line is too long. Shorten it (2000 characters at most).",
   line_contains_quote: "Your line repeats a quote from the lead. Quotes never go into the log - rewrite it in your own words.",
   edit_not_supported: "This entry has no editable line.",
+  line_review_unreadable: "This plugin review has no valid observation quote or review text.",
   line_invalid: "The line must be plain text.",
   note_too_long: "The note is too long. Shorten it (600 characters at most).",
   note_contains_quote: "Your note repeats a quote from the lead. Quotes never go into the log - write it in your own words.",

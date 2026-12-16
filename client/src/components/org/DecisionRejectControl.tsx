@@ -14,6 +14,7 @@ export function DecisionRejectControl({
   pending,
   locked = false,
   onReject,
+  sharedButtons = false,
 }: {
   rowKey: string;
   /** An action on this row is running. */
@@ -21,9 +22,11 @@ export function DecisionRejectControl({
   /** The row changed under the operator and was not acknowledged yet: no decision can be started. */
   locked?: boolean;
   onReject: (reason: string) => void;
+  sharedButtons?: boolean;
 }) {
   const [confirming, setConfirming] = useState(false);
   const [reason, setReason] = useState("");
+  const buttonClass = sharedButtons ? "btn-outline btn-row-level" : BTN;
 
   if (!confirming) {
     return (
@@ -32,7 +35,7 @@ export function DecisionRejectControl({
         data-testid={`org-decisions-proposed-reject-${rowKey}`}
         disabled={pending || locked}
         onClick={() => setConfirming(true)}
-        className={BTN}
+        className={buttonClass}
       >
         Reject
       </button>
@@ -54,7 +57,7 @@ export function DecisionRejectControl({
           disabled={pending || locked}
           onChange={(e) => setReason(e.target.value)}
           data-testid={`org-decisions-proposed-reject-reason-${rowKey}`}
-          className="mt-0.5 block w-full rounded-[6px] border border-[var(--color-border,#e0dbd4)] px-2 py-1 text-[12px]"
+          className={sharedButtons ? "org-control mt-1" : "mt-0.5 block w-full rounded-[6px] border border-[var(--color-border,#e0dbd4)] px-2 py-1 text-[12px]"}
         />
       </label>
       <div className="flex gap-2">
@@ -63,11 +66,11 @@ export function DecisionRejectControl({
           data-testid={`org-decisions-proposed-reject-confirm-btn-${rowKey}`}
           disabled={pending || locked}
           onClick={() => onReject(reason)}
-          className={BTN}
+          className={buttonClass}
         >
           {pending ? "Rejecting…" : "Confirm reject"}
         </button>
-        <button type="button" disabled={pending} onClick={() => setConfirming(false)} className={BTN}>
+        <button type="button" disabled={pending} onClick={() => setConfirming(false)} className={buttonClass}>
           Cancel
         </button>
       </div>
