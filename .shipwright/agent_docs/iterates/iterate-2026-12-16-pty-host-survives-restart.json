@@ -1,6 +1,6 @@
 {
   "run_id": "iterate-2026-12-16-pty-host-survives-restart",
-  "date": "2026-12-16T14:53:00.323399Z",
+  "date": "2026-12-16T15:08:23.670387Z",
   "event_at": "2026-12-16T13:26:31.306444+00:00",
   "type": "feature",
   "complexity": "medium",
@@ -81,11 +81,11 @@
   },
   "surface_verification": {
     "surface": "web",
-    "runner": "node client/e2e/isolated-stack.mjs --project=chromium --reporter=json client/e2e/flows/82-v0.8.6-terminal-reattach-smoke.spec.ts client/e2e/flows/105-terminal-replay-teardown-and-reopen-reconnect.spec.ts",
+    "runner": "npm.cmd --prefix client run test:e2e:chromium -- --reporter=json e2e/flows/82-v0.8.6-terminal-reattach-smoke.spec.ts e2e/flows/105-terminal-replay-teardown-and-reopen-reconnect.spec.ts",
     "exit_code": 0,
     "tests_run": 4,
     "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\pty-host-survives-restart\\.shipwright\\runs\\iterate-2026-12-16-pty-host-survives-restart\\surface_verification.log",
-    "timestamp": "2026-12-16T14:52:21.599Z",
+    "timestamp": "2026-12-16T15:08:14.790Z",
     "attempts": 1
   }
 }
