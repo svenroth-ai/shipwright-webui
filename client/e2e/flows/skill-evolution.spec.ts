@@ -106,7 +106,7 @@ for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180
       const scriptPreview = dialog.getByText("Inspect added step script");
       await scriptPreview.click();
       await expect(dialog.getByText(stepFile, { exact: true })).toBeVisible();
-      await expect(dialog.locator("details").filter({ has: scriptPreview }).locator("pre").filter({ hasText: /No action recorded/ })).toBeVisible();
+      await expect(scriptPreview.locator("..").locator("pre").filter({ hasText: /No action recorded/ })).toBeVisible();
       await page.screenshot({ path: info.outputPath("compare-step-script.png"), animations: "disabled" });
       await scriptPreview.click();
       await dialog.getByText("Inspect test examples").click();

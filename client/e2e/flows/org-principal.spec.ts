@@ -56,7 +56,7 @@ for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180
       await dialog.getByRole("button", { name: "Load current profile" }).click();
       await page.getByTestId("org-principal-discard").getByRole("button", { name: "Discard draft" }).click();
       await expect(input).toHaveValue("# Studio profile\n\n");
-      const label = (await dialog.locator("label").filter({ has: input }).boundingBox())!;
+      const label = (await input.locator("..").boundingBox())!;
       expect((await input.boundingBox())!.y - label.y).toBeLessThan(40);
       await dialog.getByText("Approved learnings (read only)").click();
       await expect(dialog.getByText(/Prefer short release notes/)).toBeVisible();
