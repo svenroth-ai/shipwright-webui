@@ -4,8 +4,8 @@ import { fetchObservationScope, postObservationScope, type ObservationSources } 
 import { completeObservationChoice, NO_OBSERVATION, ObservationSourceFields } from "./ObservationSourceFields";
 import { Sheet } from "./assistant/assistantBits";
 
-export function AssistantObservationScope({ id, stage }: { id: string; stage: string }) {
-  const [open, setOpen] = useState(false);
+export function AssistantObservationScope({ id, stage, initialOpen = false }: { id: string; stage: string; initialOpen?: boolean }) {
+  const [open, setOpen] = useState(initialOpen);
   const current = useQuery({ queryKey: ["org-observation-scope", id], queryFn: () => fetchObservationScope(id), enabled: open, retry: false });
   return (
     <Sheet title="Observation access" testId="assistant-observation-access">
@@ -30,7 +30,7 @@ function ScopeForm({ id, stage, rev, current, refresh, close }: {
   return <>
     {draft === null
       ? <p>{stage === "acts" ? "This assistant has no explicit observation access." : "This assistant uses its existing observation settings."} Choose access to set it explicitly.</p>
-      : <ObservationSourceFields value={draft} set={setDraft} />}
+      : <ObservationSourceFields value={draft} set={setDraft} assistant={id} />}
     {save.isError && <div className="org-actions"><p role="alert">Access could not be confirmed.</p><button type="button" className="btn-outline btn-row-level"
       onClick={() => { save.reset(); refresh(); }}>Reload saved access</button></div>}
     <div className="org-actions">

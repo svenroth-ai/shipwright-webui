@@ -1,0 +1,1 @@
+Organisation setup can explicitly choose local-only use. Each assistant can receive several individual read folders, with separate confirmation for protected cloud folders. Observation sources follow the assistant's saved folder permissions.

@@ -46,6 +46,7 @@ export function answersFromSnapshot(s: AssistantSettingsSnapshot, nameOf?: (id: 
     stage: s.stage,
     approver: s.approver === "you" ? "you" : "superior",
     readRoots: s.readRoots.join("\n"),
+    protectedReadRoots: s.protectedReadRoots ?? [],
     writeRoots: s.writeRoots.join("\n"),
     budgetUsd: s.budgetUsd === null ? "" : String(s.budgetUsd),
     budgetModel: s.budgetModel !== undefined && isBudgetModel(s.budgetModel) ? s.budgetModel : "",
@@ -78,7 +79,7 @@ export function changeFor(group: Exclude<AssistantEditGroup, "skill" | "stage" |
       const readRoots = pathLines(a.readRoots);
       const writeRoots = pathLines(a.writeRoots);
       if (![...readRoots, ...writeRoots].every(isAbsolutePath)) return no("Every folder must be an absolute path.");
-      return { ok: true, change: { readRoots, writeRoots } };
+      return { ok: true, change: { readRoots, writeRoots, protectedReadRoots: a.protectedReadRoots.filter((root) => readRoots.includes(root)) } };
     }
     case "budget": {
       if (a.budgetUsd.trim() === "") return { ok: true, change: { usd: null } };

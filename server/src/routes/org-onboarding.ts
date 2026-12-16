@@ -29,7 +29,7 @@ function setupView(outcome: LeadwrightCliOutcome) {
 
 function sourceCatalog(outcome: LeadwrightCliOutcome) {
   if (outcome.kind !== "ok") return null;
-  const { projects, codex, claude, incomplete } = outcome.reply;
+  const { projects, protectedProjects, codex, claude, incomplete } = outcome.reply;
   if (!strings(projects) || typeof incomplete !== "boolean" || !Array.isArray(codex) || !Array.isArray(claude) ||
       codex.length > 128 || claude.length > 128) return null;
   type Session = { project: string; at: string } & ({ sessionId: string } | { threadId: string; rollout: string });
@@ -41,7 +41,7 @@ function sourceCatalog(outcome: LeadwrightCliOutcome) {
     return source === "claude" ? [{ sessionId: id, ...meta }] :
       text(session.rollout) ? [{ threadId: id, rollout: session.rollout, ...meta }] : [];
   });
-  return { projects, claude: rows(claude, "claude"), codex: rows(codex, "codex"), incomplete };
+  return { projects, ...(strings(protectedProjects) ? { protectedProjects: protectedProjects.filter((p) => projects.includes(p)) } : {}), claude: rows(claude, "claude"), codex: rows(codex, "codex"), incomplete };
 }
 
 export function mountOrgOnboarding(app: Hono, deps: AssistantWizardRouteDeps, cap: MiddlewareHandler, read: typeof runLeadwrightCli, write: typeof runLeadwrightOperatorCli) {
@@ -70,18 +70,31 @@ export function mountOrgOnboarding(app: Hono, deps: AssistantWizardRouteDeps, ca
     const input = object(await c.req.json().catch(() => null));
     const known = new Map(projects().map((project) => [project.id, project.path]));
     if (!input || !strings(input.projectIds, 32) || !strings(input.skillRoots, 32) || !strings(input.syncRoots, 32) ||
-        !strings(input.syncFolderApprovals, 32) || input.projectIds.some((id) => !known.has(id))) return c.json({ error: "invalid_setup" }, 400);
+        Object.hasOwn(input, "syncFolderApprovals") || (input.localOnly !== undefined && input.localOnly !== true) ||
+        (input.syncRoots.length === 0) !== (input.localOnly === true) || input.projectIds.some((id) => !known.has(id))) return c.json({ error: "invalid_setup" }, 400);
     const setup = await read(checkout, ["setup", "init"], { ...root, timeoutMs: SETUP_INIT_TIMEOUT_MS, input: { setup: {
       port, ipv6: deps.honoHost === "::1" || deps.honoHost === "[::1]", sdkSessionsPath: deps.sdkSessionsPath,
-      skillRoots: input.skillRoots, syncRoots: input.syncRoots, syncFolderApprovals: input.syncFolderApprovals,
+      skillRoots: input.skillRoots, syncRoots: input.syncRoots, ...(input.localOnly === true ? { localOnly: true } : {}),
       readableProjects: input.projectIds.map((id) => known.get(id)!),
     } } });
     return c.json(setupView(setup));
   });
+  app.post(BASE + "/read-folder-check", cap, deps.operatorGuard, browserIntent, async (c) => {
+    const input = object(await c.req.json().catch(() => null));
+    const folder = input?.folder;
+    if (!text(folder) || !folder || folder.length > 1024) return c.json({ error: "invalid_folder" }, 400);
+    const checked = await write(checkout, ["observation", "sources", "--folder", folder], {
+      ...configured, requiredCommandUsage: "observation sources --stdin", timeoutMs: 15_000,
+    });
+    const access = checked.kind === "ok" ? checked.reply.folderAccess : undefined;
+    return c.json({ access: access === "local" || access === "protected" || access === "blocked" ? access : "unknown" });
+  });
   app.get(BASE + "/observation-sources", deps.operatorGuard, async (c) => {
     const session = c.req.query("session");
+    const assistant = c.req.query("assistant");
+    if (assistant !== undefined && !ID.test(assistant)) return c.json({ error: "invalid_assistant_id" }, 400);
     if (session !== undefined && !UUID.test(session)) return c.json({ error: "invalid_session_id" }, 400);
-    const catalog = sourceCatalog(await write(checkout, ["observation", "sources", ...(session ? [session] : [])], {
+    const catalog = sourceCatalog(await write(checkout, ["observation", "sources", ...(session ? [session] : []), ...(assistant ? ["--assistant", assistant] : [])], {
       ...configured, requiredCommandUsage: "observation sources --stdin", timeoutMs: 30_000,
     }));
     return catalog === null ? c.json({ error: "observation_sources_unavailable" }, 503) : c.json(catalog);

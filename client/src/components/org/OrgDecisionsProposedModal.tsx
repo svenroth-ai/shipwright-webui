@@ -137,6 +137,7 @@ export function OrgDecisionsProposedModal({ open, onOpenChange, learningOnly = f
                     entry={entry}
                     status={status}
                     appeared={appeared}
+                    compactLearning={learningOnly}
                     onCountersign={(line, note) => void handleCountersign(key, entry, line, note)}
                     onReject={(reason) => void handleReject(key, entry, reason)}
                     isRepeat={isRepeat(entry)}
@@ -148,6 +149,7 @@ export function OrgDecisionsProposedModal({ open, onOpenChange, learningOnly = f
                     rowKey={liveDigest.has(s.key) ? `${s.key}|settled` : s.key}
                     entry={s.entry}
                     status={s.status}
+                    compactLearning={learningOnly}
                     onCountersign={() => {}}
                     onReject={() => {}}
                     isRepeat={false}

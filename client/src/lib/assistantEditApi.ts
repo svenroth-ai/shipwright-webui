@@ -41,6 +41,7 @@ export interface AssistantSettingsSnapshot {
   output: string;
   approver: string;
   readRoots: string[];
+  protectedReadRoots?: string[];
   writeRoots: string[];
   budgetUsd: number | null;
   budgetModel?: string;
@@ -59,6 +60,7 @@ export function snapshotFromView(view: AssistantPageView): AssistantSettingsSnap
     output: view.output,
     approver: view.approver?.id ?? "you",
     readRoots: view.readRoots,
+    ...(view.protectedReadRoots === undefined ? {} : { protectedReadRoots: view.protectedReadRoots }),
     writeRoots: view.writeRoots,
     budgetUsd: view.budgetUsd,
     ...(view.budgetModel === undefined ? {} : { budgetModel: view.budgetModel }),

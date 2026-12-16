@@ -57,6 +57,7 @@ export interface AssistantPageView {
    */
   approvedInARow: number | null;
   readRoots: string[];
+  protectedReadRoots?: string[];
   writeRoots: string[];
   /** USD per rolling 7 days; null: no limit set. */
   budgetUsd: number | null;

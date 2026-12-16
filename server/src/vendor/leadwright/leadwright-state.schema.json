@@ -240,6 +240,15 @@
               },
               "default": []
             },
+            "protectedReadRoots": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/leadwright-state-schema.ts, or a schema it imports) via superRefine/refine are NOT enforced by this generated mirror."
+              },
+              "maxItems": 32
+            },
             "observationSources": {
               "type": "object",
               "properties": {
@@ -719,6 +728,15 @@
                 "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/leadwright-state-schema.ts, or a schema it imports) via superRefine/refine are NOT enforced by this generated mirror."
               },
               "default": []
+            },
+            "protectedReadRoots": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/leadwright-state-schema.ts, or a schema it imports) via superRefine/refine are NOT enforced by this generated mirror."
+              },
+              "maxItems": 32
             },
             "observationSources": {
               "type": "object",

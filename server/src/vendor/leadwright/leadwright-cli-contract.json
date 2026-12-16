@@ -18,7 +18,7 @@
     "daemon stop --stdin": "operator only; request cooperative stop of this organisation's managed daemon",
     "setup status": "read local configuration and prerequisite status without returning credentials",
     "setup init --stdin": "local operator account; stdin.setup contains the selected folders and server settings; create only the previously absent pilot configuration and missing credentials",
-    "observation sources --stdin": "operator only; list project paths and source identifiers within the configured extraction ceiling, without any session text",
+    "observation sources --stdin": "operator only; list project paths and source identifiers within the configured extraction ceiling, without any session text; optional --assistant <id> uses saved read folders and protected exceptions; --folder <path> checks protection without scanning sessions",
     "state list": "every assistant; read",
     "state get <id>": "one assistant with the ones reporting to it (manages) and the ones waking on its output (subscribers); read",
     "state create <id> --stdin": "operator only; stdin.record is the assistant without rev; one call stores it and prepares its working folder <leadsRoot>/<id>/work (workDir), a folder that is a link or lies outside the leads root refuses the create",
@@ -385,8 +385,23 @@
               "type": "string"
             }
           },
+          "protectedProjects": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "incomplete": {
             "type": "boolean"
+          },
+          "folderAccess": {
+            "type": "string",
+            "enum": [
+              "local",
+              "protected",
+              "blocked",
+              "unknown"
+            ]
           },
           "claude": {
             "type": "array",
@@ -444,6 +459,7 @@
           "ok",
           "command",
           "projects",
+          "protectedProjects",
           "incomplete",
           "claude",
           "codex"

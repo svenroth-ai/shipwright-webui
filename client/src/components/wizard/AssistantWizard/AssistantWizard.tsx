@@ -50,6 +50,8 @@ export function AssistantWizard({ firstAssistant = false }: { firstAssistant?: b
             <Link className="btn-primary" to={`/org/assistants/${encodeURIComponent(create.data.id)}`}>
               Open its page
             </Link>
+            {a.protectedReadRoots.length > 0 && <Link className="btn-outline btn-row-level"
+              to={`/org/assistants/${encodeURIComponent(create.data.id)}?observation=edit`}>Choose individual sessions</Link>}
             <Link className="btn-outline btn-row-level" to="/org">{running ? "Back to the org chart" : "Manage Leadwright"}</Link>
             {!running && <button type="button" className="btn-outline btn-row-level" disabled={daemon.isFetching}
               onClick={() => void daemon.refetch()}>Check Leadwright status</button>}

@@ -5,12 +5,14 @@
  * render. Each takes the wizard's answers and a patch setter, so a dialog
  * keeps its own copy of the answers and the wizard keeps its reducer.
  */
-import type { UseQueryResult } from "@tanstack/react-query";
+import { useState } from "react";
+import { useQuery, type UseQueryResult } from "@tanstack/react-query";
+import { useProjects } from "../../../hooks/useProjects";
 import { WrappedSelect } from "../../common/WrappedSelect";
 import { SegmentedControl } from "../../common/SegmentedControl";
 
-import { wizardErrorText, type WakeOptionsView } from "../../../lib/assistantWizardApi";
-import { BUDGET_MODELS, budgetUsd, SCHEDULE_OPTIONS, type AssistantWizardAnswers, type Stage } from "./assistantWizardState";
+import { checkReadFolder, wizardErrorText, type WakeOptionsView } from "../../../lib/assistantWizardApi";
+import { BUDGET_MODELS, budgetUsd, isAbsolutePath, pathLines, SCHEDULE_OPTIONS, type AssistantWizardAnswers, type Stage } from "./assistantWizardState";
 
 type Set = (patch: Partial<AssistantWizardAnswers>) => void;
 
@@ -168,20 +170,73 @@ export function ApproverField({ answers, set, superiorName }: { answers: Assista
   );
 }
 
-/** May read / may write: one absolute folder per line. */
+function ReadFolderRow({ folder, name, checked, toggle, remove }: {
+  folder: string; name?: string | undefined; checked: boolean; toggle: (checked: boolean) => void; remove: () => void;
+}) {
+  const result = useQuery({ queryKey: ["org-read-folder-check", folder], queryFn: () => checkReadFolder(folder), retry: false });
+  const access = result.data?.access;
+  return <li className="org-form min-w-0">
+    <p className="break-all">{name ?? folder}</p>
+    {name && <p className="org-meta break-all">{folder}</p>}
+    {access === "protected" && <label className="org-choice sw-switch-row">
+      <input type="checkbox" className="sw-switch" checked={checked} onChange={(event) => toggle(event.target.checked)} />
+      <span>Allow this exact folder inside a protected cloud folder</span>
+    </label>}
+    {access === "protected" && !checked && <p className="org-meta">Confirm access to save this protected folder, or remove it.</p>}
+    {access === "blocked" && <p role="status">Choose a specific folder below the protected root. Its path must be available without links or junctions.</p>}
+    {result.isPending && <p className="org-meta" role="status">Checking folder protection…</p>}
+    {(result.isError || access === "unknown") && <button type="button" className="btn-outline btn-row-level"
+      onClick={() => void result.refetch()}>Check folder protection again</button>}
+    <div className="org-actions">
+      <button type="button" className="btn-outline btn-row-level" aria-label={`Remove read folder ${folder}`} onClick={remove}>Remove</button>
+    </div>
+  </li>;
+}
+
+/** External read folders are granted individually. Existing write access is edited separately. */
 export function RootsFields({ answers, set }: { answers: AssistantWizardAnswers; set: Set }) {
+  const [draft, setDraft] = useState("");
+  const projects = useProjects();
+  const folders = pathLines(answers.readRoots);
+  const registered = (Array.isArray(projects.data) ? projects.data : []).filter((project) =>
+    !project.synthesized && isAbsolutePath(project.path));
+  const add = (folder: string) => {
+    if (!isAbsolutePath(folder) || folders.includes(folder)) return;
+    set({ readRoots: [...folders, folder].join("\n") });
+    setDraft("");
+  };
   return (
     <>
-      <label className="aw-label" htmlFor="assistant-wizard-read-roots">
-        May read (one absolute folder per line)
-      </label>
-      <textarea
-        id="assistant-wizard-read-roots"
-        className="wz-input aw-small"
-        data-testid="assistant-wizard-read-roots"
-        value={answers.readRoots}
-        onChange={(e) => set({ readRoots: e.target.value })}
-      />
+      <fieldset className="org-fieldset min-w-0" data-testid="assistant-read-folders">
+        <legend>Allowed read folders</legend>
+        <p className="org-muted">Choose each external folder this assistant may read. With no folders, it has no external read access from this list. Selecting a source later grants no folders.</p>
+        <ul className="grid min-w-0 gap-2">
+          {folders.map((folder) => <ReadFolderRow key={folder} folder={folder}
+            name={registered.find((project) => project.path === folder)?.name}
+            checked={answers.protectedReadRoots.includes(folder)}
+            toggle={(checked) => set({ protectedReadRoots: checked ? [...answers.protectedReadRoots, folder] :
+              answers.protectedReadRoots.filter((root) => root !== folder) })}
+            remove={() => set({ readRoots: folders.filter((root) => root !== folder).join("\n"),
+              protectedReadRoots: answers.protectedReadRoots.filter((root) => root !== folder) })} />)}
+        </ul>
+        {registered.length > 0 && <label className="org-field">Choose a registered project
+          <WrappedSelect className="org-control" value="" onChange={(event) => add(event.target.value)}>
+            <option value="">Choose project</option>
+            {registered.filter((project) => !folders.includes(project.path)).map((project) =>
+              <option key={project.id} value={project.path}>{registered.some((other) => other.id !== project.id && other.name === project.name)
+                ? `${project.name} (${project.path})` : project.name}</option>)}
+          </WrappedSelect>
+        </label>}
+        <label className="org-field" htmlFor="assistant-wizard-read-roots">Add a folder by its full path</label>
+        <div className="org-actions">
+          <input id="assistant-wizard-read-roots" className="org-control min-w-0 flex-1"
+            data-testid="assistant-wizard-read-roots" value={draft} onChange={(event) => setDraft(event.target.value)} />
+          <button type="button" className="btn-outline btn-row-level" disabled={!isAbsolutePath(draft.trim()) || folders.includes(draft.trim())}
+            onClick={() => add(draft.trim())}>Add folder</button>
+        </div>
+        {folders.some((folder) => answers.protectedReadRoots.includes(folder)) &&
+          <p className="org-meta">For observation, approve the exact project or worktree folder. Acts can observe approved sources but cannot directly read their synced files.</p>}
+      </fieldset>
       <label className="aw-label" htmlFor="assistant-wizard-write-roots">
         May write (one absolute folder per line)
       </label>
