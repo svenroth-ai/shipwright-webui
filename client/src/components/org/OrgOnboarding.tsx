@@ -1,38 +1,22 @@
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { fetchOrgOnboarding, postOrgOnboarding } from "../../lib/assistantWizardApi";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { ORG_ONBOARDING_QUERY_KEY, setupFindingText, useOrgOnboardingStatus } from "../../hooks/useOrgOnboardingStatus";
+import { postOrgOnboarding } from "../../lib/assistantWizardApi";
 import { FirstAssistantLink } from "./FirstAssistantLink";
 import { OrgSetupHelp } from "./OrgSetupHelp";
 import { Sheet } from "./assistant/assistantBits";
 
-const key = ["org-onboarding"] as const;
 const lines = (input: string) => input.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-const help: Record<string, string> = {
-  "daemon-config": "Leadwright needs its local organisation configuration.",
-  "setup-input": "Choose Local only or enter the full paths of the cloud folders to protect.",
-  "setup-folders": "Use existing local directories with no links or junctions in their paths.",
-  "setup-unavailable": "Check that a compatible Leadwright is installed on the host and try again.",
-  "setup-call-failed": "Leadwright did not confirm the request. Check the current setup before retrying.",
-  "setup-layout": "Leadwright could not verify its local organisation folder.",
-  "setup-prerequisites": "Leadwright could not finish checking host prerequisites.",
-  "setup-publish": "Leadwright could not publish the new settings. Check the current setup before retrying.",
-  "install-missing": "Install Leadwright and Shipwright Skill Check beside Command Center, then redeploy Command Center on the host.",
-  "observer-skill-missing": "The installed Leadwright is missing the Observer skill. Update the host installation or enter an existing skill folder.",
-  "skill-check-root-unset": "The host configuration needs a trusted Shipwright Skill Check checkout.",
-  "skill-check-root-unusable": "Install Shipwright Skill Check beside Leadwright or set its location in the host deployment.",
-  "skill-check-python-missing": "Install Python 3.10 or later on the host to enable skill checks.",
-  credentials: "The local operator and daemon credentials could not be verified.",
-};
 
 export function OrgOnboarding() {
   const cache = useQueryClient();
-  const status = useQuery({ queryKey: key, queryFn: fetchOrgOnboarding, retry: false });
+  const status = useOrgOnboardingStatus();
   const [projectIds, setProjectIds] = useState<string[]>([]);
   const [skills, setSkills] = useState("");
   const [sync, setSync] = useState("");
   const [folderMode, setFolderMode] = useState<"protected" | "local">();
   const validFolders = folderMode === "local" || (folderMode === "protected" && lines(sync).length > 0);
-  const save = useMutation({ mutationFn: postOrgOnboarding, onSettled: () => void cache.invalidateQueries({ queryKey: key }) });
+  const save = useMutation({ mutationFn: postOrgOnboarding, onSettled: () => void cache.invalidateQueries({ queryKey: ORG_ONBOARDING_QUERY_KEY }) });
   if (status.isPending) return <p className="org-note" data-testid="org-page-not-installed" role="status">Checking Leadwright setup…</p>;
   if (status.data?.setup === "ready") return <Sheet title="Leadwright" testId="org-first-assistant-panel"><FirstAssistantLink /></Sheet>;
   const setup = status.isError ? undefined : status.data;
@@ -49,7 +33,7 @@ export function OrgOnboarding() {
           save.mutate({ projectIds, skillRoots: lines(skills), syncRoots: folderMode === "local" ? [] : lines(sync), ...(folderMode === "local" ? { localOnly: true } : {}) });
         }
       }}>
-      {findings.length > 0 && <ul className="org-muted space-y-1">{findings.map((finding) => <li key={finding}>{help[finding] ?? `Check the Leadwright prerequisite “${finding}” on the host.`}</li>)}</ul>}
+      {findings.length > 0 && <ul className="org-muted space-y-1">{findings.map((finding) => <li key={finding}>{setupFindingText(finding)}</li>)}</ul>}
       {save.isError && <p role="alert">Setup could not be confirmed. Check again before retrying.</p>}
       {save.isPending && <p className="org-muted" role="status">Checking the host and securing local credentials. This can take up to two minutes.</p>}
       {setup?.setup === "missing" && !setup.canSetup && <p>Open this page in a browser on the Command Center computer to finish local setup.</p>}

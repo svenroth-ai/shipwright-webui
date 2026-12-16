@@ -23,6 +23,7 @@ const CARDS: Array<[id: string, name: string, testId: string]> = [
   ["codex", "Codex", "settings-codex"],
   ["stack-profiles", "Stack profiles", "settings-stack-profiles"],
   ["actions", "Configure actions", "settings-configure-actions"],
+  ["leadwright", "Leadwright", "settings-leadwright"],
 ];
 
 let board: BoardFixture | undefined;
