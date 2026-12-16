@@ -104,6 +104,22 @@ describe("PTY host re-adoption", () => {
     expect(r.ptys).toHaveLength(1); // no second pty was started
   });
 
+  it("key_busy also covers a session this connection owns without a handle (late attach); a kill lifts it", async () => {
+    const r = await rig();
+    const link = await r.open();
+    createHostSpawnFn(link)("pwsh", [], { cwd: "/ok", key: "task-own" });
+    await vi.waitFor(() => expect(r.ptys).toHaveLength(1));
+    const exits: number[] = [];
+    createHostSpawnFn(link)("pwsh", [], { cwd: "/ok", key: "task-own" }).onExit((e) => exits.push(e.exitCode));
+    await vi.waitFor(() => expect(exits).toEqual([-1])); // twin refused
+    expect(r.ptys).toHaveLength(1);
+    const [info] = await link.listSessions();
+    link.send({ t: "kill", id: info!.id }); // owner kills; the fake pty exit is still in flight
+    r.ptys[0]!.kill = () => { r.ptys[0]!.killed = true; }; // exit not delivered yet
+    createHostSpawnFn(link)("pwsh", [], { cwd: "/ok", key: "task-own" });
+    await vi.waitFor(() => expect(r.ptys).toHaveLength(2));
+  });
+
   it("refuses a session another live connection owns, and one that no longer exists", async () => {
     const r = await rig();
     const owner = await r.open();

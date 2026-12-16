@@ -62,6 +62,8 @@ interface Session {
   paused: boolean;
   /** The host paused it because the client socket is not draining. */
   throttled: boolean;
+  /** Its owner asked to kill it: a respawn for the same task key is then allowed while the exit is in flight. */
+  killRequested?: boolean;
 }
 
 export interface HostCoreOptions {
@@ -209,7 +211,7 @@ export class PtyHostCore {
         s.pty.resize(frame.cols, frame.rows);
         s.info.cols = frame.cols;
         s.info.rows = frame.rows;
-      } else if (frame.t === "kill") s.pty.kill(frame.signal);
+      } else if (frame.t === "kill") { s.killRequested = true; s.pty.kill(frame.signal); }
       else if (frame.t === "pause") this.setPaused(s, true);
       else if (frame.t === "resume") this.setPaused(s, false);
     } catch (err) {
@@ -267,8 +269,9 @@ export class PtyHostCore {
       conn.send({ t: "error", id: f.id, code, message });
     if (this.sessions.has(f.id)) return fail("exists", "session id already in use");
     // One live pty per task: a second Claude on the same session must never start next to a detached one (DO-NOT #5).
-    // Sessions this very connection owns do not count: its own kill/exit may still be in flight (kill, then respawn).
-    if (f.key !== "" && [...this.sessions.values()].some((s) => s.info.key === f.key && s.owner !== conn)) {
+    // Only a session this very connection is killing is exempt (kill, then respawn): any other live one blocks,
+    // including one this connection owns but holds no handle for (a late attach).
+    if (f.key !== "" && [...this.sessions.values()].some((s) => s.info.key === f.key && !(s.owner === conn && s.killRequested))) {
       return fail("key_busy", "a session for this task is still running in the host");
     }
     if (f.kind === "claude" ? !isClaudeProgram(f.program) : !isWhitelistedShell(f.program)) {
