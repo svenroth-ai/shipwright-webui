@@ -268,11 +268,13 @@ describe("PtyHostCore: proof, flow control, bounded orphans", () => {
     const { core, c, ptys } = setup();
     login(core, c);
     core.handle(c, spawnFrame());
-    let kills = 0;
-    ptys[0]!.kill = () => { kills++; };
+    const signals: Array<string | undefined> = [];
+    ptys[0]!.kill = (sig?: string) => { signals.push(sig); };
     core.disconnect(c);
-    expect(kills).toBe(1);
+    expect(signals).toHaveLength(1);
     vi.advanceTimersByTime(10_001);
-    expect(kills).toBe(2);
+    expect(signals).toHaveLength(2);
+    // the second kill escalates on POSIX (a child that ignores SIGHUP would otherwise pin the host)
+    expect(signals[1]).toBe(process.platform === "win32" ? undefined : "SIGKILL");
   });
 });

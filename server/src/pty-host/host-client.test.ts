@@ -283,6 +283,21 @@ describe("host client <-> host over a real local socket", () => {
     }
   });
 
+  it("shutdown parity: PtyManager teardown + link close on a non-keep link runs the onExit side effects", async () => {
+    const rig = await startRig();
+    const link = openLink(rig);
+    const exited: string[] = [];
+    const mgr = new PtyManager({ spawn: createHostSpawnFn(link) });
+    mgr.setExitListener((taskId) => exited.push(taskId));
+    mgr.spawn("task-9", { shell: "pwsh", cwd: process.cwd() });
+    await until(() => rig.ptys.length === 1);
+    mgr.killAll(); // what endSessions runs first
+    link.close(); // then detaches
+    await until(() => exited.length === 1);
+    expect(exited).toEqual(["task-9"]);
+    await until(() => rig.ptys[0]!.killed); // the host ended the session too
+  });
+
   it("probeHost: ok with the token, refused with a wrong one, ENOENT when no host runs", async () => {
     const rig = await startRig();
     expect(await probeHost(rig.ep, TOKEN)).toEqual({ ok: true });

@@ -139,7 +139,8 @@ export async function selectPtySpawn(o: HostLauncherOptions & {
         spawn,
         hosted: true,
         endSessions: (kill) => {
-          // Same teardown as in-process (closing marker, finalize, scrollback) unless sessions are kept.
+          // Same teardown as in-process (closing marker, finalize, scrollback; HostLink.close() then delivers the
+          // proxy exits so PtyManager's onExit side effects run too) unless sessions are kept.
           if (o.keepSessions !== true || fellBack || host.isDead()) kill();
           host.detach();
         },

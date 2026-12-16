@@ -268,7 +268,9 @@ export class PtyHostCore {
     s.orphanTimer = setTimeout(() => {
       s.orphanTimer = undefined;
       if (s.owner === null) {
-        try { s.pty.kill(); } catch { /* already gone */ }
+        // Escalate: a child that ignored the first (default, SIGHUP) kill must not pin the host.
+        // node-pty on Windows throws when given a signal, so there the default kill is repeated.
+        try { s.pty.kill(process.platform === "win32" ? undefined : "SIGKILL"); } catch { /* already gone */ }
       }
     }, ttl);
     s.orphanTimer.unref?.();

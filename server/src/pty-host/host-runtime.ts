@@ -12,7 +12,7 @@
 import { execFileSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import {
-  chmodSync, cpSync, existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync,
+  chmodSync, cpSync, existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync,
 } from "node:fs";
 import { createRequire } from "node:module";
 import os from "node:os";
@@ -114,7 +114,15 @@ export function readOrCreateToken(tokenFile: string): string {
       if (t.length >= 32) return t;
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25); // the winner is still writing
     }
-    throw new Error("pty host token file is unreadable");
+    // Still short after the wait: a crash between create and write left a stub. Once it is clearly
+    // not a racing writer (older than a few seconds) replace it atomically instead of disabling hosted mode.
+    if (Date.now() - statSync(tokenFile).mtimeMs > 5000) {
+      const tmp = `${tokenFile}.tmp-${process.pid}`;
+      writeFileSync(tmp, token, { mode: 0o600 });
+      renameSync(tmp, tokenFile);
+      return token;
+    }
+    throw new Error(`pty host token file ${tokenFile} is incomplete; delete it to recreate`);
   }
 }
 

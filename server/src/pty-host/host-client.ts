@@ -105,10 +105,23 @@ export class HostLink {
     return p;
   }
 
+  /**
+   * Deliberate close (shutdown). Without `keep` the host ends this link's sessions anyway, so the
+   * proxies are finished HERE: PtyManager's onExit side effects (stopped marker, exit listener that
+   * records an interrupted assistant session) then run exactly as they do in-process. With `keep`
+   * the sessions live on and nothing is reported. The socket is ended, not destroyed, so a kill
+   * frame written a moment ago still reaches the host.
+   */
   close(): void {
+    if (this.dead) return;
     this.dead = true;
     if (this.handshakeTimer) clearTimeout(this.handshakeTimer);
-    this.socket?.destroy();
+    this.queue.length = 0;
+    if (!this.keep) for (const id of [...this.proxies.keys()]) this.finish(id, { exitCode: HOST_SPAWN_FAILED_EXIT });
+    const socket = this.socket;
+    if (!socket) return;
+    socket.end();
+    setTimeout(() => socket.destroy(), 500).unref?.();
   }
 
   private onFrame(f: HostFrame | undefined): void {
