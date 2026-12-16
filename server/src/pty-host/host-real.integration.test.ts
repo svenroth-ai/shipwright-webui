@@ -173,6 +173,7 @@ d("real PTY host (compiled, real node-pty, real shell)", () => {
       cleanupPids.add(pid);
       h.detach();
       await until(() => !fs.existsSync(runtime.hostPaths(dir).infoFile), 20_000); // session killed -> host idle -> exits
+      await until(() => !alive(pid), 10_000); // the info file goes first; the process follows a moment later
       expect(alive(pid)).toBe(false);
     } finally {
       try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* temp dir */ }
