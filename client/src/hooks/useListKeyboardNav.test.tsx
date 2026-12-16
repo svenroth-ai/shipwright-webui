@@ -131,6 +131,7 @@ describe("useListKeyboardNav — quick action beside a link item", () => {
     );
   }
 
+  // @covers FR-01.38
   it("clicks the row's control when only the title link is the selected item", () => {
     const onLaunch = vi.fn();
     render(<LinkRowHarness onLaunch={onLaunch} />);
@@ -141,6 +142,7 @@ describe("useListKeyboardNav — quick action beside a link item", () => {
     expect(prevented).toBe(true);
   });
 
+  // @covers FR-01.38
   it("without a row container the link's own subtree is searched (nothing found, key untouched)", () => {
     const onLaunch = vi.fn();
     render(<LinkRowHarness onLaunch={onLaunch} rowHook={false} />);

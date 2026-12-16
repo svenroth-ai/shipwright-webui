@@ -47,6 +47,7 @@ describe("command-center.css — a visible selection ring (AC4/AC7)", () => {
 });
 
 describe("command-center.css — compact density pads the ROW, not its stretched title link (FR-01.38)", () => {
+  // @covers FR-01.38
   it("keys the row padding on the container hook and keeps the title links out of the nav-item rule", () => {
     expect(css).toContain("[data-density-row]");
     expect(css).toContain("tr[data-density-row] > td");
