@@ -1,13 +1,12 @@
 {
   "run_id": "iterate-2026-12-16-pty-host-survives-restart",
-  "date": "2026-12-16T13:26:26.036647Z",
-  "event_at": "2026-12-16T10:24:14.100510+00:00",
+  "date": "2026-12-16T14:53:00.323399Z",
+  "event_at": "2026-12-16T13:26:31.306444+00:00",
   "type": "feature",
   "complexity": "medium",
-  "prior_source": "default",
   "branch": "iterate/pty-host-survives-restart",
-  "spec": ".shipwright/planning/iterate/2026-12-16-pty-host-survives-restart.md",
   "tests_passed": true,
+  "spec": ".shipwright/planning/iterate/2026-12-16-pty-host-survives-restart.md",
   "adr": "iterate-2026-12-16-pty-host-survives-restart",
   "declared_removals": [],
   "exemptions": {
@@ -17,6 +16,7 @@
   "risk_flags": [
     "touches_auth"
   ],
+  "prior_source": "default",
   "test_completeness": {
     "status": "complete",
     "behaviors": [
@@ -80,12 +80,12 @@
     }
   },
   "surface_verification": {
-    "surface": "cli",
-    "runner": "node server/node_modules/vitest/vitest.mjs run --root server server/src/pty-host/host-real.integration.test.ts server/src/pty-host/host-client.test.ts server/src/pty-host/select-pty-spawn.test.ts",
+    "surface": "web",
+    "runner": "node client/e2e/isolated-stack.mjs --project=chromium --reporter=json client/e2e/flows/82-v0.8.6-terminal-reattach-smoke.spec.ts client/e2e/flows/105-terminal-replay-teardown-and-reopen-reconnect.spec.ts",
     "exit_code": 0,
-    "tests_run": 20,
+    "tests_run": 4,
     "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\pty-host-survives-restart\\.shipwright\\runs\\iterate-2026-12-16-pty-host-survives-restart\\surface_verification.log",
-    "timestamp": "2026-12-16T13:25:11.156Z",
+    "timestamp": "2026-12-16T14:52:21.599Z",
     "attempts": 1
   }
 }
