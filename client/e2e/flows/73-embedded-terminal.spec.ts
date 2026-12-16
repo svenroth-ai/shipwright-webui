@@ -31,6 +31,17 @@ async function makeTaskCwd(): Promise<string> {
   return dir;
 }
 
+// Every fixture task is deleted again: the isolated-stack harness fails the
+// run when a spec leaves unassigned fixture tasks behind (contamination guard).
+const createdTasks: Array<{ request: import("@playwright/test").APIRequestContext; taskId: string }> = [];
+
+test.afterEach(async () => {
+  const pending = createdTasks.splice(0);
+  for (const { request, taskId } of pending) {
+    await request.delete(`/api/external/tasks/${encodeURIComponent(taskId)}`).catch(() => {});
+  }
+});
+
 async function cleanupCwd(dir: string): Promise<void> {
   // Windows: a freshly-spawned pty (auto-create on /paste-image or
   // /ws upgrade) keeps the cwd open until it exits. Best-effort with
@@ -52,6 +63,7 @@ async function createTask(request: import("@playwright/test").APIRequestContext,
   });
   if (!res.ok()) throw new Error(`create task: HTTP ${res.status()}`);
   const body = (await res.json()) as { task: { taskId: string } };
+  createdTasks.push({ request, taskId: body.task.taskId });
   return body.task.taskId;
 }
 
@@ -132,11 +144,10 @@ test.describe("ADR-067 — Embedded terminal", () => {
     }
   });
 
-  test("POST /paste-image stores an image under .shipwright-webui/pastes/ and surfaces gitignoreSuggestion (iterate v0.8.2 AC-6)", async ({ request }) => {
+  test("POST /paste-image stores the image in the central data dir, never in the repo (rule 33)", async ({ request }) => {
     const cwd = await makeTaskCwd();
     const taskId = await createTask(request, cwd);
     try {
-      // Plant a .gitignore that does NOT mention either pastes path.
       await fs.writeFile(path.join(cwd, ".gitignore"), "node_modules/\n", "utf8");
 
       // Minimal valid PNG (8-byte signature + IHDR-ish stub).
@@ -146,28 +157,19 @@ test.describe("ADR-067 — Embedded terminal", () => {
       ]);
 
       const res = await request.post(`/api/terminal/${taskId}/paste-image`, {
-        multipart: {
-          image: {
-            name: "test.png",
-            mimeType: "image/png",
-            buffer: png,
-          },
-        },
+        multipart: { image: { name: "test.png", mimeType: "image/png", buffer: png } },
       });
       expect(res.ok()).toBeTruthy();
-      const body = (await res.json()) as {
-        path: string;
-        kind: string;
-        gitignoreSuggestion: boolean;
-      };
+      const body = (await res.json()) as { path: string; kind: string; gitignoreSuggestion: boolean };
       expect(body.kind).toBe("png");
-      expect(body.gitignoreSuggestion).toBe(true);
-      // File on disk under the new pastes layout.
-      const dirEntries = await fs.readdir(
-        path.join(cwd, ".shipwright-webui", "pastes"),
-      );
-      expect(dirEntries.length).toBe(1);
-      expect(dirEntries[0]).toMatch(/^img-\d+-[0-9a-f]{8}\.png$/);
+      // Standalone project: nothing is written into the repo, so there is
+      // nothing to suggest for .gitignore.
+      expect(body.gitignoreSuggestion).toBe(false);
+      expect(path.basename(body.path)).toMatch(/^img-\d+-[0-9a-f]{8}\.png$/);
+      expect(path.basename(path.dirname(body.path))).toBe("pastes");
+      await expect(fs.stat(body.path)).resolves.toBeTruthy();
+      // The repo directory stays untouched.
+      await expect(fs.stat(path.join(cwd, ".shipwright-webui"))).rejects.toThrow();
     } finally {
       await cleanupCwd(cwd);
     }
@@ -194,37 +196,16 @@ test.describe("ADR-067 — Embedded terminal", () => {
     }
   });
 
-  test("POST /append-gitignore is idempotent and writes the .shipwright-webui/ line (iterate v0.8.2 AC-6)", async ({ request }) => {
+  test("POST /append-gitignore refuses with 409 data_not_in_repo and leaves .gitignore alone (rule 33)", async ({ request }) => {
     const cwd = await makeTaskCwd();
     const taskId = await createTask(request, cwd);
     try {
       await fs.writeFile(path.join(cwd, ".gitignore"), "node_modules/\n", "utf8");
-
-      // First call: appends the new convention dir.
-      const r1 = await request.post(`/api/terminal/${taskId}/append-gitignore`);
-      expect(r1.status()).toBe(204);
-
-      const after1 = await fs.readFile(path.join(cwd, ".gitignore"), "utf8");
-      expect(after1).toMatch(/\.shipwright-webui\//);
-
-      // Second call: idempotent (200 OK with already_present reason).
-      const r2 = await request.post(`/api/terminal/${taskId}/append-gitignore`);
-      expect(r2.status()).toBe(200);
-      const body = (await r2.json()) as { ok: boolean; appended: boolean };
-      expect(body.appended).toBe(false);
-    } finally {
-      await cleanupCwd(cwd);
-    }
-  });
-
-  test("POST /append-gitignore returns 404 when .gitignore is missing (no creation)", async ({ request }) => {
-    const cwd = await makeTaskCwd();
-    const taskId = await createTask(request, cwd);
-    try {
       const res = await request.post(`/api/terminal/${taskId}/append-gitignore`);
-      expect(res.status()).toBe(404);
+      expect(res.status()).toBe(409);
       const body = (await res.json()) as { error: string };
-      expect(body.error).toBe("gitignore_missing");
+      expect(body.error).toBe("data_not_in_repo");
+      expect(await fs.readFile(path.join(cwd, ".gitignore"), "utf8")).toBe("node_modules/\n");
     } finally {
       await cleanupCwd(cwd);
     }
