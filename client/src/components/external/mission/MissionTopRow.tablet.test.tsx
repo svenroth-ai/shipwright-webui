@@ -56,6 +56,8 @@ describe("MissionTopRow — tablet in the four-tab layout", () => {
     renderRow();
     expect(screen.getByTestId("mission-open-ships-log-header")).toHaveAttribute("href", "/projects");
     expect(screen.getByTestId("task-detail-sub-row")).toBeInTheDocument();
+    expect(screen.getByTestId("mission-instruments")).toBeInTheDocument();
+    expect(screen.getAllByTestId("project-chip-trigger").length).toBeGreaterThan(0);
   });
 
   // @covers FR-01.38

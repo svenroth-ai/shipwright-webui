@@ -88,6 +88,10 @@ describe("on-photo legibility — AC1 flipping-token fence", () => {
     // The filter pill is a light pill with fixed colours at every width (it must not follow a flipping token).
     expect(css).toMatch(/\.inbox-filter-chip\s*\{[^}]*background:\s*#fff;[^}]*color:\s*#1c1917/);
     expect(css).not.toMatch(/text-shadow/);
+    // The Triage pills share that look: light with fixed colours, the chosen one dark.
+    const triage = strip(readFileSync(path.join(SRC, "styles/triage-page.css"), "utf8"));
+    expect(triage).toMatch(/\.triage-tile\s*\{[^}]*background:\s*#fff;[^}]*color:\s*#1c1917/);
+    expect(triage).toMatch(/\.triage-tile\[aria-pressed="true"\]\s*\{[^}]*background:\s*#1c1917/);
   });
 
   it("triage lanes are dark glass: header + rows use explicit white tints, never a token that flips or the legacy aliases", () => {
