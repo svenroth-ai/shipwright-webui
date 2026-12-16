@@ -16,7 +16,7 @@
  * `node_modules/@lydell/node-pty`, so the server install folder holds no lock.
  */
 import { spawn as spawnChild } from "node:child_process";
-import { appendFileSync, chmodSync, existsSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, closeSync, existsSync, fstatSync, ftruncateSync, openSync, readFileSync, unlinkSync, writeFileSync, writeSync } from "node:fs";
 import path from "node:path";
 import { createConnection as connectSocket, createServer, type Socket } from "node:net";
 import { fileURLToPath } from "node:url";
@@ -65,8 +65,12 @@ async function runHost(): Promise<void> {
   const logFile = path.join(path.dirname(infoFile), "host.log");
   const trace = (kind: string, err: unknown): void => {
     try {
-      if (existsSync(logFile) && statSync(logFile).size > HOST_LOG_MAX_BYTES) unlinkSync(logFile);
-      appendFileSync(logFile, `${new Date().toISOString()} ${kind} ${String((err as Error)?.stack ?? err)}\n`, { mode: 0o600 });
+      // One open descriptor for size check, reset and write: no check-then-act window on the path.
+      const fd = openSync(logFile, "a", 0o600);
+      try {
+        if (fstatSync(fd).size > HOST_LOG_MAX_BYTES) ftruncateSync(fd, 0);
+        writeSync(fd, `${new Date().toISOString()} ${kind} ${String((err as Error)?.stack ?? err)}\n`);
+      } finally { closeSync(fd); }
     } catch { /* logging must not throw */ }
   };
   process.on("uncaughtException", (e) => trace("uncaughtException", e));
