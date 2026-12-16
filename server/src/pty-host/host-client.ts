@@ -50,6 +50,8 @@ export class HostLink {
   private dead = false;
   private handshakeTimer: NodeJS.Timeout | null = null;
   private readonly nonce = randomBytes(16).toString("hex");
+  /** The host has proved it knows the token. `ready` and everything after it is refused until then. */
+  private proven = false;
   private readonly queue: ClientFrame[] = [];
   private readonly proxies = new Map<string, Proxy>();
 
@@ -132,7 +134,11 @@ export class HostLink {
       // The host must prove it knows the token BEFORE we answer or send anything: a process that only
       // squatted the endpoint name cannot, and learns nothing (the token is never sent).
       if (this.ready || !macEqual(f.proof, hostProof(this.token, this.nonce))) return this.lost("host failed to prove the token");
+      this.proven = true;
       this.socket?.write(encodeFrame({ t: "auth", mac: clientMac(this.token, this.nonce, f.nonce) }));
+    } else if (!this.proven) {
+      // Any other frame before a verified challenge (a bare `ready` from an endpoint squatter, say) is a violation.
+      this.lost("host skipped the proof");
     } else if (f.t === "ready") {
       this.ready = true;
       if (this.handshakeTimer) clearTimeout(this.handshakeTimer);

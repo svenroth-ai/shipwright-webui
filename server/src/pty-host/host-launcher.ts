@@ -60,6 +60,7 @@ export function probeHost(endpoint: string, token: string, timeoutMs = 1500): Pr
     const timer = setTimeout(() => done({ ok: false, reason: "timeout" }), timeoutMs);
     socket.setEncoding("utf8");
     const nonce = randomBytes(16).toString("hex");
+    let proven = false;
     socket.on("connect", () => socket.write(encodeFrame({ t: "hello", protocol: HOST_PROTOCOL_VERSION, nonce })));
     socket.on("error", (e) => done({ ok: false, reason: (e as NodeJS.ErrnoException).code ?? "error" }));
     socket.on("close", () => done({ ok: false, reason: "closed" }));
@@ -68,8 +69,8 @@ export function probeHost(endpoint: string, token: string, timeoutMs = 1500): Pr
         const f = tryParse(line) as HostFrame | undefined;
         if (f?.t === "challenge") {
           if (!macEqual(f.proof, hostProof(token, nonce))) done({ ok: false, reason: "no_proof" });
-          else socket.write(encodeFrame({ t: "auth", mac: clientMac(token, nonce, f.nonce) }));
-        } else if (f?.t === "ready") done({ ok: true });
+          else { proven = true; socket.write(encodeFrame({ t: "auth", mac: clientMac(token, nonce, f.nonce) })); }
+        } else if (f?.t === "ready") done(proven ? { ok: true } : { ok: false, reason: "no_proof" });
         else if (f?.t === "error") done({ ok: false, reason: f.code });
       }
     });

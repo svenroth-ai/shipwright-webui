@@ -175,7 +175,8 @@ export function clientMac(token: string, clientNonce: string, hostNonce: string)
 }
 
 /** Constant-time string equality for the MACs above. */
-export function macEqual(a: string, b: string): boolean {
+export function macEqual(a: unknown, b: unknown): boolean {
+  if (typeof a !== "string" || typeof b !== "string") return false;
   const x = Buffer.from(a);
   const y = Buffer.from(b);
   return x.length === y.length && timingSafeEqual(x, y);

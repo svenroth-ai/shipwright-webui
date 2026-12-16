@@ -285,6 +285,56 @@ describe("host client <-> host over a real local socket", () => {
     }
   });
 
+  it("a host that answers hello with a bare ready (no challenge) is refused by link and probe", async () => {
+    const ep = endpoint();
+    const received: string[] = [];
+    const accepted: net.Socket[] = [];
+    const fake = net.createServer((sock) => {
+      accepted.push(sock);
+      sock.setEncoding("utf8");
+      sock.on("error", () => {});
+      sock.on("data", (c: string) => {
+        received.push(c);
+        sock.write(encodeFrame({ t: "ready", protocol: 2, hostVersion: "x", sessions: 0 }));
+      });
+    });
+    await new Promise<void>((r) => fake.listen(ep, r));
+    try {
+      expect(await probeHost(ep, TOKEN)).toMatchObject({ ok: false, reason: "no_proof" });
+      let lost = "";
+      const link = new HostLink(() => net.createConnection(ep), TOKEN, (r) => { lost = r; });
+      link.open();
+      links.push(link);
+      const handle = createHostSpawnFn(link)("pwsh", [], { cwd: process.cwd() });
+      let exit: { exitCode: number } | null = null;
+      handle.onExit((e) => { exit = e; });
+      await until(() => exit !== null);
+      expect(lost).toMatch(/skipped the proof/);
+      expect(received.join("")).not.toContain('"t":"spawn"');
+    } finally {
+      for (const s of accepted) s.destroy();
+      await new Promise<void>((r) => fake.close(() => r()));
+    }
+  });
+
+  it("a challenge with a missing or non-string proof is a clean refusal, not a thrown error", async () => {
+    const ep = endpoint();
+    const accepted: net.Socket[] = [];
+    const fake = net.createServer((sock) => {
+      accepted.push(sock);
+      sock.setEncoding("utf8");
+      sock.on("error", () => {});
+      sock.on("data", () => sock.write('{"t":"challenge","nonce":"n","proof":1}\n{"t":"challenge"}\n'));
+    });
+    await new Promise<void>((r) => fake.listen(ep, r));
+    try {
+      expect(await probeHost(ep, TOKEN)).toMatchObject({ ok: false, reason: "no_proof" });
+    } finally {
+      for (const s of accepted) s.destroy();
+      await new Promise<void>((r) => fake.close(() => r()));
+    }
+  });
+
   it("shutdown parity: PtyManager teardown + link close on a non-keep link runs the onExit side effects", async () => {
     const rig = await startRig();
     const link = openLink(rig);
