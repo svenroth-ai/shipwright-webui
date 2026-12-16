@@ -28,8 +28,10 @@ function VersionDetails({ version }: { version: EvolutionVersion }) {
     <p>{version.summary}</p>
     {version.changes.map((change) => <details key={change.path} className="org-fieldset">
       <summary className={button + " cursor-pointer"}>
-        {change.before === null ? "Add" : change.after === null ? "Remove" : "Edit"} {change.path}
+        {change.path === "SKILL.md" ? "Compare SKILL.md" :
+          change.before === null ? "Inspect added step script" : change.after === null ? "Inspect removed step script" : "Compare step script"}
       </summary>
+      {change.path !== "SKILL.md" && <p className="mt-2 org-meta break-all">{change.path}</p>}
       <div className="mt-2 grid min-w-0 gap-3 md:grid-cols-2">
         <div className="min-w-0"><p className="font-medium">Before</p><pre className={mono}>{change.before ?? "File absent"}</pre></div>
         <div className="min-w-0"><p className="font-medium">After</p><pre className={mono}>{change.after ?? "File absent"}</pre></div>
@@ -98,7 +100,7 @@ function SkillEvolutionDialog({ id, skill, learning, close }: {
     <div className="org-form min-h-0 overflow-y-auto">
       {learning && !view && !error && <div className="grid gap-3">
         <p>Preparing can cost up to USD 0.50 from this assistant’s budget. Leadwright shares this learning, the skill instructions and a limited set of related skill text with Claude.</p>
-        <p>Preparation does not change the skill or grant tools or permissions.</p>
+        <p>A new draft replaces the earlier draft for this skill. Preparation does not change the installed skill or grant tools or permissions.</p>
         <div><button type="button" className="btn-primary" disabled={busy}
           onClick={() => change.mutate({ action: "prepare", ...learning })}>Prepare draft</button></div>
       </div>}
@@ -123,7 +125,7 @@ function SkillEvolutionDialog({ id, skill, learning, close }: {
           onClick={() => confirm("activate", view.draft!, view.affected)}>Review activation</button></div>
       </section>}
       {view?.current && <section className="org-fieldset" aria-label="Installed version">
-        <p className="org-meta">Installed version</p>
+        <p className="org-meta">Last activated version. Only this activation can be rolled back.</p>
         <VersionDetails version={view.current} />
         <div className="org-actions"><button type="button" className={button} disabled={busy || !known(view.affected)}
           onClick={() => confirm("rollback", view.current!, view.affected)}>Review rollback</button></div>

@@ -31,8 +31,12 @@ for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180
       const edit = page.getByTestId("org-principal-edit");
       await edit.click();
       const dialog = page.getByTestId("org-principal-editor");
-      await expect(dialog.getByText(/There is no shared profile yet/)).toBeVisible();
+      const intro = dialog.getByText(/There is no shared profile yet/);
+      await expect(intro).toBeVisible();
       const input = dialog.getByRole("textbox", { name: "Profile text" });
+      const introBox = (await intro.boundingBox())!;
+      const inputBox = (await input.boundingBox())!;
+      expect(inputBox.y - (introBox.y + introBox.height)).toBeLessThan(72);
       await input.fill("# Studio profile\n\nUse plain language.\n");
       const create = dialog.getByRole("button", { name: "Create profile" });
       if (touch) expect((await create.boundingBox())?.height).toBeGreaterThanOrEqual(44);
@@ -52,6 +56,8 @@ for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180
       await dialog.getByRole("button", { name: "Load current profile" }).click();
       await page.getByTestId("org-principal-discard").getByRole("button", { name: "Discard draft" }).click();
       await expect(input).toHaveValue("# Studio profile\n\n");
+      const label = (await dialog.locator("label").filter({ has: input }).boundingBox())!;
+      expect((await input.boundingBox())!.y - label.y).toBeLessThan(40);
       await dialog.getByText("Approved learnings (read only)").click();
       await expect(dialog.getByText(/Prefer short release notes/)).toBeVisible();
       await page.screenshot({ path: info.outputPath("approved-learnings.png"), animations: "disabled" });

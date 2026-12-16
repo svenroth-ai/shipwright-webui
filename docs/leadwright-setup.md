@@ -134,7 +134,8 @@ leaves edits uncommitted. Use the scoped preview for shared improvements.
 From an unreviewed personal learning, choose **Prepare skill change**.
 Before you send a request, the dialog explains that preparation can cost
 up to USD 0.50 from the assistant's budget and shares the learning and
-limited skill context with Claude. A draft changes no live files.
+limited skill context with Claude. A new draft replaces the previous draft
+for that skill. It changes no live files.
 It can propose updated instructions and a pure text transformation.
 Model preparation is separate from reviewing a learning or enabling an output check.
 
@@ -143,5 +144,5 @@ Activation changes the shared skill for the listed assistants and any
 other users of the same skill file. It grants no new tools or permissions.
 Choose **Skill versions** on the assistant page and **Load current versions**
 to read the prepared draft or the last installed version. You can explicitly
-roll back that version if its source still matches. This remains available
+roll back only the last activation, and only if its source still matches. This remains available
 after you mark the source learning reviewed.

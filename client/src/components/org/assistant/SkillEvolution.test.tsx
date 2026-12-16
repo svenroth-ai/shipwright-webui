@@ -32,13 +32,14 @@ it("requires explicit budget consent and shared confirmation even with only one 
   const calls = fixture([Response.json({ ...base, draft: version }), Response.json({ ...base, current: version })], true);
   fireEvent.click(button("Prepare skill change"));
   expect(await screen.findByText(/up to USD 0.50/)).toBeVisible();
+  expect(screen.getByText(/A new draft replaces the earlier draft/)).toBeVisible();
   expect(calls).toEqual([]);
   fireEvent.click(button("Prepare draft"));
   expect(await screen.findByText("Explain the next action.")).toBeVisible();
   expect(screen.getByText(/Anyone outside this organization/)).toBeVisible();
   expect(screen.getByText("Studio planner", { exact: false })).toBeVisible();
   expect(screen.getByText("<script>draft</script>")).not.toBeVisible();
-  fireEvent.click(screen.getByText("Edit SKILL.md"));
+  fireEvent.click(screen.getByText("Compare SKILL.md"));
   expect(screen.getByText("<script>draft</script>")).toBeVisible();
   expect(document.querySelector("script")).toBeNull();
   fireEvent.click(await screen.findByRole("button", { name: "Review activation" }));
@@ -59,6 +60,7 @@ it("loads installed status independently and requires a new read after a rollbac
     Response.json({ error: "conflict" }, { status: 412 }), Response.json({ ...base, current: version }), Response.json(base)]);
   fireEvent.click(button("Skill versions"));
   fireEvent.click(await screen.findByRole("button", { name: "Load current versions" }));
+  expect(await screen.findByText(/Only this activation can be rolled back/)).toBeVisible();
   const rollback = await screen.findByRole("button", { name: "Review rollback" });
   fireEvent.click(rollback);
   fireEvent.click(within(await screen.findByTestId("skill-evolution-confirm")).getByRole("button", { name: "Roll back skill" }));

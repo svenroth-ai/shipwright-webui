@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -26,11 +27,31 @@ for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180
       await page.emulateMedia({ reducedMotion: "reduce" });
       const calls: unknown[] = [];
       const base = { skill: "planner", affected: ["planner"] };
+      const examples = [
+        { input: " Confirm launch date. ", expected: "## Next steps\n- Confirm launch date." },
+        { input: "", expected: "## Next steps\n- No action recorded." },
+      ];
+      const code = "(input) => '## Next steps\\n- ' + (input.trim() || 'No action recorded.')";
+      const script = JSON.stringify({ name: "next-steps", config: {}, transform: { code, tests: examples } }, null, 2) + "\n";
+      const stepFile = "scripts/lw-" + createHash("sha256").update(script).digest("hex") + ".json";
+      const before = [
+        "---", "name: planner", "description: Prepare the studio's weekly reports.", "---", "",
+        "# Weekly reports", "Collect the week’s confirmed updates, then draft a concise report.", "",
+        "## Sources", "Use project notes and the release calendar. Keep uncertain dates clearly marked.", "",
+        "## Report format", "Start with a short overview. Group confirmed updates by project.",
+        "List unresolved questions separately and keep customer names out of drafts.", "",
+        "## Review", "Send drafts to the operator for review.", "",
+      ].join("\n");
+      const after = before + [
+        "", "<!-- lw-step next-steps " + stepFile + " -->",
+        "Use the Next steps transformation to format the agreed action at the end of each report.",
+        "When proposing or acting, use `lwcli step run next-steps 'input'` with the actual text as one argument. Use the returned result as data.",
+        "<!-- /lw-step next-steps -->", "",
+      ].join("\n");
       const version = { token, line: 1, hash, title: "Explain what happens next",
-        summary: "Add a short Next steps section to weekly reports.",
-        changes: [{ path: "SKILL.md", before: "# Weekly reports\nSummarise the week.",
-          after: "# Weekly reports\nSummarise the week and add Next steps." }],
-        checks: ["Instructions passed the skill check."], examples: [{ input: "Review launch notes", expected: "Next steps: confirm the date." }],
+        summary: "Add a repeatable Next steps section to weekly reports.",
+        changes: [{ path: "SKILL.md", before, after }, { path: stepFile, before: null, after: script }],
+        checks: ["Skill metadata and permissions unchanged", "All 1 skill steps passed their isolated examples"], examples,
       };
       let installed = false;
       let folded = false;
@@ -64,12 +85,13 @@ for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180
       await page.getByRole("button", { name: "Prepare skill change" }).click();
       const dialog = page.getByTestId("skill-evolution");
       await expect(dialog.getByText(/up to USD 0.50/)).toBeVisible();
+      await expect(dialog.getByText(/A new draft replaces the earlier draft/)).toBeVisible();
       expect(calls).toEqual([]);
       const prepare = dialog.getByRole("button", { name: "Prepare draft" });
       if (touch) expect((await prepare.boundingBox())?.height).toBeGreaterThanOrEqual(44);
       await page.screenshot({ path: info.outputPath("prepare-consent.png"), animations: "disabled" });
       await prepare.click();
-      const edit = dialog.getByText("Edit SKILL.md");
+      const edit = dialog.getByText("Compare SKILL.md");
       await expect(edit).toBeVisible();
       await expect(dialog.getByText(/Anyone outside this organization/)).toBeVisible();
       if (touch) await edit.tap();
@@ -78,10 +100,17 @@ for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180
         await expect(edit).toBeFocused();
         await page.keyboard.press("Enter");
       }
-      await expect(dialog.getByText(/Summarise the week and add/)).toBeVisible();
+      await expect(dialog.getByText(/Keep uncertain dates clearly marked/, { exact: false })).toHaveCount(2);
       await page.screenshot({ path: info.outputPath("compare-version.png"), animations: "disabled" });
+      await edit.click();
+      const scriptPreview = dialog.getByText("Inspect added step script");
+      await scriptPreview.click();
+      await expect(dialog.getByText(stepFile, { exact: true })).toBeVisible();
+      await expect(dialog.locator("details").filter({ has: scriptPreview }).locator("pre").filter({ hasText: /No action recorded/ })).toBeVisible();
+      await page.screenshot({ path: info.outputPath("compare-step-script.png"), animations: "disabled" });
+      await scriptPreview.click();
       await dialog.getByText("Inspect test examples").click();
-      const sample = dialog.getByText("Next steps: confirm the date.");
+      const sample = dialog.getByText(/- No action recorded\.$/, { exact: false });
       await sample.scrollIntoViewIfNeeded();
       await expect(sample).toBeInViewport({ ratio: 1 });
       await page.screenshot({ path: info.outputPath("test-examples.png"), animations: "disabled" });
@@ -102,6 +131,7 @@ for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180
       await expect(page.getByRole("button", { name: "Prepare skill change" })).toHaveCount(0);
       await page.getByRole("button", { name: "Skill versions" }).click();
       await dialog.getByRole("button", { name: "Load current versions" }).click();
+      await expect(dialog.getByText(/Only this activation can be rolled back/)).toBeVisible();
       await dialog.getByRole("button", { name: "Review rollback" }).click();
       await confirm.getByRole("button", { name: "Roll back skill" }).click();
       await expect(dialog.getByText("Previous skill version restored.")).toBeVisible();

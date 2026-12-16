@@ -66,30 +66,32 @@ function PrincipalEditor({ close }: { close: () => void }) {
   return <FormDialog open onOpenChange={(next) => { if (!next) requestClose(); }}
     className="form-dialog-box fixed left-1/2 top-1/2 z-50 flex max-h-[90dvh] w-[min(42rem,calc(100%-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl bg-[var(--surface-form,#f8f6f3)]"
     testId="org-principal-editor" title={title} subtitle="Optional context for every assistant from its next session. This does not grant permissions.">
-    <form className="min-h-0 overflow-y-auto org-form content-start" onSubmit={(event) => {
+    <form className="flex min-h-0 flex-col" onSubmit={(event) => {
       event.preventDefault();
       if (!busy && !conflict && dirty && draft && (draft.revision !== null || draft.before.trim())) save.mutate(draft);
     }}>
-      {document.isPending && <p role="status">Loading the shared profile…</p>}
-      {document.isError && <p role="alert">{problem(document.error)}</p>}
-      {shown?.revision === null && <p>There is no shared profile yet. Add only the preferences or background you want every assistant to know.</p>}
-      {value && <>
-        <label className="org-field">Profile text
-          <textarea className="org-control min-h-44 font-normal" rows={7} value={value.before}
-            onChange={(event) => patch(value, "before", event.target.value)} placeholder="For example, use plain language and spell out deadlines." />
-        </label>
-        {shown?.approved && <details className="org-fieldset">
-          <summary className="btn-outline btn-row-level cursor-pointer">Approved learnings (read only)</summary>
-          <pre className="whitespace-pre-wrap [overflow-wrap:anywhere]">{shown.approved}</pre>
-        </details>}
-        {shown?.after && <label className="org-field">Other profile sections
-          <textarea className="org-control min-h-28 font-normal" rows={4} value={value.after}
-            onChange={(event) => patch(value, "after", event.target.value)} />
-        </label>}
-      </>}
-      {save.isError && <p role="alert">{problem(save.error)}</p>}
-      {saved && <p role="status">Shared profile saved.</p>}
-      <div className="org-actions">
+      <div className="org-form min-h-0 content-start overflow-y-auto">
+        {document.isPending && <p role="status">Loading the shared profile…</p>}
+        {document.isError && <p role="alert">{problem(document.error)}</p>}
+        {shown?.revision === null && <p>There is no shared profile yet. Add only the preferences or background you want every assistant to know.</p>}
+        {value && <>
+          <label className="org-field">Profile text
+            <textarea className="org-control min-h-44 font-normal" rows={7} value={value.before}
+              onChange={(event) => patch(value, "before", event.target.value)} placeholder="For example, use plain language and spell out deadlines." />
+          </label>
+          {shown?.approved && <details className="org-fieldset">
+            <summary className="btn-outline btn-row-level cursor-pointer">Approved learnings (read only)</summary>
+            <pre className="whitespace-pre-wrap [overflow-wrap:anywhere]">{shown.approved}</pre>
+          </details>}
+          {shown?.after && <label className="org-field">Other profile sections
+            <textarea className="org-control min-h-28 font-normal" rows={4} value={value.after}
+              onChange={(event) => patch(value, "after", event.target.value)} />
+          </label>}
+        </>}
+        {save.isError && <p role="alert">{problem(save.error)}</p>}
+        {saved && <p role="status">Shared profile saved.</p>}
+      </div>
+      <div className="org-actions px-4 pb-4">
         <button type="button" className={button} onClick={requestClose}>Close editor</button>
         {(conflict || document.isError) && <button type="button" className={button} disabled={busy} onClick={() => {
           if (dirty) setDecision("reload");
