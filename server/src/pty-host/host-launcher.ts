@@ -133,11 +133,12 @@ export async function selectPtySpawn(o: HostLauncherOptions & {
       const host = await (o.connectHost ?? connectOrStartHost)({ ...o, log });
       let fellBack = false;
       // Task keys whose pty lives in the host (kept sessions): once the link is gone they may still run there.
-      const hostedKeys = new Set<string>();
+      const hostedKeys = new Map<string, PtyHandleApi>(); // key -> the CURRENT pty of that task
       const track = (key: string | undefined, pty: PtyHandleApi): void => {
         if (o.keepSessions !== true || !key) return;
-        hostedKeys.add(key);
-        pty.onExit((e) => { if (e.exitCode !== HOST_SPAWN_FAILED_EXIT || !host.isDead()) hostedKeys.delete(key); }); // -1 with a dead link = lost, it may live on; -1 on a live link = refused spawn
+        hostedKeys.set(key, pty);
+        // Only the current pty of a task may clear its key (kill, respawn, then the old one exits late).
+        pty.onExit((e) => { if (hostedKeys.get(key) === pty && (e.exitCode !== HOST_SPAWN_FAILED_EXIT || !host.isDead())) hostedKeys.delete(key); }); // -1 with a dead link = lost, it may live on; -1 on a live link = refused spawn
       };
       const spawn: PtySpawnFn = (shell, args, opts) => {
         if (host.isDead() && opts.key && hostedKeys.has(opts.key)) {
