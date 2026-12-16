@@ -115,7 +115,7 @@ export function useCheckTaskResult(taskId: string | null) {
 export function useCreateAssistant() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, record }: { id: string; record: Record<string, unknown> }) => postCreateAssistant(id, record),
+    mutationFn: ({ id, record, startDaemon }: { id: string; record: Record<string, unknown>; startDaemon?: boolean }) => postCreateAssistant(id, record, startDaemon),
     onError: (err) => {
       const p = err instanceof ApiError ? err.payload : {};
       if (p.applied === true || p.outcomeUnknown === true) void queryClient.invalidateQueries({ queryKey: ORG_CHART_QUERY_KEY });

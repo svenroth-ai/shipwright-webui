@@ -1,6 +1,7 @@
 import path, { dirname } from "path";
 import { fileURLToPath } from "url";
 import os from "os";
+import { deployedLeadwright } from "./core/leadwright-install.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -200,6 +201,6 @@ export function getConfig(): ServerConfig {
       process.env.SHIPWRIGHT_LEADS_ROOT ??
       path.join(os.homedir(), ".claude", "leads"),
     leadsRouteSecret: process.env.SHIPWRIGHT_LEADS_ROUTE_SECRET || undefined,
-    leadwrightCheckoutRoot: process.env.SHIPWRIGHT_LEADWRIGHT_CHECKOUT || undefined,
+    leadwrightCheckoutRoot: process.env.SHIPWRIGHT_LEADWRIGHT_CHECKOUT || deployedLeadwright(__dirname)?.root,
   };
 }

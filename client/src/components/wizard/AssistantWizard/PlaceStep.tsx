@@ -6,7 +6,11 @@
  * (WU B2 review carry-over). Roots and budget are shared with the assistant
  * page's Edit dialogs (`wizardFields.tsx`, WU 9B).
  */
+import { useEffect, useState } from "react";
 import { wizardErrorText } from "../../../lib/assistantWizardApi";
+import { daemonStatusLabel, useDaemonStatus } from "../../org/OrgDaemonControls";
+import { completeObservationChoice, ObservationSourceFields } from "../../org/ObservationSourceFields";
+import type { ObservationSources } from "../../../lib/assistantWizardApi";
 import type { ExistingAssistant } from "./SkillStep";
 import { WizardStep } from "./WizardStep";
 import { buildAssistantRecord, finishCheck, type AssistantWizardAction, type AssistantWizardAnswers } from "./assistantWizardState";
@@ -19,14 +23,22 @@ interface PlaceStepProps {
   assistants: ExistingAssistant[];
   taskStatus: string | undefined;
   create: ReturnType<typeof useCreateAssistant>;
+  sources: ObservationSources;
+  setSources: (sources: ObservationSources) => void;
 }
 
-export function PlaceStep({ answers, dispatch, assistants, taskStatus, create }: PlaceStepProps) {
+export function PlaceStep({ answers, dispatch, assistants, taskStatus, create, sources, setSources }: PlaceStepProps) {
+  const daemon = useDaemonStatus();
+  const [startRequested, setStartRequested] = useState(false);
+  const status = daemon.isError ? undefined : daemon.data;
+  const stopped = status?.status === "stopped";
+  useEffect(() => { if (!stopped) setStartRequested(false); }, [stopped]);
+  const startDaemon = stopped && startRequested;
   const set = (patch: Partial<AssistantWizardAnswers>) => dispatch({ t: "set", patch });
   const check = finishCheck(answers, assistants.map((a) => a.id), taskStatus);
   const finish = () => {
     const { id, record } = buildAssistantRecord(answers);
-    create.mutate({ id, record });
+    create.mutate({ id, record: { ...record, observationSources: sources }, startDaemon });
   };
 
   return (
@@ -38,7 +50,7 @@ export function PlaceStep({ answers, dispatch, assistants, taskStatus, create }:
       onBack={() => dispatch({ t: "back" })}
       onNext={finish}
       nextLabel={create.isPending ? "Creating…" : "Finish"}
-      nextDisabled={!check.ok || create.isPending || create.isSuccess}
+      nextDisabled={!check.ok || !completeObservationChoice(sources) || create.isPending || create.isSuccess}
       blocker={create.isPending ? "Leadwright is creating the assistant…" : check.blocker}
     >
       <label className="aw-label" htmlFor="assistant-wizard-name">
@@ -78,7 +90,19 @@ export function PlaceStep({ answers, dispatch, assistants, taskStatus, create }:
         ))}
       </select>
       <RootsFields answers={answers} set={set} />
+      <ObservationSourceFields value={sources} set={setSources} />
       <BudgetField answers={answers} set={set} />
+      {stopped ? (
+        <label className="aw-label"><input type="checkbox" checked={startDaemon}
+          onChange={(e) => setStartRequested(e.target.checked)} /> Start Leadwright after saving</label>
+      ) : (
+        <div>
+          <p role="status">{daemon.isPending ? "Checking Leadwright…" : status?.status === "running"
+            ? "Leadwright is running and will pick up the assistant automatically." : daemonStatusLabel(status)}</p>
+          {status?.status !== "running" && status?.transition === undefined && !daemon.isPending &&
+            <button type="button" className="btn-outline" disabled={daemon.isFetching} onClick={() => void daemon.refetch()}>Check again</button>}
+        </div>
+      )}
       {create.isError ? (
         <p className="aw-error" role="alert" data-testid="assistant-wizard-finish-error">
           {wizardErrorText(create.error, true)}

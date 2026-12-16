@@ -8,10 +8,12 @@
  * The intent task's state is polled here, not in step 3, so step 5's Finish
  * stays blocked while it runs even after the operator moved on.
  */
-import { useReducer } from "react";
+import { useReducer, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { useOrgChart } from "../../../hooks/useOrgChart";
+import { daemonStatusLabel, useDaemonStatus } from "../../org/OrgDaemonControls";
+import { NO_OBSERVATION } from "../../org/ObservationSourceFields";
 import { FlightPlanRail } from "../IntentWizard/FlightPlanRail";
 import { PlaceStep } from "./PlaceStep";
 import { PurposeStep } from "./PurposeStep";
@@ -24,6 +26,7 @@ import "./assistant-wizard.css";
 
 export function AssistantWizard({ firstAssistant = false }: { firstAssistant?: boolean }) {
   const [state, dispatch] = useReducer(assistantWizardReducer, INITIAL_STATE);
+  const [sources, setSources] = useState(NO_OBSERVATION);
   const chart = useOrgChart();
   const navigate = useNavigate();
   // With leadwright.json absent (first assistant) the chart read is a 404: no assistants yet.
@@ -31,6 +34,7 @@ export function AssistantWizard({ firstAssistant = false }: { firstAssistant?: b
   const task = useCheckTaskResult(state.answers.checkTaskId);
   const createTask = useCreateCheckTask((created) => dispatch({ t: "set", patch: { checkTaskId: created.taskId, checkTaskSkill: created.skill } }));
   const create = useCreateAssistant();
+  const daemon = useDaemonStatus(create.isSuccess);
   const a = state.answers;
 
   if (create.isSuccess) {
@@ -39,8 +43,13 @@ export function AssistantWizard({ firstAssistant = false }: { firstAssistant?: b
         <div className="wz-left wz-block org-card" data-testid="assistant-wizard-created" role="status">
           <h1 className="wz-q">{create.data.name} is set up</h1>
           <div className="wz-hint">
-            It starts in {create.data.stage}. A running Leadwright daemon picks it up within about a minute.
+            It starts in {create.data.stage}. {daemon.data?.status === "running" && !daemon.isError
+              ? "Leadwright will pick it up automatically." : daemonStatusLabel(daemon.isError ? undefined : daemon.data ?? create.data.daemon)}
           </div>
+          {(daemon.isError || daemon.data?.status !== "running") && <div className="flex flex-wrap gap-2">
+            <button type="button" className="aw-link" disabled={daemon.isFetching} onClick={() => void daemon.refetch()}>Check Leadwright status</button>
+            <Link className="aw-link" to="/org">Manage Leadwright</Link>
+          </div>}
           <div className="wz-foot">
             <Link className="btn-primary" to={`/org/assistants/${encodeURIComponent(create.data.id)}`}>
               Open its page
@@ -76,7 +85,7 @@ export function AssistantWizard({ firstAssistant = false }: { firstAssistant?: b
       body = <WakeStep answers={a} dispatch={dispatch} />;
       break;
     default:
-      body = <PlaceStep answers={a} dispatch={dispatch} assistants={assistants} taskStatus={task.data?.status} create={create} />;
+      body = <PlaceStep answers={a} dispatch={dispatch} assistants={assistants} taskStatus={task.data?.status} create={create} sources={sources} setSources={setSources} />;
   }
 
   return (

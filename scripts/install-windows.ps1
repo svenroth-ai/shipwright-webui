@@ -91,6 +91,8 @@ Write-Host "         Done."
 
 # 4. Create startup script (VBS wrapper runs node hidden, no console window)
 Write-Host "  [4/4] Creating Windows startup entry..."
+& node (Join-Path $PSScriptRoot 'prepare-leadwright-install.mjs')
+if ($LASTEXITCODE -ne 0) { throw 'Could not write the Leadwright installation receipt.' }
 
 if (-not (Test-Path $VbsDir)) {
     New-Item -ItemType Directory -Path $VbsDir -Force | Out-Null

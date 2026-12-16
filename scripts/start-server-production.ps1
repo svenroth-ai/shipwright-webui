@@ -128,6 +128,12 @@ if ($LASTEXITCODE -ne 0) {
 }
 Set-Location $server
 
+& node (Join-Path $PSScriptRoot 'prepare-leadwright-install.mjs')
+if ($LASTEXITCODE -ne 0) {
+  Write-Host 'Leadwright installation receipt could not be written. The running server was not touched.' -ForegroundColor Red
+  exit 1
+}
+
 # 2. Build OK -> hand the swap to a DETACHED helper and let go. Everything below
 #    this point may never execute: the swapper's first act is to kill the old
 #    server, and when this script runs inside an embedded terminal that kill takes
