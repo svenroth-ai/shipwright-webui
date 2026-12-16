@@ -44,7 +44,7 @@ export function LeadwrightSettingsCard({ active }: { active: boolean }) {
     <section className="card settings-card flex flex-col gap-3" style={settingsCardStyle} data-testid="settings-leadwright">
       <h2 className="m-0 text-[15px] font-semibold text-[var(--ink)]">Leadwright</h2>
       <div className="settings-surface">
-        {pending ? <p className="settings-intro text-sm" role="status">Checking Leadwright setupâ€¦</p> : <>
+        {pending ? <p className="settings-intro text-sm" role="status">Checking Leadwright setup…</p> : <>
           <div role={error ? "alert" : "status"} data-settings-help="settings-leadwright-org">
             <p className="m-0 text-sm font-semibold">{copy.title}</p>
             <p className="mt-1 text-sm text-[var(--color-muted)]">{copy.message}</p>
