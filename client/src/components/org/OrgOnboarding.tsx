@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ORG_ONBOARDING_QUERY_KEY, setupFindingText, useOrgOnboardingStatus } from "../../hooks/useOrgOnboardingStatus";
 import { ApiError } from "../../lib/externalApi";
 import { postOrgOnboarding } from "../../lib/assistantWizardApi";
+import { PrincipalEditorButton } from "./PrincipalEditor";
 import { FirstAssistantLink } from "./FirstAssistantLink";
 import { OrgProjectFolders } from "./OrgProjectFolders";
 import { OrgSetupHelp } from "./OrgSetupHelp";
@@ -21,7 +22,7 @@ export function OrgOnboarding() {
   const validFolders = folderMode === "local" || (folderMode === "protected" && lines(sync).length > 0);
   const save = useMutation({ mutationFn: postOrgOnboarding, onSettled: () => void cache.invalidateQueries({ queryKey: ORG_ONBOARDING_QUERY_KEY }) });
   if (status.isPending) return <p className="org-note" data-testid="org-page-not-installed" role="status">Checking Leadwright setup…</p>;
-  if (status.data?.setup === "ready") return <Sheet title="Leadwright" testId="org-first-assistant-panel"><FirstAssistantLink /></Sheet>;
+  if (status.data?.setup === "ready") return <Sheet title="Leadwright" testId="org-first-assistant-panel"><FirstAssistantLink /><div className="org-row"><PrincipalEditorButton afterSetup /></div></Sheet>;
   const setup = status.isError ? undefined : status.data;
   const findings = save.data?.setup === "blocked" ? save.data.findings : setup?.findings ?? ["setup-unavailable"];
   const invalid = save.error instanceof ApiError && save.error.status === 400 && save.error.code === "invalid_setup";

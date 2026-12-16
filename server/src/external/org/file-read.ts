@@ -18,7 +18,7 @@
  */
 
 import type { Hono } from "hono";
-import { closeSync, constants as fsConstants, fstatSync, openSync, readFileSync } from "node:fs";
+import { closeSync, constants as fsConstants, fstatSync, lstatSync, openSync, readFileSync } from "node:fs";
 
 import { realPathGuard } from "../../core/path-guard.js";
 import { resolveOrgAllowlistedTarget } from "./_helpers.js";
@@ -99,6 +99,13 @@ export function orgFileReadCore(
   try {
     if (!fstatSync(fd).isFile()) {
       return { status: 400, kind: "json", body: { error: "not_a_file", path: relpath } };
+    }
+    if (target.kind === "principal") {
+      const opened = fstatSync(fd, { bigint: true });
+      const entry = lstatSync(target.absolute, { bigint: true });
+      if (!entry.isFile() || entry.nlink !== 1n || opened.nlink !== 1n || entry.dev !== opened.dev || entry.ino !== opened.ino) {
+        return { status: 403, kind: "json", body: { error: "symlink_forbidden", path: relpath } };
+      }
     }
     // Existence is now confirmed (the open above succeeded) — realPathGuard's
     // own contract requires exactly this ordering.

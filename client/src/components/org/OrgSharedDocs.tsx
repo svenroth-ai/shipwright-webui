@@ -2,9 +2,8 @@
  * OrgSharedDocs — the organization-documents panel (AC-1, between the
  * chart and the lead cards): GET/view-only tiles for `leadwright.json` (the
  * assistants view the server projects from it, assistant-sessions WU B1),
- * `conventions.md`, `principal.md`, `decision_log.md`. Editing any of the
- * four is out of scope (see the iterate spec's Out of Scope) — each opens
- * the same read-only `OrgDocViewerModal`, never a write path.
+ * `conventions.md`, `principal.md`, `decision_log.md`. Each opens the same
+ * read-only `OrgDocViewerModal`. The optional profile editor is separate.
  *
  * A fifth tile, `decisions-proposed.md` (FR-01.71 (F), iterate-2026-09-06-
  * decisions-proposed-countersign), is DELIBERATELY different: it opens the
@@ -16,6 +15,7 @@
 import { useRef, useState } from "react";
 
 import { fetchOrgChart, fetchOrgFileText } from "../../lib/orgApi";
+import { PrincipalEditorButton } from "./PrincipalEditor";
 import { OrgDocViewerModal } from "./OrgDocViewerModal";
 import { OrgDecisionsProposedModal } from "./OrgDecisionsProposedModal";
 
@@ -97,6 +97,7 @@ export function OrgSharedDocs() {
           <span className="org-meta">Waiting decisions</span>
         </button>
       </div>
+      <div className="org-card org-row"><PrincipalEditorButton /></div>
       {openTile && (
         <OrgDocViewerModal
           open={openTile !== null}

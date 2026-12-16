@@ -31,6 +31,19 @@ or choose registered and manually entered project folders. Each assistant uses
 one active skill. Switch it in the assistant's **Skill** setting in Org. If
 Leadwright is running, restart it from Org to load the added folders.
 
+## Add a shared profile (optional)
+
+After setup, choose **Set up shared profile (optional)**. Later, open **Org >
+Organization documents > Edit shared profile**. Add only the background
+and preferences every assistant should know. Assistants read the profile
+from their next session. It grants no permissions and imports no personal files.
+
+The editor creates `principal.md` on the first save if it is missing.
+The existing document viewer stays read-only. Approved learnings are
+shown separately and kept exactly as recorded. If the profile changes
+before you save, the editor keeps your draft so you can review it before
+loading the current profile.
+
 ## Choose what an assistant can do
 
 - **Purpose, skill and skill check.** Describe the job, choose the skill that
@@ -114,3 +127,28 @@ improvements and read a fresh preview.
 The advanced model task remains a separate board draft for a skill with one
 owner. Starting that draft can use model credit and edit the original. It
 leaves edits uncommitted. Use the scoped preview for shared improvements.
+
+
+## Improve a skill from a learning
+
+Choose **Improve skill** next to a personal learning. Review the learning and
+the cost before choosing **Create suggestion**. Each request can use up to
+USD 0.50 of the assistant's budget. A new suggestion replaces the previous
+draft for this skill. The skill stays unchanged until you approve it.
+
+The suggestion describes what the assistant will do differently and whether
+the skill uses code for the step or updates its instructions. Choose
+**More details** for examples, checks and a comparison of the instructions.
+For a coded step, choose **View code** inside those details.
+
+Check who uses the skill. Choose **Use this change**, then **Update skill**
+to apply it for everyone using the same skill in new sessions. This grants
+no extra access. On the assistant page, **Skill changes** shows the latest
+change and any draft. Choose **Undo last change** and confirm to restore the
+previous version if it is still available.
+
+### What the suggestion uses
+
+Claude reviews the chosen learning, skill instructions and relevant skill
+files. Only use material appropriate for model review. Generating a
+suggestion is separate from reviewing a learning or enabling an output check.
