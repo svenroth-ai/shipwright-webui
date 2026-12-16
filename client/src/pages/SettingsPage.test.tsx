@@ -42,6 +42,7 @@ describe("SettingsPage", () => {
     expect(screen.queryByText("Launcher preferences")).toBeNull();
   });
 
+  // @covers FR-01.38
   it("renders the actions-config surface", async () => {
     renderPage();
     await waitFor(() =>

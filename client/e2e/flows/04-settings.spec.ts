@@ -9,7 +9,7 @@ test.describe('Settings', () => {
 
   // iterate-2026-06-14-actions-config-ux — the stale "Launcher preferences"
   // card was removed; the actions-config surface remains.
-  test('shows the actions-config surface and not the removed Launcher card', async ({ page }) => {
+  test('shows the actions-config surface and not the removed Launcher card', { tag: ['@FR-01.38'] }, async ({ page }) => {
     await page.goto('/settings/actions');
     await expect(page.getByTestId('settings-configure-actions')).toBeVisible();
     await expect(page.getByTestId('settings-configure-actions').getByText('Configure actions')).toBeVisible();

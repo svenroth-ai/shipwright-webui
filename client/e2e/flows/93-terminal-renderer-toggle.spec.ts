@@ -177,7 +177,7 @@ test.describe("Iterate terminal-renderer-toggle — renderer override (real brow
    * a user can reach the toggle or that clicking it sticks). This drives the
    * actual checkbox and then proves a freshly-mounted terminal honours it.
    */
-  test("the Settings checkbox persists the choice and a new terminal mounts with it", async ({
+  test("the Settings checkbox persists the choice and a new terminal mounts with it", { tag: ["@FR-01.38"] }, async ({
     page,
     request,
   }) => {
