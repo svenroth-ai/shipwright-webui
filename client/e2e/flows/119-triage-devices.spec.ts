@@ -218,7 +218,8 @@ for (const [name, viewport] of [["390", PHONE], ["820", TABLET], ["1180", TABLET
 
     test("view controls: filter pills and the view sheet or header menus", async ({ page }) => {
       await open(page);
-      if (name === "390") {
+      // a phone and a narrow touch tablet (820) share the one "View and filters" sheet; only the wide tablet keeps the funnel menu
+      if (name === "390" || name === "820") {
         await page.getByTestId("triage-view-button").click();
         const sheet = page.getByTestId("triage-view-sheet");
         await settled(sheet);

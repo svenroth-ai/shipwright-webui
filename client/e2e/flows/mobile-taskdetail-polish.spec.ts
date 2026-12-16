@@ -34,7 +34,8 @@ test.afterEach(async ({ request }) => {
 });
 
 // @covers FR-01.38
-test("the description is in Info, not in the title bar", async ({ page }) => {
+test("the description is in Info, not in the title bar", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "phone tabs exist only on the touch phone project");
   await page.goto(`/tasks/${task.taskId}`);
   await expect(page.getByTestId("phone-task-tabs")).toBeVisible({ timeout: 35_000 });
   await expect(page.getByTestId("task-description-toggle")).toHaveCount(0);
@@ -43,7 +44,8 @@ test("the description is in Info, not in the title bar", async ({ page }) => {
 });
 
 // @covers FR-01.38
-test("expand: the task tabs own it on every view and it folds the page chrome", async ({ page }) => {
+test("expand: the task tabs own it on every view and it folds the page chrome", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "phone tabs exist only on the touch phone project");
   // mobile-app unit 3: one Expand control on a phone, beside the four tabs.
   await page.goto(`/tasks/${task.taskId}`);
   await expect(page.getByTestId("phone-task-tabs")).toBeVisible({ timeout: 35_000 });
@@ -143,7 +145,8 @@ test("triage list is tight: cards sit 4px apart and stay compact on a phone", as
     for (let i = 1; i < boxes.length; i++) {
       const gap = boxes[i].y - (boxes[i - 1].y + boxes[i - 1].height);
       expect(gap, `gap before card ${i + 1}`).toBeGreaterThanOrEqual(0);
-      expect(gap, `gap before card ${i + 1}`).toBeLessThanOrEqual(6);
+      // touch rows sit 8px apart since the Triage layout of mobile-app unit 6 (TriageLane `pointer-coarse:gap-2`)
+      expect(gap, `gap before card ${i + 1}`).toBeLessThanOrEqual(8);
     }
     // The redesigned page puts tiles above the list and an action row inside each
     // card, so three cards no longer fit; the guard is now "the first card is fully

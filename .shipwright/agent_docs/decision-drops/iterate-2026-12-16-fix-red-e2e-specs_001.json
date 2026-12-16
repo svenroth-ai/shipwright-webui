@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-16-fix-red-e2e-specs",
+  "date": "2026-12-16",
+  "section": "Iterate - change: repair the E2E specs that were red on main",
+  "title": "Repair 21 red E2E specs after the mobile-app-polish layouts",
+  "context": "Twenty specs plus one flaky spec were red on main after PRs 715 and 743 to 747 changed layouts: a darker dialog segment track, a View and filters sheet on the narrow touch tablet, 8px touch spacing in Triage, and a connected terminal that takes focus.",
+  "decision": "Update each spec to the intended new behaviour and wait for the terminal connection and the settled sheet where the test read too early. No assertion was removed or weakened, and no product code changed.",
+  "consequences": "The E2E suite is green on these specs again. mobile-taskdetail-polish now runs only on the phone project it was written for.",
+  "rationale": "Every red spec traced to a deliberate layout change or an over-eager read, not to a product defect.",
+  "rejected": "Deleting or skipping the specs: it would hide the behaviours they guard.",
+  "commit": "",
+  "architecture_impact": "none",
+  "spec_ref": "",
+  "kind": "finished-work",
+  "supersedes_none": true
+}

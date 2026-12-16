@@ -29,8 +29,10 @@ for (const viewport of [PHONE, TABLET, TABLET_WIDE, DESKTOP]) {
       try {
         await setActiveProject(page, project.projectId);
         await page.goto("/");
+        // phone and the narrow touch tablet (820) keep the view switch in the "View and filters" sheet
         if (viewport === PHONE) await page.getByTestId("phone-board-filter").click();
-        const view = page.getByRole("radiogroup", { name: viewport === PHONE ? "View" : "Task view", exact: true });
+        else if (viewport === TABLET) await page.getByRole("button", { name: "View and filters", exact: true }).click();
+        const view = page.getByRole("radiogroup", { name: viewport === PHONE || viewport === TABLET ? "View" : "Task view", exact: true });
         await capture(page, "board", view);
         await tabTo(page, view.getByRole("radio", { name: "Board", exact: true }));
         await page.keyboard.press("ArrowRight");

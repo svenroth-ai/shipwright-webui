@@ -1,0 +1,169 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-16-fix-red-e2e-specs",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-16T07:01:22.865932+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-16T07:01:28.954494+00:00",
+      "disposition": "small, test-only iterate: the plan, architecture and external arms are medium+ (iteration-reviews.md)",
+      "recorded_by": "close-missing",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-16T07:27:08.232839+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "f83c59049b6fe69105b947a370bdc85db10d46ab",
+      "reviewer_notes": "70-d:53 now reads @covers FR-01.02 above the 3-pane test (spec.md:32 defines FR-01.02 as Task detail 3-pane viewer); no tag lost so no misfit line for it. Seven misfit scopes copied from the earlier reply.",
+      "payload_sha256": "3fad79572a6c83df97f3bf55120ca220fdaf8511694c262a73cec02b3a90983d",
+      "payload_reviewed_commit": "f83c59049b6fe69105b947a370bdc85db10d46ab",
+      "misfit_verdicts": [
+        {
+          "kind": "verdict",
+          "scope": "client/e2e/flows/117b-task-detail-rotation.spec.ts::a file opened in columns keeps its tab and the unsaved text, also with the terminal in front::FR-01.38",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/e2e/flows/mobile-taskdetail-polish.spec.ts::triage list is tight: cards sit 4px apart and stay compact on a phone::FR-01.38",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/e2e/flows/119-triage-devices.spec.ts::view controls: filter pills and the view sheet or header menus::FR-01.38",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/e2e/flows/125-polish-chips-menus.spec.ts::Triage menus expose snooze choices and unchecked choices::FR-01.38",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/e2e/flows/124-desktop-controls.spec.ts::board and new task::FR-01.38",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/e2e/flows/124-desktop-controls.spec.ts::triage fix now, edit and promotion::FR-01.38",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/e2e/flows/120-pwa.spec.ts::More lists Install as app, opens the Share steps in a sheet, and the sheet closes::FR-01.38",
+          "reason_code": "accept"
+        }
+      ]
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 1,
+      "findings": [
+        {
+          "severity": "low",
+          "category": null,
+          "file": "client/e2e/flows/117b-task-detail-rotation.spec.ts",
+          "line": 85,
+          "finding": "Claim under doubt: The 117b autofocus miss is test timing, not a #747 regression in the terminal's first-connect focus — The guard at useTerminalShellEffects.ts:123 returns early only when menuIsOpen() or leftTerminalRecently(root); leftTerminalRecently reads a WeakMap written only by focusAfterTerminal (Ctrl+Shift+. chord and skip link). 117b uses neither and opens no menu, so the guard has no effect there. Timing explanation holds: when ready comes first, the effect's setTimeout(0) focuses xterm and the user's tap then moves focus to the row. The new wait for data-ws-ready then .focus() makes the order deterministic. Remaining risk is coverage: 117b no longer proves autofocus; the guard is 88-terminal-tab-autofocus.spec.ts:54-112, not shown green on this head.",
+          "suggestion": null,
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-16T07:01:22.657610+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "50b1b77a4e7b9ad414c393f8af866ee0ac8a368f",
+      "payload_sha256": "acbcee368e227fb8554f51e0711028112d26fea7048277e05f1d31adc74364e9",
+      "payload_reviewed_commit": "50b1b77a4e7b9ad414c393f8af866ee0ac8a368f"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-16T07:01:28.954494+00:00",
+      "disposition": "small, test-only iterate: the plan, architecture and external arms are medium+ (iteration-reviews.md)",
+      "recorded_by": "close-missing",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-16T07:01:22.113149+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "50b1b77a4e7b9ad414c393f8af866ee0ac8a368f",
+      "payload_sha256": "fae935e2f3c79b7aa07e580313b7cfd84cfa5dea74b12bc7de7c4303ecccc170",
+      "payload_reviewed_commit": "50b1b77a4e7b9ad414c393f8af866ee0ac8a368f"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-16T07:01:28.954494+00:00",
+      "disposition": "small, test-only iterate: the plan, architecture and external arms are medium+ (iteration-reviews.md)",
+      "recorded_by": "close-missing",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-16T07:01:28.954494+00:00",
+      "disposition": "small, test-only iterate: the plan, architecture and external arms are medium+ (iteration-reviews.md)",
+      "recorded_by": "close-missing",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    }
+  }
+}

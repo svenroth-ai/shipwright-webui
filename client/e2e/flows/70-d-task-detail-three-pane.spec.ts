@@ -50,6 +50,7 @@ test.describe("Flow D — TaskDetail 3-pane", () => {
     await cleanupProject(request, project);
   });
 
+  // @covers FR-01.02
   test("3-pane layout renders header + folder tree + terminal + viewer without legacy components", async ({
     page,
     request,
@@ -71,7 +72,8 @@ test.describe("Flow D — TaskDetail 3-pane", () => {
     await expect.soft(page.getByTestId("copy-command-card")).toHaveCount(0);
 
     // Regression (DO-NOT #3): no chat composer / textarea on /tasks/:id.
-    await expect(page.locator("textarea")).toHaveCount(0);
+    // ADR-067 carve-out (as in spec 35): the terminal's own helper textarea is not a composer
+    await expect(page.locator("textarea:not(.xterm-helper-textarea)")).toHaveCount(0);
     await expect.soft(page.locator('[data-testid*="composer"]')).toHaveCount(0);
     await expect.soft(page.locator('[data-testid*="message-input"]')).toHaveCount(0);
 

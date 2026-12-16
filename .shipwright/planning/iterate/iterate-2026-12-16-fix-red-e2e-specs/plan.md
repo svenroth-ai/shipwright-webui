@@ -1,0 +1,1 @@
+Goal: Bring the 21 E2E specs that were red on main in line with the mobile-app-polish layouts (test-only) | Reason: The specs still described the layouts before #715 and #743 to #745; no product behaviour was broken | Reference: follow-up of campaign mobile-app-polish, PRs #743 to #747

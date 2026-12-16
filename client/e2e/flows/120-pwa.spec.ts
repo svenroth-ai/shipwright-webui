@@ -130,6 +130,9 @@ test.describe("install entry", { tag: ["@FR-01.38"] }, () => {
         await expect(sheet).toBeVisible();
         await expect(sheet.getByTestId("install-steps").getByRole("listitem")).toHaveCount(3);
         await expect(sheet).toContainText("Add to Home Screen");
+        // the sheet scales in: read its geometry once it has stopped moving, not mid-animation
+        let last = "";
+        await expect.poll(async () => { const b = await sheet.boundingBox(); const now = JSON.stringify(b); const same = now === last; last = now; return same; }).toBe(true);
         // a bottom sheet on the phone; the centred dialog every other form uses on a tablet, sized to its content
         const box = (await sheet.boundingBox())!;
         const done = (await sheet.getByRole("button", { name: "Got it" }).boundingBox())!;

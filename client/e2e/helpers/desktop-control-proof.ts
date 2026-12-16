@@ -215,6 +215,7 @@ export async function capture(page: Page, name: string, target: Locator) {
       id: el.getAttribute("data-testid") ?? el.id,
       tag: el.tagName, height: el.getBoundingClientRect().height, width: el.getBoundingClientRect().width,
       background: css.backgroundColor, selected: active ? getComputedStyle(active).backgroundColor : null,
+      selectedShadow: active ? getComputedStyle(active).boxShadow : null, dialogTrack: el.classList.contains("dialog-seg-track") && el.closest('[role="dialog"]') !== null,
       appearance: css.appearance, outline: `${css.outlineStyle} ${css.outlineColor}`, arrow: css.backgroundImage !== "none", spare, touch: matchMedia("(pointer: coarse)").matches,
     };
   }));
@@ -222,8 +223,10 @@ export async function capture(page: Page, name: string, target: Locator) {
   for (const row of rows) {
     const control = `${name}: ${row.id}`;
     if (row.selected !== null) {
-      expect(row.background, `${control} track`).toBe("rgb(231, 229, 228)");
+      // the dialog form fields (runtime, autonomy) carry the darker neutral track and an inset edge on the chosen segment (mobile-app-polish unit 3, sheet.css)
+      expect(row.background, `${control} track`).toBe(row.dialogTrack ? "rgb(214, 211, 209)" : "rgb(231, 229, 228)");
       expect(row.selected, `${control} active segment`).toBe("rgb(255, 255, 255)");
+      if (row.dialogTrack) expect(row.selectedShadow, `${control} active segment edge`).toContain("inset");
     } else if (row.tag === "INPUT") {
       expect(row.appearance, `${control} switch`).toBe("none");
       expect([row.width, row.height], `${control} switch track`).toEqual(row.touch ? [51, 31] : [36, 22]);

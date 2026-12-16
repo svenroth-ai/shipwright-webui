@@ -68,13 +68,14 @@ test.describe("Mobile visual fixes — Task Detail header", () => {
     expect(backBox.height).toBeGreaterThanOrEqual(44);
   });
 
+  // @covers FR-01.38
   test("Resume is icon-only with an accessible name and a 44px touch target", async ({ page, request }) => {
     task = await seedTask(request, { title: "A20 resume icon-only" });
     seedActiveJsonl(task.sessionUuid);
     await page.goto(`/tasks/${task.taskId}`);
     await expect(page.getByTestId("task-state-badge")).toHaveText("In progress", { timeout: 5000 });
 
-    const resume = page.getByRole("button", { name: /resume/i });
+    const resume = page.getByRole("button", { name: /^resume/i });
     await expect(resume).toBeVisible();
     // Icon-only: no visible label text, only the accessible name.
     await expect(resume).toHaveText("");
