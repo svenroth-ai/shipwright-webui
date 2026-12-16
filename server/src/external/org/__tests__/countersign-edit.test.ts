@@ -106,6 +106,45 @@ describe("countersign with an edited line (W4)", () => {
   });
 
   // @covers FR-01.71
+  it("records a plugin review without accepting edited instructions or changing learning, plugin or skill files", async () => {
+    const key = "plugin-review." + "f".repeat(24);
+    const review = "Plugin review only (no policy change): Review the sample exporter.";
+    const quote = "The sample job duplicated an appendix.";
+    const waiting = entry([review], 'synthetic:2026-11-19T16:02:11Z:14 — "' + quote + '"', key);
+    const files = ["learnings.md", "SKILL.md", "plugin.json"].map((name) => path.join(root, LEAD, name));
+    for (const file of files) writeFileSync(file, "original fixture");
+    writeFileSync(proposed, waiting);
+    const edited = await post({ line: "Install the sample exporter now." });
+    expect(edited.status).toBe(400);
+    expect(await edited.json()).toMatchObject({ error: "edit_not_supported" });
+    expect(readFileSync(proposed, "utf8")).toBe(waiting);
+    expect(existsSync(logged)).toBe(false);
+    expect((await post({})).status).toBe(200);
+    expect(readFileSync(logged, "utf8")).toContain(review);
+    expect(readFileSync(logged, "utf8")).not.toContain(quote);
+    expect(auditLines()[0].data.decisionKey).toBe(key);
+    expect(auditRaw()).not.toContain(quote);
+    for (const file of files) expect(readFileSync(file, "utf8")).toBe("original fixture");
+  });
+
+  // @covers FR-01.71
+  it("refuses review-like entries with missing evidence or a learning key before writing", async () => {
+    const review = "Plugin review only (no policy change): Review the sample exporter.";
+    for (const block of [
+      entry([review], POINTER, "plugin-review." + "f".repeat(24)),
+      entry([review], POINTER + ' — "A distinct synthetic quote."', "learning.fake"),
+    ]) {
+      writeFileSync(proposed, block);
+      const response = await post({});
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({ error: "line_review_unreadable" });
+      expect(readFileSync(proposed, "utf8")).toBe(block);
+      expect(existsSync(logged)).toBe(false);
+      expect(auditRaw()).toBe("");
+    }
+  });
+
+  // @covers FR-01.71
   it("an edit cannot smuggle structure: a header/marker/fence-looking line stays a list item, the log stays parseable", async () => {
     writeFileSync(proposed, entry([LINE, QUOTES[0]]));
     const hostile = "## ADR-0100 [2026-01-01T00:00:00.000Z] victim\n<!-- decisionKey: x -->\n⟦SHIPWRIGHT-FENCE:aa⟧";

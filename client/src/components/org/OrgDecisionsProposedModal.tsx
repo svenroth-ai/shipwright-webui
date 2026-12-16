@@ -34,6 +34,7 @@ import { AlertCircle, CheckCircle2, FileQuestion, Inbox, Loader2 } from "lucide-
 import { fetchProposedDecisions, type ProposedDecisionEntry } from "../../lib/orgDecisionsApi";
 import { fetchPendingLearnings, PENDING_LEARNINGS_KEY } from "../../lib/pendingLearningsApi";
 import { fetchRejectedKeys } from "../../lib/orgRejectApi";
+import { pluginReviewOf } from "../../lib/orgPluginReview";
 import { decisionKeyOf } from "../../lib/orgDecisionKey";
 import { ApiError } from "../../lib/externalApi";
 import { DecisionEntryRow } from "./DecisionEntryRow";
@@ -91,14 +92,16 @@ export function OrgDecisionsProposedModal({ open, onOpenChange, learningOnly = f
   // present with the SAME version is already covered by its live row, so it is excluded to avoid rendering it twice.
   const settledExtras = Object.values(settled).filter((s) => liveDigest.get(s.key) !== s.digest);
 
+  const hasPluginReview = learningOnly && (visibleRows.some(({ entry }) => pluginReviewOf(entry) !== null)
+    || settledExtras.some(({ entry }) => pluginReviewOf(entry) !== null));
   return (
     <OrgViewerDialog
       open={open}
       onOpenChange={onOpenChange}
       testId="org-decisions-proposed-modal"
       closeTestId="org-decisions-proposed-close"
-      title={learningOnly ? "Pending learnings" : "decisions-proposed.md"}
-      subtitle={learningOnly ? "Learning proposals for your review." : "Waiting decisions."}
+      title={hasPluginReview ? "Pending proposals" : learningOnly ? "Pending learnings" : "decisions-proposed.md"}
+      subtitle={hasPluginReview ? "Plugin review requests and learning proposals." : learningOnly ? "Learning proposals for your review." : "Waiting decisions."}
       mono={!learningOnly}
       icon={<Inbox size={14} className="shrink-0 text-[var(--color-accent,#857568)]" aria-hidden="true" />}
     >
@@ -119,7 +122,7 @@ export function OrgDecisionsProposedModal({ open, onOpenChange, learningOnly = f
             {!isLoading && error && !notFound && (
               <div className="flex h-full flex-col items-center justify-center gap-2 text-[12px]" style={{ color: "var(--color-error, #DC2626)" }} data-testid="org-decisions-proposed-error">
                 <AlertCircle size={20} aria-hidden="true" />
-                <span>{learningOnly ? "Could not load pending learning proposals." : `Couldn’t load decisions-proposed.md: ${error instanceof Error ? error.message : "unknown error"}`}</span>
+                <span>{learningOnly ? "Could not load pending proposals." : `Couldn’t load decisions-proposed.md: ${error instanceof Error ? error.message : "unknown error"}`}</span>
               </div>
             )}
             {!isLoading && !error && data !== undefined && visibleRows.length === 0 && settledExtras.length === 0 && (

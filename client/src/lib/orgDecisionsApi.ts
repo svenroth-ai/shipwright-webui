@@ -176,6 +176,7 @@ export async function countersignDecision(
   fingerprint?: string,
   /** The operator's optional note, logged as its own item below the line (one line, at most 600 characters). */
   note?: string,
+  requireConfirmation = false,
 ): Promise<CountersignResult> {
   const r = await fetch(`${ORG_API}/decisions/countersign`, {
     method: "POST",
@@ -204,6 +205,11 @@ export async function countersignDecision(
   if (!r.ok) {
     const code = typeof body.error === "string" ? body.error : `http_${r.status}`;
     throw new ApiError(code, r.status, body);
+  }
+  const { adr, number } = body;
+  if (requireConfirmation && (body.countersigned !== true || typeof number !== "number" ||
+      !Number.isSafeInteger(number) || number < 1 || adr !== "ADR-" + String(number).padStart(4, "0"))) {
+    throw new ApiError("countersign_unconfirmed", r.status, {});
   }
   return {
     ok: true,

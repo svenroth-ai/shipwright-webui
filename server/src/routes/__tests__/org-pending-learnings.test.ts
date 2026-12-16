@@ -8,7 +8,7 @@ import { createOrgApiRouter } from "../org.js";
 
 const timestamp = "2026-12-15T10:01:00.000Z";
 let root: string;
-const proposal = (key: string, lead: string, line: string, serial: number) => [
+const proposal = (key: string, lead: string, line: string, serial: number, quote = "") => [
   "<!-- decisionKey: " + key + " -->",
   "## Proposed " + timestamp + " — " + key,
   "",
@@ -18,7 +18,7 @@ const proposal = (key: string, lead: string, line: string, serial: number) => [
   "⟦SHIPWRIGHT-FENCE:" + serial.toString(16).padStart(32, "0") + "⟧",
   "",
   "- **Lead:** " + lead,
-  "- **Evidence:** synthetic:2026-12-15T10:00:00.000Z:1",
+  "- **Evidence:** synthetic:2026-12-15T10:00:00.000Z:1" + quote,
   "",
 ].join("\n");
 
@@ -45,6 +45,23 @@ describe("pending learning Inbox feed", () => {
     const res = await request();
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ blocks: [first, second], ambiguous: 1 });
+  });
+
+  // @covers FR-01.71
+  it("includes only well-formed review requests with observation evidence alongside learning proposals", async () => {
+    writeAssistants(root, Object.fromEntries(["review", "broken", "other", "learning", "lookalike"].map((lead) => [lead, makeAssistant(lead)])));
+    const key = "plugin-review." + "c".repeat(24);
+    const title = "Plugin review only (no policy change): Review the sample exporter.";
+    const quote = ' — "The export repeats a section."';
+    const ready = proposal(key, "review", title, 1, quote);
+    const learning = proposal("learning.summary", "learning", "Keep summaries short.", 2, quote);
+    writeFileSync(path.join(root, "decisions-proposed.md"), [
+      ready, learning, proposal(key, "broken", title, 3),
+      proposal(key, "other", "An implementation approval", 4, quote),
+      proposal("learning.fake", "lookalike", title, 5, quote),
+      proposal(key, "unknown", title, 6, quote),
+    ].join(""));
+    expect(await (await request()).json()).toEqual({ blocks: [ready, learning], ambiguous: 0 });
   });
 
   it("distinguishes absent or empty data from a failed state read", async () => {

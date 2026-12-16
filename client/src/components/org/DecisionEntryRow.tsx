@@ -7,6 +7,7 @@ import { AlertCircle, CheckCircle2 } from "lucide-react";
 
 import type { ProposedDecisionEntry } from "../../lib/orgDecisionsApi";
 import { buildEntryView } from "../../lib/orgProposedView";
+import { pluginReviewOf } from "../../lib/orgPluginReview";
 import { blockDigest } from "../../lib/orgBlockDigest";
 import { duplicateMessage } from "./decisionMessages";
 import { DecisionEntryDetail, isLearningEntry } from "./DecisionEntryDetail";
@@ -52,7 +53,11 @@ export function DecisionEntryRow({
 }) {
   const pending = status.kind === "pending";
   const settled = status.kind === "done";
-  const original = buildEntryView(entry.block, entry.evidence).proposedLine;
+  const view = buildEntryView(entry.block, entry.evidence);
+  const original = view.proposedLine;
+  const review = pluginReviewOf(entry, view);
+  const recordText = review ? (pending ? "Recording review request…" : "Record review request")
+    : (pending ? "Countersigning…" : "Countersign");
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(original ?? "");
   // The version the operator opened (or last confirmed reading). A refetch that puts a rewritten proposal under this
@@ -63,7 +68,7 @@ export function DecisionEntryRow({
   const [editDiscarded, setEditDiscarded] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
   const [note, setNote] = useState("");
-  const hasLine = original !== null && !settled;
+  const hasLine = original !== null && !settled && review === null;
   const canEdit = hasLine && !changed; // an empty line is editable too: the server asks for one
   const prev = useRef({ digest, original });
   // A different proposal under this instance: the edit field starts over from the NEW proposed line; an edit the
@@ -91,8 +96,8 @@ export function DecisionEntryRow({
       aria-labelledby={labelId}
     >
       {compactLearning && detail}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span id={labelId} className="font-mono text-[12px] text-[var(--color-muted,#6b7280)]">
+      <div className={`flex flex-wrap items-center gap-2 ${review ? "" : "justify-between"}`}>
+        <span id={labelId} className={`font-mono text-[12px] text-[var(--color-muted,#6b7280)] ${review ? "mr-auto max-[479px]:basis-full" : ""}`}>
           <span className="sr-only">Proposal from </span>
           {compactLearning ? <span title={entry.timestamp}>{entry.leadId}</span> : <>{entry.timestamp} — {entry.leadId}</>}
         </span>
@@ -108,12 +113,12 @@ export function DecisionEntryRow({
           <button
             type="button"
             data-testid={`org-decisions-proposed-countersign-${rowKey}`}
-            disabled={pending || changed}
-            aria-label={`${pending ? "Countersigning" : "Countersign"} proposal from ${entry.leadId} at ${entry.timestamp}`}
-            onClick={() => onCountersign(original === null ? undefined : editing ? draft : original, noteOpen && note.trim() !== "" ? note : undefined)}
-            className="rounded-[6px] border border-[var(--color-border,#e0dbd4)] px-2 py-1 text-[12px] hover:bg-[var(--color-muted-bg,#ede8e1)] disabled:opacity-50"
+            disabled={pending || changed || review?.title === null}
+            aria-label={`${review ? recordText + " from" : (pending ? "Countersigning proposal from" : "Countersign proposal from")} ${entry.leadId} at ${entry.timestamp}`}
+            onClick={() => onCountersign(review || original === null ? undefined : editing ? draft : original, !review && noteOpen && note.trim() !== "" ? note : undefined)}
+            className={review ? "btn-primary" : "rounded-[6px] border border-[var(--color-border,#e0dbd4)] px-2 py-1 text-[12px] hover:bg-[var(--color-muted-bg,#ede8e1)] disabled:opacity-50"}
           >
-            {pending ? "Countersigning…" : "Countersign"}
+            {recordText}
           </button>
         )}
         {hasLine && (
@@ -129,7 +134,7 @@ export function DecisionEntryRow({
             Edit line
           </button>
         )}
-        {!settled && (
+        {!settled && !review && (
           <button
             type="button"
             data-testid={`org-decisions-proposed-note-${rowKey}`}
@@ -142,9 +147,9 @@ export function DecisionEntryRow({
             Add note
           </button>
         )}
-        {!settled && <DecisionRejectControl rowKey={rowKey} pending={pending} locked={changed} onReject={onReject} />}
+        {!settled && <DecisionRejectControl rowKey={rowKey} pending={pending} locked={changed} onReject={onReject} sharedButtons={review !== null} />}
       </div>
-      {noteOpen && !settled && (
+      {noteOpen && !settled && !review && (
         <label className="mt-2 block text-[12px]" style={{ color: "var(--color-muted, #6b7280)" }}>
           Note for the decisions log (optional, one line, max 600 characters; written below the line - do not paste quotes)
           <input
@@ -197,7 +202,7 @@ export function DecisionEntryRow({
           role="status"
         >
           <CheckCircle2 size={12} aria-hidden="true" />
-          {status.alreadyCountersigned
+          {review ? `Review request recorded in the decisions log as ${status.adr}.` : status.alreadyCountersigned
             ? `Already countersigned as ${status.adr}${status.loggedLineDiffers ? " with an earlier wording" : ""}.`
             : `Countersigned as ${status.adr}${status.edited ? " with your edited line" : ""}.`}
         </div>

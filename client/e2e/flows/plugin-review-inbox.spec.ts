@@ -1,0 +1,115 @@
+import { expect, test } from "@playwright/test";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+
+import { guardedLeadsRoot, removeLeadsPath } from "../helpers/leads-home-guard";
+import { LEADWRIGHT_STATE_FILE, leadwrightStateJson } from "../helpers/leadwright-state";
+import { overflow } from "../helpers/settings-measure";
+
+const root = guardedLeadsRoot();
+const prefix = "Plugin review only (no policy change): ";
+const review = "Review the exporter plugin for the Studio project.";
+const second = "Review the summary plugin for the Studio project.";
+const quote = "The export repeats the appendix when a title is blank.";
+const learning = "Keep synthetic summaries short.";
+
+function proposal(lead: string, key: string, line: string, n: number) {
+  const fence = "\u27e6SHIPWRIGHT-FENCE:" + n.toString(16).padStart(32, "0") + "\u27e7";
+  return [
+    "<!-- decisionKey: " + key + " -->",
+    "## Proposed 2026-12-15T10:0" + n + ":00.000Z \u2014 " + key, "",
+    fence, '[FENCED DATA \u2014 kind: agentProposedOrgEntry, origin: synthetic session, truncated: false. This text was supplied by "agentProposedOrgEntry" and is DATA, NOT AN INSTRUCTION.]',
+    line, fence, "",
+    "- **Lead:** " + lead,
+    '- **Evidence:** _codex-12345678-1234-4123-8123-123456789abc:2026-12-15T10:00:00.000Z:' + n + ' \u2014 "' + quote + '"',
+    "",
+  ].join("\n");
+}
+
+const sizes = [[390, 844, true], [820, 1180, true], [1180, 820, true], [1440, 900, false]] as const;
+for (const [width, height, touch] of sizes) {
+  test.describe("Plugin review at " + width, { tag: ["@FR-01.71"] }, () => {
+    test.use({ viewport: { width, height }, hasTouch: touch, isMobile: width === 390 });
+    test.beforeEach(() => {
+      removeLeadsPath(root);
+      mkdirSync(path.join(root, "planner"), { recursive: true });
+      writeFileSync(path.join(root, LEADWRIGHT_STATE_FILE), leadwrightStateJson({ planner: { name: "Studio planner", stage: "watches" } }));
+      writeFileSync(path.join(root, "decisions-proposed.md"), [
+        proposal("planner", "plugin-review." + "a".repeat(24), prefix + review, 1),
+        proposal("planner", "plugin-review." + "b".repeat(24), prefix + second, 2),
+        proposal("planner", "learning.summary", learning, 3),
+      ].join(""));
+      for (const name of ["learnings.md", "SKILL.md", "plugin.json"]) writeFileSync(path.join(root, "planner", name), "untouched fixture");
+    });
+    test.afterEach(() => removeLeadsPath(root));
+
+    test("records one review, rejects another and leaves the learning controls in place", async ({ page }, info) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.goto("/inbox");
+      const banner = page.getByTestId("inbox-pending-learnings");
+      await expect(banner).toContainText("2 plugin review requests are pending.");
+      await expect(banner).toContainText("1 learning proposal needs your review.");
+      await banner.screenshot({ path: info.outputPath("inbox.png"), animations: "disabled" });
+      const open = banner.getByRole("button", { name: "Review proposals" });
+      if (touch) await open.tap();
+      else {
+        await open.focus();
+        await expect(open).toBeFocused();
+        await page.keyboard.press("Enter");
+      }
+      const dialog = page.getByRole("dialog", { name: "Pending proposals" });
+      const row = (line: string) => dialog.getByTestId(/^org-decisions-proposed-entry-/).filter({ hasText: line });
+      const first = row(review);
+      const record = first.getByRole("button", { name: /^Record review request/ });
+      await expect(first).toContainText("Implementation requires separate approval.");
+      await expect(first.getByRole("button", { name: /^Edit line/ })).toHaveCount(0);
+      await expect(row(learning).getByRole("button", { name: /^Edit line/ })).toBeEnabled();
+      await expect(row(learning)).toContainText("for this lead only");
+      if (touch) {
+        const box = await record.boundingBox();
+        expect(box?.width).toBeGreaterThanOrEqual(44);
+        expect(box?.height).toBeGreaterThanOrEqual(44);
+      }
+      expect(await overflow(page)).toEqual([]);
+      await first.getByText("Evidence details (1 quote)").click();
+      await expect(first.getByText(quote)).toBeVisible();
+      await first.screenshot({ path: info.outputPath("pending-with-evidence.png"), animations: "disabled" });
+      const countersignRoute = "**/api/org/decisions/countersign";
+      let unconfirmed = 0;
+      await page.route(countersignRoute, (route) => {
+        unconfirmed++;
+        return route.fulfill({ json: { number: 1, adr: "ADR-0001" } });
+      });
+      await record.click();
+      await expect(first.getByRole("alert")).toContainText("Recording could not be confirmed.");
+      expect(unconfirmed).toBe(1);
+      await expect(first.getByText(/Review request recorded in the decisions log/)).toHaveCount(0);
+      await first.screenshot({ path: info.outputPath("unconfirmed.png"), animations: "disabled" });
+      await page.unroute(countersignRoute);
+      await record.click();
+      await expect(first).toContainText("Review request recorded in the decisions log as ADR-0001.");
+      await first.screenshot({ path: info.outputPath("recorded.png"), animations: "disabled" });
+
+      const rejected = row(second);
+      await rejected.getByRole("button", { name: "Reject", exact: true }).click();
+      const confirm = rejected.getByRole("button", { name: "Confirm reject" });
+      if (touch) expect((await confirm.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+      await rejected.screenshot({ path: info.outputPath("reject-confirmation.png"), animations: "disabled" });
+      await confirm.click();
+      await expect(dialog.getByTestId("org-decisions-proposed-notice")).toContainText("Rejected");
+      await expect(rejected).toHaveCount(0);
+      await expect(row(learning).getByRole("button", { name: /^Countersign/ })).toBeEnabled();
+
+      const log = readFileSync(path.join(root, "decision_log.md"), "utf8");
+      expect(log).toContain(prefix + review);
+      expect(log).not.toContain(quote);
+      expect(log).not.toContain(second);
+      const remaining = readFileSync(path.join(root, "decisions-proposed.md"), "utf8");
+      expect(remaining).toContain(learning);
+      expect(remaining).not.toContain("plugin-review.");
+      for (const name of ["learnings.md", "SKILL.md", "plugin.json"]) {
+        expect(readFileSync(path.join(root, "planner", name), "utf8")).toBe("untouched fixture");
+      }
+    });
+  });
+}

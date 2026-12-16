@@ -16,6 +16,7 @@ import { LearningLabelView } from "./LearningLabelView";
 import { blockDigest } from "../../lib/orgBlockDigest";
 import { OriginalObservationView } from "./OriginalObservationView";
 import { OperatorWordsEvidence } from "./OperatorWordsEvidence";
+import { pluginReviewOf } from "../../lib/orgPluginReview";
 import { LearningSourceSummary } from "./LearningSourceSummary";
 
 const MUTED = { color: "var(--color-muted, #6b7280)" } as const;
@@ -48,6 +49,7 @@ export function DecisionEntryDetail({ rowKey, entry, labelId, lineSlot, showOrig
   const view = buildEntryView(entry.block, entry.evidence);
   const quotesId = `${labelId}-quotes`;
   const record = recordPointer(view.source);
+  const review = pluginReviewOf(entry, view);
   const learning = view.fenced && !!view.proposedLine && isLearningEntry(entry.block);
 
   const provenance = (
@@ -86,7 +88,17 @@ export function DecisionEntryDetail({ rowKey, entry, labelId, lineSlot, showOrig
   );
   return (
     <div className={`flex min-w-0 flex-col gap-2 ${compactLearning ? "mb-3" : "mt-2"}`} data-testid={`org-decisions-proposed-detail-${rowKey}`}>
-      {lineSlot ?? (view.fenced ? (view.proposedLine === "" ? null : learning ? (
+      {review ? (
+        <div className="grid min-w-0 gap-1" data-testid="org-plugin-review">
+          <p className="m-0 text-[12px] font-semibold">Plugin review request</p>
+          {review.title !== null ? (
+            <>
+              <p className="m-0 whitespace-pre-wrap break-words text-sm font-medium">{review.title}</p>
+              <p className="org-meta">Recording this request adds it to the decisions log. The skill, plugin and learnings stay unchanged. Implementation requires separate approval.</p>
+            </>
+          ) : <p role="alert" className="org-meta">This review request is missing valid review text or an observation quote.</p>}
+        </div>
+      ) : lineSlot ?? (view.fenced ? (view.proposedLine === "" ? null : learning ? (
         <LearningLabelView ruleFirst={compactLearning} line={view.proposedLine ?? ""} testId={`org-decisions-proposed-learning-${rowKey}`} />
       ) : (
         <p className="whitespace-pre-wrap break-words text-[12px] font-medium" data-testid={`org-decisions-proposed-line-${rowKey}`}>
