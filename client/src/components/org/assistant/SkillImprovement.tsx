@@ -72,7 +72,7 @@ function ImprovementPanel({ id, target, expectedSkill }: { id: string; target: I
     queryKey: [...key, skill ? "preview" : "assess", target, scope, expectedSkill],
     queryFn: async (context) => {
       if (target.source === "skill") return skillImprovement(id, { action: "preview", ...target, scope }, context.signal);
-      const view = await assessLearning(id, { action: "assess", ...target, scope });
+      const view = await assessLearning(id, { action: "assess", ...target, scope }, context);
       if (expectedSkill !== undefined && view.skill !== expectedSkill) throw new ApiError("assistant_skill_changed", 409, {});
       return view;
     },
@@ -166,8 +166,8 @@ function ImprovementPanel({ id, target, expectedSkill }: { id: string; target: I
             setDeclined([...declined, identity(suggestion)])}>Dismiss suggestion</button>
         </div>
       </div>)}
-    {preview.data && !preview.isError && (scope === "shared" || (canShare && suggestions.some((s) => s.token))) &&
-      <div><button type="button" className={button} disabled={busy}
+    {(scope === "shared" || (canShare && suggestions.some((s) => s.token))) &&
+      <div><button type="button" className={button} disabled={scope === "shared" ? update.isPending || recovering : busy}
         onClick={() => setScope(scope === "personal" ? "shared" : "personal")}>
         {scope === "personal" ? "Preview shared option" : "Back to personal preview"}
       </button></div>}

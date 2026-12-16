@@ -2119,7 +2119,9 @@ write surface; gated, path-guarded, and concurrency-safe.
   the assistant page offers a read-only preview.
 - (B) A valid personal learning awaiting review is assessed by Claude when
   it comes into view, within the assistant’s budget. Assessments are serial
-  and reuse cached results. An unavailable or budget-blocked assessment
+  and reuse cached results. Leaving the learning or changing scope removes
+  an unstarted assessment from the browser queue. A dispatched assessment
+  can finish and populate the cache. An unavailable or budget-blocked assessment
   can show clearly labelled basic suggestions. A pending or failed result
   is never silently retried. Manual review remains available. Reviewing
   a learning applies no rule and changes no skill.

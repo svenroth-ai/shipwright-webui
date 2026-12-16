@@ -1,8 +1,9 @@
+import { StrictMode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
-import type { ImprovementRequest, ImprovementView } from "../../../lib/skillImprovementApi";
+import { improvementKey, type ImprovementRequest, type ImprovementView, type LearningAssessmentRequest } from "../../../lib/skillImprovementApi";
 import { LearningImprovement, SkillImprovements } from "./SkillImprovement";
 
 const hash = "a".repeat(16);
@@ -209,4 +210,74 @@ it("leaves a pending assessment alone until explicitly refreshed and labels the 
   expect(screen.getByText(/Which workspace should receive reports/)).toBeVisible();
   expect(screen.queryByRole("button", { name: /Apply|Review output check/ })).toBeNull();
   expect(calls.map(({ action }) => action)).toEqual(["assess", "assess"]);
+});
+
+function assessmentView(line: number): ImprovementView {
+  const current = view("personal");
+  return { ...current, suggestions: [{ ...current.suggestions[0], source: "learning", line, title: "Suggestion for line " + line }] };
+}
+
+function holdFirstAssessment() {
+  const requests: LearningAssessmentRequest[] = [];
+  let release!: () => void;
+  const hold = new Promise<void>((resolve) => { release = resolve; });
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit) => {
+    if (url.endsWith("/org-chart")) return Response.json(chart);
+    expect(init.signal).toBeUndefined();
+    const request = JSON.parse(String(init.body)) as LearningAssessmentRequest;
+    requests.push(request);
+    if (request.line === 7) await hold;
+    return Response.json(assessmentView(request.line));
+  }));
+  return { requests, release };
+}
+
+function learningPanel(line: number) {
+  return <LearningImprovement key={line} id="planner" line={line} hash={hash} expectedSkill="studio" />;
+}
+
+// @covers FR-01.83
+it("drops an unmounted queued assessment under StrictMode and caches the dispatched result", async () => {
+  showVisibleLearning();
+  const { requests, release } = holdFirstAssessment();
+  const client = new QueryClient();
+  const parallel = (lines: number[]) => <StrictMode><QueryClientProvider client={client}>
+    {lines.map(learningPanel)}
+  </QueryClientProvider></StrictMode>;
+  const page = render(parallel([7, 8, 9]));
+  try {
+    await waitFor(() => expect(requests.map(({ line }) => line)).toEqual([7]));
+    page.rerender(parallel([9]));
+    release();
+    expect(await screen.findByText("Suggestion for line 9")).toBeVisible();
+    expect(requests.map(({ line }) => line)).toEqual([7, 9]);
+
+    page.rerender(parallel([7, 8, 9]));
+    expect(await screen.findByText("Suggestion for line 7")).toBeVisible();
+    expect(await screen.findByText("Suggestion for line 8")).toBeVisible();
+    expect(requests.map(({ line }) => line)).toEqual([7, 9, 8]);
+  } finally {
+    release();
+  }
+});
+
+// @covers FR-01.83
+it("drops a queued shared assessment when the operator returns to personal scope before dispatch", async () => {
+  showVisibleLearning();
+  const { requests, release } = holdFirstAssessment();
+  const client = new QueryClient();
+  const target = { source: "learning", line: 8, hash };
+  client.setQueryData([...improvementKey("planner"), "assess", target, "personal", "studio"], assessmentView(8));
+  render(<StrictMode><QueryClientProvider client={client}>{learningPanel(7)}{learningPanel(8)}</QueryClientProvider></StrictMode>);
+  try {
+    await waitFor(() => expect(requests.map(({ line }) => line)).toEqual([7]));
+    fireEvent.click(await screen.findByRole("button", { name: "Preview shared option" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Back to personal preview" }));
+    release();
+    expect(await screen.findByText("Suggestion for line 7")).toBeVisible();
+    expect(screen.getByText("Suggestion for line 8")).toBeVisible();
+    expect(requests.map(({ line, scope }) => ({ line, scope }))).toEqual([{ line: 7, scope: "personal" }]);
+  } finally {
+    release();
+  }
 });

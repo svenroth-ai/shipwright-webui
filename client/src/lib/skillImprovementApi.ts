@@ -1,3 +1,5 @@
+import { CancelledError, type QueryFunctionContext } from "@tanstack/react-query";
+
 import { ApiError, decodeApiError } from "./externalApi";
 import { ORG_API } from "./orgApi";
 
@@ -42,11 +44,59 @@ export async function skillImprovement(id: string, body: ImprovementRequest, sig
   return value;
 }
 
-// Keep one assessment at a time per browser. Once dispatched, let it settle
-// into the query cache even if the operator navigates away.
-let assessmentTail: Promise<unknown> = Promise.resolve();
-export function assessLearning(id: string, request: LearningAssessmentRequest): Promise<ImprovementView> {
-  const result = assessmentTail.then(() => skillImprovement(id, request));
-  assessmentTail = result.catch(() => undefined);
-  return result;
+// Cancel only while queued. Dispatched requests finish and populate the cache.
+const queuedAssessments = new Set<() => Promise<void>>();
+let assessmentRunning = false;
+
+async function dispatchAssessment(): Promise<void> {
+  if (assessmentRunning) return;
+  const next = queuedAssessments.values().next().value;
+  if (!next) return;
+  queuedAssessments.delete(next);
+  assessmentRunning = true;
+  try {
+    await next();
+  } finally {
+    assessmentRunning = false;
+    void dispatchAssessment();
+  }
+}
+
+export function assessLearning(
+  id: string,
+  request: LearningAssessmentRequest,
+  { client, queryKey }: Pick<QueryFunctionContext, "client" | "queryKey">,
+): Promise<ImprovementView> {
+  const cache = client.getQueryCache();
+  const query = cache.find({ queryKey, exact: true });
+  if (!query) return Promise.reject(new CancelledError({ revert: true }));
+
+  return new Promise((resolve, reject) => {
+    const cancel = () => {
+      unsubscribe();
+      void query.cancel({ revert: true });
+      reject(new CancelledError({ revert: true }));
+    };
+    const start = async () => {
+      if (query.getObserversCount() === 0) {
+        cancel();
+        return;
+      }
+      unsubscribe();
+      try {
+        resolve(await skillImprovement(id, request));
+      } catch (error) {
+        reject(error);
+      }
+    };
+    const unsubscribe = cache.subscribe((event) => {
+      if (event.query !== query || event.type !== "observerRemoved") return;
+      // StrictMode can reattach the same observer during the same commit.
+      queueMicrotask(() => {
+        if (query.getObserversCount() === 0 && queuedAssessments.delete(start)) cancel();
+      });
+    });
+    queuedAssessments.add(start);
+    queueMicrotask(() => void dispatchAssessment());
+  });
 }
