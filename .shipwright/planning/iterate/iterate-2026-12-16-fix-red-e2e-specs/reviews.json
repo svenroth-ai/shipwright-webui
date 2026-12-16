@@ -1,0 +1,151 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-16-fix-red-e2e-specs",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-16T07:01:22.865932+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-16T07:01:28.954494+00:00",
+      "disposition": "small, test-only iterate: the plan, architecture and external arms are medium+ (iteration-reviews.md)",
+      "recorded_by": "close-missing",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 2,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/e2e/flows/117b-task-detail-rotation.spec.ts",
+          "line": 85,
+          "finding": "117b still has a small timing gap. data-ws-ready flips in the same render that schedules the terminal's auto-focus. That focus happens in useEffect, then setTimeout(0) (useTerminalShellEffects.ts:104-129), so it can still fire after the test's .focus() on the tree row. The gap is narrow, and the test cannot pass vacuously: if the timer wins, `t` goes into xterm and the aria-pressed=\"true\" assertion on terminal-maximize fails loudly.",
+          "suggestion": "After the data-ws-ready wait, also add `await expect(page.locator('.xterm-helper-textarea').first()).toBeFocused()` before moving focus to the tree row. Then the auto-focus has demonstrably happened and cannot land later.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": ".shipwright/planning/iterate/iterate-2026-12-16-fix-red-e2e-specs/review-dispositions.md",
+          "line": 5,
+          "finding": "The review record does not match the code. review-dispositions.md lines 5 and 9 say the test waits until the terminal holds focus. The code waits for data-ws-ready=\"true\", which is not the same signal.",
+          "suggestion": "Either add the toBeFocused wait from the finding above, which makes the record true, or reword the record to 'waits for the terminal connection (data-ws-ready)'.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-16T07:01:22.406638+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "50b1b77a4e7b9ad414c393f8af866ee0ac8a368f",
+      "reviewer_notes": "I had no git or shell access, only Read/Grep/Glob. data-ws-ready exists in the product: client/src/components/terminal/EmbeddedTerminal.tsx:273. 117b cannot pass vacuously: after t it asserts terminal-maximize aria-pressed=true and that the xterm textarea has focus. md-editor-cancel by test id is tighter than the old role/name lookup. dialogTrack ancestor check matches sheet.css:140-145. 120-pwa: the bounding-box stability poll runs before every geometry read and smallTargets(44) is a plain assertion again. No test titles or describe tags changed. The playwright.config.ts exclusion removes only mobile-taskdetail-polish from the desktop project; it stays in mobile-chromium.",
+      "payload_sha256": "d5511a7b93eee0121253177322f67c36f3e5462dc30800b000134a22ceeee653",
+      "payload_reviewed_commit": "50b1b77a4e7b9ad414c393f8af866ee0ac8a368f"
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 1,
+      "findings": [
+        {
+          "severity": "low",
+          "category": null,
+          "file": "client/e2e/flows/117b-task-detail-rotation.spec.ts",
+          "line": 85,
+          "finding": "Claim under doubt: The 117b autofocus miss is test timing, not a #747 regression in the terminal's first-connect focus — The guard at useTerminalShellEffects.ts:123 returns early only when menuIsOpen() or leftTerminalRecently(root); leftTerminalRecently reads a WeakMap written only by focusAfterTerminal (Ctrl+Shift+. chord and skip link). 117b uses neither and opens no menu, so the guard has no effect there. Timing explanation holds: when ready comes first, the effect's setTimeout(0) focuses xterm and the user's tap then moves focus to the row. The new wait for data-ws-ready then .focus() makes the order deterministic. Remaining risk is coverage: 117b no longer proves autofocus; the guard is 88-terminal-tab-autofocus.spec.ts:54-112, not shown green on this head.",
+          "suggestion": null,
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-16T07:01:22.657610+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "50b1b77a4e7b9ad414c393f8af866ee0ac8a368f",
+      "payload_sha256": "acbcee368e227fb8554f51e0711028112d26fea7048277e05f1d31adc74364e9",
+      "payload_reviewed_commit": "50b1b77a4e7b9ad414c393f8af866ee0ac8a368f"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-16T07:01:28.954494+00:00",
+      "disposition": "small, test-only iterate: the plan, architecture and external arms are medium+ (iteration-reviews.md)",
+      "recorded_by": "close-missing",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-16T07:01:22.113149+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "50b1b77a4e7b9ad414c393f8af866ee0ac8a368f",
+      "payload_sha256": "fae935e2f3c79b7aa07e580313b7cfd84cfa5dea74b12bc7de7c4303ecccc170",
+      "payload_reviewed_commit": "50b1b77a4e7b9ad414c393f8af866ee0ac8a368f"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-16T07:01:28.954494+00:00",
+      "disposition": "small, test-only iterate: the plan, architecture and external arms are medium+ (iteration-reviews.md)",
+      "recorded_by": "close-missing",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-16T07:01:28.954494+00:00",
+      "disposition": "small, test-only iterate: the plan, architecture and external arms are medium+ (iteration-reviews.md)",
+      "recorded_by": "close-missing",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    }
+  }
+}
