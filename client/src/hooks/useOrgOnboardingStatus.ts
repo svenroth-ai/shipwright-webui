@@ -1,0 +1,29 @@
+import { useQuery } from "@tanstack/react-query";
+import { fetchOrgOnboarding } from "../lib/assistantWizardApi";
+
+export const ORG_ONBOARDING_QUERY_KEY = ["org-onboarding"] as const;
+
+export function useOrgOnboardingStatus(enabled = true) {
+  return useQuery({ queryKey: ORG_ONBOARDING_QUERY_KEY, queryFn: fetchOrgOnboarding, retry: false, enabled });
+}
+
+const help: Record<string, string> = {
+  "daemon-config": "Leadwright needs its local organisation configuration.",
+  "setup-input": "Choose Local only or enter the full paths of the cloud folders to protect.",
+  "setup-folders": "Use existing local directories with no links or junctions in their paths.",
+  "setup-unavailable": "Check that a compatible Leadwright is installed on the host and try again.",
+  "setup-call-failed": "Leadwright did not confirm the request. Check the current setup before retrying.",
+  "setup-layout": "Leadwright could not verify its local organisation folder.",
+  "setup-prerequisites": "Leadwright could not finish checking host prerequisites.",
+  "setup-publish": "Leadwright could not publish the new settings. Check the current setup before retrying.",
+  "install-missing": "Install Leadwright and Shipwright Skill Check beside Command Center, then redeploy Command Center on the host.",
+  "observer-skill-missing": "The installed Leadwright is missing the Observer skill. Update the host installation or enter an existing skill folder.",
+  "skill-check-root-unset": "The host configuration needs a trusted Shipwright Skill Check checkout.",
+  "skill-check-root-unusable": "Install Shipwright Skill Check beside Leadwright or set its location in the host deployment.",
+  "skill-check-python-missing": "Install Python 3.10 or later on the host to enable skill checks.",
+  credentials: "The local operator and daemon credentials could not be verified.",
+};
+
+export function setupFindingText(finding: string): string {
+  return help[finding] ?? `Check the Leadwright prerequisite “${finding}” on the host.`;
+}

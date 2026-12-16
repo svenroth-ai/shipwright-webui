@@ -40,6 +40,7 @@ import { CodexSettingsCard } from "../components/settings/CodexSettingsCard";
 import { InstallAppCard } from "../components/settings/InstallAppCard";
 import { StackProfilesCard } from "../components/settings/StackProfilesCard";
 import { TaskStatesCard } from "../components/settings/TaskStatesCard";
+import { LeadwrightSettingsCard } from "../components/settings/LeadwrightSettingsCard";
 import { SettingsPhoneList } from "../components/settings/SettingsPhoneList";
 import { SettingsSideNav } from "../components/settings/SettingsSideNav";
 import { visibleSettingsSections, type SettingsSectionId } from "../components/settings/settingsSections";
@@ -49,7 +50,7 @@ import { useInstallMode } from "../lib/installApp";
 import { PageHead } from "../components/common/PageHead";
 import type { Project } from "../types";
 
-const CARDS: Record<SettingsSectionId, (projects: Project[]) => ReactNode> = {
+const CARDS: Record<SettingsSectionId, (projects: Project[], active: boolean) => ReactNode> = {
   // Reminder mail (W4): server-side, off by default; the password is write-only.
   "reminder-mail": () => <ReminderMailCard />,
   // GitHub #660 — user-maintained Task-state list (separate from the session state).
@@ -64,6 +65,7 @@ const CARDS: Record<SettingsSectionId, (projects: Project[]) => ReactNode> = {
   "stack-profiles": (projects) => <StackProfilesCard projects={projects} />,
   // FR-01.27 — per-project actions.json upload + reset.
   actions: (projects) => <ActionsConfigCard projects={projects} />,
+  leadwright: (_projects, active) => <LeadwrightSettingsCard active={active} />,
   // Installing the app (unit pwa): offered only where the browser can install it.
   "install-app": () => <InstallAppCard />,
 };
@@ -139,7 +141,7 @@ export default function SettingsPage() {
             // `contents` keeps the card the flex child; `hidden` takes it out of view, focus and the a11y tree.
             return (
               <div key={s.id} className={shown ? "contents" : undefined} hidden={!shown}>
-                {CARDS[s.id](projects)}
+                {CARDS[s.id](projects, shown)}
               </div>
             );
           })}

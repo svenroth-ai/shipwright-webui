@@ -66,7 +66,7 @@ function renderAt(width: number, path: string) {
   return router;
 }
 
-const GROUPS = ["Reminder mail", "Task states", "Terminal", "Standalone view", "Codex", "Stack profiles", "Configure actions"];
+const GROUPS = ["Reminder mail", "Task states", "Terminal", "Standalone view", "Codex", "Stack profiles", "Configure actions", "Leadwright"];
 
 describe("Settings on a phone", () => {
   // @covers FR-01.38
