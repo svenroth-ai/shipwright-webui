@@ -187,15 +187,21 @@ export async function selectPtySpawn(o: HostLauncherOptions & {
 export async function adoptAll(
   link: Pick<HostLink, "listSessions" | "adopt">,
   retryDelayMs = 1000,
+  log: (m: string) => void = () => {},
 ): Promise<Array<{ info: SessionInfo; pty: PtyHandleApi }>> {
   const out: Array<{ info: SessionInfo; pty: PtyHandleApi }> = [];
   for (let round = 0; round < 2; round++) {
     let stillOwned = false;
-    for (const info of await link.listSessions()) {
+    const sessions = await link.listSessions();
+    for (const info of sessions) {
       if (info.key === "" || out.some((o) => o.info.id === info.id)) continue; // not a task's pty / already ours
       if (info.owned === true) { stillOwned = true; continue; }
       const got = await link.adopt(info, info.cols, info.rows);
-      if (got === "timeout") return out;
+      if (got === "timeout") {
+        const rest = sessions.filter((x) => x.key !== "" && x.id !== info.id && !out.some((o) => o.info.id === x.id)).map((x) => x.key);
+        log(`[pty-host] the host stopped answering during re-adoption; not adopted: ${[info.key, ...rest].join(", ")}`);
+        return out;
+      }
       if (got !== "refused") out.push({ info, pty: got });
     }
     if (!stillOwned) break;
@@ -283,6 +289,6 @@ export async function connectOrStartHost(opts: HostLauncherOptions): Promise<Hos
     spawn: createHostSpawnFn(link),
     isDead: () => link.isDead,
     detach: () => link.close(),
-    adoptDetached: () => adoptAll(link),
+    adoptDetached: () => adoptAll(link, 1000, log),
   };
 }

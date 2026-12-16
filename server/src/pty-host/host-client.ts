@@ -73,6 +73,7 @@ export class HostLink {
     private readonly handshakeTimeoutMs: number = HANDSHAKE_TIMEOUT_MS,
     /** Keep the sessions in the host when this link goes away (otherwise the host ends them). */
     private readonly keep: boolean = false,
+    private readonly onLate: (msg: string) => void = (m) => console.warn(m),
   ) {}
 
   /** True once the link failed or was closed; a dead link never comes back (a new HostLink is needed). */
@@ -219,7 +220,9 @@ export class HostLink {
     } else if (f.t === "sessions") {
       for (const w of this.listWaiters.splice(0)) w(f.items);
     } else if (f.t === "attached") {
-      this.attachWaiters.get(f.info.id)?.(f.info);
+      const waiter = this.attachWaiters.get(f.info.id);
+      if (waiter) waiter(f.info);
+      else this.onLate(`[pty-host] session ${f.info.id} (task ${f.info.key}) was attached after the adopt timeout: it stays running in the host, owned by this server, until the server stops`);
     } else if (f.t === "data") {
       const p = this.proxies.get(f.id);
       if (p && p.data.size === 0) {
@@ -234,7 +237,7 @@ export class HostLink {
       // Only a refused SPAWN ends a proxy. A failed write/resize/kill (`op_failed`, `no_session`) leaves
       // the pty alive in the host; reporting it as exited would let the UI start a second Claude on it.
       const proxy = f.id !== undefined ? this.proxies.get(f.id) : undefined;
-      if (f.id !== undefined && this.attachWaiters.has(f.id) && (f.code === "no_session" || f.code === "owned")) {
+      if (f.id !== undefined && this.attachWaiters.has(f.id)) { // any refusal of an attach settles only that session
         return this.attachWaiters.get(f.id)?.(null);
       }
       if (f.id !== undefined && (SPAWN_ERROR_CODES.has(f.code) || (f.code === "bad_frame" && proxy && !proxy.spawned))) {

@@ -28,42 +28,15 @@
     },
     "code": {
       "review_type": "code",
-      "status": "not_run",
-      "findings_count": 5,
+      "status": "completed",
+      "findings_count": 4,
       "findings": [
         {
           "severity": "medium",
           "category": "correctness",
-          "file": "server/src/pty-host/host-launcher.ts",
-          "line": 271,
-          "finding": "adopt() null conflated timeout, refused and owned; one refused session stopped adoption of the rest.",
-          "suggestion": "see finding",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "medium",
-          "category": "correctness",
           "file": "server/src/pty-host/host-client.ts",
-          "line": 217,
-          "finding": "A late attached after a timeout leaves the session owned without a proxy.",
-          "suggestion": "see finding",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": "server/src/terminal/pty-manager.ts",
-          "line": 523,
-          "finding": "Replayed exit inside register: touchIdle on a removed entry; adopt counted a dead session.",
-          "suggestion": "see finding",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": "server/src/pty-host/host-client.ts",
-          "line": 221,
-          "finding": "Early-buffer cap re-summed on every frame.",
+          "line": 222,
+          "finding": "Late attach accepted (not killed); silent drop fixed with a warning and a log of keys never tried. FIXED after the pass.",
           "suggestion": "see finding",
           "source": "code-reviewer"
         },
@@ -72,24 +45,40 @@
           "category": "correctness",
           "file": "server/src/pty-host/host-readopt.test.ts",
           "line": 181,
-          "finding": "adoptDetached policy and isKnownTask path untested.",
+          "finding": "Timeout, lost-link and replayed-exit tests added. FIXED.",
+          "suggestion": "see finding",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/pty-host/host-readopt.test.ts",
+          "line": 84,
+          "finding": "not.toBeNull assertion replaced by object check. FIXED.",
+          "suggestion": "see finding",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/pty-host/host-client.ts",
+          "line": 237,
+          "finding": "Any refusal with an id settles only that attach. FIXED.",
           "suggestion": "see finding",
           "source": "code-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-16T21:34:49.564095+00:00",
-      "disposition": "round 2 REJECT: tri-state adopt, replayed-exit guard, tests; late-attach left recoverable (detaches at server stop), not killed",
+      "completed_at": "2026-12-16T21:37:07.677953+00:00",
+      "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": "structured",
-      "raw_excerpt": "{\n \"section\": \"iterate-2026-12-16-pty-host-readopt-on-boot\",\n \"reviewed_commit\": \"e3f8bfc8499fe2d66330161b3d36b3b07fca08eb\",\n \"verdict\": \"reject\",\n \"review\": [\n  {\n   \"severity\": \"medium\",\n   \"category\": \"correctness\",\n   \"file\": \"server/src/pty-host/host-launcher.ts\",\n   \"line\": 271,\n   \"finding\": \"adopt() null conflated timeout, refused and owned; one refused session stopped adoption of the rest.\",\n   \"suggestion\": \"see finding\"\n  },\n  {\n   \"severity\": \"medium\",\n   \"category\": \"correctness\",\n   \"file\": \"server/src/pty-host/host-client.ts\",\n   \"line\": 217,\n   \"finding\": \"A late attached after a timeout leaves the session owned without a proxy.\",\n   \"suggestion\": \"see finding\"\n  },\n  {\n   \"severity\": \"low\",\n   \"category\": \"correctness\",\n   \"file\": \"server/src/terminal/pty-manager.ts\",\n   \"line\": 523,\n   \"finding\": \"Replayed exit inside register: touchIdle on a removed entry; adopt counted a dead session.\",\n   \"suggestion\": \"see finding\"\n  },\n  {\n   \"severity\": \"low\",\n   \"category\": \"correctness\",\n   \"file\": \"server/src/pty-host/host-client.ts\",\n   \"line\": 221,\n   \"finding\": \"Early-buffer cap re-summed on every frame.\",\n   \"suggestion\": \"see finding\"\n  },\n  {\n   \"severity\": \"low\",\n   \"category\": \"correctness\",\n   \"file\": \"server/src/pty-host/host-readopt.test.ts\",\n   \"line\": 181,\n   \"finding\": \"adoptDetached policy and isKnownTask path untested.\",\n   \"suggestion\": \"see finding\"\n  }\n ]\n}",
+      "raw_excerpt": null,
       "model_tier": "opus",
-      "reason_code": "stage-2-rejected",
-      "verdict": "reject",
-      "reviewed_commit": "e3f8bfc8499fe2d66330161b3d36b3b07fca08eb",
-      "payload_sha256": "f1186b09db460fb34c9437e4e5e2813715117fcc402b6b4d13edbed9c9892bee",
-      "payload_reviewed_commit": "e3f8bfc8499fe2d66330161b3d36b3b07fca08eb",
-      "rejection_reply": "{\n \"section\": \"iterate-2026-12-16-pty-host-readopt-on-boot\",\n \"reviewed_commit\": \"e3f8bfc8499fe2d66330161b3d36b3b07fca08eb\",\n \"verdict\": \"reject\",\n \"review\": [\n  {\n   \"severity\": \"medium\",\n   \"category\": \"correctness\",\n   \"file\": \"server/src/pty-host/host-launcher.ts\",\n   \"line\": 271,\n   \"finding\": \"adopt() null conflated timeout, refused and owned; one refused session stopped adoption of the rest.\",\n   \"suggestion\": \"see finding\"\n  },\n  {\n   \"severity\": \"medium\",\n   \"category\": \"correctness\",\n   \"file\": \"server/src/pty-host/host-client.ts\",\n   \"line\": 217,\n   \"finding\": \"A late attached after a timeout leaves the session owned without a proxy.\",\n   \"suggestion\": \"see finding\"\n  },\n  {\n   \"severity\": \"low\",\n   \"category\": \"correctness\",\n   \"file\": \"server/src/terminal/pty-manager.ts\",\n   \"line\": 523,\n   \"finding\": \"Replayed exit inside register: touchIdle on a removed entry; adopt counted a dead session.\",\n   \"suggestion\": \"see finding\"\n  },\n  {\n   \"severity\": \"low\",\n   \"category\": \"correctness\",\n   \"file\": \"server/src/pty-host/host-client.ts\",\n   \"line\": 221,\n   \"finding\": \"Early-buffer cap re-summed on every frame.\",\n   \"suggestion\": \"see finding\"\n  },\n  {\n   \"severity\": \"low\",\n   \"category\": \"correctness\",\n   \"file\": \"server/src/pty-host/host-readopt.test.ts\",\n   \"line\": 181,\n   \"finding\": \"adoptDetached policy and isKnownTask path untested.\",\n   \"suggestion\": \"see finding\"\n  }\n ]\n}",
+      "verdict": "pass",
+      "reviewed_commit": "70416e2c598181f37235c469d4fc26f13cef03c7",
+      "payload_sha256": "d37009aedad1bf727533d27f285a8aa6971a3522b12839c935a4bb329ed625d8",
+      "payload_reviewed_commit": "70416e2c598181f37235c469d4fc26f13cef03c7",
       "superseded": [
         {
           "review_type": "code",
@@ -173,6 +162,71 @@
           "payload_sha256": "ab552c4a83ec0e02051fee218bc01c587fa536346b034a745f0ed26d3f64825a",
           "payload_reviewed_commit": "742c8410be933b5f815f6ebf66d9344203e40063",
           "rejection_reply": "{\n \"section\": \"iterate-2026-12-16-pty-host-readopt-on-boot\",\n \"reviewed_commit\": \"742c8410be933b5f815f6ebf66d9344203e40063\",\n \"verdict\": \"reject\",\n \"review\": [\n  {\n   \"severity\": \"high\",\n   \"category\": \"correctness\",\n   \"file\": \"server/src/terminal/pty-manager.ts\",\n   \"line\": 546,\n   \"finding\": \"Adopted shell registered with hadDataWritten=false, so ptyReused is false and a Launch click can inject a second claude into the live TUI.\",\n   \"suggestion\": \"see finding\"\n  },\n  {\n   \"severity\": \"medium\",\n   \"category\": \"correctness\",\n   \"file\": \"server/src/pty-host/host-launcher.ts\",\n   \"line\": 164,\n   \"finding\": \"Race: data/exit frames between attach and PtyManager.adopt are dropped; a pty that died in the window leaves a zombie entry.\",\n   \"suggestion\": \"see finding\"\n  },\n  {\n   \"severity\": \"medium\",\n   \"category\": \"correctness\",\n   \"file\": \"server/src/pty-host/host-client.ts\",\n   \"line\": 136,\n   \"finding\": \"Late attached after an adopt timeout leaves the session owned by this connection without a proxy; sequential timeouts delay boot N x 5 s.\",\n   \"suggestion\": \"see finding\"\n  },\n  {\n   \"severity\": \"low\",\n   \"category\": \"correctness\",\n   \"file\": \"server/src/pty-host/host-launcher.ts\",\n   \"line\": 262,\n   \"finding\": \"owned sessions skipped for good on a quick restart; retry once.\",\n   \"suggestion\": \"see finding\"\n  },\n  {\n   \"severity\": \"low\",\n   \"category\": \"correctness\",\n   \"file\": \"server/src/pty-host/host-launcher.ts\",\n   \"line\": 166,\n   \"finding\": \"key used verbatim as taskId; validate against the task store.\",\n   \"suggestion\": \"see finding\"\n  },\n  {\n   \"severity\": \"low\",\n   \"category\": \"correctness\",\n   \"file\": \"server/src/terminal/pty-manager.ts\",\n   \"line\": 529,\n   \"finding\": \"adopted claude pty has no inputReady/mirror.\",\n   \"suggestion\": \"see finding\"\n  },\n  {\n   \"severity\": \"low\",\n   \"category\": \"correctness\",\n   \"file\": \"server/src/pty-host/host-runtime.ts\",\n   \"line\": 212,\n   \"finding\": \"prune keyed on install mtime, not last use.\",\n   \"suggestion\": \"see finding\"\n  }\n ]\n}"
+        },
+        {
+          "review_type": "code",
+          "status": "not_run",
+          "findings_count": 5,
+          "findings": [
+            {
+              "severity": "medium",
+              "category": "correctness",
+              "file": "server/src/pty-host/host-launcher.ts",
+              "line": 271,
+              "finding": "adopt() null conflated timeout, refused and owned; one refused session stopped adoption of the rest.",
+              "suggestion": "see finding",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "medium",
+              "category": "correctness",
+              "file": "server/src/pty-host/host-client.ts",
+              "line": 217,
+              "finding": "A late attached after a timeout leaves the session owned without a proxy.",
+              "suggestion": "see finding",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "server/src/terminal/pty-manager.ts",
+              "line": 523,
+              "finding": "Replayed exit inside register: touchIdle on a removed entry; adopt counted a dead session.",
+              "suggestion": "see finding",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "server/src/pty-host/host-client.ts",
+              "line": 221,
+              "finding": "Early-buffer cap re-summed on every frame.",
+              "suggestion": "see finding",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "server/src/pty-host/host-readopt.test.ts",
+              "line": 181,
+              "finding": "adoptDetached policy and isKnownTask path untested.",
+              "suggestion": "see finding",
+              "source": "code-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-16T21:34:49.564095+00:00",
+          "disposition": "round 2 REJECT: tri-state adopt, replayed-exit guard, tests; late-attach left recoverable (detaches at server stop), not killed",
+          "recorded_by": "code-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": "{\n \"section\": \"iterate-2026-12-16-pty-host-readopt-on-boot\",\n \"reviewed_commit\": \"e3f8bfc8499fe2d66330161b3d36b3b07fca08eb\",\n \"verdict\": \"reject\",\n \"review\": [\n  {\n   \"severity\": \"medium\",\n   \"category\": \"correctness\",\n   \"file\": \"server/src/pty-host/host-launcher.ts\",\n   \"line\": 271,\n   \"finding\": \"adopt() null conflated timeout, refused and owned; one refused session stopped adoption of the rest.\",\n   \"suggestion\": \"see finding\"\n  },\n  {\n   \"severity\": \"medium\",\n   \"category\": \"correctness\",\n   \"file\": \"server/src/pty-host/host-client.ts\",\n   \"line\": 217,\n   \"finding\": \"A late attached after a timeout leaves the session owned without a proxy.\",\n   \"suggestion\": \"see finding\"\n  },\n  {\n   \"severity\": \"low\",\n   \"category\": \"correctness\",\n   \"file\": \"server/src/terminal/pty-manager.ts\",\n   \"line\": 523,\n   \"finding\": \"Replayed exit inside register: touchIdle on a removed entry; adopt counted a dead session.\",\n   \"suggestion\": \"see finding\"\n  },\n  {\n   \"severity\": \"low\",\n   \"category\": \"correctness\",\n   \"file\": \"server/src/pty-host/host-client.ts\",\n   \"line\": 221,\n   \"finding\": \"Early-buffer cap re-summed on every frame.\",\n   \"suggestion\": \"see finding\"\n  },\n  {\n   \"severity\": \"low\",\n   \"category\": \"correctness\",\n   \"file\": \"server/src/pty-host/host-readopt.test.ts\",\n   \"line\": 181,\n   \"finding\": \"adoptDetached policy and isKnownTask path untested.\",\n   \"suggestion\": \"see finding\"\n  }\n ]\n}",
+          "model_tier": "opus",
+          "reason_code": "stage-2-rejected",
+          "verdict": "reject",
+          "reviewed_commit": "e3f8bfc8499fe2d66330161b3d36b3b07fca08eb",
+          "payload_sha256": "f1186b09db460fb34c9437e4e5e2813715117fcc402b6b4d13edbed9c9892bee",
+          "payload_reviewed_commit": "e3f8bfc8499fe2d66330161b3d36b3b07fca08eb",
+          "rejection_reply": "{\n \"section\": \"iterate-2026-12-16-pty-host-readopt-on-boot\",\n \"reviewed_commit\": \"e3f8bfc8499fe2d66330161b3d36b3b07fca08eb\",\n \"verdict\": \"reject\",\n \"review\": [\n  {\n   \"severity\": \"medium\",\n   \"category\": \"correctness\",\n   \"file\": \"server/src/pty-host/host-launcher.ts\",\n   \"line\": 271,\n   \"finding\": \"adopt() null conflated timeout, refused and owned; one refused session stopped adoption of the rest.\",\n   \"suggestion\": \"see finding\"\n  },\n  {\n   \"severity\": \"medium\",\n   \"category\": \"correctness\",\n   \"file\": \"server/src/pty-host/host-client.ts\",\n   \"line\": 217,\n   \"finding\": \"A late attached after a timeout leaves the session owned without a proxy.\",\n   \"suggestion\": \"see finding\"\n  },\n  {\n   \"severity\": \"low\",\n   \"category\": \"correctness\",\n   \"file\": \"server/src/terminal/pty-manager.ts\",\n   \"line\": 523,\n   \"finding\": \"Replayed exit inside register: touchIdle on a removed entry; adopt counted a dead session.\",\n   \"suggestion\": \"see finding\"\n  },\n  {\n   \"severity\": \"low\",\n   \"category\": \"correctness\",\n   \"file\": \"server/src/pty-host/host-client.ts\",\n   \"line\": 221,\n   \"finding\": \"Early-buffer cap re-summed on every frame.\",\n   \"suggestion\": \"see finding\"\n  },\n  {\n   \"severity\": \"low\",\n   \"category\": \"correctness\",\n   \"file\": \"server/src/pty-host/host-readopt.test.ts\",\n   \"line\": 181,\n   \"finding\": \"adoptDetached policy and isKnownTask path untested.\",\n   \"suggestion\": \"see finding\"\n  }\n ]\n}"
         }
       ]
     },

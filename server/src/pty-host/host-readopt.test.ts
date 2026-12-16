@@ -81,7 +81,7 @@ describe("PTY host re-adoption", () => {
     expect(items).toHaveLength(1);
     expect(items[0]).toMatchObject({ key: "task-1", owned: false });
     const pty = await second.adopt(items[0]!, 90, 33);
-    expect(pty).not.toBeNull();
+    expect(typeof pty).toBe("object"); // a handle, not "refused" / "timeout"
     const seen: string[] = [];
     pty!.onData((d) => seen.push(d));
     r.ptys[0]!.emit("hello again");
@@ -210,6 +210,32 @@ describe("PTY host re-adoption", () => {
     expect(await choice.adoptSessions(mgr, () => false)).toEqual([]);
     expect(gone.kill).toHaveBeenCalled();
     expect(mgr.get("deleted-task")).toBeUndefined();
+  });
+
+  it("adopt: a host that answers after the timeout yields \"timeout\", no handle, a warning, and no throw; a lost link settles pending attaches", async () => {
+    vi.useFakeTimers();
+    const warn = vi.fn();
+    const sock = new net.Socket();
+    const link = new HostLink(() => sock, TOKEN, () => {}, () => {}, undefined, true, warn);
+    const info = { id: "s", pid: 1, kind: "shell" as const, program: "pwsh", cwd: "/ok", cols: 80, rows: 24, key: "k" };
+    (link as unknown as { ready: boolean; proven: boolean }).ready = true;
+    (link as unknown as { ready: boolean; proven: boolean }).proven = true;
+    (link as unknown as { socket: net.Socket }).socket = Object.assign(new net.Socket(), { write: () => true });
+    const p = link.adopt(info, 80, 24);
+    await vi.advanceTimersByTimeAsync(5_001);
+    expect(await p).toBe("timeout");
+    (link as unknown as { onFrame(f: unknown): void }).onFrame({ t: "attached", info });
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("after the adopt timeout"));
+    const p2 = link.adopt({ ...info, id: "s2" }, 80, 24);
+    (link as unknown as { lost(r: string): void }).lost("gone");
+    expect(await p2).toBe("timeout");
+  });
+
+  it("PtyManager.adopt returns null and leaves no entry when the session already exited (replayed exit)", () => {
+    const dead = { onData: () => ({ dispose() {} }), onExit: (cb: () => void) => { cb(); return { dispose() {} }; }, write() {}, resize() {}, kill() {} } as unknown as PtyHandleApi;
+    const mgr = new PtyManager({ spawn: () => dead });
+    expect(mgr.adopt("t9", dead, { program: "pwsh", cwd: "/ok", cols: 80, rows: 24, kind: "shell" })).toBeNull();
+    expect(mgr.get("t9")).toBeUndefined();
   });
 
   it("selectPtySpawn.adoptSessions adopts what the host hands over and kills duplicates", async () => {
