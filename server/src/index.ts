@@ -427,9 +427,9 @@ if (isMainModule) {
       // survive a server restart. Any failure falls back to in-process ptys.
       const ptyChoice = await selectPtySpawn({
         enabled: process.env.SHIPWRIGHT_PTY_HOST === "1",
-        // Sessions outlive the server (that is the point of the host); the next server re-adopts them.
-        // SHIPWRIGHT_PTY_HOST_KEEP_SESSIONS=0 restores "end with the server".
-        keepSessions: process.env.SHIPWRIGHT_PTY_HOST_KEEP_SESSIONS !== "0",
+        // Opt-in: sessions outlive the server and the next one re-adopts them. Not the default because a
+        // boot that cannot adopt (host unusable, protocol change, host off) leaves them running unseen.
+        keepSessions: process.env.SHIPWRIGHT_PTY_HOST_KEEP_SESSIONS === "1",
         dataDir: config.registryDir,
         distDir: pathDirname(toFilePath(import.meta.url)),
         inProcess: createNodePtySpawnFn,

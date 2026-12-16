@@ -28,7 +28,7 @@ import {
 
 /** onExit code for "the host could not start / lost this session". */
 export const HOST_SPAWN_FAILED_EXIT = -1;
-const SPAWN_ERROR_CODES = new Set(["program_rejected", "cwd_unusable", "spawn_failed", "exists"]);
+const SPAWN_ERROR_CODES = new Set(["program_rejected", "cwd_unusable", "spawn_failed", "exists", "key_busy"]);
 /** Frames queued while the link is not ready; beyond this the link is treated as dead. */
 const MAX_QUEUED_FRAMES = 10_000;
 /** The host must answer hello within this window, or the link is dead (queued input is never held forever). */

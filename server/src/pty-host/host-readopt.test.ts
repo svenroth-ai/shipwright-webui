@@ -91,6 +91,19 @@ describe("PTY host re-adoption", () => {
     expect(r.ptys[0]!.resized.at(-1)).toEqual([90, 33]);
   });
 
+  it("a second spawn for a task whose session is still running in the host is refused (key_busy), also while detached", async () => {
+    const r = await rig();
+    const first = await r.open();
+    createHostSpawnFn(first)("pwsh", [], { cwd: "/ok", key: "task-dup" });
+    await vi.waitFor(() => expect(r.ptys).toHaveLength(1));
+    first.close();
+    const second = await r.open();
+    const exits: number[] = [];
+    createHostSpawnFn(second)("pwsh", [], { cwd: "/ok", key: "task-dup" }).onExit((e) => exits.push(e.exitCode));
+    await vi.waitFor(() => expect(exits).toEqual([-1]));
+    expect(r.ptys).toHaveLength(1); // no second pty was started
+  });
+
   it("refuses a session another live connection owns, and one that no longer exists", async () => {
     const r = await rig();
     const owner = await r.open();

@@ -38,8 +38,15 @@ continuity beyond the existing snapshot and redraw path, server-side auto-resume
   boot), `HostHandle.adoptDetached()`, `PtySpawnChoice.adoptSessions(manager)`. `PtyManager.adopt()` re-checks the same
   program allowlist as spawn (rules 1 + 17) and refuses a task that already has a pty; duplicates are killed. Boot calls
   it once after the manager exists and never fails the boot.
-- **Default flips.** With the host on, sessions are kept (`SHIPWRIGHT_PTY_HOST_KEEP_SESSIONS=0` restores kill-on-disconnect).
-  Safe now because a kept session has an adopter; unadopted ones still end after the orphan TTL (6 h).
+- **Keeping stays opt-in** (`SHIPWRIGHT_PTY_HOST=1` plus `SHIPWRIGHT_PTY_HOST_KEEP_SESSIONS=1`). The doubt review showed
+  that keep-by-default strands sessions on every boot that cannot adopt (host unusable, protocol change, host off):
+  they keep running unseen for up to 6 h. Re-adoption needs the keep switch; flipping the default is a decision for
+  after a trial period. As a guard the host refuses a second spawn with the key of a live session (`key_busy`), so a
+  Resume can never start a second Claude next to a detached one while the host holds it.
+- **Known limits (documented, not fixed here):** protocol bumps strand a kept session in the old host (needs a
+  version-agnostic list/kill path, next iterate); an adopted session starts with an empty live mirror, so a shell shows
+  only its prompt after the redraw (Claude repaints its own screen); a late attach after the 5 s timeout stays owned
+  by the live link until the server stops; one data dir means one server.
 - **Pruning.** `installRuntime` removes `runtime/<hash>` dirs of other builds untouched for a day; a copy a running old
   host locks fails to delete silently and is retried at the next start.
 - **PtyManager at its bloat ceiling.** `spawn` is split into `spawn` + private `register` shared with `adopt`;

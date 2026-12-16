@@ -266,6 +266,10 @@ export class PtyHostCore {
     const fail = (code: string, message: string): void =>
       conn.send({ t: "error", id: f.id, code, message });
     if (this.sessions.has(f.id)) return fail("exists", "session id already in use");
+    // One live pty per task: a second Claude on the same session must never start next to a detached one (DO-NOT #5).
+    if (f.key !== "" && [...this.sessions.values()].some((s) => s.info.key === f.key)) {
+      return fail("key_busy", "a session for this task is still running in the host");
+    }
     if (f.kind === "claude" ? !isClaudeProgram(f.program) : !isWhitelistedShell(f.program)) {
       return fail("program_rejected", "program is not on the allowlist");
     }
