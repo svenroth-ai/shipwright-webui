@@ -106,7 +106,7 @@ it.each(["record", "reject"] as const)("keeps a plugin review distinct and can %
     fireEvent.click(within(review).getByRole("button", { name: /^Record review request/ }));
     expect(await within(dialog).findByText("Review request recorded in the decisions log as ADR-0006.")).toBeVisible();
   } else {
-    fireEvent.click(within(review).getByRole("button", { name: "Reject", exact: true }));
+    fireEvent.click(within(review).getByRole("button", { name: "Reject" }));
     fireEvent.click(within(review).getByRole("button", { name: "Confirm reject" }));
     expect(await within(dialog).findByText(/^Rejected/)).toBeVisible();
     expect(within(dialog).queryByText(title)).toBeNull();
