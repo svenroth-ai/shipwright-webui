@@ -85,8 +85,13 @@ describe("on-photo legibility — AC1 flipping-token fence", () => {
     const css = strip(readFileSync(path.join(SRC, "styles/inbox-cards.css"), "utf8"));
     expect(css).toMatch(/\.inbox-card\s*\{[^}]*--triage-lane-solid/);
     expect(css).toMatch(/\.inbox-group\s*\{[^}]*--triage-lane-solid/);
-    expect(css).toMatch(/\.inbox-filter-chip\s*\{[^}]*background:\s*var\(--triage-lane-solid\)/);
+    // The filter pill is a light pill with fixed colours at every width (it must not follow a flipping token).
+    expect(css).toMatch(/\.inbox-filter-chip\s*\{[^}]*background:\s*#fff;[^}]*color:\s*#1c1917/);
     expect(css).not.toMatch(/text-shadow/);
+    // The Triage pills share that look: light with fixed colours, the chosen one dark.
+    const triage = strip(readFileSync(path.join(SRC, "styles/triage-page.css"), "utf8"));
+    expect(triage).toMatch(/\.triage-tile\s*\{[^}]*background:\s*#fff;[^}]*color:\s*#1c1917/);
+    expect(triage).toMatch(/\.triage-tile\[aria-pressed="true"\]\s*\{[^}]*background:\s*#1c1917/);
   });
 
   it("triage lanes are dark glass: header + rows use explicit white tints, never a token that flips or the legacy aliases", () => {
@@ -221,5 +226,14 @@ describe("on-photo legibility — state labels on phone and tablet", () => {
     const rule = css.match(/html\[data-input="touch"\] :is\(\.sw-chip, \.sw-session-state\)\s*\{([^}]*)\}/);
     expect(rule?.[1]).toMatch(/--body:\s*#44403C/);
     expect(rule?.[1]).toMatch(/--muted:\s*#79716B/);
+  });
+});
+
+// @covers FR-01.38
+describe("on-photo legibility - the Settings side navigation draws its own solid surface", () => {
+  it("gives the list a background, because .card only resets tokens", () => {
+    const css = strip(readFileSync(path.join(SRC, "styles/shell.css"), "utf8"));
+    const rule = css.match(/\.settings-side-nav ul\s*\{([^}]*)\}/);
+    expect(rule?.[1]).toMatch(/background:\s*var\(--color-surface\)/);
   });
 });

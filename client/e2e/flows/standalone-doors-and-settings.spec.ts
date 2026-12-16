@@ -56,9 +56,10 @@ test.describe("standalone view", () => {
 
   // @covers FR-01.51
   test("settings hides Stack Profiles", async ({ page }) => {
-    await page.goto("/settings");
+    await page.goto("/settings/codex");
     await expect(page.getByTestId("settings-codex")).toBeVisible();
     await expect(page.getByTestId("settings-stack-profiles")).toHaveCount(0);
+    await expect(page.getByTestId("settings-nav-stack-profiles")).toHaveCount(0);
   });
 });
 
@@ -69,7 +70,7 @@ test("Claude only hides the Codex run-mode and stall-timeout sections", { tag: [
     const retired = await put({ codexStallTimeoutMinutes: 47, codexAvailability: "both", codexIntegrationMode: "light" });
     expect(retired.ok()).toBe(true);
     expect((await retired.json()).data).not.toHaveProperty("codexStallTimeoutMinutes");
-    await page.goto("/settings");
+    await page.goto("/settings/codex");
     await expect(page.getByTestId("settings-codex-integration-mode-select")).toHaveValue("light");
     await expect(page.getByTestId("settings-codex-stall-timeout")).toHaveCount(0);
     const saveMode = page.waitForResponse((r) => r.url().endsWith("/api/settings") && r.request().method() === "PUT");

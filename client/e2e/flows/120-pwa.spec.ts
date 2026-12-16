@@ -153,7 +153,7 @@ test.describe("install entry", { tag: ["@FR-01.38"] }, () => {
       });
 
       test("Settings has the card with the steps", async ({ page }) => {
-        await page.goto(size === PHONE ? "/settings/install-app" : "/settings");
+        await page.goto("/settings/install-app");
         await expect(page.getByTestId("install-app-card")).toBeVisible();
         await expect(page.getByTestId("install-steps").getByRole("listitem")).toHaveCount(3);
         expect(await overflow(page)).toEqual([]);
@@ -169,7 +169,7 @@ test.describe("install entry", { tag: ["@FR-01.38"] }, () => {
       await page.addInitScript(() => {
         (window as unknown as { __prompted: number }).__prompted = 0;
       });
-      await page.goto("/settings");
+      await page.goto("/settings/install-app");
       await expect(page.getByTestId("settings-page")).toBeVisible();
       await expect(page.getByTestId("install-app-card")).toHaveCount(0);
       await page.evaluate(() => {

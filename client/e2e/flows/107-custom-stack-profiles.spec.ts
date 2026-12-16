@@ -35,7 +35,7 @@ test.describe("Custom stack profiles", () => {
 
   // @covers FR-01.75
   test("Settings lists own profiles by source, flags the broken one, and creates a copy", async ({ page }) => {
-    await page.goto("/settings");
+    await page.goto("/settings/stack-profiles");
     await expect(page.getByTestId("stack-profiles-group-user")).toBeVisible();
     await expect(page.getByTestId("stack-profile-e2e-mine")).toBeVisible();
     await expect(page.getByTestId("stack-profile-invalid-e2e-broken")).toContainText("Not usable");

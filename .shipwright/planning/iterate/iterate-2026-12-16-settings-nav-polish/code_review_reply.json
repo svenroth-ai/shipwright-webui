@@ -1,0 +1,24 @@
+{
+ "verdict": "pass",
+ "reviewed_commit": "34f7a0e29ccd65ba4abf05fadd32ce9dad042c3f",
+ "misfit_verdicts": [
+  "client/e2e/flows/117-settings-diag-more.spec.ts::Settings keeps every card on one page, also by a card address::FR-01.38=accept",
+  "client/e2e/flows/117-settings-diag-more.spec.ts::Settings shows every card on one page with touch sizes::FR-01.38=accept",
+  "client/e2e/flows/117-settings-diag-more.spec.ts::typing on a landscape phone survives turning to the upright list and back::FR-01.38=accept",
+  "client/src/pages/SettingsPage.phone.test.tsx::a wide screen shows every card, whatever the address says::FR-01.38=accept"
+ ],
+ "review": [
+  {
+   "severity": "low",
+   "file": "client/e2e/visual/04-chrome-a05.spec.ts",
+   "line": 164,
+   "finding": "The comment is wrong about the mechanism, but the guarantee holds. By the CSS Font Loading spec, and in Chromium, FontFaceSet.load() REJECTS with a NetworkError when a matching face's woff2 fails (404). It does not 'resolve to nothing'. Promise.all then rejects, page.evaluate throws and the test fails. So a 404 still fails the test, by the throw rather than by check() staying false. Fix: rewrite line 164 to say that load() rejects on a failed face and the evaluate throws."
+  },
+  {
+   "severity": "low",
+   "file": "client/e2e/visual/04-chrome-a05.spec.ts",
+   "line": 172,
+   "finding": "A weakness that already existed, not introduced by this change. document.fonts.check() returns true when the set holds NO @font-face for the family, and load() then resolves to []. If the @font-face declaration were renamed or removed, the test would still pass. Optional hardening: assert that the arrays from load() are non-empty."
+  }
+ ]
+}

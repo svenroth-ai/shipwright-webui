@@ -57,6 +57,16 @@
   font-size: 13px; font-weight: 600;
 }
 
+/* The Shiplog link in a tablet's header (FR-01.38): a solid light pill sized for a header row. The header
+   sits on the dark scene where --card and --body flip to light values, so the pill pins literal
+   colours (light ground, dark text) instead of the flipping tokens. */
+.task-tablet-log {
+  display: inline-flex; min-height: 32px; align-items: center; gap: 6px; padding: 0 10px;
+  border: 1px solid #d6d3d1; border-radius: 8px; background: #fff; color: #1c1917;
+  font-size: 13px; font-weight: 600;
+}
+html[data-input="touch"] .task-tablet-log { min-height: 44px; }
+
 /* ── phone: back from an opened file or document ───────────────────────────── */
 .task-viewer-back {
   display: flex; width: 100%; min-height: 44px; flex-shrink: 0; align-items: center; gap: 4px; padding: 0 10px;

@@ -142,7 +142,7 @@ test.describe("A05 chrome: geometry + anthracite + fonts", () => {
   });
 
   // ── AC4: fonts self-hosted + container-stable ──
-  test("AC4: zero CDN font requests; --mono / --font-mono resolve to Geist Mono", async ({
+  test("AC4: zero CDN font requests; --mono / --font-mono resolve to Geist Mono", { tag: ["@FR-01.38"] }, async ({
     page,
   }) => {
     const cdnFontRequests: string[] = [];
@@ -159,7 +159,14 @@ test.describe("A05 chrome: geometry + anthracite + fonts", () => {
     // The faces must ACTUALLY load in the container, not merely resolve in the CSS
     // cascade — getComputedStyle returns the requested family even when the woff2
     // 404s. document.fonts.check proves the glyphs are available.
+    // A face loads lazily, only when some visible text uses it. /settings now shows ONE card
+    // (FR-01.38), and the first one has no monospace text, so ask for both faces explicitly:
+    // load() still resolves to nothing when the woff2 404s, and check() then stays false.
     const faces = await page.evaluate(async () => {
+      await Promise.all([
+        document.fonts.load('400 14px "Geist Mono Variable"'),
+        document.fonts.load('400 14px "Inter Variable"'),
+      ]);
       await document.fonts.ready;
       return {
         mono: document.fonts.check('400 14px "Geist Mono Variable"'),

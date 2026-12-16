@@ -1,0 +1,113 @@
+{
+  "run_id": "iterate-2026-12-16-settings-nav-polish",
+  "date": "2026-12-16T11:04:56.119919Z",
+  "event_at": "2026-12-16T10:24:14.100510+00:00",
+  "type": "change",
+  "complexity": "medium",
+  "branch": "iterate/settings-nav-polish-gaps",
+  "spec": ".shipwright/planning/iterate/iterate-2026-12-16-settings-nav-polish/plan.md",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-16-settings-nav-polish",
+  "risk_flags": [],
+  "exemptions": {
+    "count": 4,
+    "items": [
+      {
+        "kind": "test_exemption",
+        "scope": "client/e2e/flows/117-settings-diag-more.spec.ts::Settings keeps every card on one page, also by a card address::FR-01.38",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/e2e/flows/117-settings-diag-more.spec.ts::Settings shows every card on one page with touch sizes::FR-01.38",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/e2e/flows/117-settings-diag-more.spec.ts::typing on a landscape phone survives turning to the upright list and back::FR-01.38",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/src/pages/SettingsPage.phone.test.tsx::a wide screen shows every card, whatever the address says::FR-01.38",
+        "reason_code": "tag-misfit"
+      }
+    ]
+  },
+  "declared_removals": [],
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "Tablet/desktop Settings shows the first card and a side navigation when no section is in the address",
+        "disposition": "tested",
+        "evidence": "client/src/pages/SettingsPage.sidenav.test.tsx (820 and 1440 px) and e2e/flows/117-settings-diag-more.spec.ts"
+      },
+      {
+        "behavior": "The chosen section shows alone and its row carries aria-current",
+        "disposition": "tested",
+        "evidence": "client/src/pages/SettingsPage.sidenav.test.tsx and e2e/flows/117-settings-diag-more.spec.ts"
+      },
+      {
+        "behavior": "Choosing a side-navigation row opens that section at /settings/<id>",
+        "disposition": "tested",
+        "evidence": "client/src/pages/SettingsPage.sidenav.test.tsx and e2e/flows/117-settings-diag-more.spec.ts"
+      },
+      {
+        "behavior": "A phone keeps the list page and has no side navigation",
+        "disposition": "tested",
+        "evidence": "client/src/pages/SettingsPage.sidenav.test.tsx and client/src/pages/SettingsPage.phone.test.tsx"
+      },
+      {
+        "behavior": "Observation sources rows are padded panel rows and Refresh sources is the shared button",
+        "disposition": "tested",
+        "evidence": "client/src/components/org/observationViews.test.tsx"
+      },
+      {
+        "behavior": "Inbox and Triage filter pills are light with the chosen one dark at phone, tablet and desktop width",
+        "disposition": "tested",
+        "evidence": "e2e/flows/126-tablet-header-and-pills.spec.ts and client/src/styles/on-photo-legibility.test.ts"
+      },
+      {
+        "behavior": "A focused filter pill shows a dark focus mark inside the pill",
+        "disposition": "tested",
+        "evidence": "e2e/flows/126-tablet-header-and-pills.spec.ts"
+      },
+      {
+        "behavior": "The tablet Task Detail header carries Grade, Tests, Serves, the project and the Shiplog link",
+        "disposition": "tested",
+        "evidence": "client/src/components/external/mission/MissionTopRow.tablet.test.tsx and e2e/flows/126-tablet-header-and-pills.spec.ts"
+      },
+      {
+        "behavior": "The tablet Info tab does not repeat those items and a real phone keeps them in Info",
+        "disposition": "tested",
+        "evidence": "client/src/components/external/taskDetailPhone.test.tsx and e2e/flows/126-tablet-header-and-pills.spec.ts"
+      },
+      {
+        "behavior": "Native iPhone and iPad rendering of the new Settings navigation and pills",
+        "disposition": "untestable",
+        "reason_code": "requires-physical-device",
+        "reason": "only Chromium is available here; native device checks are a separate pending step of the campaign"
+      }
+    ],
+    "counts": {
+      "testable": 9,
+      "tested": 9,
+      "untestable": 1,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "acs": 4,
+      "covered_acs": 4
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "runner": "npm.cmd --prefix client run test:e2e:chromium -- e2e/flows/117-settings-diag-more.spec.ts e2e/flows/126-tablet-header-and-pills.spec.ts e2e/flows/04-settings.spec.ts",
+    "exit_code": 0,
+    "tests_run": 23,
+    "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\settings-nav-polish-gaps\\.shipwright\\runs\\iterate-2026-12-16-settings-nav-polish\\surface_verification.log",
+    "timestamp": "2026-12-16T11:03:16.560Z",
+    "attempts": 1
+  }
+}

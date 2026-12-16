@@ -62,6 +62,7 @@ describe("original observation", () => {
 });
 
 describe("observation source status", () => {
+  // @covers FR-01.38
   it("shows source-specific counts and distinguishes a failed refresh from an empty status", async () => {
     const date = "2026-12-15T10:00:00.000Z";
     const fetch = vi.fn()
@@ -80,6 +81,9 @@ describe("observation source status", () => {
     expect(within(claude).getByText("0")).toBeVisible();
     expect(within(codex).getByText("Could not read source")).toBeVisible();
     expect(within(codex).queryByText("0")).toBeNull();
+    // the sources sit in padded panel forms and the refresh is the shared outline button.
+    expect(claude.parentElement).toHaveClass("org-form");
+    expect(screen.getByRole("button", { name: "Refresh sources" })).toHaveClass("btn-row-level");
     fireEvent.click(screen.getByRole("button", { name: "Refresh sources" }));
     await waitFor(() => expect(screen.getAllByText("Status unknown")).toHaveLength(2));
     fireEvent.click(screen.getByRole("button", { name: "Refresh sources" }));

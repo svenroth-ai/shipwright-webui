@@ -236,3 +236,21 @@ html[data-width="compact"] .page-title:has(.sl-title) { max-width: 100%; }
     white-space: normal; overflow-wrap: anywhere;
   }
 }
+
+/* Settings side navigation (tablet and desktop, FR-01.38). */
+.settings-side-nav { flex: none; width: 240px; align-self: flex-start; position: sticky; top: 0; }
+/* `.card` only resets the on-photo tokens (it carries no surface), so the nav draws its own,
+   the same solid surface the cards beside it use (settingsCardStyle). */
+.settings-side-nav ul {
+  overflow: hidden; padding: 4px; margin: 0; list-style: none;
+  background: var(--color-surface); border: 1px solid var(--color-border);
+  border-radius: var(--radius-card); box-shadow: var(--shadow-sm);
+}
+.settings-side-row {
+  display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 8px 12px;
+  border-radius: 8px; color: var(--body); font-size: 14px; font-weight: 500; text-decoration: none;
+}
+.settings-side-row:hover { background: var(--inset); }
+.settings-side-row[aria-current="page"] { background: var(--inset); font-weight: 700; box-shadow: inset 3px 0 0 var(--color-primary); }
+.settings-side-row:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+@media (pointer: coarse) { .settings-side-row { min-height: 44px; } }

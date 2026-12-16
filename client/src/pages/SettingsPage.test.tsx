@@ -42,12 +42,13 @@ describe("SettingsPage", () => {
     expect(screen.queryByText("Launcher preferences")).toBeNull();
   });
 
+  // @covers FR-01.38
   it("renders the actions-config surface", async () => {
     renderPage();
     await waitFor(() =>
       expect(screen.getByTestId("settings-configure-actions")).toBeInTheDocument(),
     );
-    expect(screen.getByText("Configure actions")).toBeInTheDocument();
+    expect(within(screen.getByTestId("settings-configure-actions")).getByText("Configure actions")).toBeInTheDocument();
   });
 
   // @covers FR-01.75

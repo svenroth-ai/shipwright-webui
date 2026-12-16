@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "## Review findings\n\n1. **Approach \u2014 medium \u2014 \"other cards stay mounted but hidden\" on Settings**\n   Keeping all cards mounted-but-hidden to preserve typed input is sound, but it means every settings group's data hooks run on every visit, and any card with polling or focusable controls becomes a hidden keyboard tab stop. Hidden cards must be `inert`/`aria-hidden` with their content removed from tab order, or the keyboard user tabbles into invisible fields. Suggest: hide via conditional rendering for keyboard reachability but keep a per-card draft state lift (or use `hidden` attribute, which browsers exclude from tab order natively \u2014 verify).\n\n2. **Risk \u2014 medium \u2014 repointing 12 E2E specs to `/settings/<id>`**\n   Any spec that navigated to `/settings` and interacted with a *second* card without URL navigation (clicking an anchor, scrolling) will now pass against the wrong card silently if the first card happens to contain a matching selector. Audit each repointed spec for what it actually asserts; consider adding a `waitForURL` so each spec proves it landed on the intended section.\n\n3. **Edge-case \u2014 medium \u2014 `/settings/<unknown>` falls back to the first card**\n   The stated fallback (first card shown for unknown ids) is fine, but decide the URL: does the address bar keep the unknown id (a page whose URL lies about its content), redirect/replace to `/settings/general`, or show a \"no such section\" state? A silent mismatch breaks deep links, back/forward, and any bookmark. Suggest `replace` to the canonical first-section URL.\n\n4. **Edge-case \u2014 low \u2014 phone layout regression**\n   Item 1 says \"Phone unchanged\" but the shared component changes (SettingsSideNav renders on phone as the list page). Verify the phone list still renders its own route and that the `hidden` desktop cards don't leak their mount effects (queries firing, localStorage writes) into the phone list page \u2014 the existing phone-Settings E2E specs must stay untouched.\n\n5. **Edge-case \u2014 low \u2014 draft preservation vs. navigation**\n   The stated motivation is \"typed input survives a rotation.\" Confirm the same preservation applies when the operator navigates *away* from Settings entirely and back \u2014 if cards unmount on route change, the rotation argument only holds within the page, which is the weaker guarantee. If drafts must survive route changes too, state that explicitly now (it changes the persistence mechanism).\n\n6. **Approach \u2014 low \u2014 items 2\u20134 are trivial and well-scoped**\n   Reusing org-row padding, unifying pill styles, and adding the tablet header sub-row are consistent with the spec's existing patterns (iterate-2026-12-16 ACs). No abstraction concerns; the one-card-at-a-time rejection of the anchor-list alternative is reasonable given the phone precedent.\n\n7. **Risk \u2014 low \u2014 `btn-secondary has no CSS` (item 2)**\n   Swapping to `ax-btn2` to fix a missing style suggests other callers of the dead `btn-secondary` class may exist. A one-line grep for remaining `btn-secondary` usages belongs in this change (either delete the class or note why it stays).\n\n8. **Dependency \u2014 low \u2014 spec 117 rewrite + new spec 126**\n   Rewriting spec 117 (rather than repointing) risks losing coverage of what it previously asserted. Diff the old assertions against the new spec before deleting; keep any assertion that still describes real behavior.\n\n## Overall assessment\n\nThe approach is sound and proportionate \u2014 a navigation/visual polish with a sensible one-card-at-a-time model and clear test follow-through. The main revision needed is the keyboard/inert handling of the hidden cards and an explicit decision on the unknown-section URL.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "1. **Category:** risk \u00b7 **Severity:** medium  \n   **Finding:** Keeping every Settings card mounted preserves drafts, but visual hiding alone leaves any mount-triggered requests and polling active. This matters if a Settings card invokes an external probe when it mounts, since opening any section would then invoke that probe.  \n   **Suggestion:** Check the cards for mount-triggered work and gate it on section visibility where needed. Verify that switching sections or rotating preserves a draft and that opening an unrelated section does not trigger the probe.\n\n2. **Category:** edge-case \u00b7 **Severity:** medium  \n   **Finding:** `/settings/<unknown>` shows the first card on wide screens, but the plan leaves the phone behavior and active navigation state unspecified. A stale bookmark can show different content after rotation, and the visible card may have no matching `aria-current` link.  \n   **Suggestion:** Resolve unknown section IDs consistently across layouts. Reuse the section list to replace an invalid URL with a valid Settings destination, and verify that the displayed card and current navigation item agree.\n\n3. **Category:** edge-case \u00b7 **Severity:** medium  \n   **Finding:** The added Task Detail metadata can compete with the title and actions at the narrow end of the four-tab tablet layout. The plan also describes header visibility in terms of the four-tab tablet layout and Info visibility in terms of \u201cnon-compact\u201d width, which leaves room for the two conditions to diverge during rotation.  \n   **Suggestion:** Use the same layout decision for both placements. At the narrowest supported tablet width, check a long project name with every chip present and verify that the links remain reachable, the header fits, and the terminal stays connected through rotation.\n\nThe approach is sound and proportionate. Resolve the Settings route behavior, verify that hidden cards stay quiet, and check the Task Detail breakpoint before merging. The mini-plan introduces no apparent new security boundary.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "iterate",
+  "capture": {
+    "run_id": "iterate-2026-12-16-settings-nav-polish",
+    "at": "2026-12-16T10:17:27.193603+00:00"
+  },
+  "verdicts": {
+    "glm": "revise",
+    "openai": "revise"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=revise, openai=revise"
+  }
+}

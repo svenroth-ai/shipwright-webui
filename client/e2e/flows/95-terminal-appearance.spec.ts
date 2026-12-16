@@ -128,7 +128,7 @@ test.describe("FR-01.28 — terminal appearance", () => {
     const cwd = await makeCwd();
     const taskId = await createTask(request, cwd);
     try {
-      await page.goto("/settings");
+      await page.goto("/settings/terminal");
       const select = page.getByTestId("settings-terminal-appearance-select");
       await expect(select).toBeVisible();
       await select.selectOption("light");
