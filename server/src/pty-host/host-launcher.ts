@@ -8,8 +8,11 @@
  */
 import { spawn as spawnChild } from "node:child_process";
 import net from "node:net";
+import { sep as nodePathSep } from "node:path";
+import lockfile from "proper-lockfile";
+import { mkdirSync } from "node:fs";
 import {
-  ensureEndpointDir, hostPaths, installRuntime, readOrCreateToken,
+  ensureEndpointDir, ensurePrivateRoot, hostPaths, installRuntime, readOrCreateToken,
 } from "./host-runtime.js";
 import { HostLink, createHostSpawnFn } from "./host-client.js";
 import {
@@ -113,6 +116,9 @@ export async function connectOrStartHost(opts: HostLauncherOptions): Promise<Hos
   const log = opts.log ?? (() => {});
   const paths = hostPaths(opts.dataDir);
   ensureEndpointDir(paths.endpoint);
+  if (!ensurePrivateRoot(paths.root).restricted) {
+    log("[pty-host] could not restrict the host directory to the current user; the token file is the only guard");
+  }
   const token = readOrCreateToken(paths.tokenFile);
 
   let probe = await probeHost(paths.endpoint, token);
@@ -122,18 +128,42 @@ export async function connectOrStartHost(opts: HostLauncherOptions): Promise<Hos
     throw new Error(`pty host present but unusable (${probe.reason})`);
   }
   if (!probe.ok) {
-    const { entry, version } = installRuntime(paths.root, opts.distDir);
-    log(`[pty-host] starting host ${version}`);
-    await startHost(opts, entry, version, token);
-    const deadline = Date.now() + (opts.startTimeoutMs ?? 8000);
-    do {
-      await new Promise((r) => setTimeout(r, 150));
+    // Two servers (dev + production, or a quick restart) must not both start a host: serialize
+    // the start per data directory and probe again once the lock is ours.
+    mkdirSync(paths.root, { recursive: true });
+    const release = await lockfile.lock(paths.root, {
+      lockfilePath: `${paths.root}${nodePathSep}start.lock`, stale: 30_000, realpath: false,
+      retries: { retries: 40, minTimeout: 100, maxTimeout: 250 },
+    });
+    try {
       probe = await probeHost(paths.endpoint, token);
-    } while (!probe.ok && Date.now() < deadline);
+      if (!probe.ok) {
+        const { entry, version } = installRuntime(paths.root, opts.distDir);
+        log(`[pty-host] starting host ${version}`);
+        await startHost(opts, entry, version, token);
+        const deadline = Date.now() + (opts.startTimeoutMs ?? 8000);
+        do {
+          await new Promise((r) => setTimeout(r, 150));
+          probe = await probeHost(paths.endpoint, token);
+        } while (!probe.ok && Date.now() < deadline);
+      }
+    } finally {
+      await release();
+    }
     if (!probe.ok) throw new Error(`pty host did not come up (${probe.reason})`);
   }
 
-  const link = new HostLink(() => net.createConnection(paths.endpoint), token, (reason) => log(`[pty-host] ${reason}`));
+  const link = new HostLink(
+    () => net.createConnection(paths.endpoint),
+    token,
+    (reason) => log(`[pty-host] ${reason}`),
+    (inHost) => {
+      // Iteration 1 cannot re-attach: say so loudly instead of letting the operator guess.
+      if (inHost > 0) {
+        log(`[pty-host] WARNING: ${inHost} session(s) from an earlier server run are still alive in the host and are NOT re-attached yet; re-opening their tasks starts a second session`);
+      }
+    },
+  );
   link.open();
   return { spawn: createHostSpawnFn(link), detach: () => link.close() };
 }

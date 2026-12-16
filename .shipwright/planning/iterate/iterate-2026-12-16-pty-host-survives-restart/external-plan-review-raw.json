@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "## Review Findings\n\n**Category: edge-case \u2014 Severity: medium**\n**Finding:** The spec keeps `PtyHandleApi` synchronous by returning a proxy immediately and queuing frames \"until the host answers hello.\" But if the host fails to start (or hello times out), what happens to frames already written by the user (keystrokes, resize events)? The design says failures arrive as `onExit(-1)`, but queued writes that were silently dropped mean user keystrokes vanish with no error at write time.\n**Suggestion:** Define explicitly: either buffer-and-replay is guaranteed up to a bound, or the handle errors synchronously at spawn if hello hasn't completed within N ms. Test the \"hello never arrives\" path, not just link-cut-after-hello.\n\n**Category: edge-case \u2014 Severity: medium**\n**Finding:** No stated handling for the server *restarting into hosted mode while an old host from a previous run is still alive*. Iterate 2 delivers adoption, but iterate 1's launcher \"probes\" \u2014 if it finds an existing host from a prior (possibly older/incompatible) server, does it reuse it, kill it, or start a second? Two hosts writing competing `host.json`/`host.token` files would silently break both. This is a real state even in iterate 1 (user restarts server, doesn't get adoption, restarts again).\n**Suggestion:** Specify the probe outcome: if a live host is found and not adopted, either refuse hosted mode with a clear message or kill it cleanly. Don't leave it undefined.\n\n**Category: risk \u2014 Severity: medium**\n**Finding:** Detaching instead of killing on shutdown means hosted ptys are now orphaned processes that outlive intentional shutdowns *and crashes*. If the server is being shut down to *upgrade* or *uninstall*, or the user simply stops using the app, running claude sessions persist indefinitely, consuming resources and holding port handles. The idle-exit behavior mitigates this only for idle hosts.\n**Suggestion:** At minimum document the orphan lifecycle (idle timeout covers active sessions how?), and ensure the host's idle detection accounts for sessions with running processes \u2014 an active claude session should never be reaped by \"idle exit.\"\n\n**Category: security \u2014 Severity: medium**\n**Finding:** The token file in `<dataDir>/pty-host/` authenticates the local endpoint, but the plan doesn't state what stops a same-machine user with access to the dataDir (0600 mitigates only if the directory perms are also enforced \u2014 Windows named pipe ACLs are not 0600-style) from impersonating the server or connecting to a stale host. Also: does the host verify the *client* holds the token, or only that the token matches the file? If only file-match, any process reading the file can connect.\n**Suggestion:** Confirm mutual expectations: host validates token per-connection, token is regenerated per host start, and stale-token hosts refuse old connections after a server restart (relevant even pre-adoption, since iterate 1 leaves hosts alive across restarts).\n\n**Category: dependency \u2014 Severity: low**\n**Finding:** \"Runtime copy of node-pty\" implies copying/extracting native binaries into `<dataDir>/pty-host/runtime/<hash>/`. This needs the host to locate or install a compatible node runtime at that path (node-pty is a native addon \u2014 it requires a node binary and matching ABI). The plan mentions \"real compiled host\" in tests but not how the host binary/node runtime is provisioned in production, especially per-hash ABI matching against the server's node version.\n**Suggestion:** Make the runtime provisioning step explicit in the launcher; verify behavior when the app's node version changes (hash changes) \u2014 old hosts should still run on their pinned copy, and the install path needs a failure fallback.\n\n**Category: approach \u2014 Severity: low**\n**Finding:** The file layout (protocol, host-core, host-main, host-client, host-runtime, host-launcher \u2014 six modules) plus fallback path plus intermediate launcher process is substantial for an opt-in iteration 1. This is not over-production per se \u2014 the two-iterate split is reasonable and the intermediate-exit trick is justified for tree-kill survival \u2014 but the in-process fallback means every bug fixed in hosted mode may need mirroring in the fallback path. \n**Suggestion:** Ensure the fallback shares PtyManager/host-core logic rather than duplicating it, so the two paths can't diverge.\n\n## Overall Assessment\n\nThe approach is sound and well-scoped: the host/client split, synchronous proxy with frame queuing, and tree-kill-safe launch are all correct choices, and the empirical probes are reassuring. The main gaps are under-specified lifecycle states that iterate 1 *creates* (hosts outliving restarts without adoption, stale-host probe outcomes, orphaned sessions on shutdown) and the hello-failure/queued-frame drop behavior \u2014 these should be pinned down before this ships even behind a flag.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "1. **Category** approach \u00b7 **Severity** high  \n   **Finding.** Iteration 1 can leave a Claude session running after restart, but the restarted server has no way to reconnect the user to it. If the existing terminal flow opens a replacement for the same task, both sessions can operate in the same working directory. The idle-exit probe also leaves open what happens to a host with a live, unreachable PTY.  \n   **Suggestion.** Keep the flag experimental until re-adoption ships. For iteration 1, define how operators identify and explicitly terminate retained sessions, and test what happens when they reopen the same task after a restart.\n\n2. **Category** edge-case \u00b7 **Severity** high  \n   **Finding.** The fallback boundary is ambiguous. If the host spawns a PTY and the connection drops before the client learns the outcome, retrying in-process can start a second Claude session. If the connection drops after the handle is active, the server also needs to resolve that handle and release its `PtyManager` state.  \n   **Suggestion.** Permit fallback only before a spawn request can reach the host. Put a deadline on the initial handshake, bound the pre-handshake queue, and settle affected proxy handles exactly once on disconnect. Add a test that cuts the link after the host accepts spawn but before the client learns the outcome.\n\n3. **Category** security \u00b7 **Severity** high  \n   **Finding.** The design relies on a `0600` token file for authentication, but POSIX mode bits do not establish a Windows file ACL. If the token inherits permissions that let another local account read it, the command allowlist still permits that account to launch an allowed shell as the host user.  \n   **Suggestion.** Verify that the token and its parent directory are accessible only to the intended Windows account and that the named pipe enforces the intended local access boundary. Test that a second ordinary Windows account cannot read the token or authenticate to the host.\n\n4. **Category** risk \u00b7 **Severity** medium  \n   **Finding.** The launcher probes, installs, and starts the host while the old host can independently exit and remove `host.json`. With overlapping startups against the same data directory, or a restart during idle exit, a probe may go stale or an exiting host may remove a successor\u2019s discovery record.  \n   **Suggestion.** Serialize host startup per data directory, and ensure an exiting host removes only its own discovery record. Exercise overlapping starts and a connection attempt during idle shutdown.\n\nThe separate PTY owner is a sound approach, and the reported Windows process-tree probe addresses the central failure mode. This review is based on the supplied specification and mini-plan because the workspace could not be inspected. The opt-in path needs explicit session lifecycle, fallback, and Windows access-control guarantees before it is ready for use.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "iterate",
+  "capture": {
+    "run_id": "iterate-2026-12-16-pty-host-survives-restart",
+    "at": "2026-12-16T12:42:32.941374+00:00"
+  },
+  "verdicts": {
+    "glm": "revise",
+    "openai": "revise"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=revise, openai=revise"
+  }
+}

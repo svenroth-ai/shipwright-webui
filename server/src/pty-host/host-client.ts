@@ -26,6 +26,8 @@ import {
 export const HOST_SPAWN_FAILED_EXIT = -1;
 /** Frames queued while the link is not ready; beyond this the link is treated as dead. */
 const MAX_QUEUED_FRAMES = 10_000;
+/** The host must answer hello within this window, or the link is dead (queued input is never held forever). */
+export const HANDSHAKE_TIMEOUT_MS = 5000;
 
 type ExitCb = (e: { exitCode: number; signal?: number }) => void;
 type DataCb = (data: string) => void;
@@ -40,6 +42,7 @@ export class HostLink {
   private socket: Socket | null = null;
   private ready = false;
   private dead = false;
+  private handshakeTimer: NodeJS.Timeout | null = null;
   private readonly queue: ClientFrame[] = [];
   private readonly proxies = new Map<string, Proxy>();
 
@@ -47,7 +50,14 @@ export class HostLink {
     private readonly connect: () => Socket,
     private readonly token: string,
     private readonly onLinkLost: (reason: string) => void = () => {},
+    private readonly onReady: (sessionsInHost: number) => void = () => {},
+    private readonly handshakeTimeoutMs: number = HANDSHAKE_TIMEOUT_MS,
   ) {}
+
+  /** True once the link failed or was closed; a dead link never comes back (a new HostLink is needed). */
+  get isDead(): boolean {
+    return this.dead;
+  }
 
   /** Open the link. Call once; frames sent earlier or later are queued until `ready`. */
   open(): void {
@@ -64,6 +74,10 @@ export class HostLink {
     socket.on("connect", () => {
       socket.write(encodeFrame({ t: "hello", token: this.token, protocol: HOST_PROTOCOL_VERSION }));
     });
+    this.handshakeTimer = setTimeout(() => {
+      if (!this.ready) this.lost("host did not answer hello in time");
+    }, this.handshakeTimeoutMs);
+    this.handshakeTimer.unref?.();
   }
 
   send(frame: ClientFrame): void {
@@ -84,6 +98,7 @@ export class HostLink {
 
   close(): void {
     this.dead = true;
+    if (this.handshakeTimer) clearTimeout(this.handshakeTimer);
     this.socket?.destroy();
   }
 
@@ -91,7 +106,9 @@ export class HostLink {
     if (!f || typeof f !== "object") return;
     if (f.t === "ready") {
       this.ready = true;
+      if (this.handshakeTimer) clearTimeout(this.handshakeTimer);
       for (const q of this.queue.splice(0)) this.socket?.write(encodeFrame(q));
+      this.onReady(f.sessions);
     } else if (f.t === "data") {
       for (const cb of this.proxies.get(f.id)?.data ?? []) cb(f.data);
     } else if (f.t === "exit") {
@@ -113,6 +130,8 @@ export class HostLink {
   private lost(reason: string): void {
     if (this.dead) return;
     this.dead = true;
+    if (this.handshakeTimer) clearTimeout(this.handshakeTimer);
+    this.socket?.destroy();
     for (const id of this.proxies.keys()) this.finish(id, { exitCode: HOST_SPAWN_FAILED_EXIT });
     this.onLinkLost(reason);
   }
@@ -121,6 +140,9 @@ export class HostLink {
 /** Build the PtySpawnFn that PtyManager gets instead of the in-process node-pty one. */
 export function createHostSpawnFn(link: HostLink): PtySpawnFn {
   return (shell, args, opts): PtyHandleApi => {
+    // A dead link would swallow the spawn silently. Throwing here reaches PtyManager's
+    // spawn try/catch (PtySpawnFailedError), so the caller gets a clean refusal instead.
+    if (link.isDead) throw new Error("pty host link is down");
     const id = randomUUID();
     const proxy = link.register(id);
     const env: Record<string, string> = {};

@@ -1,0 +1,162 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-16-pty-host-survives-restart",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-16T12:40:27.769231+00:00",
+      "disposition": "closed by reason_code independent-review-follows",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "independent-review-follows"
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "The spec keeps `PtyHandleApi` synchronous by returning a proxy immediately and queuing frames \"until the host answers hello.\" But if the host fails to start (or hello times out), what happens to frames already written by the user (keystrokes, resize events)? The design says failures arrive as `onExit(-1)`, but queued writes that were silently dropped mean user keystrokes vanish with no error at write time.",
+          "suggestion": "Define explicitly: either buffer-and-replay is guaranteed up to a bound, or the handle errors synchronously at spawn if hello hasn't completed within N ms. Test the \"hello never arrives\" path, not just link-cut-after-hello.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "No stated handling for the server restarting into hosted mode while an old host from a previous run is still alive. Iterate 2 delivers adoption, but iterate 1's launcher \"probes\" — if it finds an existing host from a prior (possibly older/incompatible) server, does it reuse it, kill it, or start a second? Two hosts writing competing `host.json`/`host.token` files would silently break both. This is a real state even in iterate 1 (user restarts server, doesn't get adoption, restarts again).",
+          "suggestion": "Specify the probe outcome: if a live host is found and not adopted, either refuse hosted mode with a clear message or kill it cleanly. Don't leave it undefined.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "Detaching instead of killing on shutdown means hosted ptys are now orphaned processes that outlive intentional shutdowns and crashes. If the server is being shut down to upgrade or uninstall, or the user simply stops using the app, running claude sessions persist indefinitely, consuming resources and holding port handles. The idle-exit behavior mitigates this only for idle hosts.",
+          "suggestion": "At minimum document the orphan lifecycle (idle timeout covers active sessions how?), and ensure the host's idle detection accounts for sessions with running processes — an active claude session should never be reaped by \"idle exit.\"",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "security",
+          "file": null,
+          "line": null,
+          "finding": "The token file in `<dataDir>/pty-host/` authenticates the local endpoint, but the plan doesn't state what stops a same-machine user with access to the dataDir (0600 mitigates only if the directory perms are also enforced — Windows named pipe ACLs are not 0600-style) from impersonating the server or connecting to a stale host. Also: does the host verify the client holds the token, or only that the token matches the file? If only file-match, any process reading the file can connect.",
+          "suggestion": "Confirm mutual expectations: host validates token per-connection, token is regenerated per host start, and stale-token hosts refuse old connections after a server restart (relevant even pre-adoption, since iterate 1 leaves hosts alive across restarts).",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "dependency",
+          "file": null,
+          "line": null,
+          "finding": "\"Runtime copy of node-pty\" implies copying/extracting native binaries into `<dataDir>/pty-host/runtime/<hash>/`. This needs the host to locate or install a compatible node runtime at that path (node-pty is a native addon — it requires a node binary and matching ABI). The plan mentions \"real compiled host\" in tests but not how the host binary/node runtime is provisioned in production, especially per-hash ABI matching against the server's node version.",
+          "suggestion": "Make the runtime provisioning step explicit in the launcher; verify behavior when the app's node version changes (hash changes) — old hosts should still run on their pinned copy, and the install path needs a failure fallback.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "approach",
+          "file": null,
+          "line": null,
+          "finding": "The file layout (protocol, host-core, host-main, host-client, host-runtime, host-launcher — six modules) plus fallback path plus intermediate launcher process is substantial for an opt-in iteration 1. This is not over-production per se — the two-iterate split is reasonable and the intermediate-exit trick is justified for tree-kill survival — but the in-process fallback means every bug fixed in hosted mode may need mirroring in the fallback path.",
+          "suggestion": "Ensure the fallback shares PtyManager/host-core logic rather than duplicating it, so the two paths can't diverge.",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-16T12:43:19.179550+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Review Findings\n\n**Category: edge-case — Severity: medium**\n**Finding:** The spec keeps `PtyHandleApi` synchronous by returning a proxy immediately and queuing frames \"until the host answers hello.\" But if the host fails to start (or hello times out), what happens to frames already written by the user (keystrokes, resize events)? The design says failures arrive as `onExit(-1)`, but queued writes that were silently dropped mean user keystrokes vanish with no error at write time.\n**Suggestion:** Define explicitly: either buffer-and-replay is guaranteed up to a bound, or the handle errors synchronously at spawn if hello hasn't completed within N ms. Test the \"hello never arrives\" path, not just link-cut-after-hello.\n\n**Category: edge-case — Severity: medium**\n**Finding:** No stated handling for the server *restarting into hosted mode while an old host from a previous run is still alive*. Iterate 2 delivers adoption, but iterate 1's launcher \"probes\" — if it finds an existing host from a prior (possibly older/incompatible) server, does it reuse it, kill it, or start a second? Two hosts writing competing `host.json`/`host.token` files would silently break both. This is a real state even in iterate 1 (user restarts server, doesn't get adoption, restarts again).\n**Suggestion:** Specify the probe outcome: if a live host is found and not adopted, either refuse hosted mode with a clear message or kill it cleanly. Don't leave it undefined.\n\n**Category: risk — Severity: medium**\n**Finding:** Detaching instead of killing on shutdown means hosted ptys are now orphaned processes that outlive intentional shutdowns *and crashes*. If the server is being shut down to *upgrade* or *uninstall*, or the user simply stops using the app, running claude sessions persist indefinitely, consuming resources and holding port handles. The idle-exit behavior mitigates this only for idle hosts.\n**Suggestion:** At minimum document the orphan lifecycle (idle timeout covers active sessi […truncated]\n\n[openai] 1. **Category** approach · **Severity** high  \n   **Finding.** Iteration 1 can leave a Claude session running after restart, but the restarted server has no way to reconnect the user to it. If the existing terminal flow opens a replacement for the same task, both sessions can operate in the same working directory. The idle-exit probe also leaves open what happens to a host with a live, unreachable PTY.  \n   **Suggestion.** Keep the flag experimental until re-adoption ships. For iteration 1, define how operators identify and explicitly terminate retained sessions, and test what happens when they reopen the same task after a restart.\n\n2. **Category** edge-case · **Severity** high  \n   **Finding.** The fallback boundary is ambiguous. If the host spawns a PTY and the connection drops before the client learns the outcome, retrying in-process can start a second Claude session. If the connection drops after the handle is active, the server also needs to resolve that handle and release its `PtyManager` state.  \n   **Suggestion.** Permit fallback only before a spawn request can reach the host. Put a deadline on the initial handshake, bound the pre-handshake queue, and settle affected proxy handles exactly once on disconnect. Add a test that cuts the link after the host accepts spawn but before the client learns the outcome.\n\n3. **Category** security · **Severity** high  \n   **Finding.** The design relies on a `0600` token file for authentication, but POSIX mode bits do not establish a Windows file ACL. If the token inherits permissions that let another local account read it, the command allowlist still permits that account to launch an allowed shell as the host user.  \n   **Suggestion.** Verify that the token and its parent directory are accessible only to the intended Windows account and that the named pipe enforces the intended local access boundary. Test that a second ordinary Windows account cannot read the token or authenticate to the host.\n\n4. **Category** […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    }
+  }
+}

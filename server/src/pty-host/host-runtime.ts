@@ -9,6 +9,7 @@
  * `<version>` is a hash of the copied host files, so a changed host is a new
  * directory and a running old host keeps its own, untouched files.
  */
+import { execFileSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import {
   chmodSync, cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync,
@@ -56,6 +57,29 @@ export function ensureEndpointDir(endpoint: string): void {
   chmodSync(dir, 0o700);
 }
 
+/**
+ * Create the host's private directory and, on Windows, cut it down to the current user
+ * (POSIX mode bits mean nothing there). Best effort: a failure is reported to the caller
+ * as a thrown error only when the directory cannot be created at all; an ACL that cannot be
+ * tightened is logged by the caller via the returned flag.
+ */
+export function ensurePrivateRoot(root: string): { restricted: boolean } {
+  mkdirSync(root, { recursive: true, mode: 0o700 });
+  if (process.platform !== "win32") {
+    chmodSync(root, 0o700);
+    return { restricted: true };
+  }
+  const user = process.env.USERNAME;
+  if (!user) return { restricted: false };
+  const principal = process.env.USERDOMAIN ? `${process.env.USERDOMAIN}\\${user}` : user;
+  try {
+    execFileSync("icacls", [root, "/inheritance:r", "/grant:r", `${principal}:(OI)(CI)F`], { stdio: "ignore", windowsHide: true });
+    return { restricted: true };
+  } catch {
+    return { restricted: false };
+  }
+}
+
 /** The shared secret. Created once (0600) and reused, so a surviving host stays reachable. */
 export function readOrCreateToken(tokenFile: string): string {
   try {
@@ -72,6 +96,8 @@ export function readOrCreateToken(tokenFile: string): string {
 
 export function hostVersionOf(distDir: string): string {
   const h = createHash("sha256");
+  // The native module is built per node ABI: a different node must not reuse an old runtime copy.
+  h.update(`${process.versions.modules}:${process.platform}:${process.arch}`);
   for (const f of HOST_FILES) h.update(readFileSync(path.join(distDir, f)));
   return h.digest("hex").slice(0, 12);
 }

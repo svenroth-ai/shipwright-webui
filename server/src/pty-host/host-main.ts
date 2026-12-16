@@ -17,7 +17,7 @@
  */
 import { spawn as spawnChild } from "node:child_process";
 import { chmodSync, existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
-import { createServer, type Socket } from "node:net";
+import { createConnection as connectSocket, createServer, type Socket } from "node:net";
 import { fileURLToPath } from "node:url";
 import { PtyHostCore, type HostConn, type HostPty, type HostSpawnImpl } from "./host-core.js";
 import { HOST_PROTOCOL_VERSION, LineSplitter, encodeFrame, tryParse, type HostFrame } from "./protocol.js";
@@ -92,9 +92,18 @@ async function runHost(): Promise<void> {
     socket.on("error", () => socket.destroy());
   });
 
-  // A socket file left by a crashed host would make listen() fail with EADDRINUSE; the
-  // launcher only starts a host after a failed probe, so any file still here is stale.
-  if (process.platform !== "win32" && existsSync(endpoint)) unlinkSync(endpoint);
+  // A socket file left by a crashed host would make listen() fail with EADDRINUSE. But a
+  // concurrent launch may already have a LIVE host there: only remove the file when nobody
+  // answers on it (ECONNREFUSED), and step aside when somebody does.
+  if (process.platform !== "win32" && existsSync(endpoint)) {
+    const live = await new Promise<boolean>((resolve) => {
+      const probe = connectSocket(endpoint);
+      probe.once("connect", () => { probe.destroy(); resolve(true); });
+      probe.once("error", () => resolve(false));
+    });
+    if (live) process.exit(0);
+    unlinkSync(endpoint);
+  }
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);
     server.listen(endpoint, resolve);

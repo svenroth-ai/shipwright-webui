@@ -166,6 +166,52 @@ describe("host client <-> host over a real local socket", () => {
     expect(mgr.getLiveTaskIds().size).toBe(0);
   });
 
+  it("a host that never answers hello ends queued proxies within the deadline (no silent hang)", async () => {
+    const ep = endpoint();
+    const accepted: net.Socket[] = [];
+    const silent = net.createServer((sock) => { accepted.push(sock); sock.on("error", () => {}); /* accept, never answer */ });
+    await new Promise<void>((r) => silent.listen(ep, r));
+    try {
+      let lost = "";
+      const link = new HostLink(() => net.createConnection(ep), TOKEN, (r) => { lost = r; }, () => {}, 150);
+      link.open();
+      links.push(link);
+      const handle = createHostSpawnFn(link)("pwsh", [], { cwd: process.cwd() });
+      handle.write("typed before the host answered\r");
+      let exit: { exitCode: number } | null = null;
+      handle.onExit((e) => { exit = e; });
+      await until(() => exit !== null);
+      expect(exit).toEqual({ exitCode: HOST_SPAWN_FAILED_EXIT });
+      expect(lost).toMatch(/hello/);
+    } finally {
+      for (const sock of accepted) sock.destroy();
+      await new Promise<void>((r) => silent.close(() => r()));
+    }
+  });
+
+  it("a dead link refuses the next spawn synchronously (PtyManager turns it into PtySpawnFailedError)", async () => {
+    const rig = await startRig();
+    const link = openLink(rig);
+    const spawn = createHostSpawnFn(link);
+    spawn("pwsh", [], { cwd: process.cwd() });
+    await until(() => rig.ptys.length === 1);
+    for (const s of rig.sockets) s.destroy();
+    await until(() => link.isDead);
+    expect(() => spawn("pwsh", [], { cwd: process.cwd() })).toThrow(/link is down/);
+  });
+
+  it("reports the number of sessions already alive in the host on ready", async () => {
+    const rig = await startRig();
+    createHostSpawnFn(openLink(rig))("pwsh", [], { cwd: process.cwd() });
+    await until(() => rig.ptys.length === 1);
+    let seen = -1;
+    const second = new HostLink(() => net.createConnection(rig.ep), TOKEN, () => {}, (n) => { seen = n; });
+    second.open();
+    links.push(second);
+    await until(() => seen >= 0);
+    expect(seen).toBe(1);
+  });
+
   it("probeHost: ok with the token, refused with a wrong one, ENOENT when no host runs", async () => {
     const rig = await startRig();
     expect(await probeHost(rig.ep, TOKEN)).toEqual({ ok: true });
