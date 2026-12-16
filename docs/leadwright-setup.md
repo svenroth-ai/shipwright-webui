@@ -31,6 +31,19 @@ or choose registered and manually entered project folders. Each assistant uses
 one active skill. Switch it in the assistant's **Skill** setting in Org. If
 Leadwright is running, restart it from Org to load the added folders.
 
+## Add a shared profile (optional)
+
+After setup, choose **Set up shared profile (optional)**. Later, open **Org >
+Organization documents > Edit shared profile**. Add only the background
+and preferences every assistant should know. Assistants read the profile
+from their next session. It grants no permissions and imports no personal files.
+
+The editor creates `principal.md` on the first save if it is missing.
+The existing document viewer stays read-only. Approved learnings are
+shown separately and kept exactly as recorded. If the profile changes
+before you save, the editor keeps your draft so you can review it before
+loading the current profile.
+
 ## Choose what an assistant can do
 
 - **Purpose, skill and skill check.** Describe the job, choose the skill that
@@ -114,3 +127,22 @@ improvements and read a fresh preview.
 The advanced model task remains a separate board draft for a skill with one
 owner. Starting that draft can use model credit and edit the original. It
 leaves edits uncommitted. Use the scoped preview for shared improvements.
+
+
+## Prepare and activate a skill version
+
+From an unreviewed personal learning, choose **Prepare skill change**.
+Before you send a request, the dialog explains that preparation can cost
+up to USD 0.50 from the assistant's budget and shares the learning and
+limited skill context with Claude. A new draft replaces the previous draft
+for that skill. It changes no live files.
+It can propose updated instructions and a pure text transformation.
+Model preparation is separate from reviewing a learning or enabling an output check.
+
+Review the proposed files, examples and checks before activating.
+Activation changes the shared skill for the listed assistants and any
+other users of the same skill file. It grants no new tools or permissions.
+Choose **Skill versions** on the assistant page and **Load current versions**
+to read the prepared draft or the last installed version. You can explicitly
+roll back only the last activation, and only if its source still matches. This remains available
+after you mark the source learning reviewed.

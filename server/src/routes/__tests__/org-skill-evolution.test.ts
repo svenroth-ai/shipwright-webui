@@ -1,0 +1,69 @@
+import { Hono } from "hono";
+import { expect, it, vi } from "vitest";
+import type { LeadwrightCliOutcome, runLeadwrightOperatorCli } from "../../core/leadwright-cli-client.js";
+import { createOperatorRouteGuard } from "../../lib/operator-route-guard.js";
+import { resolveTrustedOrigins } from "../../lib/resolveTrustedOrigins.js";
+import { registerSkillEvolutionRoute } from "../org-skill-evolution.js";
+import { leadsRoot, write } from "./org-assistant.fixtures.js";
+
+const hash = "a".repeat(16);
+const token = "b".repeat(64);
+const version = { token, title: "Prepare clearer notes", summary: "Add a checklist.", line: 1, hash,
+  changes: [{ path: "SKILL.md", before: "# Notes", after: "# Notes\n- Check the summary." }],
+  checks: ["Skill check passed"], examples: [{ input: "Notes", expected: "Short summary" }] };
+const base = { skill: "planner", affected: ["planner"] };
+const success = (evolution: unknown): LeadwrightCliOutcome => ({
+  kind: "ok", reply: { ok: true, command: "skill evolve", contractVersion: 2, evolution },
+});
+
+function fixture(...responses: LeadwrightCliOutcome[]) {
+  write();
+  const run = vi.fn<typeof runLeadwrightOperatorCli>();
+  for (const response of responses) run.mockResolvedValueOnce(response);
+  const app = new Hono();
+  registerSkillEvolutionRoute(app, { leadsRoot, honoHost: "127.0.0.1", leadwrightCheckoutRoot: undefined,
+    operatorGuard: createOperatorRouteGuard({ policy: resolveTrustedOrigins({}), audit: () => {} }), runOperatorCli: run });
+  const post = (value: unknown, site = "same-origin") => app.request("/api/org/leads/planner/skill/evolve", {
+    method: "POST", body: JSON.stringify(value),
+    headers: { origin: "http://localhost:5173", "sec-fetch-site": site, "content-type": "application/json" },
+  });
+  return { post, run };
+}
+
+// @covers FR-01.83
+it("forwards only action selectors, checks identity and preserves the version details", async () => {
+  const { post, run } = fixture(success({ ...base, draft: version }), success({ ...base, draft: version }),
+    success({ ...base, current: version }), success(base));
+  const operations = [{ action: "prepare", line: 1, hash }, { action: "status" }, { action: "activate", token }, { action: "rollback", token }];
+  for (const [index, request] of operations.entries()) {
+    const response = await post(request);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual(index < 2 ? { ...base, draft: version } : index === 2 ? { ...base, current: version } : base);
+    expect(run.mock.calls[index]?.slice(1)).toEqual([["skill", "evolve", "planner"], {
+      leadsRoot, requiredCommandUsage: "skill evolve <id> --stdin", timeoutMs: index === 1 ? 30_000 : 180_000,
+      input: { evolution: request },
+    }]);
+  }
+});
+
+// @covers FR-01.83
+it("refuses cross-site requests, caller content and invalid coordinates before the CLI", async () => {
+  const { post, run } = fixture();
+  expect((await post({ action: "status" }, "cross-site")).status).toBe(403);
+  for (const body of [{ action: "status", code: "anything" }, { action: "activate", token: "short" },
+    { action: "prepare", line: 0, hash }, { action: "prepare", line: 1, hash, source: "learning" },
+    { action: "rollback", token, changes: [] }]) expect((await post(body)).status).toBe(400);
+  expect(run).not.toHaveBeenCalled();
+});
+
+// @covers FR-01.83
+it("rejects rewritten target paths, different learning hashes and stale write replies", async () => {
+  const { post } = fixture(success({ ...base, draft: { ...version, changes: [{ ...version.changes[0], path: "../SKILL.md" }] } }),
+    success({ ...base, draft: { ...version, hash: "c".repeat(16) } }), success({ ...base, current: version }),
+    success({ ...base, message: "Which summary is intended?" }));
+  expect((await post({ action: "status" })).status).toBe(502);
+  expect((await post({ action: "prepare", line: 1, hash })).status).toBe(502);
+  expect((await post({ action: "rollback", token })).status).toBe(502);
+  const clarification = await post({ action: "prepare", line: 1, hash });
+  expect(await clarification.json()).toEqual({ ...base, message: "Which summary is intended?" });
+});

@@ -1943,6 +1943,13 @@ write surface; gated, path-guarded, and concurrency-safe.
 - (AB) **(iterate-2026-12-08-7-org)** Given a phone, when the operator uses the Org page, the page of an assistant, the Last night page or the new-assistant wizard, then each shows one column with a way back in the title bar, and documents, logs and edit forms open as sheets from the bottom.
 - (AC) **(iterate-2026-12-09-revendor-leadwright-contracts)** Given a Leadwright state file written before Leadwright removed a setting from its assistant records, and some assistants in it still carry that setting, when the Org page or an assistant page reads the file, then the assistants show as usual and the file is not reported as invalid; a setting Leadwright never had still makes the file invalid.
 
+- The operator can optionally create or edit the shared profile from
+  Organization documents or after setup. The existing viewer remains
+  read-only. An edit preserves operator-approved learnings and shares
+  Leadwright’s promotion lock. A conflicting edit never replaces the
+  current profile. Assistants see the profile from their next session.
+  It grants no permissions and imports no personal files.
+
 ### FR-01.74 Codex CLI as an alternate task runtime ("Codex Light")
 
 - (E) **(iterate-2026-09-16-codex-light-webui)** Given a global
@@ -2141,6 +2148,14 @@ write surface; gated, path-guarded, and concurrency-safe.
   result offers a status check and a fresh preview before another attempt.
   The older model task stays separate and is refused for a shared skill,
   including when a previously prepared draft is about to start.
+
+- (F) A personal learning under review offers an explicit, budgeted skill
+  preparation step. Before requesting it, the operator sees the maximum
+  cost and the source context shared with Claude. Preparation does not
+  activate changes. Review shows exact file text, examples, checks and
+  affected assistants, including a warning about other users of the
+  source. Activation and rollback each require explicit confirmation.
+  Versions remain accessible after marking the learning reviewed.
 
 ## Quality Requirements
 

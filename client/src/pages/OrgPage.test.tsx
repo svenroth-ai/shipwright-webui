@@ -152,6 +152,7 @@ describe("OrgPage — presence-state branches", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+    expect(screen.getByRole("button", { name: "Set up shared profile (optional)" })).toBeVisible();
   });
 
   // @covers FR-01.71
