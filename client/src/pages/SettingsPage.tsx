@@ -75,7 +75,7 @@ export default function SettingsPage() {
   const { section } = useParams();
   const installMode = useInstallMode();
   const sections = visibleSettingsSections(standaloneView, installMode === "prompt" || installMode === "steps");
-  // An unknown or hidden card id falls back to the phone's list.
+  // An unknown or hidden card id falls back to the phone's list, and to the first card on a wider screen.
   const chosen = sections.find((s) => s.id === section);
   const open = phone ? chosen : undefined;
   const active = phone ? chosen : (chosen ?? sections[0]);

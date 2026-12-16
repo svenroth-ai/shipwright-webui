@@ -53,7 +53,7 @@ html[data-width="compact"] { --inbox-stone: #e9e6e1; }
 }
 .inbox-filter-chip:focus-visible {
   outline: 2px solid rgba(255, 255, 255, .85);
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 html[data-width="compact"] .inbox-filter-bar {
   position: sticky;
@@ -64,7 +64,7 @@ html[data-width="compact"] .inbox-filter-bar {
   background: var(--inbox-stone);
 }
 html[data-width="compact"] .inbox-filter-chip[aria-pressed="true"] { box-shadow: none; }
-html[data-width="compact"] .inbox-filter-chip:focus-visible { outline-color: #1c1917; outline-offset: 2px; }
+html[data-width="compact"] .inbox-filter-chip:focus-visible { outline-color: #1c1917; }
 
 /* Project card: dark glass, colour bar, header, rows */
 .inbox-group {

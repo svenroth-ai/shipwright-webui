@@ -189,6 +189,11 @@ describe("header menu", () => {
 
 // @covers FR-01.38
 describe("PhoneInfoHead", () => {
+  let restore: (() => void) | undefined;
+  afterEach(() => {
+    restore?.();
+    restore = undefined;
+  });
   const onBack = vi.fn();
   const head = (viewing: boolean, shown: boolean, description?: string) => (
     <MemoryRouter>
@@ -203,7 +208,7 @@ describe("PhoneInfoHead", () => {
   );
 
   it("carries the watcher, the instruments, the Ship's Log and the task's own brief", () => {
-    const restore = installViewport({ width: 390, touch: true });
+    restore = installViewport({ width: 390, touch: true });
     const view = render(head(false, false, "  A brief  "));
     expect(screen.queryByTestId("watch-stub")).toBeNull(); // hidden Info asks for nothing
     view.rerender(head(false, true, "  A brief  "));
@@ -211,17 +216,15 @@ describe("PhoneInfoHead", () => {
     expect(screen.getByTestId("instruments-stub")).toBeInTheDocument();
     expect(screen.getByTestId("mission-open-ships-log")).toHaveAttribute("href", "/projects");
     expect(screen.getByTestId("left-about")).toHaveTextContent("A brief");
-    restore();
   });
 
   it("a tablet leaves the project, instruments and Ship's Log to its header", () => {
-    const restore = installViewport({ width: 820, touch: true });
+    restore = installViewport({ width: 820, touch: true });
     render(head(false, true, "A brief"));
     expect(screen.getByTestId("watch-stub")).toBeInTheDocument();
     expect(screen.queryByTestId("instruments-stub")).toBeNull();
     expect(screen.queryByTestId("mission-open-ships-log")).toBeNull();
     expect(screen.queryByText("project")).toBeNull();
-    restore();
   });
 
   it("an opened document leaves only the way back", () => {

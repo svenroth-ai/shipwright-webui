@@ -42,8 +42,6 @@ function renderAt(width: number, path: string) {
   );
 }
 
-const cardArea = () => screen.getByTestId("settings-card-area");
-
 describe.each([820, 1440])("Settings side navigation at %i px", (width) => {
   // @covers FR-01.38
   it("lists the sections beside the first card when no section is given", async () => {
@@ -52,7 +50,8 @@ describe.each([820, 1440])("Settings side navigation at %i px", (width) => {
     expect(within(nav).getByRole("link", { name: "Terminal" })).toBeInTheDocument();
     expect(within(nav).getByRole("link", { name: "Reminder mail" })).toHaveAttribute("aria-current", "page");
     expect(screen.queryByTestId("nav-row-terminal")).toBeNull();
-    expect(cardArea().querySelector("[hidden]")).not.toBeNull();
+    expect(await screen.findByTestId("settings-reminder-mail")).toBeVisible();
+    expect(screen.getByTestId("settings-terminal")).not.toBeVisible();
   });
 
   // @covers FR-01.38
