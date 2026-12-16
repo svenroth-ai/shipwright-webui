@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "openai": {
+      "feedback": "- Category: regression\n- Severity: medium\n- File:line \u2014 `client/src/styles/inbox-cards.css:51`, `client/src/styles/triage-page.css:16`\n- Finding: On tablet and desktop, a selected pill already has a 2px inset white ring. Keyboard focus draws an equally sized white outline in the same position, so tabbing onto the selected pill produces no distinct focus cue. On phones, the focus outline matches the selected pill\u2019s dark fill. Both cases violate FR-01.38\u2019s visible keyboard focus requirement.\n- Suggestion: Give focus a contrasting outline that is visually distinct from the selection ring. Add a keyboard test that tabs onto an already-selected pill in both Inbox and Triage at phone and desktop widths.\n\n- Category: test\n- Severity: low\n- File:line \u2014 `client/e2e/flows/standalone-doors-and-settings.spec.ts:59`\n- Finding: The standalone Settings test checks for the absence of the Stack profiles card while visiting `/settings/codex`. It would still pass if Stack profiles appeared in the side navigation and could be opened, because the card stays hidden while Codex is selected.\n- Suggestion: Assert that the Stack profiles navigation entry is absent, then visit `/settings/stack-profiles` directly and verify that Settings shows its fallback section.\n\nShip-with-fixes. The changes cover the four requested surfaces, but the filter pills need a distinguishable keyboard focus indicator before shipping.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    },
+    "glm": {
+      "feedback": "**Findings**\n\n- Category: bug / edge-case\n- Severity: high\n- File: client/src/styles/inbox-cards.css:50-52 (`.inbox-filter-chip:focus-visible`) and client/src/styles/triage-page.css:16 (`.triage-tile:focus-visible`)\n- Finding: The pills were changed from dark-on-photo to light (`background: #fff`), but the focus style kept the white outline and the offset was flipped from `2px` (outside, against the dark photo) to `-2px` (inside, against the pill's own white background). The unpressed pill's focus ring is now white-on-white \u2014 invisible. The spec's Accessibility line (FR-01.38) requires every control to \"show a visible focus mark\", and FR-01.38's keyboard criteria rely on that.\n- Suggestion: Give the unpressed light pill a dark focus outline (e.g. `outline-color: #1c1917`) or restore a positive outline-offset so the ring lands on the surrounding ground; verify with a contrast check.\n\n- Category: test\n- Severity: medium\n- File: client/e2e/flows/126-tablet-header-and-pills.spec.ts:46-58\n- Finding: The new pill E2E only asserts background colours of pressed/unpressed tiles. It would pass with the invisible focus ring above (and with any regression in hover/focus affordances). The tablet-header test also never checks that the Shiplog link is reachable by keyboard or that the header content is actually absent on a phone.\n- Suggestion: Add a focus assertion (e.g. tab to a pill and assert a computed outline contrast against its background) and a phone-viewport case asserting the header testids have count 0 while the Info tab carries them.\n\n- Category: bug / edge-case\n- Severity: medium\n- File: client/src/components/external/mission/PhoneInfoHead.tsx:38 vs MissionTopRow.tsx:200-201\n- Finding: The same \"does the header carry project/Instruments/Shiplog\" decision is derived from two different sources: `PhoneInfoHead` uses `useWidthClass() !== \"compact\"`, while `MissionTopRow` uses `useTaskDetailLayout()`/`useIsCompactViewport()` and gates `TabletTaskLinks` on `phoneLayout`. Any viewport where these hooks disagree (e.g. a phone held landscape at 844 px where the layout says four-tab-phone but widthClass is \"medium\", or a boundary-width touch device) either duplicates the controls in both places or loses them entirely \u2014 the Info tab hides them (`headerHasThem`) while the header's sub-row may not render them.\n- Suggestion: Derive both sides from one shared hook value (pass the layout decision down as a prop, or have PhoneInfoHead use `useTaskDetailLayout`), so show/hide is a single source of truth.\n\n- Category: edge-case\n- Severity: low\n- File: client/src/pages/SettingsPage.tsx:78-81\n- Finding: On a wide screen an unknown or hidden section id (e.g. `/settings/stack-profiles` while Standalone view hides it) silently falls back to the *first* card with no indication the requested address was wrong. The URL stays at the bogus id, so the side-nav marks nothing as current and a reload repeats the fall-back \u2014 inconsistent with the phone path, which falls back to the list.\n- Suggestion: On a wide screen with an unresolvable section id, redirect to `/settings` (or the first section) so the address, nav highlight and card agree.\n\n- Category: test\n- Severity: low\n- File: client/src/components/external/mission/MissionTopRow.tablet.test.tsx:56-64\n- Finding: The \"phone leaves them to Info\" case only asserts the header Shiplog link is absent; it doesn't assert the Info-tab copies *appear* (that's covered only indirectly in taskDetailPhone.test.tsx with a different mock set). If the two components' gating diverged as above, this suite would still pass.\n- Suggestion: In the phone case, also render/assert the Info surface shows project chip + instruments + Shiplog, or add a cross-component consistency test using the same mocked width values for both components.\n\nNo security issues: the change touches only layout, CSS and tests; no new inputs, routes, or write surfaces. The SettingsPage restructure correctly preserves rotation-safe card mounting, and the side-nav `replace` history behaviour matches the stated intent.\n\nOverall: the Settings side-nav and tablet-header work is sound and well covered, but the pill focus-ring regression and the dual width-hook gating should be fixed before shipping.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "openrouter",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "code",
+  "capture": {
+    "run_id": "iterate-2026-12-16-settings-nav-polish",
+    "at": "2026-12-16T10:15:06.063589+00:00"
+  },
+  "verdicts": {
+    "openai": "revise",
+    "glm": "revise"
+  },
+  "statuses": {
+    "openai": "success",
+    "glm": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=revise, openai=revise"
+  }
+}

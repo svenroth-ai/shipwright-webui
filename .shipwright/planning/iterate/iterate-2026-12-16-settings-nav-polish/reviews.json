@@ -1,0 +1,253 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-16-settings-nav-polish",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-16T10:13:45.449616+00:00",
+      "disposition": "closed by reason_code independent-review-follows",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "independent-review-follows"
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 3,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "risk ·",
+          "file": null,
+          "line": null,
+          "finding": "Keeping every Settings card mounted preserves drafts, but visual hiding alone leaves any mount-triggered requests and polling active. This matters if a Settings card invokes an external probe when it mounts, since opening any section would then invoke that probe.",
+          "suggestion": "Check the cards for mount-triggered work and gate it on section visibility where needed. Verify that switching sections or rotating preserves a draft and that opening an unrelated section does not trigger the probe.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case ·",
+          "file": null,
+          "line": null,
+          "finding": "/settings/<unknown>` shows the first card on wide screens, but the plan leaves the phone behavior and active navigation state unspecified. A stale bookmark can show different content after rotation, and the visible card may have no matching `aria-current` link.",
+          "suggestion": "Resolve unknown section IDs consistently across layouts. Reuse the section list to replace an invalid URL with a valid Settings destination, and verify that the displayed card and current navigation item agree.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case ·",
+          "file": null,
+          "line": null,
+          "finding": "The added Task Detail metadata can compete with the title and actions at the narrow end of the four-tab tablet layout. The plan also describes header visibility in terms of the four-tab tablet layout and Info visibility in terms of “non-compact” width, which leaves room for the two conditions to diverge during rotation.",
+          "suggestion": "Use the same layout decision for both placements. At the narrowest supported tablet width, check a long project name with every chip present and verify that the links remain reachable, the header fits, and the terminal stays connected through rotation.  The approach is sound and proportionate. Resolve the Settings route behavior, verify that hidden cards stay quiet, and check the Task Detail breakpoint before merging. The mini-plan introduces no apparent new security boundary.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-16T10:17:40.312053+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Review findings\n\n1. **Approach — medium — \"other cards stay mounted but hidden\" on Settings**\n   Keeping all cards mounted-but-hidden to preserve typed input is sound, but it means every settings group's data hooks run on every visit, and any card with polling or focusable controls becomes a hidden keyboard tab stop. Hidden cards must be `inert`/`aria-hidden` with their content removed from tab order, or the keyboard user tabbles into invisible fields. Suggest: hide via conditional rendering for keyboard reachability but keep a per-card draft state lift (or use `hidden` attribute, which browsers exclude from tab order natively — verify).\n\n2. **Risk — medium — repointing 12 E2E specs to `/settings/<id>`**\n   Any spec that navigated to `/settings` and interacted with a *second* card without URL navigation (clicking an anchor, scrolling) will now pass against the wrong card silently if the first card happens to contain a matching selector. Audit each repointed spec for what it actually asserts; consider adding a `waitForURL` so each spec proves it landed on the intended section.\n\n3. **Edge-case — medium — `/settings/<unknown>` falls back to the first card**\n   The stated fallback (first card shown for unknown ids) is fine, but decide the URL: does the address bar keep the unknown id (a page whose URL lies about its content), redirect/replace to `/settings/general`, or show a \"no such section\" state? A silent mismatch breaks deep links, back/forward, and any bookmark. Suggest `replace` to the canonical first-section URL.\n\n4. **Edge-case — low — phone layout regression**\n   Item 1 says \"Phone unchanged\" but the shared component changes (SettingsSideNav renders on phone as the list page). Verify the phone list still renders its own route and that the `hidden` desktop cards don't leak their mount effects (queries firing, localStorage writes) into the phone list page — the existing phone-Settings E2E specs must stay untouched.\n\n5. **Edge-case — low — draft p […truncated]\n\n[openai] 1. **Category:** risk · **Severity:** medium  \n   **Finding:** Keeping every Settings card mounted preserves drafts, but visual hiding alone leaves any mount-triggered requests and polling active. This matters if a Settings card invokes an external probe when it mounts, since opening any section would then invoke that probe.  \n   **Suggestion:** Check the cards for mount-triggered work and gate it on section visibility where needed. Verify that switching sections or rotating preserves a draft and that opening an unrelated section does not trigger the probe.\n\n2. **Category:** edge-case · **Severity:** medium  \n   **Finding:** `/settings/<unknown>` shows the first card on wide screens, but the plan leaves the phone behavior and active navigation state unspecified. A stale bookmark can show different content after rotation, and the visible card may have no matching `aria-current` link.  \n   **Suggestion:** Resolve unknown section IDs consistently across layouts. Reuse the section list to replace an invalid URL with a valid Settings destination, and verify that the displayed card and current navigation item agree.\n\n3. **Category:** edge-case · **Severity:** medium  \n   **Finding:** The added Task Detail metadata can compete with the title and actions at the narrow end of the four-tab tablet layout. The plan also describes header visibility in terms of the four-tab tablet layout and Info visibility in terms of “non-compact” width, which leaves room for the two conditions to diverge during rotation.  \n   **Suggestion:** Use the same layout decision for both placements. At the narrowest supported tablet width, check a long project name with every chip present and verify that the links remain reachable, the header fits, and the terminal stays connected through rotation.\n\nThe approach is sound and proportionate. Resolve the Settings route behavior, verify that hidden cards stay quiet, and check the Task Detail breakpoint before merging. The mini-plan introduces  […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 4,
+      "findings": [
+        {
+          "severity": "low",
+          "category": null,
+          "file": "client/src/styles/triage-page.css",
+          "line": 16,
+          "finding": "Focus ring may still be clipped: .triage-tile:focus-visible draws its outline outside the pill; below the expanded width .triage-pills and .toggle-pills scroll sideways with overflow-x:auto and no padding. Fix: padding on the scrolling row or an inset outline.",
+          "suggestion": null,
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": null,
+          "file": "client/src/pages/SettingsPage.tsx",
+          "line": 78,
+          "finding": "Stale comment: an unknown or hidden card id falls back to the phone's list; on tablet/desktop it now shows the first card. Reword.",
+          "suggestion": null,
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": null,
+          "file": "client/src/components/external/taskDetailPhone.test.tsx",
+          "line": 584,
+          "finding": "New PhoneInfoHead tests call restore() at the end of the test body instead of afterEach; a failing assertion leaks the viewport stub.",
+          "suggestion": null,
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": null,
+          "file": "client/src/pages/SettingsPage.sidenav.test.tsx",
+          "line": 773,
+          "finding": "Weak assertion: querySelector('[hidden]') does not prove the first card is the one shown; assert settings-reminder-mail visible and another card not visible.",
+          "suggestion": null,
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-16T10:14:00.609794+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "d615c513bc41f2a644ad4670b936376bf7e2a821",
+      "payload_sha256": "1c4e1ba26a191070c119261d574b899f2a7516f403815e757f107faf695c82b5",
+      "payload_reviewed_commit": "d615c513bc41f2a644ad4670b936376bf7e2a821"
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-16T10:17:11.117292+00:00",
+      "disposition": "Stage 3 applies to migrations, concurrency, cross-plugin imports and irreversible operations; this CSS, routing-view and test change touches none of them",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "diff-below-threshold"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 7,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "bug / edge-case",
+          "file": "client/src/styles/inbox-cards.css:50-52 (`.inbox-filter-chip:focus-visible`) and client/src/styles/triage-page.css:16 (`.triage-tile:focus-visible`)",
+          "line": null,
+          "finding": "The pills were changed from dark-on-photo to light (`background: #fff`), but the focus style kept the white outline and the offset was flipped from `2px` (outside, against the dark photo) to `-2px` (inside, against the pill's own white background). The unpressed pill's focus ring is now white-on-white — invisible. The spec's Accessibility line (FR-01.38) requires every control to \"show a visible focus mark\", and FR-01.38's keyboard criteria rely on that.",
+          "suggestion": "Give the unpressed light pill a dark focus outline (e.g. `outline-color: #1c1917`) or restore a positive outline-offset so the ring lands on the surrounding ground; verify with a contrast check.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "test",
+          "file": "client/e2e/flows/126-tablet-header-and-pills.spec.ts:46-58",
+          "line": null,
+          "finding": "The new pill E2E only asserts background colours of pressed/unpressed tiles. It would pass with the invisible focus ring above (and with any regression in hover/focus affordances). The tablet-header test also never checks that the Shiplog link is reachable by keyboard or that the header content is actually absent on a phone.",
+          "suggestion": "Add a focus assertion (e.g. tab to a pill and assert a computed outline contrast against its background) and a phone-viewport case asserting the header testids have count 0 while the Info tab carries them.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug / edge-case",
+          "file": "client/src/components/external/mission/PhoneInfoHead.tsx:38 vs MissionTopRow.tsx:200-201",
+          "line": null,
+          "finding": "The same \"does the header carry project/Instruments/Shiplog\" decision is derived from two different sources: `PhoneInfoHead` uses `useWidthClass() !== \"compact\"`, while `MissionTopRow` uses `useTaskDetailLayout()`/`useIsCompactViewport()` and gates `TabletTaskLinks` on `phoneLayout`. Any viewport where these hooks disagree (e.g. a phone held landscape at 844 px where the layout says four-tab-phone but widthClass is \"medium\", or a boundary-width touch device) either duplicates the controls in both places or loses them entirely — the Info tab hides them (`headerHasThem`) while the header's sub-row may not render them.",
+          "suggestion": "Derive both sides from one shared hook value (pass the layout decision down as a prop, or have PhoneInfoHead use `useTaskDetailLayout`), so show/hide is a single source of truth.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "client/src/pages/SettingsPage.tsx:78-81",
+          "line": null,
+          "finding": "On a wide screen an unknown or hidden section id (e.g. `/settings/stack-profiles` while Standalone view hides it) silently falls back to the first card with no indication the requested address was wrong. The URL stays at the bogus id, so the side-nav marks nothing as current and a reload repeats the fall-back — inconsistent with the phone path, which falls back to the list.",
+          "suggestion": "On a wide screen with an unresolvable section id, redirect to `/settings` (or the first section) so the address, nav highlight and card agree.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "client/src/components/external/mission/MissionTopRow.tablet.test.tsx:56-64",
+          "line": null,
+          "finding": "The \"phone leaves them to Info\" case only asserts the header Shiplog link is absent; it doesn't assert the Info-tab copies appear (that's covered only indirectly in taskDetailPhone.test.tsx with a different mock set). If the two components' gating diverged as above, this suite would still pass.",
+          "suggestion": "In the phone case, also render/assert the Info surface shows project chip + instruments + Shiplog, or add a cross-component consistency test using the same mocked width values for both components.  No security issues: the change touches only layout, CSS and tests; no new inputs, routes, or write surfaces. The SettingsPage restructure correctly preserves rotation-safe card mounting, and the side-nav `replace` history behaviour matches the stated intent.  Overall: the Settings side-nav and tablet-header work is sound and well covered, but the pill focus-ring regression and the dual width-hook gating should be fixed before shipping.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "regression",
+          "file": "line — `client/src/styles/inbox-cards.css:51`, `client/src/styles/triage-page.css",
+          "line": 16,
+          "finding": "On tablet and desktop, a selected pill already has a 2px inset white ring. Keyboard focus draws an equally sized white outline in the same position, so tabbing onto the selected pill produces no distinct focus cue. On phones, the focus outline matches the selected pill’s dark fill. Both cases violate FR-01.38’s visible keyboard focus requirement.",
+          "suggestion": "Give focus a contrasting outline that is visually distinct from the selection ring. Add a keyboard test that tabs onto an already-selected pill in both Inbox and Triage at phone and desktop widths.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "line — `client/e2e/flows/standalone-doors-and-settings.spec.ts",
+          "line": 59,
+          "finding": "The standalone Settings test checks for the absence of the Stack profiles card while visiting `/settings/codex`. It would still pass if Stack profiles appeared in the side navigation and could be opened, because the card stays hidden while Codex is selected.",
+          "suggestion": "Assert that the Stack profiles navigation entry is absent, then visit `/settings/stack-profiles` directly and verify that Settings shows its fallback section.  Ship-with-fixes. The changes cover the four requested surfaces, but the filter pills need a distinguishable keyboard focus indicator before shipping.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-16T10:15:39.353631+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] **Findings**\n\n- Category: bug / edge-case\n- Severity: high\n- File: client/src/styles/inbox-cards.css:50-52 (`.inbox-filter-chip:focus-visible`) and client/src/styles/triage-page.css:16 (`.triage-tile:focus-visible`)\n- Finding: The pills were changed from dark-on-photo to light (`background: #fff`), but the focus style kept the white outline and the offset was flipped from `2px` (outside, against the dark photo) to `-2px` (inside, against the pill's own white background). The unpressed pill's focus ring is now white-on-white — invisible. The spec's Accessibility line (FR-01.38) requires every control to \"show a visible focus mark\", and FR-01.38's keyboard criteria rely on that.\n- Suggestion: Give the unpressed light pill a dark focus outline (e.g. `outline-color: #1c1917`) or restore a positive outline-offset so the ring lands on the surrounding ground; verify with a contrast check.\n\n- Category: test\n- Severity: medium\n- File: client/e2e/flows/126-tablet-header-and-pills.spec.ts:46-58\n- Finding: The new pill E2E only asserts background colours of pressed/unpressed tiles. It would pass with the invisible focus ring above (and with any regression in hover/focus affordances). The tablet-header test also never checks that the Shiplog link is reachable by keyboard or that the header content is actually absent on a phone.\n- Suggestion: Add a focus assertion (e.g. tab to a pill and assert a computed outline contrast against its background) and a phone-viewport case asserting the header testids have count 0 while the Info tab carries them.\n\n- Category: bug / edge-case\n- Severity: medium\n- File: client/src/components/external/mission/PhoneInfoHead.tsx:38 vs MissionTopRow.tsx:200-201\n- Finding: The same \"does the header carry project/Instruments/Shiplog\" decision is derived from two different sources: `PhoneInfoHead` uses `useWidthClass() !== \"compact\"`, while `MissionTopRow` uses `useTaskDetailLayout()`/`useIsCompactViewport()` and gates `TabletTaskLinks` on `pho […truncated]\n\n[openai] - Category: regression\n- Severity: medium\n- File:line — `client/src/styles/inbox-cards.css:51`, `client/src/styles/triage-page.css:16`\n- Finding: On tablet and desktop, a selected pill already has a 2px inset white ring. Keyboard focus draws an equally sized white outline in the same position, so tabbing onto the selected pill produces no distinct focus cue. On phones, the focus outline matches the selected pill’s dark fill. Both cases violate FR-01.38’s visible keyboard focus requirement.\n- Suggestion: Give focus a contrasting outline that is visually distinct from the selection ring. Add a keyboard test that tabs onto an already-selected pill in both Inbox and Triage at phone and desktop widths.\n\n- Category: test\n- Severity: low\n- File:line — `client/e2e/flows/standalone-doors-and-settings.spec.ts:59`\n- Finding: The standalone Settings test checks for the absence of the Stack profiles card while visiting `/settings/codex`. It would still pass if Stack profiles appeared in the side navigation and could be opened, because the card stays hidden while Codex is selected.\n- Suggestion: Assert that the Stack profiles navigation entry is absent, then visit `/settings/stack-profiles` directly and verify that Settings shows its fallback section.\n\nShip-with-fixes. The changes cover the four requested surfaces, but the filter pills need a distinguishable keyboard focus indicator before shipping.\n\nSHIPWRIGHT_VERDICT: revise",
+      "verdicts": {
+        "openai": "revise",
+        "glm": "revise"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-16T10:13:32.565861+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "d615c513bc41f2a644ad4670b936376bf7e2a821",
+      "payload_sha256": "1c19740b62891449e27bdab01931d97914bf362f27feec043727193e963f4d16",
+      "payload_reviewed_commit": "d615c513bc41f2a644ad4670b936376bf7e2a821"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "not_run",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-16T10:17:11.577433+00:00",
+      "disposition": "No mini-plan or architecture brief was written before the build of this run, so this plan-stage review did not run; the build was reviewed afterwards by spec, code and external code review",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "unavailable"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "not_run",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-16T10:17:11.888209+00:00",
+      "disposition": "No mini-plan or architecture brief was written before the build of this run, so this plan-stage review did not run; the build was reviewed afterwards by spec, code and external code review",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "unavailable"
+    }
+  }
+}
