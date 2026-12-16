@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LeadwrightCliOutcome } from "../../core/leadwright-cli-client.js";
 import type { LeadwrightStateResult } from "../../core/leadwright-state-reader.js";
 import { ASSISTANT, TASK_ID, makeLeadsFixture, specReply, type LeadsFixture } from "./assistant-start.test-fixtures.js";
+import { makeAssistant } from "../../test/leadwright-state-fixture.js";
 import { BROWSER, TOKEN, harness as harnessFor } from "./start-route.test-fixtures.js";
 
 let fx: LeadsFixture;
@@ -134,6 +135,25 @@ describe("start route: refusals before anything starts", () => {
       expect(await res.json()).toEqual({ error: "launch_spec_refused" });
       expect(h.spawn).not.toHaveBeenCalled();
     }
+  });
+
+  // @covers FR-01.10
+  // @covers FR-01.83
+  it("refuses a legacy model task when another assistant shares its skill before spawn", async () => {
+    let reads = 0;
+    const shared = makeAssistant(ASSISTANT, { skill: "content-plan" });
+    const h = harness({
+      task: { leadTaskKind: "skill-check", skillCheckSkill: shared.skill },
+      reply: { kind: "ok", reply: specReply(fx, { kind: "skill-check" }) } as LeadwrightCliOutcome,
+      readState: () => ({ ok: true, state: { schemaVersion: 1, assistants: {
+        [ASSISTANT]: shared, ...(++reads > 1 ? { writer: makeAssistant("writer", { skill: shared.skill }) } : {}),
+      } } }),
+    });
+    const res = await h.post(BROWSER);
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toBe("skill_model_task_scope_changed");
+    expect(h.spawn).not.toHaveBeenCalled();
+    expect(h.row().assistantSession).toBeUndefined();
   });
 
   // @covers FR-01.10

@@ -129,6 +129,7 @@ Functional Requirements are **capability-level** and grouped by feature area (th
 | FR-01.80 | PLT | CAP-07 | The assistant page shows how many proposals in a row the operator approved | Should | For an assistant in stage proposes, the assistant page shows "N proposals in a row approved" next to the stage. N counts the assistant's most recent proposal items (task proposal, watcher answer that sends something, message, output approval) the operator decided, newest first, until the first declined one; an approval in the Inbox and a Go in the session both count, and an approved item counts whether it is still being carried out, done or failed. An assistant approver's decisions, open items and notices are skipped. Another stage, a count of 0 or unreadable items show nothing. It is a hint for the operator's own switch to acts: it reads Leadwright's state only, adds no button and never switches a stage. | code | unit, e2e |
 | FR-01.81 | PLT | CAP-07 | The operator edits an assistant's skill instructions | Should | On the assistant page the operator can edit the instructions of the assistant's skill as plain text and sees the learnings not folded yet beside it. A save is possible only after a change and a review of the differences; it goes through Leadwright, and every line the operator did not change stays exactly as it was. Afterwards the page shows Leadwright's warnings, the skill check result or why it did not run, and that nothing was committed. A file that changed in the meantime is not overwritten and the draft is kept; a refusal reads as a plain sentence. | interview | unit, e2e |
 | FR-01.82 | PLT | CAP-07 | Assistants start work sessions in listed projects | Should | An assistant that may act starts a work session in a project by itself; one that proposes starts it after the operator approved the shown command; one that watches starts nothing. A session starts only in a project the operator listed for that assistant, with the approved command word for word, once per request and within daily and running limits. The project work route refuses a configured cap when it cannot verify the model and usage at launch. It appears as an ordinary task, runs like a session the operator starts without any permission bypass, and ends when the task is marked Done. A triage item about a pull request is only worked on after the operator approved it in the Inbox. | interview | unit, e2e |
+| FR-01.83 | PLT | CAP-07 | Optional assistant skill improvements | Should | Keep a checked skill as it is during assistant setup or a skill switch. Show the source and confirmation of its intent. Preview optional improvements in the assistant page and on personal learnings awaiting review. Apply or undo an available improvement only on explicit operator action, naming every affected assistant before a shared change. Leadwright owns the bounded output checks (FR-04.72). | code | (inferred) |
 
 ## Scenario paths
 
@@ -146,7 +147,7 @@ text lives in `intent.md`; only the path is kept here.
 | SCN-07 | FR-01.59 |
 | SCN-08 | FR-01.33 |
 | SCN-09 | FR-01.45 |
-| SCN-10 | FR-01.73 |
+| SCN-10 | FR-01.73, FR-01.83 |
 | SCN-11 | FR-01.71, FR-01.81 |
 | SCN-12 | FR-01.78, FR-01.10, FR-01.28 |
 | SCN-13 | FR-01.71, FR-01.79 |
@@ -2104,6 +2105,28 @@ write surface; gated, path-guarded, and concurrency-safe.
 - (E) **(iterate-2026-12-07-assistant-work-ui)** Given a task whose assistant-started session is running, when the operator looks at it on the board, in the list or on its own page, then it offers to open the terminal and no Launch or Resume; after the session ended, Resume is offered as for any task.
 - (E) **(iterate-2026-12-07-assistant-work-ui)** Given an assistant-started session that sits on a permission or trust prompt, when the operator looks at the board or the Inbox, then the task reads Waiting for you.
 - (E) **(iterate-2026-12-07-assistant-work-ui)** Given a proposal to start a work session, when the operator reads it, then its button reads Start session, it says that approving can start a session, its text is shown once and in full, and Approve is not available when the shown command is not what would start.
+
+### FR-01.83 Optional assistant skill improvements
+
+- (A) The new-assistant wizard and skill switch require the technical check. An
+  unconfirmed derivation and a confirmed description show different labels.
+  Using the skill as it is creates no model task or improvement. After saving,
+  the assistant page offers a read-only preview.
+- (B) A valid personal learning awaiting review shows a suggestion when it
+  comes into view without separate opt-in. It shows the proposed change and
+  offers the reason. Showing or dismissing a suggestion applies no rule and
+  changes no review marker. An unsupported suggestion has no apply action.
+- (C) Personal application targets one assistant. Applying a shared check
+  requires a separate confirmation naming the current affected assistants.
+  The operator endpoint accepts a source selector and opaque preview token,
+  and forwards neither client-authored rule text nor code. Leadwright verifies
+  the current scope and source. The screen describes checks on Leadwright
+  submissions only.
+- (D) The assistant page shows active improvements and reports drift. Undo
+  requires confirmation naming the affected assistants. A stale or unconfirmed
+  result offers a status check and a fresh preview before another attempt.
+  The older model task stays separate and is refused for a shared skill,
+  including when a previously prepared draft is about to start.
 
 ## Quality Requirements
 

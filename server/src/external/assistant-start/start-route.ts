@@ -280,11 +280,21 @@ export function createStartRouter(deps: StartRouteDeps): Hono {
       const latest = deps.readState(deps.leadsRoot);
       const latestAssistant = latest.ok ? latest.state.assistants?.[claimedBy] : undefined;
       const latestBudget = launchBudgetOf(latestAssistant);
-      if (latestAssistant === undefined || stopped(latestAssistant) || !sameLaunchBudget(budget, latestBudget) ||
+      // Legacy model tasks can edit the original SKILL.md. Check current owners
+      // again here, including for a draft queued before the skill was shared.
+      const sharedSkill = task.leadTaskKind === "skill-check" && latest.ok && latestAssistant !== undefined &&
+        Object.entries(latest.state.assistants ?? {}).some(([id, other]) =>
+          id !== claimedBy && other.skill === latestAssistant.skill && other.status !== "archived");
+      const skillChanged = task.leadTaskKind === "skill-check" && latestAssistant?.skill !== originalAssistant?.skill;
+      if (sharedSkill || skillChanged || latestAssistant === undefined || stopped(latestAssistant) || !sameLaunchBudget(budget, latestBudget) ||
           (capped && (latestAssistant.status !== "active" || latestAssistant.stage !== originalAssistant?.stage))) {
         await releaseStartSlot(deps.store, taskId, claim.record.runId, claim.prior).catch((e: unknown) => console.warn("[assistant-start] start reservation could not be released", e));
         if (!latest.ok) return c.json({ error: "leadwright_state_unusable", reason: latest.reason }, 503);
         if (latestAssistant === undefined) return c.json({ error: "claim_changed" }, 409);
+        if (sharedSkill || skillChanged) return c.json({
+          error: "skill_model_task_scope_changed",
+          message: "The original skill or its owners changed. Use the assistant's improvement preview to review the current scope.",
+        }, 409);
         if (stopped(latestAssistant)) return c.json({ error: "assistant_budget_stopped" }, 409);
         return c.json({ error: "assistant_budget_changed" }, 409);
       }

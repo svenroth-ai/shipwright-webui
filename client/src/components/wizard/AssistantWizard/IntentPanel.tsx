@@ -19,6 +19,11 @@ export function IntentPanel({ intent, kept = [], onToggle, testId }: IntentPanel
       <p className="aw-int-p">
         <b>Purpose</b> {intent.purpose || <span className="aw-muted">(none written)</span>}
       </p>
+      <p className="aw-muted">{intent.source === "written"
+        ? (intent.confirmed === true ? "Confirmed intent" : "Written intent awaiting confirmation")
+        : intent.source === "derived" ? "Derived from the skill · awaiting confirmation" : "Confirmation not available"}</p>
+      <details>
+        <summary className="btn-outline btn-row-level cursor-pointer">Capabilities, examples and limits</summary>
       <div className="aw-int-g">
         <div>
           <h3>It can</h3>
@@ -69,6 +74,7 @@ export function IntentPanel({ intent, kept = [], onToggle, testId }: IntentPanel
           </ul>
         </div>
       ) : null}
+      </details>
     </section>
   );
 }

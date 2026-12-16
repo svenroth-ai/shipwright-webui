@@ -109,6 +109,21 @@ describe("skill-check task — the intent/upgrade step as a board task", () => {
   });
 
   // @covers FR-01.73
+  // @covers FR-01.83
+  it("does not prepare the legacy model task for an existing shared skill", async () => {
+    const state = { ok: true, state: { schemaVersion: 1, assistants: {
+      planner: { skill: "writing", status: "active" }, writer: { skill: "writing", status: "inactive" },
+    } } } as const;
+    const { app, runOperatorCli } = setup({ readState: () => state as never });
+    for (const skill of ["planner", "writing"]) {
+      const response = await app.request("/api/org/assistants/skill-check-task", post({ skill }));
+      expect(response.status).toBe(409);
+      expect(await response.json()).toEqual({ error: "shared_skill_model_task_refused" });
+    }
+    expect(runOperatorCli).not.toHaveBeenCalled();
+  });
+
+  // @covers FR-01.73
   it("a request the operator-route guard refuses never reaches the CLI", async () => {
     const { app, runOperatorCli } = setup();
     const res = await app.request("/api/org/assistants/skill-check-task", post({ skill: "content-planner" }, { "content-type": "application/json" }));

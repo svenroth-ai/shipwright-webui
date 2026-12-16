@@ -40,6 +40,7 @@ import {
   type LearningListView,
 } from "../../../lib/learningsApi";
 import { DocumentMarkdown } from "../../external/SmartViewer/DocumentMarkdown";
+import { LearningImprovement } from "./SkillImprovement";
 import { AssistantLearnedLine } from "./AssistantLearnedLine";
 import { Sheet, SheetNote } from "./assistantBits";
 
@@ -86,7 +87,7 @@ function RawLearnings({ id, reason }: { id: string; reason: string }) {
   );
 }
 
-export function AssistantLearned({ id }: { id: string }) {
+export function AssistantLearned({ id, improvements = false }: { id: string; improvements?: boolean }) {
   const qc = useQueryClient();
   // Each list spawns the CLI: no retry, and a window focus within half a minute reuses the list on screen.
   const list = useQuery({ queryKey: learningKeys.list(id), queryFn: () => fetchLearningList(id), retry: false, staleTime: 30_000 });
@@ -169,6 +170,7 @@ export function AssistantLearned({ id }: { id: string }) {
             <AssistantLearnedLine
               key={`${line.line}-${line.hash}`}
               line={line}
+              improvement={improvements && line.valid && !line.folded ? <LearningImprovement id={id} line={line.line} hash={line.hash} /> : undefined}
               disabled={!idle}
               pending={changing === line.line}
               savedNonce={saves[line.line] ?? 0}

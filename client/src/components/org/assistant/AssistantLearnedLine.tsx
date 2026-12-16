@@ -31,6 +31,7 @@ export function learningLineWords(text: string): string | null {
 }
 
 export interface LearnedLineProps {
+  improvement?: import("react").ReactNode;
   line: LearningLineView;
   /** Another change runs or the list is being read again. */
   disabled: boolean;
@@ -42,7 +43,7 @@ export interface LearnedLineProps {
   savedNonce: number;
 }
 
-export function AssistantLearnedLine({ line, disabled, pending, onEdit, onRemove, savedNonce }: LearnedLineProps) {
+export function AssistantLearnedLine({ line, disabled, pending, onEdit, onRemove, savedNonce, improvement }: LearnedLineProps) {
   const parsed = line.valid ? LINE_WORDS_RE.exec(line.text)?.groups : undefined;
   const words = parsed?.words ?? null;
   const [mode, setMode] = useState<"view" | "edit" | "remove">("view");
@@ -124,6 +125,7 @@ export function AssistantLearnedLine({ line, disabled, pending, onEdit, onRemove
               </button>
             </span>
           )}
+          {mode === "view" && improvement}
           {parsed && (
             <details className="min-w-0 basis-full">
               <summary className="btn-outline btn-row-level cursor-pointer">Original learning line</summary>

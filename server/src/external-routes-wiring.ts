@@ -28,6 +28,7 @@ import { registerWatchWriteRoute } from "./routes/org-watch.js";
 import { createAssistantWizardRouter } from "./routes/org-assistant-wizard.js";
 import { registerAssistantEditRoutes } from "./routes/org-assistant-edit.js";
 import { registerSkillWriteRoute } from "./routes/org-skill-write.js";
+import { registerSkillImprovementRoute } from "./routes/org-skill-improvement.js";
 import { createSkillCheckLedger, type SkillCheckLedger } from "./core/skill-check-ledger.js";
 
 export interface ExternalRoutesWiringDeps {
@@ -201,6 +202,7 @@ function wireOperatorRoutes(deps: ExternalRoutesWiringDeps, policy: TrustedOrigi
   });
   // FR-01.81: saving an assistant's SKILL.md, same router, guard and sink.
   registerSkillWriteRoute(start.router, learningDeps);
+  registerSkillImprovementRoute(start.router, learningDeps);
   return start;
 }
 

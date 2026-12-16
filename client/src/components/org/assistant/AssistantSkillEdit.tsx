@@ -25,7 +25,7 @@ import { IntentPanel } from "../../wizard/AssistantWizard/IntentPanel";
 import { SkillPicker, skillChoiceReady, type ExistingAssistant } from "../../wizard/AssistantWizard/SkillStep";
 import { skillCheckTarget, type SkillChoice } from "../../wizard/AssistantWizard/assistantWizardState";
 import { useSkillCheck } from "../../wizard/AssistantWizard/useAssistantWizardQueries";
-import { CheckTaskButton } from "./AssistantControlFix";
+import { LegacySkillTask } from "./AssistantControlFix";
 import { ConflictNotice, EditDialogFrame, SaveButtons, useSaveSettings } from "./AssistantEditDialog";
 
 export function AssistantSkillEdit({ view, onClose }: { view: AssistantPageView; onClose: () => void }) {
@@ -79,7 +79,7 @@ export function AssistantSkillEdit({ view, onClose }: { view: AssistantPageView;
           onSave={onSave}
           disabled={result === null || same || lost}
           pending={save.isPending}
-          label={result !== null && !same ? `Use /${result.skill}` : "Use this skill"}
+          label={result !== null && !same ? `Use /${result.skill} as is` : "Use this skill as is"}
         />
       }
     >
@@ -87,10 +87,9 @@ export function AssistantSkillEdit({ view, onClose }: { view: AssistantPageView;
         <p>
           Its skill now: <b>/{currentSkill}</b>
         </p>
-        <p className="aw-muted">The skill check&apos;s model step reads the skill with a model, improves its intent and fits it to how assistants run. It runs as a task on the board and may change and commit the skill.</p>
-        <div className="flex flex-wrap items-center gap-2">
-          <CheckTaskButton assistantId={view.id} control={false} label="Run the model step as a task" testId="assistant-skill-model-step" />
-        </div>
+        <p className="aw-muted">Use a checked skill as it is. The assistant page offers a separate read-only improvement preview.</p>
+        <LegacySkillTask assistantId={view.id} skill={currentSkill} control={false}
+          label="Create model task" testId="assistant-skill-model-step" />
       </section>
 
       <h3 className="aw-label">Another skill</h3>
