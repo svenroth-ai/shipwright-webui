@@ -84,6 +84,9 @@ const defaultIsDirectory = (p: string): boolean => {
   }
 };
 
+/** How long an ownerless session whose kill was sent twice may stay in the table without an exit event. */
+const FORGET_GRACE_MS = 5_000;
+
 export class PtyHostCore {
   private readonly sessions = new Map<string, Session>();
   private readonly authed = new Set<HostConn>();
@@ -278,6 +281,15 @@ export class PtyHostCore {
         // Escalate: a child that ignored the first (default, SIGHUP) kill must not pin the host.
         // node-pty on Windows throws when given a signal, so there the default kill is repeated.
         try { s.pty.kill(process.platform === "win32" ? undefined : "SIGKILL"); } catch { /* already gone */ }
+        // A pty whose exit event never arrives (seen with a Windows conpty whose shell is already gone) must
+        // not pin the host for good: after one more grace period the session is dropped from the table.
+        const forget = setTimeout(() => {
+          if (this.sessions.get(s.info.id) === s && s.owner === null) {
+            this.sessions.delete(s.info.id);
+            this.armIdle();
+          }
+        }, FORGET_GRACE_MS);
+        forget.unref?.();
       }
     }, ttl);
     s.orphanTimer.unref?.();

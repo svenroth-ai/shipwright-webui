@@ -405,7 +405,9 @@ export async function main(args = process.argv.slice(2)) {
   } finally {
     await stop(client);
     await stop(server);
-    await rm(home, { recursive: true, force: true });
+    // With SHIPWRIGHT_PTY_HOST=1 the detached PTY host outlives the server on purpose and keeps its own
+    // copy of the native terminal library open until its idle exit; retry so that does not fail the run.
+    await rm(home, { recursive: true, force: true, maxRetries: 20, retryDelay: 500 });
   }
 }
 

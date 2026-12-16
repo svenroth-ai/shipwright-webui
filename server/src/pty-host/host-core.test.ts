@@ -272,6 +272,19 @@ describe("PtyHostCore: proof, flow control, bounded orphans", () => {
     expect(t.frames.at(-1)).not.toMatchObject({ t: "error", code: "no_session" });
   });
 
+  it("an ownerless session whose exit event never arrives is dropped, so the host can still idle out", () => {
+    vi.useFakeTimers();
+    const { core, c, onIdle } = setup();
+    login(core, c);
+    core.handle(c, spawnFrame());
+    core.disconnect(c); // non-keep: killed, re-kill armed; the fake pty never reports an exit
+    expect(core.sessionCount).toBe(1);
+    vi.advanceTimersByTime(10_001 + 5_001);
+    expect(core.sessionCount).toBe(0);
+    vi.advanceTimersByTime(3_600_000);
+    expect(onIdle).toHaveBeenCalled();
+  });
+
   it("echoes the session id in bad_frame so the client can end a spawn that will never start", () => {
     const { core, c } = setup();
     login(core, c);
