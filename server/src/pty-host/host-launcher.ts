@@ -134,11 +134,20 @@ export async function selectPtySpawn(o: HostLauncherOptions & {
       let fellBack = false;
       // Task keys whose pty lives in the host (kept sessions): once the link is gone they may still run there.
       const hostedKeys = new Map<string, PtyHandleApi>(); // key -> the CURRENT pty of that task
+      const exited = new WeakSet<PtyHandleApi>();
       const track = (key: string | undefined, pty: PtyHandleApi): void => {
         if (o.keepSessions !== true || !key) return;
+        const prev = hostedKeys.get(key);
         hostedKeys.set(key, pty);
-        // Only the current pty of a task may clear its key (kill, respawn, then the old one exits late).
-        pty.onExit((e) => { if (hostedKeys.get(key) === pty && (e.exitCode !== HOST_SPAWN_FAILED_EXIT || !host.isDead())) hostedKeys.delete(key); }); // -1 with a dead link = lost, it may live on; -1 on a live link = refused spawn
+        pty.onExit((e) => {
+          exited.add(pty);
+          if (hostedKeys.get(key) !== pty) return; // only the current pty of a task may touch its key (kill, respawn, old one exits late)
+          const linkLost = e.exitCode === HOST_SPAWN_FAILED_EXIT && host.isDead(); // -1 on a live link = the host refused this spawn
+          if (linkLost) return; // it may live on in the host
+          // A refused spawn (for example key_busy) leaves the earlier pty of the task in force.
+          if (e.exitCode === HOST_SPAWN_FAILED_EXIT && prev !== undefined && !exited.has(prev)) hostedKeys.set(key, prev);
+          else hostedKeys.delete(key);
+        }); // -1 with a dead link = lost, it may live on; -1 on a live link = refused spawn
       };
       const spawn: PtySpawnFn = (shell, args, opts) => {
         if (host.isDead() && opts.key && hostedKeys.has(opts.key)) {
@@ -174,6 +183,7 @@ export async function selectPtySpawn(o: HostLauncherOptions & {
           host.detach();
         },
         adoptSessions: async (manager, isKnownTask) => {
+          if (o.keepSessions !== true) return []; // adoption belongs to keep mode (a non-keeping server would just kill them at shutdown)
           const adopted: string[] = [];
           for (const { info, pty } of await host.adoptDetached()) {
             // A task that already has a pty (or a program that is no longer allowed) must not get a second one.

@@ -234,7 +234,7 @@ describe("PTY host re-adoption", () => {
       spawn: () => mk(), isDead: () => false, detach: () => {},
       adoptDetached: async () => [{ info: { id: "x", pid: 1, kind: "shell", program: "pwsh", cwd: "/ok", cols: 80, rows: 24, key: "deleted-task" }, pty: gone }],
     };
-    const choice = await selectPtySpawn({ enabled: true, dataDir: "x", distDir: "y", log: () => {}, inProcess: async () => () => mk(), connectHost: async () => handle });
+    const choice = await selectPtySpawn({ enabled: true, keepSessions: true, dataDir: "x", distDir: "y", log: () => {}, inProcess: async () => () => mk(), connectHost: async () => handle });
     const mgr = new PtyManager({ spawn: () => mk() });
     expect(await choice.adoptSessions(mgr, () => false)).toEqual([]);
     expect(gone.kill).toHaveBeenCalled();
@@ -276,7 +276,7 @@ describe("PTY host re-adoption", () => {
       spawn: () => mk(), isDead: () => false, detach: () => {},
       adoptDetached: async () => [{ info: info("t1"), pty: a }, { info: info("t1"), pty: dup }],
     };
-    const choice = await selectPtySpawn({ enabled: true, dataDir: "x", distDir: "y", log: () => {}, inProcess: async () => () => mk(), connectHost: async () => handle });
+    const choice = await selectPtySpawn({ enabled: true, keepSessions: true, dataDir: "x", distDir: "y", log: () => {}, inProcess: async () => () => mk(), connectHost: async () => handle });
     const mgr = new PtyManager({ spawn: () => mk() });
     expect(await choice.adoptSessions(mgr)).toEqual(["t1"]);
     expect(dup.kill).toHaveBeenCalled();

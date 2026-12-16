@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "openai": {
+      "feedback": "- **Category:** spec  \n  **Severity:** high  \n  **File:** `server/src/index.ts:480`  \n  **Finding:** Boot uses SDK session metadata to decide whether a task exists. A valid task with an embedded shell can have no SDK session record. The launcher takes ownership of that shell and then kills it when the predicate returns false, so a shell that survived shutdown can be terminated during startup.  \n  **Suggestion:** Check the authoritative task registry. Add a restart test for a valid task with a running shell and no SDK session record.\n\n- **Category:** bug  \n  **Severity:** high  \n  **File:** `server/src/pty-host/host-launcher.ts:141`  \n  **Finding:** The fallback guard forgets a task after `key_busy`. The attempted spawn replaces the tracked handle, then its synthetic `-1` exit clears the key. But `key_busy` means another PTY for that task is still alive. If the link drops afterward, the next Resume can start an in-process terminal alongside the kept session. The new fallback test treats all live-link `-1` exits as safe to forget.  \n  **Suggestion:** Preserve the refusal reason and retain a guard for `key_busy`. Test a busy refusal followed by link loss and another Resume.\n\n- **Category:** bug  \n  **Severity:** high  \n  **File:** `server/src/pty-host/host-core.ts:214`  \n  **Finding:** The host sets `killRequested` before calling `pty.kill()`. If the kill throws, the host reports `op_failed` but leaves the flag set. The next spawn from that connection bypasses `key_busy` while the original process is still running.  \n  **Suggestion:** Set the exemption only after the kill call succeeds. Add a test where `kill()` throws and the next same-key spawn receives `key_busy`.\n\n- **Category:** test  \n  **Severity:** medium  \n  **File:** `server/src/pty-host/host-real.integration.test.ts:203`  \n  **Finding:** The post-adoption assertion searches for a token that appears verbatim in the typed command. A shell that echoes the input can satisfy the assertion without executing the command, so the test can pass despite a broken execution path.  \n  **Suggestion:** Construct the token in the shell from separate pieces and assert that the complete token appears in command output.\n\n**Overall assessment:** Ship-with-fixes. Boot can terminate valid kept shells, and two error paths can let a second terminal start for a task whose original process is still alive. The workspace rejected filesystem commands, so this review is based on the supplied diff and specification.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    },
+    "glm": {
+      "feedback": "## Findings\n\n**1. Category: spec | Severity: medium**\nFile: `server/src/index.ts` (~line 476\u2013485) and `server/src/pty-host/host-launcher.ts` (`adoptSessions` in `selectPtySpawn`)\nFinding: The spec states re-adoption is gated on the keep switch (\"Re-adoption needs the keep switch\" / keeping stays opt-in via `SHIPWRIGHT_PTY_HOST_KEEP_SESSIONS=1`), but `index.ts` calls `ptyChoice.adoptSessions(...)` whenever `ptyChoice.hosted` is true, and `selectPtySpawn`'s `adoptSessions` implementation never checks `o.keepSessions`. A server started with keep **off** will still adopt detached sessions left by a previous keep-**on** server \u2014 and its `endSessions` will then **kill** them at shutdown, terminating sessions the user had deliberately kept. It also silently changes the \"hosted ptys end with the server\" contract for those sessions.\nSuggestion: In `selectPtySpawn`, return `adoptSessions: async () => []` (or short-circuit inside) when `o.keepSessions !== true`, so adoption only happens in keep mode as specified.\n\n**2. Category: spec | Severity: low**\nFile: `server/src/pty-host/host-core.ts` (`spawn`, key_busy guard)\nFinding: The design note says \"The host does not count the spawning connection's own sessions (kill then respawn must work)\", but the code counts a same-connection live session unless `killRequested` was set on it (only an owner-issued kill exempts it). The in-code comment and the test (\"key_busy also covers a session this connection owns without a handle\") show this is deliberate, but it contradicts the written spec sentence; a kill-then-respawn where the kill went through a path that does not set `killRequested` (e.g. a kill issued while the session was detached from a previous link) will be refused.\nSuggestion: Either amend the spec/AC record to the refined rule, or exempt `s.owner === conn` sessions generally (with the late-attach case handled separately).\n\n**3. Category: edge-case | Severity: low**\nFile: `server/src/pty-host/host-runtime.ts` (`pruneOldRuntimes`)\nFinding: Pruning is skipped entirely whenever `host.json` exists. If a host process crashes without cleaning up its info file, pruning is permanently disabled on every subsequent boot (and `installRuntime`'s prune call is then a no-op), so stale runtime copies accumulate indefinitely. The code comment (\"a copy a running old host locks\") assumes `host.json` implies a live host, which is not verified (no pid liveness check, unlike elsewhere in the codebase).\nSuggestion: Check the recorded pid's liveness (as `connectOrStartHost` already does) before skipping the prune; only skip when a host is actually alive.\n\n**4. Category: edge-case | Severity: low**\nFile: `server/src/pty-host/host-client.ts` (`handleFor.onData`)\nFinding: After the first `onData` subscriber drains `early` and resets `earlyBytes`, a later unsubscribe/re-subscribe cycle starts a fresh 1 MB early buffer for the same proxy, and the early-buffer replay is per-subscriber-set rather than per-frame, so a second concurrent subscriber that attached between frames sees a gap (live data only, no replay). Minor and mostly theoretical, but worth knowing the replay contract is \"first subscriber gets history, later ones don't\".\nSuggestion: Document or drain `early` unconditionally on first subscription regardless of which callback it is (current behavior is acceptable if intentional).\n\n**5. Category: bug | Severity: low**\nFile: `server/src/pty-host/host-launcher.ts` (`track`)\nFinding: The `pty.onExit` callback installed by `track` is never disposed, so the handle retains a stale closure (key, host, pty) until the pty object is garbage-collected. Harmless functionally, but it keeps `hostedKeys` logic alive on handles the PtyManager has long discarded.\nSuggestion: Keep the returned dispose handle; no functional change required, but if the exit callback ever captured more state this becomes a leak.\n\n**Positive notes (no defect):** the `listSessions`/`adopt` timeout handling correctly avoids TDZ issues, the `early`/`earlyExit` replay fixes a real output-loss race for adopted sessions, the error-frame routing through `attachWaiters` before the generic spawn-error path is correct, and the `hostedKeys` spawn guard correctly distinguishes \"lost link (may live on)\" from \"refused on live link\" \u2014 both are behaviorally tested. Spec 73 rewrite correctly asserts the rule-33 behavior and adds fixture cleanup.\n\n## Overall assessment\n\nThe re-adoption mechanism is well built and well tested; the concrete gap is that adoption is not gated on the keep flag, which can kill user-kept sessions on a keep-off boot \u2014 fix that (and ideally the stale-`host.json` prune guard) before shipping.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "openrouter",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "code",
+  "capture": {
+    "run_id": "iterate-2026-12-16-pty-host-readopt-on-boot",
+    "at": "2026-12-16T21:51:20.225384+00:00"
+  },
+  "verdicts": {
+    "openai": "revise",
+    "glm": "revise"
+  },
+  "statuses": {
+    "openai": "success",
+    "glm": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=revise, openai=revise"
+  }
+}

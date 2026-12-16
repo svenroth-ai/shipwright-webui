@@ -211,7 +211,7 @@ export class PtyHostCore {
         s.pty.resize(frame.cols, frame.rows);
         s.info.cols = frame.cols;
         s.info.rows = frame.rows;
-      } else if (frame.t === "kill") { s.killRequested = true; s.pty.kill(frame.signal); }
+      } else if (frame.t === "kill") { s.pty.kill(frame.signal); s.killRequested = true; } // flag only once the kill went through
       else if (frame.t === "pause") this.setPaused(s, true);
       else if (frame.t === "resume") this.setPaused(s, false);
     } catch (err) {

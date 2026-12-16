@@ -140,4 +140,23 @@ describe("selectPtySpawn", () => {
     expect(() => c.spawn("pwsh", [], { cwd: ".", key: "task-k" })).toThrow(/still be running in the pty host/);
     expect(t.inProc).not.toHaveBeenCalled();
   });
+
+  it("keep mode: a refused spawn (key_busy) replaces the tracked pty, but the earlier live pty keeps the task guarded", async () => {
+    const exits: Array<(e: { exitCode: number }) => void> = [];
+    const t = setup({ keepSessions: true });
+    (t.hostSpawn as unknown as { mockImplementation(f: () => PtyHandleApi): void }).mockImplementation(() =>
+      ({ onData: () => ({ dispose() {} }), onExit: (cb: (e: { exitCode: number }) => void) => { exits.push(cb); return { dispose() {} }; }, write() {}, resize() {}, kill() {} }) as PtyHandleApi);
+    const c = await t.choice;
+    c.spawn("pwsh", [], { cwd: ".", key: "task-b" }); // A, alive in the host
+    c.spawn("pwsh", [], { cwd: ".", key: "task-b" }); // B, refused with key_busy
+    exits[1]!({ exitCode: -1 });
+    t.kill();
+    expect(() => c.spawn("pwsh", [], { cwd: ".", key: "task-b" })).toThrow(/still be running in the pty host/);
+  });
+
+  it("without keep mode nothing is adopted", async () => {
+    const t = setup();
+    const c = await t.choice;
+    expect(await c.adoptSessions({ adopt: () => null })).toEqual([]);
+  });
 });
