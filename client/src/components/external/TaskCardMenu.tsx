@@ -25,6 +25,7 @@ import { ArchiveRestore, Check, ChevronRight, MoreHorizontal, Move, Pencil, Rota
 import { useWidthClass } from "../../hooks/useWidthClass";
 import { TaskCardActionSheet } from "./TaskCardActionSheet";
 import { MOVE_COLUMNS, type TaskCardMenuProps } from "./taskCardMenuModel";
+import { menuLayer } from "../../lib/menuLayer";
 
 const ITEM_CLASS =
   "flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-[var(--color-text)] outline-none data-[highlighted]:bg-[var(--color-muted-bg)] [&>svg]:shrink-0";
@@ -72,7 +73,7 @@ export function TaskCardMenu(props: TaskCardMenuProps) {
   }
 
   return (
-    <DropdownMenu.Root>
+    <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger asChild>
         <button
           type="button"
@@ -84,7 +85,7 @@ export function TaskCardMenu(props: TaskCardMenuProps) {
           <MoreHorizontal size={14} />
         </button>
       </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
+      <DropdownMenu.Portal container={menuLayer()}>
         <DropdownMenu.Content
           align="end"
           sideOffset={4}
@@ -115,7 +116,7 @@ export function TaskCardMenu(props: TaskCardMenuProps) {
                 <span className="flex-1">Move to…</span>
                 <ChevronRight size={14} aria-hidden="true" />
               </DropdownMenu.SubTrigger>
-              <DropdownMenu.Portal>
+              <DropdownMenu.Portal container={menuLayer()}>
                 <DropdownMenu.SubContent
                   sideOffset={2}
                   className="task-card-menu z-50 min-w-[140px] rounded-[var(--radius-button)] border border-[var(--color-border)] bg-[var(--color-surface)] p-1 text-sm shadow-[var(--shadow-card)]"

@@ -11,6 +11,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { cleanupBoard, type BoardFixture } from "../helpers/board-fixture";
 import { openBoardDesk as open, seedBoardDesk } from "../helpers/board-desk-fixture";
 import { PIPELINE_RUN_ID as RUN_ID } from "../helpers/pipeline-fixture";
+import { smallMenuItems } from "../helpers/a11y-menu-walk";
 import { measure } from "../helpers/touch-measure";
 
 const PHONE = { width: 390, height: 844 };
@@ -199,7 +200,8 @@ for (const [name, viewport] of [["820", TABLET], ["1180", TABLET_WIDE]] as const
       } else {
         await page.getByTestId("board-lane-filter-trigger").click();
         await expect(page.getByTestId("board-lane-filter")).toBeVisible();
-        expect(await measure(page, "smallTargets(44)")).toEqual([]);
+        // a non-modal menu overlaps the page behind it on purpose: what must reach 44px are the menu's own items
+        expect(await smallMenuItems(page)).toEqual([]);
         await page.keyboard.press("Escape");
       }
       await open(page, "/?view=list");

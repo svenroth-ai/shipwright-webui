@@ -19,6 +19,7 @@ import { useWidthClass } from "../../hooks/useWidthClass";
 import type { ExternalTask } from "../../lib/externalApi";
 import { selectableTaskStates, taskStateHex } from "../../lib/taskStates";
 import { TaskSheetViewContext } from "./taskSheetView";
+import { menuLayer } from "../../lib/menuLayer";
 
 const ITEM =
   "flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-[var(--color-text)] outline-none data-[highlighted]:bg-[var(--color-muted-bg)]";
@@ -75,7 +76,7 @@ export function TaskCardStateSubmenu({ task }: { task: Pick<ExternalTask, "taskI
         <span className="flex-1">Task state…</span>
         <ChevronRight size={14} aria-hidden="true" />
       </DropdownMenu.SubTrigger>
-      <DropdownMenu.Portal>
+      <DropdownMenu.Portal container={menuLayer()}>
         <DropdownMenu.SubContent
           sideOffset={2}
           className="task-card-menu z-50 min-w-[160px] rounded-[var(--radius-button)] border border-[var(--color-border)] bg-[var(--color-surface)] p-1 text-sm shadow-[var(--shadow-card)]"

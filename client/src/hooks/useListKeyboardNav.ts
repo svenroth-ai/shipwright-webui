@@ -88,7 +88,10 @@ export function useListKeyboardNav(opts: ListKeyboardNavOptions): void {
         const c = containerRef.current;
         const selected = c?.querySelector<HTMLElement>(`[${selectedAttr}="true"]`);
         if (!selected) return;
-        const action = selected.querySelector<HTMLElement>(
+        // The selected item may be only the row's title link (board card, list
+        // row): its quick actions live in the row container, `[data-density-row]`.
+        const scope = selected.closest<HTMLElement>("[data-density-row]") ?? selected;
+        const action = scope.querySelector<HTMLElement>(
           `[data-nav-action="${CSS.escape(key)}"]`,
         );
         if (!action) return;

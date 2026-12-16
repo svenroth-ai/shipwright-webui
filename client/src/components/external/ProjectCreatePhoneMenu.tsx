@@ -66,6 +66,7 @@ import {
   RegisterManuallyMenuItem,
 } from "./CreateMenuIntentItems";
 import type { Project } from "../../types";
+import { menuLayer } from "../../lib/menuLayer";
 
 export function ProjectCreatePhoneMenu({
   projects,
@@ -81,6 +82,7 @@ export function ProjectCreatePhoneMenu({
   return (
     <div className="inline-flex" data-testid="create-menu-cascade">
       <DropdownMenu.Root
+        modal={false}
         open={open}
         onOpenChange={(o) => {
           setOpen(o);
@@ -109,7 +111,7 @@ export function ProjectCreatePhoneMenu({
             )}
           </button>
         </DropdownMenu.Trigger>
-        <DropdownMenu.Portal>
+        <DropdownMenu.Portal container={menuLayer()}>
           <DropdownMenu.Content
             align="end"
             sideOffset={6}

@@ -7,6 +7,7 @@ import { Fragment } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 
 import { headerSheetEntries, type HeaderMenuEntry, type HeaderMenuItemsProps } from "./headerMenuModel";
+import { menuLayer } from "../../../lib/menuLayer";
 
 const ITEM =
   "flex w-full cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[12px] outline-none transition " +
@@ -34,7 +35,7 @@ function select(entry: HeaderMenuEntry, event: Event) {
 
 export function HeaderMenuItems(props: HeaderMenuItemsProps) {
   return (
-    <DropdownMenu.Portal>
+    <DropdownMenu.Portal container={menuLayer()}>
       <DropdownMenu.Content
         align="end"
         sideOffset={6}

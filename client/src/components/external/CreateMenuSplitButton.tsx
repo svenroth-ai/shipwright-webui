@@ -52,6 +52,7 @@ import {
   GuidedWizardSection,
   RegisterManuallyMenuItem,
 } from "./CreateMenuIntentItems";
+import { menuLayer } from "../../lib/menuLayer";
 
 interface CreateMenuSplitButtonProps {
   actions: ActionDefinition[];
@@ -111,7 +112,7 @@ export function CreateMenuSplitButton({
           </button>
         </DropdownMenu.Trigger>
 
-        <DropdownMenu.Portal>
+        <DropdownMenu.Portal container={menuLayer()}>
           <DropdownMenu.Content
             align="end"
             sideOffset={6}

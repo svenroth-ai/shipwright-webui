@@ -11,6 +11,8 @@ import { describe, it, expect } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
+import { useRef } from "react";
+import { useListKeyboardNav } from "../../hooks/useListKeyboardNav";
 
 import { TaskList } from "./TaskList";
 import type { ExternalTask } from "../../lib/externalApi";
@@ -74,6 +76,22 @@ describe("TaskList — the row's Launch is the card's button", () => {
     expect(btn).toHaveAttribute("data-color", "green");
     expect(btn).toHaveTextContent("Launch");
     expect(screen.getByTestId("task-list-header-commit").className).toContain("md:table-cell");
+  });
+});
+
+// @covers FR-01.38
+describe("TaskList — a row is one Tab stop, its title link", () => {
+  it("has no role=button row, no nested control, and the title is the only link", () => {
+    renderList([baseTask({ taskId: "t-one", state: "draft" })]);
+    const row = screen.getByTestId("task-list-row-t-one");
+    expect(row.hasAttribute("role")).toBe(false);
+    expect(row.hasAttribute("tabindex")).toBe(false);
+    expect(row.querySelectorAll('[role="button"] button')).toHaveLength(0);
+    const links = row.querySelectorAll("a[href]");
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveAttribute("href", "/tasks/t-one");
+    expect(links[0]).toHaveAttribute("data-testid", "task-list-link-t-one");
+    expect(links[0].contains(screen.getByTestId("task-list-title-t-one"))).toBe(true);
   });
 });
 
@@ -204,5 +222,44 @@ describe("TaskList — state word (FR-01.38)", () => {
     expect(pill.getAttribute("data-state")).toBe("awaiting_external_start");
     expect(pill.textContent).toBe("Awaiting launch");
     expect(pill.querySelector('[aria-hidden="true"]')).not.toBeNull();
+  });
+});
+
+describe("TaskList — j/k quick actions (FR-01.38, FR-01.65)", () => {
+  // The row's title link is the j/k item; its Launch lives in the row, so `l` must still launch the selected row.
+  // @covers FR-01.38
+  it("j selects a row's title link and l clicks that row's Launch", () => {
+    function Harness() {
+      const ref = useRef<HTMLDivElement | null>(null);
+      useListKeyboardNav({ containerRef: ref, itemSelector: "[data-nav-item]", enabled: true });
+      return (
+        <div ref={ref}>
+          <TaskList tasks={[baseTask({ taskId: "t-kb1" }), baseTask({ taskId: "t-kb2", title: "Second" })]} />
+        </div>
+      );
+    }
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <Harness />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    const clicked: string[] = [];
+    for (const id of ["t-kb1", "t-kb2"]) {
+      screen.getByTestId(`task-list-launch-${id}`).addEventListener("click", () => clicked.push(id), true);
+    }
+    const press = (key: string) => {
+      const ev = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+      document.body.dispatchEvent(ev);
+      return ev.defaultPrevented;
+    };
+    press("j");
+    expect(document.querySelector('[data-nav-selected="true"]')).toBe(screen.getByTestId("task-list-link-t-kb1"));
+    press("j");
+    expect(document.querySelector('[data-nav-selected="true"]')).toBe(screen.getByTestId("task-list-link-t-kb2"));
+    expect(press("l")).toBe(true);
+    expect(clicked).toEqual(["t-kb2"]);
   });
 });

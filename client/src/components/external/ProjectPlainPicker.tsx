@@ -19,6 +19,7 @@ import {
   ROW_CLS,
   type ProjectCascadeProps,
 } from "./ProjectCreateCascade";
+import { menuLayer } from "../../lib/menuLayer";
 
 /** Plain Claude project picker for All-Projects mode (single `new-plain`). */
 export function ProjectPlainPicker({
@@ -29,7 +30,7 @@ export function ProjectPlainPicker({
   const disabled = isLoading || projects.length === 0;
   const handoff = useDialogHandoff();
   return (
-    <DropdownMenu.Root>
+    <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger asChild>
         <button
           type="button"
@@ -42,7 +43,7 @@ export function ProjectPlainPicker({
           <Terminal size={16} strokeWidth={1.7} />
         </button>
       </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
+      <DropdownMenu.Portal container={menuLayer()}>
         <DropdownMenu.Content
           align="end"
           sideOffset={6}

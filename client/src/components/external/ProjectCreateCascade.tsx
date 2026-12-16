@@ -38,6 +38,7 @@ import {
 } from "./CreateMenuIntentItems";
 import type { ActionDefinition } from "../../lib/externalApi";
 import type { Project } from "../../types";
+import { menuLayer } from "../../lib/menuLayer";
 
 export const SURFACE_CLS =
   "z-50 rounded-[var(--radius-button)] border border-[var(--color-border)] " +
@@ -162,7 +163,7 @@ export function ProjectCreateMenu({
   const disabled = isLoading;
   return (
     <div className="inline-flex" data-testid="create-menu-cascade">
-      <DropdownMenu.Root>
+      <DropdownMenu.Root modal={false}>
         <DropdownMenu.Trigger asChild>
           <button
             type="button"
@@ -180,7 +181,7 @@ export function ProjectCreateMenu({
             <ChevronDown size={12} />
           </button>
         </DropdownMenu.Trigger>
-        <DropdownMenu.Portal>
+        <DropdownMenu.Portal container={menuLayer()}>
           <DropdownMenu.Content
             align="end"
             sideOffset={6}
@@ -211,7 +212,7 @@ export function ProjectCreateMenu({
                       aria-hidden="true"
                     />
                   </DropdownMenu.SubTrigger>
-                  <DropdownMenu.Portal>
+                  <DropdownMenu.Portal container={menuLayer()}>
                     <DropdownMenu.SubContent
                       sideOffset={4}
                       alignOffset={-4}

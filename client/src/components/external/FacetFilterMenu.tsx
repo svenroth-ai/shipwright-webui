@@ -17,6 +17,7 @@ import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Check } from "lucide-react";
 
 import { taskStateHex, type TaskStateColor } from "../../lib/taskStates";
+import { menuLayer } from "../../lib/menuLayer";
 
 export interface FacetOption {
   value: string;
@@ -62,7 +63,7 @@ export function FacetFilterMenu({
 }: Props) {
   const hasActive = active.size > 0;
   return (
-    <DropdownMenu.Root>
+    <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger asChild>
         <button
           type="button"
@@ -82,7 +83,7 @@ export function FacetFilterMenu({
           )}
         </button>
       </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
+      <DropdownMenu.Portal container={menuLayer()}>
         <DropdownMenu.Content
           align="end"
           sideOffset={6}

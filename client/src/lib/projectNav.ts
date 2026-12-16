@@ -21,11 +21,16 @@ export interface OpenProjectLogDeps {
   navigate: (to: string) => void;
 }
 
+/** Where "open" leads: the logbook, or the filtered board in the standalone view. */
+export function projectLogHref(projectId: string): string {
+  return isStandaloneViewEnabled() ? '/' : `/projects/${encodeURIComponent(projectId)}/log`;
+}
+
 export function openProjectLog(
   projectId: string,
   { setActiveProjectId, navigate }: OpenProjectLogDeps,
 ): void {
   setActiveProjectId(projectId);
   // Standalone view hides the logbook: the filtered board is the project's home then.
-  navigate(isStandaloneViewEnabled() ? '/' : `/projects/${encodeURIComponent(projectId)}/log`);
+  navigate(projectLogHref(projectId));
 }

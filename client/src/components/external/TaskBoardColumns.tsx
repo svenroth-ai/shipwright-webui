@@ -72,23 +72,33 @@ function ownDomOnly(
  *  (sensor-level) means a tap/click still reaches the card's navigate +
  *  ⋯-menu handlers. */
 function DraggableCard({ task, column }: { task: ExternalTask; column: BoardColumn }) {
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } = useDraggable({
     id: task.taskId,
     data: { column },
+    // the title is a real link that also lifts with Space: say both, or a screen reader hides that Enter opens the task
+    attributes: { roleDescription: "draggable link" },
   });
+  // A board card is ONE Tab stop (FR-01.38): its title link. Mouse and touch lift the card from anywhere on it (the
+  // wrapper); the keyboard lifts it with Space on the link (Enter still opens the task), through the same sensor.
+  const { onKeyDown, ...pointer } = ownDomOnly(listeners) as Record<string, (ev: React.SyntheticEvent) => void>;
+  const dragHandle = {
+    ref: setActivatorNodeRef as React.Ref<HTMLAnchorElement>,
+    onKeyDown: onKeyDown as React.KeyboardEventHandler<HTMLAnchorElement>,
+    "aria-roledescription": attributes["aria-roledescription"],
+    "aria-describedby": attributes["aria-describedby"],
+  };
   return (
     <div
       ref={setNodeRef}
-      {...ownDomOnly(listeners)}
-      {...attributes}
-      // dnd-kit says role="button"; the card inside holds buttons, and a button may not contain them.
+      {...pointer}
+      // the wrapper only groups the card and the drag; it takes no focus of its own
       role="group"
-      aria-label={task.title}
-      className="rounded-[10px] outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"
+      aria-label="Task card"
+      className="rounded-[10px]"
       style={{ opacity: isDragging ? 0.4 : 1, cursor: "grab" }}
       data-testid={`task-card-draggable-${task.taskId}`}
     >
-      <TaskCard task={task} />
+      <TaskCard task={task} dragHandle={dragHandle} />
     </div>
   );
 }
@@ -171,7 +181,8 @@ export function TaskBoardColumns({ tasks }: { tasks: ExternalTask[] }) {
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 8 } }),
     paged ? undefined : touchDrag,
-    useSensor(KeyboardSensor),
+    // Space lifts, Enter stays the link's own (open the task); Enter, Space or Tab drops, Escape cancels.
+    useSensor(KeyboardSensor, { keyboardCodes: { start: ["Space"], cancel: ["Escape"], end: ["Space", "Enter", "Tab"] } }),
   );
 
   const onDragStart = useCallback(

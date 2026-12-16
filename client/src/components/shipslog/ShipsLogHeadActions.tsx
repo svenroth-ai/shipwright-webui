@@ -18,6 +18,7 @@ import {
   RegisterManuallyMenuItem,
 } from "../external/CreateMenuIntentItems";
 import { SURFACE_CLS } from "../external/ProjectCreateCascade";
+import { menuLayer } from "../../lib/menuLayer";
 
 const NEW_LABEL = "New — start something";
 
@@ -76,13 +77,13 @@ function PhoneNewMenu() {
 
 function NewMenu() {
   return (
-    <DropdownMenu.Root>
+    <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger asChild>
         <button type="button" data-testid="shipslog-create-trigger" aria-label={NEW_LABEL} className="btn-primary sl-head-create shadow-sm">
           <Plus size={16} aria-hidden="true" /><span>New</span><ChevronDown size={12} aria-hidden="true" />
         </button>
       </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
+      <DropdownMenu.Portal container={menuLayer()}>
         <DropdownMenu.Content
           align="end"
           sideOffset={6}

@@ -123,8 +123,19 @@ html[data-input="touch"] [data-testid="task-list-view"] [data-testid^="task-list
 /* tablet: flatter cards, no hover lift (there is no hover) */
 html[data-input="touch"]:not([data-width="compact"]) .task-card { box-shadow: 0 1px 2px rgba(0, 0, 0, .12); transform: none; }
 html[data-width="compact"] .task-card { box-shadow: 0 1px 2px rgba(0, 0, 0, .1); transform: none; }
-/* the two flat-card shadows above replace the Tailwind focus ring (a box-shadow); an outline survives them (WCAG 2.4.7); on desktop the Tailwind ring stays the only indicator */
-html[data-input="touch"] .task-card:focus-visible, html[data-width="compact"] .task-card:focus-visible { outline: 2px solid var(--accent, #0E7A6B); outline-offset: 2px; }
+/* the title is the card's one link; its ::after stretches over the whole card (FR-01.38), and the card's buttons sit above it */
+/* position: static, or the touch halo layer (position: relative on every a[href]) makes the link, not the card, the containing block */
+.task-card-link { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; position: static; color: inherit; text-decoration: none; }
+.task-card-link::after { content: ""; position: absolute; inset: 0; }
+.task-card-link:focus-visible { outline: 2px solid var(--accent, #0E7A6B); outline-offset: 2px; border-radius: 4px; }
+/* the List view row title: the same teal ring as the card link, so one element looks the same in both views */
+.task-list-link:focus-visible { outline: 2px solid var(--accent, #0E7A6B); outline-offset: 2px; border-radius: 4px; }
+/* touch: the title link is the row's only link, so it carries the 44px target itself (td links are outside the touch halo) */
+html[data-input="touch"] .task-list-link { display: inline-flex; align-items: center; min-height: 44px; max-width: 100%; }
+/* .task-card-raised: an open panel whose text is read or selected must not be a click-through to the card link */
+.task-card :is(button, a:not(.task-card-link), [role="button"], input, select, summary, .task-card-raised) { position: relative; z-index: 1; }
+/* chips, badges and the timestamp carry their own title= hint: lift them above the stretched link so the hover hint is shown (the link keeps its own title) */
+.task-card [title]:not(.task-card-link) { position: relative; z-index: 1; }
 
 /* phone and tablet: the status icon sits on the first line of the title, and
    the ⋯ is large enough to be seen */

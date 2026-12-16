@@ -1,0 +1,93 @@
+{
+  "run_id": "iterate-2026-12-15-5-keyboard",
+  "date": "2026-12-16T05:51:05.276314Z",
+  "event_at": "2026-12-15T21:21:41.998949+00:00",
+  "type": "change",
+  "complexity": "medium",
+  "branch": "iterate/campaign-mobile-app-polish--5",
+  "spec": ".shipwright/planning/iterate/iterate-2026-12-15-5-keyboard/plan.md",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-15-5-keyboard",
+  "declared_removals": [],
+  "exemptions": {
+    "count": 4,
+    "items": [
+      {
+        "kind": "test_exemption",
+        "scope": "client/e2e/flows/123-a11y-audit.spec.ts::an open dialog holds focus and Escape closes it::FR-01.38",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/e2e/flows/123-a11y-audit.spec.ts::closing the create dialog returns focus to the control that opened it::FR-01.38",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/e2e/flows/123-a11y-audit.spec.ts::the Install as app sheet passes axe and holds focus::FR-01.38",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/e2e/flows/123-a11y-audit.spec.ts::the arrow keys stay in an open create menu and project switcher (non-modal menus)::FR-01.38",
+        "reason_code": "tag-misfit"
+      }
+    ]
+  },
+  "risk_flags": [],
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "A keyboard user leaves the embedded terminal with Ctrl+Shift+. (matched on the physical key, a letter on that key is ignored) or the skip link in front of it; focus lands on the next control; a late first connect never pulls focus back after leaving or into an open menu.",
+        "disposition": "tested",
+        "evidence": "terminal-exit-key.test.ts, TerminalSkipLink.test.tsx, useTerminalShellEffects.focusGuard.test.tsx, 124-a11y-keyboard.spec.ts (terminal at 390, 820, 1440), 123-a11y-audit.spec.ts"
+      },
+      {
+        "behavior": "Every drop-down menu is non-modal in one page layer, passes the accessibility scan and keeps the arrow keys.",
+        "disposition": "tested",
+        "evidence": "menus-non-modal.test.ts, menuLayer.test.ts, a11y-menu-walk helper in 124-a11y-keyboard.spec.ts and 123-a11y-audit.spec.ts, V5-flat-file-tree-context-menu.spec.ts"
+      },
+      {
+        "behavior": "A Board or Projects card is exactly one Tab stop (its title is the link); Space still moves a card between columns; card actions stay reachable.",
+        "disposition": "tested",
+        "evidence": "TaskCard.keydown.test.tsx, TaskCard.lead.test.tsx, TaskBoardColumns.test.tsx, ProjectLogCard.test.tsx, 124-a11y-keyboard.spec.ts, 116b-board-touch-sizes.spec.ts, 117-board-desk.spec.ts, lead-board-surface.spec.ts, 124-list-link-focus-ring.spec.ts (list row title link ring), 116b/117-board-desk 44px touch-target checks for the list row title link"
+      },
+      {
+        "behavior": "A create or edit dialog opened with the keyboard returns focus to its opener on Escape, Close and Save.",
+        "disposition": "tested",
+        "evidence": "useOpenerFocusReturn.test.tsx, 124-a11y-keyboard.spec.ts dialog journeys"
+      },
+      {
+        "behavior": "Look of the changed screens at 390, 820, 1180 and 1440 is unchanged or approved (Board, create menu, Projects, task terminal).",
+        "disposition": "tested",
+        "evidence": "independent visual receipt visual-review.json (verdict approve) bound to the exact application revision"
+      },
+      {
+        "behavior": "Behaviour with a real keyboard and screen reader on physical iPhone, iPad and Safari or Firefox shortcut tables",
+        "disposition": "untestable",
+        "reason_code": "requires-physical-device",
+        "reason": "needs a real device or browser not available here; the chord is verified against Claude Code, Codex and Chrome shortcut lists only"
+      }
+    ],
+    "counts": {
+      "testable": 5,
+      "tested": 5,
+      "untestable": 1,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "acs": 4,
+      "covered_acs": 4
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "runner": "npm.cmd --prefix client run test:e2e:chromium -- e2e/flows/116b-board-touch-sizes.spec.ts e2e/flows/117-board-desk.spec.ts e2e/flows/123-a11y-audit.spec.ts e2e/flows/124-a11y-keyboard.spec.ts e2e/flows/124-list-link-focus-ring.spec.ts e2e/flows/V5-flat-file-tree-context-menu.spec.ts e2e/flows/lead-board-surface.spec.ts e2e/flows/120-motion-skeletons.spec.ts e2e/flows/124-compact-density-rows.spec.ts",
+    "exit_code": 0,
+    "tests_run": 166,
+    "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\campaign-mobile-app-polish--5\\.shipwright\\runs\\iterate-2026-12-15-5-keyboard\\surface_verification.log",
+    "timestamp": "2026-12-16T05:50:31.245Z",
+    "attempts": 1
+  }
+}

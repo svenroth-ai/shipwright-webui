@@ -33,11 +33,11 @@ async function open(page: Page): Promise<void> {
   await page.waitForLoadState("networkidle").catch(() => {});
 }
 
-/** Controls drawn smaller than 32px inside `scope`, named so a failure says which. */
+/** Controls drawn smaller than 32px inside `scope`, named so a failure says which. A card title link is stretched over the whole card, so its text box is not its tap area. */
 const smallControls = (page: Page, scope: string) =>
   page.locator(scope).first().evaluate((root) =>
     [...root.querySelectorAll<HTMLElement>("button, a[href], summary, select, [role=menuitem], [role=radio]")]
-      .filter((el) => el.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && !el.closest(".sr-only"))
+      .filter((el) => el.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && !el.closest(".sr-only") && !el.matches(".task-card-link, .lc-name-link"))
       .map((el) => ({ el, box: el.getBoundingClientRect() }))
       .filter(({ box }) => box.width > 1 && (box.height < 31.5 || box.width < 31.5))
       .map(({ el, box }) => `${Math.round(box.width)}x${Math.round(box.height)} ${el.getAttribute("data-testid") ?? el.textContent}`),

@@ -22,7 +22,13 @@ html[data-width="compact"] .log-gallery .log-card { padding: 16px; }
 @media (hover: hover) {
   .log-gallery .log-card:hover { transform: translateY(-3px); box-shadow: 0 22px 48px -16px rgba(28, 22, 14, 0.5); }
 }
-.log-gallery .log-card:focus-visible { outline: none; box-shadow: var(--focus); }
+/* the name is the card's one link; its ::after stretches over the card (FR-01.38) and the buttons sit above it */
+.log-card { position: relative; }
+/* position: static, or the touch halo layer (position: relative on every a[href]) makes the link, not the card, the containing block */
+.lc-name-link { position: static; text-decoration: none; }
+.lc-name-link::after { content: ""; position: absolute; inset: 0; border-radius: 12px; }
+.lc-name-link:focus-visible { outline: none; box-shadow: var(--focus); border-radius: 4px; }
+.log-card :is(button, a:not(.lc-name-link), [role="button"], .lc-path) { position: relative; z-index: 1; }
 
 .lc-top { display: flex; align-items: center; gap: 12px; min-height: 32px; }
 .lc-top .dot { width: 10px; height: 10px; flex-shrink: 0; border-radius: 50%; }

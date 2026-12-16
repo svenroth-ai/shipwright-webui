@@ -139,11 +139,14 @@
 [data-density="compact"] .density-surface {
   font-size: var(--density-font);
 }
-[data-density="compact"] .density-surface [data-nav-item] {
+/* The row is the CONTAINER (data-density-row), not the link: a card, list row or project card keeps its
+   title as a stretched link that carries data-nav-item, and padding that link would grow the title. */
+[data-density="compact"] .density-surface [data-density-row],
+[data-density="compact"] .density-surface [data-nav-item]:not(.task-card-link, .task-list-link, .lc-name-link) {
   padding-top: var(--density-row-py);
   padding-bottom: var(--density-row-py);
 }
-[data-density="compact"] .density-surface tr[data-nav-item] > td {
+[data-density="compact"] .density-surface tr[data-density-row] > td {
   padding-top: var(--density-row-py);
   padding-bottom: var(--density-row-py);
 }

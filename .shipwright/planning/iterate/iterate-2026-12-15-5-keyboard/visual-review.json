@@ -1,0 +1,156 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-15-5-keyboard",
+    "revision": "904e65cfef36ccb35e974a83a98f89bca08586ffaa734d712b27dbeb6ca4c7ec",
+    "screens": [
+      {
+        "id": "board",
+        "route": "/",
+        "state": "Task Board, a card title focused as its one link",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "7dc606253de5e8e67e0bf6df988f25b1cf41808ffeb305f529da4bae087fd718",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "4964523e82e2efa40f9d178b8be145223274b886d932a6803f04d8319693fe2b",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "board-list",
+        "route": "/",
+        "state": "Board List view, the row title link focused as its one Tab stop",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "4b800b4f91a9bf7ca1837b363ad1d766ff5eaa8d2e1310b77ae463670a91fa64",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "3c24a270d5d36da736bea2991cbaa2caddcc897602361a83057c13cb5b699d9a",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "board-create-menu",
+        "route": "/",
+        "state": "Board with the create menu open (non-modal menu)",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "3a23a19d087883b4471bceaf074d800b2fc49ece4514b737b0153f908ba39c24",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "97f3db60a60f52ad59d9b859491a68b5bbc424177168a506f79b7f55b04d2dca",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "projects",
+        "route": "/projects",
+        "state": "Projects gallery, project name is the card link",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "f6f0a5fb00c739927cec378d58fc4fb12f5ee1a67d89458fde132b502ed0ab31",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "423d42cce8fbbaa9eb720e5fca28ee132ce657bab561d8e42354a8fae12950dd",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "task-terminal",
+        "route": "/tasks/example",
+        "state": "Task detail with the embedded terminal and its skip link focused",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "58fbc31a7c3027e8f717becc706c7657afb6e8936c8190e25c995e873a9d922f",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "43cb5484f94221fa2cd075377ddd8dec36098e2206cbc4b75e9df5915af66e45",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "49bf337cf733880208bf8164358ab455d4ca3903c7d02724ec904ec5f6aeebc1",
+    "verdict": "approve",
+    "scope": "Five screens at 390, 820, 1180 and 1440 cover the visible changes: card title as the one link with ring, list row link (44px on touch), compact row, non-modal create and task-header menus, skip link naming Ctrl+Shift+. All 24 PNGs show real app states, no blank or login wall. Not captured: hover-hint chips above the card link (needs mouse hover); not blocking. Escape focus return is not visual. No design exists.",
+    "screens": {
+      "board": {
+        "desktop": {
+          "layout": "1440: three columns, card fully inside Backlog, no clipping or overflow. The settled ring is a teal 2px outline with a 2px offset, tight around the title text only, so the card reads as one stop. The 820 and 1180 touch shots match: same teal ring, title wraps to two lines inside the ring, the more menu stays beside it.",
+          "usability": "The ring is clearly visible on the white card. Launch and New task stay visible and reachable. 1440 and 820 match: same ring color, width and offset, same chips and Launch button. The only difference is larger touch type at 820. No defect."
+        },
+        "phone": {
+          "layout": "390: column tabs, one card at full width, bottom nav intact, nothing clipped. The ring around the single-line title fits inside the card padding with no overflow.",
+          "usability": "The 390 ring is a darker teal (14,122,107), not the 53,184,164 used at the larger sizes. Non-blocking: it is the same hue and style and has more contrast on the light phone surface, so it is better to see, not worse. Launch and the + create button are reachable."
+        }
+      },
+      "board-list": {
+        "desktop": {
+          "layout": "1440 List view: row in a white table with Title, State, Phase, Commit, Updated, Launch and more. The title ring is teal 2px with a 2px offset, wraps only the text (18.8px box, correct on mouse). At 820 and 1180 touch the row is taller, the title link fills a 44px box with the same teal ring, the title wraps to two lines at 820, and columns stay aligned without overflow.",
+          "usability": "The focused title is clearly the single Tab stop. Launch and more stay visible in every row. Compact density holds: row padding is unchanged and the 44px target comes from the link itself. 1440 vs 820 match in ring style and color; only the box height differs (touch target), which is intended. No defect."
+        },
+        "phone": {
+          "layout": "390 shows the paged phone list (phone-list-open), a screen this unit does not change: a Backlog 1 group with one row card, title shortened to Review the onboarding..., Launch and more on the right, no horizontal overflow.",
+          "usability": "The ring here is the browser's default amber outline, not the teal app ring. Non-blocking: this surface is outside this unit's diff and the ring is clearly visible against white. It is a candidate for a later consistency pass. Launch is reachable."
+        }
+      },
+      "board-create-menu": {
+        "desktop": {
+          "layout": "1440: the menu sits right below the New task split button, fully inside the viewport, and every item has its colored icon. At 820 and 1180 the same menu ends at the right edge of the button, lies over the column headers and is not cut off. Register a project manually wraps to two lines but stays legible.",
+          "usability": "The menu is non-modal and the board behind it is not dimmed, which matches the accepted owner decision. Items are legible, the recommended tag is visible, and 1440 vs 820 show the same icons, header and dividers. No defect."
+        },
+        "phone": {
+          "layout": "390: create opens as a bottom sheet with Plain Claude, the Start something section, and Register project, each with its icon. Nothing clipped; the New task description wraps cleanly.",
+          "usability": "Close X and every item are reachable as full-width rows; text is legible. No defect."
+        }
+      },
+      "projects": {
+        "desktop": {
+          "layout": "1440: the project card has the name, Grade it, path with ellipsis, session text, and a footer with settings, delete, task count and Open log. At 820 the narrow card shortens the name to Harbor demo b... because of the larger Grade it button. This is a pre-existing gallery layout, not part of this diff. 1180 shows the full name. No focus ring appears in this state.",
+          "usability": "Create Project and Open log stay visible and reachable. The card's buttons stay separate from the name link. The name cut-off at 820 is a minor pre-existing issue, not blocking. 1440 vs 820 match in card structure and controls."
+        },
+        "phone": {
+          "layout": "390: one full-width card, full name visible, path shortened with ellipsis, footer row intact, bottom nav present, no overflow.",
+          "usability": "The + create button, Grade it, settings, delete and Open log are all reachable with touch-sized targets. Text is legible. No defect."
+        }
+      },
+      "task-terminal": {
+        "desktop": {
+          "layout": "1440: the skip link sits at the top left of the terminal with a teal 2px ring and reads Skip terminal (inside it, press Ctrl+Shift+. to leave). It covers the first prompt line, which is expected for a skip link shown on focus. The 820 and 1180 tabbed layouts place it the same way. The header menu extra shot is fully on screen with icons.",
+          "usability": "The skip link is legible, has good contrast and names the exit key. Launch and the more menu stay visible. The header menu is non-modal on desktop and a bottom sheet on 820 touch, and every item has its icon. 1440 vs 820 skip link look identical. No defect."
+        },
+        "phone": {
+          "layout": "390: the skip link fits inside the 390px width with no clipping, and the terminal key bar stays at the bottom. The header shortens the title to Review the o..., which is pre-existing.",
+          "usability": "The skip link text is complete and legible, including the shortcut. Launch is reachable. The header menu extra opens as a bottom sheet with all items, icons and Cancel visible. No defect."
+        }
+      }
+    }
+  }
+}

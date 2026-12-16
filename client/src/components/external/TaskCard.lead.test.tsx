@@ -124,7 +124,8 @@ describe("TaskCard — expander vs. whole-card navigation (FR-04.11 (b))", () =>
   // @covers FR-01.01
   it("Enter on the card itself still navigates (pre-existing guard, unbroken by the new expander)", () => {
     renderCard(baseTask({ tags: ["lead:helper-01"] }));
-    fireEvent.keyDown(screen.getByTestId("task-card-task-1"), { key: "Enter" });
+    expect(screen.getByTestId("task-card-link-task-1").getAttribute("href")).toBe("/tasks/task-1"); // Enter on the title link navigates natively
+    fireEvent.click(screen.getByTestId("task-card-task-1"));
     expect(navigate).toHaveBeenCalledWith("/tasks/task-1");
   });
 

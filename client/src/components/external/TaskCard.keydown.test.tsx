@@ -50,10 +50,26 @@ function renderCard() {
 beforeEach(() => navigate.mockClear());
 
 describe("TaskCard keydown navigation guard", () => {
+  // @covers FR-01.38
   it("navigates when Enter is pressed on the card itself", () => {
+    // Stretched link (FR-01.38): the title is a real link, so Enter on it navigates natively; the card holds no
+    // role=link and no tabindex of its own, so it is ONE keyboard stop.
     renderCard();
-    fireEvent.keyDown(screen.getByTestId("task-card-task-1"), { key: "Enter" });
+    const link = screen.getByTestId("task-card-link-task-1");
+    expect(link.tagName).toBe("A");
+    expect(link.getAttribute("href")).toBe("/tasks/task-1");
+    const card = screen.getByTestId("task-card-task-1");
+    expect(card.getAttribute("role")).toBeNull();
+    expect(card.getAttribute("tabindex")).toBeNull();
+    fireEvent.click(card); // a click that reaches the card without the link still opens the task
     expect(navigate).toHaveBeenCalledWith("/tasks/task-1");
+  });
+
+  // @covers FR-01.38
+  it("a click on the link navigates once (the card's own handler skips a handled click)", () => {
+    renderCard();
+    fireEvent.click(screen.getByTestId("task-card-link-task-1"));
+    expect(navigate).not.toHaveBeenCalled(); // the Link's own router navigation handled it, not the card
   });
 
   it("does NOT navigate when Enter bubbles from a child (e.g. the ⋯-menu)", () => {

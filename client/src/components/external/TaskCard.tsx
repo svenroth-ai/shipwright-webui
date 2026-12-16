@@ -51,7 +51,8 @@
  *   task-card-project-strip-<id>.
  */
 
-import { useNavigate } from "react-router-dom";
+import type { HTMLAttributes, Ref } from "react";
+import { Link, useNavigate } from "react-router-dom";
 
 import type { ExternalTask } from "../../lib/externalApi";
 import { resolveLaunchFailure, watchedJsonlPath } from "../../lib/launchFailure";
@@ -71,9 +72,11 @@ import { TaskStateBadge } from "./TaskStateBadge";
 
 interface Props {
   task: ExternalTask;
+  /** The board's keyboard-drag hooks, spread on the title link: the link is the card's ONE Tab stop. */
+  dragHandle?: HTMLAttributes<HTMLAnchorElement> & { ref?: Ref<HTMLAnchorElement> };
 }
 
-export function TaskCard({ task }: Props) {
+export function TaskCard({ task, dragHandle }: Props) {
   const navigate = useNavigate();
   const workRunning = workSessionRunning(task);
   const { menu, primary, dialogs } = useTaskActions(task);
@@ -119,18 +122,11 @@ export function TaskCard({ task }: Props) {
   return (
     <>
       <div
-        role="link"
-        tabIndex={0}
-        onClick={navigateToDetail}
-        onKeyDown={(ev) => {
-          // Only navigate when the CARD itself is focused — not when Enter/Space
-          // bubbles up (via React portals) from a ⋯-menu item (e.g. "Move to…"),
-          // which would otherwise yank the user to the detail page. (2026-06-17)
-          if (ev.target !== ev.currentTarget) return;
-          if (ev.key === "Enter" || ev.key === " ") {
-            ev.preventDefault();
-            navigateToDetail();
-          }
+        // A stretched link (FR-01.38): the title below is the link and its ::after covers the card, so the card
+        // holds buttons without being a link itself, and is ONE keyboard stop. This handler only serves a click that
+        // reaches the card without the link (a synthetic one); a real click on the link is already handled.
+        onClick={(ev) => {
+          if (!ev.defaultPrevented && !(ev.target as Element).closest("a[href]")) navigateToDetail(); // a modified click on the link is the browser's
         }}
         className={
           "task-card group relative shrink-0 cursor-pointer overflow-hidden bg-[var(--color-surface)] " +
@@ -139,12 +135,12 @@ export function TaskCard({ task }: Props) {
           // more breathing room; vertical stays 12.
           "pl-[20px] pr-[18px] py-[12px] transition " +
           "shadow-[0_1px_3px_rgba(0,0,0,0.06)] " +
-          "hover:-translate-y-[1px] hover:shadow-[0_4px_16px_rgba(0,0,0,0.12)] " +
-          "focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"
+          "hover:-translate-y-[1px] hover:shadow-[0_4px_16px_rgba(0,0,0,0.12)]"
         }
         style={{ borderRadius: "10px" }}
         data-testid={`task-card-${task.taskId}`}
-        data-task-state={task.state} data-nav-item
+        data-density-row
+        data-task-state={task.state}
         data-project-id={task.projectId}
         title={`UUID ${task.sessionUuid.slice(0, 8)} · cwd ${cwdBase}`}
       >
@@ -183,7 +179,17 @@ export function TaskCard({ task }: Props) {
               }
             >
               <Icon className={`shrink-0 ${iconClass(task.state)}`} size={14} aria-hidden="true" />
-              <span className="task-card-title line-clamp-2" title={task.title}>{task.title}</span>
+              {/* the title IS the link (and keeps the .task-card-title class the layout rules key on) */}
+              <Link
+                to={`/tasks/${task.taskId}`}
+                {...dragHandle}
+                data-nav-item
+                data-testid={`task-card-link-${task.taskId}`}
+                title={task.title}
+                className="task-card-title task-card-link no-touch-halo line-clamp-2"
+              >
+                {task.title}
+              </Link>
             </div>
           </div>
 
@@ -226,7 +232,7 @@ export function TaskCard({ task }: Props) {
             card is no longer silent: the SAME words as the task-detail header +
             campaign card, with recovery. Not a toast (it persists). */}
         {!workRunning && (task.state === "launch_failed" || task.state === "jsonl_missing") && (
-          <div className="mt-2" onClick={(e) => e.stopPropagation()}>
+          <div className="mt-2 task-card-raised" onClick={(e) => e.stopPropagation()}>
             <LaunchFailureNotice
               testId={`task-card-failure-${task.taskId}`}
               failure={resolveLaunchFailure({ source: "task", state: task.state })!}

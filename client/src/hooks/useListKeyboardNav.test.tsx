@@ -113,6 +113,46 @@ describe("useListKeyboardNav — quick actions", () => {
   });
 });
 
+// The selected item may be just a row's title link (board card, List row): the quick action then lives in the row
+// container, `[data-density-row]`, not inside the link.
+describe("useListKeyboardNav — quick action beside a link item", () => {
+  function LinkRowHarness({ onLaunch, rowHook = true }: { onLaunch: () => void; rowHook?: boolean }) {
+    const ref = useRef<HTMLDivElement | null>(null);
+    useListKeyboardNav({ containerRef: ref, itemSelector: "[data-nav-item]", enabled: true });
+    return (
+      <div ref={ref}>
+        <div {...(rowHook ? { "data-density-row": "" } : {})} data-testid="row">
+          <a href="/x" data-nav-item data-testid="link">title</a>
+          <span data-nav-action="l">
+            <button type="button" onClick={onLaunch}>launch</button>
+          </span>
+        </div>
+      </div>
+    );
+  }
+
+  // @covers FR-01.38
+  it("clicks the row's control when only the title link is the selected item", () => {
+    const onLaunch = vi.fn();
+    render(<LinkRowHarness onLaunch={onLaunch} />);
+    press(document.body, "j");
+    expect(selectedId()).toBe("link"); // the selected item is the title link, not the row
+    const prevented = press(document.querySelector('[data-testid="link"]')!, "l");
+    expect(onLaunch).toHaveBeenCalledTimes(1);
+    expect(prevented).toBe(true);
+  });
+
+  // @covers FR-01.38
+  it("without a row container the link's own subtree is searched (nothing found, key untouched)", () => {
+    const onLaunch = vi.fn();
+    render(<LinkRowHarness onLaunch={onLaunch} rowHook={false} />);
+    press(document.body, "j");
+    const prevented = press(document.querySelector('[data-testid="link"]')!, "l");
+    expect(onLaunch).not.toHaveBeenCalled();
+    expect(prevented).toBe(false);
+  });
+});
+
 describe("useListKeyboardNav — THE FENCE", () => {
   beforeEach(() => render(<Harness />));
 

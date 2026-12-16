@@ -17,6 +17,7 @@ import { X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { useWidthClass } from "../../hooks/useWidthClass";
+import { useOpenerFocusReturn } from "../../hooks/useOpenerFocusReturn";
 import { Sheet } from "./Sheet";
 
 interface Props {
@@ -74,6 +75,7 @@ export function FormDialog({
   children,
 }: Props) {
   const narrow = useWidthClass() === "compact";
+  const returnFocus = useOpenerFocusReturn(open);
   const compactNow = narrow;
   const [atOpen, setAtOpen] = useState({ open, compact: compactNow });
   if (atOpen.open !== open) setAtOpen({ open, compact: compactNow });
@@ -94,6 +96,7 @@ export function FormDialog({
         <Dialog.Content
           className={className}
           data-testid={testId}
+          onCloseAutoFocus={returnFocus.onCloseAutoFocus}
           // an explicit `undefined` would cut the link to the header's description
           {...(describedBy === undefined ? {} : { "aria-describedby": describedBy ?? undefined })}
         >

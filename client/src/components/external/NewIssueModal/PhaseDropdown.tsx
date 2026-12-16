@@ -11,6 +11,7 @@ import { ChevronDown } from "lucide-react";
 
 import type { PhaseDefinition } from "../../../lib/externalApi";
 import { glossaryLookup } from "../../../lib/glossary";
+import { menuLayer } from "../../../lib/menuLayer";
 
 interface PhaseDropdownProps {
   phases: PhaseDefinition[];
@@ -21,7 +22,7 @@ interface PhaseDropdownProps {
 export function PhaseDropdown({ phases, value, onChange }: PhaseDropdownProps) {
   const current = phases.find((p) => p.id === value) ?? phases[0];
   return (
-    <DropdownMenu.Root>
+    <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger asChild>
         <button
           type="button"
@@ -45,7 +46,7 @@ export function PhaseDropdown({ phases, value, onChange }: PhaseDropdownProps) {
           />
         </button>
       </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
+      <DropdownMenu.Portal container={menuLayer()}>
         <DropdownMenu.Content
           align="start"
           sideOffset={4}

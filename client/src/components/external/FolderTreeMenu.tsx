@@ -8,6 +8,7 @@
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import * as Dialog from "@radix-ui/react-dialog";
 import { createPortal } from "react-dom";
+import { menuLayer } from "../../lib/menuLayer";
 
 export interface TreeMenuTarget {
   path: string;
@@ -82,7 +83,7 @@ export function FolderTreeMenu({ target, onClose, onOpen, canCopyPath, onCopyPat
         </DropdownMenu.Trigger>,
         document.body,
       )}
-      <DropdownMenu.Portal>
+      <DropdownMenu.Portal container={menuLayer()}>
         <DropdownMenu.Content
           className="ft-ctx"
           align="start"

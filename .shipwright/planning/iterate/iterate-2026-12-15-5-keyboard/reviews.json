@@ -1,0 +1,325 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-15-5-keyboard",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-15T16:36:59.045467+00:00",
+      "disposition": "closed by reason_code independent-review-follows",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "independent-review-follows"
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 5,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "First verify why Radix's default focus return fails today; if a hook is still needed, fall back to a saved `activeElement` and guard against the element being unmounted (`isConnected`).",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "Document this in the unit result and, if feasible, also accept a layout-independent alternative (e.g., `event.key === \".\"`) or at minimum test on one non-QWERTY layout and record it.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "The chord matcher must be exact (all three modifiers, exact key) and must return `true` (do-not-handle) for everything else; add an e2e regression that copy/paste inside the terminal still works after this change.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "Keep the drag handle/listeners explicit and test pointer-down drag on the card body vs. clicking the stretched link; consider `pointer-events: none` on inner decorative content only.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "One manual/e2e check: open a dropdown while terminal is focused.",
+          "suggestion": null,
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-15T16:32:46.645030+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Findings\n\n**Category: risk — Severity: medium**\nThe `useReturnFocus` hook records the opener \"during the opening render.\" If the dialog opens via a keyboard shortcut (not a click on a control), the recorded element may be `document.body` or a stale node (unmounted control). Also, Radix Dialog already returns focus to the trigger by default via `onCloseAutoFocus` — if that's currently broken, find out why (e.g., something disables it) rather than layering a parallel mechanism that can fight Radix.\nSuggestion: First verify why Radix's default focus return fails today; if a hook is still needed, fall back to a saved `activeElement` and guard against the element being unmounted (`isConnected`).\n\n**Category: edge-case — Severity: medium**\nThe exit chord is matched on `event.code === \"Period\"`, but `event.code` is a physical-key code: on non-US layouts the key labeled \".\" sits elsewhere (e.g., AZERTY), so the printed hint (\"Ctrl+Shift+.\") won't match what the user must press. The plan checks candidates for conflicts but not layout portability.\nSuggestion: Document this in the unit result and, if feasible, also accept a layout-independent alternative (e.g., `event.key === \".\"`) or at minimum test on one non-QWERTY layout and record it.\n\n**Category: risk — Severity: medium**\nWrapping the chord around the existing clipboard key handler via `attachCustomKeyEventHandler`: returning `false` from that handler disables xterm's default handling for that event. If the chord or the skip-link logic accidentally matches broader keys (e.g., matching on modifiers too loosely), it can break the existing clipboard shortcuts — the DO-NOT items you cite.\nSuggestion: The chord matcher must be exact (all three modifiers, exact key) and must return `true` (do-not-handle) for everything else; add an e2e regression that copy/paste inside the terminal still works after this change.\n\n**Category: risk — Severity: medium**\nStretched-link overlay via `::after` on the title: the pseudo […truncated]\n\n[openai] 1. **Dependency · High — Verify the terminal escape chord before committing to it.**  \n   **Finding** — Firefox and Safari are still unverified. Matching `event.code` selects a physical key position, so the displayed “Period” label may differ from the key the user needs to press.  \n   **Suggestion** — Check the official shortcut lists and exercise the chord with real keyboard input in Chrome, Firefox, and Safari, including the Swiss/German layouts called out in the plan. Test it with Claude Code and Codex active, then record the result and put the verified instruction where users enter the terminal. [Firefox shortcuts](https://support.mozilla.org/en-US/kb/keyboard-shortcuts-perform-firefox-tasks-quickly), [Safari shortcuts](https://support.apple.com/en-in/guide/safari/cpsh003/mac), [KeyboardEvent.code](https://developer.mozilla.org/en-US/docs/Web/API/KeyboardEvent/code)\n\n2. **Edge-case · High — Give terminal exit and skip a reliable focus destination.**  \n   **Finding** — “Next tabbable” leaves the core escape behavior undefined when a responsive layout hides or disables the expected control. A failed focus call leaves the user inside the trap.  \n   **Suggestion** — Have both paths use one focus operation with a defined fallback immediately after the terminal. Assert the actual focus destination at all three widths. Also verify that the exit chord stays out of the shell and that ordinary Tab, Shift+Tab, and clipboard shortcuts still reach their existing handlers.\n\n3. **Approach · High — Put the typing-context fence in the menu implementation.**  \n   **Finding** — Step 3 specifies Radix props and a source scan, but omits where the required `isTypingContext` fence is applied. The scan can pass while an app shortcut still intercepts a key during menu interaction. A blanket portal redirect also changes menus beyond the reported findings.  \n   **Suggestion** — Reuse the create-menu and project-switcher behavior for each affected menu. Verify ArrowDown moves  […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-16T06:15:15.581976+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "f34b28ea8ebc387fa614e824b614b5a022732437",
+      "reviewer_notes": "One-line type annotation change in the touch helper of 124-a11y-keyboard.spec.ts; three call sites pass valid literals; logic unchanged.",
+      "payload_sha256": "bb837741dc1ee4a03258cc33f4ac9a529f5efe0f35b7d96ace066eb878927e3f",
+      "payload_reviewed_commit": "f34b28ea8ebc387fa614e824b614b5a022732437",
+      "misfit_verdicts": [
+        {
+          "kind": "verdict",
+          "scope": "client/e2e/flows/123-a11y-audit.spec.ts::an open dialog holds focus and Escape closes it::FR-01.38",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/e2e/flows/123-a11y-audit.spec.ts::closing the create dialog returns focus to the control that opened it::FR-01.38",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/e2e/flows/123-a11y-audit.spec.ts::the Install as app sheet passes axe and holds focus::FR-01.38",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/e2e/flows/123-a11y-audit.spec.ts::the arrow keys stay in an open create menu and project switcher (non-modal menus)::FR-01.38",
+          "reason_code": "accept"
+        }
+      ]
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 3,
+      "findings": [
+        {
+          "severity": "low",
+          "category": null,
+          "file": "client/src/hooks/useListKeyboardNav.ts",
+          "line": 77,
+          "finding": "Claim under doubt: Moving data-nav-item onto the board card's title link (the keyboard-drag activator) leaves keyboard drag unaffected by the j/k list nav — useListKeyboardNav listens on window and never checks ev.defaultPrevented. During a keyboard drag (Space on the link), dnd-kit's KeyboardSensor handles ArrowDown/ArrowUp on the document and calls preventDefault. The event then bubbles to the window handler, which still runs apply(): it moves DOM focus and data-nav-selected to the neighbouring card's link and calls scrollIntoView while the card is lifted. The drop still works, because dnd-kit ignores a second activator while one is active and RestoreFocus returns focus on drop. What remains is a jumping selection ring and a scroll in the middle of the drag. The e2e test (124-a11y-keyboard.spec.ts:224) only presses ArrowRight, so it never exercises this. A card-root nav item probably had the same conflict before, so this may be pre-existing, but the link is now both activator and nav item. Fix in one line: `if (ev.defaultPrevented) return;` at the top of the handler.",
+          "suggestion": null,
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": null,
+          "file": "client/src/styles/command-center.css",
+          "line": 120,
+          "finding": "Claim under doubt: The j/k selection ring still marks the selected board card / project card — [data-nav-selected=\"true\"] (command-center.css:120, outline 2px, offset -2px) now lands on the title link (line-clamp-2 block / lc-name), not the card. The selected card is therefore marked only by an inset ring around its title text, which overlaps the glyph edges. When the link is also :focus-visible, a second ring appears (board.css:130, offset +2px). scrollIntoView({block:'nearest'}) targets the link too, so a tall card's footer and actions can stay off-screen. Cosmetic only; behaviour is correct.",
+          "suggestion": null,
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": null,
+          "file": "client/src/components/external/TaskCard.tsx",
+          "line": 129,
+          "finding": "Claim under doubt: Lifting title-bearing chips above the stretched link (board.css:138) keeps chip clicks equivalent to clicking the card — A plain click on a lifted chip (ProjectPill, StatePill, TaskStateBadge, PhaseBadge, AssistantPill, TaskCardTags, timestamp) bubbles to the card root onClick. The target is not inside a[href], so navigateToDetail() runs and plain clicks still navigate. Mouse and touch drag also still start from chips, because the pointer listeners sit on the DraggableCard wrapper (TaskBoardColumns.tsx:93), not on the link. But the root handler ignores modifiers: Ctrl/Cmd+click on a chip opens the task in the SAME tab, middle-click does nothing, and the browser's link context menu is missing on these areas, where the link previously covered them. No chip had its own click behaviour before, so nothing functional is lost beyond the modified click.",
+          "suggestion": null,
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-16T00:08:51.638384+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "51b2150852b109aa2e04b6120984f15c4e410b4b",
+      "payload_sha256": "6604dc03e410f080d6fdf637f151b1a2b9a3ea309da373b1d8f8bcb86cd6d83c",
+      "payload_reviewed_commit": "51b2150852b109aa2e04b6120984f15c4e410b4b"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 11,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "client/src/styles/projects-gallery.css (added lines in the `@media (hover: hover)` block)",
+          "line": null,
+          "finding": "All the new stretched-link CSS for the log card (`.log-gallery .log-card { position: relative }`, `.lc-name-link { position: static }`, `.lc-name-link::after { … inset: 0 }`, the z-index layering, and the focus-visible ring) is added inside the `@media (hover: hover)` block that already contains the old `:focus-visible` rule. On touch devices (hover: none) none of it applies: the log card gets no `position: relative`, so even if the `::after` rule did apply it would position against the wrong ancestor; and the link shows no keyboard focus ring on a touch device with an attached keyboard.",
+          "suggestion": "Move the new rules out of the media query; keep only genuinely hover-specific behavior inside it.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "test",
+          "file": "client/e2e/flows/124-a11y-keyboard.spec.ts (the `after()` helper in the terminal test)",
+          "line": null,
+          "finding": "The acceptance criterion says \"focus moves to the next control after the terminal\" at 390, 820 and 1440, but the test passes `strict = (size === \"1440\")`, so on phone/tablet an empty `document.body` (focus merely released) counts as \"past the terminal\". The test then asserts this claim in a comment, but never verifies that nothing actually follows the terminal on those layouts — if a real control does follow and `focusAfterTerminal`'s blur path is hit, the test still passes.",
+          "suggestion": "Assert on all three sizes that `nextTabbableAfter` returning null is genuinely the case (e.g. evaluate `nextTabbableAfter` logic in-page, or verify Tab-after-blur restarts at the top stop), rather than relaxing the check by viewport.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "spec",
+          "file": "diff (no changes touch runtime buttons)",
+          "line": null,
+          "finding": "\"The runtime buttons show the full focus ring\" is a scope item of this unit, but nothing in the diff touches runtime-button focus styles or tests them. If it was dropped as \"already fixed\" it must be named as such per the brief; otherwise the AC is unaddressed.",
+          "suggestion": "Either add the runtime-button focus-ring assertion to spec 124, or record the drop with evidence in the unit result.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "client/src/components/terminal/terminal-exit-key.ts (`focusAfterTerminal`)",
+          "line": null,
+          "finding": "If `next.focus()` succeeds but focus is immediately stolen back (e.g. xterm's textarea regains focus on its own blur/interaction handlers, which some xterm versions do), the code blurs `document.activeElement` — which would then be inside the terminal's textarea — re-releasing focus but the terminal may re-grab it on the next keypress, and the walk's `terminalTrap` flag would still be set for that stop. The exit path relies on xterm not fighting the blur, which is untested at the 820/390 sizes (only the 1440 assertion is strict, see above).",
+          "suggestion": "After the blur fallback, poll once (e.g. one animation frame) to confirm focus is not back inside `.xterm`; if it is, the chord has failed and should be surfaced rather than silently accepted.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "client/src/lib/menuLayer.ts (`menuLayer()` called during render)",
+          "line": null,
+          "finding": "menuLayer()` mutates `document.body` (creates and appends the layer) as a side effect of computing a JSX prop during render. Under React StrictMode double-render or when a component renders on the server-adjacent path this is benign today (the `typeof document` guard covers SSR), but if two renders interleave before commit the layer is simply reused — the only real risk is a portal pointing at a detached node if the element is ever removed by other code (e.g. a test that wipes `document.body` between mount and portal creation).",
+          "suggestion": "Acceptable as-is; consider documenting that the layer must never be removed, or look it up lazily inside the Portal render effect.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "client/e2e/helpers/a11y-menu-walk.ts (`walkOpenMenu`, `settle` and the per-step polls)",
+          "line": null,
+          "finding": "Both `settle()` and the per-ArrowDown `expect.poll(...).not.toBe(prev)` attach `.catch(() => {})`, swallowing poll failures. That is intentional (the subsequent `r.idx === prev` check reports it), but it also means a slow but eventually correct menu and a never-moving menu are indistinguishable up to the 1000 ms poll — flaky on CI under load. Not a correctness hole (the strict check after catches it), just noise risk.",
+          "suggestion": "Fine to keep; optionally log when the swallowed poll timed out so CI failures are diagnosable.  Positives worth noting: the negative test for `walkOpenMenu` is real (a page with no menu cannot pass the entry poll); the `terminalTrap` expectation in spec 123 flipped from a pinned gap to a strict `false` with the chord exercised in the walk itself; the file split respects the 300-line rule; and the chord-choice record exists in `terminal-exit-key.ts` as required. No security issues found. The ProjectLogCard change removes `role=\"link\"`/`tabIndex` from the card, which could break external callers that focused `projects-card-<id>` directly — the in-repo tests were updated, but grep for out-of-diff usages before merge.  Overall: the approach is sound and the bulk of the unit is well done, but the `@media (hover: hover)` scoping of the log-card CSS is a real bug on touch devices, and the terminal AC check is relaxed on two of the three required viewports. Ship-with-fixes.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "spec",
+          "file": "client/src/components/terminal/terminal-exit-key.ts",
+          "line": 50,
+          "finding": "At 390 and 820 pixels, the skip control and exit shortcut can leave focus on `document.body`. The acceptance criterion requires focus to move to a control after the terminal at all three widths. Spec 124 explicitly allows body focus on the two narrow layouts, so it passes with this requirement unmet.",
+          "suggestion": "Provide a focusable control after the terminal on layouts that lack one, and assert the exact destination for both exit paths at every required width.",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "regression",
+          "file": "client/src/components/external/NewIssueModal/PhaseDropdown.tsx",
+          "line": 49,
+          "finding": "The phase picker now portals its menu to a body-level region outside the New task dialog. `aria-live=\"off\"` can keep that region exposed to assistive technology, but Radix’s modal focus trap still treats it as outside the dialog. When the menu tries to focus an item, the dialog can pull focus back, breaking keyboard selection.",
+          "suggestion": "Portal the phase menu into a landmark inside `Dialog.Content` and test Enter, ArrowDown, and selection with the dialog open.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "test",
+          "file": "client/e2e/flows/124-a11y-keyboard.spec.ts",
+          "line": 179,
+          "finding": "The one-Tab-stop test counts links and checks the drag wrapper separately. It still passes if the card’s menu trigger or a primary-action button adds another Tab stop, even though the test already collects those elements.",
+          "suggestion": "Assert that the full set of sequentially focusable elements contains only the title link, and verify with Tab on a card that renders its actions.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "test",
+          "file": "client/e2e/flows/124-a11y-keyboard.spec.ts",
+          "line": 98,
+          "finding": "The new axe and ArrowDown checks cover five desktop menus. Several converted menus have no corresponding check here, including the phase picker inside the modal, the task-list row menu, and the phone project-create menu. A focus regression specific to one of those contexts can pass the new suite.",
+          "suggestion": "Add an open-menu axe and ArrowDown case for each converted menu in the layout and dialog context where it appears.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "client/src/components/terminal/terminal-exit-key.ts",
+          "line": 8,
+          "finding": "The shortcut rationale records checks for Claude Code, Codex, and Chrome. It mentions a different Firefox shortcut and contains no Safari check, leaving the required verification of the selected chord incomplete in the supplied diff.",
+          "suggestion": "Record the Firefox and Safari checks for Ctrl+Shift+Period alongside the other results in the unit record.  Ship-with-fixes. The terminal focus destination and the phase picker’s interaction with the modal focus trap need fixes before merge. Workspace commands were blocked, so I could review the supplied diff but could not verify the full briefs, test runs, or required visual-review PASS.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-15T16:38:51.829127+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] ## Findings\n\n- **Category: bug** — Severity: medium\n  **File: client/src/styles/projects-gallery.css (added lines in the `@media (hover: hover)` block)**\n  **Finding:** All the new stretched-link CSS for the log card (`.log-gallery .log-card { position: relative }`, `.lc-name-link { position: static }`, `.lc-name-link::after { … inset: 0 }`, the z-index layering, and the focus-visible ring) is added *inside* the `@media (hover: hover)` block that already contains the old `:focus-visible` rule. On touch devices (hover: none) none of it applies: the log card gets no `position: relative`, so even if the `::after` rule did apply it would position against the wrong ancestor; and the link shows no keyboard focus ring on a touch device with an attached keyboard.\n  **Suggestion:** Move the new rules out of the media query; keep only genuinely hover-specific behavior inside it.\n\n- **Category: test** — Severity: medium\n  **File: client/e2e/flows/124-a11y-keyboard.spec.ts (the `after()` helper in the terminal test)**\n  **Finding:** The acceptance criterion says \"focus moves to the next control after the terminal\" at 390, 820 and 1440, but the test passes `strict = (size === \"1440\")`, so on phone/tablet an empty `document.body` (focus merely *released*) counts as \"past the terminal\". The test then asserts this claim in a comment, but never verifies that nothing actually follows the terminal on those layouts — if a real control does follow and `focusAfterTerminal`'s blur path is hit, the test still passes.\n  **Suggestion:** Assert on all three sizes that `nextTabbableAfter` returning null is genuinely the case (e.g. evaluate `nextTabbableAfter` logic in-page, or verify Tab-after-blur restarts at the top stop), rather than relaxing the check by viewport.\n\n- **Category: spec** — Severity: low\n  **File: diff (no changes touch runtime buttons)**\n  **Finding:** \"The runtime buttons show the full focus ring\" is a scope item of this unit, but nothing in the diff touches ru […truncated]\n\n[openai] - Category: spec\n- Severity: high\n- File: `client/src/components/terminal/terminal-exit-key.ts:50`\n- Finding: At 390 and 820 pixels, the skip control and exit shortcut can leave focus on `document.body`. The acceptance criterion requires focus to move to a control after the terminal at all three widths. Spec 124 explicitly allows body focus on the two narrow layouts, so it passes with this requirement unmet.\n- Suggestion: Provide a focusable control after the terminal on layouts that lack one, and assert the exact destination for both exit paths at every required width.\n\n- Category: regression\n- Severity: high\n- File: `client/src/components/external/NewIssueModal/PhaseDropdown.tsx:49`\n- Finding: The phase picker now portals its menu to a body-level region outside the New task dialog. `aria-live=\"off\"` can keep that region exposed to assistive technology, but Radix’s modal focus trap still treats it as outside the dialog. When the menu tries to focus an item, the dialog can pull focus back, breaking keyboard selection.\n- Suggestion: Portal the phase menu into a landmark inside `Dialog.Content` and test Enter, ArrowDown, and selection with the dialog open.\n\n- Category: test\n- Severity: medium\n- File: `client/e2e/flows/124-a11y-keyboard.spec.ts:179`\n- Finding: The one-Tab-stop test counts links and checks the drag wrapper separately. It still passes if the card’s menu trigger or a primary-action button adds another Tab stop, even though the test already collects those elements.\n- Suggestion: Assert that the full set of sequentially focusable elements contains only the title link, and verify with Tab on a card that renders its actions.\n\n- Category: test\n- Severity: medium\n- File: `client/e2e/flows/124-a11y-keyboard.spec.ts:98`\n- Finding: The new axe and ArrowDown checks cover five desktop menus. Several converted menus have no corresponding check here, including the phase picker inside the modal, the task-list row menu, and the phone project-create menu. A  […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-16T00:08:51.141950+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "51b2150852b109aa2e04b6120984f15c4e410b4b",
+      "payload_sha256": "0f062047c277043d90836fb1c20288eab52118c83532a0ba6d91f5763e3a9d36",
+      "payload_reviewed_commit": "51b2150852b109aa2e04b6120984f15c4e410b4b"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-15T16:36:51.470824+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-15T16:34:20.822528+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

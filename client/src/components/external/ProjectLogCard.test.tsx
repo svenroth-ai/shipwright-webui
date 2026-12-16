@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
@@ -193,5 +193,30 @@ describe("ProjectLogCard", () => {
     expect(screen.queryByTestId("projects-settings-unassigned")).toBeNull();
     expect(screen.queryByTestId("projects-delete-unassigned")).toBeNull();
     expect(screen.queryByTestId("projects-open-unassigned")).toBeNull();
+  });
+
+  // @covers FR-01.38 — a stretched link: the name is the link, the card is no link and holds buttons.
+  it("the name is the one link: real href, the single seam on a plain click, the browser on a modified click", async () => {
+    renderCard({ runs: undefined });
+    const card = screen.getByTestId("projects-card-proj-1");
+    expect(card.getAttribute("role")).toBeNull();
+    expect(card.getAttribute("tabindex")).toBeNull();
+    const link = screen.getByTestId("projects-link-proj-1");
+    expect(link.tagName).toBe("A");
+    expect(link.getAttribute("href")).toBe("/projects/proj-1/log");
+    expect(link.hasAttribute("data-nav-item")).toBe(true);
+    // a Ctrl-click is the browser's (new tab), the app does not navigate
+    fireEvent.click(link, { ctrlKey: true });
+    expect(screen.queryByTestId("loc")).toBeNull();
+    await userEvent.click(link);
+    expect((await screen.findByTestId("loc")).textContent).toBe("/projects/proj-1/log");
+  });
+
+  // @covers FR-01.38
+  it("a synthesized project has no link", () => {
+    renderCard({ project: { ...PROJECT, id: "unassigned", synthesized: true, path: "" }, runs: undefined });
+    expect(screen.queryByTestId("projects-link-unassigned")).toBeNull();
+    // and so it is not a j/k stop either (its click was a no-op already)
+    expect(screen.getByTestId("projects-card-unassigned").querySelector("[data-nav-item]")).toBeNull();
   });
 });

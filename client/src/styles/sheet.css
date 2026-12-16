@@ -185,3 +185,6 @@ html[data-input="touch"]:not([data-modality="keyboard"]) [role="dialog"] :is(.sw
 
 .autonomy-field { display: flex; align-items: flex-start; gap: 12px; }
 @media (width < 600px) { .autonomy-field { flex-direction: column; } }
+
+/* the landmark the dropdown menus are portalled into (lib/menuLayer.ts): nothing to show while no menu is open */
+#menu-layer:empty { display: none; }

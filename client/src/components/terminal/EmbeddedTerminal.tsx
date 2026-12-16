@@ -30,6 +30,8 @@ import {
 import { useLaunchCoordinator } from "../../contexts/LaunchCoordinatorContext";
 import { createClipboardKeyHandler, pasteFromClipboardTap, readClipboardForPaste, readClipboardImage } from "./terminal-clipboard";
 import { createOsc52ClipboardHandler } from "./terminal-osc52";
+import { focusAfterTerminal, withTerminalExit } from "./terminal-exit-key";
+import { TerminalSkipLink } from "./TerminalSkipLink";
 import { classifyOutboundTerminalData } from "./terminal-mouse-report";
 import { attachTouchScroll } from "./touch-scroll";
 import { attachScrollRepaint } from "./scroll-repaint";
@@ -84,6 +86,7 @@ export const EmbeddedTerminal = forwardRef<
   },
   ref,
 ) {
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const termRef = useRef<Terminal | null>(null);
   const fitAddonRef = useRef<FitAddon | null>(null);
@@ -194,14 +197,9 @@ export const EmbeddedTerminal = forwardRef<
     disposedRef.current = false;
     (window as unknown as { __embeddedTerminal?: Terminal | null }).__embeddedTerminal = handle.term;
 
-    handle.term.attachCustomKeyEventHandler(
-      createClipboardKeyHandler({
-        term: handle.term,
-        isDisposed: () => disposedRef.current,
-        notify: clip.notify,
-        readClipboard: readClipboardForPaste, readImage: readClipboardImage, uploadImage,
-      }),
-    );
+    // Ctrl+Shift+. leaves the terminal (WCAG 2.1.2, terminal-exit-key.ts); every other key is the clipboard handler's, unchanged.
+    const clipKeys = createClipboardKeyHandler({ term: handle.term, isDisposed: () => disposedRef.current, notify: clip.notify, readClipboard: readClipboardForPaste, readImage: readClipboardImage, uploadImage });
+    handle.term.attachCustomKeyEventHandler(withTerminalExit(clipKeys, () => focusAfterTerminal(rootRef.current)));
 
     // OSC 52 clipboard relay (iterate-2026-07-07) — xterm drops OSC 52 by
     // default, so Claude's copy never reached the OS clipboard. Rationale +
@@ -268,12 +266,14 @@ export const EmbeddedTerminal = forwardRef<
 
   return (
     <div
+      ref={rootRef}
       className="relative flex h-full min-h-0 w-full flex-col bg-[#1a1a1a] p-2"
       data-testid="embedded-terminal"
       data-ws-open={socket.open ? "true" : "false"}
       data-ws-ready={socket.ready ? "true" : "false"}
       data-role={socket.role ?? "unknown"}
     >
+      <TerminalSkipLink getRoot={() => rootRef.current} />
       <TerminalBanners
         reconnecting={banners.reconnectingArmed}
         reconnectStalled={socket.reconnectStalled}
