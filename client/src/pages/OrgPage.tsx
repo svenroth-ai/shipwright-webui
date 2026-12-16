@@ -35,7 +35,6 @@ import { OrgSharedDocs } from "../components/org/OrgSharedDocs";
 import { LeadCard } from "../components/org/LeadCard";
 import { OrgThreadList } from "../components/org/OrgThread";
 import { AuditTimelineModal } from "../components/org/AuditTimelineModal";
-import { LeadwrightNotSetUp } from "../components/org/LeadwrightNotSetUp";
 import { OrgOnboarding } from "../components/org/OrgOnboarding";
 import { useOrgChartPresence } from "../hooks/useOrgChartPresence";
 import { useOrgChart } from "../hooks/useOrgChart";
@@ -110,12 +109,7 @@ export default function OrgPage() {
             </div>
           ) : null}
           {presence === "loading" && <p className="org-note">Loading…</p>}
-          {presence === "absent" && (
-            <div className="org-note">
-              <LeadwrightNotSetUp testId="org-page-not-installed" subject="your organization" />
-              <OrgOnboarding />
-            </div>
-          )}
+          {presence === "absent" && <OrgOnboarding />}
           {presence === "broken" && <OrgPageErrorState />}
           {present && <><OrgDaemonControls /><OrgPageContent /></>}
         </div>

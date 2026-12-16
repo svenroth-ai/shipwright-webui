@@ -163,8 +163,10 @@ export async function postCreateAssistant(id: string, record: Record<string, unk
   return json(await call(BASE, postJson({ id, record, ...(startDaemon ? { startDaemon } : {}) })));
 }
 
-export async function fetchDaemonStatus(): Promise<DaemonView> {
-  return json(await call(`${BASE}/daemon`));
+export const DAEMON_STATUS_QUERY_KEY = ["org-daemon"] as const;
+
+export async function fetchDaemonStatus(signal?: AbortSignal): Promise<DaemonView> {
+  return json(await call(`${BASE}/daemon`, { signal }));
 }
 
 export async function postDaemonAction(action: "start" | "stop"): Promise<DaemonView> {

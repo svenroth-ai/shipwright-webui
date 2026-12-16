@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { fetchObservationCatalog, type ObservationSources, type SourceChoice } from "../../lib/assistantWizardApi";
+import { WrappedSelect } from "../common/WrappedSelect";
 
 export const NO_OBSERVATION: ObservationSources = { claude: { mode: "none" }, codex: { mode: "none" } };
 export function completeObservationChoice(sources: ObservationSources): boolean {
@@ -10,6 +11,11 @@ export function completeObservationChoice(sources: ObservationSources): boolean 
 
 type Session = { project: string };
 const folder = (value: string): string => value.split(/[\\/]/).filter(Boolean).at(-1) ?? value;
+const modes = {
+  none: "None",
+  sessions: "Only selected sessions",
+  projects: "Entire selected projects, including future sessions",
+};
 
 function SourceFields<T extends Session>({ label, value, set, projects, sessions, idOf }: {
   label: string; value: SourceChoice<T>; set: (value: SourceChoice<T>) => void;
@@ -28,36 +34,43 @@ function SourceFields<T extends Session>({ label, value, set, projects, sessions
   for (const session of selectedSessions) if (!allSessions.has(idOf(session))) allSessions.set(idOf(session), session);
   const picked = new Set(selectedSessions.map(idOf));
   return (
-    <fieldset className="flex min-w-0 flex-col gap-2">
+    <fieldset className="org-fieldset">
       <legend>{label}</legend>
-      <label htmlFor={id}>Sessions to observe</label>
-      <select id={id} value={value.mode} onChange={(e) => mode(e.target.value)}>
-        <option value="none">None</option>
-        <option value="sessions">Only selected sessions</option>
-        <option value="projects">Entire selected projects, including future sessions</option>
-      </select>
+      <label className="org-field" htmlFor={id}>
+        Sessions to observe
+        <WrappedSelect fill className="sw-select org-control" id={id} value={value.mode} selectedLabel={modes[value.mode]} onChange={(e) => mode(e.target.value)}>
+          {Object.entries(modes).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+        </WrappedSelect>
+      </label>
       {value.mode === "projects" && (
-        <div className="flex max-h-52 flex-col gap-1 overflow-auto [&>*]:shrink-0" aria-label={`${label} projects`}>
+        <div className="org-choices" aria-label={`${label} projects`}>
           {allProjects.length === 0 && <p>No projects are available.</p>}
-          {allProjects.map((project) => <label key={project} title={project} className="break-all">
-            <input type="checkbox" checked={value.projects.includes(project)}
+          {allProjects.map((project) => <label key={project} className="org-choice sw-switch-row">
+            <input type="checkbox" className="sw-switch" checked={value.projects.includes(project)}
               disabled={!value.projects.includes(project) && value.projects.length >= 32}
               onChange={(e) => set({ mode: "projects", projects: e.target.checked ? [...value.projects, project] : value.projects.filter((p) => p !== project) })} />
-            {" "}{project}
+            <span>{project}</span>
           </label>)}
         </div>
       )}
       {value.mode === "sessions" && (
-        <div className="flex max-h-52 flex-col gap-1 overflow-auto [&>*]:shrink-0" aria-label={`${label} sessions`}>
+        <div className="org-choices" aria-label={`${label} sessions`}>
           {allSessions.size === 0 && <p>No sessions are available.</p>}
-          {[...allSessions.entries()].map(([sessionId, session]) => <label key={sessionId} title={session.project} className="break-words">
-            <input type="checkbox" checked={picked.has(sessionId)} disabled={!picked.has(sessionId) && picked.size >= 32}
+          {[...allSessions.entries()].map(([sessionId, session]) => <label key={sessionId} title={`${session.project} · ${sessionId}`} className="org-choice sw-switch-row">
+            <input type="checkbox" className="sw-switch" checked={picked.has(sessionId)} disabled={!picked.has(sessionId) && picked.size >= 32}
               onChange={(e) => {
                 const { at: _at, ...grant } = session;
                 set({ mode: "sessions", sessions: e.target.checked
                   ? [...selectedSessions, grant as unknown as T] : selectedSessions.filter((s) => idOf(s) !== sessionId) });
               }} />
-            {" "}{folder(session.project)} · {session.at?.slice(0, 10) ?? "Previously selected"} · {sessionId}
+            <span>
+              <span className="block font-medium">{folder(session.project)}</span>
+              <span className="org-meta flex flex-wrap gap-x-2">
+                <span>{session.at?.slice(0, 10) ?? "Previously selected"}</span>
+                <code aria-hidden="true">{sessionId.slice(0, 8)}…{sessionId.slice(-8)}</code>
+                <span className="sr-only">{sessionId}</span>
+              </span>
+            </span>
           </label>)}
         </div>
       )}
@@ -73,19 +86,23 @@ export function ObservationSourceFields({ value, set }: { value: ObservationSour
   const catalog = useQuery({ queryKey: ["org-observation-catalog", session], queryFn: () => fetchObservationCatalog(session), retry: false });
   const current = catalog.isError ? undefined : catalog.data;
   return (
-    <div className="flex min-w-0 flex-col gap-3">
-      <p>Observation is independent for each assistant. Only projects within the assistant's read folders can provide evidence.</p>
-      <div className="flex flex-wrap gap-2">
-        <label htmlFor={id}>Find by full session ID</label>
-        <input id={id} type="search" className="wz-input" value={search} onChange={(e) => setSearch(e.target.value)} />
-        <button type="button" className="btn-outline" disabled={!valid || catalog.isFetching} onClick={() => setSession(search.trim())}>Find session</button>
-        {session !== undefined && <button type="button" className="btn-outline" onClick={() => { setSearch(""); setSession(undefined); }}>Show recent sessions</button>}
+    <div className="grid min-w-0 gap-3">
+      <p className="org-muted">Observation is independent for each assistant. Only projects within the assistant's read folders can provide evidence.</p>
+      <div className="flex flex-wrap items-end gap-2">
+        <label htmlFor={id} className="org-field flex-[1_1_14rem]">
+          Find by full session ID
+          <input id={id} type="search" className="org-control" value={search} onChange={(e) => setSearch(e.target.value)} />
+        </label>
+        <div className="org-actions">
+          <button type="button" className="btn-outline btn-row-level" disabled={!valid || catalog.isFetching} onClick={() => setSession(search.trim())}>Find session</button>
+          {session !== undefined && <button type="button" className="btn-outline btn-row-level" onClick={() => { setSearch(""); setSession(undefined); }}>Show recent sessions</button>}
+        </div>
       </div>
       {catalog.isPending && <p role="status">Checking available sources…</p>}
-      {(catalog.isError || current?.incomplete === true) && <p role="status">
-        {catalog.isError ? "Available sources could not be listed." : "The source list is incomplete."}{" "}
-        <button type="button" className="aw-link" disabled={catalog.isFetching} onClick={() => void catalog.refetch()}>Check again</button>
-      </p>}
+      {(catalog.isError || current?.incomplete === true) && <div className="org-actions">
+        <p role="status">{catalog.isError ? "Available sources could not be listed." : "The source list is incomplete."}</p>
+        <button type="button" className="btn-outline btn-row-level" disabled={catalog.isFetching} onClick={() => void catalog.refetch()}>Check again</button>
+      </div>}
       <SourceFields label="Claude Code" value={value.claude} set={(claude) => set({ ...value, claude })} projects={current?.projects ?? []}
         sessions={current?.claude ?? []} idOf={(session) => session.sessionId} />
       <SourceFields label="Codex" value={value.codex} set={(codex) => set({ ...value, codex })} projects={current?.projects ?? []}

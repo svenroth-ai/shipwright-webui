@@ -146,7 +146,7 @@ describe("OrgPage — presence-state branches", () => {
       expect(screen.getByRole("status")).toHaveTextContent("Checking Leadwright setup");
       const link = await screen.findByTestId("org-first-assistant-link");
       expect(link).toHaveAttribute("href", "/org/new-lead");
-      expect(screen.getByTestId("org-page-not-installed")).toBeInTheDocument();
+      expect(screen.queryByTestId("org-page-not-installed")).not.toBeInTheDocument();
       expect(screen.queryByTestId("org-new-lead-button")).toBeNull();
       expect(screen.queryByTestId("org-inventory-link")).toBeNull();
     } finally {

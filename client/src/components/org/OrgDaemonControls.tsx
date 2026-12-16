@@ -1,13 +1,14 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { fetchDaemonStatus, postDaemonAction, type DaemonView } from "../../lib/assistantWizardApi";
+import { DAEMON_STATUS_QUERY_KEY, fetchDaemonStatus, postDaemonAction, type DaemonView } from "../../lib/assistantWizardApi";
+import { ConfirmDialog } from "../common/ConfirmDialog";
+import { Sheet } from "./assistant/assistantBits";
 
-const daemonKey = ["org-daemon"] as const;
 export function useDaemonStatus(enabled = true, initialData?: DaemonView) {
   return useQuery({
-    queryKey: daemonKey,
-    queryFn: fetchDaemonStatus,
+    queryKey: DAEMON_STATUS_QUERY_KEY,
+    queryFn: ({ signal }) => fetchDaemonStatus(signal),
     retry: false,
     enabled,
     initialData,
@@ -30,28 +31,28 @@ export function OrgDaemonControls() {
   const [confirmStop, setConfirmStop] = useState(false);
   const action = useMutation({
     mutationFn: postDaemonAction,
-    onSuccess: (daemon) => cache.setQueryData(daemonKey, daemon),
-    onSettled: () => void cache.invalidateQueries({ queryKey: daemonKey }),
+    onSuccess: (daemon) => cache.setQueryData(DAEMON_STATUS_QUERY_KEY, daemon),
+    onSettled: () => void cache.invalidateQueries({ queryKey: DAEMON_STATUS_QUERY_KEY }),
   });
   const current = query.isError ? undefined : query.data;
+  const running = current?.status === "running";
+  useEffect(() => { if (!running) setConfirmStop(false); }, [running]);
   const busy = action.isPending || query.isFetching || current?.transition !== undefined;
   return (
-    <section className="org-card" aria-label="Leadwright daemon">
-      <p role="status">{query.isPending || action.isPending ? "Checking Leadwright…" : daemonStatusLabel(current)}</p>
-      {action.isError && <p role="alert">The request could not be confirmed. Check the status before trying again.</p>}
-      <div className="flex flex-wrap gap-2">
-        {current?.status === "stopped" && <button className="btn-outline" type="button" disabled={busy} onClick={() => action.mutate("start")}>Start Leadwright</button>}
-        {current?.status === "running" && !confirmStop && <button className="btn-outline" type="button" disabled={busy} onClick={() => setConfirmStop(true)}>Stop Leadwright</button>}
-        {current?.status === "running" && confirmStop && (
-          <div role="group" aria-label="Confirm stopping Leadwright">
-            <p>Stopping Leadwright pauses automatic work for every assistant in this organisation.</p>
-            <button className="btn-outline" type="button" disabled={busy} onClick={() => { setConfirmStop(false); action.mutate("stop"); }}>Stop for all assistants</button>
-            <button className="btn-outline" type="button" onClick={() => setConfirmStop(false)}>Cancel</button>
-          </div>
-        )}
+    <Sheet title="Leadwright daemon" testId="org-daemon-card">
+      <div className="org-row">
+        <div className="org-row-main" role="status">{query.isPending || action.isPending ? "Checking Leadwright…" : daemonStatusLabel(current)}</div>
+        {current?.status === "stopped" && <button className="btn-outline btn-row-level" type="button" disabled={busy} onClick={() => action.mutate("start")}>Start Leadwright</button>}
+        {running && <button className="btn-outline btn-row-level" type="button" disabled={busy} onClick={() => setConfirmStop(true)}>Stop Leadwright</button>}
         {current?.status !== "running" && current?.status !== "stopped" && current?.transition === undefined &&
-          <button className="btn-outline" type="button" disabled={busy} onClick={() => void query.refetch()}>Check again</button>}
+          <button className="btn-outline btn-row-level" type="button" disabled={busy} onClick={() => void query.refetch()}>Check again</button>}
       </div>
-    </section>
+      {action.isError && <p role="alert" className="org-row">The request could not be confirmed. Check the status before trying again.</p>}
+      <ConfirmDialog open={confirmStop && running} title="Stop Leadwright?"
+        text="Stopping Leadwright pauses automatic work for every assistant in this organisation."
+        keepLabel="Cancel" confirmLabel="Stop for all assistants" testId="org-daemon-stop"
+        onKeep={() => setConfirmStop(false)}
+        onConfirm={() => { setConfirmStop(false); if (running) action.mutate("stop"); }} />
+    </Sheet>
   );
 }

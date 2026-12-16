@@ -37,14 +37,14 @@ export function AssistantObservationStatus({ id }: { id: string }) {
   });
   return (
     <Sheet title="Observation sources" testId="assistant-observation-sources">
-      <div className="space-y-2">
-        {status.isPending && <SheetNote testId="observation-status-loading">Loading observation status…</SheetNote>}
-        {status.isError && <p role="alert">Could not load observation status.</p>}
-        {!status.isPending && !status.isError && <>
-          <SourceStatus name="Claude" status={status.data.claude} />
-          <SourceStatus name="Codex" status={status.data.codex} />
-        </>}
-        <button type="button" className="btn-secondary" disabled={status.isFetching} onClick={() => void status.refetch()}>Refresh sources</button>
+      {status.isPending && <SheetNote testId="observation-status-loading">Loading observation status…</SheetNote>}
+      {status.isError && <p className="org-row" role="alert">Could not load observation status.</p>}
+      {!status.isPending && !status.isError && <>
+        <div className="org-form"><SourceStatus name="Claude" status={status.data.claude} /></div>
+        <div className="org-form"><SourceStatus name="Codex" status={status.data.codex} /></div>
+      </>}
+      <div className="org-row">
+        <button type="button" className="btn-outline btn-row-level" disabled={status.isFetching} onClick={() => void status.refetch()}>Refresh sources</button>
       </div>
     </Sheet>
   );

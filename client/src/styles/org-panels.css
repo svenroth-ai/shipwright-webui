@@ -58,6 +58,28 @@ html[data-input="touch"] .org-panel-sub { font-size: 13px; line-height: 18px; }
 html[data-input="touch"] .org-card { font-size: 16px; line-height: 22px; }
 html[data-input="touch"] .org-meta { font-size: 13px; line-height: 18px; }
 
+/* Shared form geometry for setup and observation controls on the Org surfaces. */
+.org-form { display: grid; gap: 16px; min-width: 0; padding: 16px; }
+.org-field { display: grid; gap: 6px; min-width: 0; font-weight: 600; }
+.org-fieldset { display: grid; gap: 8px; min-width: 0; padding: 12px; border: 1px solid var(--color-border); border-radius: var(--radius-card, 12px); }
+.org-fieldset legend { padding-inline: 4px; font-weight: 600; }
+.org-control {
+  display: block; box-sizing: border-box; width: 100%; min-width: 0; min-height: 36px;
+  padding: 6px 10px; border: 1px solid var(--color-border); border-radius: var(--radius-input, 8px);
+  background-color: var(--color-surface); color: var(--color-text); font-size: 14px; font-weight: 400;
+}
+textarea.org-control { min-height: 64px; resize: vertical; }
+.org-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.org-choices { max-height: 13rem; overflow: auto; }
+.org-choice { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 6px 4px; cursor: pointer; }
+.org-choice > span { min-width: 0; overflow-wrap: anywhere; }
+.org-choice + .org-choice { border-top: 1px solid var(--color-border); }
+.org-choice:has(:disabled) { cursor: default; }
+html[data-input="touch"] :is(.org-actions, .org-card > .org-row) .btn-outline { min-height: 44px; }
+html[data-input="touch"] .org-control { min-height: 44px; font-size: 16px; }
+html[data-input="touch"] textarea.org-control { min-height: 64px; }
+html[data-input="touch"] .org-choice { min-height: 44px; }
+
 /* ── the shared small button, with its icon ──────────────────────────────── */
 html[data-input="touch"] .org-card .ax-btn2 { min-height: 44px; }
 html[data-input="touch"] :is(.org-card, .org-panel) .btn-primary { min-height: 44px; }

@@ -9,7 +9,7 @@
  * stays blocked while it runs even after the operator moved on.
  */
 import { useReducer, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 
 import { useOrgChart } from "../../../hooks/useOrgChart";
 import { daemonStatusLabel, useDaemonStatus } from "../../org/OrgDaemonControls";
@@ -28,7 +28,6 @@ export function AssistantWizard({ firstAssistant = false }: { firstAssistant?: b
   const [state, dispatch] = useReducer(assistantWizardReducer, INITIAL_STATE);
   const [sources, setSources] = useState(NO_OBSERVATION);
   const chart = useOrgChart();
-  const navigate = useNavigate();
   // With leadwright.json absent (first assistant) the chart read is a 404: no assistants yet.
   const assistants: ExistingAssistant[] = Object.entries(chart.data?.leads ?? {}).map(([id, l]) => ({ id, name: l.name, skill: l.skill }));
   const task = useCheckTaskResult(state.answers.checkTaskId);
@@ -38,25 +37,22 @@ export function AssistantWizard({ firstAssistant = false }: { firstAssistant?: b
   const a = state.answers;
 
   if (create.isSuccess) {
+    const running = !daemon.isError && (daemon.data ?? create.data.daemon)?.status === "running";
     return (
       <div className="wz" data-testid="lead-setup-wizard">
-        <div className="wz-left wz-block org-card" data-testid="assistant-wizard-created" role="status">
+        <div className="wz-left wz-block org-card" data-testid="assistant-wizard-created">
           <h1 className="wz-q">{create.data.name} is set up</h1>
-          <div className="wz-hint">
-            It starts in {create.data.stage}. {daemon.data?.status === "running" && !daemon.isError
+          <div className="wz-hint" role="status">
+            It starts in {create.data.stage}. {running
               ? "Leadwright will pick it up automatically." : daemonStatusLabel(daemon.isError ? undefined : daemon.data ?? create.data.daemon)}
           </div>
-          {(daemon.isError || daemon.data?.status !== "running") && <div className="flex flex-wrap gap-2">
-            <button type="button" className="aw-link" disabled={daemon.isFetching} onClick={() => void daemon.refetch()}>Check Leadwright status</button>
-            <Link className="aw-link" to="/org">Manage Leadwright</Link>
-          </div>}
-          <div className="wz-foot">
+          <div className="org-actions">
             <Link className="btn-primary" to={`/org/assistants/${encodeURIComponent(create.data.id)}`}>
               Open its page
             </Link>
-            <button type="button" className="aw-link" onClick={() => navigate("/org")}>
-              Back to the org chart
-            </button>
+            <Link className="btn-outline btn-row-level" to="/org">{running ? "Back to the org chart" : "Manage Leadwright"}</Link>
+            {!running && <button type="button" className="btn-outline btn-row-level" disabled={daemon.isFetching}
+              onClick={() => void daemon.refetch()}>Check Leadwright status</button>}
           </div>
         </div>
       </div>

@@ -10,6 +10,7 @@ import { useEffect, useState } from "react";
 import { wizardErrorText } from "../../../lib/assistantWizardApi";
 import { daemonStatusLabel, useDaemonStatus } from "../../org/OrgDaemonControls";
 import { completeObservationChoice, ObservationSourceFields } from "../../org/ObservationSourceFields";
+import { WrappedSelect } from "../../common/WrappedSelect";
 import type { ObservationSources } from "../../../lib/assistantWizardApi";
 import type { ExistingAssistant } from "./SkillStep";
 import { WizardStep } from "./WizardStep";
@@ -36,6 +37,7 @@ export function PlaceStep({ answers, dispatch, assistants, taskStatus, create, s
   const startDaemon = stopped && startRequested;
   const set = (patch: Partial<AssistantWizardAnswers>) => dispatch({ t: "set", patch });
   const check = finishCheck(answers, assistants.map((a) => a.id), taskStatus);
+  const manager = assistants.find((assistant) => assistant.id === answers.reportsTo);
   const finish = () => {
     const { id, record } = buildAssistantRecord(answers);
     create.mutate({ id, record: { ...record, observationSources: sources }, startDaemon });
@@ -76,10 +78,13 @@ export function PlaceStep({ answers, dispatch, assistants, taskStatus, create, s
       <label className="aw-label" htmlFor="assistant-wizard-reports-to">
         Place in the org chart
       </label>
-      <select
+      <WrappedSelect
+        fill
         id="assistant-wizard-reports-to"
+        className="sw-select org-control"
         data-testid="assistant-wizard-reports-to"
         value={answers.reportsTo ?? ""}
+        selectedLabel={manager ? `Under ${manager.name}` : "Directly under you"}
         onChange={(e) => set({ reportsTo: e.target.value === "" ? null : e.target.value })}
       >
         <option value="">Directly under you</option>
@@ -88,19 +93,22 @@ export function PlaceStep({ answers, dispatch, assistants, taskStatus, create, s
             Under {a.name}
           </option>
         ))}
-      </select>
+      </WrappedSelect>
       <RootsFields answers={answers} set={set} />
-      <ObservationSourceFields value={sources} set={setSources} />
+      <section className="org-fieldset mt-4" aria-label="Observation access">
+        <h2 className="font-semibold">Observation access</h2>
+        <ObservationSourceFields value={sources} set={setSources} />
+      </section>
       <BudgetField answers={answers} set={set} />
       {stopped ? (
-        <label className="aw-label"><input type="checkbox" checked={startDaemon}
-          onChange={(e) => setStartRequested(e.target.checked)} /> Start Leadwright after saving</label>
+        <label className="org-choice sw-switch-row mt-3"><input type="checkbox" className="sw-switch" checked={startDaemon}
+          onChange={(e) => setStartRequested(e.target.checked)} /><span>Start Leadwright after saving</span></label>
       ) : (
-        <div>
+        <div className="org-actions mt-3">
           <p role="status">{daemon.isPending ? "Checking Leadwright…" : status?.status === "running"
             ? "Leadwright is running and will pick up the assistant automatically." : daemonStatusLabel(status)}</p>
           {status?.status !== "running" && status?.transition === undefined && !daemon.isPending &&
-            <button type="button" className="btn-outline" disabled={daemon.isFetching} onClick={() => void daemon.refetch()}>Check again</button>}
+            <button type="button" className="btn-outline btn-row-level" disabled={daemon.isFetching} onClick={() => void daemon.refetch()}>Check again</button>}
         </div>
       )}
       {create.isError ? (
