@@ -8,7 +8,7 @@
  *
  * Plan-review fix (both external reviewers, HIGH): the card's "no lock"
  * exception applies to the FOUR lead-independent/charter docs
- * (`conventions.md`, `principal.md`, `AGENTS.md`, charter files) — it does
+ * (`conventions.md`, `AGENTS.md`, charter files; principal.md now has a dedicated editor) — it does
  * NOT extend to `decision_log.md` / `decisions-proposed.md`, which are the
  * exact two files the countersign action's FR-04.28 lock exists to
  * serialize against leadwright's daemon. Routing an unlocked write to
@@ -123,6 +123,8 @@ export async function orgFileWriteCore(
   if (target.kind === "charter") {
     return { status: 409, body: { ...MOVED_TO_LEADWRIGHT_JSON } };
   }
+
+  if (target.kind === "principal") return { status: 409, body: { error: "principal_requires_operator_editor" } };
 
   const declaredLength = Number(contentLengthHeader ?? "");
   if (Number.isFinite(declaredLength) && declaredLength > ORG_WRITE_MAX_BYTES) {

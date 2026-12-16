@@ -31,6 +31,19 @@ or choose registered and manually entered project folders. Each assistant uses
 one active skill. Switch it in the assistant's **Skill** setting in Org. If
 Leadwright is running, restart it from Org to load the added folders.
 
+## Add a shared profile (optional)
+
+After setup, choose **Set up shared profile (optional)**. Later, open **Org >
+Organization documents > Edit shared profile**. Add only the background
+and preferences every assistant should know. Assistants read the profile
+from their next session. It grants no permissions and imports no personal files.
+
+The editor creates `principal.md` on the first save if it is missing.
+The existing document viewer stays read-only. Approved learnings are
+shown separately and kept exactly as recorded. If the profile changes
+before you save, the editor keeps your draft so you can review it before
+loading the current profile.
+
 ## Choose what an assistant can do
 
 - **Purpose, skill and skill check.** Describe the job, choose the skill that

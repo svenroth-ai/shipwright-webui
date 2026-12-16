@@ -188,10 +188,22 @@ describe("GET/PUT /api/external/org/file", () => {
     expect((await res.json()).error).toBe("not_found");
   });
 
+  it("keeps principal.md readable but refuses its legacy PUT", async () => {
+    const file = path.join(leadsRoot, "principal.md");
+    writeFileSync(file, "original", "utf8");
+    const read = await app().request(url("principal.md"));
+    expect(await read.text()).toBe("original");
+    const res = await app().request(url("./principal.md"), {
+      method: "PUT", headers: { "If-Match": read.headers.get("etag")! }, body: "changed",
+    });
+    expect(await res.json()).toEqual({ error: "principal_requires_operator_editor" });
+    expect(readFileSync(file, "utf8")).toBe("original");
+  });
+
   it("PUT without If-Match is a hard 400 (never a blind write)", async () => {
-    const p = path.join(leadsRoot, "principal.md");
+    const p = path.join(leadsRoot, "conventions.md");
     writeFileSync(p, "x", "utf8");
-    const res = await app().request(url("principal.md"), {
+    const res = await app().request(url("conventions.md"), {
       method: "PUT",
       body: "y",
     });

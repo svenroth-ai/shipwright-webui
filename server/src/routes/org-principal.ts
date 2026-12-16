@@ -1,0 +1,60 @@
+import type { Context, Hono, MiddlewareHandler } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import { every } from "hono/combine";
+
+import { checkLeadwrightConfigAgreement, leadwrightChildEnv } from "../core/leadwright-cli-env.js";
+import { readOperatorSecret, type OperatorSecretDeps } from "../core/leadwright-operator-secret.js";
+import { PRINCIPAL_LIMIT, PrincipalError, readPrincipal, writePrincipal, type PrincipalEdit } from "../core/org-principal.js";
+import { hostAllowlist } from "../external/org/_helpers.js";
+import { refuseWithoutFetchMetadata } from "../lib/operator-route-guard.js";
+import { orgWriteGuard } from "./org-write-guard.js";
+
+const ROUTE = "/api/org/principal";
+interface Deps { leadsRoot: string; honoHost: string; operatorGuard: MiddlewareHandler; leadwrightCheckoutRoot: string | undefined; secretDeps?: OperatorSecretDeps }
+
+function editOf(raw: unknown): PrincipalEdit | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const { revision, before, after } = raw as Record<string, unknown>;
+  if (Object.keys(raw).length !== 3 || !(revision === null || typeof revision === "string" && /^[a-f0-9]{64}$/.test(revision)) ||
+      typeof before !== "string" || typeof after !== "string") return null;
+  return { revision, before, after };
+}
+
+function failure(c: Context, error: unknown) {
+  const code = error instanceof PrincipalError ? error.code : (error as NodeJS.ErrnoException)?.code;
+  switch (code) {
+    case "principal_path_unsafe": case "ELOOP": return c.json({ error: "principal_path_unsafe" }, 403);
+    case "principal_conflict": return c.json({ error: code }, 412);
+    case "principal_busy": return c.json({ error: code }, 409);
+    case "principal_invalid": return c.json({ error: code }, 422);
+    case "principal_too_large": return c.json({ error: code }, 413);
+    default: return c.json({ error: "principal_unavailable" }, 503);
+  }
+}
+
+export function registerOrgPrincipalRoute(app: Hono, deps: Deps) {
+  const operator: MiddlewareHandler = async (c, next) => {
+    const refusal = refuseWithoutFetchMetadata(c);
+    if (refusal) return refusal;
+    const env = leadwrightChildEnv({ leadsRoot: deps.leadsRoot }, deps.secretDeps?.env);
+    const agreement = checkLeadwrightConfigAgreement({
+      checkoutRoot: deps.leadwrightCheckoutRoot ?? deps.leadsRoot, leadsRoot: deps.leadsRoot, childEnv: env,
+    });
+    if (!agreement.ok) return c.json({ error: "leadwright_config_mismatch" }, 409);
+    if (!readOperatorSecret({ ...deps.secretDeps, env }).ok) return c.json({ error: "operator_secret_unavailable" }, 503);
+    c.header("Cache-Control", "no-store");
+    return next();
+  };
+  const guard = every(hostAllowlist(deps.honoHost), deps.operatorGuard, orgWriteGuard, operator);
+  app.get(ROUTE, guard, async (c) => {
+    try { return c.json(await readPrincipal(deps.leadsRoot)); }
+    catch (error) { return failure(c, error); }
+  });
+  app.post(ROUTE, guard, bodyLimit({ maxSize: 6 * PRINCIPAL_LIMIT + 1024,
+    onError: (c) => c.json({ error: "principal_too_large" }, 413) }), async (c) => {
+    const edit = editOf(await c.req.json().catch(() => null));
+    if (!edit) return c.json({ error: "principal_invalid" }, 400);
+    try { return c.json(await writePrincipal(deps.leadsRoot, edit)); }
+    catch (error) { return failure(c, error); }
+  });
+}
