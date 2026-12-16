@@ -93,6 +93,7 @@ export function toAssistantPageView(state: LeadwrightState, id: string): Assista
     trustsApprover: approver !== null && trustFlag(a, approver.id),
     approvedInARow: stage === "proposes" && state.itemsInvalid === undefined ? approvedInARow(state.items ?? {}, id) : null,
     readRoots: stringList(a.readRoots),
+    ...(Array.isArray(a.protectedReadRoots) ? { protectedReadRoots: stringList(a.protectedReadRoots) } : {}),
     writeRoots: stringList(a.writeRoots),
     ...budgetView(a),
     finished: finished.slice(0, FINISHED_MAX),

@@ -19,7 +19,7 @@
  */
 
 import { useState, type ReactNode } from "react";
-import { useParams } from "react-router-dom";
+import { useLocation, useParams } from "react-router-dom";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 
 import { useForgetDecisionFailuresOnLeave } from "../components/assistant-items/useItemDecision";
@@ -72,7 +72,7 @@ function AssistantBody({ view }: { view: AssistantPageView }) {
           <div className="assistant-col">
             <AssistantLearned id={view.id} />
             <AssistantObservationStatus id={view.id} />
-            <AssistantObservationScope id={view.id} stage={view.stage} />
+            <ObservationScopeLink id={view.id} stage={view.stage} />
             <AssistantFinished view={view} />
           </div>
         </div>
@@ -104,6 +104,11 @@ function AssistantContent({ page }: { page: UseQueryResult<AssistantPageView> })
     );
   }
   return <AssistantBody view={page.data} />;
+}
+
+function ObservationScopeLink({ id, stage }: { id: string; stage: string }) {
+  const { search } = useLocation();
+  return <AssistantObservationScope id={id} stage={stage} initialOpen={new URLSearchParams(search).get("observation") === "edit"} />;
 }
 
 export default function AssistantPage() {

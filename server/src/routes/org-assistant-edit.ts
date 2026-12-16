@@ -142,9 +142,10 @@ function buildChange(group: AssistantEditGroup, change: Record<string, unknown>,
     case "stage":
       return (STAGES as readonly unknown[]).includes(change.stage) ? { ok: true, change: { stage: change.stage } } : bad("invalid_stage");
     case "roots": {
-      const lists = [change.readRoots, change.writeRoots];
+      const lists = [change.readRoots, change.writeRoots, change.protectedReadRoots ?? []];
       if (!lists.every((l) => Array.isArray(l) && l.length <= MAX_ROOTS && l.every(isAbsoluteFolder))) return bad("invalid_roots");
-      return { ok: true, change: { readRoots: change.readRoots, writeRoots: change.writeRoots } };
+      return { ok: true, change: { readRoots: change.readRoots, writeRoots: change.writeRoots,
+        ...(change.protectedReadRoots === undefined ? {} : { protectedReadRoots: change.protectedReadRoots }) } };
     }
     case "budget": {
       const usd = change.usd;
@@ -183,6 +184,7 @@ export function settingsSnapshot(record: unknown): AssistantSettingsSnapshot | n
     output,
     approver: typeof record.approver === "string" ? record.approver : "you",
     readRoots: strings(record.readRoots),
+    ...(Array.isArray(record.protectedReadRoots) ? { protectedReadRoots: strings(record.protectedReadRoots) } : {}),
     writeRoots: strings(record.writeRoots),
     budgetUsd: typeof usd === "number" && Number.isFinite(usd) ? usd : null,
     ...(typeof budget.launch_model === "string" ? { budgetModel: budget.launch_model } : {}),

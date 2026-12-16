@@ -10,7 +10,7 @@ describe("organisation onboarding and daemon control", () => {
   it("submits only selected registered projects with the server's fixed setup settings", async () => {
     const { app, runCli } = setup({ setupPort: 5173, setupProjects: () => [{ id: "allowed", name: "Allowed", path: "C:/project" }] });
     runCli.mockResolvedValue(ok({ setup: "ready", findings: [], operatorSecret: "discarded" }));
-    const input = { projectIds: ["allowed"], skillRoots: [], syncRoots: ["C:/sync"], syncFolderApprovals: [] };
+    const input = { projectIds: ["allowed"], skillRoots: [], syncRoots: ["C:/sync"] };
     const remote = await app.request(base + "/onboarding", post(input, { ...SAME_ORIGIN, "sec-fetch-site": "same-site" }));
     expect(remote.status).toBe(403);
     expect((await app.request(base + "/onboarding", post({ ...input, projectIds: ["invented"] }))).status).toBe(400);
@@ -20,8 +20,26 @@ describe("organisation onboarding and daemon control", () => {
     expect(runCli).toHaveBeenCalledWith("C:/lw", ["setup", "init"], expect.objectContaining({
       timeoutMs: 120_000,
       input: { setup: { port: 5173, ipv6: false, sdkSessionsPath: "C:/data/sdk-sessions.json",
-        skillRoots: [], syncRoots: ["C:/sync"], syncFolderApprovals: [], readableProjects: ["C:/project"] } },
+        skillRoots: [], syncRoots: ["C:/sync"], readableProjects: ["C:/project"] } },
     }));
+  });
+
+  // @covers FR-01.73
+  it("requires local-only confirmation, refuses global exceptions and checks folders without session data", async () => {
+    const { app, runCli, runOperatorCli } = setup({ setupPort: 5173 });
+    const input = { projectIds: [], skillRoots: [], syncRoots: [] };
+    expect((await app.request(base + "/onboarding", post(input))).status).toBe(400);
+    expect((await app.request(base + "/onboarding", post({ ...input, localOnly: true, syncFolderApprovals: ["C:/sync/p"] }))).status).toBe(400);
+    expect(runCli).not.toHaveBeenCalled();
+    runCli.mockResolvedValueOnce(ok({ setup: "ready", findings: [] }));
+    expect((await app.request(base + "/onboarding", post({ ...input, localOnly: true }))).status).toBe(200);
+    expect(runCli).toHaveBeenCalledWith("C:/lw", ["setup", "init"], expect.objectContaining({
+      input: { setup: expect.objectContaining({ localOnly: true, syncRoots: [] }) },
+    }));
+    runOperatorCli.mockResolvedValueOnce(ok({ folderAccess: "protected", sessionId: "must-not-leave-cli" }));
+    const checked = await app.request(base + "/read-folder-check", post({ folder: "C:/sync/p" }));
+    expect(await checked.json()).toEqual({ access: "protected" });
+    expect(runOperatorCli).toHaveBeenLastCalledWith("C:/lw", ["observation", "sources", "--folder", "C:/sync/p"], expect.anything());
   });
 
   // @covers FR-01.73
@@ -29,7 +47,7 @@ describe("organisation onboarding and daemon control", () => {
     const { app, runCli } = setup({ setupPort: 5173 });
     runCli.mockResolvedValueOnce({ kind: "transport_failed", code: "not_run", reason: "synthetic deadline", outcomeUnknown: true })
       .mockResolvedValueOnce(ok({ setup: "ready", findings: [] }));
-    const input = { projectIds: [], skillRoots: [], syncRoots: ["C:/sync"], syncFolderApprovals: [] };
+    const input = { projectIds: [], skillRoots: [], syncRoots: ["C:/sync"] };
     expect(await (await app.request(base + "/onboarding", post(input))).json()).toEqual({ setup: "blocked", findings: ["setup-call-failed"] });
     expect(await (await app.request(base + "/onboarding")).json()).toMatchObject({ setup: "ready", findings: [] });
     expect(runCli).toHaveBeenLastCalledWith("C:/lw", ["setup", "status"], expect.objectContaining({ timeoutMs: 45_000 }));

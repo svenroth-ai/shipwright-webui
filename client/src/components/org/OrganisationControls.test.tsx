@@ -1,10 +1,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AssistantObservationScope } from "./AssistantObservationScope";
 import { OrgDaemonControls } from "./OrgDaemonControls";
+import { INITIAL_STATE } from "../wizard/AssistantWizard/assistantWizardState";
+import { RootsFields } from "../wizard/AssistantWizard/wizardFields";
 import { OrgOnboarding } from "./OrgOnboarding";
 
 function show(children: ReactNode) {
@@ -25,10 +27,12 @@ describe("organisation controls", () => {
     show(<OrgOnboarding />);
     expect(await screen.findByRole("heading", { name: "Set up Leadwright" })).toBeVisible();
     expect(screen.queryByText(/install leadwright/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Set up Leadwright" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("radio", { name: "Protect cloud folders" }));
     const sync = screen.getByRole("textbox", { name: "Cloud folders on this computer" });
     expect(sync).toBeRequired();
     expect(screen.getByRole("textbox", { name: /Additional skill folders/ })).not.toBeRequired();
-    expect(screen.getByRole("textbox", { name: /Approved synced project/ })).not.toBeRequired();
+    expect(screen.queryByRole("textbox", { name: /Approved synced project/ })).not.toBeInTheDocument();
     const help = screen.getByRole("button", { name: "Help with cloud folders" });
     expect(help).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(help);
@@ -39,7 +43,7 @@ describe("organisation controls", () => {
     fireEvent.click(screen.getByRole("button", { name: "Set up Leadwright" }));
     expect(await screen.findByText(/Use existing local directories/)).toBeVisible();
     const write = fetch.mock.calls.find(([, init]) => init?.method === "POST");
-    expect(JSON.parse(write?.[1]?.body ?? "")).toEqual({ projectIds: ["alpha"], syncRoots: ["C:/sync"], skillRoots: [], syncFolderApprovals: [] });
+    expect(JSON.parse(write?.[1]?.body ?? "")).toEqual({ projectIds: ["alpha"], syncRoots: ["C:/sync"], skillRoots: [] });
     fireEvent.click(screen.getByRole("button", { name: "Check again" }));
     await waitFor(() => expect(screen.queryByText(/Use existing local directories/)).not.toBeInTheDocument());
   });
@@ -56,7 +60,7 @@ describe("organisation controls", () => {
     });
     vi.stubGlobal("fetch", fetch);
     show(<OrgOnboarding />);
-    fireEvent.change(await screen.findByRole("textbox", { name: "Cloud folders on this computer" }), { target: { value: "C:/sync" } });
+    fireEvent.click(await screen.findByRole("radio", { name: /Local only/ }));
     fireEvent.click(screen.getByRole("button", { name: "Set up Leadwright" }));
     expect(await screen.findByText(/securing local credentials/)).toHaveAttribute("role", "status");
     complete();
@@ -65,7 +69,37 @@ describe("organisation controls", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Check again" })).toBeEnabled());
     fireEvent.click(screen.getByRole("button", { name: "Check again" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Set up Leadwright" })).toBeEnabled());
-    expect(fetch.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1);
+    const writes = fetch.mock.calls.filter(([, init]) => init?.method === "POST");
+    expect(writes).toHaveLength(1);
+    expect(JSON.parse(writes[0]?.[1]?.body ?? "")).toMatchObject({ syncRoots: [], localOnly: true });
+  });
+
+  it("classifies each folder before showing protected consent and removes consent with its row @FR-01.73", async () => {
+    const fetch = vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method !== "POST") return reply({ data: [] });
+      const { folder } = JSON.parse(String(init.body));
+      return reply({ access: folder === "C:/sync/Briefs" ? "protected" : "local" });
+    });
+    vi.stubGlobal("fetch", fetch);
+    function Form() {
+      const [answers, set] = useState(INITIAL_STATE.answers);
+      return <><RootsFields answers={answers} set={(patch) => set((current) => ({ ...current, ...patch }))} />
+        <output>{answers.protectedReadRoots.join(",")}</output></>;
+    }
+    show(<Form />);
+    const field = screen.getByTestId("assistant-wizard-read-roots");
+    for (const folder of ["C:/local", "C:/sync/Briefs"]) {
+      fireEvent.change(field, { target: { value: folder } });
+      fireEvent.click(screen.getByRole("button", { name: "Add folder" }));
+    }
+    const consent = await screen.findByRole("checkbox", { name: /Allow this exact folder/ });
+    expect(screen.getAllByRole("checkbox", { name: /Allow this exact folder/ })).toHaveLength(1);
+    fireEvent.click(consent);
+    expect(screen.getByRole("status")).toHaveTextContent("C:/sync/Briefs");
+    fireEvent.click(screen.getByRole("button", { name: "Remove read folder C:/sync/Briefs" }));
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    expect(screen.getByText("C:/local")).toBeVisible();
   });
 
   it("uses the shared stop confirmation and sends nothing on cancel @FR-01.73", async () => { // @covers FR-01.73
@@ -112,7 +146,7 @@ describe("organisation controls", () => {
     fireEvent.change(screen.getByRole("searchbox", { name: "Find by full session ID" }), { target: { value: session } });
     await waitFor(() => expect(screen.getByRole("button", { name: "Find session" })).toBeEnabled());
     fireEvent.click(screen.getByRole("button", { name: "Find session" }));
-    await waitFor(() => expect(fetch.mock.calls.some(([url]) => url.endsWith(`?session=${session}`))).toBe(true));
+    await waitFor(() => expect(fetch.mock.calls.some(([url]) => url.endsWith(`?session=${session}&assistant=observer`))).toBe(true));
     const mode = within(screen.getByRole("group", { name: "Codex" })).getByRole("combobox");
     fireEvent.change(mode, { target: { value: "projects" } });
     expect(await screen.findByRole("checkbox", { name: "Registered Alpha C:/Alpha" })).toBeVisible();
