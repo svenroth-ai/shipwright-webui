@@ -1,6 +1,6 @@
 {
   "run_id": "iterate-2026-12-16-pty-host-survives-restart",
-  "date": "2026-12-16T15:27:11.907518Z",
+  "date": "2026-12-16T15:54:11.191620Z",
   "event_at": "2026-12-16T13:26:31.306444+00:00",
   "type": "feature",
   "complexity": "medium",
@@ -85,7 +85,7 @@
     "exit_code": 0,
     "tests_run": 4,
     "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\pty-host-survives-restart\\.shipwright\\runs\\iterate-2026-12-16-pty-host-survives-restart\\surface_verification.log",
-    "timestamp": "2026-12-16T15:27:04.920Z",
+    "timestamp": "2026-12-16T15:54:10.306Z",
     "attempts": 1
   }
 }
