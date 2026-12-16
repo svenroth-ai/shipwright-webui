@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "**Findings**\n\n- **Category: edge-case** \u2014 **Severity: medium** \u2014 Boot calls `adoptSessions` once after the manager exists, and an adopt request that times out after 5 s is resolved as empty with no retry. If the host is slow to start (cold boot, AV scan on Windows given pwsh), sessions are silently stranded until the next server start or the 6 h TTL, with no terminal available to the task in the meantime. **Suggestion:** consider one deferred retry (e.g., after host-ready signal) or at minimum log loudly on empty-adopt-with-keep-enabled so operators can diagnose; a `hostUsable` boolean in the log line makes the stranded state detectable.\n\n- **Category: edge-case** \u2014 **Severity: medium** \u2014 Race between boot adoption and a user opening a terminal for the same task before adoption completes: the spawn would hit `key_busy` (host holds the detached session) and the user gets a refusal, then moments later the boot adopt registers the detached session anyway. The user-visible behavior is a confusing \"terminal refused, then a terminal appears.\" **Suggestion:** verify the spawn path can surface \"a kept session exists, retry/attach\" to the client, or order adoption before the HTTP listener accepts requests (boot wiring detail worth confirming).\n\n- **Category: risk** \u2014 **Severity: low** \u2014 The `key_busy` guard exempts \"the spawning connection's own sessions\" so kill-then-respawn works. If the server's link identity is reused across restarts (e.g., same socket path), a *second* server could be treated as the same connection and steal a live session. **Suggestion:** confirm connection identity is per-connection, not per-socket-path, in the host's ownership check.\n\n- **Category: security** \u2014 **Severity: low** \u2014 `attach` takes over a session by id with no capability check beyond \"not owned by a live connection.\" Since one data dir means one server, exposure is limited, but if the host socket is ever on a shared path any local process that can speak NDJSON could attach to a running Claude session and type into it. **Suggestion:** confirm the host socket (named pipe/Unix socket) permissions restrict access to the server's user; note it for the future multi-host work.\n\n- **Category: edge-case** \u2014 **Severity: low** \u2014 Pruning \"untouched for a day\" could delete a runtime dir of a *running older host* that a concurrent older server binary depends on; the lock-failure fallback covers Windows but POSIX deletion of files an executing process has open will succeed and break that host on next exec. The one-data-dir-one-server limit covers the common case, but a user manually running two versions is plausible during upgrades. **Suggestion:** acceptable as documented; a comment in the pruning code pointing at the one-server assumption would help.\n\n- **Category: approach** \u2014 **Severity: low** \u2014 Adopting with an empty live mirror (shell shows only a prompt after redraw) is honestly documented, and scroll-history continuity is correctly out of scope. No change requested \u2014 just confirming this tradeoff is deliberate and user-visible; make sure the UI communicates \"session re-attached, scrollback not preserved\" rather than appearing to lose data.\n\n**Overall assessment:** This is a well-scoped, carefully reasoned iteration \u2014 the known limits are enumerated honestly, ownership semantics are thought through (including the doubt review's reversal on keep-by-default), and the empirical probes cover the real host path. The remaining findings are timing/liveness refinements rather than design flaws.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "1. **Category** approach \u00b7 **Severity** high  \n   **Finding** The first acceptance criterion promises recovery when the terminal host is enabled, but the implementation also requires `SHIPWRIGHT_PTY_HOST_KEEP_SESSIONS=1`. A host-enabled installation using the defaults will lose its terminal on restart.  \n   **Suggestion** If keeping sessions opt-in is the intended rollout, amend the acceptance criterion and operator documentation to require both switches. Verify restart recovery with both enabled and shutdown behavior with only the host enabled.\n\n2. **Category** edge-case \u00b7 **Severity** high  \n   **Finding** An attach that succeeds after the client\u2019s five-second timeout leaves the session owned by the new server connection without a corresponding `PtyManager` entry. The host has already canceled the orphan timer, so the session can stay inaccessible for the lifetime of the server. The same-connection `key_busy` exemption also means the duplicate-spawn guard does not cover this state.  \n   **Suggestion** When a late `attached` response arrives, explicitly release the session back to detached state and re-arm its orphan timer. Keep the boot timeout and test that a delayed attach leaves the original session recoverable without allowing a second process for the same task.\n\n3. **Category** risk \u00b7 **Severity** medium  \n   **Finding** The protocol-2-to-3 upgrade can strand sessions kept by the previous build. The protocol-3 `key_busy` guard only helps when the spawn reaches a compatible host. If startup falls back to an in-process PTY while the older host still holds a session, Resume may launch a second Claude for the same task.  \n   **Suggestion** Define and test the upgrade behavior from PR 753 with a kept session. If live handover stays out of scope, require operators to drain or stop the old host before upgrading with keep enabled, and make the startup diagnostic explain that recovery step.\n\n4. **Category** risk \u00b7 **Severity** medium  \n   **Finding** The real-host integration test proves that a new link can attach and exchange input and output. It does not exercise server boot registration and browser reconnection together, where a server can successfully adopt a PTY while the open tab still fails to regain input.  \n   **Suggestion** Add one focused restart check with keep enabled. Leave the browser tab open, verify that the original process survives the server restart, and send input from that tab after reconnection.\n\nThe ownership checks and shared PTY registration are a sound basis for this change. Resolve the late-attach ownership leak, align the acceptance criterion with the rollout, and verify the restart and upgrade paths before shipping.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "iterate",
+  "capture": {
+    "run_id": "iterate-2026-12-16-pty-host-readopt-on-boot",
+    "at": "2026-12-16T21:53:22.572608+00:00"
+  },
+  "verdicts": {
+    "glm": "approve",
+    "openai": "revise"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=revise"
+  }
+}
