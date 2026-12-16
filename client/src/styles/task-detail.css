@@ -57,10 +57,12 @@
   font-size: 13px; font-weight: 600;
 }
 
-/* The Shiplog link in a tablet's header (FR-01.38): same look, sized for a header row. */
+/* The Shiplog link in a tablet's header (FR-01.38): a solid light pill sized for a header row. The header
+   sits on the dark scene where --card and --body flip to light values, so the pill pins literal
+   colours (light ground, dark text) instead of the flipping tokens. */
 .task-tablet-log {
   display: inline-flex; min-height: 32px; align-items: center; gap: 6px; padding: 0 10px;
-  border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--body);
+  border: 1px solid #d6d3d1; border-radius: 8px; background: #fff; color: #1c1917;
   font-size: 13px; font-weight: 600;
 }
 html[data-input="touch"] .task-tablet-log { min-height: 44px; }

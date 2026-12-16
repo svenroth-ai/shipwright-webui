@@ -27,6 +27,12 @@ test.describe("tablet task header", { tag: ["@FR-01.38"] }, () => {
       const header = page.getByTestId("task-detail-header");
       await expect(header.getByTestId("mission-instruments")).toBeVisible();
       await expect(header.getByTestId("mission-open-ships-log-header")).toBeVisible();
+      // the pill is light with dark text, never white on white
+      const log = await header.getByTestId("mission-open-ships-log-header").evaluate((n) => {
+        const c = getComputedStyle(n);
+        return { bg: c.backgroundColor, color: c.color };
+      });
+      expect(log).toEqual({ bg: "rgb(255, 255, 255)", color: "rgb(28, 25, 23)" });
       await expect(header.getByTestId("project-chip-trigger")).toBeVisible();
       await expect(page.getByTestId("mission-instruments")).toHaveCount(1);
       await expect(page.getByTestId("mission-open-ships-log")).toHaveCount(0);
