@@ -1,0 +1,1 @@
+{"v":1,"id":"evt-c2b986e5924349d0","ts":"2026-12-16T22:33:55.782645+00:00","type":"grade_snapshot","session":"d8e4dd1e-4a33-4dd2-948f-49ac43140fe6","grade":"A","score":98.3,"dirty":true,"lineage":"branch","branch":"iterate/pty-host-readopt-on-boot","base":"0a09ab9248bf6fa7d39881b65b3b083e4b1e03f6","run":"_branch-iterate-pty-host-readopt-on-boot"}

@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-16-pty-host-readopt-on-boot",
+  "date": "2026-12-16",
+  "section": "Iterate - feature: PTY host re-adopts kept terminals on boot",
+  "title": "PTY host sessions are re-adopted by task key after a server restart (keeping stays opt-in)",
+  "context": "Iteration 1 let a detached PTY host keep terminals alive across a server restart, but nothing took them over again: the task showed no terminal and Resume could start a second Claude next to the live one.",
+  "decision": "Sessions carry the task id as key. A restarted server lists the detached sessions, attaches each one over the host link and registers it in PtyManager as already launched. The host refuses a second session per key (key_busy); keep mode stays opt-in via SHIPWRIGHT_PTY_HOST_KEEP_SESSIONS=1. Assistant claude sessions are not adopted.",
+  "consequences": "A server update no longer ends a running shell terminal when keep mode is on. Known limits: a protocol bump strands kept sessions in the old host, a late attach stays owned by the live link, no on-demand adopt, one data dir means one server. Flipping the default is left to a trial.",
+  "rationale": "Adopting by key over the existing authenticated link is the smallest option that makes iteration 1 useful, and key_busy keeps the no-second-Claude rule (DO-NOT #5) enforced in the host.",
+  "rejected": "Letting the host respawn Claude itself (server must never start or resume Claude); keep-by-default (strands sessions on boots that cannot adopt, doubt review).",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
+}

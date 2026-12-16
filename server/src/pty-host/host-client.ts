@@ -23,15 +23,18 @@ import {
   tryParse,
   type ClientFrame,
   type HostFrame,
+  type SessionInfo,
 } from "./protocol.js";
 
 /** onExit code for "the host could not start / lost this session". */
 export const HOST_SPAWN_FAILED_EXIT = -1;
-const SPAWN_ERROR_CODES = new Set(["program_rejected", "cwd_unusable", "spawn_failed", "exists"]);
+const SPAWN_ERROR_CODES = new Set(["program_rejected", "cwd_unusable", "spawn_failed", "exists", "key_busy"]);
 /** Frames queued while the link is not ready; beyond this the link is treated as dead. */
 const MAX_QUEUED_FRAMES = 10_000;
 /** The host must answer hello within this window, or the link is dead (queued input is never held forever). */
 export const HANDSHAKE_TIMEOUT_MS = 5000;
+/** A list or attach request the host does not answer within this window counts as failed. */
+export const REQUEST_TIMEOUT_MS = 5000;
 
 type ExitCb = (e: { exitCode: number; signal?: number }) => void;
 type DataCb = (data: string) => void;
@@ -42,7 +45,12 @@ interface Proxy {
   done: boolean;
   /** The host confirmed the spawn; until then a bad_frame answer means "it will never start". */
   spawned: boolean;
+  /** Output / exit that arrived before anyone subscribed (an adopted session talks as soon as it is attached). */
+  early: string[];
+  earlyBytes: number;
+  earlyExit?: { exitCode: number; signal?: number };
 }
+const MAX_EARLY_BYTES = 1024 * 1024;
 
 export class HostLink {
   private socket: Socket | null = null;
@@ -54,6 +62,8 @@ export class HostLink {
   private proven = false;
   private readonly queue: ClientFrame[] = [];
   private readonly proxies = new Map<string, Proxy>();
+  private listWaiters: Array<(items: SessionInfo[]) => void> = [];
+  private readonly attachWaiters = new Map<string, (info: SessionInfo | null, why?: "refused" | "timeout") => void>();
 
   constructor(
     private readonly connect: () => Socket,
@@ -63,6 +73,7 @@ export class HostLink {
     private readonly handshakeTimeoutMs: number = HANDSHAKE_TIMEOUT_MS,
     /** Keep the sessions in the host when this link goes away (otherwise the host ends them). */
     private readonly keep: boolean = false,
+    private readonly onLate: (msg: string) => void = (m) => console.warn(m),
   ) {}
 
   /** True once the link failed or was closed; a dead link never comes back (a new HostLink is needed). */
@@ -103,8 +114,69 @@ export class HostLink {
     this.socket?.write(encodeFrame(frame));
   }
 
+  /** The sessions the host holds (including detached ones). Resolves to [] when the link is down or silent. */
+  listSessions(): Promise<SessionInfo[]> {
+    if (this.dead) return Promise.resolve([]);
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => done([]), REQUEST_TIMEOUT_MS);
+      const done = (items: SessionInfo[]): void => {
+        clearTimeout(timer);
+        this.listWaiters = this.listWaiters.filter((w) => w !== done);
+        resolve(items);
+      };
+      this.listWaiters.push(done);
+      this.send({ t: "list" });
+    });
+  }
+
+  /**
+   * Take over a detached session after a server restart. Resolves to a proxy handle, or null when the
+   * session is gone or owned by someone else ("refused"), or "timeout" when the host did not answer or the
+   * link is down. The caller repaints via the existing redraw nudge, so no scroll buffer crosses the link.
+   * A host that answers only AFTER the timeout leaves the session owned by this link without a handle; it is
+   * detached again when the server stops (kept sessions) and picked up at the next start - never killed.
+   */
+  adopt(info: SessionInfo, cols: number, rows: number): Promise<PtyHandleApi | "refused" | "timeout"> {
+    if (this.dead) return Promise.resolve("timeout");
+    if (this.proxies.has(info.id)) return Promise.resolve("refused");
+    const proxy = this.register(info.id);
+    proxy.spawned = true;
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => settle(null, "timeout"), REQUEST_TIMEOUT_MS);
+      const settle = (got: SessionInfo | null, why: "refused" | "timeout" = "refused"): void => {
+        clearTimeout(timer);
+        this.attachWaiters.delete(info.id);
+        if (got === null) this.proxies.delete(info.id);
+        resolve(got === null ? why : this.handleFor(info.id, proxy));
+      };
+      this.attachWaiters.set(info.id, settle);
+      this.send({ t: "attach", id: info.id, cols, rows });
+    });
+  }
+
+  handleFor(id: string, proxy: Proxy): PtyHandleApi {
+    return {
+      onData: (cb) => {
+        proxy.data.add(cb);
+        for (const chunk of proxy.early.splice(0)) cb(chunk);
+        proxy.earlyBytes = 0;
+        return { dispose: () => void proxy.data.delete(cb) };
+      },
+      onExit: (cb) => {
+        proxy.exit.add(cb);
+        if (proxy.earlyExit) { const e = proxy.earlyExit; proxy.earlyExit = undefined; cb(e); }
+        return { dispose: () => void proxy.exit.delete(cb) };
+      },
+      write: (data) => this.send({ t: "write", id, data }),
+      resize: (c, r) => this.send({ t: "resize", id, cols: c, rows: r }),
+      kill: (signal) => this.send({ t: "kill", id, ...(signal !== undefined ? { signal } : {}) }),
+      pause: () => this.send({ t: "pause", id }),
+      resume: () => this.send({ t: "resume", id }),
+    };
+  }
+
   register(id: string): Proxy {
-    const p: Proxy = { data: new Set(), exit: new Set(), done: false, spawned: false };
+    const p: Proxy = { data: new Set(), exit: new Set(), done: false, spawned: false, early: [], earlyBytes: 0 };
     this.proxies.set(id, p);
     return p;
   }
@@ -145,8 +217,17 @@ export class HostLink {
       if (this.handshakeTimer) clearTimeout(this.handshakeTimer);
       for (const q of this.queue.splice(0)) this.socket?.write(encodeFrame(q));
       this.onReady(f.sessions, f.hostVersion);
+    } else if (f.t === "sessions") {
+      for (const w of this.listWaiters.splice(0)) w(f.items);
+    } else if (f.t === "attached") {
+      const waiter = this.attachWaiters.get(f.info.id);
+      if (waiter) waiter(f.info);
+      else this.onLate(`[pty-host] session ${f.info.id} (task ${f.info.key}) was attached after the adopt timeout: it stays running in the host, owned by this server, until the server stops`);
     } else if (f.t === "data") {
-      for (const cb of this.proxies.get(f.id)?.data ?? []) cb(f.data);
+      const p = this.proxies.get(f.id);
+      if (p && p.data.size === 0) {
+        if (p.earlyBytes < MAX_EARLY_BYTES) { p.early.push(f.data); p.earlyBytes += f.data.length; }
+      } else for (const cb of p?.data ?? []) cb(f.data);
     } else if (f.t === "spawned") {
       const p = this.proxies.get(f.id);
       if (p) p.spawned = true;
@@ -156,6 +237,9 @@ export class HostLink {
       // Only a refused SPAWN ends a proxy. A failed write/resize/kill (`op_failed`, `no_session`) leaves
       // the pty alive in the host; reporting it as exited would let the UI start a second Claude on it.
       const proxy = f.id !== undefined ? this.proxies.get(f.id) : undefined;
+      if (f.id !== undefined && this.attachWaiters.has(f.id)) { // any refusal of an attach settles only that session
+        return this.attachWaiters.get(f.id)?.(null);
+      }
       if (f.id !== undefined && (SPAWN_ERROR_CODES.has(f.code) || (f.code === "bad_frame" && proxy && !proxy.spawned))) {
         this.finish(f.id, { exitCode: HOST_SPAWN_FAILED_EXIT });
       }
@@ -168,6 +252,7 @@ export class HostLink {
     if (!p || p.done) return;
     p.done = true;
     this.proxies.delete(id);
+    if (p.exit.size === 0) p.earlyExit = e; // replayed to the first onExit subscriber
     for (const cb of p.exit) cb(e);
   }
 
@@ -177,6 +262,8 @@ export class HostLink {
     if (this.handshakeTimer) clearTimeout(this.handshakeTimer);
     this.queue.length = 0; // queued keystrokes of a dead link must not stay in memory
     this.socket?.destroy();
+    for (const w of this.listWaiters.splice(0)) w([]);
+    for (const w of [...this.attachWaiters.values()]) w(null, "timeout");
     for (const id of this.proxies.keys()) this.finish(id, { exitCode: HOST_SPAWN_FAILED_EXIT });
     this.onLinkLost(reason);
   }
@@ -198,16 +285,8 @@ export function createHostSpawnFn(link: HostLink): PtySpawnFn {
     const rows = opts.rows ?? 30;
     link.send({
       t: "spawn", id, kind: isClaudeProgram(shell) ? "claude" : "shell", program: shell, args,
-      cwd: opts.cwd, cols, rows, name: opts.name ?? "xterm", env,
+      cwd: opts.cwd, cols, rows, name: opts.name ?? "xterm", env, key: opts.key ?? "",
     });
-    return {
-      onData: (cb) => (proxy.data.add(cb), { dispose: () => void proxy.data.delete(cb) }),
-      onExit: (cb) => (proxy.exit.add(cb), { dispose: () => void proxy.exit.delete(cb) }),
-      write: (data) => link.send({ t: "write", id, data }),
-      resize: (c, r) => link.send({ t: "resize", id, cols: c, rows: r }),
-      kill: (signal) => link.send({ t: "kill", id, ...(signal !== undefined ? { signal } : {}) }),
-      pause: () => link.send({ t: "pause", id }),
-      resume: () => link.send({ t: "resume", id }),
-    };
+    return link.handleFor(id, proxy);
   };
 }

@@ -1,0 +1,36 @@
+{
+ "stage": 1,
+ "verdict": "PASS",
+ "spec_citations": [],
+ "findings": [
+  {
+   "ref": "ac-record.jsonl item 1",
+   "note": "Delivered: index.ts keep-by-default and boot adoption; host-launcher adoptDetached; host-client adopt. Covered by host-real.integration.test.ts and host-readopt.test.ts."
+  },
+  {
+   "ref": "ac-record.jsonl item 2",
+   "note": "Delivered: host-core attach answers owned for a session another live connection owns; launcher skips owned."
+  },
+  {
+   "ref": "ac-record.jsonl item 3",
+   "note": "Delivered: PtyManager.adopt re-checks the allowlist and refuses a task that has a pty."
+  },
+  {
+   "ref": "ac-record.jsonl item 4",
+   "note": "Delivered: pruneOldRuntimes, 24 h, current version never touched, called on both installRuntime paths."
+  },
+  {
+   "ref": "ac-record.jsonl item 5",
+   "note": "Delivered: spec 73 deletes its tasks and asserts the central-dir behaviour."
+  },
+  {
+   "ref": "Design Notes: attach resize",
+   "note": "Not blocking: attach resizes to the session's last known size; the redraw nudge repaints once a tab attaches."
+  },
+  {
+   "ref": "Out of Scope",
+   "note": "Respected."
+  }
+ ],
+ "reviewed_commit": "742c8410be933b5f815f6ebf66d9344203e40063"
+}

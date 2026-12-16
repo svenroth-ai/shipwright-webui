@@ -14,12 +14,13 @@ import { mkdirSync } from "node:fs";
 import {
   ensureEndpointDir, ensurePrivateRoot, hostEndpoint, hostPaths, hostVersionOf, installRuntime, readOrCreateToken,
 } from "./host-runtime.js";
-import { HostLink, createHostSpawnFn } from "./host-client.js";
+import { HOST_SPAWN_FAILED_EXIT, HostLink, createHostSpawnFn } from "./host-client.js";
 import { randomBytes } from "node:crypto";
 import {
   HOST_PROTOCOL_VERSION, LineSplitter, clientMac, encodeFrame, hostProof, macEqual, tryParse, type HostFrame,
 } from "./protocol.js";
-import type { PtySpawnFn } from "../terminal/pty-manager.js";
+import type { PtyHandleApi, PtyManager, PtySpawnFn } from "../terminal/pty-manager.js";
+import type { SessionInfo } from "./protocol.js";
 
 export interface HostLauncherOptions {
   dataDir: string;
@@ -40,6 +41,8 @@ export interface HostHandle {
   isDead(): boolean;
   /** Drop the link WITHOUT touching the sessions: they stay alive in the host. */
   detach(): void;
+  /** Take over every detached session the host holds that carries a key (a previous server's ptys). */
+  adoptDetached(): Promise<Array<{ info: SessionInfo; pty: PtyHandleApi }>>;
 }
 
 type Probe = { ok: true } | { ok: false; reason: string };
@@ -108,6 +111,8 @@ export interface PtySpawnChoice {
    * are killed through `killInProcess`.
    */
   endSessions(killInProcess: () => void): void;
+  /** Re-adopt the ptys a previous server left in the host; resolves to the task ids brought back. */
+  adoptSessions(manager: Pick<PtyManager, "adopt">, isKnownTask?: (key: string) => boolean): Promise<string[]>;
 }
 
 /**
@@ -127,14 +132,37 @@ export async function selectPtySpawn(o: HostLauncherOptions & {
     try {
       const host = await (o.connectHost ?? connectOrStartHost)({ ...o, log });
       let fellBack = false;
+      // Task keys whose pty lives in the host (kept sessions): once the link is gone they may still run there.
+      const hostedKeys = new Map<string, PtyHandleApi>(); // key -> the CURRENT pty of that task
+      const exited = new WeakSet<PtyHandleApi>();
+      const track = (key: string | undefined, pty: PtyHandleApi): void => {
+        if (o.keepSessions !== true || !key) return;
+        const prev = hostedKeys.get(key);
+        hostedKeys.set(key, pty);
+        pty.onExit((e) => {
+          exited.add(pty);
+          if (hostedKeys.get(key) !== pty) return; // only the current pty of a task may touch its key (kill, respawn, old one exits late)
+          const linkLost = e.exitCode === HOST_SPAWN_FAILED_EXIT && host.isDead(); // -1 on a live link = the host refused this spawn
+          if (linkLost) return; // it may live on in the host
+          // A refused spawn (for example key_busy) leaves the earlier pty of the task in force.
+          if (e.exitCode === HOST_SPAWN_FAILED_EXIT && prev !== undefined && !exited.has(prev)) hostedKeys.set(key, prev);
+          else hostedKeys.delete(key);
+        }); // -1 with a dead link = lost, it may live on; -1 on a live link = refused spawn
+      };
       const spawn: PtySpawnFn = (shell, args, opts) => {
+        if (host.isDead() && opts.key && hostedKeys.has(opts.key)) {
+          // A detached session of this task may still run in the host: a second Claude beside it is worse than a refusal.
+          throw new Error("the terminal of this task may still be running in the pty host; restart the server to pick it up again");
+        }
         if (host.isDead()) {
           if (!fellBack) log("[pty-host] host link is gone: new terminals start inside the server");
           fellBack = true;
           return inProcess(shell, args, opts);
         }
         try {
-          return host.spawn(shell, args, opts);
+          const pty = host.spawn(shell, args, opts);
+          track(opts.key, pty);
+          return pty;
         } catch (err) {
           // The link died between the isDead() check and the call: still do not cost the user the terminal.
           if (!fellBack) log(`[pty-host] host spawn failed (${(err as Error).message}): new terminals start inside the server`);
@@ -154,12 +182,57 @@ export async function selectPtySpawn(o: HostLauncherOptions & {
           if (o.keepSessions !== true || fellBack || host.isDead()) kill();
           host.detach();
         },
+        adoptSessions: async (manager, isKnownTask) => {
+          if (o.keepSessions !== true) return []; // adoption belongs to keep mode (a non-keeping server would just kill them at shutdown)
+          const adopted: string[] = [];
+          for (const { info, pty } of await host.adoptDetached()) {
+            // A task that already has a pty (or a program that is no longer allowed) must not get a second one.
+            // A key no task owns (deleted meanwhile) gets no table entry either.
+            if ((isKnownTask?.(info.key) ?? true) && manager.adopt(info.key, pty, info) !== null) { adopted.push(info.key); track(info.key, pty); }
+            else pty.kill();
+          }
+          if (adopted.length > 0) log(`[pty-host] re-adopted ${adopted.length} session(s) from the previous server`);
+          return adopted;
+        },
       };
     } catch (err) {
       log(`[pty-host] unavailable, using in-process ptys: ${(err as Error).message}`);
     }
   }
-  return { spawn: inProcess, hosted: false, endSessions: (kill) => kill() };
+  return { spawn: inProcess, hosted: false, endSessions: (kill) => kill(), adoptSessions: async () => [] };
+}
+
+/**
+ * Take over every detached, keyed session. A refused one (it exited meanwhile, or another server took it)
+ * only skips that session; a silent host or dead link ends the whole attempt so boot is not delayed N x 5 s.
+ * Sessions still owned are asked for once more after a second (a quick restart can list while the old
+ * server's socket is still closing).
+ */
+export async function adoptAll(
+  link: Pick<HostLink, "listSessions" | "adopt">,
+  retryDelayMs = 1000,
+  log: (m: string) => void = () => {},
+): Promise<Array<{ info: SessionInfo; pty: PtyHandleApi }>> {
+  const out: Array<{ info: SessionInfo; pty: PtyHandleApi }> = [];
+  for (let round = 0; round < 2; round++) {
+    let stillOwned = false;
+    const sessions = await link.listSessions();
+    for (const info of sessions) {
+      // Not a task's pty / already ours / an assistant's own claude (its exit bookkeeping is bound at spawn time; left to its TTL).
+      if (info.key === "" || info.kind === "claude" || out.some((o) => o.info.id === info.id)) continue;
+      if (info.owned === true) { stillOwned = true; continue; }
+      const got = await link.adopt(info, info.cols, info.rows);
+      if (got === "timeout") {
+        const rest = sessions.filter((x) => x.key !== "" && x.id !== info.id && !out.some((o) => o.info.id === x.id)).map((x) => x.key);
+        log(`[pty-host] the host stopped answering during re-adoption; not adopted: ${[info.key, ...rest].join(", ")}`);
+        return out;
+      }
+      if (got !== "refused") out.push({ info, pty: got });
+    }
+    if (!stillOwned) break;
+    await new Promise((r) => setTimeout(r, retryDelayMs));
+  }
+  return out;
 }
 
 export async function connectOrStartHost(opts: HostLauncherOptions): Promise<HostHandle> {
@@ -224,10 +297,7 @@ export async function connectOrStartHost(opts: HostLauncherOptions): Promise<Hos
     (inHost, hostVersion) => {
       started = true;
       markReady();
-      // Iteration 1 cannot re-attach: say so loudly instead of letting the operator guess.
-      if (inHost > 0) {
-        log(`[pty-host] WARNING: ${inHost} session(s) are alive in the host (this or another server's; shared data dir) and are NOT re-attached yet; re-opening their tasks starts a second session`);
-      }
+      if (inHost > 0) log(`[pty-host] ${inHost} session(s) are alive in the host; detached ones are re-adopted`);
       // A running host is reused across server restarts, so a fix to the host files only arrives once it idles out.
       if (hostVersion !== expectedVersion) {
         log(`[pty-host] running host ${hostVersion} differs from this build (${expectedVersion}); it is reused until it exits (idle ${Math.round((Number(process.env.SHIPWRIGHT_PTY_HOST_IDLE_MS) || 600_000) / 1000)} s without sessions)`);
@@ -240,5 +310,10 @@ export async function connectOrStartHost(opts: HostLauncherOptions): Promise<Hos
   // Do not hand out a link that has not authenticated: the probe used its own socket, so the host may have
   // vanished since. A failed handshake here must reach selectPtySpawn's catch (= in-process fallback).
   await readyOnce;
-  return { spawn: createHostSpawnFn(link), isDead: () => link.isDead, detach: () => link.close() };
+  return {
+    spawn: createHostSpawnFn(link),
+    isDead: () => link.isDead,
+    detach: () => link.close(),
+    adoptDetached: () => adoptAll(link, 1000, log),
+  };
 }

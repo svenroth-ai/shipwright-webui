@@ -4,7 +4,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   HOST_FILES, ensureEndpointDir, ensurePrivateRoot, hostEndpoint, hostEndpointOnDisk, hostPaths, hostVersionOf,
-  installRuntime, readOrCreateToken,
+  installRuntime, pruneOldRuntimes, readOrCreateToken, RUNTIME_KEEP_MS,
 } from "./host-runtime.js";
 
 const dirs: string[] = [];
@@ -100,5 +100,39 @@ describe("host-runtime", () => {
     expect(installRuntime(root, dist)).toEqual(r); // second call reuses the finished copy
     fs.rmSync(path.join(dist, HOST_FILES[0]));
     expect(() => installRuntime(root, dist)).toThrow(/not built/);
+  });
+
+  it("prunes runtime copies of earlier builds that sat untouched for a day, never the current or a fresh one", () => {
+    const root = tmp();
+    const base = path.join(root, "runtime");
+    for (const v of ["current", "old", "fresh"]) fs.mkdirSync(path.join(base, v), { recursive: true });
+    const now = Date.now();
+    const aged = new Date(now - RUNTIME_KEEP_MS - 60_000);
+    fs.utimesSync(path.join(base, "old"), aged, aged);
+    fs.utimesSync(path.join(base, "current"), aged, aged);
+    expect(pruneOldRuntimes(root, "current", now)).toEqual(["old"]);
+    expect(fs.readdirSync(base).sort()).toEqual(["current", "fresh"]);
+    expect(pruneOldRuntimes(path.join(root, "missing"), "x", now)).toEqual([]);
+  });
+
+  it("does not prune while a host info file exists (a running host may use an old copy)", () => {
+    const root = tmp();
+    const old = path.join(root, "runtime", "old");
+    fs.mkdirSync(old, { recursive: true });
+    fs.writeFileSync(path.join(root, "host.json"), "{}");
+    const aged = new Date(Date.now() - RUNTIME_KEEP_MS - 60_000);
+    fs.utimesSync(old, aged, aged);
+    expect(pruneOldRuntimes(root, "current")).toEqual([]);
+    expect(fs.existsSync(old)).toBe(true);
+  });
+
+  it("installRuntime prunes stale copies of earlier builds", () => {
+    const root = tmp();
+    const stale = path.join(root, "runtime", "0000stale");
+    fs.mkdirSync(stale, { recursive: true });
+    const aged = new Date(Date.now() - RUNTIME_KEEP_MS - 60_000);
+    fs.utimesSync(stale, aged, aged);
+    installRuntime(root, fakeDist("prune"));
+    expect(fs.existsSync(stale)).toBe(false);
   });
 });

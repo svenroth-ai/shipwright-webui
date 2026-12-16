@@ -1,0 +1,397 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-16-pty-host-readopt-on-boot",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-16T21:53:02.417727+00:00",
+      "disposition": "closed by reason_code independent-review-follows",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "independent-review-follows"
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": "openrouter",
+      "completed_at": "2026-12-16T21:53:45.132295+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "unstructured",
+      "raw_excerpt": "[glm] **Findings**\n\n- **Category: edge-case** — **Severity: medium** — Boot calls `adoptSessions` once after the manager exists, and an adopt request that times out after 5 s is resolved as empty with no retry. If the host is slow to start (cold boot, AV scan on Windows given pwsh), sessions are silently stranded until the next server start or the 6 h TTL, with no terminal available to the task in the meantime. **Suggestion:** consider one deferred retry (e.g., after host-ready signal) or at minimum log loudly on empty-adopt-with-keep-enabled so operators can diagnose; a `hostUsable` boolean in the log line makes the stranded state detectable.\n\n- **Category: edge-case** — **Severity: medium** — Race between boot adoption and a user opening a terminal for the same task before adoption completes: the spawn would hit `key_busy` (host holds the detached session) and the user gets a refusal, then moments later the boot adopt registers the detached session anyway. The user-visible behavior is a confusing \"terminal refused, then a terminal appears.\" **Suggestion:** verify the spawn path can surface \"a kept session exists, retry/attach\" to the client, or order adoption before the HTTP listener accepts requests (boot wiring detail worth confirming).\n\n- **Category: risk** — **Severity: low** — The `key_busy` guard exempts \"the spawning connection's own sessions\" so kill-then-respawn works. If the server's link identity is reused across restarts (e.g., same socket path), a *second* server could be treated as the same connection and steal a live session. **Suggestion:** confirm connection identity is per-connection, not per-socket-path, in the host's ownership check.\n\n- **Category: security** — **Severity: low** — `attach` takes over a session by id with no capability check beyond \"not owned by a live connection.\" Since one data dir means one server, exposure is limited, but if the host socket is ever on a shared path any local process that can speak NDJSON could attach  […truncated]\n\n[openai] 1. **Category** approach · **Severity** high  \n   **Finding** The first acceptance criterion promises recovery when the terminal host is enabled, but the implementation also requires `SHIPWRIGHT_PTY_HOST_KEEP_SESSIONS=1`. A host-enabled installation using the defaults will lose its terminal on restart.  \n   **Suggestion** If keeping sessions opt-in is the intended rollout, amend the acceptance criterion and operator documentation to require both switches. Verify restart recovery with both enabled and shutdown behavior with only the host enabled.\n\n2. **Category** edge-case · **Severity** high  \n   **Finding** An attach that succeeds after the client’s five-second timeout leaves the session owned by the new server connection without a corresponding `PtyManager` entry. The host has already canceled the orphan timer, so the session can stay inaccessible for the lifetime of the server. The same-connection `key_busy` exemption also means the duplicate-spawn guard does not cover this state.  \n   **Suggestion** When a late `attached` response arrives, explicitly release the session back to detached state and re-arm its orphan timer. Keep the boot timeout and test that a delayed attach leaves the original session recoverable without allowing a second process for the same task.\n\n3. **Category** risk · **Severity** medium  \n   **Finding** The protocol-2-to-3 upgrade can strand sessions kept by the previous build. The protocol-3 `key_busy` guard only helps when the spawn reaches a compatible host. If startup falls back to an in-process PTY while the older host still holds a session, Resume may launch a second Claude for the same task.  \n   **Suggestion** Define and test the upgrade behavior from PR 753 with a kept session. If live handover stays out of scope, require operators to drain or stop the old host before upgrading with keep enabled, and make the startup diagnostic explain that recovery step.\n\n4. **Category** risk · **Severity** medium  \n   **Finding** The  […truncated]",
+      "verdicts": {
+        "glm": "approve",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 4,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "server/src/pty-host/host-client.ts",
+          "line": 222,
+          "finding": "Late attach accepted (not killed); silent drop fixed with a warning and a log of keys never tried. FIXED after the pass.",
+          "suggestion": "see finding",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/pty-host/host-readopt.test.ts",
+          "line": 181,
+          "finding": "Timeout, lost-link and replayed-exit tests added. FIXED.",
+          "suggestion": "see finding",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/pty-host/host-readopt.test.ts",
+          "line": 84,
+          "finding": "not.toBeNull assertion replaced by object check. FIXED.",
+          "suggestion": "see finding",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/pty-host/host-client.ts",
+          "line": 237,
+          "finding": "Any refusal with an id settles only that attach. FIXED.",
+          "suggestion": "see finding",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-16T21:37:07.677953+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "70416e2c598181f37235c469d4fc26f13cef03c7",
+      "payload_sha256": "d37009aedad1bf727533d27f285a8aa6971a3522b12839c935a4bb329ed625d8",
+      "payload_reviewed_commit": "70416e2c598181f37235c469d4fc26f13cef03c7",
+      "superseded": [
+        {
+          "review_type": "code",
+          "status": "not_run",
+          "findings_count": 7,
+          "findings": [
+            {
+              "severity": "high",
+              "category": "correctness",
+              "file": "server/src/terminal/pty-manager.ts",
+              "line": 546,
+              "finding": "Adopted shell registered with hadDataWritten=false, so ptyReused is false and a Launch click can inject a second claude into the live TUI.",
+              "suggestion": "see finding",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "medium",
+              "category": "correctness",
+              "file": "server/src/pty-host/host-launcher.ts",
+              "line": 164,
+              "finding": "Race: data/exit frames between attach and PtyManager.adopt are dropped; a pty that died in the window leaves a zombie entry.",
+              "suggestion": "see finding",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "medium",
+              "category": "correctness",
+              "file": "server/src/pty-host/host-client.ts",
+              "line": 136,
+              "finding": "Late attached after an adopt timeout leaves the session owned by this connection without a proxy; sequential timeouts delay boot N x 5 s.",
+              "suggestion": "see finding",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "server/src/pty-host/host-launcher.ts",
+              "line": 262,
+              "finding": "owned sessions skipped for good on a quick restart; retry once.",
+              "suggestion": "see finding",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "server/src/pty-host/host-launcher.ts",
+              "line": 166,
+              "finding": "key used verbatim as taskId; validate against the task store.",
+              "suggestion": "see finding",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "server/src/terminal/pty-manager.ts",
+              "line": 529,
+              "finding": "adopted claude pty has no inputReady/mirror.",
+              "suggestion": "see finding",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "server/src/pty-host/host-runtime.ts",
+              "line": 212,
+              "finding": "prune keyed on install mtime, not last use.",
+              "suggestion": "see finding",
+              "source": "code-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-16T21:31:12.924770+00:00",
+          "disposition": "round 1 REJECT: high ptyReused for adopted shell; all findings being fixed",
+          "recorded_by": "code-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": "{\n \"section\": \"iterate-2026-12-16-pty-host-readopt-on-boot\",\n \"reviewed_commit\": \"742c8410be933b5f815f6ebf66d9344203e40063\",\n \"verdict\": \"reject\",\n \"review\": [\n  {\n   \"severity\": \"high\",\n   \"category\": \"correctness\",\n   \"file\": \"server/src/terminal/pty-manager.ts\",\n   \"line\": 546,\n   \"finding\": \"Adopted shell registered with hadDataWritten=false, so ptyReused is false and a Launch click can inject a second claude into the live TUI.\",\n   \"suggestion\": \"see finding\"\n  },\n  {\n   \"severity\": \"medium\",\n   \"category\": \"correctness\",\n   \"file\": \"server/src/pty-host/host-launcher.ts\",\n   \"line\": 164,\n   \"finding\": \"Race: data/exit frames between attach and PtyManager.adopt are dropped; a pty that died in the window leaves a zombie entry.\",\n   \"suggestion\": \"see finding\"\n  },\n  {\n   \"severity\": \"medium\",\n   \"category\": \"correctness\",\n   \"file\": \"server/src/pty-host/host-client.ts\",\n   \"line\": 136,\n   \"finding\": \"Late attached after an adopt timeout leaves the session owned by this connection without a proxy; sequential timeouts delay boot N x 5 s.\",\n   \"suggestion\": \"see finding\"\n  },\n  {\n   \"severity\": \"low\",\n   \"category\": \"correctness\",\n   \"file\": \"server/src/pty-host/host-launcher.ts\",\n   \"line\": 262,\n   \"finding\": \"owned sessions skipped for good on a quick restart; retry once.\",\n   \"suggestion\": \"see finding\"\n  },\n  {\n   \"severity\": \"low\",\n   \"category\": \"correctness\",\n   \"file\": \"server/src/pty-host/host-launcher.ts\",\n   \"line\": 166,\n   \"finding\": \"key used verbatim as taskId; validate against the task store.\",\n   \"suggestion\": \"see finding\"\n  },\n  {\n   \"severity\": \"low\",\n   \"category\": \"correctness\",\n   \"file\": \"server/src/terminal/pty-manager.ts\",\n   \"line\": 529,\n   \"finding\": \"adopted claude pty has no inputReady/mirror.\",\n   \"suggestion\": \"see finding\"\n  },\n  {\n   \"severity\": \"low\",\n   \"category\": \"correctness\",\n   \"file\": \"server/src/pty-host/host-runtime.ts\",\n   \"line\": 212,\n   \"finding\": \"prune keyed on install mtime, not last use.\",\n   \"suggestion\": \"see finding\"\n  }\n ]\n}",
+          "model_tier": "opus",
+          "reason_code": "stage-2-rejected",
+          "verdict": "reject",
+          "reviewed_commit": "742c8410be933b5f815f6ebf66d9344203e40063",
+          "payload_sha256": "ab552c4a83ec0e02051fee218bc01c587fa536346b034a745f0ed26d3f64825a",
+          "payload_reviewed_commit": "742c8410be933b5f815f6ebf66d9344203e40063",
+          "rejection_reply": "{\n \"section\": \"iterate-2026-12-16-pty-host-readopt-on-boot\",\n \"reviewed_commit\": \"742c8410be933b5f815f6ebf66d9344203e40063\",\n \"verdict\": \"reject\",\n \"review\": [\n  {\n   \"severity\": \"high\",\n   \"category\": \"correctness\",\n   \"file\": \"server/src/terminal/pty-manager.ts\",\n   \"line\": 546,\n   \"finding\": \"Adopted shell registered with hadDataWritten=false, so ptyReused is false and a Launch click can inject a second claude into the live TUI.\",\n   \"suggestion\": \"see finding\"\n  },\n  {\n   \"severity\": \"medium\",\n   \"category\": \"correctness\",\n   \"file\": \"server/src/pty-host/host-launcher.ts\",\n   \"line\": 164,\n   \"finding\": \"Race: data/exit frames between attach and PtyManager.adopt are dropped; a pty that died in the window leaves a zombie entry.\",\n   \"suggestion\": \"see finding\"\n  },\n  {\n   \"severity\": \"medium\",\n   \"category\": \"correctness\",\n   \"file\": \"server/src/pty-host/host-client.ts\",\n   \"line\": 136,\n   \"finding\": \"Late attached after an adopt timeout leaves the session owned by this connection without a proxy; sequential timeouts delay boot N x 5 s.\",\n   \"suggestion\": \"see finding\"\n  },\n  {\n   \"severity\": \"low\",\n   \"category\": \"correctness\",\n   \"file\": \"server/src/pty-host/host-launcher.ts\",\n   \"line\": 262,\n   \"finding\": \"owned sessions skipped for good on a quick restart; retry once.\",\n   \"suggestion\": \"see finding\"\n  },\n  {\n   \"severity\": \"low\",\n   \"category\": \"correctness\",\n   \"file\": \"server/src/pty-host/host-launcher.ts\",\n   \"line\": 166,\n   \"finding\": \"key used verbatim as taskId; validate against the task store.\",\n   \"suggestion\": \"see finding\"\n  },\n  {\n   \"severity\": \"low\",\n   \"category\": \"correctness\",\n   \"file\": \"server/src/terminal/pty-manager.ts\",\n   \"line\": 529,\n   \"finding\": \"adopted claude pty has no inputReady/mirror.\",\n   \"suggestion\": \"see finding\"\n  },\n  {\n   \"severity\": \"low\",\n   \"category\": \"correctness\",\n   \"file\": \"server/src/pty-host/host-runtime.ts\",\n   \"line\": 212,\n   \"finding\": \"prune keyed on install mtime, not last use.\",\n   \"suggestion\": \"see finding\"\n  }\n ]\n}"
+        },
+        {
+          "review_type": "code",
+          "status": "not_run",
+          "findings_count": 5,
+          "findings": [
+            {
+              "severity": "medium",
+              "category": "correctness",
+              "file": "server/src/pty-host/host-launcher.ts",
+              "line": 271,
+              "finding": "adopt() null conflated timeout, refused and owned; one refused session stopped adoption of the rest.",
+              "suggestion": "see finding",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "medium",
+              "category": "correctness",
+              "file": "server/src/pty-host/host-client.ts",
+              "line": 217,
+              "finding": "A late attached after a timeout leaves the session owned without a proxy.",
+              "suggestion": "see finding",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "server/src/terminal/pty-manager.ts",
+              "line": 523,
+              "finding": "Replayed exit inside register: touchIdle on a removed entry; adopt counted a dead session.",
+              "suggestion": "see finding",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "server/src/pty-host/host-client.ts",
+              "line": 221,
+              "finding": "Early-buffer cap re-summed on every frame.",
+              "suggestion": "see finding",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "server/src/pty-host/host-readopt.test.ts",
+              "line": 181,
+              "finding": "adoptDetached policy and isKnownTask path untested.",
+              "suggestion": "see finding",
+              "source": "code-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-16T21:34:49.564095+00:00",
+          "disposition": "round 2 REJECT: tri-state adopt, replayed-exit guard, tests; late-attach left recoverable (detaches at server stop), not killed",
+          "recorded_by": "code-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": "{\n \"section\": \"iterate-2026-12-16-pty-host-readopt-on-boot\",\n \"reviewed_commit\": \"e3f8bfc8499fe2d66330161b3d36b3b07fca08eb\",\n \"verdict\": \"reject\",\n \"review\": [\n  {\n   \"severity\": \"medium\",\n   \"category\": \"correctness\",\n   \"file\": \"server/src/pty-host/host-launcher.ts\",\n   \"line\": 271,\n   \"finding\": \"adopt() null conflated timeout, refused and owned; one refused session stopped adoption of the rest.\",\n   \"suggestion\": \"see finding\"\n  },\n  {\n   \"severity\": \"medium\",\n   \"category\": \"correctness\",\n   \"file\": \"server/src/pty-host/host-client.ts\",\n   \"line\": 217,\n   \"finding\": \"A late attached after a timeout leaves the session owned without a proxy.\",\n   \"suggestion\": \"see finding\"\n  },\n  {\n   \"severity\": \"low\",\n   \"category\": \"correctness\",\n   \"file\": \"server/src/terminal/pty-manager.ts\",\n   \"line\": 523,\n   \"finding\": \"Replayed exit inside register: touchIdle on a removed entry; adopt counted a dead session.\",\n   \"suggestion\": \"see finding\"\n  },\n  {\n   \"severity\": \"low\",\n   \"category\": \"correctness\",\n   \"file\": \"server/src/pty-host/host-client.ts\",\n   \"line\": 221,\n   \"finding\": \"Early-buffer cap re-summed on every frame.\",\n   \"suggestion\": \"see finding\"\n  },\n  {\n   \"severity\": \"low\",\n   \"category\": \"correctness\",\n   \"file\": \"server/src/pty-host/host-readopt.test.ts\",\n   \"line\": 181,\n   \"finding\": \"adoptDetached policy and isKnownTask path untested.\",\n   \"suggestion\": \"see finding\"\n  }\n ]\n}",
+          "model_tier": "opus",
+          "reason_code": "stage-2-rejected",
+          "verdict": "reject",
+          "reviewed_commit": "e3f8bfc8499fe2d66330161b3d36b3b07fca08eb",
+          "payload_sha256": "f1186b09db460fb34c9437e4e5e2813715117fcc402b6b4d13edbed9c9892bee",
+          "payload_reviewed_commit": "e3f8bfc8499fe2d66330161b3d36b3b07fca08eb",
+          "rejection_reply": "{\n \"section\": \"iterate-2026-12-16-pty-host-readopt-on-boot\",\n \"reviewed_commit\": \"e3f8bfc8499fe2d66330161b3d36b3b07fca08eb\",\n \"verdict\": \"reject\",\n \"review\": [\n  {\n   \"severity\": \"medium\",\n   \"category\": \"correctness\",\n   \"file\": \"server/src/pty-host/host-launcher.ts\",\n   \"line\": 271,\n   \"finding\": \"adopt() null conflated timeout, refused and owned; one refused session stopped adoption of the rest.\",\n   \"suggestion\": \"see finding\"\n  },\n  {\n   \"severity\": \"medium\",\n   \"category\": \"correctness\",\n   \"file\": \"server/src/pty-host/host-client.ts\",\n   \"line\": 217,\n   \"finding\": \"A late attached after a timeout leaves the session owned without a proxy.\",\n   \"suggestion\": \"see finding\"\n  },\n  {\n   \"severity\": \"low\",\n   \"category\": \"correctness\",\n   \"file\": \"server/src/terminal/pty-manager.ts\",\n   \"line\": 523,\n   \"finding\": \"Replayed exit inside register: touchIdle on a removed entry; adopt counted a dead session.\",\n   \"suggestion\": \"see finding\"\n  },\n  {\n   \"severity\": \"low\",\n   \"category\": \"correctness\",\n   \"file\": \"server/src/pty-host/host-client.ts\",\n   \"line\": 221,\n   \"finding\": \"Early-buffer cap re-summed on every frame.\",\n   \"suggestion\": \"see finding\"\n  },\n  {\n   \"severity\": \"low\",\n   \"category\": \"correctness\",\n   \"file\": \"server/src/pty-host/host-readopt.test.ts\",\n   \"line\": 181,\n   \"finding\": \"adoptDetached policy and isKnownTask path untested.\",\n   \"suggestion\": \"see finding\"\n  }\n ]\n}"
+        }
+      ]
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-16T21:51:06.515703+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "cecb7e610bd128f2fe37c0747ea1c6aee5e9bc52",
+      "payload_sha256": "ba8fc38f132a1cd97de7c30a1d2853cbf21c55d225383534bc7929ac0bef1d9c",
+      "payload_reviewed_commit": "cecb7e610bd128f2fe37c0747ea1c6aee5e9bc52"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 9,
+      "findings": [
+        {
+          "severity": null,
+          "category": null,
+          "file": "server/src/index.ts` (~line 476–485) and `server/src/pty-host/host-launcher.ts` (`adoptSessions` in `selectPtySpawn`)",
+          "line": null,
+          "finding": "The spec states re-adoption is gated on the keep switch (\"Re-adoption needs the keep switch\" / keeping stays opt-in via `SHIPWRIGHT_PTY_HOST_KEEP_SESSIONS=1`), but `index.ts` calls `ptyChoice.adoptSessions(...)` whenever `ptyChoice.hosted` is true, and `selectPtySpawn`'s `adoptSessions` implementation never checks `o.keepSessions`. A server started with keep off will still adopt detached sessions left by a previous keep-on server — and its `endSessions` will then kill them at shutdown, terminating sessions the user had deliberately kept. It also silently changes the \"hosted ptys end with the server\" contract for those sessions.",
+          "suggestion": "In `selectPtySpawn`, return `adoptSessions: async () => []` (or short-circuit inside) when `o.keepSessions !== true`, so adoption only happens in keep mode as specified.  2. Category: spec | Severity: low",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": "server/src/pty-host/host-core.ts` (`spawn`, key_busy guard)",
+          "line": null,
+          "finding": "The design note says \"The host does not count the spawning connection's own sessions (kill then respawn must work)\", but the code counts a same-connection live session unless `killRequested` was set on it (only an owner-issued kill exempts it). The in-code comment and the test (\"key_busy also covers a session this connection owns without a handle\") show this is deliberate, but it contradicts the written spec sentence; a kill-then-respawn where the kill went through a path that does not set `killRequested` (e.g. a kill issued while the session was detached from a previous link) will be refused.",
+          "suggestion": "Either amend the spec/AC record to the refined rule, or exempt `s.owner === conn` sessions generally (with the late-attach case handled separately).  3. Category: edge-case | Severity: low",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": "server/src/pty-host/host-runtime.ts` (`pruneOldRuntimes`)",
+          "line": null,
+          "finding": "Pruning is skipped entirely whenever `host.json` exists. If a host process crashes without cleaning up its info file, pruning is permanently disabled on every subsequent boot (and `installRuntime`'s prune call is then a no-op), so stale runtime copies accumulate indefinitely. The code comment (\"a copy a running old host locks\") assumes `host.json` implies a live host, which is not verified (no pid liveness check, unlike elsewhere in the codebase).",
+          "suggestion": "Check the recorded pid's liveness (as `connectOrStartHost` already does) before skipping the prune; only skip when a host is actually alive.  4. Category: edge-case | Severity: low",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": "server/src/pty-host/host-client.ts` (`handleFor.onData`)",
+          "line": null,
+          "finding": "After the first `onData` subscriber drains `early` and resets `earlyBytes`, a later unsubscribe/re-subscribe cycle starts a fresh 1 MB early buffer for the same proxy, and the early-buffer replay is per-subscriber-set rather than per-frame, so a second concurrent subscriber that attached between frames sees a gap (live data only, no replay). Minor and mostly theoretical, but worth knowing the replay contract is \"first subscriber gets history, later ones don't\".",
+          "suggestion": "Document or drain `early` unconditionally on first subscription regardless of which callback it is (current behavior is acceptable if intentional).  5. Category: bug | Severity: low",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": "server/src/pty-host/host-launcher.ts` (`track`)",
+          "line": null,
+          "finding": "The `pty.onExit` callback installed by `track` is never disposed, so the handle retains a stale closure (key, host, pty) until the pty object is garbage-collected. Harmless functionally, but it keeps `hostedKeys` logic alive on handles the PtyManager has long discarded.",
+          "suggestion": "Keep the returned dispose handle; no functional change required, but if the exit callback ever captured more state this becomes a leak.  Positive notes (no defect): the `listSessions`/`adopt` timeout handling correctly avoids TDZ issues, the `early`/`earlyExit` replay fixes a real output-loss race for adopted sessions, the error-frame routing through `attachWaiters` before the generic spawn-error path is correct, and the `hostedKeys` spawn guard correctly distinguishes \"lost link (may live on)\" from \"refused on live link\" — both are behaviorally tested. Spec 73 rewrite correctly asserts the rule-33 behavior and adds fixture cleanup.",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "spec",
+          "file": "server/src/index.ts",
+          "line": 480,
+          "finding": "Boot uses SDK session metadata to decide whether a task exists. A valid task with an embedded shell can have no SDK session record. The launcher takes ownership of that shell and then kills it when the predicate returns false, so a shell that survived shutdown can be terminated during startup.",
+          "suggestion": "Check the authoritative task registry. Add a restart test for a valid task with a running shell and no SDK session record.",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "bug",
+          "file": "server/src/pty-host/host-launcher.ts",
+          "line": 141,
+          "finding": "The fallback guard forgets a task after `key_busy`. The attempted spawn replaces the tracked handle, then its synthetic `-1` exit clears the key. But `key_busy` means another PTY for that task is still alive. If the link drops afterward, the next Resume can start an in-process terminal alongside the kept session. The new fallback test treats all live-link `-1` exits as safe to forget.",
+          "suggestion": "Preserve the refusal reason and retain a guard for `key_busy`. Test a busy refusal followed by link loss and another Resume.",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "bug",
+          "file": "server/src/pty-host/host-core.ts",
+          "line": 214,
+          "finding": "The host sets `killRequested` before calling `pty.kill()`. If the kill throws, the host reports `op_failed` but leaves the flag set. The next spawn from that connection bypasses `key_busy` while the original process is still running.",
+          "suggestion": "Set the exemption only after the kill call succeeds. Add a test where `kill()` throws and the next same-key spawn receives `key_busy`.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "test",
+          "file": "server/src/pty-host/host-real.integration.test.ts",
+          "line": 203,
+          "finding": "The post-adoption assertion searches for a token that appears verbatim in the typed command. A shell that echoes the input can satisfy the assertion without executing the command, so the test can pass despite a broken execution path.",
+          "suggestion": "Construct the token in the shell from separate pieces and assert that the complete token appears in command output.  Overall assessment: Ship-with-fixes. Boot can terminate valid kept shells, and two error paths can let a second terminal start for a task whose original process is still alive. The workspace rejected filesystem commands, so this review is based on the supplied diff and specification.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-16T21:53:02.167843+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] ## Findings\n\n**1. Category: spec | Severity: medium**\nFile: `server/src/index.ts` (~line 476–485) and `server/src/pty-host/host-launcher.ts` (`adoptSessions` in `selectPtySpawn`)\nFinding: The spec states re-adoption is gated on the keep switch (\"Re-adoption needs the keep switch\" / keeping stays opt-in via `SHIPWRIGHT_PTY_HOST_KEEP_SESSIONS=1`), but `index.ts` calls `ptyChoice.adoptSessions(...)` whenever `ptyChoice.hosted` is true, and `selectPtySpawn`'s `adoptSessions` implementation never checks `o.keepSessions`. A server started with keep **off** will still adopt detached sessions left by a previous keep-**on** server — and its `endSessions` will then **kill** them at shutdown, terminating sessions the user had deliberately kept. It also silently changes the \"hosted ptys end with the server\" contract for those sessions.\nSuggestion: In `selectPtySpawn`, return `adoptSessions: async () => []` (or short-circuit inside) when `o.keepSessions !== true`, so adoption only happens in keep mode as specified.\n\n**2. Category: spec | Severity: low**\nFile: `server/src/pty-host/host-core.ts` (`spawn`, key_busy guard)\nFinding: The design note says \"The host does not count the spawning connection's own sessions (kill then respawn must work)\", but the code counts a same-connection live session unless `killRequested` was set on it (only an owner-issued kill exempts it). The in-code comment and the test (\"key_busy also covers a session this connection owns without a handle\") show this is deliberate, but it contradicts the written spec sentence; a kill-then-respawn where the kill went through a path that does not set `killRequested` (e.g. a kill issued while the session was detached from a previous link) will be refused.\nSuggestion: Either amend the spec/AC record to the refined rule, or exempt `s.owner === conn` sessions generally (with the late-attach case handled separately).\n\n**3. Category: edge-case | Severity: low**\nFile: `server/src/pty-host/host-runtime.ts` (`pr […truncated]\n\n[openai] - **Category:** spec  \n  **Severity:** high  \n  **File:** `server/src/index.ts:480`  \n  **Finding:** Boot uses SDK session metadata to decide whether a task exists. A valid task with an embedded shell can have no SDK session record. The launcher takes ownership of that shell and then kills it when the predicate returns false, so a shell that survived shutdown can be terminated during startup.  \n  **Suggestion:** Check the authoritative task registry. Add a restart test for a valid task with a running shell and no SDK session record.\n\n- **Category:** bug  \n  **Severity:** high  \n  **File:** `server/src/pty-host/host-launcher.ts:141`  \n  **Finding:** The fallback guard forgets a task after `key_busy`. The attempted spawn replaces the tracked handle, then its synthetic `-1` exit clears the key. But `key_busy` means another PTY for that task is still alive. If the link drops afterward, the next Resume can start an in-process terminal alongside the kept session. The new fallback test treats all live-link `-1` exits as safe to forget.  \n  **Suggestion:** Preserve the refusal reason and retain a guard for `key_busy`. Test a busy refusal followed by link loss and another Resume.\n\n- **Category:** bug  \n  **Severity:** high  \n  **File:** `server/src/pty-host/host-core.ts:214`  \n  **Finding:** The host sets `killRequested` before calling `pty.kill()`. If the kill throws, the host reports `op_failed` but leaves the flag set. The next spawn from that connection bypasses `key_busy` while the original process is still running.  \n  **Suggestion:** Set the exemption only after the kill call succeeds. Add a test where `kill()` throws and the next same-key spawn receives `key_busy`.\n\n- **Category:** test  \n  **Severity:** medium  \n  **File:** `server/src/pty-host/host-real.integration.test.ts:203`  \n  **Finding:** The post-adoption assertion searches for a token that appears verbatim in the typed command. A shell that echoes the input can satisfy the assertion without exe […truncated]",
+      "verdicts": {
+        "openai": "revise",
+        "glm": "revise"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-16T21:28:20.514464+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "742c8410be933b5f815f6ebf66d9344203e40063",
+      "payload_sha256": "61acab17a67218230cedb31b4c3f758f9563f3697dde861d18f9c40a46e6860f",
+      "payload_reviewed_commit": "742c8410be933b5f815f6ebf66d9344203e40063"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-16T21:58:44.179757+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-16T21:58:44.432807+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

@@ -255,7 +255,8 @@ describe("PtyHostCore: proof, flow control, bounded orphans", () => {
     expect(clientMac(TOKEN, "a", "b")).not.toBe(hostProof(TOKEN, "a")); // a host proof cannot be replayed as a client mac
   });
 
-  it("another live connection cannot write to or kill this connection's session; a detached one can be taken over", () => {
+  // @covers FR-01.28
+  it("another live connection cannot write to or kill this connection's session; a detached one can be taken over", () => { // takeover = attach first, then control
     const { core, c, ptys } = setup();
     login(core, c);
     core.handle(c, spawnFrame());
@@ -269,7 +270,11 @@ describe("PtyHostCore: proof, flow control, bounded orphans", () => {
     core.disconnect(k);
     const t = conn(); core.connect(t); login(core, t);
     core.handle(t, { t: "write", id: "s2", data: "y" });
-    expect(t.frames.at(-1)).not.toMatchObject({ t: "error", code: "no_session" });
+    expect(t.frames.at(-1)).toMatchObject({ t: "error", code: "no_session" }); // detached: no control without attach
+    expect(ptys[1]!.written).toEqual([]);
+    core.handle(t, { t: "attach", id: "s2", cols: 80, rows: 24 });
+    core.handle(t, { t: "write", id: "s2", data: "y" });
+    expect(ptys[1]!.written).toEqual(["y"]);
   });
 
   it("an ownerless session whose exit event never arrives is dropped, so the host can still idle out", () => {

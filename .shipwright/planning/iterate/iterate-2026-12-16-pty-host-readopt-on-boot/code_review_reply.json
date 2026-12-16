@@ -1,0 +1,39 @@
+{
+ "section": "iterate-2026-12-16-pty-host-readopt-on-boot",
+ "reviewed_commit": "70416e2c598181f37235c469d4fc26f13cef03c7",
+ "verdict": "pass",
+ "review": [
+  {
+   "severity": "medium",
+   "category": "correctness",
+   "file": "server/src/pty-host/host-client.ts",
+   "line": 222,
+   "finding": "Late attach accepted (not killed); silent drop fixed with a warning and a log of keys never tried. FIXED after the pass.",
+   "suggestion": "see finding"
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "server/src/pty-host/host-readopt.test.ts",
+   "line": 181,
+   "finding": "Timeout, lost-link and replayed-exit tests added. FIXED.",
+   "suggestion": "see finding"
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "server/src/pty-host/host-readopt.test.ts",
+   "line": 84,
+   "finding": "not.toBeNull assertion replaced by object check. FIXED.",
+   "suggestion": "see finding"
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "server/src/pty-host/host-client.ts",
+   "line": 237,
+   "finding": "Any refusal with an id settles only that attach. FIXED.",
+   "suggestion": "see finding"
+  }
+ ]
+}

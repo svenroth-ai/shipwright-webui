@@ -27,7 +27,7 @@ import {
 } from "./protocol.js";
 
 /** The per-session frames: everything that names a session and is not a spawn. */
-type ControlFrame = Exclude<Extract<ClientFrame, { id: string }>, { t: "spawn" }>;
+type ControlFrame = Exclude<Extract<ClientFrame, { id: string }>, { t: "spawn" | "attach" }>;
 
 /** Subset of the native pty the host needs. */
 export interface HostPty {
@@ -62,6 +62,8 @@ interface Session {
   paused: boolean;
   /** The host paused it because the client socket is not draining. */
   throttled: boolean;
+  /** Its owner asked to kill it: a respawn for the same task key is then allowed while the exit is in flight. */
+  killRequested?: boolean;
 }
 
 export interface HostCoreOptions {
@@ -72,7 +74,7 @@ export interface HostCoreOptions {
   idleMs: number;
   onIdle: () => void;
   isDirectory?: (p: string) => boolean;
-  /** A detached (ownerless) session older than this is ended; 0 disables. Iteration 1 has no re-adoption. */
+  /** A detached (ownerless) session older than this is ended; 0 disables. A server re-adopts detached sessions with `attach`. */
   orphanTtlMs?: number;
 }
 
@@ -119,7 +121,7 @@ export class PtyHostCore {
   /**
    * A connection closed. A `keep` connection DETACHES its sessions (they live on); any other
    * connection takes its sessions down with it, which is what a server-owned pty always did,
-   * also after a server crash. Until re-adoption exists, keeping is an explicit opt-in.
+   * also after a server crash. A keeping connection (the server, once it can re-adopt) leaves them for the next server.
    */
   disconnect(conn: HostConn): void {
     this.conns.delete(conn);
@@ -186,7 +188,10 @@ export class PtyHostCore {
         this.spawn(conn, frame);
         return;
       case "list":
-        conn.send({ t: "sessions", items: [...this.sessions.values()].map((s) => s.info) });
+        conn.send({ t: "sessions", items: [...this.sessions.values()].map((s) => ({ ...s.info, owned: s.owner !== null })) });
+        return;
+      case "attach":
+        this.attach(conn, frame);
         return;
       default:
         this.control(conn, frame);
@@ -195,8 +200,8 @@ export class PtyHostCore {
 
   private control(conn: HostConn, frame: ControlFrame): void {
     const s = this.sessions.get(frame.id);
-    // Another live server's session is not ours to write to or kill; a detached (ownerless) one may be taken over.
-    if (!s || (s.owner !== null && s.owner !== conn)) {
+    // Not ours to touch: another live server owns it, or it is detached and must be attached first.
+    if (!s || s.owner !== conn) {
       conn.send({ t: "error", id: frame.id, code: "no_session", message: "unknown session" });
       return;
     }
@@ -206,12 +211,34 @@ export class PtyHostCore {
         s.pty.resize(frame.cols, frame.rows);
         s.info.cols = frame.cols;
         s.info.rows = frame.rows;
-      } else if (frame.t === "kill") s.pty.kill(frame.signal);
+      } else if (frame.t === "kill") { s.pty.kill(frame.signal); s.killRequested = true; } // flag only once the kill went through
       else if (frame.t === "pause") this.setPaused(s, true);
       else if (frame.t === "resume") this.setPaused(s, false);
     } catch (err) {
       conn.send({ t: "error", id: frame.id, code: "op_failed", message: (err as Error).message });
     }
+  }
+
+  /** Re-adoption: a new server takes a detached session over. A session another live connection owns is refused. */
+  private attach(conn: HostConn, f: { id: string; cols: number; rows: number }): void {
+    const s = this.sessions.get(f.id);
+    if (!s) return void conn.send({ t: "error", id: f.id, code: "no_session", message: "unknown session" });
+    if (s.owner !== null && s.owner !== conn) {
+      return void conn.send({ t: "error", id: f.id, code: "owned", message: "session is owned by another connection" });
+    }
+    s.owner = conn;
+    if (s.orphanTimer) clearTimeout(s.orphanTimer);
+    s.orphanTimer = undefined;
+    s.paused = false;
+    s.throttled = false;
+    this.applyPause(s);
+    try {
+      s.pty.resize(f.cols, f.rows);
+      s.info.cols = f.cols;
+      s.info.rows = f.rows;
+    } catch { /* the session may be exiting; the exit frame follows */ }
+    this.disarmIdle();
+    conn.send({ t: "attached", info: s.info });
   }
 
   private setPaused(s: Session, paused: boolean): void {
@@ -241,6 +268,12 @@ export class PtyHostCore {
     const fail = (code: string, message: string): void =>
       conn.send({ t: "error", id: f.id, code, message });
     if (this.sessions.has(f.id)) return fail("exists", "session id already in use");
+    // One live pty per task: a second Claude on the same session must never start next to a detached one (DO-NOT #5).
+    // Only a session this very connection is killing is exempt (kill, then respawn): any other live one blocks,
+    // including one this connection owns but holds no handle for (a late attach).
+    if (f.key !== "" && [...this.sessions.values()].some((s) => s.info.key === f.key && !(s.owner === conn && s.killRequested))) {
+      return fail("key_busy", "a session for this task is still running in the host");
+    }
     if (f.kind === "claude" ? !isClaudeProgram(f.program) : !isWhitelistedShell(f.program)) {
       return fail("program_rejected", "program is not on the allowlist");
     }
@@ -257,7 +290,7 @@ export class PtyHostCore {
       return fail("spawn_failed", (err as Error).message);
     }
     const info: SessionInfo = {
-      id: f.id, pid: pty.pid, kind: f.kind, program: f.program, cwd: f.cwd, cols: f.cols, rows: f.rows,
+      id: f.id, pid: pty.pid, kind: f.kind, program: f.program, cwd: f.cwd, cols: f.cols, rows: f.rows, key: f.key,
     };
     const session: Session = { pty, info, owner: conn, paused: false, throttled: false };
     this.sessions.set(f.id, session);

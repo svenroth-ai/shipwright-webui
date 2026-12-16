@@ -1,0 +1,110 @@
+{
+  "run_id": "iterate-2026-12-16-pty-host-readopt-on-boot",
+  "date": "2026-12-16T22:33:38.151376Z",
+  "event_at": "2026-12-16T13:26:31.306444+00:00",
+  "type": "feature",
+  "complexity": "medium",
+  "prior_source": "keyword",
+  "branch": "iterate/pty-host-readopt-on-boot",
+  "spec": ".shipwright/planning/iterate/2026-12-16-pty-host-readopt-on-boot.md",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-16-pty-host-readopt-on-boot",
+  "declared_removals": [],
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": [
+    "touches_io_boundary"
+  ],
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "A restarted server re-adopts a kept shell by its task key and keeps talking to it (real host, real shell)",
+        "disposition": "tested",
+        "evidence": "src/pty-host/host-real.integration.test.ts::a NEW server link re-adopts the running shell by its key and keeps talking to it"
+      },
+      {
+        "behavior": "Adopted shell counts as launched, so Launch cannot inject a second claude",
+        "disposition": "tested",
+        "evidence": "src/pty-host/host-readopt.test.ts::an adopted shell counts as launched: the first attach reports a prior writer (no second claude on a live TUI)"
+      },
+      {
+        "behavior": "Host refuses a second session for a task that already has a live one (key_busy), exempting only a session its owner is killing",
+        "disposition": "tested",
+        "evidence": "src/pty-host/host-readopt.test.ts::a second spawn for a task whose session is still running in the host is refused (key_busy), also while detached"
+      },
+      {
+        "behavior": "Own handle-less session stays guarded and a kill lifts the guard",
+        "disposition": "tested",
+        "evidence": "src/pty-host/host-readopt.test.ts::key_busy also covers a session this connection owns without a handle (late attach); a kill lifts it"
+      },
+      {
+        "behavior": "Another live connection cannot touch a session; a detached one must be attached first",
+        "disposition": "tested",
+        "evidence": "src/pty-host/host-core.test.ts::another live connection cannot write to or kill this connection's session; a detached one must be attached first"
+      },
+      {
+        "behavior": "Re-adoption cancels the orphan timer",
+        "disposition": "tested",
+        "evidence": "src/pty-host/host-readopt.test.ts::re-adopting cancels the orphan timer, so the session is not ended later"
+      },
+      {
+        "behavior": "adoptAll policy: refused skips itself, timeout ends the attempt, owned retried once",
+        "disposition": "tested",
+        "evidence": "src/pty-host/host-readopt.test.ts::adoptAll: a refused session only skips itself, a timeout ends the attempt, owned ones are retried once, unkeyed ones ignored"
+      },
+      {
+        "behavior": "Keep mode: refused spawn replaces the tracked pty but the earlier live pty keeps the task guarded",
+        "disposition": "tested",
+        "evidence": "src/pty-host/select-pty-spawn.test.ts::keep mode: a refused spawn (key_busy) replaces the tracked pty, but the earlier live pty keeps the task guarded"
+      },
+      {
+        "behavior": "Without keep mode nothing is adopted",
+        "disposition": "tested",
+        "evidence": "src/pty-host/select-pty-spawn.test.ts::without keep mode nothing is adopted"
+      },
+      {
+        "behavior": "Old host runtime copies are pruned, never the current or while a host info file exists",
+        "disposition": "tested",
+        "evidence": "src/pty-host/host-runtime.test.ts::prunes runtime copies of earlier builds that sat untouched for a day, never the current or a fresh one"
+      },
+      {
+        "behavior": "No pruning while a host info file exists",
+        "disposition": "tested",
+        "evidence": "src/pty-host/host-runtime.test.ts::does not prune while a host info file exists (a running host may use an old copy)"
+      },
+      {
+        "behavior": "Spec 73 paste-image and gitignore flows match the central data dir (rule 33)",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/73-embedded-terminal.spec.ts (9 passed, F0.5 playwright report)"
+      },
+      {
+        "behavior": "Re-adoption in a real browser round trip with a real server restart",
+        "disposition": "untestable",
+        "reason_code": "requires-interactive-tty",
+        "reason": "needs a second server process taking over a live Claude terminal by hand; covered by the real-host integration test"
+      }
+    ],
+    "counts": {
+      "testable": 12,
+      "tested": 12,
+      "untestable": 1,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "acs": 5,
+      "covered_acs": 5
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "runner": "npm.cmd --prefix client run test:e2e:chromium -- --reporter=list,json flows/73-embedded-terminal.spec.ts flows/82-v0.8.6-terminal-reattach-smoke.spec.ts flows/105-terminal-replay-teardown-and-reopen-reconnect.spec.ts",
+    "exit_code": 0,
+    "tests_run": 13,
+    "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\pty-host-readopt-on-boot\\.shipwright\\runs\\iterate-2026-12-16-pty-host-readopt-on-boot\\surface_verification.log",
+    "timestamp": "2026-12-16T22:21:22.547Z",
+    "attempts": 1
+  }
+}

@@ -12,7 +12,7 @@
 import { execFileSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import {
-  chmodSync, cpSync, existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync,
+  chmodSync, cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync,
 } from "node:fs";
 import { createRequire } from "node:module";
 import os from "node:os";
@@ -165,7 +165,10 @@ export function installRuntime(root: string, distDir: string): { entry: string; 
   const version = hostVersionOf(distDir);
   const dir = path.join(root, "runtime", version);
   const entry = path.join(dir, "pty-host", "host-main.js");
-  if (existsSync(path.join(dir, ".complete"))) return { entry, version };
+  if (existsSync(path.join(dir, ".complete"))) {
+    pruneOldRuntimes(root, version);
+    return { entry, version };
+  }
 
   const tmp = `${dir}.tmp-${process.pid}`;
   rmSync(tmp, { recursive: true, force: true });
@@ -186,5 +189,31 @@ export function installRuntime(root: string, distDir: string): { entry: string; 
   writeFileSync(path.join(tmp, ".complete"), version);
   rmSync(dir, { recursive: true, force: true });
   renameSync(tmp, dir);
+  pruneOldRuntimes(root, version);
   return { entry, version };
+}
+
+/** Runtime copies of earlier builds are left behind by every update; remove those untouched for a day. */
+export const RUNTIME_KEEP_MS = 24 * 3600 * 1000;
+
+/**
+ * Best-effort: a copy a still-running old host holds open (Windows locks the native library) simply
+ * fails to delete and is tried again at the next start. The current version is never touched.
+ */
+export function pruneOldRuntimes(root: string, currentVersion: string, now: number = Date.now()): string[] {
+  const base = path.join(root, "runtime");
+  const removed: string[] = [];
+  if (existsSync(path.join(root, "host.json"))) return removed; // a host is (or may be) running from one of them
+  let names: string[];
+  try { names = readdirSync(base); } catch { return removed; }
+  for (const name of names) {
+    if (name === currentVersion) continue;
+    const full = path.join(base, name);
+    try {
+      if (now - statSync(full).mtimeMs < RUNTIME_KEEP_MS) continue;
+      rmSync(full, { recursive: true, force: true });
+      removed.push(name);
+    } catch { /* locked or already gone: next start retries */ }
+  }
+  return removed;
 }

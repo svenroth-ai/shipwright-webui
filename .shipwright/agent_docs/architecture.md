@@ -385,6 +385,10 @@ Current-state rules, one line per rule, grouped by area. The reasoning behind ea
 - Network-dependent tests: "could not ask" SKIPS loudly, "asked, got a bad answer" FAILS, and on the weekly `schedule` a skip FAILS too; the bootstrapper's manifest probe runs live, with no fixture.
 - The Tier-3 PR reviewer (`scripts/ci/pr_review_dismiss.py`, `pr_review_dismiss_select.py`) is a write surface on the code host: a PASSING verdict dismisses only this reviewer's own superseded CHANGES_REQUESTED reviews, after proving ownership (positional last-line marker, `user.type=="Bot"`, login equal to this run's nonce-anchored review, reviewed/head/anchor agreement); it is best-effort, so the required check keeps what the review earned.
 
+### PTY host
+
+- (iterate-2026-12-16-pty-host-readopt-on-boot) Opt-in (`SHIPWRIGHT_PTY_HOST=1`): a detached host process owns the ptys behind the injected `PtySpawnFn` (`server/src/pty-host/`, NDJSON over a local authenticated pipe or socket, protocol 3). With `SHIPWRIGHT_PTY_HOST_KEEP_SESSIONS=1` sessions survive the server; at boot `selectPtySpawn.adoptSessions` lists the detached ones, `attach`es each by its task key (the `spawn` frame carries it) and registers it through `PtyManager.adopt` as already launched, after the assistant create gate is wired. The host refuses a second session per key (`key_busy`), assistant `claude` sessions are not adopted, and a lost link in keep mode refuses a respawn instead of starting an in-process twin.
+
 ## See also
 
 - [`README.md`](../../README.md) — quickstart, prerequisites, parallel-worktree setup, autostart on Windows

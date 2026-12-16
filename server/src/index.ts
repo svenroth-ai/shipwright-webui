@@ -427,7 +427,8 @@ if (isMainModule) {
       // survive a server restart. Any failure falls back to in-process ptys.
       const ptyChoice = await selectPtySpawn({
         enabled: process.env.SHIPWRIGHT_PTY_HOST === "1",
-        // Experimental until re-adoption ships: hosted ptys end with the server unless this is set.
+        // Opt-in: sessions outlive the server and the next one re-adopts them. Not the default because a
+        // boot that cannot adopt (host unusable, protocol change, host off) leaves them running unseen.
         keepSessions: process.env.SHIPWRIGHT_PTY_HOST_KEEP_SESSIONS === "1",
         dataDir: config.registryDir,
         distDir: pathDirname(toFilePath(import.meta.url)),
@@ -889,6 +890,16 @@ if (isMainModule) {
             `untrusted Wi-Fi.`,
         );
       }
+      // PTY host: take over the ptys the previous server left running (browser tabs reconnect and
+      // repaint through the ordinary attach + redraw path). Runs after the assistant create gate is wired and before the first request; never fails the boot.
+      if (ptyChoice.hosted) {
+        try {
+          await ptyChoice.adoptSessions(ptyManager, (key) => sdkSessionsStore.get(key) !== undefined);
+        } catch (err) {
+          console.warn(`[pty-host] re-adoption failed: ${(err as Error).message}`);
+        }
+      }
+
       const server = serve(
         { fetch: app.fetch, port: config.port, hostname: honoHost },
         (info) => {

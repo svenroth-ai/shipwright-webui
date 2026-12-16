@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "1. **The question, answered in one sentence.** Yes \u2014 this is an extension of a mechanism that already exists (the PTY host from iteration 1), not a new standing mechanism; adoption over the existing link is the right shape and Option A is the one I would take.\n\n2. **The smallest thing that would do** \u2014 exactly what is proposed: a `key` on sessions the host already holds, an `attach` frame on the protocol that already exists, and one boot step that resolves empty on silence. No new service, credential, store or gate.\n\n3. **What it costs to keep** \u2014 protocol v3 is now load-bearing for both iteration-1 and adoption semantics; every future protocol change must reason about stranded detached sessions (the brief already names this as a known limit). Plus the opt-in env flags and the pruning job, which needs a boot to notice it has stopped working.\n\n4. **What it forecloses** \u2014 the `key_busy` refusal makes the host the sole authority on \"is a Claude alive for this task\"; any future on-demand-adopt or UI-level session list must go through that, not around it. Acceptable.\n\n5. **Findings**\n\n- Category: proportionality\n- Severity: low\n- Finding: The 6-hour orphan TTL plus keep-mode is a mechanism that strands sessions unseen for hours and depends on a human noticing; the brief correctly keeps it opt-in, but the standing obligation is real and should be time-boxed to an explicit decision, not an indefinite trial.\n- Suggestion: Record the keep-by-default review as a dated follow-up in the planning record so the trial cannot silently become permanent.\n\n- Category: simpler-alternative\n- Severity: low\n- Finding: Pruning of old runtime copies is unrelated to the adoption problem and adds its own silent-failure retry path to boot.\n- Suggestion: If it's already built and one line at install time, keep it; otherwise split it out so adoption can be judged (and reverted) alone.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "**Yes. Choose A.** Re-adoption gives the opt-in PTY host a way to return a surviving terminal to its task after a server restart.\n\n**Smallest implementation.** Keep the task ID on the existing host session, list and attach detached sessions once at boot over the existing link, and have the host enforce one live session per task. Keep session retention opt-in and prune old runtime copies during the existing runtime install.\n\n**Ongoing cost.** The host and server must maintain a shared contract for task identity and session ownership across releases. Startup owns adoption and pruning automatically.\n\n**What it forecloses.** A replacement server must remain compatible with a running host if it is expected to recover that host\u2019s sessions after an upgrade.\n\n**Findings**\n\nNo findings.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "architecture",
+  "capture": {
+    "run_id": "iterate-2026-12-16-pty-host-readopt-on-boot",
+    "at": "2026-12-16T21:53:14.269770+00:00"
+  },
+  "verdicts": {
+    "glm": "approve",
+    "openai": "approve"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=approve"
+  }
+}
