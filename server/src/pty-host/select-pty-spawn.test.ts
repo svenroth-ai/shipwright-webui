@@ -55,6 +55,16 @@ describe("selectPtySpawn", () => {
     expect(t.detach).toHaveBeenCalledTimes(1);
   });
 
+  it("endSessions is idempotent: shutdown() and the process exit handler both call it, and the second call must not tear down kept sessions", async () => {
+    const t = setup({ keepSessions: true });
+    const c = await t.choice;
+    const killAll = vi.fn();
+    c.endSessions(killAll);
+    c.endSessions(killAll);
+    expect(killAll).not.toHaveBeenCalled();
+    expect(t.detach).toHaveBeenCalledTimes(1);
+  });
+
   it("hosted with keepSessions: shutdown only detaches (the sessions live on in the host)", async () => {
     const t = setup({ keepSessions: true });
     const c = await t.choice;

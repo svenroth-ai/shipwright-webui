@@ -8,7 +8,7 @@
  * `onExit` with `HOST_SPAWN_FAILED_EXIT`; the server pre-checks the cwd itself
  * so the WS-upgrade rejection (task_cwd_unusable) keeps its synchronous path.
  */
-import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import type { Socket } from "node:net";
 import type { PtyHandleApi, PtySpawnFn } from "../terminal/pty-manager.js";
 import { isClaudeProgram } from "../terminal/shell-kind.js";
@@ -17,7 +17,9 @@ import {
   HOST_PROTOCOL_VERSION,
   LineSplitter,
   encodeFrame,
-  readyProof,
+  clientMac,
+  hostProof,
+  macEqual,
   tryParse,
   type ClientFrame,
   type HostFrame,
@@ -55,7 +57,7 @@ export class HostLink {
     private readonly connect: () => Socket,
     private readonly token: string,
     private readonly onLinkLost: (reason: string) => void = () => {},
-    private readonly onReady: (sessionsInHost: number) => void = () => {},
+    private readonly onReady: (sessionsInHost: number, hostVersion: string) => void = () => {},
     private readonly handshakeTimeoutMs: number = HANDSHAKE_TIMEOUT_MS,
     /** Keep the sessions in the host when this link goes away (otherwise the host ends them). */
     private readonly keep: boolean = false,
@@ -80,7 +82,7 @@ export class HostLink {
     socket.on("close", () => this.lost("host connection closed"));
     socket.on("connect", () => {
       socket.write(encodeFrame({
-        t: "hello", token: this.token, protocol: HOST_PROTOCOL_VERSION, nonce: this.nonce, ...(this.keep ? { keep: true } : {}),
+        t: "hello", protocol: HOST_PROTOCOL_VERSION, nonce: this.nonce, ...(this.keep ? { keep: true } : {}),
       }));
     });
     this.handshakeTimer = setTimeout(() => {
@@ -117,7 +119,7 @@ export class HostLink {
     this.dead = true;
     if (this.handshakeTimer) clearTimeout(this.handshakeTimer);
     this.queue.length = 0;
-    if (!this.keep) for (const id of [...this.proxies.keys()]) this.finish(id, { exitCode: HOST_SPAWN_FAILED_EXIT });
+    if (!this.keep) for (const id of this.proxies.keys()) this.finish(id, { exitCode: HOST_SPAWN_FAILED_EXIT });
     const socket = this.socket;
     if (!socket) return;
     socket.end();
@@ -126,16 +128,16 @@ export class HostLink {
 
   private onFrame(f: HostFrame | undefined): void {
     if (!f || typeof f !== "object") return;
-    if (f.t === "ready") {
-      // The host must prove it knows the token BEFORE we send it anything (spawn frames carry the
-      // server's environment): a process that only squatted the endpoint name cannot.
-      const want = Buffer.from(readyProof(this.token, this.nonce));
-      const got = Buffer.from(typeof f.proof === "string" ? f.proof : "");
-      if (want.length !== got.length || !timingSafeEqual(want, got)) return this.lost("host failed to prove the token");
+    if (f.t === "challenge") {
+      // The host must prove it knows the token BEFORE we answer or send anything: a process that only
+      // squatted the endpoint name cannot, and learns nothing (the token is never sent).
+      if (this.ready || !macEqual(f.proof, hostProof(this.token, this.nonce))) return this.lost("host failed to prove the token");
+      this.socket?.write(encodeFrame({ t: "auth", mac: clientMac(this.token, this.nonce, f.nonce) }));
+    } else if (f.t === "ready") {
       this.ready = true;
       if (this.handshakeTimer) clearTimeout(this.handshakeTimer);
       for (const q of this.queue.splice(0)) this.socket?.write(encodeFrame(q));
-      this.onReady(f.sessions);
+      this.onReady(f.sessions, f.hostVersion);
     } else if (f.t === "data") {
       for (const cb of this.proxies.get(f.id)?.data ?? []) cb(f.data);
     } else if (f.t === "spawned") {

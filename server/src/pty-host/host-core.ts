@@ -12,7 +12,7 @@
  * import only `./protocol.js` and `../terminal/shell-kind.js`.
  */
 import { statSync } from "node:fs";
-import { timingSafeEqual } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { isClaudeProgram, isWhitelistedShell } from "../terminal/shell-kind.js";
 import {
   HOST_PROTOCOL_VERSION,
@@ -21,7 +21,9 @@ import {
   type HostFrame,
   type SessionInfo,
   type SpawnFrame,
-  readyProof,
+  clientMac,
+  hostProof,
+  macEqual,
 } from "./protocol.js";
 
 /** The per-session frames: everything that names a session and is not a spawn. */
@@ -82,15 +84,11 @@ const defaultIsDirectory = (p: string): boolean => {
   }
 };
 
-function tokenOk(given: string, expected: string): boolean {
-  const a = Buffer.from(given);
-  const b = Buffer.from(expected);
-  return a.length === b.length && timingSafeEqual(a, b);
-}
-
 export class PtyHostCore {
   private readonly sessions = new Map<string, Session>();
   private readonly authed = new Set<HostConn>();
+  /** hello seen, auth not yet: the nonces and the policy of the connection. */
+  private readonly pending = new Map<HostConn, { cn: string; hn: string; keep: boolean }>();
   /** Connections whose sessions outlive them (hello keep=true). Everyone else's end with the connection. */
   private readonly keepers = new Set<HostConn>();
   private readonly conns = new Set<HostConn>();
@@ -123,6 +121,7 @@ export class PtyHostCore {
   disconnect(conn: HostConn): void {
     this.conns.delete(conn);
     this.authed.delete(conn);
+    this.pending.delete(conn);
     const keep = this.keepers.delete(conn);
     for (const s of this.sessions.values()) {
       if (s.owner !== conn) continue;
@@ -151,20 +150,27 @@ export class PtyHostCore {
       return;
     }
     if (frame.t === "hello") {
-      if (frame.protocol !== HOST_PROTOCOL_VERSION || !tokenOk(frame.token, this.opts.token)) {
+      if (frame.protocol !== HOST_PROTOCOL_VERSION || this.authed.has(conn)) {
         conn.send({ t: "error", code: "auth_failed", message: "hello rejected" });
         conn.close();
         return;
       }
+      const hn = randomBytes(16).toString("hex");
+      this.pending.set(conn, { cn: frame.nonce, hn, keep: frame.keep === true });
+      conn.send({ t: "challenge", nonce: hn, proof: hostProof(this.opts.token, frame.nonce) });
+      return;
+    }
+    if (frame.t === "auth") {
+      const p = this.pending.get(conn);
+      this.pending.delete(conn);
+      if (!p || !macEqual(frame.mac, clientMac(this.opts.token, p.cn, p.hn))) {
+        conn.send({ t: "error", code: "auth_failed", message: "auth rejected" });
+        conn.close();
+        return;
+      }
       this.authed.add(conn);
-      if (frame.keep === true) this.keepers.add(conn);
-      conn.send({
-        t: "ready",
-        protocol: HOST_PROTOCOL_VERSION,
-        hostVersion: this.opts.hostVersion,
-        sessions: this.sessions.size,
-        ...(frame.nonce !== undefined ? { proof: readyProof(this.opts.token, frame.nonce) } : {}),
-      });
+      if (p.keep) this.keepers.add(conn);
+      conn.send({ t: "ready", protocol: HOST_PROTOCOL_VERSION, hostVersion: this.opts.hostVersion, sessions: this.sessions.size });
       return;
     }
     if (!this.authed.has(conn)) {
@@ -186,7 +192,8 @@ export class PtyHostCore {
 
   private control(conn: HostConn, frame: ControlFrame): void {
     const s = this.sessions.get(frame.id);
-    if (!s) {
+    // Another live server's session is not ours to write to or kill; a detached (ownerless) one may be taken over.
+    if (!s || (s.owner !== null && s.owner !== conn)) {
       conn.send({ t: "error", id: frame.id, code: "no_session", message: "unknown session" });
       return;
     }

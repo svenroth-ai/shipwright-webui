@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PtyHostCore, type HostConn, type HostPty, type HostSpawnImpl } from "./host-core.js";
-import { HOST_PROTOCOL_VERSION, readyProof, type HostFrame } from "./protocol.js";
+import { HOST_PROTOCOL_VERSION, clientMac, hostProof, type HostFrame } from "./protocol.js";
 
 const TOKEN = "t".repeat(40);
 
@@ -42,8 +42,14 @@ function setup(idleMs = 60_000, orphanTtlMs = 0) {
   return { core, c, ptys, onIdle };
 }
 
-function login(core: PtyHostCore, c: HostConn, keep = false) {
-  core.handle(c, { t: "hello", token: TOKEN, protocol: HOST_PROTOCOL_VERSION, ...(keep ? { keep: true } : {}) });
+const CN = "client-nonce-0123456789";
+
+/** The full handshake as a real client does it: hello -> challenge (verified) -> auth -> ready. */
+function login(core: PtyHostCore, c: HostConn, keep = false, token = TOKEN) {
+  core.handle(c, { t: "hello", protocol: HOST_PROTOCOL_VERSION, nonce: CN, ...(keep ? { keep: true } : {}) });
+  const ch = c.frames.at(-1) as { t: string; nonce: string } | undefined;
+  if (ch?.t !== "challenge") return;
+  core.handle(c, { t: "auth", mac: clientMac(token, CN, ch.nonce) });
 }
 
 afterEach(() => vi.useRealTimers());
@@ -53,17 +59,22 @@ describe("PtyHostCore: access", () => {
   it("answers hello with ready and the session count", () => {
     const { core, c } = setup();
     login(core, c);
-    expect(c.frames[0]).toMatchObject({ t: "ready", protocol: HOST_PROTOCOL_VERSION, hostVersion: "v1", sessions: 0 });
+    expect(c.frames[0]).toMatchObject({ t: "challenge", proof: hostProof(TOKEN, CN) });
+    expect(c.frames[1]).toMatchObject({ t: "ready", protocol: HOST_PROTOCOL_VERSION, hostVersion: "v1", sessions: 0 });
   });
 
-  it("closes the connection on a wrong token or protocol", () => {
+  it("closes the connection on a wrong token (bad mac) or protocol, and never authenticates it", () => {
     const { core, c } = setup();
-    core.handle(c, { t: "hello", token: "x".repeat(40), protocol: HOST_PROTOCOL_VERSION });
-    expect(c.frames[0]).toMatchObject({ t: "error", code: "auth_failed" });
+    login(core, c, false, "x".repeat(40));
+    expect(c.frames.at(-1)).toMatchObject({ t: "error", code: "auth_failed" });
     expect(c.closed).toBe(true);
+    expect(core.isAuthed(c)).toBe(false);
     const d = conn(); core.connect(d);
-    core.handle(d, { t: "hello", token: TOKEN, protocol: HOST_PROTOCOL_VERSION + 1 });
+    core.handle(d, { t: "hello", protocol: HOST_PROTOCOL_VERSION + 1, nonce: CN });
     expect(d.closed).toBe(true);
+    const e = conn(); core.connect(e);
+    core.handle(e, { t: "auth", mac: "00" }); // auth without a hello
+    expect(e.closed).toBe(true);
   });
 
   it("refuses any frame before hello", () => {
@@ -234,12 +245,31 @@ describe("PtyHostCore: orphans", () => {
 
 // @covers FR-01.28
 describe("PtyHostCore: proof, flow control, bounded orphans", () => {
-  it("answers a hello that carries a nonce with the HMAC proof of the token", () => {
+  it("the token never appears in what the host or a client puts on the wire; proofs are bound to the nonces", () => {
     const { core, c } = setup();
-    core.handle(c, { t: "hello", token: TOKEN, protocol: HOST_PROTOCOL_VERSION, nonce: "abc" });
-    expect(c.frames[0]).toMatchObject({ t: "ready", proof: readyProof(TOKEN, "abc") });
-    expect(readyProof(TOKEN, "abc")).not.toBe(readyProof(TOKEN, "abd"));
-    expect(readyProof(TOKEN, "abc")).not.toBe(readyProof("x".repeat(40), "abc"));
+    login(core, c);
+    expect(JSON.stringify(c.frames)).not.toContain(TOKEN);
+    expect(hostProof(TOKEN, "abc")).not.toBe(hostProof(TOKEN, "abd"));
+    expect(hostProof(TOKEN, "abc")).not.toBe(hostProof("x".repeat(40), "abc"));
+    expect(clientMac(TOKEN, "a", "b")).not.toBe(clientMac(TOKEN, "a", "c"));
+    expect(clientMac(TOKEN, "a", "b")).not.toBe(hostProof(TOKEN, "a")); // a host proof cannot be replayed as a client mac
+  });
+
+  it("another live connection cannot write to or kill this connection's session; a detached one can be taken over", () => {
+    const { core, c, ptys } = setup();
+    login(core, c);
+    core.handle(c, spawnFrame());
+    const d = conn(); core.connect(d); login(core, d);
+    core.handle(d, { t: "write", id: "s1", data: "x" });
+    expect(d.frames.at(-1)).toMatchObject({ t: "error", code: "no_session" });
+    expect(ptys[0]!.written).toEqual([]);
+    core.disconnect(c); // default policy kills it; use keep for takeover
+    const k = conn(); core.connect(k); login(core, k, true);
+    core.handle(k, spawnFrame({ id: "s2" }));
+    core.disconnect(k);
+    const t = conn(); core.connect(t); login(core, t);
+    core.handle(t, { t: "write", id: "s2", data: "y" });
+    expect(t.frames.at(-1)).not.toMatchObject({ t: "error", code: "no_session" });
   });
 
   it("echoes the session id in bad_frame so the client can end a spawn that will never start", () => {

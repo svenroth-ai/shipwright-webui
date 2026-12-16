@@ -43,22 +43,29 @@ function hasShell(): boolean {
   return r.status === 0;
 }
 
+/** hello -> challenge -> auth, as a real client; calls `onReady` once the host says ready. */
+function handshake(s: net.Socket, token: string, onFrame: (f: any) => void, onReady: () => void): void {
+  s.setEncoding("utf8");
+  const sp = new proto.LineSplitter();
+  const nonce = "n".repeat(32);
+  s.on("connect", () => s.write(proto.encodeFrame({ t: "hello", protocol: proto.HOST_PROTOCOL_VERSION, nonce })));
+  s.on("data", (c: string) => {
+    for (const line of sp.push(c)) {
+      const f = JSON.parse(line);
+      if (f.t === "challenge") s.write(proto.encodeFrame({ t: "auth", mac: proto.clientMac(token, nonce, f.nonce) }));
+      else if (f.t === "ready") onReady();
+      else onFrame(f);
+    }
+  });
+}
+
 /** Ask a running host for its sessions over a fresh connection (what a new server does). */
 function listSessions(dir: string = dataDir): Promise<Array<{ id: string }>> {
   const p = { ...runtime.hostPaths(dir), endpoint: runtime.hostEndpointOnDisk(dir) };
   const token = runtime.readOrCreateToken(p.tokenFile);
   return new Promise((resolve, reject) => {
     const s = net.createConnection(p.endpoint);
-    s.setEncoding("utf8");
-    const sp = new proto.LineSplitter();
-    s.on("connect", () => s.write(proto.encodeFrame({ t: "hello", token, protocol: proto.HOST_PROTOCOL_VERSION })));
-    s.on("data", (c: string) => {
-      for (const line of sp.push(c)) {
-        const f = JSON.parse(line);
-        if (f.t === "ready") s.write(proto.encodeFrame({ t: "list" }));
-        if (f.t === "sessions") { s.destroy(); resolve(f.items); }
-      }
-    });
+    handshake(s, token, (f) => { if (f.t === "sessions") { s.destroy(); resolve(f.items); } }, () => s.write(proto.encodeFrame({ t: "list" })));
     s.on("error", reject);
   });
 }
@@ -70,6 +77,9 @@ function killTree(child: ChildProcess): void {
     try { process.kill(-(child.pid as number), "SIGKILL"); } catch { /* gone */ }
   }
 }
+
+// A host leaked by a failed assertion must not live for the 6 h default TTL.
+process.env.SHIPWRIGHT_PTY_HOST_ORPHAN_TTL_MS = process.env.SHIPWRIGHT_PTY_HOST_ORPHAN_TTL_MS ?? "120000";
 
 const runnable = hasShell();
 const d = runnable ? describe : describe.skip;
@@ -140,16 +150,9 @@ d("real PTY host (compiled, real node-pty, real shell)", () => {
     const token = runtime.readOrCreateToken(p.tokenFile);
     await new Promise<void>((resolve) => {
       const s = net.createConnection(p.endpoint);
-      s.setEncoding("utf8");
-      const sp = new proto.LineSplitter();
-      s.on("connect", () => s.write(proto.encodeFrame({ t: "hello", token, protocol: proto.HOST_PROTOCOL_VERSION })));
-      s.on("data", (c: string) => {
-        for (const line of sp.push(c)) {
-          if (JSON.parse(line).t === "ready") {
-            s.write(proto.encodeFrame({ t: "kill", id: items[0]!.id }));
-            setTimeout(() => { s.destroy(); resolve(); }, 500);
-          }
-        }
+      handshake(s, token, () => {}, () => {
+        s.write(proto.encodeFrame({ t: "kill", id: items[0]!.id }));
+        setTimeout(() => { s.destroy(); resolve(); }, 500);
       });
     });
     await until(() => !alive(hostPid), 15_000);

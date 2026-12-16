@@ -258,8 +258,8 @@ describe("host client <-> host over a real local socket", () => {
       sock.on("error", () => {});
       sock.on("data", (c: string) => {
         received.push(c);
-        // pretends to be the host: a ready WITHOUT the proof
-        if (received.length === 1) sock.write(encodeFrame({ t: "ready", protocol: 1, hostVersion: "x", sessions: 0 }));
+        // pretends to be the host: answers the hello with a challenge whose proof it cannot compute
+        if (received.length === 1) sock.write(encodeFrame({ t: "challenge", nonce: "n".repeat(32), proof: "00".repeat(32) }));
       });
     });
     await new Promise<void>((r) => impostor.listen(ep, r));
@@ -275,7 +275,9 @@ describe("host client <-> host over a real local socket", () => {
       expect(lost).toMatch(/prove the token/);
       await new Promise((r) => setTimeout(r, 100));
       const all = received.join("");
-      expect(all).toContain('"t":"hello"'); // the hello carries a nonce, never more than the token it was told to send
+      expect(all).toContain('"t":"hello"');
+      expect(all).not.toContain(TOKEN); // the token itself never goes on the wire
+      expect(all).not.toContain('"t":"auth"'); // and the impostor gets no answer to its challenge
       expect(all).not.toContain('"t":"spawn"'); // the spawn frame (with the server environment) never left
     } finally {
       for (const s of accepted) s.destroy();

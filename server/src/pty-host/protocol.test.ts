@@ -15,7 +15,7 @@ describe("pty-host protocol: validateClientFrame", () => {
   });
 
   it("rejects non-objects, unknown types and missing fields", () => {
-    for (const bad of [null, 1, "x", [], {}, { t: "nope" }, { t: "write", id: "a" }, { t: "hello", token: 1 }]) {
+    for (const bad of [null, 1, "x", [], {}, { t: "nope" }, { t: "write", id: "a" }, { t: "hello", protocol: 2 }, { t: "hello", protocol: 2, nonce: "short" }, { t: "auth" }]) {
       expect(validateClientFrame(bad)).toBeNull();
     }
   });

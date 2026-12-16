@@ -88,59 +88,40 @@
     },
     "code": {
       "review_type": "code",
-      "status": "not_run",
-      "findings_count": 4,
+      "status": "completed",
+      "findings_count": 2,
       "findings": [
         {
-          "severity": "medium",
-          "category": "correctness",
-          "file": "server/src/pty-host/host-launcher.ts",
-          "line": 143,
-          "finding": "Parity fix is half done: endSessions calls kill() (PtyManager teardown) but host.detach() then sets dead before destroy, so lost() returns early and no hosted proxy ever gets onExit. PtyManager's onExit side effects (closing marker in scrollback, onExitDone, exitListener which records an interrupted assistant session) never run in hosted default mode. The comment is wrong; the test cannot catch it.",
-          "suggestion": "For a non-keep link, deliver the exits locally when the link is closed on purpose, or wait for the exit frames (bounded ~500 ms) before detaching; add a PtyManager-on-non-keep-link test asserting the onExit side effects.",
-          "source": "code-reviewer"
-        },
-        {
           "severity": "low",
-          "category": "security",
-          "file": "server/src/pty-host/host-client.ts",
-          "line": 83,
-          "finding": "hello still carries the raw token before the peer has proved anything; the token and pipe name persist, so after an idle exit another account can squat the known name and collect the token. A probe that ends in no_proof waits out the 8 s start loop and keeps the same token and name.",
-          "suggestion": "Never send the raw token: host proves first, client answers with HMAC(token, client + hostNonce); or rotate the token on no_proof.",
+          "category": "correctness",
+          "file": "server/src/pty-host/host-runtime.ts",
+          "line": 119,
+          "finding": "The stale-stub token replacement has no test; two servers booting at the same moment against the same old stub could each rename their own token into place (rare: needs a crash stub plus a simultaneous double boot).",
+          "suggestion": "Optional: re-read after rename and return the file content; add a unit test.",
           "source": "code-reviewer"
         },
         {
           "severity": "low",
           "category": "correctness",
           "file": "server/src/pty-host/host-core.ts",
-          "line": 133,
-          "finding": "The re-kill timer sends the same default signal (SIGHUP on POSIX) again; a child ignoring SIGHUP survives both and pins the host forever.",
-          "suggestion": "Escalate to SIGKILL on the timer kill (not on Windows, where a signal throws).",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": "server/src/pty-host/host-runtime.ts",
-          "line": 112,
-          "finding": "A short or empty token file (crash between create and write) makes readOrCreateToken throw on every boot; hosted mode is disabled permanently.",
-          "suggestion": "Replace a stale short token atomically, or name the file and remedy in the error.",
+          "line": 273,
+          "finding": "For a KEEP session the orphan TTL expiry is the first kill and uses SIGKILL on POSIX (no graceful SIGHUP first). Keep mode is experimental and opt-in.",
+          "suggestion": "Optional: SIGKILL only after a prior soft kill.",
           "source": "code-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-16T13:01:36.174525+00:00",
-      "disposition": "Stage 2 round 2 REJECT: 1 medium (onExit parity at shutdown) + 3 low; fixing, round 3 is the last",
+      "completed_at": "2026-12-16T13:04:39.729856+00:00",
+      "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": "structured",
-      "raw_excerpt": "{\n  \"section\": \"iterate-2026-12-16-pty-host-survives-restart\",\n  \"reviewed_commit\": \"9ba61c4f0fb470908c6e351eb9abbc737295738a\",\n  \"verdict\": \"reject\",\n  \"review\": [\n    {\"severity\": \"medium\", \"category\": \"correctness\", \"file\": \"server/src/pty-host/host-launcher.ts\", \"line\": 143, \"finding\": \"Parity fix is half done: endSessions calls kill() (PtyManager teardown) but host.detach() then sets dead before destroy, so lost() returns early and no hosted proxy ever gets onExit. PtyManager's onExit side effects (closing marker in scrollback, onExitDone, exitListener which records an interrupted assistant session) never run in hosted default mode. The comment is wrong; the test cannot catch it.\", \"suggestion\": \"For a non-keep link, deliver the exits locally when the link is closed on purpose, or wait for the exit frames (bounded ~500 ms) before detaching; add a PtyManager-on-non-keep-link test asserting the onExit side effects.\"},\n    {\"severity\": \"low\", \"category\": \"security\", \"file\": \"server/src/pty-host/host-client.ts\", \"line\": 83, \"finding\": \"hello still carries the raw token before the peer has proved anything; the token and pipe name persist, so after an idle exit another account can squat the known name and collect the token. A probe that ends in no_proof waits out the 8 s start loop and keeps the same token and name.\", \"suggestion\": \"Never send the raw token: host proves first, client answers with HMAC(token, client + hostNonce); or rotate the token on no_proof.\"},\n    {\"severity\": \"low\", \"category\": \"correctness\", \"file\": \"server/src/pty-host/host-core.ts\", \"line\": 133, \"finding\": \"The re-kill timer sends the same default signal (SIGHUP on POSIX) again; a child ignoring SIGHUP survives both and pins the host forever.\", \"suggestion\": \"Escalate to SIGKILL on the timer kill (not on Windows, where a signal throws).\"},\n    {\"severity\": \"low\", \"category\": \"correctness\", \"file\": \"server/src/pty-host/host-runtime.ts\", \"line\": 112, \"finding\": \"A short or empty token file (crash between create and write) makes readOrCreateToken throw on every boot; hosted mode is disabled permanently.\", \"suggestion\": \"Replace a stale short token atomically, or name the file and remedy in the error.\"}\n  ]\n}\n",
+      "raw_excerpt": null,
       "model_tier": "opus",
-      "reason_code": "stage-2-rejected",
-      "verdict": "reject",
-      "reviewed_commit": "9ba61c4f0fb470908c6e351eb9abbc737295738a",
-      "payload_sha256": "1598a58ba8fd110e83211a3ed5c57370d2068cb104651addd28e93912cb328d5",
-      "payload_reviewed_commit": "9ba61c4f0fb470908c6e351eb9abbc737295738a",
-      "rejection_reply": "{\n  \"section\": \"iterate-2026-12-16-pty-host-survives-restart\",\n  \"reviewed_commit\": \"9ba61c4f0fb470908c6e351eb9abbc737295738a\",\n  \"verdict\": \"reject\",\n  \"review\": [\n    {\"severity\": \"medium\", \"category\": \"correctness\", \"file\": \"server/src/pty-host/host-launcher.ts\", \"line\": 143, \"finding\": \"Parity fix is half done: endSessions calls kill() (PtyManager teardown) but host.detach() then sets dead before destroy, so lost() returns early and no hosted proxy ever gets onExit. PtyManager's onExit side effects (closing marker in scrollback, onExitDone, exitListener which records an interrupted assistant session) never run in hosted default mode. The comment is wrong; the test cannot catch it.\", \"suggestion\": \"For a non-keep link, deliver the exits locally when the link is closed on purpose, or wait for the exit frames (bounded ~500 ms) before detaching; add a PtyManager-on-non-keep-link test asserting the onExit side effects.\"},\n    {\"severity\": \"low\", \"category\": \"security\", \"file\": \"server/src/pty-host/host-client.ts\", \"line\": 83, \"finding\": \"hello still carries the raw token before the peer has proved anything; the token and pipe name persist, so after an idle exit another account can squat the known name and collect the token. A probe that ends in no_proof waits out the 8 s start loop and keeps the same token and name.\", \"suggestion\": \"Never send the raw token: host proves first, client answers with HMAC(token, client + hostNonce); or rotate the token on no_proof.\"},\n    {\"severity\": \"low\", \"category\": \"correctness\", \"file\": \"server/src/pty-host/host-core.ts\", \"line\": 133, \"finding\": \"The re-kill timer sends the same default signal (SIGHUP on POSIX) again; a child ignoring SIGHUP survives both and pins the host forever.\", \"suggestion\": \"Escalate to SIGKILL on the timer kill (not on Windows, where a signal throws).\"},\n    {\"severity\": \"low\", \"category\": \"correctness\", \"file\": \"server/src/pty-host/host-runtime.ts\", \"line\": 112, \"finding\": \"A short or empty token file (crash between create and write) makes readOrCreateToken throw on every boot; hosted mode is disabled permanently.\", \"suggestion\": \"Replace a stale short token atomically, or name the file and remedy in the error.\"}\n  ]\n}\n",
+      "verdict": "pass",
+      "reviewed_commit": "28ee8821637816a218fba3e38dcd51919704b8fd",
+      "reviewer_notes": "Round-2 items verified fixed: close() delivers proxy exits on a non-keep link before ending the socket (no double delivery, keep mode unchanged), orphan timer escalates to SIGKILL on POSIX, stub token replaced atomically. Raw token in hello before host proof stays open by decision (Known Limitations). Neither low finding blocks.",
+      "payload_sha256": "a9655dd516a10c1f1912d7be5dd45ff0e6bb5414a8a0e18d319a9ab716fb47d5",
+      "payload_reviewed_commit": "28ee8821637816a218fba3e38dcd51919704b8fd",
       "superseded": [
         {
           "review_type": "code",
@@ -269,6 +250,62 @@
           "payload_sha256": "d8749ae3f2f049edc029783335b4d7119485236dd96110ae2fd17c3f2e67b4e7",
           "payload_reviewed_commit": "7fc4ddf283ca916a6e491fdb1355b4eec27fdf21",
           "rejection_reply": "{\n  \"section\": \"iterate-2026-12-16-pty-host-survives-restart\",\n  \"reviewed_commit\": \"7fc4ddf283ca916a6e491fdb1355b4eec27fdf21\",\n  \"verdict\": \"reject\",\n  \"review\": [\n    {\"severity\": \"medium\", \"category\": \"correctness\", \"file\": \"server/src/pty-host/host-launcher.ts\", \"line\": 135, \"finding\": \"Hosted mode with a live link only detaches and never calls killAll(); PtyManager's shutdown teardown (closing marker, finalize, scrollback closeStream) is skipped. Breaks hosted/in-process parity; the test locks the divergence in.\", \"suggestion\": \"Call kill() unless keepSessions is set; adjust the test.\"},\n    {\"severity\": \"medium\", \"category\": \"security\", \"file\": \"server/src/pty-host/host-runtime.ts\", \"line\": 44, \"finding\": \"Windows pipe name is predictable and the host is never authenticated to the client: a process of another local account that creates the pipe first receives the token, the server's full environment in every spawn frame and every keystroke.\", \"suggestion\": \"Unguessable endpoint (random suffix stored in the ACL-restricted root) and/or host proves token knowledge (HMAC over a client nonce) before the client sends anything else.\"},\n    {\"severity\": \"medium\", \"category\": \"correctness\", \"file\": \"server/src/pty-host/host-main.ts\", \"line\": 97, \"finding\": \"Backpressure cliff: above 8 MB the host destroys the connection; in the default policy that KILLS all sessions of that server. Comment is wrong for the default mode, no trace in host.log.\", \"suggestion\": \"Flow control (pause ptys, resume on drain); keep a far higher hard cut as last resort with a host.log entry.\"},\n    {\"severity\": \"low\", \"category\": \"security\", \"file\": \"server/src/pty-host/host-main.ts\", \"line\": 107, \"finding\": \"Pre-auth cap is per chunk, not cumulative.\", \"suggestion\": \"Per-connection counter.\"},\n    {\"severity\": \"low\", \"category\": \"correctness\", \"file\": \"server/src/pty-host/host-core.ts\", \"line\": 126, \"finding\": \"A non-keep disconnect kills once; if kill throws or is ignored the session stays ownerless forever (orphan TTL only for keep).\", \"suggestion\": \"Arm the orphan timer for non-keep disconnects too.\"},\n    {\"severity\": \"low\", \"category\": \"correctness\", \"file\": \"server/src/pty-host/host-client.ts\", \"line\": 119, \"finding\": \"bad_frame answers carry no id, so a spawn rejected by validation leaves a proxy that never exits.\", \"suggestion\": \"Echo id in bad_frame; end the proxy of a pending spawn on bad_frame.\"},\n    {\"severity\": \"low\", \"category\": \"correctness\", \"file\": \"server/src/pty-host/host-launcher.ts\", \"line\": 166, \"finding\": \"proper-lockfile without onCompromised: default handler throws from a timer and can crash the server during boot.\", \"suggestion\": \"Pass onCompromised that logs and fails the start (fallback in-process).\"},\n    {\"severity\": \"low\", \"category\": \"correctness\", \"file\": \"server/src/pty-host/host-runtime.ts\", \"line\": 88, \"finding\": \"readOrCreateToken is not atomic and runs outside the start lock.\", \"suggestion\": \"Create with flag wx and re-read on EEXIST.\"},\n    {\"severity\": \"low\", \"category\": \"performance\", \"file\": \"server/src/pty-host/host-client.ts\", \"line\": 93, \"finding\": \"No backpressure handling after ready; queue not cleared in lost().\", \"suggestion\": \"Clear queue on loss; treat a huge writableLength as link loss.\"},\n    {\"severity\": \"low\", \"category\": \"correctness\", \"file\": \"server/src/pty-host/host-main.ts\", \"line\": 83, \"finding\": \"Number() on env settings without a guard: NaN makes timers fire after ~1 ms.\", \"suggestion\": \"Positive-integer guard with default.\"},\n    {\"severity\": \"low\", \"category\": \"correctness\", \"file\": \"server/src/pty-host/host-client.test.ts\", \"line\": 148, \"finding\": \"Weak test: passes even if the write never reached the host.\", \"suggestion\": \"Wait for the spy to be called.\"},\n    {\"severity\": \"low\", \"category\": \"performance\", \"file\": \"server/src/pty-host/host-real.integration.test.ts\", \"line\": 84, \"finding\": \"Runs on every npm test with a tsc compile and detached hosts; cleanup only kills the host PID.\", \"suggestion\": \"Dedicated include or end sessions via kill frames before SIGKILL; register host PID right after start.\"}\n  ]\n}\n"
+        },
+        {
+          "review_type": "code",
+          "status": "not_run",
+          "findings_count": 4,
+          "findings": [
+            {
+              "severity": "medium",
+              "category": "correctness",
+              "file": "server/src/pty-host/host-launcher.ts",
+              "line": 143,
+              "finding": "Parity fix is half done: endSessions calls kill() (PtyManager teardown) but host.detach() then sets dead before destroy, so lost() returns early and no hosted proxy ever gets onExit. PtyManager's onExit side effects (closing marker in scrollback, onExitDone, exitListener which records an interrupted assistant session) never run in hosted default mode. The comment is wrong; the test cannot catch it.",
+              "suggestion": "For a non-keep link, deliver the exits locally when the link is closed on purpose, or wait for the exit frames (bounded ~500 ms) before detaching; add a PtyManager-on-non-keep-link test asserting the onExit side effects.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "security",
+              "file": "server/src/pty-host/host-client.ts",
+              "line": 83,
+              "finding": "hello still carries the raw token before the peer has proved anything; the token and pipe name persist, so after an idle exit another account can squat the known name and collect the token. A probe that ends in no_proof waits out the 8 s start loop and keeps the same token and name.",
+              "suggestion": "Never send the raw token: host proves first, client answers with HMAC(token, client + hostNonce); or rotate the token on no_proof.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "server/src/pty-host/host-core.ts",
+              "line": 133,
+              "finding": "The re-kill timer sends the same default signal (SIGHUP on POSIX) again; a child ignoring SIGHUP survives both and pins the host forever.",
+              "suggestion": "Escalate to SIGKILL on the timer kill (not on Windows, where a signal throws).",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "server/src/pty-host/host-runtime.ts",
+              "line": 112,
+              "finding": "A short or empty token file (crash between create and write) makes readOrCreateToken throw on every boot; hosted mode is disabled permanently.",
+              "suggestion": "Replace a stale short token atomically, or name the file and remedy in the error.",
+              "source": "code-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-16T13:01:36.174525+00:00",
+          "disposition": "Stage 2 round 2 REJECT: 1 medium (onExit parity at shutdown) + 3 low; fixing, round 3 is the last",
+          "recorded_by": "code-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": "{\n  \"section\": \"iterate-2026-12-16-pty-host-survives-restart\",\n  \"reviewed_commit\": \"9ba61c4f0fb470908c6e351eb9abbc737295738a\",\n  \"verdict\": \"reject\",\n  \"review\": [\n    {\"severity\": \"medium\", \"category\": \"correctness\", \"file\": \"server/src/pty-host/host-launcher.ts\", \"line\": 143, \"finding\": \"Parity fix is half done: endSessions calls kill() (PtyManager teardown) but host.detach() then sets dead before destroy, so lost() returns early and no hosted proxy ever gets onExit. PtyManager's onExit side effects (closing marker in scrollback, onExitDone, exitListener which records an interrupted assistant session) never run in hosted default mode. The comment is wrong; the test cannot catch it.\", \"suggestion\": \"For a non-keep link, deliver the exits locally when the link is closed on purpose, or wait for the exit frames (bounded ~500 ms) before detaching; add a PtyManager-on-non-keep-link test asserting the onExit side effects.\"},\n    {\"severity\": \"low\", \"category\": \"security\", \"file\": \"server/src/pty-host/host-client.ts\", \"line\": 83, \"finding\": \"hello still carries the raw token before the peer has proved anything; the token and pipe name persist, so after an idle exit another account can squat the known name and collect the token. A probe that ends in no_proof waits out the 8 s start loop and keeps the same token and name.\", \"suggestion\": \"Never send the raw token: host proves first, client answers with HMAC(token, client + hostNonce); or rotate the token on no_proof.\"},\n    {\"severity\": \"low\", \"category\": \"correctness\", \"file\": \"server/src/pty-host/host-core.ts\", \"line\": 133, \"finding\": \"The re-kill timer sends the same default signal (SIGHUP on POSIX) again; a child ignoring SIGHUP survives both and pins the host forever.\", \"suggestion\": \"Escalate to SIGKILL on the timer kill (not on Windows, where a signal throws).\"},\n    {\"severity\": \"low\", \"category\": \"correctness\", \"file\": \"server/src/pty-host/host-runtime.ts\", \"line\": 112, \"finding\": \"A short or empty token file (crash between create and write) makes readOrCreateToken throw on every boot; hosted mode is disabled permanently.\", \"suggestion\": \"Replace a stale short token atomically, or name the file and remedy in the error.\"}\n  ]\n}\n",
+          "model_tier": "opus",
+          "reason_code": "stage-2-rejected",
+          "verdict": "reject",
+          "reviewed_commit": "9ba61c4f0fb470908c6e351eb9abbc737295738a",
+          "payload_sha256": "1598a58ba8fd110e83211a3ed5c57370d2068cb104651addd28e93912cb328d5",
+          "payload_reviewed_commit": "9ba61c4f0fb470908c6e351eb9abbc737295738a",
+          "rejection_reply": "{\n  \"section\": \"iterate-2026-12-16-pty-host-survives-restart\",\n  \"reviewed_commit\": \"9ba61c4f0fb470908c6e351eb9abbc737295738a\",\n  \"verdict\": \"reject\",\n  \"review\": [\n    {\"severity\": \"medium\", \"category\": \"correctness\", \"file\": \"server/src/pty-host/host-launcher.ts\", \"line\": 143, \"finding\": \"Parity fix is half done: endSessions calls kill() (PtyManager teardown) but host.detach() then sets dead before destroy, so lost() returns early and no hosted proxy ever gets onExit. PtyManager's onExit side effects (closing marker in scrollback, onExitDone, exitListener which records an interrupted assistant session) never run in hosted default mode. The comment is wrong; the test cannot catch it.\", \"suggestion\": \"For a non-keep link, deliver the exits locally when the link is closed on purpose, or wait for the exit frames (bounded ~500 ms) before detaching; add a PtyManager-on-non-keep-link test asserting the onExit side effects.\"},\n    {\"severity\": \"low\", \"category\": \"security\", \"file\": \"server/src/pty-host/host-client.ts\", \"line\": 83, \"finding\": \"hello still carries the raw token before the peer has proved anything; the token and pipe name persist, so after an idle exit another account can squat the known name and collect the token. A probe that ends in no_proof waits out the 8 s start loop and keeps the same token and name.\", \"suggestion\": \"Never send the raw token: host proves first, client answers with HMAC(token, client + hostNonce); or rotate the token on no_proof.\"},\n    {\"severity\": \"low\", \"category\": \"correctness\", \"file\": \"server/src/pty-host/host-core.ts\", \"line\": 133, \"finding\": \"The re-kill timer sends the same default signal (SIGHUP on POSIX) again; a child ignoring SIGHUP survives both and pins the host forever.\", \"suggestion\": \"Escalate to SIGKILL on the timer kill (not on Windows, where a signal throws).\"},\n    {\"severity\": \"low\", \"category\": \"correctness\", \"file\": \"server/src/pty-host/host-runtime.ts\", \"line\": 112, \"finding\": \"A short or empty token file (crash between create and write) makes readOrCreateToken throw on every boot; hosted mode is disabled permanently.\", \"suggestion\": \"Replace a stale short token atomically, or name the file and remedy in the error.\"}\n  ]\n}\n"
         }
       ]
     },

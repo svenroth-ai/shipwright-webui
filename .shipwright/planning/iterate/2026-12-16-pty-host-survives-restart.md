@@ -33,7 +33,11 @@ session-backend layer, server-side auto-resume.
   host answers hello. The cwd is checked by the server before the host sees it, so the task_cwd_unusable WS reject
   path is unchanged. Host-only failures arrive as onExit(-1).
 - The host re-checks the shell/claude allowlist (rules 1 + 17); access = local endpoint (named pipe on Windows,
-  0700 directory socket on POSIX) plus a 0600 token file.
+  0700 directory socket on POSIX) plus a 0600 token file. The token never goes on the wire: protocol 2 is a
+  mutual challenge-response (hello{nonce} -> challenge{HMAC proof} -> auth{HMAC mac} -> ready), so a process that
+  squatted the endpoint name learns nothing and receives no spawn frame (which carries the server environment). The
+  endpoint name is derived from the secret token. Control frames only reach sessions owned by the same connection or
+  detached ones.
 - Host runs from `<dataDir>/pty-host/runtime/<hash>/` with its own node-pty copy (Windows keeps native modules
   locked). Started via an intermediate that exits at once, so a process-tree kill cannot reach it.
 - **Session policy lives in `hello` (`keep`).** Default: the host ends a connection's sessions when it closes (what a
@@ -93,3 +97,8 @@ call: both **approve** (GLM notes the fallback must not rot: see end state above
 - Not verified on macOS; not verified under the production autostart (scheduled task / job object): breakaway from a
   kill-on-close job is unproven. Stale `runtime/<hash>` directories are not pruned. A second ordinary Windows account
   was not tested against the token/pipe. Dev mode (tsx) has no `dist/`, so the switch falls back there.
+- A running host is reused across server restarts, so a changed host build only takes effect after the host idled
+  out; the launcher logs the version difference. Active handover is iteration 2.
+- Doubt review (Stage 3) found and the iterate fixed: raw token on the wire (now mutual challenge-response), a
+  second `endSessions` call undoing a keep-mode detach (now idempotent), control frames reaching other servers'
+  sessions (now owner-scoped), a leaking test host (TTL bounded).

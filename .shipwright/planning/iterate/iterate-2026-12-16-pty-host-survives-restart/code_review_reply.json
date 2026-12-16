@@ -1,11 +1,10 @@
 {
   "section": "iterate-2026-12-16-pty-host-survives-restart",
-  "reviewed_commit": "9ba61c4f0fb470908c6e351eb9abbc737295738a",
-  "verdict": "reject",
+  "reviewed_commit": "28ee8821637816a218fba3e38dcd51919704b8fd",
+  "verdict": "pass",
   "review": [
-    {"severity": "medium", "category": "correctness", "file": "server/src/pty-host/host-launcher.ts", "line": 143, "finding": "Parity fix is half done: endSessions calls kill() (PtyManager teardown) but host.detach() then sets dead before destroy, so lost() returns early and no hosted proxy ever gets onExit. PtyManager's onExit side effects (closing marker in scrollback, onExitDone, exitListener which records an interrupted assistant session) never run in hosted default mode. The comment is wrong; the test cannot catch it.", "suggestion": "For a non-keep link, deliver the exits locally when the link is closed on purpose, or wait for the exit frames (bounded ~500 ms) before detaching; add a PtyManager-on-non-keep-link test asserting the onExit side effects."},
-    {"severity": "low", "category": "security", "file": "server/src/pty-host/host-client.ts", "line": 83, "finding": "hello still carries the raw token before the peer has proved anything; the token and pipe name persist, so after an idle exit another account can squat the known name and collect the token. A probe that ends in no_proof waits out the 8 s start loop and keeps the same token and name.", "suggestion": "Never send the raw token: host proves first, client answers with HMAC(token, client + hostNonce); or rotate the token on no_proof."},
-    {"severity": "low", "category": "correctness", "file": "server/src/pty-host/host-core.ts", "line": 133, "finding": "The re-kill timer sends the same default signal (SIGHUP on POSIX) again; a child ignoring SIGHUP survives both and pins the host forever.", "suggestion": "Escalate to SIGKILL on the timer kill (not on Windows, where a signal throws)."},
-    {"severity": "low", "category": "correctness", "file": "server/src/pty-host/host-runtime.ts", "line": 112, "finding": "A short or empty token file (crash between create and write) makes readOrCreateToken throw on every boot; hosted mode is disabled permanently.", "suggestion": "Replace a stale short token atomically, or name the file and remedy in the error."}
-  ]
+    {"severity": "low", "category": "correctness", "file": "server/src/pty-host/host-runtime.ts", "line": 119, "finding": "The stale-stub token replacement has no test; two servers booting at the same moment against the same old stub could each rename their own token into place (rare: needs a crash stub plus a simultaneous double boot).", "suggestion": "Optional: re-read after rename and return the file content; add a unit test."},
+    {"severity": "low", "category": "correctness", "file": "server/src/pty-host/host-core.ts", "line": 273, "finding": "For a KEEP session the orphan TTL expiry is the first kill and uses SIGKILL on POSIX (no graceful SIGHUP first). Keep mode is experimental and opt-in.", "suggestion": "Optional: SIGKILL only after a prior soft kill."}
+  ],
+  "notes": "Round-2 items verified fixed: close() delivers proxy exits on a non-keep link before ending the socket (no double delivery, keep mode unchanged), orphan timer escalates to SIGKILL on POSIX, stub token replaced atomically. Raw token in hello before host proof stays open by decision (Known Limitations). Neither low finding blocks."
 }

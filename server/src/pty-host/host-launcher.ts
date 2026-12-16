@@ -12,12 +12,12 @@ import { sep as nodePathSep } from "node:path";
 import lockfile from "proper-lockfile";
 import { mkdirSync } from "node:fs";
 import {
-  ensureEndpointDir, ensurePrivateRoot, hostEndpoint, hostPaths, installRuntime, readOrCreateToken,
+  ensureEndpointDir, ensurePrivateRoot, hostEndpoint, hostPaths, hostVersionOf, installRuntime, readOrCreateToken,
 } from "./host-runtime.js";
 import { HostLink, createHostSpawnFn } from "./host-client.js";
-import { randomBytes, timingSafeEqual } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import {
-  HOST_PROTOCOL_VERSION, LineSplitter, encodeFrame, readyProof, tryParse, type HostFrame,
+  HOST_PROTOCOL_VERSION, LineSplitter, clientMac, encodeFrame, hostProof, macEqual, tryParse, type HostFrame,
 } from "./protocol.js";
 import type { PtySpawnFn } from "../terminal/pty-manager.js";
 
@@ -60,17 +60,16 @@ export function probeHost(endpoint: string, token: string, timeoutMs = 1500): Pr
     const timer = setTimeout(() => done({ ok: false, reason: "timeout" }), timeoutMs);
     socket.setEncoding("utf8");
     const nonce = randomBytes(16).toString("hex");
-    socket.on("connect", () => socket.write(encodeFrame({ t: "hello", token, protocol: HOST_PROTOCOL_VERSION, nonce })));
+    socket.on("connect", () => socket.write(encodeFrame({ t: "hello", protocol: HOST_PROTOCOL_VERSION, nonce })));
     socket.on("error", (e) => done({ ok: false, reason: (e as NodeJS.ErrnoException).code ?? "error" }));
     socket.on("close", () => done({ ok: false, reason: "closed" }));
     socket.on("data", (chunk: string) => {
       for (const line of splitter.push(chunk)) {
         const f = tryParse(line) as HostFrame | undefined;
-        if (f?.t === "ready") {
-          const want = Buffer.from(readyProof(token, nonce));
-          const got = Buffer.from(typeof f.proof === "string" ? f.proof : "");
-          done(want.length === got.length && timingSafeEqual(want, got) ? { ok: true } : { ok: false, reason: "no_proof" });
-        }
+        if (f?.t === "challenge") {
+          if (!macEqual(f.proof, hostProof(token, nonce))) done({ ok: false, reason: "no_proof" });
+          else socket.write(encodeFrame({ t: "auth", mac: clientMac(token, nonce, f.nonce) }));
+        } else if (f?.t === "ready") done({ ok: true });
         else if (f?.t === "error") done({ ok: false, reason: f.code });
       }
     });
@@ -135,10 +134,13 @@ export async function selectPtySpawn(o: HostLauncherOptions & {
         }
         return host.spawn(shell, args, opts);
       };
+      let ended = false;
       return {
         spawn,
         hosted: true,
         endSessions: (kill) => {
+          if (ended) return; // shutdown() and the process 'exit' handler both call this; the second call must not undo "detach"
+          ended = true;
           // Same teardown as in-process (closing marker, finalize, scrollback; HostLink.close() then delivers the
           // proxy exits so PtyManager's onExit side effects run too) unless sessions are kept.
           if (o.keepSessions !== true || fellBack || host.isDead()) kill();
@@ -200,10 +202,14 @@ export async function connectOrStartHost(opts: HostLauncherOptions): Promise<Hos
     () => net.createConnection(endpoint),
     token,
     (reason) => log(`[pty-host] ${reason}`),
-    (inHost) => {
+    (inHost, hostVersion) => {
       // Iteration 1 cannot re-attach: say so loudly instead of letting the operator guess.
       if (inHost > 0) {
-        log(`[pty-host] WARNING: ${inHost} session(s) from an earlier server run are still alive in the host and are NOT re-attached yet; re-opening their tasks starts a second session`);
+        log(`[pty-host] WARNING: ${inHost} session(s) are alive in the host (this or another server's; shared data dir) and are NOT re-attached yet; re-opening their tasks starts a second session`);
+      }
+      // A running host is reused across server restarts, so a fix to the host files only arrives once it idles out.
+      if (hostVersion !== hostVersionOf(opts.distDir)) {
+        log(`[pty-host] running host ${hostVersion} differs from this build (${hostVersionOf(opts.distDir)}); it is reused until it exits (idle ${Math.round((Number(process.env.SHIPWRIGHT_PTY_HOST_IDLE_MS) || 600_000) / 1000)} s without sessions)`);
       }
     },
     undefined,

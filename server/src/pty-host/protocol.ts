@@ -6,10 +6,10 @@
  * own runtime directory (host-runtime.ts), so it must stay dependency-free.
  */
 
-import { createHmac } from "node:crypto";
+import { createHmac, timingSafeEqual } from "node:crypto";
 
 /** Bumped on any incompatible frame change. A host of another version is never reused for NEW sessions. */
-export const HOST_PROTOCOL_VERSION = 1;
+export const HOST_PROTOCOL_VERSION = 2;
 
 /** A frame longer than this is a protocol violation (a pty chunk is far below it). */
 export const MAX_FRAME_BYTES = 4 * 1024 * 1024;
@@ -30,7 +30,8 @@ export interface SpawnFrame {
 }
 
 export type ClientFrame =
-  | { t: "hello"; token: string; protocol: number; keep?: boolean; nonce?: string }
+  | { t: "hello"; protocol: number; nonce: string; keep?: boolean }
+  | { t: "auth"; mac: string }
   | SpawnFrame
   | { t: "write"; id: string; data: string }
   | { t: "resize"; id: string; cols: number; rows: number }
@@ -50,7 +51,8 @@ export interface SessionInfo {
 }
 
 export type HostFrame =
-  | { t: "ready"; protocol: number; hostVersion: string; sessions: number; proof?: string }
+  | { t: "challenge"; nonce: string; proof: string }
+  | { t: "ready"; protocol: number; hostVersion: string; sessions: number }
   | { t: "spawned"; id: string; pid: number }
   | { t: "data"; id: string; data: string }
   | { t: "exit"; id: string; exitCode: number; signal?: number }
@@ -70,14 +72,12 @@ export function validateClientFrame(raw: unknown): ClientFrame | null {
   if (!isObj(raw) || !isStr(raw.t)) return null;
   switch (raw.t) {
     case "hello":
-      if (!isStr(raw.token) || !isInt(raw.protocol)) return null;
+      if (!isInt(raw.protocol) || !isStr(raw.nonce) || raw.nonce.length < 8 || raw.nonce.length > 128) return null;
       if (raw.keep !== undefined && typeof raw.keep !== "boolean") return null;
-      if (raw.nonce !== undefined && (!isStr(raw.nonce) || raw.nonce.length > 128)) return null;
-      return {
-        t: "hello", token: raw.token, protocol: raw.protocol,
-        ...(raw.keep === true ? { keep: true } : {}),
-        ...(isStr(raw.nonce) ? { nonce: raw.nonce } : {}),
-      };
+      return { t: "hello", protocol: raw.protocol, nonce: raw.nonce, ...(raw.keep === true ? { keep: true } : {}) };
+    case "auth":
+      if (!isStr(raw.mac) || raw.mac.length > 128) return null;
+      return { t: "auth", mac: raw.mac };
     case "spawn": {
       if (!isStr(raw.id) || (raw.kind !== "shell" && raw.kind !== "claude")) return null;
       if (!isStr(raw.program) || !isStr(raw.cwd) || !isStr(raw.name)) return null;
@@ -160,10 +160,23 @@ export function tryParse(line: string): unknown {
 }
 
 /**
- * Proof that the peer knows the token, without sending it: HMAC-SHA256(token, "ready:" + nonce).
- * The client sends a fresh nonce in `hello`; the host answers with the proof in `ready`. A process
- * that merely squatted the endpoint name cannot produce it, so the client sends nothing else to it.
+ * Mutual challenge-response; the token itself NEVER goes on the wire (a process that merely squatted
+ * the endpoint name must learn nothing). client -> hello{nonce_c}; host -> challenge{nonce_h,
+ * proof = HMAC(token, "host:" + nonce_c)}; the client verifies it, then client -> auth{mac =
+ * HMAC(token, "client:" + nonce_c + ":" + nonce_h)}; host -> ready. Only after `ready` does the
+ * client send anything else (spawn frames carry the server's environment).
  */
-export function readyProof(token: string, nonce: string): string {
-  return createHmac("sha256", token).update(`ready:${nonce}`).digest("hex");
+export function hostProof(token: string, clientNonce: string): string {
+  return createHmac("sha256", token).update(`host:${clientNonce}`).digest("hex");
+}
+
+export function clientMac(token: string, clientNonce: string, hostNonce: string): string {
+  return createHmac("sha256", token).update(`client:${clientNonce}:${hostNonce}`).digest("hex");
+}
+
+/** Constant-time string equality for the MACs above. */
+export function macEqual(a: string, b: string): boolean {
+  const x = Buffer.from(a);
+  const y = Buffer.from(b);
+  return x.length === y.length && timingSafeEqual(x, y);
 }
