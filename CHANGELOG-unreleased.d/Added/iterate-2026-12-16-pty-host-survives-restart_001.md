@@ -1,0 +1,1 @@
+Optional PTY host (SHIPWRIGHT_PTY_HOST=1) that owns the embedded-terminal sessions in a separate local-user-only process, so they can outlive a server restart; falls back to in-process terminals when the host is unreachable (re-adoption after restart follows in a later release)

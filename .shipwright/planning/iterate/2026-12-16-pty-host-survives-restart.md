@@ -3,7 +3,7 @@
 - **Run ID:** iterate-2026-12-16-pty-host-survives-restart
 - **Type:** feature
 - **Complexity:** medium (classifier said small; overridden: new process, security boundary, cross-component)
-- **Status:** built, review round 2
+- **Status:** implemented
 
 ## Goal
 
@@ -67,7 +67,7 @@ session-backend layer, server-side auto-resume.
 - **Empirical probes run:** real compiled host + real node-pty + real pwsh: session survives link cut; host
   survives a process-tree kill (taskkill /F /T); idle host exits and removes its info file
   (`host-real.integration.test.ts`).
-- **Test Completeness Ledger:** see F5 `test_completeness`.
+- **Test Completeness Ledger:** 9 behaviors, all `tested`, 0 untested-testable; 5 of 5 ACs covered (F5 `test_completeness`). 59 host tests plus the 6998 server tests green in F0 (WSL); the client suite (6322) is green too.
 - **Confidence-pattern check:** not verified on macOS; adoption on boot not built (iterate 2).
 
 ## Internal Architecture Review
