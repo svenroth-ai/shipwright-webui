@@ -85,7 +85,8 @@ describe("on-photo legibility — AC1 flipping-token fence", () => {
     const css = strip(readFileSync(path.join(SRC, "styles/inbox-cards.css"), "utf8"));
     expect(css).toMatch(/\.inbox-card\s*\{[^}]*--triage-lane-solid/);
     expect(css).toMatch(/\.inbox-group\s*\{[^}]*--triage-lane-solid/);
-    expect(css).toMatch(/\.inbox-filter-chip\s*\{[^}]*background:\s*var\(--triage-lane-solid\)/);
+    // The filter pill is a light pill with fixed colours at every width (it must not follow a flipping token).
+    expect(css).toMatch(/\.inbox-filter-chip\s*\{[^}]*background:\s*#fff;[^}]*color:\s*#1c1917/);
     expect(css).not.toMatch(/text-shadow/);
   });
 

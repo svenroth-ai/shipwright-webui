@@ -150,10 +150,11 @@ describe("Settings on a phone", () => {
   });
 
   // @covers FR-01.38
-  it("a wide screen shows every card, whatever the address says", async () => {
+  it("a wide screen keeps every card mounted and shows the chosen one", async () => {
     renderAt(1440, "/settings/terminal");
     expect(await screen.findByTestId("settings-terminal")).toBeInTheDocument();
     expect(screen.getByTestId("standalone-view-card")).toBeInTheDocument();
+    expect(screen.getByTestId("settings-terminal")).toBeVisible();
     expect(screen.queryByRole("button", { name: /Back to/ })).toBeNull();
     const box = screen.getByTestId("settings-terminal-gpu-checkbox");
     const help = document.querySelector('[data-settings-help="settings-terminal-gpu-checkbox"]')!;

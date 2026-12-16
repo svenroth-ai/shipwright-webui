@@ -10,9 +10,9 @@
 .triage-summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; min-width: 0; }
 .triage-pills { min-width: 0; }
 .triage-summary-key { flex: none; margin-left: auto; }
-.triage-tile { border: 1px solid rgba(255, 255, 255, .2); background: var(--triage-lane-solid); box-shadow: 0 1px 2px rgb(0 0 0 / .25); color: rgba(255, 255, 255, .88); font-size: 13px; }
-.triage-tile:hover { border-color: rgba(255, 255, 255, .5); }
-.triage-tile[aria-pressed="true"] { border-color: transparent; background: rgba(255, 255, 255, .92); color: #1c1917; }
+.triage-tile { border: 1px solid #d6d3d1; background: #fff; box-shadow: none; color: #1c1917; font-size: 13px; }
+.triage-tile:hover { border-color: #78716c; }
+.triage-tile[aria-pressed="true"] { border-color: #1c1917; background: #1c1917; color: #fff; box-shadow: 0 0 0 2px rgba(255, 255, 255, .85); }
 .triage-tile:focus-visible { outline: 2px solid rgba(255, 255, 255, .85); outline-offset: 2px; }
 .triage-behind--phone { display: inline-flex; flex: none; align-items: center; gap: 6px; height: 44px; padding: 0 16px; border: 1px solid #f79009; border-radius: 9999px; background: #fffaeb; color: #93370d; font-size: 16px; white-space: nowrap; cursor: pointer; }
 
@@ -21,9 +21,8 @@ html:not([data-width="expanded"]) .triage-pills { flex-wrap: nowrap; overflow-x:
 html:not([data-width="expanded"]) .triage-summary[data-fade] .triage-pills { mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent); }
 
 html[data-width="compact"] .triage-summary { position: sticky; top: -16px; z-index: 5; margin: -16px -16px 8px; padding: 16px 16px 8px; background: var(--inbox-stone); }
-html[data-width="compact"] .triage-tile { border-color: #d6d3d1; background: #fff; box-shadow: none; color: #1c1917; }
-html[data-width="compact"] .triage-tile[aria-pressed="true"] { border-color: #1c1917; background: #1c1917; color: #fff; }
-html[data-width="compact"] .triage-tile:focus-visible { outline-color: #1c1917; }
+html[data-width="compact"] .triage-tile[aria-pressed="true"] { box-shadow: none; }
+html[data-width="compact"] .triage-tile:focus-visible { outline-color: #1c1917; outline-offset: 2px; }
 /* The parked hint and the states sit on the light ground. */
 html[data-width="compact"] .triage-column [data-testid="triage-parked-hidden-hint"] { color: #57534e; }
 

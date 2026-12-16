@@ -47,7 +47,7 @@ describe("SettingsPage", () => {
     await waitFor(() =>
       expect(screen.getByTestId("settings-configure-actions")).toBeInTheDocument(),
     );
-    expect(screen.getByText("Configure actions")).toBeInTheDocument();
+    expect(within(screen.getByTestId("settings-configure-actions")).getByText("Configure actions")).toBeInTheDocument();
   });
 
   // @covers FR-01.75

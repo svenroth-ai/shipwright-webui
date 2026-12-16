@@ -75,6 +75,9 @@ describe("observation source status", () => {
     expect(within(claude).getByText("0")).toBeVisible();
     expect(within(codex).getByText("Could not read source")).toBeVisible();
     expect(within(codex).queryByText("0")).toBeNull();
+    // @covers FR-01.38 — the sources sit in padded panel rows and the refresh is the shared button.
+    expect(claude).toHaveClass("org-row");
+    expect(screen.getByRole("button", { name: "Refresh sources" })).toHaveClass("ax-btn2");
     fireEvent.click(screen.getByRole("button", { name: "Refresh sources" }));
     await waitFor(() => expect(screen.getAllByText("Status unknown")).toHaveLength(2));
     fireEvent.click(screen.getByRole("button", { name: "Refresh sources" }));

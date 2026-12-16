@@ -33,25 +33,27 @@ html[data-width="compact"] { --inbox-stone: #e9e6e1; }
   box-shadow: var(--sh-photo);
 }
 
-/* Filter pills: dark with an orange edge on the photo, the chosen one filled light.
-   A phone: light pills on the stone ground, the chosen one filled dark. */
+/* Filter pills (one look at every width, as in the approved design): light pills,
+   the chosen one filled dark. On the photo the chosen pill carries a light ring so it
+   stays visible against the dark ground. */
 .inbox-filter-chip {
-  border: 1px solid #f79009;
-  background: var(--triage-lane-solid);
-  box-shadow: 0 1px 2px rgb(0 0 0 / .25);
-  color: #fde2b3;
+  border: 1px solid #d6d3d1;
+  background: #fff;
+  box-shadow: none;
+  color: #1c1917;
 }
 .inbox-filter-chip:hover {
-  border-color: #fde2b3;
+  border-color: #78716c;
 }
 .inbox-filter-chip[aria-pressed="true"] {
-  background: rgba(255, 255, 255, .92);
-  border-color: transparent;
-  color: #1c1917;
+  background: #1c1917;
+  border-color: #1c1917;
+  color: #fff;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, .85);
 }
 .inbox-filter-chip:focus-visible {
   outline: 2px solid rgba(255, 255, 255, .85);
-  outline-offset: 2px;
+  outline-offset: 3px;
 }
 html[data-width="compact"] .inbox-filter-bar {
   position: sticky;
@@ -61,20 +63,8 @@ html[data-width="compact"] .inbox-filter-bar {
   padding: 16px 16px 8px;
   background: var(--inbox-stone);
 }
-html[data-width="compact"] .inbox-filter-chip {
-  border-color: #d6d3d1;
-  background: #fff;
-  box-shadow: none;
-  color: #1c1917;
-}
-html[data-width="compact"] .inbox-filter-chip[aria-pressed="true"] {
-  background: #1c1917;
-  border-color: #1c1917;
-  color: #fff;
-}
-html[data-width="compact"] .inbox-filter-chip:focus-visible {
-  outline-color: #1c1917;
-}
+html[data-width="compact"] .inbox-filter-chip[aria-pressed="true"] { box-shadow: none; }
+html[data-width="compact"] .inbox-filter-chip:focus-visible { outline-color: #1c1917; outline-offset: 2px; }
 
 /* Project card: dark glass, colour bar, header, rows */
 .inbox-group {

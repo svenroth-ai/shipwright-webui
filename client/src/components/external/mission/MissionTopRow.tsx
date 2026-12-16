@@ -39,6 +39,7 @@ import { HeaderMenu } from "../TaskDetailHeader/HeaderMenu";
 import { useTerminalExpanded } from "../../../hooks/useTerminalExpanded";
 import { Instruments } from "./Instruments";
 import { MissionMetaLine } from "./MissionMetaLine";
+import { TabletTaskLinks } from "./TabletTaskLinks";
 import { TaskCardPhaseBadge } from "../TaskCardPhaseBadge";
 import { TaskStateBadge } from "../TaskStateBadge";
 import { workSessionRunning } from "../../../lib/workSession";
@@ -66,8 +67,8 @@ export function MissionTopRow({ task, modelName }: Props) {
   const deleteMut = useDeleteExternalTask();
   const navigate = useNavigate();
   // Phone and tablet: no breadcrumb, the status sits on the title row, Grade ·
-  // Tests · Serves under it (phone layout: in Info). A tablet from 1024px keeps
-  // the meta line there too.
+  // Tests · Serves under it (a real phone: in Info; a tablet in the four-tab layout
+  // also shows the project and Shiplog here). A tablet from 1024px keeps the meta line.
   const narrow = useIsCompactViewport();
   const { phone: phoneLayout, tablet } = useTaskDetailLayout();
   const isCompact = narrow || tablet || phoneLayout;
@@ -196,7 +197,8 @@ export function MissionTopRow({ task, modelName }: Props) {
               </div>
               {!smallScreen && (
                 <div className="task-head-sub mc-top-extra flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1" data-testid="task-detail-sub-row">
-                  {!phoneLayout && <Instruments task={task} />}
+                  <Instruments task={task} />
+                  {phoneLayout && <TabletTaskLinks task={task} />}
                   <TaskStateBadge taskStateId={task.taskStateId} taskId={task.taskId} />
                   {phoneLayout || narrow ? <><TaskCardPhaseBadge task={task} testId="task-detail-phase" />{!phoneLayout && descriptionToggle}</> : (
                     <MissionMetaLine task={task} startedAt={startedAt} lastEventAt={lastEventAt} modelName={modelName} trailing={descriptionToggle} />

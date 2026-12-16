@@ -23,8 +23,10 @@
  * actions" paragraph is replaced by <ActionsConfigCard />, which lists
  * every registered project with a state badge + file picker + reset.
  *
- * Phone (FR-01.38): `/settings` is a list of the cards and `/settings/<id>`
- * shows one of them, with a back arrow. Wider screens show every card.
+ * FR-01.38: `/settings` is a list of the cards and `/settings/<id>` shows one of
+ * them. A phone shows the list as a page, with a back arrow; a tablet or desktop
+ * shows the same list as a side navigation beside the chosen card (the first
+ * card when no id is given).
  */
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useParams } from "react-router-dom";
@@ -39,6 +41,7 @@ import { InstallAppCard } from "../components/settings/InstallAppCard";
 import { StackProfilesCard } from "../components/settings/StackProfilesCard";
 import { TaskStatesCard } from "../components/settings/TaskStatesCard";
 import { SettingsPhoneList } from "../components/settings/SettingsPhoneList";
+import { SettingsSideNav } from "../components/settings/SettingsSideNav";
 import { visibleSettingsSections, type SettingsSectionId } from "../components/settings/settingsSections";
 import { useWidthClass } from "../hooks/useWidthClass";
 import { useStandaloneView } from "../lib/standaloneView";
@@ -73,7 +76,9 @@ export default function SettingsPage() {
   const installMode = useInstallMode();
   const sections = visibleSettingsSections(standaloneView, installMode === "prompt" || installMode === "steps");
   // An unknown or hidden card id falls back to the phone's list.
-  const open = phone ? sections.find((s) => s.id === section) : undefined;
+  const chosen = sections.find((s) => s.id === section);
+  const open = phone ? chosen : undefined;
+  const active = phone ? chosen : (chosen ?? sections[0]);
   const list = phone && !open;
   // Cards a wide screen showed at this address stay mounted, hidden, when the
   // phone turns upright, so a rotation never drops typed input. Going to another
@@ -123,12 +128,14 @@ export default function SettingsPage() {
           padding; the vertical padding gives breathing room under the header. */}
       <div ref={body} className="flex-1 overflow-y-auto" data-testid="settings-scroll-body">
         <div
-          className="page-container phone-gutter settings-cards flex flex-col gap-4"
+          className={`page-container phone-gutter settings-cards ${phone ? "flex flex-col gap-4" : "flex items-start gap-6"}`}
           style={{ paddingTop: "24px", paddingBottom: "24px" }}
         >
+          {!phone && <SettingsSideNav sections={sections} activeId={active?.id} />}
+          <div className={phone ? "contents" : "flex min-w-0 flex-1 flex-col gap-4"} data-testid="settings-card-area">
           {list && <SettingsPhoneList projects={projects} standaloneView={standaloneView} />}
           {mounted.map((s) => {
-            const shown = !phone || s.id === open?.id;
+            const shown = s.id === active?.id;
             // `contents` keeps the card the flex child; `hidden` takes it out of view, focus and the a11y tree.
             return (
               <div key={s.id} className={shown ? "contents" : undefined} hidden={!shown}>
@@ -136,6 +143,7 @@ export default function SettingsPage() {
               </div>
             );
           })}
+          </div>
         </div>
       </div>
     </div>
