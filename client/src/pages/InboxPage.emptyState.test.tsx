@@ -15,6 +15,7 @@ import InboxPage from "./InboxPage";
 import { ORG_CHART_QUERY_KEY } from "../hooks/useOrgChart";
 import { LeadwrightAbsentError } from "../lib/orgApi";
 import { PENDING_LEARNINGS_KEY } from "../lib/pendingLearningsApi";
+import type { ProposedDecisionsResult } from "../lib/orgDecisionsApi";
 import { glossaryLookup } from "../lib/glossary";
 
 vi.mock("../hooks/useExternalInbox", () => ({
@@ -69,9 +70,16 @@ describe("InboxPage teaching empty state (A07 / FR-01.50)", () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
     qc.setQueryData(ORG_CHART_QUERY_KEY, { leads: {} });
     qc.setQueryData(PENDING_LEARNINGS_KEY, {
-      entries: [{ leadId: "planner", timestamp: "2026-12-15T10:01:00.000Z" }],
+      entries: [{
+        leadId: "planner",
+        timestamp: "2026-12-15T10:01:00.000Z",
+        block: "## [2026-12-15T10:01:00.000Z] planner\nKeep synthetic summaries short.",
+        body: "Keep synthetic summaries short.",
+        evidence: null,
+      }],
+      skipped: { count: 0, leadIds: [] },
       ambiguous: 1,
-    });
+    } satisfies ProposedDecisionsResult);
     renderPage(qc);
     expect(screen.getByTestId("inbox-pending-learnings")).toBeVisible();
     expect(screen.getByTestId("inbox-header-count")).toHaveTextContent("(1 open)");

@@ -70,6 +70,7 @@ it.each(["record", "reject"] as const)("keeps a plugin review distinct and can %
     .replace("10:01:00", "10:02:00")
     .replace("Keep synthetic summaries short.", "Plugin review only (no policy change): " + title);
   let waiting = true;
+  let writes = 0;
   const fetch = vi.fn(async (url: string, options?: RequestInit) => {
     if (url.endsWith("/pending-learnings")) return Response.json({ blocks: waiting ? [learningBlock, reviewBlock] : [learningBlock], ambiguous: 0 });
     if (url.includes("/rejected-keys?")) return Response.json({ byLead: {} });
@@ -79,8 +80,14 @@ it.each(["record", "reject"] as const)("keeps a plugin review distinct and can %
         fingerprint: expect.stringMatching(/^[0-9a-f]{32}$/),
         ...(action === "reject" ? { reason: "" } : {}),
       });
+      writes++;
+      if (writes === 1) {
+        if (action === "record") return Response.json({ number: 6, adr: "ADR-0006" });
+        throw new TypeError("Synthetic connection loss");
+      }
       waiting = false;
-      return Response.json(action === "record" ? { number: 6, adr: "ADR-0006" } : { recorded: true });
+      return Response.json(action === "record" ? { countersigned: true, number: 6, adr: "ADR-0006" }
+        : { rejected: true, recorded: true, alreadyRejected: false });
     }
     throw new Error("Unexpected request " + url);
   });
@@ -103,11 +110,21 @@ it.each(["record", "reject"] as const)("keeps a plugin review distinct and can %
   fireEvent.click(within(review).getByText("Evidence details (1 quote)"));
   expect(within(review).getByText("Keep these short.")).toBeVisible();
   if (action === "record") {
-    fireEvent.click(within(review).getByRole("button", { name: /^Record review request/ }));
+    const record = within(review).getByRole("button", { name: /^Record review request/ });
+    fireEvent.click(record);
+    expect(await within(review).findByText(/Recording could not be confirmed/)).toBeVisible();
+    expect(within(dialog).queryByText(/Review request recorded in the decisions log/)).toBeNull();
+    expect(writes).toBe(1);
+    fireEvent.click(record);
     expect(await within(dialog).findByText("Review request recorded in the decisions log as ADR-0006.")).toBeVisible();
   } else {
     fireEvent.click(within(review).getByRole("button", { name: "Reject" }));
-    fireEvent.click(within(review).getByRole("button", { name: "Confirm reject" }));
+    const confirm = within(review).getByRole("button", { name: "Confirm reject" });
+    fireEvent.click(confirm);
+    expect(await within(review).findByText(/Rejection could not be confirmed/)).toBeVisible();
+    expect(within(dialog).queryByText(/^Rejected/)).toBeNull();
+    expect(writes).toBe(1);
+    fireEvent.click(confirm);
     expect(await within(dialog).findByText(/^Rejected/)).toBeVisible();
     expect(within(dialog).queryByText(title)).toBeNull();
   }

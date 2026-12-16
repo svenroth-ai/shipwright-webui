@@ -74,6 +74,18 @@ for (const [width, height, touch] of sizes) {
       await first.getByText("Evidence details (1 quote)").click();
       await expect(first.getByText(quote)).toBeVisible();
       await first.screenshot({ path: info.outputPath("pending-with-evidence.png"), animations: "disabled" });
+      const countersignRoute = "**/api/org/decisions/countersign";
+      let unconfirmed = 0;
+      await page.route(countersignRoute, (route) => {
+        unconfirmed++;
+        return route.fulfill({ json: { number: 1, adr: "ADR-0001" } });
+      });
+      await record.click();
+      await expect(first.getByRole("alert")).toContainText("Recording could not be confirmed.");
+      expect(unconfirmed).toBe(1);
+      await expect(first.getByText(/Review request recorded in the decisions log/)).toHaveCount(0);
+      await first.screenshot({ path: info.outputPath("unconfirmed.png"), animations: "disabled" });
+      await page.unroute(countersignRoute);
       await record.click();
       await expect(first).toContainText("Review request recorded in the decisions log as ADR-0001.");
       await first.screenshot({ path: info.outputPath("recorded.png"), animations: "disabled" });

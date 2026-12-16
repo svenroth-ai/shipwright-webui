@@ -23,7 +23,7 @@ export type RejectResult =
   | { ok: false; reason: "audit-pending"; adr: number; message: string };
 
 /** `POST /api/org/decisions/reject`. Other failures throw {@link ApiError}. */
-export async function rejectDecision(timestamp: string, leadId: string, reason: string, fingerprint?: string): Promise<RejectResult> {
+export async function rejectDecision(timestamp: string, leadId: string, reason: string, fingerprint?: string, requireConfirmation = false): Promise<RejectResult> {
   const r = await fetch(`${ORG_API}/decisions/reject`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -55,6 +55,8 @@ export async function rejectDecision(timestamp: string, leadId: string, reason: 
   if (!r.ok) {
     throw new ApiError(typeof body.error === "string" ? body.error : `http_${r.status}`, r.status, body);
   }
+  if (requireConfirmation && (body.rejected !== true || typeof body.recorded !== "boolean" ||
+      typeof body.alreadyRejected !== "boolean")) throw new ApiError("rejection_unconfirmed", r.status, {});
   return {
     ok: true,
     alreadyRejected: body.alreadyRejected === true,
