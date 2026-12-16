@@ -18,6 +18,7 @@ const CHECK = {
   durationMs: 900,
   intent: {
     purpose: "Publishes the approved content plan.",
+    source: "derived", confirmed: false,
     capabilities: [{ id: "CAP-1", text: "Publish: one post per item" }],
     scenarios: [{ id: "SCN-1", text: "After the plan is approved" }],
     nonGoals: [{ id: "NG-1", text: "Write a draft itself" }],
@@ -26,6 +27,8 @@ const CHECK = {
   changedSinceControl: false,
 };
 const CHART = { version: 1, po: "you", leads: { "content-planner": { domain: "content-planner", name: "Content planner", reports_to: null, manages: [], skill: "content-planner", stage: "acts", status: "active", output: "content plan" } } };
+
+const OWNED_CHART = { ...CHART, leads: { "content-planner": { ...CHART.leads["content-planner"], skill: CHECK.skill } } };
 
 type Route = { status: number; body: unknown } | (() => { status: number; body: unknown } | Promise<{ status: number; body: unknown }>);
 
@@ -76,6 +79,7 @@ afterEach(() => {
 
 describe("AssistantWizard — step 3, the skill check", () => {
   // @covers FR-01.73
+  // @covers FR-01.83
   it("shows the synchronous check result before any task exists, with a pending state while it runs", async () => {
     let release: () => void = () => {};
     const gate = new Promise<void>((r) => (release = r));
@@ -98,6 +102,9 @@ describe("AssistantWizard — step 3, the skill check", () => {
     // The NG ticks come from the "checked" dispatch in an effect after the result renders, so wait
     // for them (a slow coverage run in CI saw the render in between).
     await waitFor(() => expect(screen.getByTestId("assistant-wizard-ng-NG-1")).toBeChecked());
+    expect(screen.getByText(/Derived from the skill/)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Use skill as is" })).toBeEnabled();
+    expect(screen.queryByTestId("assistant-wizard-intent-task-create")).toBeNull();
     expect(calls.some((c) => c.url.includes("skill-check-task"))).toBe(false);
     expect(calls.find((c) => c.url.includes("skill-check?"))?.url).toContain(encodeURIComponent("C:\\skills\\content-publisher"));
     // The server starts a Leadwright process only for the wizard client's own header.
@@ -107,7 +114,7 @@ describe("AssistantWizard — step 3, the skill check", () => {
   // @covers FR-01.73
   it("while the intent task runs the wizard cannot finish", async () => {
     stubFetch({
-      "GET /api/org/org-chart": { status: 200, body: CHART },
+      "GET /api/org/org-chart": { status: 200, body: OWNED_CHART },
       "GET /api/org/assistants/skill-check": { status: 200, body: CHECK },
       "POST /api/org/assistants/skill-check-task": { status: 200, body: { taskId: TASK_ID, skill: "content-publisher", assistant: "content-publisher" } },
       [`GET /api/org/assistants/skill-check-task/${TASK_ID}`]: { status: 200, body: { taskId: TASK_ID, status: "pending", intent: null, changed: [], skillCommit: null, resultProblem: false } },
@@ -148,7 +155,7 @@ describe("AssistantWizard — step 3, the skill check", () => {
     const chart = { ...CHART, leads: { "content-planner": { ...CHART.leads["content-planner"], skill: "planning-skill" } } };
     const calls = stubFetch({
       "GET /api/org/org-chart": { status: 200, body: chart },
-      "GET /api/org/assistants/skill-check": { status: 200, body: CHECK },
+      "GET /api/org/assistants/skill-check": { status: 200, body: { ...CHECK, skill: "planning-skill" } },
       "POST /api/org/assistants/skill-check-task": { status: 200, body: { taskId: TASK_ID, skill: "content-planner", assistant: "content-planner" } },
       [`GET /api/org/assistants/skill-check-task/${TASK_ID}`]: { status: 502, body: { error: "leadwright_transport_failed" } },
     });
@@ -158,7 +165,7 @@ describe("AssistantWizard — step 3, the skill check", () => {
     fireEvent.click((await screen.findAllByTestId("assistant-wizard-skill-opt"))[0]);
     next();
     await screen.findByTestId("assistant-wizard-check-result");
-    expect(screen.getByTestId("assistant-wizard-intent-task-owner")).toHaveTextContent("content-planner uses today");
+    expect(screen.getByTestId("assistant-wizard-intent-task-owner")).toHaveTextContent("original skill");
     fireEvent.click(screen.getByTestId("assistant-wizard-intent-task-create"));
     // One failed read is not "cannot be read" (that waits for polling to give up); stopping is offered all the same (WU 9B).
     await screen.findByText(/Finish waits until the intent step/);
@@ -170,7 +177,7 @@ describe("AssistantWizard — step 3, the skill check", () => {
   // @covers FR-01.71
   it("a create whose outcome is unknown keeps the button disabled and points to the board, never inviting a second task (WU 9B)", async () => {
     const calls = stubFetch({
-      "GET /api/org/org-chart": { status: 200, body: CHART },
+      "GET /api/org/org-chart": { status: 200, body: OWNED_CHART },
       "GET /api/org/assistants/skill-check": { status: 200, body: CHECK },
       "POST /api/org/assistants/skill-check-task": { status: 502, body: { error: "leadwright_reply_invalid", outcomeUnknown: true } },
     });
@@ -188,7 +195,7 @@ describe("AssistantWizard — step 3, the skill check", () => {
   // @covers FR-01.71
   it("a task created for one skill says so when another skill is checked afterwards (WU 9B)", async () => {
     stubFetch({
-      "GET /api/org/org-chart": { status: 200, body: CHART },
+      "GET /api/org/org-chart": { status: 200, body: OWNED_CHART },
       "GET /api/org/assistants/skill-check": { status: 200, body: CHECK },
       "POST /api/org/assistants/skill-check-task": { status: 200, body: { taskId: TASK_ID, skill: "older-skill", assistant: "content-planner" } },
       [`GET /api/org/assistants/skill-check-task/${TASK_ID}`]: { status: 200, body: { taskId: TASK_ID, status: "pending", intent: null, changed: [], skillCommit: null, resultProblem: false } },
@@ -206,7 +213,7 @@ describe("AssistantWizard — leaving step 3 while the intent task is being crea
     let release: () => void = () => {};
     const gate = new Promise<void>((r) => (release = r));
     stubFetch({
-      "GET /api/org/org-chart": { status: 200, body: CHART },
+      "GET /api/org/org-chart": { status: 200, body: OWNED_CHART },
       "GET /api/org/assistants/skill-check": { status: 200, body: CHECK },
       "POST /api/org/assistants/skill-check-task": async () => {
         await gate;

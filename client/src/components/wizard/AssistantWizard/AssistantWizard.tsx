@@ -50,6 +50,7 @@ export function AssistantWizard({ firstAssistant = false }: { firstAssistant?: b
             <Link className="btn-primary" to={`/org/assistants/${encodeURIComponent(create.data.id)}`}>
               Open its page
             </Link>
+            <Link className="btn-outline btn-row-level" to={`/org/assistants/${encodeURIComponent(create.data.id)}?skill=improve`}>Explore skill improvements</Link>
             {a.protectedReadRoots.length > 0 && <Link className="btn-outline btn-row-level"
               to={`/org/assistants/${encodeURIComponent(create.data.id)}?observation=edit`}>Choose individual sessions</Link>}
             <Link className="btn-outline btn-row-level" to="/org">{running ? "Back to the org chart" : "Manage Leadwright"}</Link>
@@ -73,6 +74,7 @@ export function AssistantWizard({ firstAssistant = false }: { firstAssistant?: b
       body = (
         <SkillCheckStep
           answers={a}
+          assistants={assistants}
           dispatch={dispatch}
           createTask={createTask}
           task={{ data: task.data, error: task.error, pollingStopped: task.pollingStopped, refetch: () => void task.refetch() }}

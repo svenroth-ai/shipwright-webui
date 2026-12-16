@@ -21,6 +21,7 @@
 import { useEffect } from "react";
 
 import { wizardErrorText, writeOutcomeUnknown, type CheckTaskResultView } from "../../../lib/assistantWizardApi";
+import type { ExistingAssistant } from "./SkillStep";
 import { IntentPanel } from "./IntentPanel";
 import { WizardStep } from "./WizardStep";
 import { skillCheckTarget, type AssistantWizardAction, type AssistantWizardAnswers } from "./assistantWizardState";
@@ -28,13 +29,14 @@ import { useCreateCheckTask, useSkillCheck } from "./useAssistantWizardQueries";
 
 interface SkillCheckStepProps {
   answers: AssistantWizardAnswers;
+  assistants: ExistingAssistant[];
   dispatch: (a: AssistantWizardAction) => void;
   task: { data: CheckTaskResultView | undefined; error: unknown; pollingStopped?: boolean; refetch?: () => void };
   /** Owned by the wizard root so a reply after leaving this step still records the task. */
   createTask: ReturnType<typeof useCreateCheckTask>;
 }
 
-export function SkillCheckStep({ answers, dispatch, task, createTask }: SkillCheckStepProps) {
+export function SkillCheckStep({ answers, assistants, dispatch, task, createTask }: SkillCheckStepProps) {
   const target = skillCheckTarget(answers.skillChoice);
   const check = useSkillCheck(target);
   const data = check.data;
@@ -51,14 +53,15 @@ export function SkillCheckStep({ answers, dispatch, task, createTask }: SkillChe
       step={2}
       testId="assistant-wizard-step-check"
       question="The skill check"
-      hint="It reads the skill and shows what it does in the skill check's own terms. Nothing is saved until you finish."
+      nextLabel="Use skill as is"
+      hint="Review what the skill does. You can use it without changing it."
       onBack={() => dispatch({ t: "back" })}
       onNext={() => dispatch({ t: "next" })}
       nextDisabled={!data || createTask.isPending}
     >
       {check.isPending && target !== null ? (
         <p className="aw-pending" role="status" data-testid="assistant-wizard-check-pending">
-          Checking the skill… The deterministic steps run now, including the skill&apos;s own tests, which can take a minute or two.
+          Checking the skill and running its tests. This can take a minute or two.
         </p>
       ) : null}
       {check.isError ? (
@@ -71,15 +74,16 @@ export function SkillCheckStep({ answers, dispatch, task, createTask }: SkillChe
       ) : null}
       {data ? (
         <>
+          <p className="aw-muted">You can explore optional improvements after saving.</p>
           <IntentPanel intent={data.intent} kept={answers.keptNonGoals} onToggle={toggle} testId="assistant-wizard-check-result" />
           <p className="aw-muted" data-testid="assistant-wizard-control">
             {data.underControl
               ? data.changedSinceControl
-                ? "The skill is under control, but it changed since. Better check it again."
-                : "The skill is under control."
-              : "Better put the skill under control (a hint, not a requirement)."}
+                ? "The skill changed since it was approved. Review the changes before approving a new baseline."
+                : "The skill matches its approved baseline."
+              : "Setting an approved baseline is optional. It saves the checked skill so future checks can flag changes."}
           </p>
-          <IntentTaskBox answers={answers} dispatch={dispatch} task={task} createTask={createTask} skill={data.skill} />
+          <IntentTaskBox answers={answers} assistants={assistants} dispatch={dispatch} task={task} createTask={createTask} skill={data.skill} />
         </>
       ) : null}
     </WizardStep>
@@ -88,14 +92,14 @@ export function SkillCheckStep({ answers, dispatch, task, createTask }: SkillChe
 
 function IntentTaskBox({
   answers,
+  assistants,
   dispatch,
   task,
   createTask,
   skill,
 }: SkillCheckStepProps & { skill: string }) {
-  // A skill name stands for the one assistant that has it; the wizard already knows which one was picked.
-  const owner = answers.skillChoice?.kind === "assistant" ? answers.skillChoice.assistantId : null;
-  const taskTarget = owner ?? skill;
+  const owners = assistants.filter((assistant) => assistant.skill === skill);
+  const owner = owners.length === 1 ? owners[0] : undefined;
   // A task the operator stopped waiting for counts only for its own skill; another skill gets its own create.
   if (answers.checkTaskId === null && answers.detachedTaskId !== null && (answers.checkTaskSkill === null || answers.checkTaskSkill === skill)) {
     return (
@@ -107,20 +111,20 @@ function IntentTaskBox({
   if (answers.checkTaskId === null) {
     // The create may have made a task: never invite a second one; the board shows it.
     const unknown = createTask.isError && writeOutcomeUnknown(createTask.error);
+    if (!owner) return null;
     return (
-      <div className="aw-box" data-testid="assistant-wizard-intent-task">
-        <p>The intent step reads the skill with a model, improves its intent and fits it to how assistants run. It runs as a task on the board.</p>
-        {owner ? (
-          <p className="aw-muted" data-testid="assistant-wizard-intent-task-owner">
-            It may change and commit the skill that {owner} uses today.
-          </p>
-        ) : null}
+      <details className="aw-box" data-testid="assistant-wizard-intent-task">
+        <summary className="btn-outline btn-row-level cursor-pointer">Advanced model task</summary>
+        <p className="aw-muted" data-testid="assistant-wizard-intent-task-owner">
+          This creates a board draft for {owner.name}. Starting the draft can use model credit and edit the original skill.
+          The task leaves edits uncommitted.
+        </p>
         <button
           type="button"
           className="aw-link"
           data-testid="assistant-wizard-intent-task-create"
           disabled={createTask.isPending || unknown}
-          onClick={() => createTask.mutate(taskTarget)}
+          onClick={() => createTask.mutate(owner.id)}
         >
           {createTask.isPending ? "Creating the task…" : "Run the intent step as a task"}
         </button>
@@ -129,7 +133,7 @@ function IntentTaskBox({
             {wizardErrorText(createTask.error, true, "Look for the task on the board")}
           </p>
         ) : null}
-      </div>
+      </details>
     );
   }
   const status = task.data?.status;

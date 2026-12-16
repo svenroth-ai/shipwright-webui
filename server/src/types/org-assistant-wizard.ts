@@ -48,6 +48,8 @@ export interface IntentItemView {
 /** The skill check's intent: purpose (at most 80 words), CAP-n, SCN-n and NG-n (each at most five). */
 export interface IntentView {
   purpose: string;
+  source?: "derived" | "written";
+  confirmed?: boolean;
   capabilities: IntentItemView[];
   scenarios: IntentItemView[];
   nonGoals: IntentItemView[];

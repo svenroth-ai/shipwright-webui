@@ -71,3 +71,31 @@ Stopping pauses automatic work for every assistant in the organisation. Use
 skill guidance through the checked skill editor. **Record review request** in
 the Inbox logs a plugin review request. You can inspect its observation evidence
 in the same Inbox entry. Implementing a plugin change needs separate approval.
+
+## Review optional skill improvements
+
+Adding or switching a skill always runs the technical check, including any
+tests shipped with that skill. Read the purpose first and expand the examples
+and limits as needed. The source label tells you whether Leadwright inferred
+the intent or found a confirmed description. Choose **Use skill as is** to
+keep the checked skill. After saving, **Explore skill improvements** opens a
+read-only preview in the assistant's page.
+
+Unreviewed personal learnings show suggestions as you reach them. You can
+read the change and its reason, dismiss it, or apply an available improvement
+to this assistant. **Mark as reviewed** still records your review of the
+learning. A suggestion can also explain where you need a separate decision or
+why no implementation is available.
+
+Personal guidance stays with that assistant. To consider a shared output
+check, choose **Preview shared option** and review the names in the separate
+confirmation. Output checks cover submissions made through Leadwright. For
+example, a 120-word check can refuse a longer submitted output. It has no
+effect on exports outside that submission path. **Active improvements** lists
+what is in effect. Select **Undo** and review the affected assistants before
+confirming. If a change is stale or the result is unconfirmed, check current
+improvements and read a fresh preview.
+
+The advanced model task remains a separate board draft for a skill with one
+owner. Starting that draft can use model credit and edit the original. It
+leaves edits uncommitted. Use the scoped preview for shared improvements.

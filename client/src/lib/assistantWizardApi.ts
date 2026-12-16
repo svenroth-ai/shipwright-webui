@@ -34,6 +34,8 @@ export interface IntentItemView {
 
 export interface IntentView {
   purpose: string;
+  source?: "derived" | "written";
+  confirmed?: boolean;
   capabilities: IntentItemView[];
   scenarios: IntentItemView[];
   nonGoals: IntentItemView[];

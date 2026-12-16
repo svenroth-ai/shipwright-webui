@@ -162,6 +162,7 @@
     { "error": "assistant_model_unverified", "status": 409, "on": ["POST"], "source": "start-route" },
     { "error": "assistant_budget_changed", "status": 409, "on": ["POST"], "source": "start-route" },
     { "error": "assistant_budget_stopped", "status": 409, "on": ["POST"], "source": "start-route" },
+    { "error": "skill_model_task_scope_changed", "status": 409, "on": ["POST"], "source": "start-route", "note": "the prepared model draft can edit the original skill, which now has another owner or is no longer the assigned skill; nothing started" },
     { "error": "claim_changed", "status": 409, "on": ["POST"], "source": "session-run", "note": "the claim moved while Leadwright answered" },
     { "error": "state_not_saved", "status": 503, "on": ["POST"], "source": "start-route", "retryable": true, "note": "nothing started" },
     { "error": "task_cwd_unusable", "status": 409, "on": ["POST"], "source": "start-route" },

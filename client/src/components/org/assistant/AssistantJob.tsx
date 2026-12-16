@@ -17,6 +17,7 @@
  */
 
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, Loader2 } from "lucide-react";
 
@@ -24,11 +25,12 @@ import { assistantKeys, cliErrorText, fetchAssistantControl, fetchAssistantSkill
 import { ApiError } from "../../../lib/externalApi";
 import { OrgDocViewerModal } from "../OrgDocViewerModal";
 import { EditButton } from "./assistantBits";
-import { CheckTaskButton } from "./AssistantControlFix";
+import { LegacySkillTask } from "./AssistantControlFix";
 import { AssistantSkillEdit } from "./AssistantSkillEdit";
+import { SkillImprovements } from "./SkillImprovement";
 import { AssistantSkillMd } from "./AssistantSkillMd";
 
-function ControlHint({ id }: { id: string }) {
+function ControlHint({ id, skill }: { id: string; skill: string }) {
   const control = useQuery({
     queryKey: assistantKeys.control(id),
     queryFn: () => fetchAssistantControl(id),
@@ -67,7 +69,7 @@ function ControlHint({ id }: { id: string }) {
       <span className="inline-flex flex-wrap items-center gap-2" data-testid="assistant-control-hint">
         <AlertTriangle size={13} className="text-[var(--warn)]" aria-hidden="true" />
         Better put the skill under control
-        <CheckTaskButton assistantId={id} control label="Fix" testId="assistant-control-fix" />
+        <LegacySkillTask assistantId={id} skill={skill} control label="Create control task" testId="assistant-control-fix" />
       </span>
     );
   }
@@ -79,6 +81,7 @@ function ControlHint({ id }: { id: string }) {
 }
 
 export function AssistantJob({ view }: { view: AssistantPageView }) {
+  const [params] = useSearchParams();
   const [skillOpen, setSkillOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
 
@@ -105,8 +108,9 @@ export function AssistantJob({ view }: { view: AssistantPageView }) {
           <AssistantSkillMd key={view.id} assistantId={view.id} skill={view.skill} />
         </div>
         <div className="org-row">
-          <ControlHint id={view.id} />
+          <ControlHint id={view.id} skill={view.skill} />
         </div>
+        <SkillImprovements key={view.skill} id={view.id} initiallyOpen={params.get("skill") === "improve"} />
       </div>
       {editOpen && <AssistantSkillEdit view={view} onClose={() => setEditOpen(false)} />}
       {skillOpen && (

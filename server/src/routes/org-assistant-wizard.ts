@@ -260,6 +260,14 @@ export function createAssistantWizardRouter(deps: AssistantWizardRouteDeps): Hon
     if (control !== undefined && typeof control !== "boolean") return c.json({ error: "invalid_control" }, 400);
     const broken = brokenState(c);
     if (broken) return broken;
+    const read = readState(deps.leadsRoot);
+    if (read.ok) {
+      const assistants = read.state.assistants ?? {};
+      // Leadwright resolves an existing assistant id before trying a skill name.
+      const original = Object.hasOwn(assistants, skill) ? assistants[skill].skill : skill;
+      const owners = Object.values(assistants).filter((assistant) => assistant.status !== "archived" && assistant.skill === original);
+      if (owners.length > 1) return c.json({ error: "shared_skill_model_task_refused" }, 409);
+    }
     const args = ["skill", "check-task", "create", skill, ...(control === true ? ["--control", "on"] : [])];
     const outcome = await runOperatorCli(deps.leadwrightCheckoutRoot, args, operatorOptions);
     return projected(c, "skill check-task create", outcome, checkTaskCreatedView, true);

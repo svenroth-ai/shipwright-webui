@@ -28,6 +28,7 @@
 import { useSyncExternalStore } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
+import { useOrgChart } from "../../../hooks/useOrgChart";
 import { assistantKeys } from "../../../lib/assistantApi";
 import { postSkillCheckTask, wizardErrorText, writeOutcomeUnknown } from "../../../lib/assistantWizardApi";
 
@@ -108,4 +109,24 @@ export function CheckTaskButton({ assistantId, control, label, testId }: { assis
       ) : null}
     </>
   );
+}
+
+/** The older board workflow can edit its original skill. Shared changes use the
+ * scope-bound improvement preview so every affected assistant can be reviewed. */
+export function LegacySkillTask({ assistantId, skill, control, label, testId }: {
+  assistantId: string; skill: string; control: boolean; label: string; testId: string;
+}) {
+  const chart = useOrgChart();
+  const leads = chart.data?.leads;
+  if (!leads || chart.isError || leads[assistantId]?.skill !== skill) {
+    return <p className="org-meta">Skill ownership could not be confirmed.</p>;
+  }
+  const owners = Object.values(leads).filter((lead) => lead.skill === skill);
+  if (owners.length !== 1) return <p className="org-meta">Use the improvement preview to review a change to this shared skill.</p>;
+  return <details className="min-w-0">
+    <summary className="btn-outline btn-row-level cursor-pointer">Advanced model task</summary>
+    <p className="org-meta">Starting the board draft can use model credit and edit the original skill used by {leads[assistantId].name}.
+      The task leaves edits uncommitted.</p>
+    <CheckTaskButton assistantId={assistantId} control={control} label={label} testId={testId} />
+  </details>;
 }

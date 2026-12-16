@@ -75,7 +75,11 @@ export function intentView(raw: unknown, lenient = false): IntentView | null {
   const scenarios = items(raw.scenarios, "SCN");
   const nonGoals = items(raw.non_goals, "NG");
   if (capabilities === null || scenarios === null || nonGoals === null) return null;
-  return { purpose: cutWords(raw.purpose), capabilities, scenarios, nonGoals };
+  return {
+    purpose: cutWords(raw.purpose), capabilities, scenarios, nonGoals,
+    ...(raw.source === "derived" || raw.source === "written" ? { source: raw.source } : {}),
+    ...(typeof raw.confirmed === "boolean" ? { confirmed: raw.confirmed } : {}),
+  };
 }
 
 /** `wake options --new` -> the picker's options, each exactly the `wake.event` it stores. */
