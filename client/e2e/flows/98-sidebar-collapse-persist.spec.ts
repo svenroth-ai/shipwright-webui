@@ -24,7 +24,7 @@ test.describe("Desktop sidebar collapse — persisted (spec 98)", () => {
 
     // Default: expanded, full labels, collapse control present.
     await expect(page.getByTestId("sidebar-brand-logo")).toBeVisible();
-    await expect(page.getByText("Task Board")).not.toHaveClass(/sr-only/);
+    await expect(page.getByText("Task Board", { exact: true })).not.toHaveClass(/sr-only/);
     const collapseBtn = page.getByRole("button", { name: /collapse sidebar/i });
     await expect(collapseBtn).toBeVisible();
     await expect(page.getByRole("button", { name: /expand sidebar/i })).toHaveCount(0);
@@ -36,7 +36,7 @@ test.describe("Desktop sidebar collapse — persisted (spec 98)", () => {
     const aside = page.getByTestId("sidebar-inline");
     await expect(aside).toHaveClass(/w-\[224px\]/);
     await collapseBtn.click();
-    await expect(page.getByText("Task Board")).toHaveClass(/sr-only/);
+    await expect(page.getByText("Task Board", { exact: true })).toHaveClass(/sr-only/);
     const expandBtn = page.getByRole("button", { name: /expand sidebar/i });
     await expect(expandBtn).toBeVisible();
     await expect(aside).toHaveClass(/w-\[60px\]/);
@@ -50,12 +50,12 @@ test.describe("Desktop sidebar collapse — persisted (spec 98)", () => {
     // (SidebarNav.tsx's `railed ?` branch), so the logo is absent here.
     await page.reload();
     await expect(page.getByTestId("sidebar-inline")).toHaveClass(/w-\[60px\]/);
-    await expect(page.getByText("Task Board")).toHaveClass(/sr-only/);
+    await expect(page.getByText("Task Board", { exact: true })).toHaveClass(/sr-only/);
     await expect(page.getByRole("button", { name: /expand sidebar/i })).toBeVisible();
 
     // Expand back — clears the rail and updates storage.
     await page.getByRole("button", { name: /expand sidebar/i }).click();
-    await expect(page.getByText("Task Board")).not.toHaveClass(/sr-only/);
+    await expect(page.getByText("Task Board", { exact: true })).not.toHaveClass(/sr-only/);
     const storedAfterExpand = await page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY);
     expect(storedAfterExpand).toBe("false");
   });
