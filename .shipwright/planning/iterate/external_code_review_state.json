@@ -1,10 +1,10 @@
 {
   "status": "completed",
-  "timestamp": "2026-12-16T10:15:39.362899+00:00",
-  "provider": "openrouter",
-  "findings_count": 7,
+  "timestamp": "2026-12-16T13:21:21.150463+00:00",
+  "provider": null,
+  "findings_count": 5,
   "self_review_fallback_ran": false,
-  "reason": null,
+  "reason": "GLM + Codex: revise. Fixed: await authenticated ready before handing out the link; local host version resolved in the awaited start; Windows dir restriction failure falls back in-process; spawn racing link death falls back; no_proof probe treated as unusable; keep-close clears proxies. Not done: token-stub wait window (rare, self-heals after 5 s), integration tree-kill fixture try/finally. \u2014 only some provider legs could be itemized \u2014 the count (5) may understate what was found",
   "review_mode": "code",
   "marker_schema": 4,
   "verdicts": {

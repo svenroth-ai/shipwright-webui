@@ -328,15 +328,65 @@
     },
     "external_code": {
       "review_type": "external_code",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "completed",
+      "findings_count": 5,
+      "findings": [
+        {
+          "severity": null,
+          "category": null,
+          "file": "server/src/pty-host/host-launcher.ts` (~`selectPtySpawn`'s `spawn` wrapper, lines ~140–150)",
+          "line": null,
+          "finding": "The per-spawn fallback checks `host.isDead()` and then calls `host.spawn(...)`. But if the link dies between the check and the call, `createHostSpawnFn`'s own `link.isDead` guard throws (\"pty host link is down\"), which `selectPtySpawn` does not catch — the exception propagates as `PtySpawnFailedError` to the WS caller instead of falling back to the in-process spawn. This violates the stated contract \"a missing host must never cost the user their terminal\": the exact moment of link loss (host crash, pipe reset) can cost a user one terminal spawn.",
+          "suggestion": "Wrap `host.spawn(...)` in a try/catch inside the wrapper and fall back to `inProcess(shell, args, opts)` on throw (and set `fellBack`).  2. Category: edge-case | Severity: low",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": "server/src/pty-host/host-runtime.ts` — `readOrCreateToken` stub path",
+          "line": null,
+          "finding": "If the token file exists but is a fresh (<5 s old) short stub (crash between `wx` create and write, or a very slow racing writer), the function throws after only ~500 ms of waits, disabling hosted mode entirely until the operator deletes the file — with no self-heal. The spec's boundary artifact is the token; a transient stub shouldn't require manual intervention.",
+          "suggestion": "Extend the wait (e.g. retry with the mtime check for up to a few seconds) or replace any file that remains short after the wait regardless of mtime.  3. Category: edge-case | Severity: low",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": "server/src/pty-host/host-launcher.ts` — `connectOrStartHost` probe handling",
+          "line": null,
+          "finding": "A probe failure with reason `no_proof` (an impostor squatting the endpoint) is not in the \"present but unusable\" set, so the launcher proceeds to `installRuntime` + `startHost`: the spawned host dies immediately (POSIX live-probe exit / Windows pipe-name collision), then the 8 s poll retries against the impostor before throwing and falling back. No security hole (the token is never leaked), but the boot pays a full runtime copy + a wasted 8 s, and on Windows each retry spawns a process that dies via `runHost().catch(() => process.exit(1))`.",
+          "suggestion": "Treat `no_proof` like `auth_failed` — throw \"present but unusable\" and fall back immediately; optionally still log loudly so an operator investigates the squatter.  4. Category: bug | Severity: low",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": "server/src/pty-host/host-client.ts` — `close()` with `keep: true",
+          "line": null,
+          "finding": "In keep mode, `close()` deliberately leaves proxies unfinished, but they also stay registered in `this.proxies` with their callbacks held forever. Harmless today (the server exits right after), but if `HostLink` is ever reused outside shutdown this leaks listeners and would deliver a late `exit` frame to callbacks after \"silent detach\" semantics were promised.",
+          "suggestion": "On keep-close, clear the proxy map (or mark proxies done without invoking callbacks) so the link holds nothing after detach.  5. Category: test | Severity: low",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": "server/src/pty-host/select-pty-spawn.test.ts` / `host-client.test.ts",
+          "line": null,
+          "finding": "No test covers finding 1 (spawn racing the link death), and no test covers the token-stub path of `readOrCreateToken` beyond the happy/wrong-token cases. Given finding 1 is a spec-level contract (\"never cost the user their terminal\"), a regression here would pass the current suite.",
+          "suggestion": "Add a test where `host.isDead()` returns false but `host.spawn` throws, asserting the wrapper returns an in-process handle.",
+          "source": "external-review"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
-      "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "completed_at": "2026-12-16T13:21:21.141216+00:00",
+      "disposition": "GLM + Codex: revise. Fixed: await authenticated ready before handing out the link; local host version resolved in the awaited start; Windows dir restriction failure falls back in-process; spawn racing link death falls back; no_proof probe treated as unusable; keep-close clears proxies. Not done: token-stub wait window (rare, self-heals after 5 s), integration tree-kill fixture try/finally.",
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Findings\n\n**1. Category: bug | Severity: medium**\nFile: `server/src/pty-host/host-launcher.ts` (~`selectPtySpawn`'s `spawn` wrapper, lines ~140–150)\nFinding: The per-spawn fallback checks `host.isDead()` and then calls `host.spawn(...)`. But if the link dies between the check and the call, `createHostSpawnFn`'s own `link.isDead` guard throws (\"pty host link is down\"), which `selectPtySpawn` does not catch — the exception propagates as `PtySpawnFailedError` to the WS caller instead of falling back to the in-process spawn. This violates the stated contract \"a missing host must never cost the user their terminal\": the exact moment of link loss (host crash, pipe reset) can cost a user one terminal spawn.\nSuggestion: Wrap `host.spawn(...)` in a try/catch inside the wrapper and fall back to `inProcess(shell, args, opts)` on throw (and set `fellBack`).\n\n**2. Category: edge-case | Severity: low**\nFile: `server/src/pty-host/host-runtime.ts` — `readOrCreateToken` stub path\nFinding: If the token file exists but is a fresh (<5 s old) short stub (crash between `wx` create and write, or a very slow racing writer), the function throws after only ~500 ms of waits, disabling hosted mode entirely until the operator deletes the file — with no self-heal. The spec's boundary artifact is the token; a transient stub shouldn't require manual intervention.\nSuggestion: Extend the wait (e.g. retry with the mtime check for up to a few seconds) or replace any file that remains short after the wait regardless of mtime.\n\n**3. Category: edge-case | Severity: low**\nFile: `server/src/pty-host/host-launcher.ts` — `connectOrStartHost` probe handling\nFinding: A probe failure with reason `no_proof` (an impostor squatting the endpoint) is not in the \"present but unusable\" set, so the launcher proceeds to `installRuntime` + `startHost`: the spawned host dies immediately (POSIX live-probe exit / Windows pipe-name collision), then the 8 s poll retries against the impostor before throwing and […truncated]\n\n[openai] - **Category** spec  \n  **Severity** high  \n  **File** `server/src/pty-host/host-launcher.ts:219`  \n  **Finding** The launcher returns the persistent link before it authenticates. The probe authenticated a separate socket, so the host can disappear between the probe and the real handshake. A terminal opened in that window gets a queued proxy that later exits with `-1`, even though the in-process fallback is available.  \n  **Suggestion** Wait for authenticated `ready` before returning the host handle. Reject startup on handshake failure so `selectPtySpawn` can select the in-process backend.\n\n- **Category** regression  \n  **Severity** high  \n  **File** `server/src/pty-host/host-launcher.ts:212`  \n  **Finding** The asynchronous `ready` callback calls `hostVersionOf`, which synchronously reads the compiled host files. A `tsx` server sharing a data directory with a running compiled host can pass the probe and then throw `ENOENT` from the socket callback. The fallback catch cannot intercept that exception. The same path can fail if a deployment replaces the compiled files during startup.  \n  **Suggestion** Resolve the local host version inside the launcher's awaited startup path. If the compiled files are unavailable, select the in-process backend.\n\n- **Category** security  \n  **Severity** high  \n  **File** `server/src/pty-host/host-launcher.ts:161`  \n  **Finding** On Windows, startup proceeds to read or create the token even when restricting the host directory fails. The `0600` mode does not provide a Windows ACL, so a token created under a directory readable by another account can be exposed. The token grants terminal control, and the same directory holds the executable runtime copy.  \n  **Suggestion** Fall back to in-process PTYs when directory restriction fails. Verify the effective ACLs on the directory and any existing token and runtime files before reuse.\n\n- **Category** test  \n  **Severity** medium  \n  **File** `server/src/pty-host/host-real.integrati […truncated]",
+      "verdicts": {
+        "openai": "revise",
+        "glm": "revise"
+      }
     },
     "spec": {
       "review_type": "spec",
