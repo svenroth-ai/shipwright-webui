@@ -271,6 +271,7 @@ for (const viewport of [PHONE, TABLET, TABLET_WIDE, DESKTOP]) {
         await setActiveProject(page, project.projectId);
         await page.goto("/settings");
         await observe(page, "settings switch", page.locator(".sw-switch:visible").first());
+        await page.goto("/settings/task-states");
         await expect(page.getByTestId("task-states-list").locator(".sw-chip").first()).toHaveCSS("background-color", "rgb(245, 245, 244)");
         await shot(page, "settings");
         await page.goto(`/projects/${project.projectId}/log`);

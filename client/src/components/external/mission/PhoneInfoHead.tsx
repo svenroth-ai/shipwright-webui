@@ -11,6 +11,7 @@ import type { ExternalTask } from "../../../lib/externalApi";
 import type { MissionLiveModel } from "../../../hooks/useMissionLive";
 import type { ArtifactDescriptor } from "../../../lib/missionContextApi";
 import { useStandaloneView } from "../../../lib/standaloneView";
+import { useWidthClass } from "../../../hooks/useWidthClass";
 import { ProjectChipMenu } from "../ProjectChipMenu";
 import { WatchedByControl } from "../WatchedByControl";
 import { Instruments } from "./Instruments";
@@ -34,6 +35,8 @@ interface Props {
 
 export function PhoneInfoHead({ task, rail, viewing, shown, onBack }: Props) {
   const standalone = useStandaloneView();
+  // A tablet in this layout shows the project, Grade · Tests · Serves and Shiplog in its header.
+  const headerHasThem = useWidthClass() !== "compact";
   if (viewing) {
     return (
       <button type="button" className="task-viewer-back compact-tab-surface" data-testid="info-viewer-back" onClick={onBack}>
@@ -45,18 +48,20 @@ export function PhoneInfoHead({ task, rail, viewing, shown, onBack }: Props) {
   return (
     <>
       <div className="task-phone-chips compact-tab-surface">
-        <ProjectChipMenu task={task} />
+        {!headerHasThem && <ProjectChipMenu task={task} />}
         {shown && <WatchedByControl key={task.taskId} taskId={task.taskId} placement="panel" />}
       </div>
-      <div className="task-phone-instruments compact-tab-surface">
-        <Instruments task={task} />
-        {!standalone && (
-          <Link to={SHIPS_LOG_ROUTE} className="task-phone-log" data-testid="mission-open-ships-log">
-            <BookOpen size={14} aria-hidden="true" />
-            Shiplog
-          </Link>
-        )}
-      </div>
+      {!headerHasThem && (
+        <div className="task-phone-instruments compact-tab-surface">
+          <Instruments task={task} />
+          {!standalone && (
+            <Link to={SHIPS_LOG_ROUTE} className="task-phone-log" data-testid="mission-open-ships-log">
+              <BookOpen size={14} aria-hidden="true" />
+              Shiplog
+            </Link>
+          )}
+        </div>
+      )}
       <MissionLeftPanel {...rail} part="about" description={task.description?.trim() || null} />
     </>
   );

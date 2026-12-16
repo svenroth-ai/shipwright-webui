@@ -94,7 +94,7 @@ test.describe("Runtime badge hidden when only one runtime is available", () => {
 
   // @covers FR-01.01
   test("Settings shows the Codex Light limitation note once, instead of on the task", async ({ page }) => {
-    await page.goto("/settings");
+    await page.goto("/settings/codex");
     await expect(page.getByTestId("settings-page")).toBeVisible();
 
     const hint = page.getByTestId("settings-codex-light-limitation-hint");

@@ -3,7 +3,8 @@
  *
  * Phone: Settings is a list that opens one card per page, left again with the back
  * arrow; every control sits below its help text; 16px fields; Diagnostics and
- * More fit the width. Tablet and desktop keep every card on one page.
+ * More fit the width. Tablet and desktop show the same list as a side navigation
+ * beside the chosen card.
  */
 import { test, expect } from "@playwright/test";
 import { cleanupBoard, seedBoard, type BoardFixture } from "../helpers/board-fixture";
@@ -77,23 +78,26 @@ test.describe("phone", { tag: ["@FR-01.38"] }, () => {
     await open(page, "/settings/reminder-mail");
     await page.locator("#reminder-mail-recipient").fill("typed@example.test");
     await page.setViewportSize({ width: 844, height: 390 });
-    await expect(page.getByTestId("standalone-view-card")).toBeVisible();
+    await expect(page.getByTestId("settings-side-nav")).toBeVisible();
+    await expect(page.getByTestId("settings-reminder-mail")).toBeVisible();
     await expect(page.locator("#reminder-mail-recipient")).toHaveValue("typed@example.test");
     await page.setViewportSize(PHONE);
-    await expect(page.getByTestId("standalone-view-card")).toBeHidden();
+    await expect(page.getByTestId("settings-side-nav")).toHaveCount(0);
     await expect(page.locator("#reminder-mail-recipient")).toHaveValue("typed@example.test");
   });
 
-  test("typing on a landscape phone survives turning to the upright list and back", async ({ page }) => {
+  test("typing on a landscape phone survives turning upright and back", async ({ page }) => {
     await page.setViewportSize({ width: 844, height: 390 });
     await open(page, "/settings");
     await page.locator("#reminder-mail-recipient").fill("typed@example.test");
+    await page.getByTestId("settings-nav-task-states").click();
     await page.getByTestId("task-state-add").click();
     await page.locator('[data-testid^="task-state-label-new-"]').fill("Waiting on client");
     await page.setViewportSize(PHONE);
-    await expect(page.getByRole("list", { name: "Settings groups" })).toBeVisible();
-    for (const [, , testId] of CARDS) await expect(page.getByTestId(testId)).toBeHidden();
-    await expect(page.getByRole("textbox")).toHaveCount(0);
+    // upright, the address names one card: that card has its own page, the others are out of sight
+    await expect(page.getByTestId("settings-header").getByRole("heading")).toHaveText("Task states");
+    for (const [id, , testId] of CARDS) if (id !== "task-states") await expect(page.getByTestId(testId)).toBeHidden();
+    await expect(page.locator("#reminder-mail-recipient")).toBeHidden();
     expect(await overflow(page)).toEqual([]);
     await touchRules(page);
     await page.setViewportSize({ width: 844, height: 390 });
@@ -210,27 +214,39 @@ test.describe("tablet", { tag: ["@FR-01.38"] }, () => {
   test.use({ hasTouch: true, isMobile: true, viewport: TABLET });
 
   test("buttons are drawn at touch height, drop-downs have the chevron and the active segment stands out", async ({ page }) => {
-    await open(page, "/settings");
+    await open(page, "/settings/task-states");
     await page.getByTestId("task-state-add").click();
-    const drawn = [page.getByTestId("task-state-add"), page.getByTestId("stack-profiles-create-btn"), page.getByRole("button", { name: "Move up" }).first()];
+    const drawn = [page.getByTestId("task-state-add"), page.getByRole("button", { name: "Move up" }).first()];
     for (const button of drawn) expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await open(page, "/settings/stack-profiles");
+    expect((await page.getByTestId("stack-profiles-create-btn").boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await open(page, "/settings/terminal");
     const select = page.getByTestId("settings-terminal-appearance-select");
     await expect(select).toHaveCSS("appearance", "none");
     await expect(select).toHaveCSS("background-image", /svg/);
+    await open(page, "/settings/codex");
     const group = page.getByRole("radiogroup", { name: "Runtime" });
     await expect(group).toHaveCSS("background-color", "rgb(231, 229, 228)");
     await expect(group.getByRole("radio", { checked: true })).toHaveCSS("font-weight", "600");
     await expect(group.getByRole("radio", { checked: true })).toHaveCSS("font-size", "16px");
     await expect(group.getByRole("radio", { checked: false })).toHaveCSS("color", "rgb(68, 64, 60)");
+    await open(page, "/settings/actions");
     await expect(page.locator(".actions-state").first()).toHaveCSS("color", "rgb(68, 64, 60)");
   });
 
-  test("Settings shows every card on one page with touch sizes", async ({ page }) => {
+  test("Settings shows a side navigation and one card at a time with touch sizes", async ({ page }) => {
     await open(page, "/settings");
-    for (const [, , testId] of CARDS) await expect(page.getByTestId(testId)).toBeVisible();
-    await expect(page.getByTestId("page-back")).toHaveCount(0);
-    expect(await overflow(page)).toEqual([]);
-    await touchRules(page);
+    const nav = page.getByTestId("settings-side-nav");
+    await expect(nav.getByRole("link")).toHaveCount(CARDS.length);
+    await expect(page.getByTestId("settings-reminder-mail")).toBeVisible();
+    for (const [id, , testId] of CARDS) {
+      await open(page, `/settings/${id}`);
+      await expect(page.getByTestId(testId)).toBeVisible();
+      await expect(page.getByTestId(`settings-nav-${id}`)).toHaveAttribute("aria-current", "page");
+      await expect(page.getByTestId("page-back")).toHaveCount(0);
+      expect(await overflow(page), id).toEqual([]);
+      await touchRules(page);
+    }
   });
 
   test("Diagnostics and More fit with touch sizes", async ({ page }) => {
@@ -245,16 +261,24 @@ test.describe("tablet", { tag: ["@FR-01.38"] }, () => {
 test.describe("desktop", { tag: ["@FR-01.38"] }, () => {
   test.use({ viewport: DESKTOP });
 
-  test("Settings keeps every card on one page, also by a card address", async ({ page }) => {
+  test("Settings lists the sections beside the chosen card, also by a card address", async ({ page }) => {
     await open(page, "/settings/terminal");
-    for (const [, , testId] of CARDS) await expect(page.getByTestId(testId)).toBeVisible();
+    await expect(page.getByTestId("settings-side-nav").getByRole("link")).toHaveCount(CARDS.length);
+    for (const [id, , testId] of CARDS) {
+      if (id === "terminal") await expect(page.getByTestId(testId)).toBeVisible();
+      else await expect(page.getByTestId(testId)).toBeHidden();
+    }
+    await page.getByTestId("settings-nav-codex").click();
+    await expect(page).toHaveURL((u) => u.pathname === "/settings/codex");
+    await expect(page.getByTestId("settings-codex")).toBeVisible();
+    await expect(page.getByTestId("settings-terminal")).toBeHidden();
     await expect(page.getByTestId("page-back")).toHaveCount(0);
     expect(await overflow(page)).toEqual([]);
     expect(await measure(page, "smallText(12)")).toEqual([]);
   });
 
   test("the keyboard reaches the task-state controls with a visible focus", async ({ page }) => {
-    await open(page, "/settings");
+    await open(page, "/settings/task-states");
     await page.getByTestId("task-state-add").focus();
     await page.keyboard.press("Enter");
     const name = page.locator('[data-testid^="task-state-label-new-"]');

@@ -189,7 +189,7 @@ test.describe("Iterate terminal-renderer-toggle — renderer override (real brow
 
     const task = await createBareTask(page, request);
     try {
-      await page.goto("/settings");
+      await page.goto("/settings/terminal");
       const box = page.getByTestId("settings-terminal-gpu-checkbox");
       await expect(box).toBeVisible({ timeout: 15_000 });
       // Ships off by default — this is what a user sees on a fresh browser.
@@ -213,7 +213,7 @@ test.describe("Iterate terminal-renderer-toggle — renderer override (real brow
       ).toContain(`${RENDERER_LOG}webgl`);
 
       // And back off again — the opt-out must persist just as hard.
-      await page.goto("/settings");
+      await page.goto("/settings/terminal");
       const box2 = page.getByTestId("settings-terminal-gpu-checkbox");
       await expect(box2).toBeChecked();
       await box2.uncheck();

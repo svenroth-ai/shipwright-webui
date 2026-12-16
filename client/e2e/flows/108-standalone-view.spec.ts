@@ -8,7 +8,7 @@ import { test, expect } from "@playwright/test";
 test.describe("Standalone view (iterate-2026-10-30)", () => {
   // @covers FR-01.03
   test("Settings switch hides Triage and redirects its route", async ({ page }) => {
-    await page.goto("/settings");
+    await page.goto("/settings/standalone-view");
     const nav = page.getByRole("link", { name: /^Triage/ });
     await expect(nav).toBeVisible();
 
@@ -19,7 +19,7 @@ test.describe("Standalone view (iterate-2026-10-30)", () => {
     await expect(page).toHaveURL(/\/$/);
 
     await page.reload();
-    await page.goto("/settings");
+    await page.goto("/settings/standalone-view");
     await expect(page.getByTestId("standalone-view-toggle")).toBeChecked();
     await expect(page.getByRole("link", { name: /^Triage/ })).toHaveCount(0);
 

@@ -1,7 +1,8 @@
 /*
  * SettingsSideNav — the tablet and desktop Settings list: the same sections as
  * the phone's list (settingsSections), as a side navigation beside the chosen
- * card (FR-01.38). The active row is marked with aria-current.
+ * card (FR-01.38). The active row is marked with aria-current. Rows replace the
+ * history entry, like tabs: Back leaves Settings instead of stepping through sections.
  */
 import { Link } from "react-router-dom";
 

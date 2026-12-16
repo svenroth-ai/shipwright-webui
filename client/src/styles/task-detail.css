@@ -57,6 +57,14 @@
   font-size: 13px; font-weight: 600;
 }
 
+/* The Shiplog link in a tablet's header (FR-01.38): same look, sized for a header row. */
+.task-tablet-log {
+  display: inline-flex; min-height: 32px; align-items: center; gap: 6px; padding: 0 10px;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--body);
+  font-size: 13px; font-weight: 600;
+}
+html[data-input="touch"] .task-tablet-log { min-height: 44px; }
+
 /* ── phone: back from an opened file or document ───────────────────────────── */
 .task-viewer-back {
   display: flex; width: 100%; min-height: 44px; flex-shrink: 0; align-items: center; gap: 4px; padding: 0 10px;

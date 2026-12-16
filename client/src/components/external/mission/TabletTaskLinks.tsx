@@ -17,7 +17,7 @@ export function TabletTaskLinks({ task }: { task: ExternalTask }) {
     <>
       <ProjectChipMenu task={task} />
       {!standalone && (
-        <Link to={SHIPS_LOG_ROUTE} className="task-phone-log" data-testid="mission-open-ships-log-header">
+        <Link to={SHIPS_LOG_ROUTE} className="task-tablet-log" data-testid="mission-open-ships-log-header">
           <BookOpen size={14} aria-hidden="true" />
           Shiplog
         </Link>
