@@ -1,0 +1,113 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-16-settings-nav-polish",
+    "date": "2026-12-16",
+    "unit": {
+      "status": "passed",
+      "passed": 6314,
+      "skipped": 0,
+      "total": 6314
+    },
+    "integration": {
+      "status": "not_run"
+    },
+    "pgtap": {
+      "status": "not_run"
+    },
+    "e2e": {
+      "status": "partial",
+      "passed": 56,
+      "skipped": 3,
+      "total": 59
+    },
+    "design_fidelity": {
+      "status": "not_run"
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "Tablet/desktop Settings shows the first card and a side navigation when no section is in the address",
+          "disposition": "tested",
+          "evidence": "client/src/pages/SettingsPage.sidenav.test.tsx (820 and 1440 px) and e2e/flows/117-settings-diag-more.spec.ts"
+        },
+        {
+          "behavior": "The chosen section shows alone and its row carries aria-current",
+          "disposition": "tested",
+          "evidence": "client/src/pages/SettingsPage.sidenav.test.tsx and e2e/flows/117-settings-diag-more.spec.ts"
+        },
+        {
+          "behavior": "Choosing a side-navigation row opens that section at /settings/<id>",
+          "disposition": "tested",
+          "evidence": "client/src/pages/SettingsPage.sidenav.test.tsx and e2e/flows/117-settings-diag-more.spec.ts"
+        },
+        {
+          "behavior": "A phone keeps the list page and has no side navigation",
+          "disposition": "tested",
+          "evidence": "client/src/pages/SettingsPage.sidenav.test.tsx and client/src/pages/SettingsPage.phone.test.tsx"
+        },
+        {
+          "behavior": "Observation sources rows are padded panel rows and Refresh sources is the shared button",
+          "disposition": "tested",
+          "evidence": "client/src/components/org/observationViews.test.tsx"
+        },
+        {
+          "behavior": "Inbox and Triage filter pills are light with the chosen one dark at phone, tablet and desktop width",
+          "disposition": "tested",
+          "evidence": "e2e/flows/126-tablet-header-and-pills.spec.ts and client/src/styles/on-photo-legibility.test.ts"
+        },
+        {
+          "behavior": "A focused filter pill shows a dark focus mark inside the pill",
+          "disposition": "tested",
+          "evidence": "e2e/flows/126-tablet-header-and-pills.spec.ts"
+        },
+        {
+          "behavior": "The tablet Task Detail header carries Grade, Tests, Serves, the project and the Shiplog link",
+          "disposition": "tested",
+          "evidence": "client/src/components/external/mission/MissionTopRow.tablet.test.tsx and e2e/flows/126-tablet-header-and-pills.spec.ts"
+        },
+        {
+          "behavior": "The tablet Info tab does not repeat those items and a real phone keeps them in Info",
+          "disposition": "tested",
+          "evidence": "client/src/components/external/taskDetailPhone.test.tsx and e2e/flows/126-tablet-header-and-pills.spec.ts"
+        },
+        {
+          "behavior": "Native iPhone and iPad rendering of the new Settings navigation and pills",
+          "disposition": "untestable",
+          "reason_code": "requires-physical-device",
+          "reason": "only Chromium is available here; native device checks are a separate pending step of the campaign"
+        }
+      ],
+      "counts": {
+        "testable": 9,
+        "tested": 9,
+        "untestable": 1,
+        "untested_testable": 0
+      },
+      "enumeration_basis": {
+        "acs": 4,
+        "covered_acs": 4
+      }
+    },
+    "surface_verification": {
+      "surface": "web",
+      "runner": "node client/e2e/isolated-stack.mjs --project=chromium client/e2e/flows/117-settings-diag-more.spec.ts client/e2e/flows/126-tablet-header-and-pills.spec.ts client/e2e/flows/04-settings.spec.ts",
+      "exit_code": 0,
+      "tests_run": 23,
+      "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\settings-nav-polish-gaps\\.shipwright\\runs\\iterate-2026-12-16-settings-nav-polish\\surface_verification.log",
+      "timestamp": "2026-12-16T10:20:58.961Z",
+      "attempts": 1
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-16-settings-nav-polish",
+    "commit": "cd460e85dd94a477c8481a8e0380b3d2b5b8f9db",
+    "dirty": false,
+    "base": null,
+    "release": null
+  }
+}

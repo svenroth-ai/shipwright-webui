@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-16-settings-nav-polish",
+  "date": "2026-12-16",
+  "section": "Iterate - change: settings side navigation and polish gaps",
+  "title": "Settings shows a side navigation beside one card on tablet and desktop",
+  "context": "The phone shows Settings as a list that opens one card; tablet and desktop showed every card on one page. The closing comparison of mobile-app-polish also listed filter pills, an unstyled Observation sources panel and a tablet Task Detail header drawn differently from the other widths.",
+  "decision": "Tablet and desktop use the same section list as a side navigation (SettingsSideNav) beside the chosen card; the other cards stay mounted but hidden so typed input survives a rotation. Filter pills share one light look at every width. Observation sources uses panel rows and the shared button. The tablet Task Detail header carries the chips, project and Shiplog.",
+  "consequences": "Settings shows one card at a time on wide screens, so tests and links use /settings/<id>. An unknown id shows the first card on a wide screen while the address keeps the id. The Settings route visual baselines change and are regenerated on Linux.",
+  "rationale": "Matches the phone and the approved prototype (settings-desk.png): one card at a time, navigation on the left.",
+  "rejected": "One long page with an anchor list (not the phone or prototype model); redirecting an unknown id to /settings (races the async install section).",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
+}
