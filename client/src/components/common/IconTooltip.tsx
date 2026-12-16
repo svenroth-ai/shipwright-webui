@@ -78,8 +78,9 @@ export function IconTooltipLayer() {
       if (el && (e.target === document || (e.target instanceof Node && e.target.contains(el)))) hide();
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      // Closed on purpose: it stays closed until the pointer leaves the control.
+      // Escape closes it on purpose; Enter / Space acts on the control, which may rename or move it.
+      // Either way it stays closed until the pointer leaves the control.
+      if (e.key !== "Escape" && e.key !== "Enter" && e.key !== " ") return;
       pressed.current = current.current;
       hide();
     };

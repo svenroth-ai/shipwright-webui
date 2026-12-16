@@ -26,6 +26,7 @@ async function auditIconOnly(page: Page): Promise<{ named: string[]; unnamed: st
       if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? "";
       if (!(node instanceof HTMLElement)) return "";
       if (node.classList.contains("sr-only") || node.getAttribute("aria-hidden") === "true") return "";
+      if (getComputedStyle(node).display === "none") return "";
       return Array.from(node.childNodes).map(words).join("");
     };
     const named: string[] = [];
@@ -90,6 +91,29 @@ test.describe("A5 hover text for icon-only buttons", { tag: ["@FR-01.38"] }, () 
     await expect(page.getByTestId("icon-tooltip")).toHaveText(`Task state: ${label}`);
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("icon-tooltip")).toHaveCount(0);
+  });
+
+  test("a control whose label the narrow title bar hides still gets its tooltip", async ({ page, request }) => {
+    board = await seedBoard(page, request, "Narrow bar");
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await page.goto("/");
+    const seg = page.getByTestId("view-toggle-board");
+    await expect(seg).toBeVisible({ timeout: 35_000 });
+    // narrow the bar until the header fit level hides the words (the level depends on the content, not a fixed width)
+    let hidden = false;
+    for (const width of [1000, 900, 820, 760, 700, 640, 600]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.waitForTimeout(250);
+      if (!(await seg.locator(".view-toggle-label").isVisible())) { hidden = true; break; }
+    }
+    expect(hidden, "some width hides the Board / List words").toBe(true);
+    await seg.hover();
+    await expect(page.getByTestId("icon-tooltip")).toHaveText("Board");
+    const create = page.getByTestId("create-menu-primary");
+    if (await create.isVisible()) {
+      await create.hover();
+      await expect(page.getByTestId("icon-tooltip")).toHaveText(/new/i);
+    }
   });
 
   test("keyboard focus shows the tooltip at once and opening a menu does not break its trigger", async ({ page, request }) => {

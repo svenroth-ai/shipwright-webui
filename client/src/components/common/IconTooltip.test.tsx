@@ -68,6 +68,21 @@ describe("IconTooltipLayer (design-check A5)", () => {
     expect(screen.queryByTestId("icon-tooltip")).toBeNull();
   });
 
+  it("closes when Enter acts on the focused control, since the control may change", () => {
+    setup();
+    const btn = screen.getByTestId("active");
+    btn.matches = () => true;
+    act(() => { btn.focus(); });
+    expect(screen.queryByTestId("icon-tooltip")).not.toBeNull();
+    fireEvent.keyDown(btn, { key: "Enter" });
+    expect(screen.queryByTestId("icon-tooltip")).toBeNull();
+  });
+
+  it("an icon-only control whose label a stylesheet hides still gets a tooltip", () => {
+    render(<button aria-label="Board" data-testid="seg"><svg /><span style={{ display: "none" }}>Board</span></button>);
+    expect(resolveTooltipTarget(screen.getByTestId("seg"))?.text).toBe("Board");
+  });
+
   it("keyboard focus shows it at once and a scroll elsewhere keeps it", () => {
     setup();
     const btn = screen.getByTestId("active");

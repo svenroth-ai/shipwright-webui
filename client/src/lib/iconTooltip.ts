@@ -21,6 +21,8 @@ function visibleText(node: Node): string {
   if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? "";
   if (!(node instanceof HTMLElement)) return "";
   if (node.classList.contains("sr-only") || node.getAttribute("aria-hidden") === "true") return "";
+  // A label a stylesheet hides at a narrow width (`.fit-label`, `hidden lg:inline`) leaves an icon-only control.
+  if (getComputedStyle(node).display === "none") return "";
   return Array.from(node.childNodes).map(visibleText).join("");
 }
 
