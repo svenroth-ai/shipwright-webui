@@ -99,3 +99,29 @@ html[data-input="touch"] .org-sheet-body label:has(> input[type="checkbox"]) { d
 .org-card .sw-seg-item { white-space: nowrap; overflow-wrap: normal; }
 /* The assistant page shares the Inbox scroller; it starts as high as the other Org pages. */
 html[data-width="compact"] .inbox-scroll.org-ground { padding-top: 0; }
+
+/* Keep the review on a light reading surface, even over a photo. The
+   confirmation lives in a portal. Keep its opener mounted for focus return. */
+.sw-sheet-scrim:has(+ .sw-sheet .skill-review) { backdrop-filter: blur(3px); }
+:is(.skill-dialog, .sw-sheet):has(.skill-review[data-confirming="true"]) { opacity: 0; }
+.skill-dialog > div:first-child { border-color: var(--g200); }
+.skill-dialog > div:first-child p, .form-sheet:has(.skill-review) > .form-sheet-subtitle {
+  font-size: 14px; line-height: 20px; color: var(--g700);
+}
+.skill-review {
+  display: grid; gap: 16px; min-width: 0; padding: 16px 20px 0;
+  color: var(--g900); background: white; font-size: 15px; line-height: 22px;
+}
+.skill-review > :last-child:not(:has(.skill-footer)):not(.skill-footer) { padding-bottom: 16px; }
+.skill-outcome {
+  display: grid; gap: 8px; margin: 0; padding: 16px; border-radius: 12px;
+  background: #eef7f5; color: #173e38;
+}
+.skill-outcome h3 { font-size: 17px; line-height: 23px; font-weight: 650; }
+.skill-method { color: #14665b; font-size: 14px; font-weight: 600; }
+.skill-review summary:not(.btn-outline) { color: #10665a; font-weight: 600; }
+.skill-review pre { background: var(--g100); color: var(--g900); padding: 12px; border-radius: 8px; font-size: 14px; }
+.skill-review .skill-note, .skill-audience { font-size: 14px; line-height: 20px; color: var(--g700); }
+.skill-footer { border-top: 1px solid var(--g200); margin-inline: -20px; padding: 12px 20px; }
+.skill-confirm-title { display: block; margin-bottom: 8px; overflow-wrap: anywhere; }
+.sw-confirm:has(.skill-confirm-title) .sw-confirm-foot > button { min-height: 44px; }

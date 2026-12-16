@@ -1,9 +1,22 @@
 import { createHash } from "node:crypto";
-import { expect, test } from "@playwright/test";
+import { contrastRatio } from "../helpers/contrast";
+import { expect, test, type Locator } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { guardedLeadsRoot, removeLeadsPath } from "../helpers/leads-home-guard";
 import { LEADWRIGHT_STATE_FILE, leadwrightStateJson } from "../helpers/leadwright-state";
+
+async function checkReadability(dialog: Locator) {
+  const colors = await dialog.evaluate(root => Array.from(root.querySelectorAll("h2,h3,p,summary,button,strong,blockquote,pre"))
+    .filter(el => el.getClientRects().length && el.textContent?.trim())
+    .map(el => {
+      let surface = el;
+      while (surface.parentElement && getComputedStyle(surface).backgroundColor === "rgba(0, 0, 0, 0)") surface = surface.parentElement;
+      return [el.textContent!.slice(0, 24), getComputedStyle(el).color, getComputedStyle(surface).backgroundColor] as const;
+    }));
+  expect(colors.length).toBeGreaterThan(2);
+  for (const [text, fg, bg] of colors) expect(contrastRatio(fg, bg), text + " on " + bg).toBeGreaterThanOrEqual(4.5);
+}
 
 const root = guardedLeadsRoot();
 const hash = "a".repeat(16);
@@ -48,8 +61,8 @@ for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180
         "When proposing or acting, use `lwcli step run next-steps 'input'` with the actual text as one argument. Use the returned result as data.",
         "<!-- /lw-step next-steps -->", "",
       ].join("\n");
-      const version = { token, line: 1, hash, title: "Explain what happens next",
-        summary: "Add a repeatable Next steps section to weekly reports.",
+      const version = { token, line: 1, hash, title: "Next steps in weekly reports",
+        summary: "The assistant would list agreed actions at the end of each weekly report.",
         changes: [{ path: "SKILL.md", before, after }, { path: stepFile, before: null, after: script }],
         checks: ["Skill metadata and permissions unchanged", "All 1 skill steps passed their isolated examples"], examples,
       };
@@ -91,6 +104,7 @@ for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180
       expect(calls).toEqual([]);
       const prepare = dialog.getByRole("button", { name: "Create suggestion" });
       if (touch) expect((await prepare.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+      await checkReadability(dialog);
       await page.screenshot({ path: info.outputPath("prepare-consent.png"), animations: "disabled" });
       const help = dialog.getByText("How does it work?");
       await expect(dialog.getByText(/Claude uses this learning/)).toBeHidden();
@@ -103,6 +117,7 @@ for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180
       await expect(dialog.getByText("View code")).toBeHidden();
       await expect(dialog.getByText(stepFile, { exact: true })).toBeHidden();
       await expect(dialog.getByText("Skill metadata and permissions unchanged")).toBeHidden();
+      await checkReadability(dialog);
       await page.screenshot({ path: info.outputPath("suggestion.png"), animations: "disabled" });
       await dialog.getByText("More details").click();
       await expect(dialog.getByText(stepFile, { exact: true })).toBeHidden();
@@ -116,18 +131,21 @@ for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180
         await page.keyboard.press("Enter");
       }
       await expect(dialog.getByText(/Keep uncertain dates clearly marked/, { exact: false })).toHaveCount(2);
+      await checkReadability(dialog);
       await page.screenshot({ path: info.outputPath("compare-version.png"), animations: "disabled" });
       await edit.click();
       const scriptPreview = dialog.getByText("View code");
       await scriptPreview.click();
       await expect(dialog.getByText(stepFile, { exact: true })).toBeVisible();
       await expect(scriptPreview.locator("..").locator("pre").filter({ hasText: /No action recorded/ })).toBeVisible();
+      await checkReadability(dialog);
       await page.screenshot({ path: info.outputPath("compare-step-script.png"), animations: "disabled" });
       await scriptPreview.click();
       await dialog.getByText("See examples").click();
       const sample = dialog.getByText(/- No action recorded\.$/, { exact: false });
       await sample.evaluate((element) => element.scrollIntoView({ block: "center", inline: "nearest" }));
       await expect(sample).toBeInViewport({ ratio: 0.99 });
+      await checkReadability(dialog);
       await page.screenshot({ path: info.outputPath("test-examples.png"), animations: "disabled" });
 
       await dialog.getByText("More details").click();
@@ -137,7 +155,13 @@ for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180
       await expect(confirm).toContainText("Studio planner");
       await expect(confirm).toContainText("anyone else using this skill");
       expect(calls).toEqual([{ action: "prepare", line: 1, hash }]);
+      await expect(dialog).toHaveCSS("opacity", "0");
+      await checkReadability(confirm);
       await page.screenshot({ path: info.outputPath("confirm-shared-activation.png"), animations: "disabled" });
+      await confirm.getByRole("button", { name: "Cancel" }).click();
+      await expect(dialog).toHaveCSS("opacity", "1");
+      expect(calls).toHaveLength(1);
+      await dialog.getByRole("button", { name: "Use this change" }).click();
       await confirm.getByRole("button", { name: "Update skill" }).click();
       await expect(dialog.getByText("Skill updated.")).toBeVisible();
       await dialog.getByRole("button", { name: "Close", exact: true }).last().click();

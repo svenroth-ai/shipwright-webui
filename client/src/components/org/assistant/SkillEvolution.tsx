@@ -25,10 +25,12 @@ export function SkillEvolutionButton({ id, skill, learning, words }: { id: strin
 function VersionDetails({ version }: { version: EvolutionVersion }) {
   const usesCode = version.changes.some(change => change.path !== "SKILL.md" && change.after !== null);
   return <div className="grid min-w-0 gap-2 [overflow-wrap:anywhere]">
-    <h3 className="text-lg font-semibold leading-snug">{version.title}</h3>
-    <p>{version.summary}</p>
-    <p className="org-meta">{usesCode ? "Code handles this step." : "Only the instructions change."}</p>
-    <details className="min-w-0 border-t border-[var(--color-border)]">
+    <div className="skill-outcome">
+      <h3>{version.title}</h3>
+      <p>{version.summary}</p>
+      <p className="skill-method">{usesCode ? "Code handles this step." : "Only the instructions change."}</p>
+    </div>
+    <details className="min-w-0">
       <summary className="min-h-11 cursor-pointer content-center font-medium">More details</summary>
       <div className="grid min-w-0 gap-2">
         {version.examples.length > 0 && <details>
@@ -114,20 +116,20 @@ function SkillEvolutionDialog({ id, skill, learning, words, close }: {
   const showOwners = view && (view.draft || view.current);
   const closeButton = <button type="button" className={button} disabled={busy} onClick={close}>Close</button>;
   return <FormDialog open fit onOpenChange={(next) => { if (!next && !busy) close(); }}
-    className="fixed left-1/2 top-1/2 z-50 flex max-h-[90dvh] w-[min(38rem,calc(100%-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl bg-[var(--surface-form,#f8f6f3)]"
+    className="skill-dialog fixed left-1/2 top-1/2 z-50 flex max-h-[90dvh] w-[min(38rem,calc(100%-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl bg-white shadow-xl"
     testId="skill-evolution" title={preparing ? "Improve this skill" : view?.draft ? "Suggested change" : "Skill changes"}
     subtitle={preparing ? "See how this learning could improve the way your assistant works." :
       view?.draft ? "You decide whether to use this change." : "Changes take effect in new sessions."}>
-    <div className="org-form min-h-0 content-start overflow-y-auto [overflow-wrap:anywhere]">
+    <div className="skill-review min-h-0 content-start overflow-y-auto [overflow-wrap:anywhere]" data-confirming={!!decision}>
       {preparing && <div className="grid gap-3">
-        {words && <blockquote className="max-h-32 overflow-auto border-l-2 border-[var(--color-border)] pl-3">{words}</blockquote>}
+        {words && <blockquote className="skill-outcome max-h-32 overflow-auto">{words}</blockquote>}
         <p>Creating a suggestion costs up to USD 0.50 from this assistant’s budget.</p>
-        <p className="org-meta">A new suggestion replaces any earlier draft. Your skill stays the same until you approve the change.</p>
+        <p className="skill-note">A new suggestion replaces any earlier draft. Your skill stays the same until you approve the change.</p>
         <details>
           <summary className="min-h-11 cursor-pointer content-center font-medium">How does it work?</summary>
           <p>Claude uses this learning, the skill’s instructions and relevant parts of its files to suggest an improvement.</p>
         </details>
-        <div className="org-actions justify-end">{closeButton}<button type="button" className="btn-primary" disabled={busy}
+        <div className="org-actions skill-footer justify-end">{closeButton}<button type="button" className="btn-primary" disabled={busy}
           onClick={() => change.mutate({ action: "prepare", ...learning })}>Create suggestion</button></div>
       </div>}
       {busy && <p role="status">{change.variables?.action === "prepare" && change.isPending ? "Preparing your suggestion…" : "Checking the skill…"}</p>}
@@ -139,15 +141,15 @@ function SkillEvolutionDialog({ id, skill, learning, words, close }: {
       {view && !view.draft && !view.current && !view.message && !receipt && <p role="status">No changes yet. You can suggest one from a learning.</p>}
       {view?.draft && <section className="grid min-w-0 gap-3" aria-label="Suggested change">
         <VersionDetails key={view.draft.token} version={view.draft} />
-        {known(view.affected) && <p>For <strong>{audience(view.affected)}</strong> and anyone else using this skill.</p>}
-        <div className="org-actions justify-end">{closeButton}<button type="button" className="btn-primary" disabled={busy || !known(view.affected)}
+        {known(view.affected) && <p className="skill-audience">For <strong>{audience(view.affected)}</strong> and anyone else using this skill.</p>}
+        <div className="org-actions skill-footer justify-end">{closeButton}<button type="button" className="btn-primary" disabled={busy || !known(view.affected)}
           onClick={() => confirm("activate", view.draft!, view.affected)}>Use this change</button></div>
       </section>}
       {view?.current && <details className="min-w-0" open={!view.draft}>
         <summary className="min-h-11 cursor-pointer content-center font-medium">In use now</summary>
         <section className="grid min-w-0 gap-3" aria-label="In use now">
           <VersionDetails key={view.current.token} version={view.current} />
-          {known(view.affected) && <p>Used by <strong>{audience(view.affected)}</strong> and anyone else using this skill.</p>}
+          {known(view.affected) && <p className="skill-audience">Used by <strong>{audience(view.affected)}</strong> and anyone else using this skill.</p>}
           <p className="org-meta">You can undo only the last change.</p>
           <div><button type="button" className={button} disabled={busy || !known(view.affected)}
             onClick={() => confirm("rollback", view.current!, view.affected)}>Undo last change</button></div>
@@ -156,14 +158,14 @@ function SkillEvolutionDialog({ id, skill, learning, words, close }: {
       {showOwners && !known(view.affected) && <div className="org-actions">
         <p role="status">Checking which assistants use this skill.</p>
         <button type="button" className={button} disabled={chart.isFetching} onClick={() => void chart.refetch()}>Refresh assistant names</button></div>}
-      {!preparing && !view?.draft && <div className="org-actions justify-end">
+      {!preparing && !view?.draft && <div className="org-actions skill-footer justify-end">
         {closeButton}
         {(error || view?.message) && <button type="button" className={button} disabled={busy} onClick={load}>Refresh</button>}
       </div>}
     </div>
     <ConfirmDialog tone={undo ? "danger" : "primary"} open={decision !== undefined} testId="skill-evolution-confirm"
       title={undo ? "Undo the last change?" : "Update this skill?"}
-      text={decision && <><strong>{decision.version.title}</strong><br />
+      text={decision && <><strong className="skill-confirm-title">{decision.version.title}</strong>
         {audience(decision.affected)} and anyone else using this skill will {undo ? "go back to the previous way of working" : "use this change"} in new sessions.</>}
       keepLabel="Cancel" confirmLabel={undo ? "Undo change" : "Update skill"}
       onKeep={() => setDecision(undefined)} onConfirm={() => {
