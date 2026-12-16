@@ -30,39 +30,20 @@
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 2,
-      "findings": [
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": "client/e2e/flows/117b-task-detail-rotation.spec.ts",
-          "line": 85,
-          "finding": "117b still has a small timing gap. data-ws-ready flips in the same render that schedules the terminal's auto-focus. That focus happens in useEffect, then setTimeout(0) (useTerminalShellEffects.ts:104-129), so it can still fire after the test's .focus() on the tree row. The gap is narrow, and the test cannot pass vacuously: if the timer wins, `t` goes into xterm and the aria-pressed=\"true\" assertion on terminal-maximize fails loudly.",
-          "suggestion": "After the data-ws-ready wait, also add `await expect(page.locator('.xterm-helper-textarea').first()).toBeFocused()` before moving focus to the tree row. Then the auto-focus has demonstrably happened and cannot land later.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "readability",
-          "file": ".shipwright/planning/iterate/iterate-2026-12-16-fix-red-e2e-specs/review-dispositions.md",
-          "line": 5,
-          "finding": "The review record does not match the code. review-dispositions.md lines 5 and 9 say the test waits until the terminal holds focus. The code waits for data-ws-ready=\"true\", which is not the same signal.",
-          "suggestion": "Either add the toBeFocused wait from the finding above, which makes the record true, or reword the record to 'waits for the terminal connection (data-ws-ready)'.",
-          "source": "code-reviewer"
-        }
-      ],
+      "findings_count": 0,
+      "findings": [],
       "provider": null,
-      "completed_at": "2026-12-16T07:01:22.406638+00:00",
+      "completed_at": "2026-12-16T07:27:08.232839+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": "structured",
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "50b1b77a4e7b9ad414c393f8af866ee0ac8a368f",
-      "reviewer_notes": "I had no git or shell access, only Read/Grep/Glob. data-ws-ready exists in the product: client/src/components/terminal/EmbeddedTerminal.tsx:273. 117b cannot pass vacuously: after t it asserts terminal-maximize aria-pressed=true and that the xterm textarea has focus. md-editor-cancel by test id is tighter than the old role/name lookup. dialogTrack ancestor check matches sheet.css:140-145. 120-pwa: the bounding-box stability poll runs before every geometry read and smallTargets(44) is a plain assertion again. No test titles or describe tags changed. The playwright.config.ts exclusion removes only mobile-taskdetail-polish from the desktop project; it stays in mobile-chromium.",
-      "payload_sha256": "d5511a7b93eee0121253177322f67c36f3e5462dc30800b000134a22ceeee653",
-      "payload_reviewed_commit": "50b1b77a4e7b9ad414c393f8af866ee0ac8a368f",
+      "reviewed_commit": "f83c59049b6fe69105b947a370bdc85db10d46ab",
+      "reviewer_notes": "70-d:53 now reads @covers FR-01.02 above the 3-pane test (spec.md:32 defines FR-01.02 as Task detail 3-pane viewer); no tag lost so no misfit line for it. Seven misfit scopes copied from the earlier reply.",
+      "payload_sha256": "3fad79572a6c83df97f3bf55120ca220fdaf8511694c262a73cec02b3a90983d",
+      "payload_reviewed_commit": "f83c59049b6fe69105b947a370bdc85db10d46ab",
       "misfit_verdicts": [
         {
           "kind": "verdict",
@@ -72,11 +53,6 @@
         {
           "kind": "verdict",
           "scope": "client/e2e/flows/mobile-taskdetail-polish.spec.ts::triage list is tight: cards sit 4px apart and stay compact on a phone::FR-01.38",
-          "reason_code": "accept"
-        },
-        {
-          "kind": "verdict",
-          "scope": "client/e2e/flows/70-d-task-detail-three-pane.spec.ts::3-pane layout renders header + folder tree + terminal + viewer without legacy components::none",
           "reason_code": "accept"
         },
         {
