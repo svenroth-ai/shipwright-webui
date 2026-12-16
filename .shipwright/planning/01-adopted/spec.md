@@ -2151,10 +2151,12 @@ write surface; gated, path-guarded, and concurrency-safe.
 
 - (F) A personal learning under review offers an explicit, budgeted skill
   preparation step. Before requesting it, the operator sees the maximum
-  cost and the source context shared with Claude. Preparation does not
-  activate changes. Review shows exact file text, examples, checks and
-  affected assistants, including a warning about other users of the
-  source. Activation and rollback each require explicit confirmation.
+  cost and can expand help to see which sources Claude uses. Preparation
+  leaves the active skill unchanged. Review leads with the capability,
+  its effect and whether it uses code or changes instructions. Exact file
+  text, examples and checks are available on demand. Code stays collapsed
+  until explicitly opened. The affected assistants and the impact on other
+  users remain visible. Applying and undoing require explicit confirmation.
   Versions remain accessible after marking the learning reviewed.
 
 ## Quality Requirements

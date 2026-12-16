@@ -129,20 +129,26 @@ owner. Starting that draft can use model credit and edit the original. It
 leaves edits uncommitted. Use the scoped preview for shared improvements.
 
 
-## Prepare and activate a skill version
+## Improve a skill from a learning
 
-From an unreviewed personal learning, choose **Prepare skill change**.
-Before you send a request, the dialog explains that preparation can cost
-up to USD 0.50 from the assistant's budget and shares the learning and
-limited skill context with Claude. A new draft replaces the previous draft
-for that skill. It changes no live files.
-It can propose updated instructions and a pure text transformation.
-Model preparation is separate from reviewing a learning or enabling an output check.
+Choose **Improve skill** next to a personal learning. Review the learning and
+the cost before choosing **Create suggestion**. Each request can use up to
+USD 0.50 of the assistant's budget. A new suggestion replaces the previous
+draft for this skill. The skill stays unchanged until you approve it.
 
-Review the proposed files, examples and checks before activating.
-Activation changes the shared skill for the listed assistants and any
-other users of the same skill file. It grants no new tools or permissions.
-Choose **Skill versions** on the assistant page and **Load current versions**
-to read the prepared draft or the last installed version. You can explicitly
-roll back only the last activation, and only if its source still matches. This remains available
-after you mark the source learning reviewed.
+The suggestion describes what the assistant will do differently and whether
+the skill uses code for the step or updates its instructions. Choose
+**More details** for examples, checks and a comparison of the instructions.
+For a coded step, choose **View code** inside those details.
+
+Check who uses the skill. Choose **Use this change**, then **Update skill**
+to apply it for everyone using the same skill in new sessions. This grants
+no extra access. On the assistant page, **Skill changes** shows the latest
+change and any draft. Choose **Undo last change** and confirm to restore the
+previous version if it is still available.
+
+### What the suggestion uses
+
+Claude reviews the chosen learning, skill instructions and relevant skill
+files. Only use material appropriate for model review. Generating a
+suggestion is separate from reviewing a learning or enabling an output check.

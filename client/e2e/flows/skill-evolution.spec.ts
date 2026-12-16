@@ -12,7 +12,7 @@ const observation = { lastAttemptAt: "2026-12-16T09:00:00Z", lastSuccessAt: "202
   pending: 0, excluded: 0, problem: null };
 
 for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180, 820, true], [1440, 900, false]] as const) {
-  test.describe("Skill versions at " + width, { tag: "@FR-01.83" }, () => {
+  test.describe("Skill changes at " + width, { tag: "@FR-01.83" }, () => {
     test.use({ viewport: { width, height }, hasTouch: touch, isMobile: width === 390 });
     test.beforeEach(() => {
       removeLeadsPath(root);
@@ -82,18 +82,33 @@ for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180
         return route.fallback();
       });
       await page.goto("/org/assistants/planner");
-      await page.getByRole("button", { name: "Prepare skill change" }).click();
+      await page.getByRole("button", { name: "Improve skill" }).click();
       const dialog = page.getByTestId("skill-evolution");
       await expect(dialog.getByText(/up to USD 0.50/)).toBeVisible();
-      await expect(dialog.getByText(/A new draft replaces the earlier draft/)).toBeVisible();
+      await expect(dialog.getByText("Weekly reports should end with next actions.")).toBeVisible();
+      await expect(dialog.getByText(/Leadwright shares/)).toHaveCount(0);
+      await expect(dialog.getByText(/A new suggestion replaces any earlier draft/)).toBeVisible();
       expect(calls).toEqual([]);
-      const prepare = dialog.getByRole("button", { name: "Prepare draft" });
+      const prepare = dialog.getByRole("button", { name: "Create suggestion" });
       if (touch) expect((await prepare.boundingBox())?.height).toBeGreaterThanOrEqual(44);
       await page.screenshot({ path: info.outputPath("prepare-consent.png"), animations: "disabled" });
+      const help = dialog.getByText("How does it work?");
+      await expect(dialog.getByText(/Claude uses this learning/)).toBeHidden();
+      await help.click();
+      await expect(dialog.getByText(/Claude uses this learning/)).toBeVisible();
+      await help.click();
+      expect(calls).toEqual([]);
       await prepare.click();
-      const edit = dialog.getByText("Compare SKILL.md");
+      await expect(dialog.getByText("Code handles this step.")).toBeVisible();
+      await expect(dialog.getByText("View code")).toBeHidden();
+      await expect(dialog.getByText(stepFile, { exact: true })).toBeHidden();
+      await expect(dialog.getByText("Skill metadata and permissions unchanged")).toBeHidden();
+      await page.screenshot({ path: info.outputPath("suggestion.png"), animations: "disabled" });
+      await dialog.getByText("More details").click();
+      await expect(dialog.getByText(stepFile, { exact: true })).toBeHidden();
+      const edit = dialog.getByText("Compare instructions");
       await expect(edit).toBeVisible();
-      await expect(dialog.getByText(/Anyone outside this organization/)).toBeVisible();
+      await expect(dialog.getByText(/anyone else using this skill/)).toBeVisible();
       if (touch) await edit.tap();
       else {
         await edit.focus();
@@ -103,38 +118,39 @@ for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180
       await expect(dialog.getByText(/Keep uncertain dates clearly marked/, { exact: false })).toHaveCount(2);
       await page.screenshot({ path: info.outputPath("compare-version.png"), animations: "disabled" });
       await edit.click();
-      const scriptPreview = dialog.getByText("Inspect added step script");
+      const scriptPreview = dialog.getByText("View code");
       await scriptPreview.click();
       await expect(dialog.getByText(stepFile, { exact: true })).toBeVisible();
       await expect(scriptPreview.locator("..").locator("pre").filter({ hasText: /No action recorded/ })).toBeVisible();
       await page.screenshot({ path: info.outputPath("compare-step-script.png"), animations: "disabled" });
       await scriptPreview.click();
-      await dialog.getByText("Inspect test examples").click();
+      await dialog.getByText("See examples").click();
       const sample = dialog.getByText(/- No action recorded\.$/, { exact: false });
       await sample.evaluate((element) => element.scrollIntoView({ block: "center", inline: "nearest" }));
       await expect(sample).toBeInViewport({ ratio: 0.99 });
       await page.screenshot({ path: info.outputPath("test-examples.png"), animations: "disabled" });
 
-      await dialog.getByRole("button", { name: "Review activation" }).click();
+      await dialog.getByText("More details").click();
+      await dialog.getByRole("button", { name: "Use this change" }).click();
       const confirm = page.getByTestId("skill-evolution-confirm");
+      await expect(confirm).toContainText("Update this skill?");
       await expect(confirm).toContainText("Studio planner");
-      await expect(confirm).toContainText("other users of the same skill file");
+      await expect(confirm).toContainText("anyone else using this skill");
       expect(calls).toEqual([{ action: "prepare", line: 1, hash }]);
       await page.screenshot({ path: info.outputPath("confirm-shared-activation.png"), animations: "disabled" });
-      await confirm.getByRole("button", { name: "Activate skill" }).click();
-      await expect(dialog.getByText("Skill version activated.")).toBeVisible();
+      await confirm.getByRole("button", { name: "Update skill" }).click();
+      await expect(dialog.getByText("Skill updated.")).toBeVisible();
       await dialog.getByRole("button", { name: "Close", exact: true }).last().click();
 
       await page.getByTestId("assistant-fold").click();
       await expect(page.getByTestId("assistant-fold-done")).toBeVisible();
       await page.reload();
-      await expect(page.getByRole("button", { name: "Prepare skill change" })).toHaveCount(0);
-      await page.getByRole("button", { name: "Skill versions" }).click();
-      await dialog.getByRole("button", { name: "Load current versions" }).click();
-      await expect(dialog.getByText(/Only this activation can be rolled back/)).toBeVisible();
-      await dialog.getByRole("button", { name: "Review rollback" }).click();
-      await confirm.getByRole("button", { name: "Roll back skill" }).click();
-      await expect(dialog.getByText("Previous skill version restored.")).toBeVisible();
+      await expect(page.getByRole("button", { name: "Improve skill" })).toHaveCount(0);
+      await page.getByRole("button", { name: "Skill changes" }).click();
+      await expect(dialog.getByText(/You can undo only the last change/)).toBeVisible();
+      await dialog.getByRole("button", { name: "Undo last change" }).click();
+      await confirm.getByRole("button", { name: "Undo change" }).click();
+      await expect(dialog.getByText("Last change undone.")).toBeVisible();
       expect(calls).toEqual([{ action: "prepare", line: 1, hash }, { action: "activate", token }, { action: "status" }, { action: "rollback", token }]);
     });
   });
