@@ -34,7 +34,8 @@ test.afterEach(async ({ request }) => {
 });
 
 // @covers FR-01.38
-test("the description is in Info, not in the title bar", async ({ page }) => {
+test("the description is in Info, not in the title bar", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "phone tabs exist only on the touch phone project");
   await page.goto(`/tasks/${task.taskId}`);
   await expect(page.getByTestId("phone-task-tabs")).toBeVisible({ timeout: 35_000 });
   await expect(page.getByTestId("task-description-toggle")).toHaveCount(0);
@@ -43,7 +44,8 @@ test("the description is in Info, not in the title bar", async ({ page }) => {
 });
 
 // @covers FR-01.38
-test("expand: the task tabs own it on every view and it folds the page chrome", async ({ page }) => {
+test("expand: the task tabs own it on every view and it folds the page chrome", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "phone tabs exist only on the touch phone project");
   // mobile-app unit 3: one Expand control on a phone, beside the four tabs.
   await page.goto(`/tasks/${task.taskId}`);
   await expect(page.getByTestId("phone-task-tabs")).toBeVisible({ timeout: 35_000 });

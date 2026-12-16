@@ -68,6 +68,7 @@ test.describe("Mobile visual fixes — Task Detail header", () => {
     expect(backBox.height).toBeGreaterThanOrEqual(44);
   });
 
+  // @covers FR-01.38
   test("Resume is icon-only with an accessible name and a 44px touch target", async ({ page, request }) => {
     task = await seedTask(request, { title: "A20 resume icon-only" });
     seedActiveJsonl(task.sessionUuid);
