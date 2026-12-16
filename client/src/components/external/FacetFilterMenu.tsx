@@ -75,8 +75,6 @@ export function FacetFilterMenu({
           data-testid={`${testIdPrefix}-trigger`}
           data-active={hasActive || undefined}
           data-tooltip={tooltip}
-          // pointer-coarse:min-h-[44px] — touch-target floor (height only; see
-          // ViewToggle.tsx for the width-exemption rationale this shares).
           className={TOOLBAR_ICON_BUTTON}
         >
           {icon}

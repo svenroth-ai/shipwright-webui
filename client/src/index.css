@@ -303,8 +303,6 @@
   --color-primary: var(--accent);
   --color-primary-hover: var(--accent-hover);
   --color-accent: var(--accent);
-  --color-resume: var(--accent);
-  --color-resume-hover: var(--accent-hover);
   /* semantic families → --warn / --err / --info / --ok (+ -tint) */
   --color-warning: var(--warn);
   --color-warning-bg: var(--warn-tint);

@@ -187,7 +187,6 @@ export function TerminalLaunchButton({
     // One colour for every solid action (design-check A6): the primary teal token, hover included.
     const bgVar = "var(--btn-primary-bg)";
     const hoverBg = "var(--btn-primary-bg-hover)";
-    const ringVar = "var(--btn-primary-bg)";
     const isXs = size === "xs";
     const effectiveLabel = label ?? (wantResume ? "Resume" : "Launch");
     const iconSize = isXs ? 14 : 13;
@@ -212,7 +211,7 @@ export function TerminalLaunchButton({
           fontSize: isXs ? "12px" : "13px",
           fontWeight: isXs ? 500 : 600,
           // Custom CSS var used by Tailwind's focus-visible:ring classes.
-          ["--tw-ring-color" as string]: ringVar,
+          ["--tw-ring-color" as string]: bgVar,
         } as React.CSSProperties}
         onMouseEnter={(ev) => {
           ev.currentTarget.style.background = hoverBg;

@@ -38,8 +38,6 @@ export function resolveTooltipTarget(node: EventTarget | null): TooltipTarget | 
   if (!el || el.closest(OPT_OUT)) return null;
   const text = tooltipTextOf(el);
   if (!text) return null;
-  // The tooltip replaces the native one: two bubbles for one control would be the bug.
-  if (el.hasAttribute("title")) el.removeAttribute("title");
   return { el, text };
 }
 

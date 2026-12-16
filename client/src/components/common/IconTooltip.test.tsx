@@ -18,7 +18,7 @@ describe("IconTooltipLayer (design-check A5)", () => {
   function setup() {
     render(
       <>
-        <button aria-label="Compact rows" title="Compact rows" data-testid="icon">i</button>
+        <button aria-label="Compact rows" title="Compact rows" data-testid="icon"><svg /></button>
         <button aria-label="Filter by task state" data-tooltip="Task state: Paused" data-testid="active"><svg /></button>
         <button aria-label="Save" data-testid="text">Save</button>
         <button data-no-tooltip aria-label="Quiet" data-testid="quiet"><svg /></button>
@@ -27,16 +27,44 @@ describe("IconTooltipLayer (design-check A5)", () => {
     );
   }
 
-  it("shows the accessible name after a short hover and drops the native title", () => {
+  it("shows after a short hover, not before, and drops the native title", () => {
     setup();
-    const btn = screen.getByTestId("icon");
-    // the icon button holds a glyph only; "i" stands for it, so use an svg-only button for the text rule
-    expect(resolveTooltipTarget(btn)).toBeNull();
-    const svgBtn = screen.getByTestId("active");
-    over(svgBtn);
+    const icon = screen.getByTestId("icon");
+    over(icon);
+    expect(icon.hasAttribute("title")).toBe(false);
+    act(() => { vi.advanceTimersByTime(400); });
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Compact rows");
+  });
+
+  it("shows the data-tooltip text of an active filter only after the delay", () => {
+    setup();
+    over(screen.getByTestId("active"));
     expect(screen.queryByTestId("icon-tooltip")).toBeNull();
     act(() => { vi.advanceTimersByTime(400); });
     expect(screen.getByRole("tooltip")).toHaveTextContent("Task state: Paused");
+  });
+
+  it("does not come back over its own open menu after a press", () => {
+    setup();
+    const btn = screen.getByTestId("active");
+    const glyph = btn.querySelector("svg")!;
+    over(btn);
+    act(() => { vi.advanceTimersByTime(400); });
+    fireEvent.pointerDown(btn);
+    expect(screen.queryByTestId("icon-tooltip")).toBeNull();
+    over(glyph);
+    act(() => { vi.advanceTimersByTime(800); });
+    expect(screen.queryByTestId("icon-tooltip")).toBeNull();
+  });
+
+  it("keyboard focus shows it at once and a scroll elsewhere keeps it", () => {
+    setup();
+    const btn = screen.getByTestId("active");
+    btn.matches = () => true; // jsdom has no :focus-visible
+    act(() => { btn.focus(); });
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Task state: Paused");
+    fireEvent.scroll(document.body.appendChild(document.createElement("div")));
+    expect(screen.queryByTestId("icon-tooltip")).not.toBeNull();
   });
 
   it("names an active filter by its value and nothing else needs wiring", () => {
@@ -69,14 +97,13 @@ describe("IconTooltipLayer (design-check A5)", () => {
 });
 
 describe("iconTooltip rules", () => {
-  it("an icon-only button's tooltip is its aria-label and the native title is removed", () => {
+  it("an icon-only button's tooltip is its aria-label", () => {
     const b = document.createElement("button");
     b.setAttribute("aria-label", "Refresh tree");
     b.setAttribute("title", "Refresh tree");
     b.innerHTML = '<svg></svg><span class="sr-only">Refresh tree</span>';
     document.body.append(b);
     expect(resolveTooltipTarget(b)?.text).toBe("Refresh tree");
-    expect(b.hasAttribute("title")).toBe(false);
     b.remove();
   });
 

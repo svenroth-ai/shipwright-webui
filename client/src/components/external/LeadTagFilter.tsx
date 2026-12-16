@@ -76,9 +76,7 @@ export function LeadTagFilterMenu({ counts, total, active, onToggle, onReset }: 
           aria-label="Filter by assistant"
           data-testid="board-lead-filter-menu-trigger"
           data-active={hasActive || undefined}
-          data-tooltip={hasActive ? `Assistant: ${Array.from(active).join(", ")}` : undefined}
-          // pointer-coarse:min-h-[44px] — touch-target floor (height only; see
-          // ViewToggle.tsx for the width-exemption rationale this shares).
+          data-tooltip={hasActive ? `Assistant: ${LEAD_TAG_FILTER_OPTIONS.filter((o) => active.has(o.value)).map((o) => o.label).join(", ")}` : undefined}
           className={TOOLBAR_ICON_BUTTON}
         >
           <Bot size={15} />
@@ -158,8 +156,6 @@ export function LeadWaitToggleButton({ active, onToggle }: LeadWaitToggleProps) 
       data-active={pressed || undefined}
       data-tooltip={pressed ? "Waiting on the PO: only these tasks" : undefined}
       onClick={() => onToggle(LEAD_WAIT_TAG_PREFIX)}
-      // pointer-coarse:min-h-[44px] — touch-target floor (height only; see
-      // ViewToggle.tsx for the width-exemption rationale this shares).
       className={TOOLBAR_ICON_BUTTON}
     >
       <BellDot size={15} />

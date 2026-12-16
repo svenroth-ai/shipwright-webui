@@ -5,4 +5,3 @@
   box-shadow: 0 4px 14px rgba(0, 0, 0, .28); pointer-events: none; overflow-wrap: anywhere;
 }
 @media (forced-colors: active) { .icon-tooltip { background: Canvas; color: CanvasText; border: 1px solid CanvasText; } }
-@media (pointer: coarse) { .icon-tooltip { display: none; } }

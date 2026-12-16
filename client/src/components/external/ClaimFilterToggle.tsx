@@ -41,8 +41,6 @@ export function ClaimFilterToggle({ active, onToggle }: ClaimFilterToggleProps) 
       data-active={active || undefined}
       data-tooltip={active ? "Claimed: only claimed tasks" : undefined}
       onClick={onToggle}
-      // pointer-coarse:min-h-[44px] — touch-target floor (height only; see
-      // ViewToggle.tsx for the width-exemption rationale this shares).
       className={TOOLBAR_ICON_BUTTON}
     >
       <UserCheck size={15} />
