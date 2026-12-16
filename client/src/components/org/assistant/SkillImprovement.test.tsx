@@ -111,7 +111,7 @@ it("shows newly reported drift after an earlier successful write cached active s
       applied = true;
       return Response.json(view("personal", true));
     }
-    if (request.scope === "shared" && applied) {
+    if (request.action === "preview" && request.scope === "shared" && applied) {
       const current = view("shared");
       return Response.json({
         ...current, active: [{ ...view("personal", true).active[0], drift: ["owners-changed"] }],
