@@ -18,7 +18,7 @@ it("lists the actionable learning once and sends one guarded decision from its d
     "⟦SHIPWRIGHT-FENCE:3f9a1c0e5b7d42a8916c0d2e4f6a8b1c⟧",
     "",
     "- **Lead:** planner",
-    "- **Evidence:** synthetic:2026-12-15T10:00:00.000Z:1",
+    "- **Evidence:** _codex-12345678-1234-4123-8123-123456789abc:2026-12-15T10:00:00.000Z:1 — \"Keep these short.\"",
     "",
   ].join("\n");
   const fetch = vi.fn(async (url: string, options?: RequestInit) => {
@@ -41,7 +41,16 @@ it("lists the actionable learning once and sends one guarded decision from its d
   expect(screen.getByText(/Some learning proposals share an identity/)).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Review learnings" }));
   const dialog = await screen.findByRole("dialog", { name: "Pending learnings" });
+  const text = within(dialog).getByText("Keep synthetic summaries short.");
+  expect(text).toBeVisible();
+  expect(within(dialog).getByTestId(/^org-learning-source-/)).toHaveTextContent(/Codex observation.*Dec 15, 2026.*Message 1/);
+  const pointer = within(dialog).getByText(/session _codex-12345678/);
+  expect(pointer).not.toBeVisible();
+  fireEvent.click(within(dialog).getByText("Evidence details (1 quote)"));
+  expect(pointer).toBeVisible();
+  expect(within(dialog).getByText("Keep these short.")).toBeVisible();
   const action = within(dialog).getByRole("button", { name: /Countersign proposal from planner/ });
+  expect(text.compareDocumentPosition(action) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(within(dialog).getAllByRole("button", { name: /Countersign proposal/ })).toHaveLength(1);
   fireEvent.click(action);
   fireEvent.click(action);

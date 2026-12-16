@@ -24,10 +24,10 @@ import type { LearningLineView } from "../../../lib/learningsApi";
  * The words of a learnings line: `- YYYY-MM-DD[ [tags]]: <words> → <pointer>`. A mirror of Leadwright's
  * `lib/learnings-format.ts` LINE_RE; Leadwright re-validates every edit, so a drift costs a refusal, never a bad line.
  */
-const LINE_WORDS_RE = /^- \d{4}-\d{2}-\d{2}(?: \[[^\]\n]*\])?: (.+) → (\S.*)$/;
+const LINE_WORDS_RE = /^- (?<date>\d{4}-\d{2}-\d{2})(?: (?<tags>\[[^\]\n]*\]))?: (?<words>.+) → (?<pointer>\S.*)$/;
 
 export function learningLineWords(text: string): string | null {
-  return LINE_WORDS_RE.exec(text)?.[1] ?? null;
+  return LINE_WORDS_RE.exec(text)?.groups?.words ?? null;
 }
 
 export interface LearnedLineProps {
@@ -43,7 +43,8 @@ export interface LearnedLineProps {
 }
 
 export function AssistantLearnedLine({ line, disabled, pending, onEdit, onRemove, savedNonce }: LearnedLineProps) {
-  const words = line.valid ? learningLineWords(line.text) : null;
+  const parsed = line.valid ? LINE_WORDS_RE.exec(line.text)?.groups : undefined;
+  const words = parsed?.words ?? null;
   const [mode, setMode] = useState<"view" | "edit" | "remove">("view");
   const [draft, setDraft] = useState(words ?? "");
   useEffect(() => {
@@ -85,7 +86,12 @@ export function AssistantLearnedLine({ line, disabled, pending, onEdit, onRemove
         </div>
       ) : (
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-          <span className="[overflow-wrap:anywhere]">{shown}</span>
+          {parsed ? (
+            <div className="min-w-0 [overflow-wrap:anywhere]">
+              <p className="org-meta"><time dateTime={parsed.date}>{parsed.date}</time>{parsed.tags && <> {parsed.tags}</>}</p>
+              <p>{parsed.words}</p>
+            </div>
+          ) : <span className="[overflow-wrap:anywhere]">{shown}</span>}
           {line.folded && (
             <span className="ax-state is-idle" data-testid={`assistant-learned-folded-${n}`}>
               folded
@@ -117,6 +123,12 @@ export function AssistantLearnedLine({ line, disabled, pending, onEdit, onRemove
                 {pending ? "Working…" : "Remove"}
               </button>
             </span>
+          )}
+          {parsed && (
+            <details className="min-w-0 basis-full">
+              <summary className="btn-outline btn-row-level cursor-pointer">Original learning line</summary>
+              <p className="mt-2 whitespace-pre-wrap font-mono text-[12px] [overflow-wrap:anywhere]">{line.text}</p>
+            </details>
           )}
         </div>
       )}

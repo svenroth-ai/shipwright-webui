@@ -25,7 +25,16 @@ describe("organisation controls", () => {
     show(<OrgOnboarding />);
     expect(await screen.findByRole("heading", { name: "Set up Leadwright" })).toBeVisible();
     expect(screen.queryByText(/install leadwright/i)).not.toBeInTheDocument();
-    fireEvent.change(screen.getByRole("textbox", { name: /Cloud sync roots/ }), { target: { value: " C:/sync\n" } });
+    const sync = screen.getByRole("textbox", { name: "Cloud folders on this computer" });
+    expect(sync).toBeRequired();
+    expect(screen.getByRole("textbox", { name: /Additional skill folders/ })).not.toBeRequired();
+    expect(screen.getByRole("textbox", { name: /Approved synced project/ })).not.toBeRequired();
+    const help = screen.getByRole("button", { name: "Help with cloud folders" });
+    expect(help).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(help);
+    expect(help).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText(/Listing a folder grants no access/)).toBeVisible();
+    fireEvent.change(sync, { target: { value: " C:/sync\n" } });
     fireEvent.click(screen.getByRole("checkbox", { name: "Alpha" }));
     fireEvent.click(screen.getByRole("button", { name: "Set up Leadwright" }));
     expect(await screen.findByText(/Use existing local directories/)).toBeVisible();
@@ -47,7 +56,7 @@ describe("organisation controls", () => {
     });
     vi.stubGlobal("fetch", fetch);
     show(<OrgOnboarding />);
-    fireEvent.change(await screen.findByRole("textbox", { name: /Cloud sync roots/ }), { target: { value: "C:/sync" } });
+    fireEvent.change(await screen.findByRole("textbox", { name: "Cloud folders on this computer" }), { target: { value: "C:/sync" } });
     fireEvent.click(screen.getByRole("button", { name: "Set up Leadwright" }));
     expect(await screen.findByText(/securing local credentials/)).toHaveAttribute("role", "status");
     complete();
@@ -83,7 +92,18 @@ describe("organisation controls", () => {
     const fetch = vi.fn(async (url: string, init) => {
       if (init?.method === "POST") return reply({ saved: true });
       if (url.endsWith("/observation-scope")) return reply({ rev: 2, sources: null, editable: true });
-      return reply({ projects: ["C:/Alpha"], claude: [], codex: [{ threadId: session, rollout: "sessions/fixture.jsonl", project: "C:/Alpha", at: "2026-12-16" }], incomplete: false });
+      if (url.endsWith("/projects")) return reply({ data: [
+        { id: "alpha", name: "Registered Alpha", path: "c:\\ALPHA" },
+        { id: "different", name: "Registered Alpha", path: "C:/elsewhere/Alpha" },
+      ] });
+      return reply({ projects: ["C:/Alpha", "C:/elsewhere/Alpha"], claude: [], codex: [
+        { threadId: session, rollout: "sessions/fixture.jsonl", project: "C:/Alpha", at: "2026-12-16T09-30-00" },
+        ...["abd", "abe"].map((suffix) => ({
+          threadId: `12345678-1234-4123-8123-123456789${suffix}`,
+          rollout: `sessions/${suffix}.jsonl`, project: "C:/elsewhere/Alpha", at: "2026-12-16T09-30-00",
+        })),
+        { threadId: "12345678-1234-4123-8123-123456789abf", rollout: "sessions/undated.jsonl", project: "C:/Alpha", at: "" },
+      ], incomplete: false });
     });
     vi.stubGlobal("fetch", fetch);
     show(<AssistantObservationScope id="observer" stage="acts" />);
@@ -95,10 +115,20 @@ describe("organisation controls", () => {
     await waitFor(() => expect(fetch.mock.calls.some(([url]) => url.endsWith(`?session=${session}`))).toBe(true));
     const mode = within(screen.getByRole("group", { name: "Codex" })).getByRole("combobox");
     fireEvent.change(mode, { target: { value: "projects" } });
-    expect(screen.getByRole("checkbox", { name: "C:/Alpha" })).toBeVisible();
+    expect(await screen.findByRole("checkbox", { name: "Registered Alpha C:/Alpha" })).toBeVisible();
+    expect(screen.getByRole("checkbox", { name: "Registered Alpha C:/elsewhere/Alpha" })).toBeVisible();
     fireEvent.change(mode, { target: { value: "sessions" } });
-    expect(screen.getByText("12345678…56789abc")).toHaveAttribute("aria-hidden", "true");
-    fireEvent.click(screen.getByRole("checkbox", { name: new RegExp(session) }));
+    expect(screen.queryByText("12345678…56789abc")).not.toBeInTheDocument();
+    const times = screen.getAllByText("Dec 16, 2026, 09:30:00");
+    expect(times).toHaveLength(3);
+    expect(times[0]).toHaveAttribute("datetime", "2026-12-16T09:30:00");
+    expect(screen.getByText("Session date unavailable")).toBeVisible();
+    expect(screen.queryByText("Previously selected")).not.toBeInTheDocument();
+    expect(screen.getByText("12345678…56789abd")).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByText("12345678…56789abe")).toHaveAttribute("aria-hidden", "true");
+    fireEvent.click(within(screen.getByRole("group", { name: "Codex" })).getByRole("button", { name: "Show full session IDs" }));
+    expect([...document.querySelectorAll("code")].some((node) => node.textContent === session)).toBe(true);
+    fireEvent.click(screen.getByRole("checkbox", { name: new RegExp(`Registered Alpha.*${session}`) }));
     fireEvent.click(screen.getByRole("button", { name: "Save observation access" }));
     await screen.findByRole("button", { name: "Manage observation access" });
     const write = fetch.mock.calls.find(([, init]) => init?.method === "POST");

@@ -61,7 +61,8 @@ describe("AssistantLearned — Fold into the skill (WU 10)", () => {
     fold.mockReturnValue(new Promise((resolve) => (finish = resolve)));
     const { invalidate } = renderLearned();
 
-    expect(await screen.findByText("2026-11-01: thing 1 → task-1")).toBeTruthy();
+    expect(await screen.findByText("thing 1")).toBeVisible();
+    expect(screen.getByText("- 2026-11-01: thing 1 → task-1")).not.toBeVisible();
     expect(screen.getByText("5 not folded yet")).toBeTruthy();
     expect(screen.queryByTestId("assistant-learned-folded-1")).toBeNull();
     // Nothing folds by itself.

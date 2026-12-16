@@ -16,6 +16,7 @@ import { LearningLabelView } from "./LearningLabelView";
 import { blockDigest } from "../../lib/orgBlockDigest";
 import { OriginalObservationView } from "./OriginalObservationView";
 import { OperatorWordsEvidence } from "./OperatorWordsEvidence";
+import { LearningSourceSummary } from "./LearningSourceSummary";
 
 const MUTED = { color: "var(--color-muted, #6b7280)" } as const;
 
@@ -43,29 +44,17 @@ function recordPointer(s: SourceRef): { form: "rejected" | "decision"; pointer: 
   return null;
 }
 
-export function DecisionEntryDetail({ rowKey, entry, labelId, lineSlot, showOriginal }: { rowKey: string; entry: ProposedDecisionEntry; labelId: string; showOriginal?: boolean; /** Replaces the proposed line (the line editor). */ lineSlot?: ReactNode }) {
+export function DecisionEntryDetail({ rowKey, entry, labelId, lineSlot, showOriginal, compactLearning = false }: { rowKey: string; entry: ProposedDecisionEntry; labelId: string; showOriginal?: boolean; compactLearning?: boolean; /** Replaces the proposed line (the line editor). */ lineSlot?: ReactNode }) {
   const view = buildEntryView(entry.block, entry.evidence);
   const quotesId = `${labelId}-quotes`;
   const record = recordPointer(view.source);
   const learning = view.fenced && !!view.proposedLine && isLearningEntry(entry.block);
 
-  return (
-    <div className="mt-2 flex flex-col gap-2" data-testid={`org-decisions-proposed-detail-${rowKey}`}>
-      {lineSlot ?? (view.fenced ? (view.proposedLine === "" ? null : learning ? (
-        <LearningLabelView line={view.proposedLine ?? ""} testId={`org-decisions-proposed-learning-${rowKey}`} />
-      ) : (
-        <p className="whitespace-pre-wrap break-words text-[12px] font-medium" data-testid={`org-decisions-proposed-line-${rowKey}`}>
-          {view.proposedLine}
-        </p>
-      )) : (
-        <div className="text-[12px] leading-relaxed">
-          <DocumentMarkdown text={entry.body} />
-        </div>
-      ))}
-
-      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-[12px]" style={MUTED}>
+  const provenance = (
+      <dl className={`grid gap-x-3 gap-y-0.5 text-[12px] ${compactLearning ? "grid-cols-[auto_minmax(0,1fr)]" : "grid-cols-[auto_1fr]"}`} style={MUTED}>
         <dt>Lead</dt>
         <dd data-testid={`org-decisions-proposed-lead-${rowKey}`}>{entry.leadId}</dd>
+        {compactLearning && <><dt>Proposed</dt><dd><time dateTime={entry.timestamp}>{entry.timestamp}</time></dd></>}
         {view.beat !== null && (
           <>
             <dt>Beat</dt>
@@ -77,6 +66,42 @@ export function DecisionEntryDetail({ rowKey, entry, labelId, lineSlot, showOrig
           <SourceLabel source={view.source} testId={`org-decisions-proposed-evidence-${rowKey}`} />
         </dd>
       </dl>
+  );
+  const quotes = view.quotes.length > 0 && (
+    <div role="group" aria-labelledby={quotesId}>
+      <h3 id={quotesId} className="text-[12px] font-medium" style={MUTED}>Quotes from the lead ({view.quotes.length})</h3>
+      <ul className="mt-1 flex flex-col gap-1.5" data-testid={`org-decisions-proposed-quotes-${rowKey}`}>
+        {view.quotes.map((q, i) => (
+          <li key={i} className="rounded-[6px] border-l-2 border-[var(--color-border,#e0dbd4)] pl-2" data-testid={`org-decisions-proposed-quote-${rowKey}-${i}`}>
+            <blockquote className="m-0 whitespace-pre-wrap break-words text-[12px]">{q.text}</blockquote>
+            <div className="text-[12px]" style={MUTED}>
+              {compactLearning && JSON.stringify(q.source) === JSON.stringify(view.source)
+                ? <span data-testid={`org-decisions-proposed-quote-source-${rowKey}-${i}`}>Source: proposal evidence above</span>
+                : <>Source{q.inherited ? " (entry evidence)" : ""}: <SourceLabel source={q.source} testId={`org-decisions-proposed-quote-source-${rowKey}-${i}`} /></>}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+  return (
+    <div className={`flex min-w-0 flex-col gap-2 ${compactLearning ? "mb-3" : "mt-2"}`} data-testid={`org-decisions-proposed-detail-${rowKey}`}>
+      {lineSlot ?? (view.fenced ? (view.proposedLine === "" ? null : learning ? (
+        <LearningLabelView ruleFirst={compactLearning} line={view.proposedLine ?? ""} testId={`org-decisions-proposed-learning-${rowKey}`} />
+      ) : (
+        <p className="whitespace-pre-wrap break-words text-[12px] font-medium" data-testid={`org-decisions-proposed-line-${rowKey}`}>
+          {view.proposedLine}
+        </p>
+      )) : (
+        <div className="text-[12px] leading-relaxed">
+          <DocumentMarkdown text={entry.body} />
+        </div>
+      ))}
+      {compactLearning ? (
+        <p className="org-meta [overflow-wrap:anywhere]" data-testid={`org-learning-source-${rowKey}`}>
+          <LearningSourceSummary source={view.source} />
+        </p>
+      ) : provenance}
 
       {showOriginal && view.source.kind === "known" && (
         <OriginalObservationView key={blockDigest(entry.block)} entry={entry} quote={view.evidenceQuote} />
@@ -85,23 +110,12 @@ export function DecisionEntryDetail({ rowKey, entry, labelId, lineSlot, showOrig
         <OperatorWordsEvidence rowKey={rowKey} form={record.form} pointer={record.pointer} quote={view.evidenceQuote} />
       )}
 
-      {view.quotes.length > 0 && (
-        <div role="group" aria-labelledby={quotesId}>
-          <h3 id={quotesId} className="text-[12px] font-medium" style={MUTED}>
-            Quotes from the lead ({view.quotes.length})
-          </h3>
-          <ul className="mt-1 flex flex-col gap-1.5" data-testid={`org-decisions-proposed-quotes-${rowKey}`}>
-            {view.quotes.map((q, i) => (
-              <li key={i} className="rounded-[6px] border-l-2 border-[var(--color-border,#e0dbd4)] pl-2" data-testid={`org-decisions-proposed-quote-${rowKey}-${i}`}>
-                <blockquote className="m-0 whitespace-pre-wrap break-words text-[12px]">{q.text}</blockquote>
-                <div className="text-[12px]" style={MUTED}>
-                  Source{q.inherited ? " (entry evidence)" : ""}: <SourceLabel source={q.source} testId={`org-decisions-proposed-quote-source-${rowKey}-${i}`} />
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      {compactLearning ? (
+        <details className="min-w-0">
+          <summary className="btn-outline btn-row-level cursor-pointer">Evidence details{view.quotes.length > 0 ? ` (${view.quotes.length} ${view.quotes.length === 1 ? "quote" : "quotes"})` : ""}</summary>
+          <div className="mt-2 grid gap-2 [overflow-wrap:anywhere]">{provenance}{quotes}</div>
+        </details>
+      ) : quotes}
     </div>
   );
 }

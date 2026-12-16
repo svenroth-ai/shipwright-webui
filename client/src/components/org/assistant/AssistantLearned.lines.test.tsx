@@ -67,7 +67,11 @@ describe("AssistantLearned — Edit a line (WU 14C)", () => {
     fireEvent.click(screen.getByTestId("assistant-learned-save-2"));
 
     await waitFor(() => expect(edit).toHaveBeenCalledWith("planner", { line: 2, hash: hashOf(2), text: "better words" }));
-    expect(await screen.findByText("2026-11-02: better words → task-2")).toBeTruthy();
+    expect(await screen.findByText("better words")).toBeVisible();
+    const original = screen.getByText("- 2026-11-02: better words → task-2");
+    expect(original).not.toBeVisible();
+    fireEvent.click(screen.getAllByText("Original learning line")[1]);
+    expect(original).toBeVisible();
     expect(screen.getByTestId("assistant-line-done").textContent).toBe("Saved line 2.");
     expect(screen.queryByTestId("assistant-learned-edit-input-2")).toBeNull();
     expect(list).toHaveBeenCalledTimes(1);
@@ -112,7 +116,7 @@ describe("AssistantLearned — Edit a line (WU 14C)", () => {
     fireEvent.click(screen.getByTestId("assistant-learned-save-2"));
 
     expect((await screen.findByTestId("assistant-line-error")).textContent).toBe("That line changed since you saw it, so nothing was saved. The list below is current.");
-    expect(await screen.findByText("2026-11-02: someone else's words → task-2")).toBeTruthy();
+    expect(await screen.findByText("someone else's words")).toBeVisible();
     expect(list).toHaveBeenCalledTimes(1);
     // The new list kept what it cannot know from the 412 (the reminder flag), and its hash is the 412's.
     expect(qc.getQueryData<LearningListView>(learningKeys.list("planner"))).toMatchObject({ listHash: "fedcba9876543210", remind: true });
