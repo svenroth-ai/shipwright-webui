@@ -37,9 +37,9 @@ function SourceFields<T extends Session>({ label, value, set, projects, sessions
         <option value="projects">Entire selected projects, including future sessions</option>
       </select>
       {value.mode === "projects" && (
-        <div className="flex max-h-52 flex-col gap-1 overflow-auto" aria-label={`${label} projects`}>
+        <div className="flex max-h-52 flex-col gap-1 overflow-auto [&>*]:shrink-0" aria-label={`${label} projects`}>
           {allProjects.length === 0 && <p>No projects are available.</p>}
-          {allProjects.map((project) => <label key={project} title={project}>
+          {allProjects.map((project) => <label key={project} title={project} className="break-all">
             <input type="checkbox" checked={value.projects.includes(project)}
               disabled={!value.projects.includes(project) && value.projects.length >= 32}
               onChange={(e) => set({ mode: "projects", projects: e.target.checked ? [...value.projects, project] : value.projects.filter((p) => p !== project) })} />
@@ -48,9 +48,9 @@ function SourceFields<T extends Session>({ label, value, set, projects, sessions
         </div>
       )}
       {value.mode === "sessions" && (
-        <div className="flex max-h-52 flex-col gap-1 overflow-auto" aria-label={`${label} sessions`}>
+        <div className="flex max-h-52 flex-col gap-1 overflow-auto [&>*]:shrink-0" aria-label={`${label} sessions`}>
           {allSessions.size === 0 && <p>No sessions are available.</p>}
-          {[...allSessions.entries()].map(([sessionId, session]) => <label key={sessionId} title={session.project}>
+          {[...allSessions.entries()].map(([sessionId, session]) => <label key={sessionId} title={session.project} className="break-words">
             <input type="checkbox" checked={picked.has(sessionId)} disabled={!picked.has(sessionId) && picked.size >= 32}
               onChange={(e) => {
                 const { at: _at, ...grant } = session;

@@ -5,6 +5,7 @@ import { FirstAssistantLink } from "./FirstAssistantLink";
 
 const key = ["org-onboarding"] as const;
 const lines = (input: string) => input.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+const folderField = "block w-full rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-2 py-1";
 const help: Record<string, string> = {
   "daemon-config": "Leadwright needs its local organisation configuration.",
   "setup-input": "Enter full local paths. Include at least one skill folder and one sync root.",
@@ -45,9 +46,9 @@ export function OrgOnboarding() {
           e.preventDefault();
           save.mutate({ projectIds, skillRoots: lines(skills), syncRoots: lines(sync), syncFolderApprovals: lines(approvals) });
         }}>
-          <label>Additional skill folders, one full local path per line (optional)<textarea className="wz-input" value={skills} onChange={(e) => setSkills(e.target.value)} /></label>
-          <label>Cloud sync roots, one full local path per line<textarea className="wz-input" required value={sync} onChange={(e) => setSync(e.target.value)} /></label>
-          <label>Exact synced project or worktree folders you approve (optional)<textarea className="wz-input" value={approvals} onChange={(e) => setApprovals(e.target.value)} /></label>
+          <label>Additional skill folders, one full local path per line (optional)<textarea className={folderField} value={skills} onChange={(e) => setSkills(e.target.value)} /></label>
+          <label>Cloud sync roots, one full local path per line<textarea className={folderField} required value={sync} onChange={(e) => setSync(e.target.value)} /></label>
+          <label>Exact synced project or worktree folders you approve (optional)<textarea className={folderField} value={approvals} onChange={(e) => setApprovals(e.target.value)} /></label>
           <fieldset>
             <legend>Projects available for observation</legend>
             {setup.projects.length === 0 && <p>No projects are registered. Add a project to Command Center before allowing observation.</p>}

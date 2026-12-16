@@ -57,6 +57,21 @@ describe("AssistantWizardPage — presence gating with the first-assistant excep
   });
 
   // @covers FR-01.73
+  it("keeps the first wizard mounted while the initial 404 refreshes after a save", () => {
+    presence = "absent";
+    availability = { isPending: false, data: { availability: "cli_ready", reason: null } };
+    const { rerender } = render(<AssistantWizardPage />);
+    const wizard = screen.getByTestId("mock-assistant-wizard");
+    presence = "loading";
+    rerender(<AssistantWizardPage />);
+    expect(screen.getByTestId("mock-assistant-wizard")).toBe(wizard);
+    presence = "present";
+    rerender(<AssistantWizardPage />);
+    expect(screen.getByTestId("mock-assistant-wizard")).toBe(wizard);
+    expect(wizard).toHaveAttribute("data-first", "false");
+  });
+
+  // @covers FR-01.73
   it("absent with no usable CLI: only the 'not set up' state", () => {
     presence = "absent";
     availability = { isPending: false, isSuccess: true, data: { availability: "absent", reason: "leadwright_not_configured" } };
