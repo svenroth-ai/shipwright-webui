@@ -78,7 +78,10 @@ export function IconTooltipLayer() {
       if (el && (e.target === document || (e.target instanceof Node && e.target.contains(el)))) hide();
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") hide();
+      if (e.key !== "Escape") return;
+      // Closed on purpose: it stays closed until the pointer leaves the control.
+      pressed.current = current.current;
+      hide();
     };
     const opts = { capture: true } as const;
     document.addEventListener("pointerover", onOver, opts);

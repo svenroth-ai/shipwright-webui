@@ -30,8 +30,7 @@
 | Muted text | `#6b7280` | `--color-muted` | Timestamps, helper text, h6 |
 | Accent | `#857568` | `--color-accent` | Scrollbar thumb hover, secondary highlights |
 | Border | `#e0dbd4` | `--color-border` | Card / divider / input borders, scrollbar thumb default |
-| Resume | `#C08862` | `--color-resume` | Soft warm-terracotta — Resume button (distinct from Primary brown + Warning orange) |
-| Resume (hover) | `#A67352` | `--color-resume-hover` | Resume hover |
+| Launch / Resume / Retry | `--btn-primary-bg` | `--accent` | One primary teal for all three, hover `--btn-primary-bg-hover` (design-check A6); green is for status only |
 | Destructive (error) | `#DC2626` | `--color-error` | Errors, delete confirms |
 | Destructive BG | `#FEE2E2` | `--color-error-bg` | Error banner / chip background |
 | Warning | `#D97706` | `--color-warning` | Caution states (e.g. min-CLI banner) |

@@ -57,6 +57,17 @@ describe("IconTooltipLayer (design-check A5)", () => {
     expect(screen.queryByTestId("icon-tooltip")).toBeNull();
   });
 
+  it("stays closed after Escape while the pointer moves inside the control", () => {
+    setup();
+    const btn = screen.getByTestId("active");
+    over(btn);
+    act(() => { vi.advanceTimersByTime(400); });
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    over(btn.querySelector("svg")!);
+    act(() => { vi.advanceTimersByTime(800); });
+    expect(screen.queryByTestId("icon-tooltip")).toBeNull();
+  });
+
   it("keyboard focus shows it at once and a scroll elsewhere keeps it", () => {
     setup();
     const btn = screen.getByTestId("active");
