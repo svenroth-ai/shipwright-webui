@@ -256,7 +256,7 @@ describe("PtyHostCore: proof, flow control, bounded orphans", () => {
   });
 
   // @covers FR-01.28
-  it("another live connection cannot write to or kill this connection's session; a detached one must be attached first", () => {
+  it("another live connection cannot write to or kill this connection's session; a detached one can be taken over", () => { // takeover = attach first, then control
     const { core, c, ptys } = setup();
     login(core, c);
     core.handle(c, spawnFrame());
