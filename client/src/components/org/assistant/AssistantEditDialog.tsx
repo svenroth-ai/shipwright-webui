@@ -44,7 +44,7 @@ export function useSaveSettings(id: string) {
     mutationFn: ({ group, rev, change }: { group: AssistantEditGroup; rev: number; change: Record<string, unknown> }) => saveAssistantSettings(id, group, rev, change),
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: ["org-observation-catalog", id] });
-      for (const queryKey of [assistantKeys.page(id), assistantKeys.skill(id), assistantKeys.control(id)]) void qc.invalidateQueries({ queryKey });
+      for (const queryKey of [assistantKeys.page(id), assistantKeys.skill(id), assistantKeys.overview(id)]) void qc.invalidateQueries({ queryKey });
     },
   });
 }

@@ -44,6 +44,7 @@ const TYPES = [
   "AssistantPageView",
   "AssistantSkillView",
   "AssistantControlView",
+  "AssistantSkillOverviewView",
 ];
 
 describe("org-assistant schema sync", () => {

@@ -4,7 +4,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "../lib/externalApi";
-import { control, view, stubFetch, posts, setup, renderPage } from "./AssistantPage.edit.fixtures";
+import { overview, view, stubFetch, posts, setup, renderPage } from "./AssistantPage.edit.fixtures";
 
 vi.mock("../lib/orgApi", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../lib/orgApi")>();
@@ -16,7 +16,7 @@ vi.mock("../lib/learningsApi", async (importOriginal) => {
 });
 vi.mock("../lib/assistantApi", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../lib/assistantApi")>();
-  return { ...actual, fetchAssistantPage: vi.fn(), fetchAssistantSkillText: vi.fn(), fetchAssistantControl: vi.fn() };
+  return { ...actual, fetchAssistantPage: vi.fn(), fetchAssistantSkillText: vi.fn(), fetchAssistantControl: vi.fn(), fetchAssistantSkillOverview: vi.fn() };
 });
 
 describe("AssistantPage — the skill Edit (WU 9B, AS-14: a skill change always goes through the skill check)", () => {
@@ -132,9 +132,9 @@ describe("AssistantPage — the control hint's Fix (WU 9B)", () => {
   // @covers FR-01.71
   it("without control checks set up in Leadwright, Fix is not offered and the page says why", async () => {
     setup();
-    control.mockRejectedValue(new ApiError("leadwright_failed", 502, { reason: "skill-check-root-unset" }));
+    overview.mockRejectedValue(new ApiError("leadwright_failed", 502, { reason: "skill-check-root-unset" }));
     renderPage();
-    expect(await screen.findByTestId("assistant-control-unset")).toHaveTextContent("Control checks are not set up in Leadwright");
+    expect(await screen.findByText(/The Skill Checker is unavailable/)).toHaveTextContent("Check its installation in Settings.");
     expect(screen.queryByTestId("assistant-control-fix")).toBeNull();
   });
 });

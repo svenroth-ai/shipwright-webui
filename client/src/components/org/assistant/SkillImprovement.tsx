@@ -85,7 +85,7 @@ function ImprovementPanel({ id, target }: { id: string; target: ImprovementTarge
       setReceipt(request.action === "undo" ? "Improvement undone." : "Improvement applied.");
       await Promise.all([
         qc.invalidateQueries({ queryKey: key.slice(0, -1) }),
-        qc.invalidateQueries({ queryKey: assistantKeys.control(id) }),
+        qc.invalidateQueries({ queryKey: assistantKeys.overview(id) }),
       ]);
     },
   });

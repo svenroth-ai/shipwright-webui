@@ -18,7 +18,7 @@ vi.mock("../lib/learningsApi", async (importOriginal) => {
 });
 vi.mock("../lib/assistantApi", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../lib/assistantApi")>();
-  return { ...actual, fetchAssistantPage: vi.fn(), fetchAssistantSkillText: vi.fn(), fetchAssistantControl: vi.fn() };
+  return { ...actual, fetchAssistantPage: vi.fn(), fetchAssistantSkillText: vi.fn(), fetchAssistantControl: vi.fn(), fetchAssistantSkillOverview: vi.fn() };
 });
 
 describe("AssistantPage — Edit dialogs (WU 9B, AS-14)", () => {

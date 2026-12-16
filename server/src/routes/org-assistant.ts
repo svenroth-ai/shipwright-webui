@@ -47,9 +47,10 @@ import { runLeadwrightCli, type LeadwrightCliReply } from "../core/leadwright-cl
 import { answerCliOutcome, type CliRead } from "../core/leadwright-cli-answer.js";
 import { stateFailureResponse } from "../external/org/assistants-view.js";
 import { toAssistantPageView } from "../external/org/assistant-page-view.js";
+import { INTENT_ITEMS_MAX, intentView } from "../external/org/assistant-wizard-views.js";
 import { requireChartLead } from "./org-chart-lead-guard.js";
 import { cliReadKey, cliReadSiteGuard, createCliReadLimiter, type CliReadLimiter } from "./org-cli-read-gate.js";
-import type { AssistantControlView, AssistantSkillView } from "../types/org-assistant.js";
+import type { AssistantControlView, AssistantSkillOverviewView, AssistantSkillView } from "../types/org-assistant.js";
 
 export interface AssistantPageRouteDeps {
   leadsRoot: string;
@@ -127,11 +128,52 @@ export function registerAssistantPageRoutes(app: Hono, deps: AssistantPageRouteD
     return read.ok ? c.json(read.value, 200) : read.response;
   });
 
+  app.get("/api/org/leads/:leadId/skill-overview", cliReadSiteGuard, async (c) => {
+    const id = c.req.param("leadId");
+    const gate = requireChartLead(c, id, gateDeps);
+    if (!gate.ok) return gate.response;
+    const state = readLeadwrightState(deps.leadsRoot, { openSync: deps.openSync });
+    if (!state.ok) {
+      const failure = stateFailureResponse(state);
+      return c.json(failure.body, failure.status);
+    }
+    const expected = state.state.assistants?.[id]?.skill;
+    const read = await cliRead<AssistantSkillOverviewView>(c, readDeps, ["skill", "overview", id], (reply) => {
+      const { skill, baseline } = reply;
+      const raw = reply.intent;
+      const intent = intentView(raw, true);
+      if (reply.command !== "skill overview" || typeof skill !== "string" || skill !== expected || !intent ||
+          (baseline !== "present" && baseline !== "absent" && baseline !== "unknown")) return null;
+      const capabilities = (raw as { capabilities?: unknown }).capabilities;
+      return { skill, intent, baseline, capabilitiesExcerpt: Array.isArray(capabilities) && capabilities.length > INTENT_ITEMS_MAX };
+    });
+    if (!read.ok) return read.response;
+    const latest = requireChartLead(c, id, gateDeps);
+    if (!latest.ok) return latest.response;
+    const current = readLeadwrightState(deps.leadsRoot, { openSync: deps.openSync });
+    if (!current.ok) {
+      const failure = stateFailureResponse(current);
+      return c.json(failure.body, failure.status);
+    }
+    if (current.state.assistants?.[id]?.skill !== expected) return c.json({ error: "assistant_skill_changed" }, 409);
+    return c.json(read.value, 200, { "Cache-Control": "no-store" });
+  });
+
   app.get("/api/org/leads/:leadId/control-status", cliReadSiteGuard, async (c) => {
     const id = c.req.param("leadId");
     const gate = requireChartLead(c, id, gateDeps);
     if (!gate.ok) return gate.response;
-    const read = await cliRead(c, readDeps, ["skill", "control-status", id], pickControl);
-    return read.ok ? c.json(read.value, 200) : read.response;
+    const expected = c.req.query("skill");
+    if (expected !== undefined) {
+      const state = readLeadwrightState(deps.leadsRoot, { openSync: deps.openSync });
+      if (!state.ok) {
+        const failure = stateFailureResponse(state);
+        return c.json(failure.body, failure.status);
+      }
+      if (state.state.assistants?.[id]?.skill !== expected) return c.json({ error: "assistant_skill_changed" }, 409);
+    }
+    const read = await cliRead(c, readDeps, ["skill", "control-status", id],
+      (reply) => expected === undefined || reply.skill === expected ? pickControl(reply) : null);
+    return read.ok ? c.json(read.value, 200, { "Cache-Control": "no-store" }) : read.response;
   });
 }

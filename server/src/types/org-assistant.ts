@@ -9,6 +9,8 @@
  *   GET /api/org/leads/:id/control-status  -> AssistantControlView (`leadwright skill control-status`)
  */
 
+import type { IntentView } from "./org-assistant-wizard.js";
+
 /** Another assistant named on the page: its id and display name. */
 export interface AssistantRefView {
   id: string;
@@ -75,6 +77,14 @@ export interface AssistantSkillView {
   text: string;
   /** The If-Match of a save (FR-01.81); null from a Leadwright without `skill write`. */
   hash: string | null;
+}
+
+/** A read-only description and the presence of an approved baseline. */
+export interface AssistantSkillOverviewView {
+  skill: string;
+  intent: IntentView;
+  capabilitiesExcerpt: boolean;
+  baseline: "present" | "absent" | "unknown";
 }
 
 /** `control.py check` through the Leadwright CLI (decision 7: a hint, never a block). */

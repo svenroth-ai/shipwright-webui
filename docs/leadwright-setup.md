@@ -72,6 +72,14 @@ skill guidance through the checked skill editor. **Record review request** in
 the Inbox logs a plugin review request. You can inspect its observation evidence
 in the same Inbox entry. Implementing a plugin change needs separate approval.
 
+## Read the skill overview
+
+On the assistant page, **Its job** shows the assigned skill’s purpose and
+capabilities. Expand **Examples and limits** for more detail when available.
+Derived intent is awaiting confirmation. The overview only reports whether an
+approved baseline is on file. Use **Check against baseline** to verify the approved requirements. That action may
+run the skill’s tests.
+
 ## Review optional skill improvements
 
 Adding or switching a skill always runs the technical check, including any

@@ -1,0 +1,97 @@
+import { expect, test } from "@playwright/test";
+import { mkdirSync, writeFileSync } from "node:fs";
+import path from "node:path";
+
+import { guardedLeadsRoot, removeLeadsPath } from "../helpers/leads-home-guard";
+import { LEADWRIGHT_STATE_FILE, leadwrightStateJson } from "../helpers/leadwright-state";
+import { overflow } from "../helpers/settings-measure";
+
+const root = guardedLeadsRoot();
+const sizes = [[390, 844, true], [820, 1180, true], [1180, 820, true], [1440, 900, false]] as const;
+const observation = { lastAttemptAt: "2026-12-16T09:00:00Z", lastSuccessAt: "2026-12-16T09:00:00Z",
+  pending: 0, excluded: 0, problem: null };
+
+for (const [width, height, touch] of sizes) {
+  test.describe("Skill overview at " + width, { tag: "@FR-01.71" }, () => {
+    test.use({ viewport: { width, height }, hasTouch: touch, isMobile: width === 390 });
+
+    test.beforeEach(() => {
+      removeLeadsPath(root);
+      mkdirSync(path.join(root, "planner"), { recursive: true });
+      writeFileSync(path.join(root, LEADWRIGHT_STATE_FILE), leadwrightStateJson({
+        planner: { name: "Release planner", stage: "watches", schedule: "0 8 * * 1-5" },
+      }));
+    });
+
+    test.afterEach(() => removeLeadsPath(root));
+
+    test("shows useful intent on arrival and checks the baseline only after explicit activation", async ({ page }, info) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      let fullChecks = 0;
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => { release = resolve; });
+      await page.route("**/api/org/leads/planner/**", async (route) => {
+        const { pathname, searchParams } = new URL(route.request().url());
+        if (pathname.endsWith("/skill-overview")) return route.fulfill({ json: {
+          skill: "planner", baseline: "present", capabilitiesExcerpt: true,
+          intent: { purpose: "Prepare clear release notes for the studio.",
+            source: width === 390 ? "derived" : "written", confirmed: width !== 390,
+            capabilities: [{ id: "CAP-1", text: "Group changes by what users can do." },
+              { id: "CAP-2", text: "Highlight changes that need action." }],
+            scenarios: [{ id: "SCN-1", text: "Draft notes when a release is ready." }],
+            nonGoals: [{ id: "NG-1", text: "Never publish or deploy a release." }] },
+        } });
+        if (pathname.endsWith("/control-status")) {
+          fullChecks++;
+          expect(searchParams.get("skill")).toBe("planner");
+          await gate;
+          return route.fulfill({ json: { underControl: true, changedSinceControl: false } });
+        }
+        if (pathname.endsWith("/messages")) return route.fulfill({ json: { messages: [], total: 0 } });
+        if (pathname.endsWith("/learnings/list")) return route.fulfill({ json: { lines: [], unfolded: 0, listHash: "0123456789abcdef", remind: false } });
+        if (pathname.endsWith("/observation-status")) return route.fulfill({ json: { claude: observation, codex: observation } });
+        return route.fallback();
+      });
+      await page.goto("/org/assistants/planner");
+      const panel = page.getByTestId("assistant-skill-overview");
+      await expect(panel.getByText("Prepare clear release notes for the studio.")).toBeVisible();
+      await expect(panel.getByText("Selected capabilities")).toBeVisible();
+      await expect(panel.getByText("Group changes by what users can do.")).toBeVisible();
+      await expect(panel.getByText(width === 390 ? /Derived from the skill/ : "Confirmed intent")).toBeVisible();
+      await expect(panel.getByText("An approved baseline is on file.")).toBeVisible();
+      await expect(page.getByTestId("assistant-stage-watches")).toHaveAttribute("aria-checked", "true");
+      await expect(page.getByTestId("assistant-messages-error")).toHaveCount(0);
+      await expect(page.getByTestId("assistant-learned-empty")).toBeVisible();
+      await expect(page.getByTestId("assistant-observation-sources").getByText("Scan completed")).toHaveCount(2);
+      await expect(panel.getByText("Never publish or deploy a release.")).not.toBeVisible();
+      expect(fullChecks).toBe(0);
+      expect(await overflow(page)).toEqual([]);
+      await page.screenshot({ path: info.outputPath("overview.png"), animations: "disabled" });
+
+      const disclosure = panel.getByText("Examples and limits", { exact: true });
+      if (touch) {
+        expect((await disclosure.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+        await disclosure.tap();
+      } else {
+        await disclosure.focus();
+        await expect(disclosure).toBeFocused();
+        await page.keyboard.press("Enter");
+      }
+      const limit = panel.getByText("Never publish or deploy a release.");
+      await expect(limit).toBeVisible();
+      await limit.scrollIntoViewIfNeeded();
+      await expect(limit).toBeInViewport({ ratio: 1 });
+      await page.screenshot({ path: info.outputPath("expanded-limits.png"), animations: "disabled" });
+      expect(await overflow(page)).toEqual([]);
+      expect(fullChecks).toBe(0);
+
+      const check = panel.getByRole("button", { name: "Check against baseline" });
+      if (touch) expect((await check.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+      await check.click();
+      await expect(panel.getByText(/Tests may be running/)).toBeVisible();
+      release();
+      await expect(panel.getByText("The skill met its approved baseline.")).toBeVisible();
+      expect(fullChecks).toBe(1);
+    });
+  });
+}

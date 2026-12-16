@@ -71,7 +71,7 @@ export function CheckTaskButton({ assistantId, control, label, testId }: { assis
       setRemembered(clickKey, writeOutcomeUnknown(err) ? { kind: "unknown", error: err } : null);
     },
     onSettled: (_reply, _err, clickKey) => {
-      for (const queryKey of [assistantKeys.page(clickKey), assistantKeys.skill(clickKey), assistantKeys.control(clickKey)]) void qc.invalidateQueries({ queryKey });
+      for (const queryKey of [assistantKeys.page(clickKey), assistantKeys.skill(clickKey), assistantKeys.overview(clickKey)]) void qc.invalidateQueries({ queryKey });
     },
   });
   if (memo?.kind === "created") {

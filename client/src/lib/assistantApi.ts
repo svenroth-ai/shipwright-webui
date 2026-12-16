@@ -10,6 +10,8 @@
 import { ApiError, decodeApiError } from "./externalApi";
 import { ORG_API } from "./orgApi";
 
+import type { IntentView } from "./assistantWizardApi";
+
 /** Another assistant named on the page: its id and display name. */
 export interface AssistantRefView {
   id: string;
@@ -78,13 +80,21 @@ export interface AssistantSkillView {
   hash: string | null;
 }
 
+/** A read-only description and the presence of an approved baseline. */
+export interface AssistantSkillOverviewView {
+  skill: string;
+  intent: IntentView;
+  capabilitiesExcerpt: boolean;
+  baseline: "present" | "absent" | "unknown";
+}
+
 /** `control.py check` through the Leadwright CLI (decision 7: a hint, never a block). */
 export interface AssistantControlView {
   underControl: boolean;
   changedSinceControl: boolean;
 }
 
-function assistantUrl(id: string, tail: "/page" | "/skill" | "/control-status"): string {
+function assistantUrl(id: string, tail: "/page" | "/skill" | "/skill-overview" | "/control-status"): string {
   return `${ORG_API}/leads/${encodeURIComponent(id)}${tail}`;
 }
 
@@ -92,7 +102,7 @@ function assistantUrl(id: string, tail: "/page" | "/skill" | "/control-status"):
 export const assistantKeys = {
   page: (id: string) => ["org", "assistant", id] as const,
   skill: (id: string) => ["org", "assistant-skill", id] as const,
-  control: (id: string) => ["org", "assistant-control", id] as const,
+  overview: (id: string) => ["org", "assistant-skill-overview", id] as const,
 };
 
 /** Plain words for Leadwright's named refusal reasons (`error.reason`); the CLI's own text stays on the server. */
@@ -138,9 +148,18 @@ export async function fetchAssistantSkillText(id: string): Promise<string> {
   return ((await r.json()) as AssistantSkillView).text;
 }
 
-/** `GET /api/org/leads/:id/control-status` — the control hint's input. */
-export async function fetchAssistantControl(id: string): Promise<AssistantControlView> {
-  const r = await fetch(assistantUrl(id, "/control-status"), { cache: "no-store" });
+export async function fetchAssistantSkillOverview(id: string, skill: string, signal?: AbortSignal): Promise<AssistantSkillOverviewView> {
+  const r = await fetch(assistantUrl(id, "/skill-overview"), { cache: "no-store", signal });
+  if (!r.ok) throw await decodeApiError(r);
+  const data = (await r.json()) as AssistantSkillOverviewView;
+  if (data?.skill !== skill) throw new ApiError("assistant_skill_changed", 409, {});
+  return data;
+}
+
+/** Only called after the operator explicitly requests a full check. */
+export async function fetchAssistantControl(id: string, skill: string): Promise<AssistantControlView> {
+  const query = new URLSearchParams({ skill });
+  const r = await fetch(assistantUrl(id, "/control-status") + "?" + query, { cache: "no-store" });
   if (!r.ok) throw await decodeApiError(r);
   return (await r.json()) as AssistantControlView;
 }
