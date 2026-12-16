@@ -113,4 +113,17 @@ describe("selectPtySpawn", () => {
     c.spawn("pwsh", [], { cwd: ".", key: "task-b" });
     expect(t.inProc).toHaveBeenCalledTimes(1);
   });
+
+  it("keep mode: a spawn the host refused (exit -1 on a live link) does not block the in-process fallback later", async () => {
+    let exitCb: (e: { exitCode: number }) => void = () => {};
+    const t = setup({ keepSessions: true });
+    (t.hostSpawn as unknown as { mockImplementation(f: () => PtyHandleApi): void }).mockImplementation(() =>
+      ({ onData: () => ({ dispose() {} }), onExit: (cb: typeof exitCb) => { exitCb = cb; return { dispose() {} }; }, write() {}, resize() {}, kill() {} }) as PtyHandleApi);
+    const c = await t.choice;
+    c.spawn("pwsh", [], { cwd: ".", key: "task-r" });
+    exitCb({ exitCode: -1 }); // refused by the host, link still alive
+    t.kill();
+    expect(() => c.spawn("pwsh", [], { cwd: ".", key: "task-r" })).not.toThrow();
+    expect(t.inProc).toHaveBeenCalledTimes(1);
+  });
 });

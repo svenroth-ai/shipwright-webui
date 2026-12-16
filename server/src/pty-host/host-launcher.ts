@@ -137,7 +137,7 @@ export async function selectPtySpawn(o: HostLauncherOptions & {
       const track = (key: string | undefined, pty: PtyHandleApi): void => {
         if (o.keepSessions !== true || !key) return;
         hostedKeys.add(key);
-        pty.onExit((e) => { if (e.exitCode !== HOST_SPAWN_FAILED_EXIT) hostedKeys.delete(key); }); // -1 = link lost, it may live on
+        pty.onExit((e) => { if (e.exitCode !== HOST_SPAWN_FAILED_EXIT || !host.isDead()) hostedKeys.delete(key); }); // -1 with a dead link = lost, it may live on; -1 on a live link = refused spawn
       };
       const spawn: PtySpawnFn = (shell, args, opts) => {
         if (host.isDead() && opts.key && hostedKeys.has(opts.key)) {
