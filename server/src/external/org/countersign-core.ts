@@ -36,6 +36,7 @@ import { randomBytes } from "node:crypto";
 
 import { normalizeLine } from "./proposed-grammar.js";
 import { decisionOwnerFailure, type DecisionOwnerFailure } from "./decision-owner.js";
+import { pluginReviewKind } from "./plugin-review.js";
 import { decisionKeyOf } from "./proposed-decision-key.js";
 import { proposalFacts, blockDigest, checkEditedLine, checkOriginalLine, checkNoteText, toLoggedLineBlock, parseLoggedLineBlock, isEdited, type ProposalFacts } from "./proposed-line.js";
 import { withLoggedNote } from "./proposed-entry-format.js";
@@ -89,7 +90,7 @@ export type CountersignOutcome =
   /** The entry IS in the log, but its audit record could not be written (the file became unusable after the pre-check):
    *  it stays listed so a retry finishes it. `message` names the file to fix. */
   | { status: "audit_pending"; number: number; message: string }
-  | { status: "line_rejected"; error: "line_empty" | "line_too_long" | "line_contains_quote" | "edit_not_supported" }
+  | { status: "line_rejected"; error: "line_empty" | "line_too_long" | "line_contains_quote" | "edit_not_supported" | "line_review_unreadable" }
   /** The operator's note is longer than NOTE_MAX or repeats a quote of the entry; nothing was written. */
   | { status: "note_rejected"; error: "note_too_long" | "note_contains_quote" }
   /** `loggedNumber`: an earlier, different version of this identity is already logged under that ADR (the lead rewrote it). */
@@ -208,6 +209,10 @@ export async function performCountersign(
     if (hasDecisionAudit(deps, "decision_rejected", leadId, timestamp, decisionKeyOf(target.block))) {
       return { status: "reject_pending" };
     }
+
+    const review = pluginReviewKind(target.block);
+    if (review === "invalid") return { status: "line_rejected", error: "line_review_unreadable" };
+    if (review === "review" && editedLine != null) return { status: "line_rejected", error: "edit_not_supported" };
 
     // Fail before anything changes when the audit file cannot be read (symlink, not a file).
     assertAuditAppendable(deps, leadId);
