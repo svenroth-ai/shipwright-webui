@@ -22,8 +22,11 @@ import fs from "fs";
 import { readFile, writeFile } from "fs/promises";
 import { execSync } from "node:child_process";
 import { tmpdir } from "node:os";
+import { dirname as pathDirname } from "node:path";
+import { fileURLToPath as toFilePath } from "node:url";
 
 import { getConfig } from "./config.js";
+import { selectPtySpawn } from "./pty-host/host-launcher.js";
 import { formatBindError } from "./lib/bind-errors.js";
 import { resolveHonoHost } from "./lib/resolveHonoHost.js";
 import { resolveTrustedOrigins } from "./lib/resolveTrustedOrigins.js";
@@ -420,8 +423,16 @@ if (isMainModule) {
       // never `claude`). Construction is async because the @lydell/node-pty
       // backend is dynamically imported so unit tests don't pull in the
       // native binary.
+      // Opt-in (SHIPWRIGHT_PTY_HOST=1): ptys live in a separate host process and
+      // survive a server restart. Any failure falls back to in-process ptys.
+      const ptyChoice = await selectPtySpawn({
+        enabled: process.env.SHIPWRIGHT_PTY_HOST === "1",
+        dataDir: config.registryDir,
+        distDir: pathDirname(toFilePath(import.meta.url)),
+        inProcess: createNodePtySpawnFn,
+      });
       const ptyManager = new PtyManager({
-        spawn: await createNodePtySpawnFn(),
+        spawn: ptyChoice.spawn,
         wsBufferBytes: config.terminalWsBufferBytes,
         idleTimeoutMs: config.terminalIdleTimeoutMs,
         scrollbackStore,
@@ -804,7 +815,7 @@ if (isMainModule) {
           // best-effort — ignore shutdown errors
         }
         try {
-          ptyManager.killAll();
+          ptyChoice.endSessions(() => ptyManager.killAll());
         } catch {
           // best-effort — ignore shutdown errors
         }
@@ -839,7 +850,7 @@ if (isMainModule) {
           // ignore
         }
         try {
-          ptyManager.killAll();
+          ptyChoice.endSessions(() => ptyManager.killAll());
         } catch {
           // ignore
         }

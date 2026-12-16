@@ -1,0 +1,120 @@
+/*
+ * pty-host/host-main.ts — process entry of the PTY host.
+ *
+ * Two modes:
+ *   node host-main.js --launch   intermediate: re-spawns this file detached,
+ *                                 then exits at once. The real host is thereby
+ *                                 an orphan, so a process-tree kill of the
+ *                                 server (dev restart script, taskkill /T)
+ *                                 cannot reach it.
+ *   node host-main.js            the host itself.
+ *
+ * Configuration comes from the environment (set by host-runtime.ts):
+ *   SHIPWRIGHT_PTY_HOST_ENDPOINT, _TOKEN, _VERSION, _IDLE_MS, _INFO_FILE
+ *
+ * Runtime copy: lives in `<runtime>/pty-host/`, next to its own
+ * `node_modules/@lydell/node-pty`, so the server install folder holds no lock.
+ */
+import { spawn as spawnChild } from "node:child_process";
+import { chmodSync, existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { createServer, type Socket } from "node:net";
+import { fileURLToPath } from "node:url";
+import { PtyHostCore, type HostConn, type HostPty, type HostSpawnImpl } from "./host-core.js";
+import { HOST_PROTOCOL_VERSION, LineSplitter, encodeFrame, tryParse, type HostFrame } from "./protocol.js";
+
+/** A client that stops reading is cut off (its sessions detach) rather than buffered without bound. */
+const MAX_WRITE_BACKLOG_BYTES = 8 * 1024 * 1024;
+
+function env(name: string): string {
+  const v = process.env[name];
+  if (!v) throw new Error(`missing ${name}`);
+  return v;
+}
+
+function launchDetached(): void {
+  const child = spawnChild(process.execPath, [fileURLToPath(import.meta.url)], {
+    detached: true,
+    stdio: "ignore",
+    windowsHide: true,
+    env: process.env,
+  });
+  child.unref();
+}
+
+async function runHost(): Promise<void> {
+  const endpoint = env("SHIPWRIGHT_PTY_HOST_ENDPOINT");
+  const infoFile = env("SHIPWRIGHT_PTY_HOST_INFO_FILE");
+  const nodePty = await import("@lydell/node-pty");
+  const spawnImpl: HostSpawnImpl = (program, args, opts) =>
+    nodePty.spawn(program, args, {
+      cwd: opts.cwd, cols: opts.cols, rows: opts.rows, env: opts.env, name: opts.name,
+    }) as unknown as HostPty;
+
+  const server = createServer();
+  const removeInfo = (): void => {
+    try {
+      const cur = JSON.parse(readFileSync(infoFile, "utf8")) as { pid?: number };
+      if (cur.pid === process.pid) unlinkSync(infoFile);
+    } catch {
+      /* already gone */
+    }
+  };
+  const core = new PtyHostCore({
+    spawn: spawnImpl,
+    token: env("SHIPWRIGHT_PTY_HOST_TOKEN"),
+    hostVersion: env("SHIPWRIGHT_PTY_HOST_VERSION"),
+    idleMs: Number(process.env.SHIPWRIGHT_PTY_HOST_IDLE_MS ?? 600_000),
+    onIdle: () => {
+      removeInfo();
+      server.close(() => process.exit(0));
+      setTimeout(() => process.exit(0), 2000).unref();
+    },
+  });
+
+  server.on("connection", (socket: Socket) => {
+    socket.setEncoding("utf8");
+    const conn: HostConn = {
+      send: (frame: HostFrame) => {
+        if (socket.destroyed) return;
+        if (socket.writableLength > MAX_WRITE_BACKLOG_BYTES) return void socket.destroy();
+        socket.write(encodeFrame(frame));
+      },
+      close: () => socket.end(),
+    };
+    core.connect(conn);
+    const splitter = new LineSplitter();
+    socket.on("data", (chunk: string) => {
+      for (const line of splitter.push(chunk)) core.handle(conn, tryParse(line));
+      if (splitter.overflow) socket.destroy();
+    });
+    const gone = (): void => core.disconnect(conn);
+    socket.on("close", gone);
+    socket.on("error", () => socket.destroy());
+  });
+
+  // A socket file left by a crashed host would make listen() fail with EADDRINUSE; the
+  // launcher only starts a host after a failed probe, so any file still here is stale.
+  if (process.platform !== "win32" && existsSync(endpoint)) unlinkSync(endpoint);
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(endpoint, resolve);
+  });
+  if (process.platform !== "win32" && existsSync(endpoint)) chmodSync(endpoint, 0o600);
+  writeFileSync(
+    infoFile,
+    JSON.stringify({
+      pid: process.pid,
+      endpoint,
+      protocol: HOST_PROTOCOL_VERSION,
+      hostVersion: env("SHIPWRIGHT_PTY_HOST_VERSION"),
+      startedAt: new Date().toISOString(),
+    }),
+    { mode: 0o600 },
+  );
+  // The host must never die of a stray exception: that would end every session.
+  process.on("uncaughtException", () => {});
+  process.on("unhandledRejection", () => {});
+}
+
+if (process.argv.includes("--launch")) launchDetached();
+else runHost().catch(() => process.exit(1));

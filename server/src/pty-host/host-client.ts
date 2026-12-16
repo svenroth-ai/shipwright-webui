@@ -1,0 +1,146 @@
+/*
+ * pty-host/host-client.ts — the server side of the PTY host link.
+ *
+ * `createHostSpawnFn` returns a `PtySpawnFn`, so PtyManager is unchanged: the
+ * spawn call returns a SYNCHRONOUS proxy handle at once. Frames sent before
+ * the host has answered `hello` are queued, so a write right after spawn is
+ * never lost. Spawn errors that only the host can detect arrive later as
+ * `onExit` with `HOST_SPAWN_FAILED_EXIT`; the server pre-checks the cwd itself
+ * so the WS-upgrade rejection (task_cwd_unusable) keeps its synchronous path.
+ */
+import { randomUUID } from "node:crypto";
+import type { Socket } from "node:net";
+import type { PtyHandleApi, PtySpawnFn } from "../terminal/pty-manager.js";
+import { isClaudeProgram } from "../terminal/shell-kind.js";
+import { buildSpawnEnv } from "../terminal/spawn-env.js";
+import {
+  HOST_PROTOCOL_VERSION,
+  LineSplitter,
+  encodeFrame,
+  tryParse,
+  type ClientFrame,
+  type HostFrame,
+} from "./protocol.js";
+
+/** onExit code for "the host could not start / lost this session". */
+export const HOST_SPAWN_FAILED_EXIT = -1;
+/** Frames queued while the link is not ready; beyond this the link is treated as dead. */
+const MAX_QUEUED_FRAMES = 10_000;
+
+type ExitCb = (e: { exitCode: number; signal?: number }) => void;
+type DataCb = (data: string) => void;
+
+interface Proxy {
+  data: Set<DataCb>;
+  exit: Set<ExitCb>;
+  done: boolean;
+}
+
+export class HostLink {
+  private socket: Socket | null = null;
+  private ready = false;
+  private dead = false;
+  private readonly queue: ClientFrame[] = [];
+  private readonly proxies = new Map<string, Proxy>();
+
+  constructor(
+    private readonly connect: () => Socket,
+    private readonly token: string,
+    private readonly onLinkLost: (reason: string) => void = () => {},
+  ) {}
+
+  /** Open the link. Call once; frames sent earlier or later are queued until `ready`. */
+  open(): void {
+    const socket = this.connect();
+    this.socket = socket;
+    socket.setEncoding("utf8");
+    const splitter = new LineSplitter();
+    socket.on("data", (chunk: string) => {
+      for (const line of splitter.push(chunk)) this.onFrame(tryParse(line) as HostFrame);
+      if (splitter.overflow) socket.destroy();
+    });
+    socket.on("error", () => socket.destroy());
+    socket.on("close", () => this.lost("host connection closed"));
+    socket.on("connect", () => {
+      socket.write(encodeFrame({ t: "hello", token: this.token, protocol: HOST_PROTOCOL_VERSION }));
+    });
+  }
+
+  send(frame: ClientFrame): void {
+    if (this.dead) return;
+    if (!this.ready) {
+      if (this.queue.length >= MAX_QUEUED_FRAMES) return this.lost("host link queue overflow");
+      this.queue.push(frame);
+      return;
+    }
+    this.socket?.write(encodeFrame(frame));
+  }
+
+  register(id: string): Proxy {
+    const p: Proxy = { data: new Set(), exit: new Set(), done: false };
+    this.proxies.set(id, p);
+    return p;
+  }
+
+  close(): void {
+    this.dead = true;
+    this.socket?.destroy();
+  }
+
+  private onFrame(f: HostFrame | undefined): void {
+    if (!f || typeof f !== "object") return;
+    if (f.t === "ready") {
+      this.ready = true;
+      for (const q of this.queue.splice(0)) this.socket?.write(encodeFrame(q));
+    } else if (f.t === "data") {
+      for (const cb of this.proxies.get(f.id)?.data ?? []) cb(f.data);
+    } else if (f.t === "exit") {
+      this.finish(f.id, { exitCode: f.exitCode, ...(f.signal !== undefined ? { signal: f.signal } : {}) });
+    } else if (f.t === "error") {
+      if (f.id !== undefined) this.finish(f.id, { exitCode: HOST_SPAWN_FAILED_EXIT });
+      else if (f.code === "auth_failed") this.lost("host rejected the token");
+    }
+  }
+
+  private finish(id: string, e: { exitCode: number; signal?: number }): void {
+    const p = this.proxies.get(id);
+    if (!p || p.done) return;
+    p.done = true;
+    this.proxies.delete(id);
+    for (const cb of p.exit) cb(e);
+  }
+
+  private lost(reason: string): void {
+    if (this.dead) return;
+    this.dead = true;
+    for (const id of this.proxies.keys()) this.finish(id, { exitCode: HOST_SPAWN_FAILED_EXIT });
+    this.onLinkLost(reason);
+  }
+}
+
+/** Build the PtySpawnFn that PtyManager gets instead of the in-process node-pty one. */
+export function createHostSpawnFn(link: HostLink): PtySpawnFn {
+  return (shell, args, opts): PtyHandleApi => {
+    const id = randomUUID();
+    const proxy = link.register(id);
+    const env: Record<string, string> = {};
+    for (const [k, v] of Object.entries(buildSpawnEnv(process.env as Record<string, string | undefined>, opts.env))) {
+      if (v !== undefined) env[k] = v;
+    }
+    const cols = opts.cols ?? 120;
+    const rows = opts.rows ?? 30;
+    link.send({
+      t: "spawn", id, kind: isClaudeProgram(shell) ? "claude" : "shell", program: shell, args,
+      cwd: opts.cwd, cols, rows, name: opts.name ?? "xterm", env,
+    });
+    return {
+      onData: (cb) => (proxy.data.add(cb), { dispose: () => void proxy.data.delete(cb) }),
+      onExit: (cb) => (proxy.exit.add(cb), { dispose: () => void proxy.exit.delete(cb) }),
+      write: (data) => link.send({ t: "write", id, data }),
+      resize: (c, r) => link.send({ t: "resize", id, cols: c, rows: r }),
+      kill: (signal) => link.send({ t: "kill", id, ...(signal !== undefined ? { signal } : {}) }),
+      pause: () => link.send({ t: "pause", id }),
+      resume: () => link.send({ t: "resume", id }),
+    };
+  };
+}

@@ -1,0 +1,122 @@
+/*
+ * pty-host/host-runtime.ts — where the host lives on disk.
+ *
+ * The host runs from its OWN copy under `<dataDir>/pty-host/runtime/<version>/`
+ * (host JS + the native node-pty package). On Windows a loaded native module
+ * stays locked while the process runs; running from the server install folder
+ * would make every server update fail on that lock.
+ *
+ * `<version>` is a hash of the copied host files, so a changed host is a new
+ * directory and a running old host keeps its own, untouched files.
+ */
+import { createHash, randomBytes } from "node:crypto";
+import {
+  chmodSync, cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync,
+} from "node:fs";
+import { createRequire } from "node:module";
+import os from "node:os";
+import path from "node:path";
+
+export interface HostPaths {
+  root: string;
+  infoFile: string;
+  tokenFile: string;
+  endpoint: string;
+}
+
+/** Files copied next to the host, relative to the compiled `dist/` directory. */
+export const HOST_FILES = [
+  "pty-host/protocol.js",
+  "pty-host/host-core.js",
+  "pty-host/host-main.js",
+  "terminal/shell-kind.js",
+] as const;
+
+export function hostPaths(dataDir: string): HostPaths {
+  const root = path.join(dataDir, "pty-host");
+  const tag = createHash("sha1").update(path.resolve(dataDir)).digest("hex").slice(0, 12);
+  // Windows: a named pipe. POSIX: a socket in a 0700 directory under tmp (a socket
+  // path is capped at ~104 bytes on macOS, so it cannot sit in a long data dir).
+  const uid = typeof process.getuid === "function" ? process.getuid() : 0;
+  const endpoint =
+    process.platform === "win32"
+      ? `\\\\.\\pipe\\shipwright-pty-host-${tag}`
+      : path.join(os.tmpdir(), `swpty-${uid}`, `${tag}.sock`);
+  return { root, infoFile: path.join(root, "host.json"), tokenFile: path.join(root, "host.token"), endpoint };
+}
+
+/** Create the private directory of a POSIX socket; refuse one that is not ours or not 0700. */
+export function ensureEndpointDir(endpoint: string): void {
+  if (process.platform === "win32") return;
+  const dir = path.dirname(endpoint);
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const st = statSync(dir);
+  const uid = typeof process.getuid === "function" ? process.getuid() : st.uid;
+  if (st.uid !== uid) throw new Error("pty host socket directory is owned by another user");
+  chmodSync(dir, 0o700);
+}
+
+/** The shared secret. Created once (0600) and reused, so a surviving host stays reachable. */
+export function readOrCreateToken(tokenFile: string): string {
+  try {
+    const t = readFileSync(tokenFile, "utf8").trim();
+    if (t.length >= 32) return t;
+  } catch {
+    /* create below */
+  }
+  mkdirSync(path.dirname(tokenFile), { recursive: true });
+  const token = randomBytes(32).toString("hex");
+  writeFileSync(tokenFile, token, { mode: 0o600 });
+  return token;
+}
+
+export function hostVersionOf(distDir: string): string {
+  const h = createHash("sha256");
+  for (const f of HOST_FILES) h.update(readFileSync(path.join(distDir, f)));
+  return h.digest("hex").slice(0, 12);
+}
+
+/** Directory of the native package and of its platform sibling, as found by this server. */
+function nativePackageDirs(): string[] {
+  const req = createRequire(import.meta.url);
+  const main = path.dirname(req.resolve("@lydell/node-pty/package.json"));
+  const scope = path.dirname(main);
+  const platform = path.join(scope, `node-pty-${process.platform}-${process.arch}`);
+  return existsSync(platform) ? [main, platform] : [main];
+}
+
+/**
+ * Copy the host into its runtime directory (idempotent: a finished copy carries a
+ * `.complete` marker). Returns the entry script. Throws when the compiled host is
+ * missing, e.g. under `tsx watch`: the caller then falls back to in-process ptys.
+ */
+export function installRuntime(root: string, distDir: string): { entry: string; version: string } {
+  for (const f of HOST_FILES) {
+    if (!existsSync(path.join(distDir, f))) throw new Error(`pty host not built: ${f} missing in ${distDir}`);
+  }
+  const version = hostVersionOf(distDir);
+  const dir = path.join(root, "runtime", version);
+  const entry = path.join(dir, "pty-host", "host-main.js");
+  if (existsSync(path.join(dir, ".complete"))) return { entry, version };
+
+  const tmp = `${dir}.tmp-${process.pid}`;
+  rmSync(tmp, { recursive: true, force: true });
+  for (const f of HOST_FILES) {
+    mkdirSync(path.dirname(path.join(tmp, f)), { recursive: true });
+    cpSync(path.join(distDir, f), path.join(tmp, f));
+  }
+  writeFileSync(path.join(tmp, "package.json"), JSON.stringify({ type: "module", private: true }));
+  for (const src of nativePackageDirs()) {
+    cpSync(src, path.join(tmp, "node_modules", "@lydell", path.basename(src)), { recursive: true });
+  }
+  // macOS/Linux: some node-pty tarballs ship `spawn-helper` without the execute bit
+  // (posix_spawnp failed). Make sure the copy can run.
+  if (process.platform !== "win32") {
+    const helper = path.join(tmp, "node_modules", "@lydell", `node-pty-${process.platform}-${process.arch}`, "spawn-helper");
+    if (existsSync(helper)) chmodSync(helper, 0o755);
+  }
+  writeFileSync(path.join(tmp, ".complete"), version);
+  rmSync(dir, { recursive: true, force: true });
+  renameSync(tmp, dir);
+  return { entry, version };
+}
