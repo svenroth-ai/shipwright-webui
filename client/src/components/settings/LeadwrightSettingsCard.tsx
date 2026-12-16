@@ -1,9 +1,11 @@
+import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { ORG_CHART_QUERY_KEY } from "../../hooks/useOrgChart";
 import { useOrgChartPresence } from "../../hooks/useOrgChartPresence";
 import { setupFindingText, useOrgOnboardingStatus } from "../../hooks/useOrgOnboardingStatus";
 import type { OnboardingView } from "../../lib/assistantWizardApi";
+import { LeadwrightFolderAdditions } from "./LeadwrightFolderAdditions";
 import { settingsCardStyle } from "./settingsCardStyle";
 
 function setupCopy(status: OnboardingView) {
@@ -26,6 +28,7 @@ function setupCopy(status: OnboardingView) {
 
 export function LeadwrightSettingsCard({ active }: { active: boolean }) {
   const cache = useQueryClient();
+  const [adding, setAdding] = useState(false);
   const presence = useOrgChartPresence(active);
   const status = useOrgOnboardingStatus(active && presence === "absent");
   const pending = presence === "loading" || (presence === "absent" && (status.isPending || status.isFetching));
@@ -39,6 +42,7 @@ export function LeadwrightSettingsCard({ active }: { active: boolean }) {
   } : status.isError || !status.data ? {
     title: "Setup status could not be checked", message: "Check the connection to Command Center and try again.", action: "Open Org",
   } : setupCopy(status.data);
+  const canAdd = presence === "present" || (presence === "absent" && !status.isError && status.data?.setup === "ready");
   const error = presence === "broken" || (presence === "absent" && (status.isError || status.data?.setup === "blocked"));
   return (
     <section className="card settings-card flex flex-col gap-3" style={settingsCardStyle} data-testid="settings-leadwright">
@@ -51,10 +55,13 @@ export function LeadwrightSettingsCard({ active }: { active: boolean }) {
           </div>
           <div className="settings-actions flex flex-wrap items-center gap-2">
             <Link className="btn-primary" to="/org" data-testid="settings-leadwright-org">{copy.action}</Link>
+            {canAdd && <button className="btn-outline btn-row-level" type="button" aria-expanded={adding}
+              onClick={() => setAdding(!adding)}>{adding ? "Close folder settings" : "Add skill and project folders"}</button>}
             {error && <button className="btn-outline btn-row-level" type="button" onClick={refresh}>Check again</button>}
           </div>
         </>}
       </div>
+      {active && canAdd && adding && <LeadwrightFolderAdditions />}
     </section>
   );
 }

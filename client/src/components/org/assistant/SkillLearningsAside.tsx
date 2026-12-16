@@ -1,5 +1,5 @@
 /*
- * SkillLearningsAside — the assistant's learning lines that are not folded yet,
+ * SkillLearningsAside — the assistant's learning lines that are awaiting review,
  * beside the skill editor (FR-01.81): read and copy only, so the operator can
  * work them into the skill. A failed read never blocks editing.
  */
@@ -30,11 +30,11 @@ export function SkillLearningsAside({ assistantId }: { assistantId: string }) {
 
   return (
     <aside
-      aria-label="Learnings not folded yet"
+      aria-label="Learnings awaiting review"
       data-testid="skill-learnings"
       className="flex max-h-[28vh] shrink-0 flex-col gap-2 overflow-auto border-t border-[var(--color-border,#e0dbd4)] p-3 [&>*]:shrink-0 md:max-h-none md:w-[300px] md:border-l md:border-t-0"
     >
-      <h3 className="m-0 text-[12px] font-semibold">Learnings not folded yet</h3>
+      <h3 className="m-0 text-[12px] font-semibold">Learnings awaiting review</h3>
       {list.isPending && <p className={muted} role="status">Reading the learnings…</p>}
       {list.isError && <p className={muted} data-testid="skill-learnings-error">Couldn't read the learnings: {cliErrorText(list.error)}</p>}
       {list.isSuccess && open.length === 0 && <p className={muted} data-testid="skill-learnings-empty">None: everything is folded.</p>}

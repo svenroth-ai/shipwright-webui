@@ -138,6 +138,60 @@ describe("Leadwright discovery in Settings", () => {
     expect(probe).not.toHaveBeenCalled();
   });
 
+  // @covers FR-01.73
+  it("adds chosen folders only after an explicit save and recovers from an unconfirmed write", async () => {
+    const reads = vi.fn();
+    const write = vi.fn();
+    server.use(
+      http.get("/api/org/org-chart", () => HttpResponse.json({ version: 1, po: "you", leads: {} })),
+      http.get("/api/org/assistants/onboarding", () => {
+        reads();
+        return HttpResponse.json({ setup: "ready", findings: [], canSetup: true, projects: [{ id: "studio", name: "Studio" }] });
+      }),
+      http.post("/api/org/assistants/onboarding/extend", async ({ request }) => {
+        write(await request.json());
+        return write.mock.calls.length === 1
+          ? HttpResponse.json({ setup: "blocked", findings: ["setup-call-failed"] })
+          : HttpResponse.json({ setup: "ready", findings: [] });
+      }),
+    );
+    renderAt(1440, "/settings/leadwright");
+    const open = await screen.findByRole("button", { name: "Add skill and project folders" });
+    expect(reads).not.toHaveBeenCalled();
+    fireEvent.click(open);
+    const skill = await screen.findByLabelText("Additional skill search folders");
+    const add = screen.getByRole("button", { name: "Add folders" });
+    expect(add).toBeDisabled();
+    fireEvent.change(skill, { target: { value: "C:/Skills" } });
+    fireEvent.change(screen.getByLabelText("Additional local project folders"), { target: { value: "C:/Other" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Studio" }));
+    expect(write).not.toHaveBeenCalled();
+    fireEvent.click(add);
+    expect(await screen.findByText(/did not confirm the request/)).toBeVisible();
+    expect(add).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Check again" }));
+    await waitFor(() => expect(add).toBeEnabled());
+    expect(reads).toHaveBeenCalledTimes(2);
+    expect(skill).toHaveValue("C:/Skills");
+    fireEvent.click(add);
+    expect(await screen.findByText(/restart it in Org/)).toBeVisible();
+    expect(write.mock.calls).toEqual(Array(2).fill([{ skillRoots: ["C:/Skills"], projectIds: ["studio"], projectFolders: ["C:/Other"] }]));
+    expect(skill).toHaveValue("");
+    fireEvent.click(screen.getByRole("button", { name: "Close folder settings" }));
+    expect(screen.queryByRole("form")).not.toBeInTheDocument();
+  });
+
+  // @covers FR-01.73
+  it("shows a host-only hint and no folder controls for a remote operator", async () => {
+    server.use(http.get("/api/org/assistants/onboarding", () =>
+      HttpResponse.json({ setup: "ready", findings: [], canSetup: false, projects: [] })));
+    renderAt(390, "/settings/leadwright");
+    fireEvent.click(await screen.findByRole("button", { name: "Add skill and project folders" }));
+    expect(await screen.findByText("Open Command Center on the host computer to add folders.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Add folders" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Additional local project folders")).not.toBeInTheDocument();
+  });
+
   // @covers FR-01.38
   it("retries setup status from an error without a write, then shows the first-assistant entry", async () => {
     const write = vi.fn();

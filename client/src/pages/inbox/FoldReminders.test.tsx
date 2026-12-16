@@ -51,7 +51,7 @@ describe("Inbox fold reminder (WU 10)", () => {
     reminders.mockResolvedValue({ reminders: [{ itemId: "item-1", assistantId: "planner", assistantName: "Content planner", at: "2026-12-01T08:00:00Z" }] });
     renderInbox();
     const row = await screen.findByTestId("inbox-fold-reminder-planner");
-    expect(row.textContent).toContain("Content planner has learned five or more things that are not folded into its skill yet.");
+    expect(row.textContent).toContain("Content planner has five or more learnings awaiting review.");
     expect(screen.getByTestId("inbox-fold-reminder-open-planner").getAttribute("href")).toBe("/org/assistants/planner");
     await waitFor(() => expect(screen.getByTestId("inbox-header-count").textContent).toBe("(1 open)"));
     expect(screen.queryByTestId("inbox-empty")).toBeNull();

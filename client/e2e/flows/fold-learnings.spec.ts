@@ -50,7 +50,7 @@ test.describe("Fold learnings (assistant-sessions WU 10)", () => {
     writeState(true);
     await page.goto("/inbox");
     const reminder = page.getByTestId("inbox-fold-reminder-planner");
-    await expect(reminder).toContainText("Content planner has learned five or more things");
+    await expect(reminder).toContainText("Content planner has five or more learnings awaiting review");
     await page.getByTestId("inbox-fold-reminder-open-planner").click();
     await expect(page).toHaveURL(/\/org\/assistants\/planner$/);
     await expect(page.getByTestId("assistant-learned-list-error")).toContainText("not configured");
@@ -58,33 +58,49 @@ test.describe("Fold learnings (assistant-sessions WU 10)", () => {
     await expect(page.getByTestId("assistant-fold")).toBeDisabled();
   });
 
-  // @covers FR-01.71
-  test("Fold says Leadwright is working, then the list reads folded", async ({ page }) => {
-    removeLeadsPath(LEADS_ROOT);
-    writeState(false);
-    let folded = false;
-    let release: () => void = () => {};
-    const held = new Promise<void>((resolve) => (release = resolve));
-    await page.route("**/api/org/leads/planner/learnings/list", (route) => route.fulfill({ json: listView(folded) }));
-    await page.route("**/api/org/leads/planner/learnings/fold", async (route) => {
-      expect(route.request().postDataJSON()).toEqual({ listHash: "0123456789abcdef" });
-      await held;
-      folded = true;
-      await route.fulfill({ json: listView(true) });
+  for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180, 820, true], [1440, 900, false]] as const) {
+    test.describe("Review at " + width, () => {
+      test.use({ viewport: { width, height }, hasTouch: touch, isMobile: width === 390 });
+
+      // @covers FR-01.71
+      test("Marking reviewed changes the list and explains where skill edits belong", async ({ page }, info) => {
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        removeLeadsPath(LEADS_ROOT);
+        writeState(true);
+        await page.goto("/inbox");
+        const reminder = page.getByTestId("inbox-fold-reminder-planner");
+        await expect(reminder).toContainText("awaiting review");
+        await reminder.screenshot({ path: info.outputPath("review-reminder.png"), animations: "disabled" });
+        let folded = false;
+        let release: () => void = () => {};
+        const held = new Promise<void>((resolve) => (release = resolve));
+        await page.route("**/api/org/leads/planner/learnings/list", (route) => route.fulfill({ json: listView(folded) }));
+        await page.route("**/api/org/leads/planner/learnings/fold", async (route) => {
+          expect(route.request().postDataJSON()).toEqual({ listHash: "0123456789abcdef" });
+          await held;
+          folded = true;
+          await route.fulfill({ json: listView(true) });
+        });
+        await page.getByTestId("inbox-fold-reminder-open-planner").click();
+        const learned = page.getByTestId("assistant-learned");
+        await expect(learned.getByText("3 awaiting review")).toBeVisible();
+        const fold = page.getByTestId("assistant-fold");
+        await expect(fold).toHaveText("Mark as reviewed");
+        await expect(learned.getByText(/Put deterministic rules in code/)).toBeVisible();
+        if (touch) expect((await fold.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+        await learned.screenshot({ path: info.outputPath("awaiting-review.png"), animations: "disabled" });
+        await fold.click();
+        await expect(fold).toHaveText("Marking as reviewed…");
+        await expect(fold).toHaveAttribute("aria-busy", "true");
+        release();
+        await expect(learned.getByText("all reviewed")).toBeVisible();
+        await expect(page.getByTestId("assistant-learned-folded-3")).toBeVisible();
+        await expect(page.getByTestId("assistant-fold-done")).toContainText("Marked 3 lines as reviewed");
+        await expect(learned.getByText("short hooks win", { exact: true })).toBeVisible();
+        await learned.screenshot({ path: info.outputPath("reviewed.png"), animations: "disabled" });
+      });
     });
-    await page.goto("/org/assistants/planner");
-    const learned = page.getByTestId("assistant-learned");
-    await expect(learned.getByText("3 not folded yet")).toBeVisible();
-    const fold = page.getByTestId("assistant-fold");
-    await fold.click();
-    await expect(fold).toHaveText("Folding…");
-    await expect(fold).toHaveAttribute("aria-busy", "true");
-    release();
-    await expect(learned.getByText("all folded")).toBeVisible();
-    await expect(page.getByTestId("assistant-learned-folded-3")).toBeVisible();
-    await expect(page.getByTestId("assistant-fold-done")).toContainText("Folded 3 lines");
-    await expect(page.getByTestId("inbox-fold-reminders")).toHaveCount(0);
-  });
+  }
 
   // @covers FR-01.71
   test("Edit sends the line, its fingerprint and only the new words; a stale Remove shows the lines as they are now (WU 14C)", async ({ page }) => {

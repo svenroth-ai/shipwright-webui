@@ -1,6 +1,5 @@
 /*
- * AssistantLearned — the assistant page's "What it learned" sheet with Fold
- * into the skill (assistant-sessions WU 14B placed it, WU 10 wires it; AS-16,
+ * AssistantLearned — the assistant page's "What it learned" sheet with a review marker (assistant-sessions WU 14B placed it, WU 10 wires it; AS-16,
  * decision 10: nothing folds without the operator's click).
  *
  * The lines come from `leadwright learning list` (`fetchLearningList`): each
@@ -44,23 +43,27 @@ import { DocumentMarkdown } from "../../external/SmartViewer/DocumentMarkdown";
 import { AssistantLearnedLine } from "./AssistantLearnedLine";
 import { Sheet, SheetNote } from "./assistantBits";
 
-/** Plain words for a refused fold, edit or removal; the CLI's own text stays on the server. */
+/** Plain words for a refused review marker, edit or removal; the CLI's own text stays on the server. */
 export function foldErrorText(err: unknown, verb: "fold" | "save" | "remove" = "fold"): string {
+  const action = verb === "fold" ? "mark as reviewed" : verb;
   if (err instanceof ApiError) {
     // A failed write that may have landed must not read as "nothing happened" (the list below is re-read either way).
-    if (err.payload.applied === true) return `Leadwright ${verb === "fold" ? "folded" : verb === "save" ? "saved" : "removed"} it but could not record it. The list below is current.`;
-    if (err.payload.outcomeUnknown === true) return `It is not known whether that was ${verb === "fold" ? "folded" : verb === "save" ? "saved" : "removed"}. The list below is current.`;
+    if (err.payload.applied === true) {
+      if (verb === "fold") return "Leadwright marked the lines as reviewed but could not record the audit. The list below is current.";
+      return `Leadwright ${verb === "save" ? "saved" : "removed"} it but could not record it. The list below is current.`;
+    }
+    if (err.payload.outcomeUnknown === true) return `It is not known whether that was ${verb === "fold" ? "marked as reviewed" : verb === "save" ? "saved" : "removed"}. The list below is current.`;
     if (err.code === "conflict") {
       return verb === "fold"
-        ? "The list changed since you saw it, so nothing was folded. Fold again once the list below is current."
+        ? "The list changed before the review could be recorded. Review the current list and try again."
         : `That line changed since you saw it, so nothing was ${verb === "save" ? "saved" : "removed"}. The list below is current.`;
     }
     if (err.code === "validation") return "Leadwright did not accept those words: they must be one plain line that keeps the line within its length limit.";
-    if (err.code === "operator_route_refused") return `The Command Center refused to ${verb} from this address: open it from one of its trusted addresses.`;
+    if (err.code === "operator_route_refused") return `The Command Center refused to ${action} from this address: open it from one of its trusted addresses.`;
     if (err.code === "operator_secret_unavailable") return "Leadwright's operator secret is not available to the Command Center.";
     if (err.code === "busy") return "Leadwright is busy with the learnings file. Try again in a moment.";
   }
-  return `Couldn't ${verb}: ${cliErrorText(err)}`;
+  return `Couldn't ${action}: ${cliErrorText(err)}`;
 }
 
 /** The file itself, read-only, when Leadwright cannot list the lines. */
@@ -69,7 +72,7 @@ function RawLearnings({ id, reason }: { id: string; reason: string }) {
   const missing = raw.error instanceof ApiError && raw.error.status === 404;
   return (
     <>
-      <SheetNote testId="assistant-learned-list-error">Leadwright could not list what it learned ({reason}), so Fold is off.</SheetNote>
+      <SheetNote testId="assistant-learned-list-error">Leadwright could not list what it learned ({reason}), so review marking is unavailable.</SheetNote>
       {raw.isPending ? null : missing || (raw.data !== undefined && raw.data.trim() === "") ? (
         <SheetNote testId="assistant-learned-empty">Nothing learned yet.</SheetNote>
       ) : raw.data !== undefined ? (
@@ -121,7 +124,7 @@ export function AssistantLearned({ id }: { id: string }) {
     },
     onSuccess: (reply: LearningListView, { count: before }) => {
       settleOk(reply);
-      setDone(`Folded ${before === 1 ? "1 line" : `${before} lines`}. They stay in the list and no longer count toward the reminder.`);
+      setDone(`Marked ${before === 1 ? "1 line" : `${before} lines`} as reviewed. The lines remain in the list.`);
     },
     onError: settleError,
   });
@@ -149,7 +152,7 @@ export function AssistantLearned({ id }: { id: string }) {
   // Off while a change runs AND while the list is being read again: the hashes on screen may be stale until it arrives.
   const idle = !fold.isPending && !change.isPending && !list.isFetching;
   const canFold = data !== undefined && data.unfolded > 0 && idle;
-  const caption = data === undefined ? undefined : data.unfolded === 0 ? "all folded" : `${data.unfolded} not folded yet`;
+  const caption = data === undefined ? undefined : data.unfolded === 0 ? "all reviewed" : `${data.unfolded} awaiting review`;
   const changing = change.isPending ? change.variables?.line.line : undefined;
 
   return (
@@ -184,9 +187,9 @@ export function AssistantLearned({ id }: { id: string }) {
           onClick={() => data !== undefined && fold.mutate({ listHash: data.listHash, count: data.unfolded })}
           data-testid="assistant-fold"
         >
-          {fold.isPending ? "Folding…" : "Fold into the skill"}
+          {fold.isPending ? "Marking as reviewed…" : "Mark as reviewed"}
         </button>
-        <span>A skill change: the skill check reviews it, you confirm.</span>
+        <span>This records your review and leaves the skill as it is. To change guidance, use the separate skill editor and its skill check. Put deterministic rules in code.</span>
       </div>
       {(fold.isError || done !== null) && (
         <p

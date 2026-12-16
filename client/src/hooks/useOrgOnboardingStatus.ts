@@ -10,6 +10,8 @@ export function useOrgOnboardingStatus(enabled = true) {
 const help: Record<string, string> = {
   "daemon-config": "Leadwright needs its local organisation configuration.",
   "setup-input": "Choose Local only or enter the full paths of the cloud folders to protect.",
+  "setup-access": "Leadwright could not confirm cloud folder protection. Check local setup on the host.",
+  "setup-conflict": "The local configuration changed during the request. Check setup and try again.",
   "setup-folders": "Use existing local directories with no links or junctions in their paths.",
   "setup-unavailable": "Check that a compatible Leadwright is installed on the host and try again.",
   "setup-call-failed": "Leadwright did not confirm the request. Check the current setup before retrying.",
