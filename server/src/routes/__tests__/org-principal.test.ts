@@ -119,3 +119,22 @@ it.skipIf(process.platform === "win32")("refuses a symlink even when it points t
   expect((await post(blank)).status).toBe(403);
   await expect(readFile(missing)).rejects.toMatchObject({ code: "ENOENT" });
 });
+
+// @covers FR-01.71
+it("leaves a directory at the profile path untouched", async () => {
+  const { get, post } = fixture();
+  await mkdir(file);
+  expect((await get()).status).toBe(403);
+  expect((await post(blank)).status).toBe(403);
+});
+
+// @covers FR-01.71
+it.skipIf(process.platform === "win32")("never reads or overwrites a linked profile target", async () => {
+  const { get, post } = fixture();
+  const outside = path.join(root, "outside.md");
+  await writeFile(outside, "Private");
+  await symlink(outside, file);
+  expect((await get()).status).toBe(403);
+  expect((await post(blank)).status).toBe(403);
+  expect(await readFile(outside, "utf8")).toBe("Private");
+});

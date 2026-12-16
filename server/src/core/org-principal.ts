@@ -50,20 +50,28 @@ async function targetOf(leadsRoot: string) {
 }
 
 async function read(file: string): Promise<FileSnapshot | null> {
-  const named = await lstat(file, { bigint: true }).catch((error: unknown) => {
-    if (errorCode(error) === "ENOENT") return null;
-    throw error;
+  // Open first. Only the descriptor validated against its directory entry is ever read.
+  const fd = await open(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0)).catch(async (error: unknown) => {
+    const code = errorCode(error);
+    if (code === "ELOOP" || code === "EISDIR") throw new PrincipalError("principal_path_unsafe");
+    if (code !== "ENOENT" && code !== "EPERM" && code !== "EACCES") throw error;
+    // Windows can report a dangling link as missing. It must never qualify for creation.
+    const entry = await lstat(file).catch((failure: unknown) => {
+      if (errorCode(failure) === "ENOENT") return null;
+      throw failure;
+    });
+    if (code === "ENOENT" && !entry) return null;
+    if (entry && !entry.isFile()) throw new PrincipalError("principal_path_unsafe");
+    throw new PrincipalError("principal_conflict");
   });
-  if (!named) return null;
-  if (!named.isFile() || named.nlink !== 1n) throw new PrincipalError("principal_path_unsafe");
-  const fd = await open(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+  if (!fd) return null;
   try {
     const stat = await fd.stat({ bigint: true });
     // On Windows O_NOFOLLOW is unavailable. The opened file must still have the same name and identity.
     const verify = async () => {
       const current = await lstat(file, { bigint: true });
       if (!stat.isFile() || !current.isFile() || current.nlink !== 1n || stat.nlink !== 1n ||
-          !sameFile(named, stat) || !sameFile(stat, current)) throw new PrincipalError("principal_path_unsafe");
+          !sameFile(stat, current)) throw new PrincipalError("principal_path_unsafe");
       if (current.mtimeNs !== stat.mtimeNs || current.ctimeNs !== stat.ctimeNs || current.size !== stat.size) {
         throw new PrincipalError("principal_conflict");
       }
