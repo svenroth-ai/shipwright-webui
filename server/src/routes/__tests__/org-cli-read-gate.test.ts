@@ -67,7 +67,7 @@ function appWith(runCli: typeof runLeadwrightCli, max = DEFAULT_CLI_READ_MAX_IN_
   return hono;
 }
 
-const SPAWNING_GETS = ["/api/org/leads/planner/skill", "/api/org/leads/planner/control-status", "/api/org/archived/old/restore-preview"];
+const SPAWNING_GETS = ["/api/org/leads/planner/skill", "/api/org/leads/planner/skill-overview", "/api/org/leads/planner/control-status", "/api/org/archived/old/restore-preview"];
 
 describe("cliReadSiteGuard — no Leadwright run for another site", () => {
   // @covers FR-01.71
@@ -144,7 +144,7 @@ describe("every /api/org GET is classified", () => {
     const guarded = paths.filter((p) => gets.some((r) => r.path === p && r.handler === cliReadSiteGuard));
     const unclassified = paths.filter((p) => !READER_ONLY_GETS.has(p) && !guarded.includes(p));
     expect(unclassified).toEqual([]);
-    expect(guarded.sort()).toEqual(["/api/org/archived/:leadId/restore-preview", "/api/org/assistant-items", "/api/org/leads/:leadId/control-status", "/api/org/leads/:leadId/messages", "/api/org/leads/:leadId/skill", "/api/org/tasks/:taskId/watch"]);
+    expect(guarded.sort()).toEqual(["/api/org/archived/:leadId/restore-preview", "/api/org/assistant-items", "/api/org/leads/:leadId/control-status", "/api/org/leads/:leadId/messages", "/api/org/leads/:leadId/skill", "/api/org/leads/:leadId/skill-overview", "/api/org/tasks/:taskId/watch"]);
   });
 });
 

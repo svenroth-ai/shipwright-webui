@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import AssistantPage from "./AssistantPage";
 import { fetchLeadLearnings, fetchLeadsRoster, fetchOrgChart, LeadwrightAbsentError } from "../lib/orgApi";
-import { fetchAssistantControl, fetchAssistantPage, fetchAssistantSkillText, type AssistantPageView } from "../lib/assistantApi";
+import { fetchAssistantControl, fetchAssistantSkillOverview, fetchAssistantPage, fetchAssistantSkillText, type AssistantPageView } from "../lib/assistantApi";
 import { ApiError } from "../lib/externalApi";
 import { installViewport } from "../test/viewport";
 import { fetchLearningList } from "../lib/learningsApi";
@@ -20,7 +20,7 @@ vi.mock("../lib/learningsApi", async (importOriginal) => {
 });
 vi.mock("../lib/assistantApi", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../lib/assistantApi")>();
-  return { ...actual, fetchAssistantPage: vi.fn(), fetchAssistantSkillText: vi.fn(), fetchAssistantControl: vi.fn() };
+  return { ...actual, fetchAssistantPage: vi.fn(), fetchAssistantSkillText: vi.fn(), fetchAssistantControl: vi.fn(), fetchAssistantSkillOverview: vi.fn() };
 });
 
 const chart = vi.mocked(fetchOrgChart);
@@ -30,6 +30,7 @@ const learningList = vi.mocked(fetchLearningList);
 const page = vi.mocked(fetchAssistantPage);
 const skill = vi.mocked(fetchAssistantSkillText);
 const control = vi.mocked(fetchAssistantControl);
+const overview = vi.mocked(fetchAssistantSkillOverview);
 
 function finished(n: number): AssistantPageView["finished"] {
   return Array.from({ length: n }, (_, i) => ({
@@ -81,6 +82,9 @@ function setup({ pageView = view(), underControl = false }: { pageView?: Assista
   learningList.mockResolvedValue({ lines: [{ line: 1, text: "- A post says what you gain.", hash: "0123456789abcdef", folded: false, valid: true }], unfolded: 1, listHash: "0123456789abcdef", remind: false });
   page.mockResolvedValue(pageView);
   control.mockResolvedValue({ underControl, changedSinceControl: false });
+  overview.mockResolvedValue({ skill: pageView.skill, baseline: underControl ? "present" : "absent", capabilitiesExcerpt: false,
+    intent: { purpose: "Plan the week.", capabilities: [{ id: "CAP-1", text: "Organise topics." }],
+      scenarios: [], nonGoals: [{ id: "NG-1", text: "Publishing is outside scope." }], source: "derived" } });
   skill.mockResolvedValue("# Content planner\n\nPlans the week.");
 }
 
@@ -152,25 +156,32 @@ describe("AssistantPage (assistant-sessions WU 14B, AS-9)", () => {
   });
 
   // @covers FR-01.71
-  it("shows the control hint for a skill not under control, after a pending state", async () => {
-    setup({ underControl: false });
+  it("shows the skill overview and checks the baseline only on request", async () => {
+    setup({ underControl: true });
     let resolve: (v: { underControl: boolean; changedSinceControl: boolean }) => void = () => undefined;
     control.mockReturnValue(new Promise((r) => (resolve = r)));
     renderPage();
-    expect(await screen.findByTestId("assistant-control-pending")).toBeTruthy();
-    resolve({ underControl: false, changedSinceControl: false });
-    const hint = await screen.findByTestId("assistant-control-hint");
-    expect(hint.textContent).toContain("Better put the skill under control");
-    // WU 9B: Fix is a real button now (it creates a skill-check task with control on).
-    expect((screen.getByTestId("assistant-control-fix") as HTMLButtonElement).disabled).toBe(false);
+    const section = await screen.findByTestId("assistant-skill-overview");
+    expect(await within(section).findByText("Plan the week.")).toBeVisible();
+    expect(within(section).getByText("Organise topics.")).toBeVisible();
+    expect(within(section).getByText("Derived from the skill · awaiting confirmation")).toBeVisible();
+    expect(within(section).getByText("Publishing is outside scope.")).not.toBeVisible();
+    expect(control).not.toHaveBeenCalled();
+    fireEvent.click(within(section).getByRole("button", { name: "Check against baseline" }));
+    expect(await within(section).findByText(/Tests may be running/)).toBeVisible();
+    resolve({ underControl: true, changedSinceControl: true });
+    expect(await within(section).findByText("The skill did not meet its approved baseline.")).toBeVisible();
+    expect(control).toHaveBeenCalledExactlyOnceWith("planner", "content-planner");
   });
 
   // @covers FR-01.71
-  it("does not show the control hint for a skill under control", async () => {
+  it("reports an approved baseline without running tests", async () => {
     setup({ underControl: true });
     renderPage();
-    expect(await screen.findByTestId("assistant-control-ok")).toBeTruthy();
+    expect(await screen.findByText("An approved baseline is on file.")).toBeVisible();
     expect(screen.queryByTestId("assistant-control-hint")).toBeNull();
+    expect(screen.queryByTestId("assistant-control-ok")).toBeNull();
+    expect(control).not.toHaveBeenCalled();
   });
 
   // @covers FR-01.71

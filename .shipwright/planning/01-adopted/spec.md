@@ -1845,9 +1845,14 @@ write surface; gated, path-guarded, and concurrency-safe.
   instructions open read-only in the existing document viewer, with a
   loading state while Leadwright reads it.
 - (O) **(iterate-2026-12-01-14b-assistant-page)** Given an assistant whose
-  skill is not under control, when its page loads, then the hint Better put
-  the skill under control shows; given a skill that is under control, the
-  hint does not show, and nothing is ever blocked by it.
+  skill has no approved baseline, when its page loads, then it offers an
+  optional way to prepare one. If a baseline is on file, the page reports
+  its presence without claiming a check has run. Unknown is shown as unknown.
+- (P) The assigned skill’s purpose and capabilities appear in Its job,
+  with intent source and confirmation, and optional examples and limits.
+  The assistant stage remains separate. The overview is read-only. The
+  baseline check runs only on explicit request and may execute skill tests.
+  An unavailable overview or mismatched skill is never presented as current.
 - (E) **(iterate-2026-12-01-4a1-start-route)** Given Leadwright's daemon
   configuration names another leads folder than the Command Center uses, or
   Leadwright answers for another command than the one asked, when the

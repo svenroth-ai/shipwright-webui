@@ -87,7 +87,7 @@ test.describe("Assistant page (assistant-sessions WU 14B)", () => {
     await expect(dialog).toHaveCount(0);
 
     await expect(page.getByTestId("assistant-skill-link")).toHaveText("/planner");
-    await expect(page.getByTestId("assistant-control-error")).toContainText("not configured");
+    await expect(page.getByTestId("assistant-skill-overview-error")).toContainText("Leadwright is not configured");
     await expect(page.getByTestId("assistant-control-hint")).toHaveCount(0);
   });
 

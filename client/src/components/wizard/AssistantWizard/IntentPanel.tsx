@@ -13,15 +13,19 @@ interface IntentPanelProps {
   testId: string;
 }
 
+export function intentSourceLabel(intent: IntentView): string {
+  if (intent.source === "derived") return "Derived from the skill · awaiting confirmation";
+  if (intent.source === "written") return intent.confirmed === true ? "Confirmed intent" : "Written intent awaiting confirmation";
+  return "Confirmation not available";
+}
+
 export function IntentPanel({ intent, kept = [], onToggle, testId }: IntentPanelProps) {
   return (
     <section className="aw-int" data-testid={testId} aria-label="What the skill does">
       <p className="aw-int-p">
         <b>Purpose</b> {intent.purpose || <span className="aw-muted">(none written)</span>}
       </p>
-      <p className="aw-muted">{intent.source === "written"
-        ? (intent.confirmed === true ? "Confirmed intent" : "Written intent awaiting confirmation")
-        : intent.source === "derived" ? "Derived from the skill · awaiting confirmation" : "Confirmation not available"}</p>
+      <p className="aw-muted">{intentSourceLabel(intent)}</p>
       <details>
         <summary className="btn-outline btn-row-level cursor-pointer">Capabilities, examples and limits</summary>
       <div className="aw-int-g">

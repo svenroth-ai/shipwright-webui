@@ -7,12 +7,13 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, vi } from "vitest";
 import AssistantPage from "./AssistantPage";
 import { fetchLeadLearnings, fetchLeadsRoster, fetchOrgChart } from "../lib/orgApi";
-import { fetchAssistantControl, fetchAssistantPage, fetchAssistantSkillText, type AssistantPageView } from "../lib/assistantApi";
+import { fetchAssistantControl, fetchAssistantSkillOverview, fetchAssistantPage, fetchAssistantSkillText, type AssistantPageView } from "../lib/assistantApi";
 import { fetchLearningList } from "../lib/learningsApi";
 import { resetCheckTaskMemory } from "../components/org/assistant/AssistantControlFix";
 
 export const page = vi.mocked(fetchAssistantPage);
 export const control = vi.mocked(fetchAssistantControl);
+export const overview = vi.mocked(fetchAssistantSkillOverview);
 
 export function view(over: Partial<AssistantPageView> = {}): AssistantPageView {
   return {
@@ -83,6 +84,9 @@ export function setup(pageView = view(), underControl = false) {
   vi.mocked(fetchAssistantSkillText).mockResolvedValue("# Content planner");
   page.mockResolvedValue(pageView);
   control.mockResolvedValue({ underControl, changedSinceControl: false });
+  overview.mockResolvedValue({ skill: pageView.skill, baseline: underControl ? "present" : "absent", capabilitiesExcerpt: false,
+    intent: { purpose: "Plan the week.", capabilities: [{ id: "CAP-1", text: "Organise topics." }],
+      scenarios: [], nonGoals: [{ id: "NG-1", text: "Publishing is outside scope." }], source: "derived" } });
 }
 
 export function renderPage() {

@@ -65,7 +65,7 @@ export function AssistantSkillMd({ assistantId, skill }: { assistantId: string; 
           onSaved={(saved) => {
             setResult(saved);
             queryClient.removeQueries({ queryKey: assistantKeys.skill(assistantId) });
-            void queryClient.invalidateQueries({ queryKey: assistantKeys.control(assistantId) });
+            void queryClient.invalidateQueries({ queryKey: assistantKeys.overview(assistantId) });
           }}
           aside={<SkillLearningsAside assistantId={assistantId} />}
         />

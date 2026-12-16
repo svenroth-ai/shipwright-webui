@@ -33,7 +33,7 @@ function errorMessage(err: unknown) {
 
 export function SkillImprovements({ id, initiallyOpen }: { id: string; initiallyOpen: boolean }) {
   const [open, setOpen] = useState(initiallyOpen);
-  return <div className="org-row flex flex-col items-start gap-2">
+  return <div className="org-form justify-items-start">
     <button type="button" className={button} aria-expanded={open} onClick={() => setOpen(!open)}>
       {open ? "Close skill improvements" : "Explore skill improvements"}
     </button>
@@ -85,7 +85,7 @@ function ImprovementPanel({ id, target }: { id: string; target: ImprovementTarge
       setReceipt(request.action === "undo" ? "Improvement undone." : "Improvement applied.");
       await Promise.all([
         qc.invalidateQueries({ queryKey: key.slice(0, -1) }),
-        qc.invalidateQueries({ queryKey: assistantKeys.control(id) }),
+        qc.invalidateQueries({ queryKey: assistantKeys.overview(id) }),
       ]);
     },
   });
