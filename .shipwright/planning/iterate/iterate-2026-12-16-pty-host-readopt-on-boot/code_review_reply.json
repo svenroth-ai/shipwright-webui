@@ -1,0 +1,47 @@
+{
+ "section": "iterate-2026-12-16-pty-host-readopt-on-boot",
+ "reviewed_commit": "e3f8bfc8499fe2d66330161b3d36b3b07fca08eb",
+ "verdict": "reject",
+ "review": [
+  {
+   "severity": "medium",
+   "category": "correctness",
+   "file": "server/src/pty-host/host-launcher.ts",
+   "line": 271,
+   "finding": "adopt() null conflated timeout, refused and owned; one refused session stopped adoption of the rest.",
+   "suggestion": "see finding"
+  },
+  {
+   "severity": "medium",
+   "category": "correctness",
+   "file": "server/src/pty-host/host-client.ts",
+   "line": 217,
+   "finding": "A late attached after a timeout leaves the session owned without a proxy.",
+   "suggestion": "see finding"
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "server/src/terminal/pty-manager.ts",
+   "line": 523,
+   "finding": "Replayed exit inside register: touchIdle on a removed entry; adopt counted a dead session.",
+   "suggestion": "see finding"
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "server/src/pty-host/host-client.ts",
+   "line": 221,
+   "finding": "Early-buffer cap re-summed on every frame.",
+   "suggestion": "see finding"
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "server/src/pty-host/host-readopt.test.ts",
+   "line": 181,
+   "finding": "adoptDetached policy and isKnownTask path untested.",
+   "suggestion": "see finding"
+  }
+ ]
+}

@@ -520,7 +520,8 @@ export class PtyManager {
     const isClaude = i.kind === "claude";
     if (this.entries.has(taskId) || (isClaude ? !isClaudeProgram(i.program) : !isWhitelistedShell(i.program))) return null;
     const meta: PtyHandleMeta = { taskId, cwd: i.cwd, shell: i.program, shellKind: inferShellKind(i.program) };
-    return this.register(taskId, meta, pty, { cols: i.cols, rows: i.rows, inputReady: undefined }, true); // outlived a server: never "fresh" (ptyReused guard, DO-NOT #5)
+    const m = this.register(taskId, meta, pty, { cols: i.cols, rows: i.rows, inputReady: undefined }, true); // outlived a server: never "fresh" (ptyReused guard, DO-NOT #5)
+    return this.entries.has(taskId) ? m : null; // it may already have exited (replayed exit)
   }
 
   private register(taskId: string, meta: PtyHandleMeta, pty: PtyHandleApi, opts: { cols: number; rows: number; inputReady: PtySpawnOpts["inputReady"] }, launched: boolean): PtyHandleMeta {
@@ -615,7 +616,7 @@ export class PtyManager {
       try { this.exitListener?.(taskId, meta); } catch { /* a listener never breaks teardown */ }
     });
 
-    this.touchIdle(entry);
+    if (this.entries.get(taskId) === entry) this.touchIdle(entry);
     return meta;
   }
 

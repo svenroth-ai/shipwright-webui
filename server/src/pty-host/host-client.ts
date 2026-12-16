@@ -47,6 +47,7 @@ interface Proxy {
   spawned: boolean;
   /** Output / exit that arrived before anyone subscribed (an adopted session talks as soon as it is attached). */
   early: string[];
+  earlyBytes: number;
   earlyExit?: { exitCode: number; signal?: number };
 }
 const MAX_EARLY_BYTES = 1024 * 1024;
@@ -62,7 +63,7 @@ export class HostLink {
   private readonly queue: ClientFrame[] = [];
   private readonly proxies = new Map<string, Proxy>();
   private listWaiters: Array<(items: SessionInfo[]) => void> = [];
-  private readonly attachWaiters = new Map<string, (info: SessionInfo | null) => void>();
+  private readonly attachWaiters = new Map<string, (info: SessionInfo | null, why?: "refused" | "timeout") => void>();
 
   constructor(
     private readonly connect: () => Socket,
@@ -129,20 +130,23 @@ export class HostLink {
 
   /**
    * Take over a detached session after a server restart. Resolves to a proxy handle, or null when the
-   * session is gone or owned by someone else. The pty keeps its size; the caller repaints via the
-   * existing redraw nudge, so no scroll buffer has to cross the link.
+   * session is gone or owned by someone else ("refused"), or "timeout" when the host did not answer or the
+   * link is down. The caller repaints via the existing redraw nudge, so no scroll buffer crosses the link.
+   * A host that answers only AFTER the timeout leaves the session owned by this link without a handle; it is
+   * detached again when the server stops (kept sessions) and picked up at the next start - never killed.
    */
-  adopt(info: SessionInfo, cols: number, rows: number): Promise<PtyHandleApi | null> {
-    if (this.dead || this.proxies.has(info.id)) return Promise.resolve(null);
+  adopt(info: SessionInfo, cols: number, rows: number): Promise<PtyHandleApi | "refused" | "timeout"> {
+    if (this.dead) return Promise.resolve("timeout");
+    if (this.proxies.has(info.id)) return Promise.resolve("refused");
     const proxy = this.register(info.id);
     proxy.spawned = true;
     return new Promise((resolve) => {
-      const timer = setTimeout(() => settle(null), REQUEST_TIMEOUT_MS);
-      const settle = (got: SessionInfo | null): void => {
+      const timer = setTimeout(() => settle(null, "timeout"), REQUEST_TIMEOUT_MS);
+      const settle = (got: SessionInfo | null, why: "refused" | "timeout" = "refused"): void => {
         clearTimeout(timer);
         this.attachWaiters.delete(info.id);
         if (got === null) this.proxies.delete(info.id);
-        resolve(got === null ? null : this.handleFor(info.id, proxy));
+        resolve(got === null ? why : this.handleFor(info.id, proxy));
       };
       this.attachWaiters.set(info.id, settle);
       this.send({ t: "attach", id: info.id, cols, rows });
@@ -154,6 +158,7 @@ export class HostLink {
       onData: (cb) => {
         proxy.data.add(cb);
         for (const chunk of proxy.early.splice(0)) cb(chunk);
+        proxy.earlyBytes = 0;
         return { dispose: () => void proxy.data.delete(cb) };
       },
       onExit: (cb) => {
@@ -170,7 +175,7 @@ export class HostLink {
   }
 
   register(id: string): Proxy {
-    const p: Proxy = { data: new Set(), exit: new Set(), done: false, spawned: false, early: [] };
+    const p: Proxy = { data: new Set(), exit: new Set(), done: false, spawned: false, early: [], earlyBytes: 0 };
     this.proxies.set(id, p);
     return p;
   }
@@ -218,7 +223,7 @@ export class HostLink {
     } else if (f.t === "data") {
       const p = this.proxies.get(f.id);
       if (p && p.data.size === 0) {
-        if (p.early.reduce((n, c) => n + c.length, 0) < MAX_EARLY_BYTES) p.early.push(f.data);
+        if (p.earlyBytes < MAX_EARLY_BYTES) { p.early.push(f.data); p.earlyBytes += f.data.length; }
       } else for (const cb of p?.data ?? []) cb(f.data);
     } else if (f.t === "spawned") {
       const p = this.proxies.get(f.id);
@@ -255,7 +260,7 @@ export class HostLink {
     this.queue.length = 0; // queued keystrokes of a dead link must not stay in memory
     this.socket?.destroy();
     for (const w of this.listWaiters.splice(0)) w([]);
-    for (const w of [...this.attachWaiters.values()]) w(null);
+    for (const w of [...this.attachWaiters.values()]) w(null, "timeout");
     for (const id of this.proxies.keys()) this.finish(id, { exitCode: HOST_SPAWN_FAILED_EXIT });
     this.onLinkLost(reason);
   }

@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { HostLink, createHostSpawnFn } from "./host-client.js";
 import { PtyHostCore, type HostConn, type HostPty, type HostSpawnImpl } from "./host-core.js";
 import { HOST_PROTOCOL_VERSION, LineSplitter, clientMac, encodeFrame, tryParse, type HostFrame } from "./protocol.js";
-import { selectPtySpawn, type HostHandle } from "./host-launcher.js";
+import { adoptAll, selectPtySpawn, type HostHandle } from "./host-launcher.js";
 import { PtyManager, type PtyHandleApi } from "../terminal/pty-manager.js";
 
 const TOKEN = "r".repeat(48);
@@ -99,8 +99,8 @@ describe("PTY host re-adoption", () => {
     const other = await r.open();
     const [info] = await other.listSessions();
     expect(info).toMatchObject({ owned: true });
-    expect(await other.adopt(info!, 80, 24)).toBeNull();
-    expect(await other.adopt({ ...info!, id: "ghost" }, 80, 24)).toBeNull();
+    expect(await other.adopt(info!, 80, 24)).toBe("refused");
+    expect(await other.adopt({ ...info!, id: "ghost" }, 80, 24)).toBe("refused");
   });
 
   it("listSessions resolves empty on a silent host instead of hanging the boot", async () => {
@@ -176,6 +176,40 @@ describe("PTY host re-adoption", () => {
     pty!.onExit(() => { exited = true; });
     expect(seen).toEqual(["early output"]);
     expect(exited).toBe(true);
+  });
+
+  it("adoptAll: a refused session only skips itself, a timeout ends the attempt, owned ones are retried once, unkeyed ones ignored", async () => {
+    const info = (id: string, over: Record<string, unknown> = {}) => ({ id, pid: 1, kind: "shell" as const, program: "pwsh", cwd: "/ok", cols: 80, rows: 24, key: `k-${id}`, ...over });
+    const handle = { onData: () => ({ dispose() {} }), onExit: () => ({ dispose() {} }), write() {}, resize() {}, kill() {} } as PtyHandleApi;
+    const answers: Record<string, PtyHandleApi | "refused" | "timeout"> = { a: "refused", b: handle, c: "timeout", d: handle };
+    let listCalls = 0;
+    const link = {
+      listSessions: async () => (++listCalls, [info("a"), info("nokey", { key: "" }), info("b"), info("o", { owned: true }), info("c"), info("d")]),
+      adopt: async (i: { id: string }) => answers[i.id] ?? "refused",
+    };
+    const got = await adoptAll(link, 1);
+    expect(got.map((g) => g.info.id)).toEqual(["b"]); // a refused (skipped), b adopted, c timed out -> d never tried
+    expect(listCalls).toBe(1);
+
+    const owned = { listSessions: vi.fn(async () => [info("o", { owned: true })]), adopt: vi.fn(async () => handle) };
+    expect(await adoptAll(owned, 1)).toEqual([]);
+    expect(owned.listSessions).toHaveBeenCalledTimes(2); // one retry round for a still-owned session
+    expect(owned.adopt).not.toHaveBeenCalled();
+  });
+
+  it("adoptSessions does not register a key no task owns, and kills that pty", async () => {
+    const mk = (): PtyHandleApi & { kill: ReturnType<typeof vi.fn> } =>
+      ({ onData: () => ({ dispose() {} }), onExit: () => ({ dispose() {} }), write() {}, resize() {}, kill: vi.fn() }) as never;
+    const gone = mk();
+    const handle: HostHandle = {
+      spawn: () => mk(), isDead: () => false, detach: () => {},
+      adoptDetached: async () => [{ info: { id: "x", pid: 1, kind: "shell", program: "pwsh", cwd: "/ok", cols: 80, rows: 24, key: "deleted-task" }, pty: gone }],
+    };
+    const choice = await selectPtySpawn({ enabled: true, dataDir: "x", distDir: "y", log: () => {}, inProcess: async () => () => mk(), connectHost: async () => handle });
+    const mgr = new PtyManager({ spawn: () => mk() });
+    expect(await choice.adoptSessions(mgr, () => false)).toEqual([]);
+    expect(gone.kill).toHaveBeenCalled();
+    expect(mgr.get("deleted-task")).toBeUndefined();
   });
 
   it("selectPtySpawn.adoptSessions adopts what the host hands over and kills duplicates", async () => {
