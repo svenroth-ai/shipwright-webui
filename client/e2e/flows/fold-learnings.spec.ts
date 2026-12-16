@@ -96,7 +96,7 @@ test.describe("Fold learnings (assistant-sessions WU 10)", () => {
         await expect(learned.getByText("all reviewed")).toBeVisible();
         await expect(page.getByTestId("assistant-learned-folded-3")).toBeVisible();
         await expect(page.getByTestId("assistant-fold-done")).toContainText("Marked 3 lines as reviewed");
-        await expect(learned.getByText("short hooks win")).toBeVisible();
+        await expect(learned.getByText("short hooks win", { exact: true })).toBeVisible();
         await learned.screenshot({ path: info.outputPath("reviewed.png"), animations: "disabled" });
       });
     });
