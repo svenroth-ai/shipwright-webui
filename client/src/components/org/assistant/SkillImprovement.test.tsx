@@ -32,7 +32,7 @@ function mount(respond: (request: ImprovementRequest) => Response, learning = fa
     return respond(request);
   }));
   render(<QueryClientProvider client={client}>
-    {learning ? <LearningImprovement id="planner" line={7} hash={hash} />
+    {learning ? <LearningImprovement id="planner" line={7} hash={hash} expectedSkill="studio" />
       : <SkillImprovements id="planner" initiallyOpen={false} />}
   </QueryClientProvider>);
   return calls;
@@ -129,13 +129,17 @@ it("shows newly reported drift after an earlier successful write cached active s
   expect(screen.queryByText("The skill text changed.")).toBeNull();
 });
 
-// @covers FR-01.83
-it("automatically previews the exact visible learning and leaves a suggestion with no token read-only", async () => {
+function showVisibleLearning() {
   vi.stubGlobal("IntersectionObserver", class {
     constructor(private callback: IntersectionObserverCallback) {}
     observe() { this.callback([{ isIntersecting: true } as IntersectionObserverEntry], this as never); }
     disconnect() {}
   });
+}
+
+// @covers FR-01.83
+it("automatically assesses the exact visible learning and leaves a suggestion with no token read-only", async () => {
+  showVisibleLearning();
   const calls = mount(() => Response.json({ ...view("personal"), suggestions: [{
     ...view("personal").suggestions[0], kind: "guidance", title: "Keep the opening personal",
     source: "learning", line: 7, token: undefined,
@@ -144,7 +148,7 @@ it("automatically previews the exact visible learning and leaves a suggestion wi
   expect(screen.queryByRole("button", { name: "Apply to this assistant" })).toBeNull();
   fireEvent.click(button("Dismiss suggestion"));
   expect(screen.queryByText("Keep the opening personal")).toBeNull();
-  expect(calls).toEqual([{ action: "preview", source: "learning", line: 7, hash, scope: "personal" }]);
+  expect(calls).toEqual([{ action: "assess", source: "learning", line: 7, hash, scope: "personal" }]);
 });
 
 // @covers FR-01.83
@@ -157,4 +161,52 @@ it("shows unavailable previews and the active-status error without offering any 
   expect(screen.queryByRole("button", { name: "Apply to this assistant" })).toBeNull();
   fireEvent.click(button("Try preview again"));
   await waitFor(() => expect(calls.filter((r) => r.action === "preview")).toHaveLength(2));
+});
+
+// @covers FR-01.83
+it("reviews a generated personal program before applying and does not restart the assessment", async () => {
+  showVisibleLearning();
+  const calls = mount((request) => Response.json(request.action === "apply" ? { ...view("personal", true), suggestions: [] } : {
+    ...view("personal"), assessment: { state: "ready", message: "The proposed check has two test cases.", cached: true },
+    suggestions: [{ ...view("personal").suggestions[0], title: "Require a Next steps section", source: "learning", line: 7,
+      verification: "Both example tests passed.",
+      program: { code: "report.includes('<script>')", tests: [{ input: "Next steps", expected: true }, { input: "", expected: false }] } }],
+  }), true);
+  expect(await screen.findByText("Claude’s assessment · saved result.")).toBeVisible();
+  expect(await screen.findByText("Both example tests passed.")).toBeVisible();
+  expect(screen.getByText("report.includes('<script>')")).not.toBeVisible();
+  fireEvent.click(screen.getByText("Inspect code and tests"));
+  expect(screen.getByText("report.includes('<script>')")).toBeVisible();
+  expect(screen.getByText("Expected: Refuse")).toBeVisible();
+
+  fireEvent.click(button("Review output check"));
+  const dialog = await screen.findByTestId("skill-improvement-confirm");
+  expect(dialog).toHaveTextContent("Studio planner");
+  expect(calls.map(({ action }) => action)).toEqual(["assess"]);
+  fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  fireEvent.click(button("Review output check"));
+  fireEvent.click(within(await screen.findByTestId("skill-improvement-confirm")).getByRole("button", { name: "Apply output check" }));
+  expect(await screen.findByText("Improvement applied.")).toBeVisible();
+  expect(calls.map(({ action }) => action)).toEqual(["assess", "apply"]);
+});
+
+// @covers FR-01.83
+it("leaves a pending assessment alone until explicitly refreshed and labels the basic budget fallback", async () => {
+  showVisibleLearning();
+  let refreshed = false;
+  const calls = mount(() => {
+    const state = refreshed ? "budget" : "pending";
+    refreshed = true;
+    return Response.json({ ...view("personal"), assessment: { state, message: "Budget and status checked.", cached: false },
+      suggestions: [{ ...view("personal").suggestions[0], kind: "configuration", source: "learning", line: 7,
+        question: "Which workspace should receive reports?", token: undefined }] });
+  }, true);
+  expect(await screen.findByText("Claude’s assessment is still pending.")).toBeVisible();
+  expect(screen.queryByText("Which workspace should receive reports?")).toBeNull();
+  expect(calls.map(({ action }) => action)).toEqual(["assess"]);
+  fireEvent.click(button("Check assessment again"));
+  expect(await screen.findByText("Showing basic suggestions.")).toBeVisible();
+  expect(screen.getByText(/Which workspace should receive reports/)).toBeVisible();
+  expect(screen.queryByRole("button", { name: /Apply|Review output check/ })).toBeNull();
+  expect(calls.map(({ action }) => action)).toEqual(["assess", "assess"]);
 });

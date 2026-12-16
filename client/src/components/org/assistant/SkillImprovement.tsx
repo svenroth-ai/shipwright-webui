@@ -6,14 +6,15 @@ import { assistantKeys } from "../../../lib/assistantApi";
 import { learningKeys } from "../../../lib/learningsApi";
 import { ApiError } from "../../../lib/externalApi";
 import {
-  improvementKey, skillImprovement, type ImprovementScope, type ImprovementSuggestion,
+  assessLearning, improvementKey, skillImprovement, type ImprovementScope, type ImprovementSuggestion,
   type ImprovementTarget, type ImprovementWrite,
 } from "../../../lib/skillImprovementApi";
+import { AssessmentNote, ImprovementDetails } from "./SkillImprovementDetails";
 import { ConfirmDialog } from "../../common/ConfirmDialog";
 
 const button = "btn-outline btn-row-level";
 const kinds = {
-  code: "Output check", guidance: "Personal guidance", intent: "Clarify the job",
+  code: "Output check", configuration: "Configuration", guidance: "Personal guidance", intent: "Clarify the job",
   approval: "Approval step", review: "Needs separate review",
 };
 const driftText = {
@@ -23,8 +24,9 @@ const driftText = {
 };
 const skillTarget = { source: "skill" } as const;
 
-function errorMessage(err: unknown) {
+function errorMessage(err: unknown, learning = false) {
   if (err instanceof ApiError) {
+    if (learning && err.code === "busy") return "Another assessment is running. You can review this learning manually or try again.";
     if (err.status === 409 || err.status === 412) return "The skill, learning or affected assistants changed. Read a fresh preview.";
     if (err.status === 404 || err.status === 503) return "Skill improvements are unavailable. Check the Leadwright installation in Settings.";
   }
@@ -41,7 +43,7 @@ export function SkillImprovements({ id, initiallyOpen }: { id: string; initially
   </div>;
 }
 
-export function LearningImprovement({ id, line, hash }: { id: string; line: number; hash: string }) {
+export function LearningImprovement({ id, line, hash, expectedSkill }: { id: string; line: number; hash: string; expectedSkill: string }) {
   const anchor = useRef<HTMLDivElement>(null);
   const [seen, setSeen] = useState(false);
   useEffect(() => {
@@ -53,23 +55,29 @@ export function LearningImprovement({ id, line, hash }: { id: string; line: numb
     return () => observer.disconnect();
   }, [seen]);
   return <div ref={anchor} className="min-h-px min-w-0 basis-full">
-    {seen && <ImprovementPanel id={id} target={{ source: "learning", line, hash }} />}
+    {seen && <ImprovementPanel id={id} target={{ source: "learning", line, hash }} expectedSkill={expectedSkill} />}
   </div>;
 }
 
-function ImprovementPanel({ id, target }: { id: string; target: ImprovementTarget }) {
+function ImprovementPanel({ id, target, expectedSkill }: { id: string; target: ImprovementTarget; expectedSkill?: string }) {
   const qc = useQueryClient();
   const org = useOrgChart();
   const [scope, setScope] = useState<ImprovementScope>("personal");
   const [declined, setDeclined] = useState<string[]>([]);
-  const [decision, setDecision] = useState<{ request: ImprovementWrite; affected: string[]; title: string } | null>(null);
+  const [decision, setDecision] = useState<{ request: ImprovementWrite; affected: string[]; title: string; reviewed?: ImprovementSuggestion } | null>(null);
   const [receipt, setReceipt] = useState("");
   const skill = target.source === "skill";
   const key = improvementKey(id);
   const preview = useQuery({
-    queryKey: [...key, "preview", target, scope],
-    queryFn: ({ signal }) => skillImprovement(id, { action: "preview", ...target, scope }, signal),
-    retry: false, staleTime: 60_000, refetchOnWindowFocus: false,
+    queryKey: [...key, skill ? "preview" : "assess", target, scope, expectedSkill],
+    queryFn: async (context) => {
+      if (target.source === "skill") return skillImprovement(id, { action: "preview", ...target, scope }, context.signal);
+      const view = await assessLearning(id, { action: "assess", ...target, scope });
+      if (expectedSkill !== undefined && view.skill !== expectedSkill) throw new ApiError("assistant_skill_changed", 409, {});
+      return view;
+    },
+    retry: false, retryOnMount: skill, staleTime: skill ? 60_000 : Infinity, gcTime: skill ? 300_000 : 1_800_000,
+    refetchOnWindowFocus: false, refetchOnReconnect: skill, networkMode: skill ? "online" : "always",
   });
   const status = useQuery({
     queryKey: [...key, "status"],
@@ -82,9 +90,13 @@ function ImprovementPanel({ id, target }: { id: string; target: ImprovementTarge
     onMutate: () => setReceipt(""),
     onSuccess: async (view, request) => {
       qc.setQueryData([...key, "status"], view);
+      if (!skill) setDeclined((old) => [...old, ...suggestions.filter((item) => item.token === request.token).map(identity)]);
       setReceipt(request.action === "undo" ? "Improvement undone." : "Improvement applied.");
       await Promise.all([
-        qc.invalidateQueries({ queryKey: key.slice(0, -1) }),
+        qc.invalidateQueries({
+          queryKey: key.slice(0, -1),
+          predicate: (query) => query.queryKey[3] !== "assess",
+        }),
         qc.invalidateQueries({ queryKey: assistantKeys.overview(id) }),
       ]);
     },
@@ -96,7 +108,8 @@ function ImprovementPanel({ id, target }: { id: string; target: ImprovementTarge
   const affected = preview.data?.affected ?? [];
   const ownersKnown = affected.every((owner) => Boolean(displayName(owner))) && !org.isError;
   const canShare = Object.values(org.data?.leads ?? {}).filter((owner) => owner.skill === preview.data?.skill).length > 1;
-  const suggestions = preview.isError ? [] : preview.data?.suggestions ?? [];
+  const assessment = preview.data?.assessment;
+  const suggestions = preview.isError || assessment?.state === "pending" ? [] : preview.data?.suggestions ?? [];
   const currentPreview = preview.isSuccess ? preview.data : undefined;
   const currentStatus = status.isSuccess ? status.data : undefined;
   const currentView = currentStatus && (!currentPreview || status.dataUpdatedAt > preview.dataUpdatedAt)
@@ -104,10 +117,12 @@ function ImprovementPanel({ id, target }: { id: string; target: ImprovementTarge
   const active = skill ? currentView?.active ?? [] : [];
   const identity = (s: ImprovementSuggestion) => JSON.stringify([s.scope, s.kind, s.line, s.hash, s.title, s.token]);
   const apply = (suggestion: ImprovementSuggestion) => {
-    if (!suggestion.token || busy || (suggestion.scope === "shared" && !ownersKnown)) return;
+    if (!suggestion.token || busy || ((suggestion.scope === "shared" || suggestion.program) && !ownersKnown)) return;
     const request = { action: "apply", source: suggestion.source, line: suggestion.line, hash: suggestion.hash,
       scope: suggestion.scope, token: suggestion.token } as const;
-    if (request.scope === "shared") setDecision({ request, affected, title: suggestion.title });
+    if (request.scope === "shared" || suggestion.program) setDecision({
+      request, affected, title: suggestion.title, ...(suggestion.program ? { reviewed: suggestion } : {}),
+    });
     else update.mutate(request);
   };
   const recover = async () => {
@@ -122,13 +137,16 @@ function ImprovementPanel({ id, target }: { id: string; target: ImprovementTarge
   const held = decision;
   return <div className="grid w-full min-w-0 gap-2" data-testid={skill ? "skill-improvements" : "learning-improvement"}>
     {skill && <p className="org-meta">See what would change and who it would affect.</p>}
-    {preview.isPending && <p className="org-meta" role="status">Looking for improvements…</p>}
+    {preview.isPending && <p className="org-meta" role="status">{skill ? "Looking for improvements…" : "Waiting for Claude’s assessment…"}</p>}
+    {!skill && !preview.isError && preview.data && <AssessmentNote assessment={assessment} hasSuggestions={suggestions.length > 0} />}
     {preview.isError && <div className="org-actions">
-      <p className="org-meta" role="alert">{errorMessage(preview.error)}</p>
-      <button type="button" className={button} disabled={preview.isFetching} onClick={() => void preview.refetch()}>Try preview again</button>
+      <p className="org-meta" role="alert">{errorMessage(preview.error, !skill)}</p>
+      <button type="button" className={button} disabled={preview.isFetching} onClick={() => void preview.refetch()}>{skill ? "Try preview again" : "Retry assessment"}</button>
     </div>}
-    {preview.data && !preview.isError && suggestions.length === 0 && <p className="org-meta">No improvement suggested.</p>}
-    {scope === "shared" && suggestions.length > 0 && !ownersKnown && <div className="org-actions">
+    {!skill && assessment?.state === "pending" && <div><button type="button" className={button}
+      disabled={preview.isFetching} onClick={() => void preview.refetch()}>Check assessment again</button></div>}
+    {preview.data && !preview.isError && suggestions.length === 0 && assessment?.state !== "pending" && <p className="org-meta">No improvement suggested.</p>}
+    {(scope === "shared" || suggestions.some((item) => item.program && item.token)) && suggestions.length > 0 && !ownersKnown && <div className="org-actions">
       <p className="org-meta" role="alert">Could not load the names of all affected assistants.</p>
       <button type="button" className={button} disabled={org.isFetching} onClick={() => void org.refetch()}>Refresh assistant names</button>
     </div>}
@@ -139,15 +157,16 @@ function ImprovementPanel({ id, target }: { id: string; target: ImprovementTarge
         <p>{suggestion.change}</p>
         <details><summary className="btn-outline btn-row-level cursor-pointer">Why this is suggested</summary><p className="org-meta">{suggestion.reason}</p></details>
         <p className="org-meta">Affects {names(affected)}</p>
-        {suggestion.kind === "code" && <p className="org-meta">Checks submissions made through Leadwright.</p>}
+        {suggestion.kind === "code" && suggestion.token && <p className="org-meta">Checks submissions made through Leadwright.</p>}
+        <ImprovementDetails suggestion={suggestion} />
         <div className="org-actions">
-          {suggestion.token && <button type="button" className={button} disabled={busy || (suggestion.scope === "shared" && !ownersKnown)}
-            onClick={() => apply(suggestion)}>{suggestion.scope === "shared" ? "Review shared change" : "Apply to this assistant"}</button>}
+          {suggestion.token && <button type="button" className={suggestion.program ? "btn-primary btn-row-level" : button} disabled={busy || ((suggestion.scope === "shared" || suggestion.program !== undefined) && !ownersKnown)}
+            onClick={() => apply(suggestion)}>{suggestion.program ? "Review output check" : suggestion.scope === "shared" ? "Review shared change" : "Apply to this assistant"}</button>}
           <button type="button" className={button} disabled={busy} onClick={() =>
             setDeclined([...declined, identity(suggestion)])}>Dismiss suggestion</button>
         </div>
       </div>)}
-    {preview.data && !preview.isError && (scope === "shared" || (canShare && suggestions.some((s) => s.kind === "code"))) &&
+    {preview.data && !preview.isError && (scope === "shared" || (canShare && suggestions.some((s) => s.token))) &&
       <div><button type="button" className={button} disabled={busy}
         onClick={() => setScope(scope === "personal" ? "shared" : "personal")}>
         {scope === "personal" ? "Preview shared option" : "Back to personal preview"}
@@ -177,12 +196,13 @@ function ImprovementPanel({ id, target }: { id: string; target: ImprovementTarge
       <button type="button" className={button} disabled={status.isFetching || preview.isFetching}
         onClick={() => void recover()}>Check current improvements</button>
     </div>}
-    <ConfirmDialog open={held !== null} title={held?.request.action === "undo" ? "Undo this improvement?" : "Apply this shared improvement?"}
-      text={held && <>{held.title}. Affects <strong>{names(held.affected)}</strong>.</>}
+    <ConfirmDialog open={held !== null} title={held?.request.action === "undo" ? "Undo this improvement?" : held?.reviewed ? "Apply this output check?" : "Apply this shared improvement?"}
+      text={held && <>{held.title}. Affects <strong>{names(held.affected)}</strong>.
+        {held.reviewed && <> {held.reviewed.change} This applies the check to Leadwright submissions.</>}</>}
       testId="skill-improvement-confirm" keepLabel="Cancel"
-      confirmLabel={held?.request.action === "undo" ? "Undo improvement" : "Apply shared improvement"}
+      confirmLabel={held?.request.action === "undo" ? "Undo improvement" : held?.reviewed ? "Apply output check" : "Apply shared improvement"}
       onKeep={() => setDecision(null)} onConfirm={() => {
-        if (held && !busy) update.mutate(held.request);
+        if (held && !busy && (!held.reviewed || ownersKnown)) update.mutate(held.request);
         setDecision(null);
       }} />
   </div>;

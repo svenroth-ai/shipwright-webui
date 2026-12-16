@@ -70,7 +70,7 @@ function AssistantBody({ view }: { view: AssistantPageView }) {
             <AssistantWaiting id={view.id} />
           </div>
           <div className="assistant-col">
-            <AssistantLearned id={view.id} improvements />
+            <AssistantLearned id={view.id} skill={view.skill} />
             <AssistantObservationStatus id={view.id} />
             <ObservationScopeLink id={view.id} stage={view.stage} />
             <AssistantFinished view={view} />

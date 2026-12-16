@@ -89,11 +89,18 @@ the intent or found a confirmed description. Choose **Use skill as is** to
 keep the checked skill. After saving, **Explore skill improvements** opens a
 read-only preview in the assistant's page.
 
-Unreviewed personal learnings show suggestions as you reach them. You can
-read the change and its reason, dismiss it, or apply an available improvement
-to this assistant. **Mark as reviewed** still records your review of the
-learning. A suggestion can also explain where you need a separate decision or
-why no implementation is available.
+Claude assesses each visible unreviewed personal learning within that
+assistant’s budget. Leadwright reuses saved results when possible. If the
+assessment is unavailable or blocked by budget, basic suggestions may still
+be shown. You can always review the learning yourself. **Mark as reviewed**
+records your review and does not apply code or change the skill.
+
+For a generated output check, read what changes, who is affected and how it
+was verified. Expand **Inspect code and tests** to see the code and the
+expected accept and refuse cases. Choose **Review output check** and explicitly
+confirm to enable it. The check applies to submissions through Leadwright.
+Suggestions that require clarification, configuration or external work are
+advisory and can be dismissed.
 
 Personal guidance stays with that assistant. To consider a shared output
 check, choose **Preview shared option** and review the names in the separate
