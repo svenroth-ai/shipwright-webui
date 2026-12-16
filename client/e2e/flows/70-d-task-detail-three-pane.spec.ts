@@ -50,7 +50,7 @@ test.describe("Flow D — TaskDetail 3-pane", () => {
     await cleanupProject(request, project);
   });
 
-  // @covers FR-01.38
+  // @covers FR-01.02
   test("3-pane layout renders header + folder tree + terminal + viewer without legacy components", async ({
     page,
     request,
