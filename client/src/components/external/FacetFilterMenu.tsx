@@ -18,6 +18,7 @@ import { Check } from "lucide-react";
 
 import { taskStateHex, type TaskStateColor } from "../../lib/taskStates";
 import { menuLayer } from "../../lib/menuLayer";
+import { TOOLBAR_ICON_BUTTON } from "../common/toolbarStyles";
 
 export interface FacetOption {
   value: string;
@@ -62,6 +63,9 @@ export function FacetFilterMenu({
   emptyHint,
 }: Props) {
   const hasActive = active.size > 0;
+  // an active filter names its value in the hover text: "Task state: Paused"
+  const activeLabels = options.filter((o) => active.has(o.value)).map((o) => o.label);
+  const tooltip = hasActive && activeLabels.length > 0 ? `${title}: ${activeLabels.join(", ")}` : undefined;
   return (
     <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger asChild>
@@ -70,9 +74,10 @@ export function FacetFilterMenu({
           aria-label={`Filter by ${title.toLowerCase()}`}
           data-testid={`${testIdPrefix}-trigger`}
           data-active={hasActive || undefined}
+          data-tooltip={tooltip}
           // pointer-coarse:min-h-[44px] — touch-target floor (height only; see
           // ViewToggle.tsx for the width-exemption rationale this shares).
-          className="relative inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-button)] pointer-coarse:min-h-[44px] pointer-coarse:min-w-[44px] border-[1.5px] border-[var(--color-border)] text-[var(--color-muted)] transition-colors hover:border-[var(--color-primary)] hover:text-[var(--color-text)] data-[active]:border-[var(--color-primary)] data-[active]:text-[var(--color-primary)]"
+          className={TOOLBAR_ICON_BUTTON}
         >
           {icon}
           {hasActive && (

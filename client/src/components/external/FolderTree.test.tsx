@@ -160,6 +160,17 @@ describe("FolderTree — show-ignored toggle (iterate v0.8.2 AC-6)", () => {
     expect(checkbox.checked).toBe(true);
   });
 
+  // @covers FR-01.38
+  it("the footer is one label plus the switch, with no 'saved per project' note", async () => {
+    globalThis.fetch = mockTreeFetch(BASE) as unknown as typeof fetch;
+    render(<FolderTree projectId="proj-a" selectedPath={null} onSelect={() => {}} />);
+    await waitFor(() => screen.getByTestId("folder-tree-row-.git"));
+    const foot = screen.getByTestId("folder-tree-show-ignored-label");
+    expect(foot).toHaveTextContent(/^Show ignored entries$/);
+    expect(screen.queryByTestId("folder-tree-saved-hint")).toBeNull();
+    expect(foot.textContent).not.toMatch(/saved per project/i);
+  });
+
   // @covers FR-01.02
   it("uncheck Show ignored entries → ignored entries hidden entirely; persists per-project", async () => {
     globalThis.fetch = mockTreeFetch(BASE) as unknown as typeof fetch;

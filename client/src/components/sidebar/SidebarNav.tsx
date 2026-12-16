@@ -1,10 +1,12 @@
-import { LayoutDashboard, FolderOpen, Inbox, Settings, Menu, Activity, Triangle, Users, PanelLeftClose } from 'lucide-react';
+import { LayoutDashboard, FolderOpen, Inbox, Settings, Menu, Activity, Triangle, Users, PanelLeftClose, Search } from 'lucide-react';
 import { SidebarNavItem } from './SidebarNavItem';
 import { InboxBadge } from './InboxBadge';
 import { useConnection } from '../../hooks/useOnline';
 import { TriageBadge } from './TriageBadge';
 import { useRailState } from './useRailState';
 import { useNavEligibility } from '../shell/useNavEligibility';
+import { formatChord } from '../../lib/formatChord';
+import { openCommandPalette } from '../../lib/paletteBus';
 
 export { SIDEBAR_COLLAPSED_STORAGE_KEY } from './useRailState';
 
@@ -74,6 +76,15 @@ export function SidebarNav({ inboxCount, inboxProblem = false, triageCount }: Si
           items stack at the top and the unused flex-1 space is simply blank
           below them, inside `<nav>` rather than in a sibling div. */}
       <nav aria-label="Primary" className={`sb-on-dark flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto py-2 [&>*]:shrink-0 ${railed ? 'px-2' : 'px-3'}`}>
+        {/* "Jump to": a field-like button above the list that opens the command palette
+            (prototype .nav__jump). Not in the icon rail. */}
+        {!railed && (
+          <button type="button" className="nav-jump" onClick={openCommandPalette} data-testid="sidebar-jump-to" aria-haspopup="dialog">
+            <Search size={16} aria-hidden="true" />
+            <span className="nav-jump-label">Jump to</span>
+            <kbd>{formatChord({ mod: true, key: 'K' })}</kbd>
+          </button>
+        )}
         <SidebarNavItem icon={LayoutDashboard} label="Task Board" short="Board" to="/" collapsed={railed} />
         <SidebarNavItem icon={FolderOpen} label="Projects" to="/projects" collapsed={railed} />
         {showOrg && (

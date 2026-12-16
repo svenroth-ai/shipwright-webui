@@ -1,0 +1,1 @@
+Launch, Resume and Retry share one primary teal; the Board / List switch is dark with a visible 4 px inset; Runtime and Autonomy fill the dialog width with no outline on the chosen segment; title-bar tools are boxed at one height; the file tree footer fits one line; Ship's Log shows readable session words.

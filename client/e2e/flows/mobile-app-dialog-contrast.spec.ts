@@ -88,7 +88,16 @@ for (const [width, height, touch] of profiles) {
             const selected = group.getByRole('radio', { checked: true });
             await expect(selected).toHaveCSS('background-color', 'rgb(255, 255, 255)');
             await expect(selected).toHaveCSS('color', 'rgb(28, 25, 23)');
-            await expect(selected).toHaveCSS('box-shadow', 'rgb(68, 64, 60) 0px 0px 0px 1px inset');
+            // no outline around the chosen segment: the normal soft shadow, white fill and bolder text carry it (design-check A1)
+            await expect(selected).toHaveCSS('box-shadow', 'rgba(28, 25, 23, 0.1) 0px 1px 2px 0px, rgba(28, 25, 23, 0.18) 0px 1px 4px 0px');
+            await expect(selected).toHaveCSS('font-weight', '600');
+            const segs = await group.getByRole('radio').all();
+            const gb = (await group.boundingBox())!;
+            const first = (await segs[0]!.boundingBox())!;
+            const second = (await segs[1]!.boundingBox())!;
+            // two equal segments filling the whole field (Runtime and Autonomy alike), at every width
+            expect(Math.abs(first.width - second.width)).toBeLessThanOrEqual(1);
+            expect(first.width + second.width + 12).toBeGreaterThanOrEqual(gb.width - 2);
             const track = await group.evaluate(el => getComputedStyle(el).backgroundColor);
             const fill = await selected.evaluate(el => getComputedStyle(el).backgroundColor);
             const text = await selected.evaluate(el => getComputedStyle(el).color);
@@ -97,8 +106,6 @@ for (const [width, height, touch] of profiles) {
             expect(ratio(text, fill)).toBeGreaterThanOrEqual(4.5);
             expect(ratio(quietText, track)).toBeGreaterThanOrEqual(4.5);
             expect(ratio(...stripPaint)).toBeGreaterThanOrEqual(4.5);
-            const edge = await selected.evaluate(el => getComputedStyle(el).boxShadow.match(/rgb\([^)]+\)/)![0]);
-            for (const adjacent of [track, fill]) expect(ratio(edge, adjacent)).toBeGreaterThanOrEqual(3);
             for (const segment of await group.getByRole('radio').all()) {
               const box = (await segment.boundingBox())!;
               expect(box.height).toBeGreaterThanOrEqual(touch ? 44 : 32);

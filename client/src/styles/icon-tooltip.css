@@ -1,0 +1,8 @@
+/* The shared hover / focus tooltip of icon-only controls (design-check A5). Never hit-testable, 12 px minimum text. */
+.icon-tooltip {
+  position: fixed; z-index: 2147483000; max-width: min(280px, calc(100vw - 16px)); padding: 6px 10px;
+  border-radius: 8px; background: var(--g900); color: #fff; font-size: 12px; line-height: 16px; font-weight: 500;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .28); pointer-events: none; overflow-wrap: anywhere;
+}
+@media (forced-colors: active) { .icon-tooltip { background: Canvas; color: CanvasText; border: 1px solid CanvasText; } }
+@media (pointer: coarse) { .icon-tooltip { display: none; } }

@@ -123,12 +123,12 @@ export function ProjectFilterDropdown({
           type="button"
           data-testid="project-filter-dropdown"
           className={
-            "sw-btn inline-flex h-8 items-center gap-2 rounded-[var(--radius-button)] pointer-coarse:h-[44px] " +
+            "sw-btn inline-flex h-9 items-center gap-2 rounded-[var(--radius-button)] pointer-coarse:h-[44px] " +
             // fluid (phone top bar): size to content, capped at 60vw + truncate
             // — narrower than the bar instead of full-width (phone-header-polish #3).
             (fluid ? "max-w-[60vw] min-w-0 " : "min-w-[220px] ") +
             "border-[1.5px] border-[var(--color-border)] bg-[var(--color-surface)] " +
-            // Height is FIXED (h-8, 44px on touch) so the board toolbar's four
+            // Height is FIXED (h-9, 44px on touch) so the board toolbar's four
             // controls are exactly as tall as each other; the old py-2 sized this
             // one to its text (iterate-2026-10-10-triage-paint-toolbar-height).
             "px-3 " +

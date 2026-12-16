@@ -356,7 +356,7 @@ function TaskListRow({ task }: { task: ExternalTask }) {
                 data-nav-action="l"
               >
                 {/* the card's own button; a session still starting keeps its Launch */}
-                {primary ?? <LaunchOrOpenTerminal task={task} variant="solid" color="green" size="xs" />}
+                {primary ?? <LaunchOrOpenTerminal task={task} variant="solid" size="xs" />}
               </span>
             )}
             <DropdownMenu.Root modal={false}>

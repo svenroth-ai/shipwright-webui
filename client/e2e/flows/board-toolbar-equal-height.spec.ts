@@ -47,11 +47,23 @@ test("board toolbar controls are exactly equally tall and share one row", async 
     boxes.push({ id, y: b.y, h: b.height });
   }
   const touch = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
-  expect(boxes[0].h, "absolute toolbar control height").toBeCloseTo(touch ? 44 : 32, 0);
+  expect(boxes[0].h, "absolute toolbar control height").toBeCloseTo(touch ? 44 : 36, 0);
   for (const id of ["view-toggle-board", "view-toggle-list"]) {
     const b = await page.getByTestId(id).boundingBox();
-    if (touch && b) expect(b.height, `${id} touch target`).toBeGreaterThanOrEqual(44);
+    if (!b) continue;
+    if (!touch) {
+      // design-check A4: a 36 px track, 28 px segments, a 4 px inset on every side
+      expect(b.height, `${id} segment`).toBeCloseTo(28, 0);
+      const root = (await page.getByTestId("view-toggle-root").boundingBox())!;
+      expect(b.y - root.y, `${id} top inset`).toBeCloseTo(4, 0);
+      expect(root.y + root.height - (b.y + b.height), `${id} bottom inset`).toBeCloseTo(4, 0);
+    } else {
+      // touch: the 44 px target is the segment plus its ::after, so a point 4 px above it still hits the segment
+      const hit = await page.evaluate(([x, y]) => (document.elementFromPoint(x, y) as HTMLElement | null)?.closest("[role=radio]")?.getAttribute("data-testid"), [b.x + b.width / 2, b.y - 3]);
+      expect(hit, `${id} touch hit area`).toBe(id);
+    }
   }
+  await expect(page.getByTestId("view-toggle-root")).toHaveClass(/sw-seg--dark/);
   expect(boxes.length, "at least the dropdown and the view toggle render").toBeGreaterThanOrEqual(2);
   for (const b of boxes) {
     expect(b.h, `${b.id} height`).toBeCloseTo(boxes[0].h, 0);

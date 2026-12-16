@@ -36,6 +36,7 @@ import {
 } from "../../lib/leadTags";
 import { useOrgChartPresence } from "../../hooks/useOrgChartPresence";
 import { menuLayer } from "../../lib/menuLayer";
+import { TOOLBAR_ICON_BUTTON } from "../common/toolbarStyles";
 
 export interface LeadTagFilterOption {
   value: LeadTagPrefix;
@@ -75,9 +76,10 @@ export function LeadTagFilterMenu({ counts, total, active, onToggle, onReset }: 
           aria-label="Filter by assistant"
           data-testid="board-lead-filter-menu-trigger"
           data-active={hasActive || undefined}
+          data-tooltip={hasActive ? `Assistant: ${Array.from(active).join(", ")}` : undefined}
           // pointer-coarse:min-h-[44px] — touch-target floor (height only; see
           // ViewToggle.tsx for the width-exemption rationale this shares).
-          className="relative inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-button)] pointer-coarse:min-h-[44px] border-[1.5px] border-[var(--color-border)] text-[var(--color-muted)] transition-colors hover:border-[var(--color-primary)] hover:text-[var(--color-text)] data-[active]:border-[var(--color-primary)] data-[active]:text-[var(--color-primary)]"
+          className={TOOLBAR_ICON_BUTTON}
         >
           <Bot size={15} />
           {hasActive && (
@@ -154,10 +156,11 @@ export function LeadWaitToggleButton({ active, onToggle }: LeadWaitToggleProps) 
       aria-pressed={pressed}
       data-testid="board-lead-wait-toggle"
       data-active={pressed || undefined}
+      data-tooltip={pressed ? "Waiting on the PO: only these tasks" : undefined}
       onClick={() => onToggle(LEAD_WAIT_TAG_PREFIX)}
       // pointer-coarse:min-h-[44px] — touch-target floor (height only; see
       // ViewToggle.tsx for the width-exemption rationale this shares).
-      className="relative inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-button)] pointer-coarse:min-h-[44px] border-[1.5px] border-[var(--color-border)] text-[var(--color-muted)] transition-colors hover:border-[var(--color-primary)] hover:text-[var(--color-text)] data-[active]:border-[var(--color-primary)] data-[active]:text-[var(--color-primary)]"
+      className={TOOLBAR_ICON_BUTTON}
     >
       <BellDot size={15} />
     </button>

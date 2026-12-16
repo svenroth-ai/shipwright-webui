@@ -75,13 +75,15 @@ describe("LaunchCTA — happy path", () => {
     expect(btn.disabled).toBe(false);
   });
 
-  it("hover swaps the green background to the darker --ok token, restores on leave (A04 sweep)", () => {
+  it("Launch is the primary teal like Resume; hover swaps to the darker primary token, restores on leave (design-check A6)", () => {
     renderCTA(makeTask());
     const btn = screen.getByTestId("cta-launch-in-terminal") as HTMLButtonElement;
     fireEvent.mouseEnter(btn);
-    expect(btn.style.background).toContain("--ok");
+    expect(btn.style.background).toContain("--btn-primary-bg-hover");
     fireEvent.mouseLeave(btn);
-    expect(btn.style.background).toContain("--color-success");
+    expect(btn.style.background).toContain("--btn-primary-bg");
+    expect(btn.style.background).not.toContain("--color-success");
+    expect(btn).toHaveAttribute("data-tone", "primary");
   });
 
   it("click → POST /launch (resume=false) + POST /spawn prewarm", async () => {

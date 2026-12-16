@@ -80,6 +80,7 @@ export function CommandPalette({
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(0);
   const listRef = useRef<HTMLDivElement | null>(null);
+  const returnFocus = useRef<HTMLElement | null>(null);
   const compact = useWidthClass() === "compact";
 
   const sections = useMemo(
@@ -232,7 +233,18 @@ export function CommandPalette({
           className="cmd-palette"
           data-testid="command-palette"
           aria-label="Command palette"
-          onOpenAutoFocus={focusSearch}
+          onOpenAutoFocus={(e) => {
+            // No Radix trigger here (the palette opens from a chord or a button elsewhere):
+            // remember the opener so focus goes back to it on close (design-check C3).
+            returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+            focusSearch(e);
+          }}
+          onCloseAutoFocus={(e) => {
+            const opener = returnFocus.current;
+            if (e.defaultPrevented || !opener?.isConnected) return;
+            e.preventDefault();
+            opener.focus();
+          }}
         >
           <Dialog.Title className="sr-only">Command palette</Dialog.Title>
           <Dialog.Description className="sr-only">

@@ -18,7 +18,6 @@ export function TerminalExpandButton() {
       onClick={toggle}
       aria-pressed={expanded}
       aria-label={label}
-      title={label}
       data-testid="pane-tab-expand"
     >
       {expanded ? <Minimize2 size={16} aria-hidden="true" /> : <Maximize2 size={16} aria-hidden="true" />}

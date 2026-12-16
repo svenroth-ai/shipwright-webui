@@ -122,7 +122,6 @@ html[data-input="touch"] .task-tablet-log { min-height: 44px; }
 /* The shared switch row is 100% wide; this footer has side margins of its own. */
 @media (pointer: coarse) {
   .ft-foot.sw-switch-row { width: auto; padding-bottom: 6px; white-space: nowrap; }
-  .ft-foot > .ft-foot-hint { display: none; }
 }
 
 /* ── touch: the viewer's buttons get their own row, not the heading's ──────── */
