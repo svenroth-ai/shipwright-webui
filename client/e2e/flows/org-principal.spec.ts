@@ -26,6 +26,7 @@ for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180
 
     test("creates the optional profile and preserves a later approved learning", async ({ page }, info) => {
       await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.route("**/api/org/assistants/daemon", (route) => route.fulfill({ json: { status: "stopped" } }));
       await page.goto("/org");
       const edit = page.getByTestId("org-principal-edit");
       await edit.click();

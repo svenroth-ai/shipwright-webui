@@ -43,6 +43,7 @@ export function registerOrgPrincipalRoute(app: Hono, deps: Deps) {
       checkoutRoot: deps.leadwrightCheckoutRoot ?? deps.leadsRoot, leadsRoot: deps.leadsRoot, childEnv: env,
     });
     if (!agreement.ok) return c.json({ error: "leadwright_config_mismatch" }, 409);
+    if (agreement.configPath !== null) env.LEADWRIGHT_DAEMON_CONFIG = agreement.configPath;
     if (!readOperatorSecret({ ...deps.secretDeps, env }).ok) return c.json({ error: "operator_secret_unavailable" }, 503);
     c.header("Cache-Control", "no-store");
     return next();

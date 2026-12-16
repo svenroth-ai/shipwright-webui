@@ -66,7 +66,7 @@ function PrincipalEditor({ close }: { close: () => void }) {
   return <FormDialog open onOpenChange={(next) => { if (!next) requestClose(); }}
     className="form-dialog-box fixed left-1/2 top-1/2 z-50 flex max-h-[90dvh] w-[min(42rem,calc(100%-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl bg-[var(--surface-form,#f8f6f3)]"
     testId="org-principal-editor" title={title} subtitle="Optional context for every assistant from its next session. This does not grant permissions.">
-    <form className="min-h-0 overflow-y-auto org-form" onSubmit={(event) => {
+    <form className="min-h-0 overflow-y-auto org-form content-start" onSubmit={(event) => {
       event.preventDefault();
       if (!busy && !conflict && dirty && draft && (draft.revision !== null || draft.before.trim())) save.mutate(draft);
     }}>
