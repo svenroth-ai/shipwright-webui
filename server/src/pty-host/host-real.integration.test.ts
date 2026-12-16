@@ -86,11 +86,11 @@ const d = runnable ? describe : describe.skip;
 // Silent-skip CI discipline: a missing shell must fail loudly in CI, not skip.
 if (!runnable && ["true", "1"].includes((process.env.CI ?? "").toLowerCase())) {
   describe("real PTY host prerequisites", () => {
-    it(`needs ${shell} on PATH in CI`, () => { throw new Error(`${shell} not found: install it so the host integration test can run`); });
+    // @covers FR-01.28
+    it("needs a shell on PATH in CI", () => { throw new Error(`${shell} not found: install it so the host integration test can run`); });
   });
 }
 
-// @covers FR-01.28
 d("real PTY host (compiled, real node-pty, real shell)", () => {
   beforeAll(async () => {
     // Compile the host files only (not the whole server) into a temp dir.
@@ -123,6 +123,7 @@ d("real PTY host (compiled, real node-pty, real shell)", () => {
     }
   });
 
+  // @covers FR-01.28
   it("session survives the link being cut; a second connect reuses the SAME host; idle host exits", async () => {
     const h1 = await launcher.connectOrStartHost({ dataDir, distDir: dist, idleMs: 2500, startTimeoutMs: 20_000, keepSessions: true });
     const sh = h1.spawn(shell, [], { cwd: os.homedir(), cols: 100, rows: 30 });
@@ -159,6 +160,7 @@ d("real PTY host (compiled, real node-pty, real shell)", () => {
     expect(fs.existsSync(p.infoFile)).toBe(false);
   }, 90_000);
 
+  // @covers FR-01.28
   it("DEFAULT policy: without keepSessions the host ends the sessions when the server link goes", async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "swhost-default-"));
     try {
@@ -176,6 +178,7 @@ d("real PTY host (compiled, real node-pty, real shell)", () => {
     }
   }, 90_000);
 
+  // @covers FR-01.28
   it("host survives a process-TREE kill of the server", async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "swhost-tk-"));
     const childScript = path.join(dir, "child.mjs");
