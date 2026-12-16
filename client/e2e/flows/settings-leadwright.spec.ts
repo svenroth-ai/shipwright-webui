@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { contrastRatio } from "../helpers/contrast";
 import { endsAboveTabBar, overflow } from "../helpers/settings-measure";
 
 const viewports = [
@@ -19,6 +20,8 @@ for (const { width, height, touch } of viewports) {
       let local = true;
       let findings = ["daemon-config"];
       let statusReads = 0;
+      let releaseStatus!: () => void;
+      const holdFirstStatus = new Promise<void>((resolve) => { releaseStatus = resolve; });
       const writes: string[] = [];
       await page.route("**/api/org/**", async (route) => {
         const p = new URL(route.request().url()).pathname;
@@ -33,7 +36,7 @@ for (const { width, height, touch } of viewports) {
           } });
         }
         if (p.endsWith("/onboarding")) {
-          statusReads++;
+          if (++statusReads === 1) await holdFirstStatus;
           return setup === "error" ? route.fulfill({ status: 503, json: { error: "fixture_unavailable" } }) :
             route.fulfill({ json: { setup, findings, canSetup: local, projects: [] } });
         }
@@ -62,8 +65,16 @@ for (const { width, height, touch } of viewports) {
       expect(statusReads).toBe(0);
       if (touch) expect((await row.boundingBox())?.height).toBeGreaterThanOrEqual(44);
       await row.click();
+      await expect(card.getByRole("status")).toHaveText("Checking Leadwright setup…");
+      await page.screenshot({ path: info.outputPath(`${width}-loading.png`), animations: "disabled" });
+      releaseStatus();
       await expect(card).toHaveText(/Organisation setup is needed/);
-      if (width !== 390) await expect(row).toHaveAttribute("aria-current", "page");
+      if (width !== 390) {
+        await expect(row).toHaveAttribute("aria-current", "page");
+        const titleColour = await card.getByRole("heading", { name: "Leadwright" }).evaluate((el) => getComputedStyle(el).color);
+        const cardColour = await card.evaluate((el) => getComputedStyle(el).backgroundColor);
+        expect(contrastRatio(titleColour, cardColour)).toBeGreaterThanOrEqual(4.5);
+      }
       if (!touch) {
         await row.focus();
         await page.keyboard.press("Tab");

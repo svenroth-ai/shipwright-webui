@@ -41,8 +41,8 @@ export function LeadwrightSettingsCard({ active }: { active: boolean }) {
   } : setupCopy(status.data);
   const error = presence === "broken" || (presence === "absent" && (status.isError || status.data?.setup === "blocked"));
   return (
-    <section className="settings-card flex flex-col gap-3" style={settingsCardStyle} data-testid="settings-leadwright">
-      <h2 className="m-0 text-[15px] font-semibold text-[var(--color-text)]">Leadwright</h2>
+    <section className="card settings-card flex flex-col gap-3" style={settingsCardStyle} data-testid="settings-leadwright">
+      <h2 className="m-0 text-[15px] font-semibold text-[var(--ink)]">Leadwright</h2>
       <div className="settings-surface">
         {pending ? <p className="settings-intro text-sm" role="status">Checking Leadwright setupâ€¦</p> : <>
           <div role={error ? "alert" : "status"} data-settings-help="settings-leadwright-org">
