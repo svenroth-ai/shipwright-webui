@@ -212,6 +212,8 @@ function wireAssistantWizard(deps: ExternalRoutesWiringDeps, start: AssistantSta
     leadwrightCheckoutRoot: config.leadwrightCheckoutRoot,
     sdkSessionsPath: path.join(config.registryDir, "sdk-sessions.json"),
     operatorGuard: start.operatorRouteGuard,
+    setupPort: config.port,
+    setupProjects: () => deps.projectManager.getAll().filter((project) => !project.synthesized),
     skillCheckLedger,
   });
 }

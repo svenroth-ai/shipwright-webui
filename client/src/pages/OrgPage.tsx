@@ -29,13 +29,13 @@ import { History, Moon, Plus } from "lucide-react";
 
 import { PageHead } from "../components/common/PageHead";
 import { OrgChart } from "../components/org/OrgChart";
+import { OrgDaemonControls } from "../components/org/OrgDaemonControls";
 import { OrgArchivedList } from "../components/org/OrgArchivedList";
 import { OrgSharedDocs } from "../components/org/OrgSharedDocs";
 import { LeadCard } from "../components/org/LeadCard";
 import { OrgThreadList } from "../components/org/OrgThread";
 import { AuditTimelineModal } from "../components/org/AuditTimelineModal";
-import { LeadwrightNotSetUp } from "../components/org/LeadwrightNotSetUp";
-import { FirstAssistantLink } from "../components/org/FirstAssistantLink";
+import { OrgOnboarding } from "../components/org/OrgOnboarding";
 import { useOrgChartPresence } from "../hooks/useOrgChartPresence";
 import { useOrgChart } from "../hooks/useOrgChart";
 import { useOrgRoster } from "../hooks/useOrgRoster";
@@ -109,14 +109,9 @@ export default function OrgPage() {
             </div>
           ) : null}
           {presence === "loading" && <p className="org-note">Loading…</p>}
-          {presence === "absent" && (
-            <div className="org-note">
-              <LeadwrightNotSetUp testId="org-page-not-installed" subject="your organization" />
-              <FirstAssistantLink />
-            </div>
-          )}
+          {presence === "absent" && <OrgOnboarding />}
           {presence === "broken" && <OrgPageErrorState />}
-          {present && <OrgPageContent />}
+          {present && <><OrgDaemonControls /><OrgPageContent /></>}
         </div>
       </div>
     </div>

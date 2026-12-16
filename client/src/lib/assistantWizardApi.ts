@@ -67,7 +67,26 @@ export interface AssistantCreatedView {
   name: string;
   stage: string;
   status: string;
+  daemon?: { status: "stopped" | "running" | "unknown"; transition?: "starting" | "stopping"; startFailed?: true };
 }
+
+export type DaemonView = NonNullable<AssistantCreatedView["daemon"]>;
+export type ClaudeObservation = { sessionId: string; project: string };
+export type CodexObservation = { threadId: string; rollout: string; project: string };
+export type SourceChoice<T> = { mode: "none" } | { mode: "projects"; projects: string[] } | { mode: "sessions"; sessions: T[] };
+export interface ObservationSources {
+  claude: SourceChoice<ClaudeObservation>;
+  codex: SourceChoice<CodexObservation>;
+}
+export interface ObservationCatalog {
+  projects: string[];
+  claude: (ClaudeObservation & { at: string })[];
+  codex: (CodexObservation & { at: string })[];
+  incomplete: boolean;
+}
+interface SetupView { setup: "ready" | "missing" | "blocked"; findings: string[]; observerSkill?: string }
+export interface OnboardingView extends SetupView { canSetup: boolean; projects: { id: string; name: string }[] }
+export interface OnboardingInput { skillRoots: string[]; syncRoots: string[]; syncFolderApprovals: string[]; projectIds: string[] }
 
 const BASE = `${ORG_API}/assistants`;
 
@@ -140,8 +159,39 @@ export async function fetchSkillCheckTask(taskId: string): Promise<CheckTaskResu
   return json(await call(`${BASE}/skill-check-task/${encodeURIComponent(taskId)}`));
 }
 
-export async function postCreateAssistant(id: string, record: Record<string, unknown>): Promise<AssistantCreatedView> {
-  return json(await call(BASE, postJson({ id, record })));
+export async function postCreateAssistant(id: string, record: Record<string, unknown>, startDaemon = false): Promise<AssistantCreatedView> {
+  return json(await call(BASE, postJson({ id, record, ...(startDaemon ? { startDaemon } : {}) })));
+}
+
+export const DAEMON_STATUS_QUERY_KEY = ["org-daemon"] as const;
+
+export async function fetchDaemonStatus(signal?: AbortSignal): Promise<DaemonView> {
+  return json(await call(`${BASE}/daemon`, { signal }));
+}
+
+export async function postDaemonAction(action: "start" | "stop"): Promise<DaemonView> {
+  return json(await call(`${BASE}/daemon/${action}`, postJson(action === "stop" ? { confirm: true } : {})));
+}
+
+export async function fetchOrgOnboarding(): Promise<OnboardingView> {
+  return json(await call(`${BASE}/onboarding`));
+}
+
+export async function postOrgOnboarding(input: OnboardingInput): Promise<SetupView> {
+  return json(await call(`${BASE}/onboarding`, postJson(input)));
+}
+
+export async function fetchObservationCatalog(session?: string): Promise<ObservationCatalog> {
+  const query = session === undefined ? "" : `?session=${encodeURIComponent(session)}`;
+  return json(await call(`${BASE}/observation-sources${query}`));
+}
+
+export async function fetchObservationScope(id: string): Promise<{ rev: number; sources: ObservationSources | null; editable: boolean }> {
+  return json(await call(`${BASE}/${encodeURIComponent(id)}/observation-scope`));
+}
+
+export async function postObservationScope(id: string, rev: number, sources: ObservationSources): Promise<{ saved: true }> {
+  return json(await call(`${BASE}/${encodeURIComponent(id)}/observation-scope`, postJson({ rev, sources })));
 }
 
 /**

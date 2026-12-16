@@ -85,4 +85,5 @@ export interface AssistantCreatedView {
   name: string;
   stage: string;
   status: string;
+  daemon?: { status: "stopped" | "running" | "unknown"; transition?: "starting" | "stopping"; startFailed?: true };
 }

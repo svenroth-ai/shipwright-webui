@@ -14,11 +14,11 @@ const LABELS = {
 
 function SourceStatus({ name, status }: { name: string; status: ObservationSourceStatus | null }) {
   return (
-    <div className="org-row min-w-0 flex-col items-stretch">
-      <h3 className="font-medium">{name}</h3>
-      <p>{status === null ? "Status unknown" : status.problem === null ? (status.lastAttemptAt === null ? "Status unknown" : "Scan completed") : LABELS[status.problem]}</p>
+    <div className="grid min-w-0 gap-2">
+      <h3 className="font-semibold">{name}</h3>
+      <p className="org-muted">{status === null ? "Status unknown" : status.problem === null ? (status.lastAttemptAt === null ? "Status unknown" : "Scan completed") : LABELS[status.problem]}</p>
       {status !== null && (
-        <dl className="org-meta m-0 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-2 break-words">
+        <dl className="org-meta grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-3 gap-y-1 border-t border-[var(--color-border)] pt-2 [overflow-wrap:anywhere] [&>dd]:font-medium">
           <dt>Pending</dt><dd>{status.pending ?? "Unknown"}</dd>
           <dt>Excluded for suspected secrets</dt><dd>{status.excluded ?? "Unknown"}</dd>
           <dt>Last attempt</dt><dd>{status.lastAttemptAt === null ? "Unknown" : <time dateTime={status.lastAttemptAt}>{new Date(status.lastAttemptAt).toLocaleString()}</time>}</dd>
@@ -37,17 +37,15 @@ export function AssistantObservationStatus({ id }: { id: string }) {
   });
   return (
     <Sheet title="Observation sources" testId="assistant-observation-sources">
-      <>
-        {status.isPending && <SheetNote testId="observation-status-loading">Loading observation status…</SheetNote>}
-        {status.isError && <p role="alert" className="org-row m-0">Could not load observation status.</p>}
-        {!status.isPending && !status.isError && <>
-          <SourceStatus name="Claude" status={status.data.claude} />
-          <SourceStatus name="Codex" status={status.data.codex} />
-        </>}
-        <div className="org-row">
-          <button type="button" className="ax-btn2" disabled={status.isFetching} onClick={() => void status.refetch()}>Refresh sources</button>
-        </div>
-      </>
+      {status.isPending && <SheetNote testId="observation-status-loading">Loading observation status…</SheetNote>}
+      {status.isError && <p className="org-row" role="alert">Could not load observation status.</p>}
+      {!status.isPending && !status.isError && <>
+        <div className="org-form"><SourceStatus name="Claude" status={status.data.claude} /></div>
+        <div className="org-form"><SourceStatus name="Codex" status={status.data.codex} /></div>
+      </>}
+      <div className="org-row">
+        <button type="button" className="btn-outline btn-row-level" disabled={status.isFetching} onClick={() => void status.refetch()}>Refresh sources</button>
+      </div>
     </Sheet>
   );
 }

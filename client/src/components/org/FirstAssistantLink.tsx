@@ -23,11 +23,11 @@ export function FirstAssistantLink() {
   }
   if (availability.data?.availability !== "cli_ready") return null;
   return (
-    <p style={{ fontSize: 13, marginTop: 8 }}>
-      Leadwright is installed but has no assistant yet.{" "}
-      <Link to="/org/new-lead" state={{ from: "/org" }} data-testid="org-first-assistant-link" style={{ fontWeight: 600, textDecoration: "underline" }}>
+    <div className="org-row">
+      <p className="org-row-main">Leadwright is ready to set up your first assistant.</p>
+      <Link to="/org/new-lead" state={{ from: "/org" }} data-testid="org-first-assistant-link" className="btn-primary">
         Create the first assistant
       </Link>
-    </p>
+    </div>
   );
 }

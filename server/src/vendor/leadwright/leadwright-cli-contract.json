@@ -13,6 +13,12 @@
   ],
   "commands": {
     "contract": "read, no file touched; contractVersion, secretsContractVersion and this command list, for a caller to check before its first write",
+    "daemon status": "reads whether the configured local organisation daemon is running, stopped or unknown",
+    "daemon start --stdin": "operator only; start the configured standalone daemon if confirmed stopped",
+    "daemon stop --stdin": "operator only; request cooperative stop of this organisation's managed daemon",
+    "setup status": "read local configuration and prerequisite status without returning credentials",
+    "setup init --stdin": "local operator account; stdin.setup contains the selected folders and server settings; create only the previously absent pilot configuration and missing credentials",
+    "observation sources --stdin": "operator only; list project paths and source identifiers within the configured extraction ceiling, without any session text",
     "state list": "every assistant; read",
     "state get <id>": "one assistant with the ones reporting to it (manages) and the ones waking on its output (subscribers); read",
     "state create <id> --stdin": "operator only; stdin.record is the assistant without rev; one call stores it and prepares its working folder <leadsRoot>/<id>/work (workDir), a folder that is a link or lies outside the leads root refuses the create",
@@ -142,6 +148,305 @@
           "command",
           "secretsContractVersion",
           "commands"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 2
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "daemon status"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "running",
+              "stopped",
+              "unknown"
+            ]
+          },
+          "transition": {
+            "type": "string",
+            "enum": [
+              "starting",
+              "stopping"
+            ]
+          },
+          "startFailed": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "status"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 2
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "daemon start"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "running",
+              "stopped",
+              "unknown"
+            ]
+          },
+          "transition": {
+            "type": "string",
+            "enum": [
+              "starting",
+              "stopping"
+            ]
+          },
+          "startFailed": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "status"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 2
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "daemon stop"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "running",
+              "stopped",
+              "unknown"
+            ]
+          },
+          "transition": {
+            "type": "string",
+            "enum": [
+              "starting",
+              "stopping"
+            ]
+          },
+          "startFailed": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "status"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 2
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "setup status"
+          },
+          "setup": {
+            "type": "string",
+            "enum": [
+              "missing",
+              "ready",
+              "blocked"
+            ]
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "observerSkill": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "setup",
+          "findings"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 2
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "setup init"
+          },
+          "setup": {
+            "type": "string",
+            "enum": [
+              "missing",
+              "ready",
+              "blocked"
+            ]
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "observerSkill": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "setup",
+          "findings"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 2
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "observation sources"
+          },
+          "projects": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "incomplete": {
+            "type": "boolean"
+          },
+          "claude": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sessionId": {
+                  "type": "string"
+                },
+                "project": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "sessionId",
+                "project",
+                "at"
+              ],
+              "additionalProperties": {}
+            }
+          },
+          "codex": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "threadId": {
+                  "type": "string"
+                },
+                "rollout": {
+                  "type": "string"
+                },
+                "project": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "threadId",
+                "rollout",
+                "project",
+                "at"
+              ],
+              "additionalProperties": {}
+            }
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "projects",
+          "incomplete",
+          "claude",
+          "codex"
         ],
         "additionalProperties": {}
       },

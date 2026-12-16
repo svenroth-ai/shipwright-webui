@@ -73,6 +73,8 @@ import {
 import type { CreateAvailabilityView } from "../types/org-assistant-wizard.js";
 import { orgWriteGuard } from "./org-write-guard.js";
 import { projected, REASON_SLUG } from "./org-assistant-wizard-reply.js";
+import { daemonView, mountDaemonControl } from "./org-daemon-control.js";
+import { mountOrgOnboarding } from "./org-onboarding.js";
 
 export { REASON_SLUG };
 
@@ -85,7 +87,7 @@ export const CONTROL_RE = /[\u0000-\u001f\u007f-\u009f]/;
 /** The record fields the wizard sets; anything else is refused before the CLI runs. */
 export const WIZARD_RECORD_KEYS = new Set([
   "name", "skill", "reports_to", "stage", "wake", "output", "approver", "readRoots", "writeRoots", "budget",
-  "learnings_path", "max_concurrent_tasks", "model", "status",
+  "learnings_path", "max_concurrent_tasks", "model", "status", "observationSources",
 ]);
 const MAX_RECORD_CHARS = 32 * 1024;
 /** `skill check` runs the skill's own tests in `control.py check` (Leadwright allows it 120 s). */
@@ -109,6 +111,8 @@ export interface AssistantWizardRouteDeps {
   sdkSessionsPath: string;
   /** The operator-route guard (lib/operator-route-guard.ts) on the same policy as CORS. */
   operatorGuard: MiddlewareHandler;
+  setupPort?: number;
+  setupProjects?: () => readonly { id: string; name: string; path: string }[];
   readState?: (leadsRoot: string) => LeadwrightStateResult;
   runCli?: typeof runLeadwrightCli;
   runOperatorCli?: typeof runLeadwrightOperatorCli;
@@ -173,6 +177,8 @@ export function createAssistantWizardRouter(deps: AssistantWizardRouteDeps): Hon
   app.use("/api/org/assistants/*", orgWriteGuard, sameSiteReadsOnly);
   app.use("/api/org/assistants", orgWriteGuard, sameSiteReadsOnly);
   const capBody = bodyLimit({ maxSize: MAX_BODY_BYTES, onError: (c) => c.json({ error: "body_too_large" }, 413) });
+  mountDaemonControl(app, { checkout: deps.leadwrightCheckoutRoot, ...operatorOptions, guard: deps.operatorGuard, read: runCli, write: runOperatorCli }, capBody);
+  mountOrgOnboarding(app, deps, capBody, runCli, runOperatorCli);
   const skillChecks = new Map<string, Promise<LeadwrightCliOutcome>>();
   let liveSkillChecks = 0;
 
@@ -269,9 +275,10 @@ export function createAssistantWizardRouter(deps: AssistantWizardRouteDeps): Hon
   });
 
   app.post("/api/org/assistants", capBody, deps.operatorGuard, async (c) => {
-    const body = (await c.req.json().catch(() => null)) as { id?: unknown; record?: unknown } | null;
+    const body = (await c.req.json().catch(() => null)) as { id?: unknown; record?: unknown; startDaemon?: unknown } | null;
     const id = body?.id;
     const record = body?.record;
+    if (body?.startDaemon !== undefined && typeof body.startDaemon !== "boolean") return c.json({ error: "invalid_daemon_action" }, 400);
     if (typeof id !== "string" || !ASSISTANT_ID_RE.test(id)) return c.json({ error: "invalid_assistant_id" }, 400);
     if (typeof record !== "object" || record === null || Array.isArray(record)) return c.json({ error: "invalid_record" }, 400);
     const extra = Object.keys(record).filter((k) => !WIZARD_RECORD_KEYS.has(k));
@@ -280,6 +287,13 @@ export function createAssistantWizardRouter(deps: AssistantWizardRouteDeps): Hon
     const broken = brokenState(c);
     if (broken) return broken;
     const outcome = await runOperatorCli(deps.leadwrightCheckoutRoot, ["state", "create", id], { ...operatorOptions, input: { record } });
+    if (body?.startDaemon === true && outcome.kind === "ok") {
+      const assistant = assistantCreatedView(outcome.reply);
+      if (assistant?.id !== id) return c.json({ error: "leadwright_reply_invalid", outcomeUnknown: true }, 502);
+      const daemon = await runOperatorCli(deps.leadwrightCheckoutRoot, ["daemon", "start"], operatorOptions)
+        .then(daemonView, () => ({ status: "unknown" }) as const);
+      return c.json({ ...assistant, daemon });
+    }
     return projected(c, "state create", outcome, assistantCreatedView, true);
   });
 

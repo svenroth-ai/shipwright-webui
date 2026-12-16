@@ -9,6 +9,7 @@ import { useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
+  DAEMON_STATUS_QUERY_KEY,
   fetchCreateAvailability,
   fetchSkillCheck,
   fetchSkillCheckTask,
@@ -115,12 +116,16 @@ export function useCheckTaskResult(taskId: string | null) {
 export function useCreateAssistant() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, record }: { id: string; record: Record<string, unknown> }) => postCreateAssistant(id, record),
+    mutationFn: ({ id, record, startDaemon }: { id: string; record: Record<string, unknown>; startDaemon?: boolean }) => postCreateAssistant(id, record, startDaemon),
     onError: (err) => {
       const p = err instanceof ApiError ? err.payload : {};
       if (p.applied === true || p.outcomeUnknown === true) void queryClient.invalidateQueries({ queryKey: ORG_CHART_QUERY_KEY });
     },
-    onSuccess: () => {
+    onSuccess: async ({ daemon }) => {
+      // The pre-save status can still be in flight when the server accepts a start.
+      await queryClient.cancelQueries({ queryKey: DAEMON_STATUS_QUERY_KEY, exact: true });
+      if (daemon !== undefined) queryClient.setQueryData(DAEMON_STATUS_QUERY_KEY, daemon);
+      void queryClient.invalidateQueries({ queryKey: DAEMON_STATUS_QUERY_KEY, exact: true });
       void queryClient.invalidateQueries({ queryKey: ORG_CHART_QUERY_KEY });
       void queryClient.invalidateQueries({ queryKey: ["org", "assistants"] });
     },

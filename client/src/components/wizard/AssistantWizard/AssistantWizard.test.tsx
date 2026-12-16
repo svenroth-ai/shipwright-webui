@@ -6,7 +6,7 @@
  * `POST /api/org/assistants` with pending and error states.
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -48,13 +48,14 @@ function stubFetch(routes: Record<string, Route>) {
 
 function renderWizard() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
         <AssistantWizard />
       </MemoryRouter>
     </QueryClientProvider>,
   );
+  return client;
 }
 
 const next = () => fireEvent.click(screen.getByTestId("assistant-wizard-next"));
@@ -234,6 +235,84 @@ describe("AssistantWizard — leaving step 3 while the intent task is being crea
 });
 
 describe("AssistantWizard — step 4 and Finish", () => {
+  // @covers FR-01.73
+  it("shows the accepted start while a stale status response finishes and waits for fresh running status", async () => {
+    let reads = 0;
+    let releaseStale!: () => void;
+    let releaseFresh!: () => void;
+    const stale = new Promise<void>((resolve) => { releaseStale = resolve; });
+    const fresh = new Promise<void>((resolve) => { releaseFresh = resolve; });
+    const calls = stubFetch({
+      "GET /api/org/org-chart": { status: 200, body: CHART },
+      "GET /api/org/assistants/skill-check": { status: 200, body: CHECK },
+      "GET /api/org/assistants/wake-options": { status: 200, body: { options: [] } },
+      "GET /api/org/assistants/daemon": async () => {
+        const request = ++reads;
+        if (request === 2) await stale;
+        if (request >= 3) await fresh;
+        return { status: 200, body: { status: request >= 3 ? "running" : "stopped" } };
+      },
+      "POST /api/org/assistants": { status: 200, body: { id: "observer", name: "Observer", stage: "watches", status: "active",
+        daemon: { status: "unknown", transition: "starting" } } },
+    });
+    const client = renderWizard();
+    await walkToCheck();
+    next();
+    fireEvent.change(screen.getByTestId("assistant-wizard-output"), { target: { value: "observations" } });
+    next();
+    fireEvent.change(screen.getByTestId("assistant-wizard-name"), { target: { value: "Observer" } });
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Start Leadwright after saving" }));
+    void client.invalidateQueries({ queryKey: ["org-daemon"] });
+    await waitFor(() => expect(reads).toBe(2));
+    next();
+    expect(await screen.findByText(/Starting Leadwright/)).toBeVisible();
+    const staleCall = calls.filter(({ url }) => url === "/api/org/assistants/daemon")[1];
+    expect(staleCall?.init?.signal?.aborted).toBe(true);
+    await act(async () => releaseStale());
+    expect(screen.getByText(/Starting Leadwright/)).toBeVisible();
+    expect(screen.queryByText(/Leadwright is stopped/)).not.toBeInTheDocument();
+    await act(async () => releaseFresh());
+    expect(await screen.findByText(/Leadwright will pick it up automatically/)).toBeVisible();
+  });
+
+  // @covers FR-01.73
+  it("clears a stale daemon opt-in and follows the saved assistant's start to its confirmed result", async () => {
+    let daemon: { status: string; startFailed?: boolean } = { status: "stopped" };
+    const calls = stubFetch({
+      "GET /api/org/org-chart": { status: 200, body: CHART },
+      "GET /api/org/assistants/skill-check": { status: 200, body: CHECK },
+      "GET /api/org/assistants/wake-options": { status: 200, body: { options: [] } },
+      "GET /api/org/assistants/daemon": () => ({ status: 200, body: daemon }),
+      "POST /api/org/assistants": () => {
+        daemon = { status: "stopped", startFailed: true };
+        return { status: 200, body: { id: "observer", name: "Observer", stage: "watches", status: "active",
+          daemon: { status: "unknown", transition: "starting" } } };
+      },
+    });
+    const client = renderWizard();
+    await walkToCheck();
+    next();
+    fireEvent.change(screen.getByTestId("assistant-wizard-output"), { target: { value: "observations" } });
+    next();
+    fireEvent.change(screen.getByTestId("assistant-wizard-name"), { target: { value: "Observer" } });
+    const checkbox = () => screen.getByRole("checkbox", { name: "Start Leadwright after saving" });
+    expect(await screen.findByRole("checkbox", { name: "Start Leadwright after saving" })).not.toBeChecked();
+    fireEvent.click(checkbox());
+    expect(checkbox()).toBeChecked();
+    await act(async () => client.setQueryData(["org-daemon"], { status: "running" }));
+    await waitFor(() => expect(screen.queryByRole("checkbox", { name: "Start Leadwright after saving" })).toBeNull());
+    await act(async () => client.setQueryData(["org-daemon"], { status: "stopped" }));
+    expect(await screen.findByRole("checkbox", { name: "Start Leadwright after saving" })).not.toBeChecked();
+    fireEvent.click(checkbox());
+    next();
+    expect(await screen.findByText(/Leadwright could not start/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Manage Leadwright" })).toHaveAttribute("href", "/org");
+    const created = calls.filter((c) => c.init?.method === "POST");
+    expect(created).toHaveLength(1);
+    expect(JSON.parse(String(created[0]?.init?.body))).toMatchObject({ startDaemon: true,
+      record: { observationSources: { claude: { mode: "none" }, codex: { mode: "none" } } } });
+  });
+
   // @covers FR-01.73
   it("watches greys the approver; proposes + 'Content plan approved — Content planner' creates with approver you", async () => {
     const calls = stubFetch({

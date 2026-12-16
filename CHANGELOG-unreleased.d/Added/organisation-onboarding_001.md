@@ -1,0 +1,1 @@
+Set up a local Leadwright organisation from the Org page. Each assistant can observe selected Claude Code or Codex sessions, or approved projects including future sessions. The Org page controls its standalone Leadwright daemon, which keeps running when Command Center restarts.
