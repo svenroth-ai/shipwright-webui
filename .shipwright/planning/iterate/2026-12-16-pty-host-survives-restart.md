@@ -3,7 +3,7 @@
 - **Run ID:** iterate-2026-12-16-pty-host-survives-restart
 - **Type:** feature
 - **Complexity:** medium (classifier said small; overridden: new process, security boundary, cross-component)
-- **Status:** built, in review
+- **Status:** built, review round 2
 
 ## Goal
 
@@ -36,7 +36,17 @@ session-backend layer, server-side auto-resume.
   0700 directory socket on POSIX) plus a 0600 token file.
 - Host runs from `<dataDir>/pty-host/runtime/<hash>/` with its own node-pty copy (Windows keeps native modules
   locked). Started via an intermediate that exits at once, so a process-tree kill cannot reach it.
-- Shutdown paths (SIGTERM, SIGINT, process exit) detach instead of kill when hosted.
+- **Session policy lives in `hello` (`keep`).** Default: the host ends a connection's sessions when it closes (what a
+  server-owned pty always did, also after a server crash). Only `SHIPWRIGHT_PTY_HOST_KEEP_SESSIONS=1` detaches them.
+  Reason: without re-adoption (iteration 2) a kept session is unreachable and `Resume` would start a second Claude
+  on it (DO-NOT #5). In the acceptance criteria "terminal host option" means hosting plus session keeping; hosting
+  alone is a safe sub-mode with today's lifetime. Detached sessions are ended after an orphan TTL (default 6 h).
+- **Fallback is per spawn, not only at boot:** when the host link dies, new terminals start in-process and shutdown
+  kills them.
+- **Token is the boundary** (allowlist is defence in depth). Windows directory ACL is granted by SID via the
+  system `icacls`; the named pipe keeps libuv's default DACL, so unauthenticated peers are cut after 5 s / 4 KB.
+- End state of the fallback (open, for iteration 2): remove the switch and keep the in-process path only as automatic
+  failure fallback, or contract-test both paths against the same PtyHandleApi suite.
 
 ## Affected Boundaries
 
@@ -55,3 +65,31 @@ session-backend layer, server-side auto-resume.
   (`host-real.integration.test.ts`).
 - **Test Completeness Ledger:** see F5 `test_completeness`.
 - **Confidence-pattern check:** not verified on macOS; adoption on boot not built (iterate 2).
+
+## Internal Architecture Review
+
+architecture-internal-reviewer (opus): **revise**. Build it (A is the smallest option meeting Windows + dev restart).
+High: detach-on-shutdown without adoption invites a second Claude on a live session. Resolved: `keep` is an explicit
+second opt-in, default kills (see Design Notes). Medium: orphan lifetime (orphan TTL added), Windows ACL (SID ACL,
+pre-auth deadline), env passed per spawn from the server (already so), unknown protocol refused with fallback (already
+so), stale runtime copies (NOT done, see below).
+
+## Internal Plan Review
+
+opus-plan-reviewer: **high** findings all fixed: inert warning (logger now defaults to console.warn and is forwarded,
+tested), op_failed no longer ends a proxy (only spawn-phase errors do, tested), dead link now falls back in-process per
+spawn (tested). Medium fixed: orphan TTL, host-side pre-auth deadline and byte cap, honest allowlist wording. Low
+fixed: lstat on the socket dir, ACL by SID, node-pty version in the runtime hash, host.log for swallowed exceptions,
+linear line splitter.
+
+## External Plan Review
+
+GLM: revise, Codex: revise (no contradiction). Applied: handshake deadline (client), Windows ACL, start lock
+(proper-lockfile), socket probe before unlink, node ABI in the runtime hash, surviving-sessions warning. Architecture
+call: both **approve** (GLM notes the fallback must not rot: see end state above).
+
+## Known Limitations / Not done
+
+- Not verified on macOS; not verified under the production autostart (scheduled task / job object): breakaway from a
+  kill-on-close job is unproven. Stale `runtime/<hash>` directories are not pruned. A second ordinary Windows account
+  was not tested against the token/pipe. Dev mode (tsx) has no `dist/`, so the switch falls back there.

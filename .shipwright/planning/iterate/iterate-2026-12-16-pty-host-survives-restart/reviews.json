@@ -124,39 +124,58 @@
     },
     "spec": {
       "review_type": "spec",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "not_run",
+      "findings_count": 1,
+      "findings": [
+        {
+          "severity": null,
+          "category": "unfaithful",
+          "file": "server/src/pty-host/host-client.ts:145 (and server/src/pty-host/host-launcher.ts:107, where the hosted choice is fixed for the whole process lifetime)",
+          "line": null,
+          "finding": "The fallback only happens once, at boot. selectPtySpawn picks host or in-process a single time. If the host later becomes unreachable (host killed or crashed, socket error, handshake timeout, queue overflow), HostLink goes dead for good and has no reconnect. From then on every new terminal throws 'pty host link is down', which PtyManager turns into PtySpawnFailedError, until the server restarts. So while the option is on and the host cannot be reached, terminals do NOT start inside the server; they do not start at all. That breaks the AC as written and the launcher's own contract ('A missing host must never cost the user their terminal', host-launcher.ts:7). The fix needs a spawn wrapper that, on a dead link, reconnects or restarts the host, or else uses the in-process spawn fn. endSessions must then still kill any in-process ptys created that way on shutdown, instead of only detaching. — spec: .shipwright/planning/iterate/iterate-2026-12-16-pty-host-survives-restart/ac-record.jsonl:1 items[1] (FR-01.28 AC2: 'Given the terminal host option is switched on, when the server cannot reach or start the host, then terminals start inside the server exactly as they do without the option.'); also .shipwright/planning/iterate/2026-12-16-pty-host-survives-restart.md:L11-12 (Goal: '... and the in-process fallback')",
+          "suggestion": ".shipwright/planning/iterate/iterate-2026-12-16-pty-host-survives-restart/ac-record.jsonl:1 items[1] (FR-01.28 AC2: 'Given the terminal host option is switched on, when the server cannot reach or start the host, then terminals start inside the server exactly as they do without the option.'); also .shipwright/planning/iterate/2026-12-16-pty-host-survives-restart.md:L11-12 (Goal: '... and the in-process fallback')",
+          "source": "spec-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
-      "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "completed_at": "2026-12-16T12:47:41.338687+00:00",
+      "disposition": "Stage 1 REJECT: fallback to in-process only at boot (AC2); fixing and re-reviewing",
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": "{\n  \"stage\": \"spec-compliance\",\n  \"reviewed_commit\": \"afe8c01b9fcae1f6f5b9c3d49cbf232ab26b81b2\",\n  \"verdict\": \"REJECT\",\n  \"spec_citations\": [\n    {\n      \"spec_ref\": \".shipwright/planning/iterate/iterate-2026-12-16-pty-host-survives-restart/ac-record.jsonl:1 items[1] (FR-01.28 AC2: 'Given the terminal host option is switched on, when the server cannot reach or start the host, then terminals start inside the server exactly as they do without the option.'); also .shipwright/planning/iterate/2026-12-16-pty-host-survives-restart.md:L11-12 (Goal: '... and the in-process fallback')\",\n      \"divergence\": \"The fallback only happens once, at boot. selectPtySpawn picks host or in-process a single time. If the host later becomes unreachable (host killed or crashed, socket error, handshake timeout, queue overflow), HostLink goes dead for good and has no reconnect. From then on every new terminal throws 'pty host link is down', which PtyManager turns into PtySpawnFailedError, until the server restarts. So while the option is on and the host cannot be reached, terminals do NOT start inside the server; they do not start at all. That breaks the AC as written and the launcher's own contract ('A missing host must never cost the user their terminal', host-launcher.ts:7). The fix needs a spawn wrapper that, on a dead link, reconnects or restarts the host, or else uses the in-process spawn fn. endSessions must then still kill any in-process ptys created that way on shutdown, instead of only detaching.\",\n      \"diff_location\": \"server/src/pty-host/host-client.ts:145 (and server/src/pty-host/host-launcher.ts:107, where the hosted choice is fixed for the whole process lifetime)\",\n      \"kind\": \"unfaithful\"\n    }\n  ],\n  \"summary\": \"4 of 5 ACs on FR-01.28 hold. AC2 (fallback when the host cannot be reached) holds only at boot: if the host is lost after boot, new terminals are refused and do not fall back to in-process. No test exercises selectPtySpawn at all, so neither the boot-time fallback nor the default-off path is covered by a test. Default-off is unchanged. No out-of-scope build.\",\n  \"ac_verdicts\": [\n    {\"ac\": \"FR-01.28.new (AC1)\", \"verdict\": \"matches\", \"diff_location\": \"server/src/pty-host/host-core.ts:105\", \"reason\": \"Sessions of a closed connection are detached, never killed; proven by host-core.test, host-client.test and host-real.integration.test.\"},\n    {\"ac\": \"FR-01.28.new (AC2)\", \"verdict\": \"diverges\", \"diff_location\": \"server/src/pty-host/host-client.ts:145\", \"reason\": \"The fallback happens only at boot. If the host is lost after boot, every new spawn throws and no in-process terminal starts; no test covers selectPtySpawn.\", \"weakens\": false},\n    {\"ac\": \"FR-01.28.new (AC3)\", \"verdict\": \"matches\", \"diff_location\": \"server/src/pty-host/host-core.ts:125\", \"reason\": \"Token compared timing-safe, frames before hello refused, allowlist re-checked.\"},\n    {\"ac\": \"FR-01.28.new (AC4)\", \"verdict\": \"matches\", \"diff_location\": \"server/src/pty-host/host-main.ts:67\", \"reason\": \"onIdle removes the info file (pid-checked) and closes the server.\"},\n    {\"ac\": \"FR-01.28.new (AC5)\", \"verdict\": \"matches\", \"diff_location\": \"server/src/pty-host/host-main.ts:34\", \"reason\": \"Intermediate process detaches the host; proven by host-real.integration.test with taskkill /F /T.\"}\n  ]\n}\n",
+      "model_tier": "opus",
+      "reason_code": "stage-1-rejected",
+      "verdict": "reject",
+      "reviewed_commit": "afe8c01b9fcae1f6f5b9c3d49cbf232ab26b81b2",
+      "payload_sha256": "022327cd66bdfdb4f0000382fd6b45f585a6a449c2dfd686682240e8f707a070",
+      "payload_reviewed_commit": "afe8c01b9fcae1f6f5b9c3d49cbf232ab26b81b2",
+      "rejection_reply": "{\n  \"stage\": \"spec-compliance\",\n  \"reviewed_commit\": \"afe8c01b9fcae1f6f5b9c3d49cbf232ab26b81b2\",\n  \"verdict\": \"REJECT\",\n  \"spec_citations\": [\n    {\n      \"spec_ref\": \".shipwright/planning/iterate/iterate-2026-12-16-pty-host-survives-restart/ac-record.jsonl:1 items[1] (FR-01.28 AC2: 'Given the terminal host option is switched on, when the server cannot reach or start the host, then terminals start inside the server exactly as they do without the option.'); also .shipwright/planning/iterate/2026-12-16-pty-host-survives-restart.md:L11-12 (Goal: '... and the in-process fallback')\",\n      \"divergence\": \"The fallback only happens once, at boot. selectPtySpawn picks host or in-process a single time. If the host later becomes unreachable (host killed or crashed, socket error, handshake timeout, queue overflow), HostLink goes dead for good and has no reconnect. From then on every new terminal throws 'pty host link is down', which PtyManager turns into PtySpawnFailedError, until the server restarts. So while the option is on and the host cannot be reached, terminals do NOT start inside the server; they do not start at all. That breaks the AC as written and the launcher's own contract ('A missing host must never cost the user their terminal', host-launcher.ts:7). The fix needs a spawn wrapper that, on a dead link, reconnects or restarts the host, or else uses the in-process spawn fn. endSessions must then still kill any in-process ptys created that way on shutdown, instead of only detaching.\",\n      \"diff_location\": \"server/src/pty-host/host-client.ts:145 (and server/src/pty-host/host-launcher.ts:107, where the hosted choice is fixed for the whole process lifetime)\",\n      \"kind\": \"unfaithful\"\n    }\n  ],\n  \"summary\": \"4 of 5 ACs on FR-01.28 hold. AC2 (fallback when the host cannot be reached) holds only at boot: if the host is lost after boot, new terminals are refused and do not fall back to in-process. No test exercises selectPtySpawn at all, so neither the boot-time fallback nor the default-off path is covered by a test. Default-off is unchanged. No out-of-scope build.\",\n  \"ac_verdicts\": [\n    {\"ac\": \"FR-01.28.new (AC1)\", \"verdict\": \"matches\", \"diff_location\": \"server/src/pty-host/host-core.ts:105\", \"reason\": \"Sessions of a closed connection are detached, never killed; proven by host-core.test, host-client.test and host-real.integration.test.\"},\n    {\"ac\": \"FR-01.28.new (AC2)\", \"verdict\": \"diverges\", \"diff_location\": \"server/src/pty-host/host-client.ts:145\", \"reason\": \"The fallback happens only at boot. If the host is lost after boot, every new spawn throws and no in-process terminal starts; no test covers selectPtySpawn.\", \"weakens\": false},\n    {\"ac\": \"FR-01.28.new (AC3)\", \"verdict\": \"matches\", \"diff_location\": \"server/src/pty-host/host-core.ts:125\", \"reason\": \"Token compared timing-safe, frames before hello refused, allowlist re-checked.\"},\n    {\"ac\": \"FR-01.28.new (AC4)\", \"verdict\": \"matches\", \"diff_location\": \"server/src/pty-host/host-main.ts:67\", \"reason\": \"onIdle removes the info file (pid-checked) and closes the server.\"},\n    {\"ac\": \"FR-01.28.new (AC5)\", \"verdict\": \"matches\", \"diff_location\": \"server/src/pty-host/host-main.ts:34\", \"reason\": \"Intermediate process detaches the host; proven by host-real.integration.test with taskkill /F /T.\"}\n  ]\n}\n"
     },
     "plan_internal": {
       "review_type": "plan_internal",
-      "status": "pending",
+      "status": "completed",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-16T12:47:35.331451+00:00",
       "disposition": null,
-      "recorded_by": null,
+      "recorded_by": "opus-plan-reviewer",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "model_tier": "opus"
     },
     "architecture_internal": {
       "review_type": "architecture_internal",
-      "status": "pending",
+      "status": "completed",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-16T12:46:38.744478+00:00",
       "disposition": null,
-      "recorded_by": null,
+      "recorded_by": "architecture-internal-reviewer",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "model_tier": "opus"
     }
   }
 }

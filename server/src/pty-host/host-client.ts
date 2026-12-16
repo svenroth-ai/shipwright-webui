@@ -24,6 +24,7 @@ import {
 
 /** onExit code for "the host could not start / lost this session". */
 export const HOST_SPAWN_FAILED_EXIT = -1;
+const SPAWN_ERROR_CODES = new Set(["program_rejected", "cwd_unusable", "spawn_failed", "exists"]);
 /** Frames queued while the link is not ready; beyond this the link is treated as dead. */
 const MAX_QUEUED_FRAMES = 10_000;
 /** The host must answer hello within this window, or the link is dead (queued input is never held forever). */
@@ -52,6 +53,8 @@ export class HostLink {
     private readonly onLinkLost: (reason: string) => void = () => {},
     private readonly onReady: (sessionsInHost: number) => void = () => {},
     private readonly handshakeTimeoutMs: number = HANDSHAKE_TIMEOUT_MS,
+    /** Keep the sessions in the host when this link goes away (otherwise the host ends them). */
+    private readonly keep: boolean = false,
   ) {}
 
   /** True once the link failed or was closed; a dead link never comes back (a new HostLink is needed). */
@@ -72,7 +75,7 @@ export class HostLink {
     socket.on("error", () => socket.destroy());
     socket.on("close", () => this.lost("host connection closed"));
     socket.on("connect", () => {
-      socket.write(encodeFrame({ t: "hello", token: this.token, protocol: HOST_PROTOCOL_VERSION }));
+      socket.write(encodeFrame({ t: "hello", token: this.token, protocol: HOST_PROTOCOL_VERSION, ...(this.keep ? { keep: true } : {}) }));
     });
     this.handshakeTimer = setTimeout(() => {
       if (!this.ready) this.lost("host did not answer hello in time");
@@ -114,7 +117,9 @@ export class HostLink {
     } else if (f.t === "exit") {
       this.finish(f.id, { exitCode: f.exitCode, ...(f.signal !== undefined ? { signal: f.signal } : {}) });
     } else if (f.t === "error") {
-      if (f.id !== undefined) this.finish(f.id, { exitCode: HOST_SPAWN_FAILED_EXIT });
+      // Only a refused SPAWN ends a proxy. A failed write/resize/kill (`op_failed`, `no_session`) leaves
+      // the pty alive in the host; reporting it as exited would let the UI start a second Claude on it.
+      if (f.id !== undefined && SPAWN_ERROR_CODES.has(f.code)) this.finish(f.id, { exitCode: HOST_SPAWN_FAILED_EXIT });
       else if (f.code === "auth_failed") this.lost("host rejected the token");
     }
   }

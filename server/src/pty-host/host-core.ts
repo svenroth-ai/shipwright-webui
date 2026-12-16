@@ -2,10 +2,11 @@
  * pty-host/host-core.ts — the logic of the PTY host process, free of sockets
  * and of the native library so it is unit-testable with a fake pty.
  *
- * Security line: the host re-checks the shell / claude allowlist itself. The
- * server's PtyManager checks it too, but the host listens on a local endpoint
- * and must never become a generic "run this program" service (CLAUDE.md
- * rules 1 + 17).
+ * Security line: the TOKEN is the boundary. Whoever holds it is treated as the server
+ * and may start any allowed shell in any directory with any environment (parity with the
+ * in-process pty). The allowlist re-check here (basename of a shell or claude, shells
+ * without arguments) is defence in depth, not a sandbox: it keeps a stray or confused
+ * client from turning the host into a "run this program" service (CLAUDE.md rules 1 + 17).
  *
  * Runtime copy: this file is copied into the host's own directory, so it may
  * import only `./protocol.js` and `../terminal/shell-kind.js`.
@@ -50,6 +51,7 @@ export interface HostConn {
 }
 
 interface Session {
+  orphanTimer?: NodeJS.Timeout;
   pty: HostPty;
   info: SessionInfo;
   owner: HostConn | null;
@@ -64,6 +66,8 @@ export interface HostCoreOptions {
   idleMs: number;
   onIdle: () => void;
   isDirectory?: (p: string) => boolean;
+  /** A detached (ownerless) session older than this is ended; 0 disables. Iteration 1 has no re-adoption. */
+  orphanTtlMs?: number;
 }
 
 const defaultIsDirectory = (p: string): boolean => {
@@ -83,6 +87,8 @@ function tokenOk(given: string, expected: string): boolean {
 export class PtyHostCore {
   private readonly sessions = new Map<string, Session>();
   private readonly authed = new Set<HostConn>();
+  /** Connections whose sessions outlive them (hello keep=true). Everyone else's end with the connection. */
+  private readonly keepers = new Set<HostConn>();
   private readonly conns = new Set<HostConn>();
   private idleTimer: NodeJS.Timeout | null = null;
   private readonly isDirectory: (p: string) => boolean;
@@ -96,18 +102,32 @@ export class PtyHostCore {
     return this.sessions.size;
   }
 
+  isAuthed(conn: HostConn): boolean {
+    return this.authed.has(conn);
+  }
+
   connect(conn: HostConn): void {
     this.conns.add(conn);
     this.disarmIdle();
   }
 
-  /** A connection closed: its sessions are DETACHED, never killed. */
+  /**
+   * A connection closed. A `keep` connection DETACHES its sessions (they live on); any other
+   * connection takes its sessions down with it, which is what a server-owned pty always did,
+   * also after a server crash. Until re-adoption exists, keeping is an explicit opt-in.
+   */
   disconnect(conn: HostConn): void {
     this.conns.delete(conn);
     this.authed.delete(conn);
+    const keep = this.keepers.delete(conn);
     for (const s of this.sessions.values()) {
       if (s.owner !== conn) continue;
       s.owner = null;
+      if (!keep) {
+        try { s.pty.kill(); } catch { /* already gone */ }
+        continue;
+      }
+      this.armOrphan(s);
       // A paused pty with nobody left to resume it would stall forever.
       if (s.paused) this.setPaused(s, false);
     }
@@ -128,6 +148,7 @@ export class PtyHostCore {
         return;
       }
       this.authed.add(conn);
+      if (frame.keep === true) this.keepers.add(conn);
       conn.send({
         t: "ready",
         protocol: HOST_PROTOCOL_VERSION,
@@ -210,11 +231,25 @@ export class PtyHostCore {
     this.disarmIdle();
     pty.onData((data) => session.owner?.send({ t: "data", id: f.id, data }));
     pty.onExit((e) => {
+      if (session.orphanTimer) clearTimeout(session.orphanTimer);
       this.sessions.delete(f.id);
       session.owner?.send({ t: "exit", id: f.id, exitCode: e.exitCode, ...(e.signal !== undefined ? { signal: e.signal } : {}) });
       this.armIdle();
     });
     conn.send({ t: "spawned", id: f.id, pid: pty.pid });
+  }
+
+  /** Nobody can reach a detached session in iteration 1: bound its life instead of keeping the host forever. */
+  private armOrphan(s: Session): void {
+    const ttl = this.opts.orphanTtlMs ?? 0;
+    if (ttl <= 0 || s.orphanTimer) return;
+    s.orphanTimer = setTimeout(() => {
+      s.orphanTimer = undefined;
+      if (s.owner === null) {
+        try { s.pty.kill(); } catch { /* already gone */ }
+      }
+    }, ttl);
+    s.orphanTimer.unref?.();
   }
 
   private armIdle(): void {

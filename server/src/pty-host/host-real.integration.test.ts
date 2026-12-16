@@ -44,8 +44,8 @@ function hasShell(): boolean {
 }
 
 /** Ask a running host for its sessions over a fresh connection (what a new server does). */
-function listSessions(): Promise<Array<{ id: string }>> {
-  const p = runtime.hostPaths(dataDir);
+function listSessions(dir: string = dataDir): Promise<Array<{ id: string }>> {
+  const p = runtime.hostPaths(dir);
   const token = runtime.readOrCreateToken(p.tokenFile);
   return new Promise((resolve, reject) => {
     const s = net.createConnection(p.endpoint);
@@ -114,7 +114,7 @@ d("real PTY host (compiled, real node-pty, real shell)", () => {
   });
 
   it("session survives the link being cut; a second connect reuses the SAME host; idle host exits", async () => {
-    const h1 = await launcher.connectOrStartHost({ dataDir, distDir: dist, idleMs: 2500, startTimeoutMs: 20_000 });
+    const h1 = await launcher.connectOrStartHost({ dataDir, distDir: dist, idleMs: 2500, startTimeoutMs: 20_000, keepSessions: true });
     const sh = h1.spawn(shell, [], { cwd: os.homedir(), cols: 100, rows: 30 });
     let out = "";
     sh.onData((x: string) => { out += x; });
@@ -156,6 +156,23 @@ d("real PTY host (compiled, real node-pty, real shell)", () => {
     expect(fs.existsSync(p.infoFile)).toBe(false);
   }, 90_000);
 
+  it("DEFAULT policy: without keepSessions the host ends the sessions when the server link goes", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "swhost-default-"));
+    try {
+      const h = await launcher.connectOrStartHost({ dataDir: dir, distDir: dist, idleMs: 2000, startTimeoutMs: 20_000 });
+      h.spawn(shell, [], { cwd: os.homedir() });
+      await sleep(2000);
+      expect(await listSessions(dir)).toHaveLength(1);
+      const pid = JSON.parse(fs.readFileSync(runtime.hostPaths(dir).infoFile, "utf8")).pid as number;
+      cleanupPids.add(pid);
+      h.detach();
+      await until(() => !fs.existsSync(runtime.hostPaths(dir).infoFile), 20_000); // session killed -> host idle -> exits
+      expect(alive(pid)).toBe(false);
+    } finally {
+      try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* temp dir */ }
+    }
+  }, 90_000);
+
   it("host survives a process-TREE kill of the server", async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "swhost-tk-"));
     const childScript = path.join(dir, "child.mjs");
@@ -163,7 +180,7 @@ d("real PTY host (compiled, real node-pty, real shell)", () => {
       import { pathToFileURL } from "node:url"; import path from "node:path";
       const [dist, dataDir, shell] = process.argv.slice(2);
       const L = await import(pathToFileURL(path.join(dist, "pty-host/host-launcher.js")).href);
-      const h = await L.connectOrStartHost({ dataDir, distDir: dist, idleMs: 600000, startTimeoutMs: 20000 });
+      const h = await L.connectOrStartHost({ dataDir, distDir: dist, idleMs: 600000, startTimeoutMs: 20000, keepSessions: true });
       h.spawn(shell, [], { cwd: process.cwd() });
       console.log("CHILD-READY"); setInterval(() => {}, 1000);
     `);
@@ -183,6 +200,8 @@ d("real PTY host (compiled, real node-pty, real shell)", () => {
     await until(() => !alive(child.pid as number), 10_000);
     await sleep(800);
     expect(alive(info.pid)).toBe(true);
+    // not only the host: the SESSION it holds is still there
+    expect(await listSessions(tkData)).toHaveLength(1);
     try { process.kill(info.pid, "SIGKILL"); } catch { /* gone */ }
     // The killed host's shell may hold the directory for a moment: clean up best-effort.
     for (const p of [dir, tkData]) {

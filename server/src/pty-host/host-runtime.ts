@@ -12,7 +12,7 @@
 import { execFileSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import {
-  chmodSync, cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync,
+  chmodSync, cpSync, existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync,
 } from "node:fs";
 import { createRequire } from "node:module";
 import os from "node:os";
@@ -51,7 +51,8 @@ export function ensureEndpointDir(endpoint: string): void {
   if (process.platform === "win32") return;
   const dir = path.dirname(endpoint);
   mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const st = statSync(dir);
+  const st = lstatSync(dir); // not stat: a planted symlink must not pass the owner check
+  if (!st.isDirectory()) throw new Error("pty host socket directory is not a plain directory");
   const uid = typeof process.getuid === "function" ? process.getuid() : st.uid;
   if (st.uid !== uid) throw new Error("pty host socket directory is owned by another user");
   chmodSync(dir, 0o700);
@@ -69,11 +70,14 @@ export function ensurePrivateRoot(root: string): { restricted: boolean } {
     chmodSync(root, 0o700);
     return { restricted: true };
   }
-  const user = process.env.USERNAME;
-  if (!user) return { restricted: false };
-  const principal = process.env.USERDOMAIN ? `${process.env.USERDOMAIN}\\${user}` : user;
   try {
-    execFileSync("icacls", [root, "/inheritance:r", "/grant:r", `${principal}:(OI)(CI)F`], { stdio: "ignore", windowsHide: true });
+    // Grant by SID: DOMAIN\\USER from the environment is fragile on Azure AD / Microsoft accounts.
+    // Absolute system paths: a bare `whoami` / `icacls` can resolve to a GNU or user-installed lookalike on PATH.
+    const sys32 = path.join(process.env.SystemRoot ?? "C:\\Windows", "System32");
+    const csv = execFileSync(path.join(sys32, "whoami.exe"), ["/user", "/fo", "csv", "/nh"], { encoding: "utf8", windowsHide: true });
+    const sid = /"(S-1-[0-9-]+)"/.exec(csv)?.[1];
+    if (!sid) return { restricted: false };
+    execFileSync(path.join(sys32, "icacls.exe"), [root, "/inheritance:r", "/grant:r", `*${sid}:(OI)(CI)F`], { stdio: "ignore", windowsHide: true });
     return { restricted: true };
   } catch {
     return { restricted: false };
@@ -97,9 +101,19 @@ export function readOrCreateToken(tokenFile: string): string {
 export function hostVersionOf(distDir: string): string {
   const h = createHash("sha256");
   // The native module is built per node ABI: a different node must not reuse an old runtime copy.
-  h.update(`${process.versions.modules}:${process.platform}:${process.arch}`);
+  h.update(`${process.versions.modules}:${process.platform}:${process.arch}:${nativePackageVersion()}`);
   for (const f of HOST_FILES) h.update(readFileSync(path.join(distDir, f)));
   return h.digest("hex").slice(0, 12);
+}
+
+/** Version of the node-pty package the runtime copy is made from (an upgrade must not reuse an old copy). */
+function nativePackageVersion(): string {
+  try {
+    const dir = path.dirname(createRequire(import.meta.url).resolve("@lydell/node-pty/package.json"));
+    return String((JSON.parse(readFileSync(path.join(dir, "package.json"), "utf8")) as { version?: string }).version);
+  } catch {
+    return "unknown";
+  }
 }
 
 /** Directory of the native package and of its platform sibling, as found by this server. */

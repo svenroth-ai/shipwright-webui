@@ -1,0 +1,21 @@
+{
+  "stage": "spec-compliance",
+  "reviewed_commit": "afe8c01b9fcae1f6f5b9c3d49cbf232ab26b81b2",
+  "verdict": "REJECT",
+  "spec_citations": [
+    {
+      "spec_ref": ".shipwright/planning/iterate/iterate-2026-12-16-pty-host-survives-restart/ac-record.jsonl:1 items[1] (FR-01.28 AC2: 'Given the terminal host option is switched on, when the server cannot reach or start the host, then terminals start inside the server exactly as they do without the option.'); also .shipwright/planning/iterate/2026-12-16-pty-host-survives-restart.md:L11-12 (Goal: '... and the in-process fallback')",
+      "divergence": "The fallback only happens once, at boot. selectPtySpawn picks host or in-process a single time. If the host later becomes unreachable (host killed or crashed, socket error, handshake timeout, queue overflow), HostLink goes dead for good and has no reconnect. From then on every new terminal throws 'pty host link is down', which PtyManager turns into PtySpawnFailedError, until the server restarts. So while the option is on and the host cannot be reached, terminals do NOT start inside the server; they do not start at all. That breaks the AC as written and the launcher's own contract ('A missing host must never cost the user their terminal', host-launcher.ts:7). The fix needs a spawn wrapper that, on a dead link, reconnects or restarts the host, or else uses the in-process spawn fn. endSessions must then still kill any in-process ptys created that way on shutdown, instead of only detaching.",
+      "diff_location": "server/src/pty-host/host-client.ts:145 (and server/src/pty-host/host-launcher.ts:107, where the hosted choice is fixed for the whole process lifetime)",
+      "kind": "unfaithful"
+    }
+  ],
+  "summary": "4 of 5 ACs on FR-01.28 hold. AC2 (fallback when the host cannot be reached) holds only at boot: if the host is lost after boot, new terminals are refused and do not fall back to in-process. No test exercises selectPtySpawn at all, so neither the boot-time fallback nor the default-off path is covered by a test. Default-off is unchanged. No out-of-scope build.",
+  "ac_verdicts": [
+    {"ac": "FR-01.28.new (AC1)", "verdict": "matches", "diff_location": "server/src/pty-host/host-core.ts:105", "reason": "Sessions of a closed connection are detached, never killed; proven by host-core.test, host-client.test and host-real.integration.test."},
+    {"ac": "FR-01.28.new (AC2)", "verdict": "diverges", "diff_location": "server/src/pty-host/host-client.ts:145", "reason": "The fallback happens only at boot. If the host is lost after boot, every new spawn throws and no in-process terminal starts; no test covers selectPtySpawn.", "weakens": false},
+    {"ac": "FR-01.28.new (AC3)", "verdict": "matches", "diff_location": "server/src/pty-host/host-core.ts:125", "reason": "Token compared timing-safe, frames before hello refused, allowlist re-checked."},
+    {"ac": "FR-01.28.new (AC4)", "verdict": "matches", "diff_location": "server/src/pty-host/host-main.ts:67", "reason": "onIdle removes the info file (pid-checked) and closes the server."},
+    {"ac": "FR-01.28.new (AC5)", "verdict": "matches", "diff_location": "server/src/pty-host/host-main.ts:34", "reason": "Intermediate process detaches the host; proven by host-real.integration.test with taskkill /F /T."}
+  ]
+}

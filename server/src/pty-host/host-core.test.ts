@@ -32,18 +32,18 @@ const spawnFrame = (over: Record<string, unknown> = {}) => ({
   cols: 120, rows: 30, name: "xterm", env: {}, ...over,
 });
 
-function setup(idleMs = 60_000) {
+function setup(idleMs = 60_000, orphanTtlMs = 0) {
   const ptys: FakePty[] = [];
   const spawn: HostSpawnImpl = () => { const p = new FakePty(); ptys.push(p); return p; };
   const onIdle = vi.fn();
-  const core = new PtyHostCore({ spawn, token: TOKEN, hostVersion: "v1", idleMs, onIdle, isDirectory: (p) => p === "/ok" });
+  const core = new PtyHostCore({ spawn, token: TOKEN, hostVersion: "v1", idleMs, onIdle, orphanTtlMs, isDirectory: (p) => p === "/ok" });
   const c = conn();
   core.connect(c);
   return { core, c, ptys, onIdle };
 }
 
-function login(core: PtyHostCore, c: HostConn) {
-  core.handle(c, { t: "hello", token: TOKEN, protocol: HOST_PROTOCOL_VERSION });
+function login(core: PtyHostCore, c: HostConn, keep = false) {
+  core.handle(c, { t: "hello", token: TOKEN, protocol: HOST_PROTOCOL_VERSION, ...(keep ? { keep: true } : {}) });
 }
 
 afterEach(() => vi.useRealTimers());
@@ -158,9 +158,17 @@ describe("PtyHostCore: sessions", () => {
     expect(c.frames.at(-1)).toMatchObject({ t: "sessions", items: [{ id: "s1", cols: 90, rows: 20, kind: "shell" }] });
   });
 
-  it("DETACHES on disconnect: the session lives on, output is dropped, a pause is undone", () => {
+  it("a connection WITHOUT keep takes its sessions down with it (also after a server crash)", () => {
     const { core, c, ptys } = setup();
     login(core, c);
+    core.handle(c, spawnFrame());
+    core.disconnect(c);
+    expect(ptys[0]!.killed).toBe(true);
+  });
+
+  it("DETACHES a keep connection: the session lives on, output is dropped, a pause is undone", () => {
+    const { core, c, ptys } = setup();
+    login(core, c, true);
     core.handle(c, spawnFrame());
     core.handle(c, { t: "pause", id: "s1" });
     expect(ptys[0]!.paused).toBe(true);
@@ -199,5 +207,27 @@ describe("PtyHostCore: idle exit", () => {
     core.connect(d);
     vi.advanceTimersByTime(5000);
     expect(onIdle).not.toHaveBeenCalled();
+  });
+});
+
+// @covers FR-01.28
+describe("PtyHostCore: orphans", () => {
+  it("ends a detached session after the orphan TTL, but not before", () => {
+    vi.useFakeTimers();
+    const { core, c, ptys } = setup(60_000, 1000);
+    login(core, c, true);
+    core.handle(c, spawnFrame());
+    core.disconnect(c);
+    vi.advanceTimersByTime(999);
+    expect(ptys[0]!.killed).toBe(false);
+    vi.advanceTimersByTime(2);
+    expect(ptys[0]!.killed).toBe(true);
+  });
+
+  it("reports whether a connection has said hello", () => {
+    const { core, c } = setup();
+    expect(core.isAuthed(c)).toBe(false);
+    login(core, c);
+    expect(core.isAuthed(c)).toBe(true);
   });
 });

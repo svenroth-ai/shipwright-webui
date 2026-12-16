@@ -65,8 +65,8 @@ async function startRig(): Promise<Rig> {
   return rig;
 }
 
-function openLink(rig: Rig, token = TOKEN, onLost: (r: string) => void = () => {}): HostLink {
-  const link = new HostLink(() => net.createConnection(rig.ep), token, onLost);
+function openLink(rig: Rig, token = TOKEN, onLost: (r: string) => void = () => {}, keep = false): HostLink {
+  const link = new HostLink(() => net.createConnection(rig.ep), token, onLost, () => {}, undefined, keep);
   link.open();
   links.push(link);
   return link;
@@ -123,7 +123,7 @@ describe("host client <-> host over a real local socket", () => {
 
   it("detach keeps the session alive in the host (nothing is killed)", async () => {
     const rig = await startRig();
-    const link = openLink(rig);
+    const link = openLink(rig, TOKEN, () => {}, true);
     const handle = createHostSpawnFn(link)("pwsh", [], { cwd: process.cwd() });
     let exited = false;
     handle.onExit(() => { exited = true; });
@@ -133,6 +133,30 @@ describe("host client <-> host over a real local socket", () => {
     expect(rig.ptys[0]!.killed).toBe(false);
     expect(rig.core.sessionCount).toBe(1);
     expect(exited).toBe(false); // a deliberate detach is silent
+  });
+
+  it("without keep, closing the link ends the host's sessions (what a server-owned pty always did)", async () => {
+    const rig = await startRig();
+    const link = openLink(rig);
+    createHostSpawnFn(link)("pwsh", [], { cwd: process.cwd() });
+    await until(() => rig.ptys.length === 1);
+    link.close();
+    await until(() => rig.ptys[0]!.killed);
+    expect(rig.core.sessionCount).toBe(0);
+  });
+
+  it("a failed control op does NOT report the session as exited (it still runs in the host)", async () => {
+    const rig = await startRig();
+    const link = openLink(rig);
+    const handle = createHostSpawnFn(link)("pwsh", [], { cwd: process.cwd() });
+    let exit: unknown = null;
+    handle.onExit((e) => { exit = e; });
+    await until(() => rig.ptys.length === 1);
+    rig.ptys[0]!.write = () => { throw new Error("EPIPE"); };
+    handle.write("x");
+    await new Promise((r) => setTimeout(r, 200));
+    expect(exit).toBeNull();
+    expect(rig.core.sessionCount).toBe(1);
   });
 
   it("a lost host connection ends the proxies (the server must not keep a dead handle)", async () => {

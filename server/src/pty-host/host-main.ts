@@ -16,11 +16,17 @@
  * `node_modules/@lydell/node-pty`, so the server install folder holds no lock.
  */
 import { spawn as spawnChild } from "node:child_process";
-import { chmodSync, existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, existsSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import { createConnection as connectSocket, createServer, type Socket } from "node:net";
 import { fileURLToPath } from "node:url";
 import { PtyHostCore, type HostConn, type HostPty, type HostSpawnImpl } from "./host-core.js";
 import { HOST_PROTOCOL_VERSION, LineSplitter, encodeFrame, tryParse, type HostFrame } from "./protocol.js";
+
+/** A connection that has not said hello by then is dropped; before hello it may send little. */
+const PRE_AUTH_DEADLINE_MS = 5000;
+const PRE_AUTH_MAX_BYTES = 4096;
+const HOST_LOG_MAX_BYTES = 256 * 1024;
 
 /** A client that stops reading is cut off (its sessions detach) rather than buffered without bound. */
 const MAX_WRITE_BACKLOG_BYTES = 8 * 1024 * 1024;
@@ -44,6 +50,17 @@ function launchDetached(): void {
 async function runHost(): Promise<void> {
   const endpoint = env("SHIPWRIGHT_PTY_HOST_ENDPOINT");
   const infoFile = env("SHIPWRIGHT_PTY_HOST_INFO_FILE");
+  // The host must never die of a stray exception (that would end every session), but it must
+  // leave a trace: size-capped host.log next to the info file. Registered before anything else.
+  const logFile = path.join(path.dirname(infoFile), "host.log");
+  const trace = (kind: string, err: unknown): void => {
+    try {
+      if (existsSync(logFile) && statSync(logFile).size > HOST_LOG_MAX_BYTES) unlinkSync(logFile);
+      appendFileSync(logFile, `${new Date().toISOString()} ${kind} ${String((err as Error)?.stack ?? err)}\n`, { mode: 0o600 });
+    } catch { /* logging must not throw */ }
+  };
+  process.on("uncaughtException", (e) => trace("uncaughtException", e));
+  process.on("unhandledRejection", (e) => trace("unhandledRejection", e));
   const nodePty = await import("@lydell/node-pty");
   const spawnImpl: HostSpawnImpl = (program, args, opts) =>
     nodePty.spawn(program, args, {
@@ -64,6 +81,7 @@ async function runHost(): Promise<void> {
     token: env("SHIPWRIGHT_PTY_HOST_TOKEN"),
     hostVersion: env("SHIPWRIGHT_PTY_HOST_VERSION"),
     idleMs: Number(process.env.SHIPWRIGHT_PTY_HOST_IDLE_MS ?? 600_000),
+    orphanTtlMs: Number(process.env.SHIPWRIGHT_PTY_HOST_ORPHAN_TTL_MS ?? 6 * 60 * 60_000),
     onIdle: () => {
       removeInfo();
       server.close(() => process.exit(0));
@@ -82,12 +100,15 @@ async function runHost(): Promise<void> {
       close: () => socket.end(),
     };
     core.connect(conn);
+    const preAuth = setTimeout(() => { if (!core.isAuthed(conn)) socket.destroy(); }, PRE_AUTH_DEADLINE_MS);
+    preAuth.unref?.();
     const splitter = new LineSplitter();
     socket.on("data", (chunk: string) => {
+      if (!core.isAuthed(conn) && chunk.length > PRE_AUTH_MAX_BYTES) return void socket.destroy();
       for (const line of splitter.push(chunk)) core.handle(conn, tryParse(line));
       if (splitter.overflow) socket.destroy();
     });
-    const gone = (): void => core.disconnect(conn);
+    const gone = (): void => { clearTimeout(preAuth); core.disconnect(conn); };
     socket.on("close", gone);
     socket.on("error", () => socket.destroy());
   });
@@ -120,9 +141,6 @@ async function runHost(): Promise<void> {
     }),
     { mode: 0o600 },
   );
-  // The host must never die of a stray exception: that would end every session.
-  process.on("uncaughtException", () => {});
-  process.on("unhandledRejection", () => {});
 }
 
 if (process.argv.includes("--launch")) launchDetached();

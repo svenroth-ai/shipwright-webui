@@ -427,6 +427,8 @@ if (isMainModule) {
       // survive a server restart. Any failure falls back to in-process ptys.
       const ptyChoice = await selectPtySpawn({
         enabled: process.env.SHIPWRIGHT_PTY_HOST === "1",
+        // Experimental until re-adoption ships: hosted ptys end with the server unless this is set.
+        keepSessions: process.env.SHIPWRIGHT_PTY_HOST_KEEP_SESSIONS === "1",
         dataDir: config.registryDir,
         distDir: pathDirname(toFilePath(import.meta.url)),
         inProcess: createNodePtySpawnFn,

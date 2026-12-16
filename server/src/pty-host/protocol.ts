@@ -28,7 +28,7 @@ export interface SpawnFrame {
 }
 
 export type ClientFrame =
-  | { t: "hello"; token: string; protocol: number }
+  | { t: "hello"; token: string; protocol: number; keep?: boolean }
   | SpawnFrame
   | { t: "write"; id: string; data: string }
   | { t: "resize"; id: string; cols: number; rows: number }
@@ -68,9 +68,9 @@ export function validateClientFrame(raw: unknown): ClientFrame | null {
   if (!isObj(raw) || !isStr(raw.t)) return null;
   switch (raw.t) {
     case "hello":
-      return isStr(raw.token) && isInt(raw.protocol)
-        ? { t: "hello", token: raw.token, protocol: raw.protocol }
-        : null;
+      if (!isStr(raw.token) || !isInt(raw.protocol)) return null;
+      if (raw.keep !== undefined && typeof raw.keep !== "boolean") return null;
+      return { t: "hello", token: raw.token, protocol: raw.protocol, ...(raw.keep === true ? { keep: true } : {}) };
     case "spawn": {
       if (!isStr(raw.id) || (raw.kind !== "shell" && raw.kind !== "claude")) return null;
       if (!isStr(raw.program) || !isStr(raw.cwd) || !isStr(raw.name)) return null;
@@ -117,16 +117,29 @@ export class LineSplitter {
   private rest = "";
   overflow = false;
 
+  /** Scans only the NEW chunk for newlines, so a large frame arriving in small pieces stays linear. */
   push(chunk: string): string[] {
-    this.rest += chunk;
-    const lines = this.rest.split("\n");
-    this.rest = lines.pop() ?? "";
-    if (this.rest.length > MAX_FRAME_BYTES || lines.some((l) => l.length > MAX_FRAME_BYTES)) {
+    const out: string[] = [];
+    let start = 0;
+    for (;;) {
+      const i = chunk.indexOf("\n", start);
+      if (i < 0) break;
+      const line = this.rest + chunk.slice(start, i);
+      this.rest = "";
+      start = i + 1;
+      if (line.length > MAX_FRAME_BYTES) {
+        this.overflow = true;
+        return [];
+      }
+      if (line.length > 0) out.push(line);
+    }
+    this.rest += chunk.slice(start);
+    if (this.rest.length > MAX_FRAME_BYTES) {
       this.overflow = true;
       this.rest = "";
       return [];
     }
-    return lines.filter((l) => l.length > 0);
+    return out;
   }
 }
 

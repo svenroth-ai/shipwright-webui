@@ -24,6 +24,8 @@ export interface HostLauncherOptions {
   dataDir: string;
   /** Compiled `dist/` directory of the server (the host files are copied from here). */
   distDir: string;
+  /** Sessions outlive this server (needs re-adoption to be useful: experimental). */
+  keepSessions?: boolean;
   /** Idle window before an empty host exits. */
   idleMs?: number;
   /** How long to wait for a freshly started host. */
@@ -33,6 +35,8 @@ export interface HostLauncherOptions {
 
 export interface HostHandle {
   spawn: PtySpawnFn;
+  /** True once the link to the host failed for good. */
+  isDead(): boolean;
   /** Drop the link WITHOUT touching the sessions: they stay alive in the host. */
   detach(): void;
 }
@@ -92,24 +96,52 @@ function startHost(opts: HostLauncherOptions, entry: string, version: string, to
 export interface PtySpawnChoice {
   spawn: PtySpawnFn;
   hosted: boolean;
-  /** Shutdown path: host-backed ptys are detached and keep running; in-process ptys are killed. */
+  /**
+   * Shutdown path. A live host link is detached (the host decides what happens to its sessions,
+   * see `keepSessions`); in-process ptys, whether chosen at boot or used after the host was lost,
+   * are killed through `killInProcess`.
+   */
   endSessions(killInProcess: () => void): void;
 }
 
-/** Host-backed spawn when enabled and reachable, otherwise the in-process one (never throws). */
+/**
+ * Host-backed spawn when enabled and reachable, otherwise the in-process one (never throws).
+ * The choice is also re-made PER SPAWN: when the host link dies after boot, new terminals start
+ * inside the server instead of failing ("a missing host must never cost the user their terminal").
+ */
 export async function selectPtySpawn(o: HostLauncherOptions & {
   enabled: boolean;
   inProcess: () => Promise<PtySpawnFn>;
+  /** Test seam. */
+  connectHost?: (opts: HostLauncherOptions) => Promise<HostHandle>;
 }): Promise<PtySpawnChoice> {
+  const log = o.log ?? ((m: string) => console.warn(m));
+  const inProcess = await o.inProcess();
   if (o.enabled) {
     try {
-      const host = await connectOrStartHost(o);
-      return { spawn: host.spawn, hosted: true, endSessions: () => host.detach() };
+      const host = await (o.connectHost ?? connectOrStartHost)({ ...o, log });
+      let fellBack = false;
+      const spawn: PtySpawnFn = (shell, args, opts) => {
+        if (host.isDead()) {
+          if (!fellBack) log("[pty-host] host link is gone: new terminals start inside the server");
+          fellBack = true;
+          return inProcess(shell, args, opts);
+        }
+        return host.spawn(shell, args, opts);
+      };
+      return {
+        spawn,
+        hosted: true,
+        endSessions: (kill) => {
+          if (fellBack || host.isDead()) kill();
+          host.detach();
+        },
+      };
     } catch (err) {
-      (o.log ?? console.warn)(`[pty-host] unavailable, using in-process ptys: ${(err as Error).message}`);
+      log(`[pty-host] unavailable, using in-process ptys: ${(err as Error).message}`);
     }
   }
-  return { spawn: await o.inProcess(), hosted: false, endSessions: (kill) => kill() };
+  return { spawn: inProcess, hosted: false, endSessions: (kill) => kill() };
 }
 
 export async function connectOrStartHost(opts: HostLauncherOptions): Promise<HostHandle> {
@@ -163,7 +195,9 @@ export async function connectOrStartHost(opts: HostLauncherOptions): Promise<Hos
         log(`[pty-host] WARNING: ${inHost} session(s) from an earlier server run are still alive in the host and are NOT re-attached yet; re-opening their tasks starts a second session`);
       }
     },
+    undefined,
+    opts.keepSessions === true,
   );
   link.open();
-  return { spawn: createHostSpawnFn(link), detach: () => link.close() };
+  return { spawn: createHostSpawnFn(link), isDead: () => link.isDead, detach: () => link.close() };
 }
