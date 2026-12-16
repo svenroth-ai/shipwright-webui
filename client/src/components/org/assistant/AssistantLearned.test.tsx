@@ -1,5 +1,5 @@
 /*
- * AssistantLearned.test.tsx — What it learned with Fold into the skill
+ * AssistantLearned.test.tsx — What it learned with review markers
  * (assistant-sessions WU 10, AS-16, decision 10): the lines with their folded
  * state, the fold of exactly the list the operator saw, the pending state
  * while Leadwright runs, the 412 when the list changed, and the read-only
@@ -53,7 +53,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe("AssistantLearned — Fold into the skill (WU 10)", () => {
+describe("AssistantLearned — Mark as reviewed (WU 10)", () => {
   // @covers FR-01.71
   it("folds exactly the listed lines on the operator's click, says it is working meanwhile, and the list then reads folded", async () => {
     list.mockResolvedValueOnce(view(false)).mockResolvedValue(view(true));
@@ -63,15 +63,16 @@ describe("AssistantLearned — Fold into the skill (WU 10)", () => {
 
     expect(await screen.findByText("thing 1")).toBeVisible();
     expect(screen.getByText("- 2026-11-01: thing 1 → task-1")).not.toBeVisible();
-    expect(screen.getByText("5 not folded yet")).toBeTruthy();
+    expect(screen.getByText("5 awaiting review")).toBeTruthy();
     expect(screen.queryByTestId("assistant-learned-folded-1")).toBeNull();
     // Nothing folds by itself.
     expect(fold).not.toHaveBeenCalled();
+    expect(screen.getByText(/separate skill editor/)).toHaveTextContent("Put deterministic rules in code.");
 
     const button = screen.getByTestId("assistant-fold") as HTMLButtonElement;
     expect(button.disabled).toBe(false);
     fireEvent.click(button);
-    await waitFor(() => expect(button.textContent).toBe("Folding…"));
+    await waitFor(() => expect(button.textContent).toBe("Marking as reviewed…"));
     expect(button.disabled).toBe(true);
     expect(button.getAttribute("aria-busy")).toBe("true");
     expect(fold).toHaveBeenCalledWith("planner", HASH);
@@ -79,8 +80,8 @@ describe("AssistantLearned — Fold into the skill (WU 10)", () => {
     await act(async () => finish(view(true)));
     await waitFor(() => expect(screen.getByTestId("assistant-learned-folded-5")).toBeTruthy());
     expect(screen.getByTestId("assistant-learned-line-1").getAttribute("data-folded")).toBe("true");
-    expect(screen.getByText("all folded")).toBeTruthy();
-    expect(screen.getByTestId("assistant-fold-done").textContent).toContain("Folded 5 lines");
+    expect(screen.getByText("all reviewed")).toBeTruthy();
+    expect(screen.getByTestId("assistant-fold-done").textContent).toContain("Marked 5 lines as reviewed");
     expect((screen.getByTestId("assistant-fold") as HTMLButtonElement).disabled).toBe(true);
     // The reply IS the new list (WU 14C): only the file's own read and the Inbox's reminders are read again, so the
     // list is not spawned a second time after a success.
@@ -97,13 +98,13 @@ describe("AssistantLearned — Fold into the skill (WU 10)", () => {
     list.mockResolvedValueOnce(view(false)).mockReturnValueOnce(new Promise((resolve) => (fresh = resolve)));
     fold.mockRejectedValue(new ApiError("conflict", 412, { error: "conflict" }));
     renderLearned();
-    await screen.findByText("5 not folded yet");
+    await screen.findByText("5 awaiting review");
     fireEvent.click(screen.getByTestId("assistant-fold"));
-    expect((await screen.findByTestId("assistant-fold-error")).textContent).toMatch(/changed since you saw it/);
+    expect((await screen.findByTestId("assistant-fold-error")).textContent).toMatch(/changed before the review could be recorded/);
     // The old hash is still on screen while the list is read again: Fold stays off until it arrives.
     expect((screen.getByTestId("assistant-fold") as HTMLButtonElement).disabled).toBe(true);
     await act(async () => fresh(view(false, 6)));
-    await waitFor(() => expect(screen.getByText("6 not folded yet")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("6 awaiting review")).toBeTruthy());
     expect((screen.getByTestId("assistant-fold") as HTMLButtonElement).disabled).toBe(false);
     expect(list).toHaveBeenCalledTimes(2);
   });
@@ -114,10 +115,10 @@ describe("AssistantLearned — Fold into the skill (WU 10)", () => {
     fold.mockRejectedValue(new ApiError("conflict", 412, { error: "conflict" }));
     raw.mockResolvedValue("- A post says what you gain." + String.fromCharCode(10));
     renderLearned();
-    await screen.findByText("5 not folded yet");
+    await screen.findByText("5 awaiting review");
     fireEvent.click(screen.getByTestId("assistant-fold"));
     expect(await screen.findByTestId("assistant-learned-list-error")).toBeTruthy();
-    expect(screen.queryByText("5 not folded yet")).toBeNull();
+    expect(screen.queryByText("5 awaiting review")).toBeNull();
     expect((screen.getByTestId("assistant-fold") as HTMLButtonElement).disabled).toBe(true);
     expect(fold).toHaveBeenCalledTimes(1);
   });
@@ -154,6 +155,6 @@ describe("AssistantLearned — Fold into the skill (WU 10)", () => {
     expect(foldErrorText(new ApiError("operator_route_refused", 403, {}))).toMatch(/trusted addresses/);
     expect(foldErrorText(new ApiError("operator_secret_unavailable", 503, {}))).toMatch(/operator secret/);
     expect(foldErrorText(new ApiError("busy", 409, {}))).toMatch(/busy/);
-    expect(foldErrorText(new ApiError("leadwright_transport_failed", 502, {}))).toBe("Couldn't fold: Leadwright did not answer");
+    expect(foldErrorText(new ApiError("leadwright_transport_failed", 502, {}))).toBe("Couldn't mark as reviewed: Leadwright did not answer");
   });
 });

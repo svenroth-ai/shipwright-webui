@@ -7,10 +7,10 @@ const browserRead = { headers: { "sec-fetch-site": "same-origin" } };
 
 describe("organisation onboarding and daemon control", () => {
   // @covers FR-01.73
-  it("submits only selected registered projects with the server's fixed setup settings", async () => {
+  it("submits explicit registered and unregistered projects with the server's fixed setup settings", async () => {
     const { app, runCli } = setup({ setupPort: 5173, setupProjects: () => [{ id: "allowed", name: "Allowed", path: "C:/project" }] });
     runCli.mockResolvedValue(ok({ setup: "ready", findings: [], operatorSecret: "discarded" }));
-    const input = { projectIds: ["allowed"], skillRoots: [], syncRoots: ["C:/sync"] };
+    const input = { projectIds: ["allowed"], projectFolders: ["C:/project", "C:/work/shipwright"], skillRoots: [], syncRoots: ["C:/sync"] };
     const remote = await app.request(base + "/onboarding", post(input, { ...SAME_ORIGIN, "sec-fetch-site": "same-site" }));
     expect(remote.status).toBe(403);
     expect((await app.request(base + "/onboarding", post({ ...input, projectIds: ["invented"] }))).status).toBe(400);
@@ -20,8 +20,66 @@ describe("organisation onboarding and daemon control", () => {
     expect(runCli).toHaveBeenCalledWith("C:/lw", ["setup", "init"], expect.objectContaining({
       timeoutMs: 120_000,
       input: { setup: { port: 5173, ipv6: false, sdkSessionsPath: "C:/data/sdk-sessions.json",
-        skillRoots: [], syncRoots: ["C:/sync"], readableProjects: ["C:/project"] } },
+        skillRoots: [], syncRoots: ["C:/sync"], readableProjects: ["C:/project", "C:/work/shipwright"] } },
     }));
+  });
+
+  // @covers FR-01.73
+  it("adds only explicit folders, deduplicates exact selections, and publishes only the setup outcome", async () => {
+    const { app, runCli, runOperatorCli } = setup({ setupPort: 5173,
+      setupProjects: () => [{ id: "known", name: "Known", path: "C:/known" }] });
+    runCli.mockResolvedValueOnce(ok({ setup: "ready", findings: [], observerSkill: "C:/private", operatorSecret: "private" }));
+    const response = await app.request(base + "/onboarding/extend", post({
+      projectIds: ["known", "known"], projectFolders: ["C:/known", "C:/unregistered"], skillRoots: ["/tmp/skills", "/tmp/skills"],
+    }));
+    expect(await response.json()).toEqual({ setup: "ready", findings: [] });
+    expect(runCli).toHaveBeenCalledExactlyOnceWith("C:/lw", ["setup", "extend"], expect.objectContaining({
+      leadsRoot: "C:/leads-test", timeoutMs: 120_000,
+      input: { setup: { skillRoots: ["/tmp/skills"], readableProjects: ["C:/known", "C:/unregistered"] } },
+    }));
+    expect(runOperatorCli).not.toHaveBeenCalled();
+  });
+
+  // @covers FR-01.73
+  it("refuses invalid folder additions before invoking Leadwright", async () => {
+    const { app, runCli } = setup({ setupPort: 5173 });
+    const path = base + "/onboarding/extend";
+    const valid = { projectIds: [], skillRoots: ["C:/skills"] };
+    for (const input of [null, { ...valid, skillRoots: [] }, { ...valid, projectIds: ["unknown"] },
+      { ...valid, syncRoots: ["C:/cloud"] }, { ...valid, skillRoots: ["relative"] },
+      { ...valid, projectFolders: ["//server/share"] }, { ...valid, projectFolders: ["/tmp/../root"] },
+      { ...valid, projectFolders: ["/tmp/\u0000"] }, { ...valid, projectFolders: Array.from({ length: 33 }, (_, i) => "/tmp/" + i) }]) {
+      expect((await app.request(path, post(input))).status).toBe(400);
+    }
+    expect(runCli).not.toHaveBeenCalled();
+  });
+
+  // @covers FR-01.73
+  it("requires local operator origin and explicit browser intent to add folders", async () => {
+    const local = setup({ setupPort: 5173 });
+    const remote = setup({ setupPort: 5173, honoHost: "100.64.0.1" });
+    const wrongPort = setup({ setupPort: 9999 });
+    const path = base + "/onboarding/extend";
+    const valid = { projectIds: [], skillRoots: ["C:/skills"] };
+    expect((await local.router.request(path, post(valid))).status).toBe(403);
+    expect((await local.app.request(path, post(valid, { ...SAME_ORIGIN, "sec-fetch-site": "same-site" }))).status).toBe(403);
+    expect((await local.app.request(path, post(valid, { ...SAME_ORIGIN, origin: "https://foreign.example" }))).status).toBe(403);
+    expect((await remote.app.request(path, post(valid))).status).toBe(403);
+    expect((await wrongPort.app.request(path, post(valid))).status).toBe(403);
+    for (const fixture of [local, remote, wrongPort]) expect(fixture.runCli).not.toHaveBeenCalled();
+  });
+
+  // @covers FR-01.73
+  it("reports domain refusal and unknown outcomes without leaking CLI details", async () => {
+    const { app, runCli } = setup({ setupPort: 5173 });
+    runCli.mockResolvedValueOnce(ok({ setup: "blocked", findings: ["setup-folders", "C:/private dir"], diagnostics: "private" }))
+      .mockResolvedValueOnce(ok({ setup: "missing", findings: [] }))
+      .mockResolvedValueOnce({ kind: "transport_failed", code: "not_run", reason: "private", outcomeUnknown: true });
+    const paths = ["setup-folders", "daemon-config", "setup-call-failed"];
+    for (const finding of paths) {
+      const response = await app.request(base + "/onboarding/extend", post({ projectIds: [], skillRoots: ["C:/skills"] }));
+      expect(await response.json()).toEqual({ setup: "blocked", findings: [finding] });
+    }
   });
 
   // @covers FR-01.73

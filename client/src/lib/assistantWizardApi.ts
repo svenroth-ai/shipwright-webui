@@ -85,9 +85,10 @@ export interface ObservationCatalog {
   codex: (CodexObservation & { at: string })[];
   incomplete: boolean;
 }
-interface SetupView { setup: "ready" | "missing" | "blocked"; findings: string[]; observerSkill?: string }
+export interface SetupView { setup: "ready" | "missing" | "blocked"; findings: string[]; observerSkill?: string }
 export interface OnboardingView extends SetupView { canSetup: boolean; projects: { id: string; name: string }[] }
-export interface OnboardingInput { skillRoots: string[]; syncRoots: string[]; localOnly?: true; projectIds: string[] }
+export interface LeadwrightFolderInput { skillRoots: string[]; projectIds: string[]; projectFolders?: string[] }
+export interface OnboardingInput extends LeadwrightFolderInput { syncRoots: string[]; localOnly?: true }
 
 const BASE = `${ORG_API}/assistants`;
 
@@ -180,6 +181,10 @@ export async function fetchOrgOnboarding(): Promise<OnboardingView> {
 
 export async function postOrgOnboarding(input: OnboardingInput): Promise<SetupView> {
   return json(await call(`${BASE}/onboarding`, postJson(input)));
+}
+
+export async function postOrgFolderAdditions(input: LeadwrightFolderInput): Promise<SetupView> {
+  return json(await call(`${BASE}/onboarding/extend`, postJson(input)));
 }
 
 export async function checkReadFolder(folder: string): Promise<{ access: "local" | "protected" | "blocked" | "unknown" }> {

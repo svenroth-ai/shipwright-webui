@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ORG_ONBOARDING_QUERY_KEY, setupFindingText, useOrgOnboardingStatus } from "../../hooks/useOrgOnboardingStatus";
+import { ApiError } from "../../lib/externalApi";
 import { postOrgOnboarding } from "../../lib/assistantWizardApi";
 import { FirstAssistantLink } from "./FirstAssistantLink";
+import { OrgProjectFolders } from "./OrgProjectFolders";
 import { OrgSetupHelp } from "./OrgSetupHelp";
 import { Sheet } from "./assistant/assistantBits";
 
@@ -12,6 +14,7 @@ export function OrgOnboarding() {
   const cache = useQueryClient();
   const status = useOrgOnboardingStatus();
   const [projectIds, setProjectIds] = useState<string[]>([]);
+  const [projectFolders, setProjectFolders] = useState("");
   const [skills, setSkills] = useState("");
   const [sync, setSync] = useState("");
   const [folderMode, setFolderMode] = useState<"protected" | "local">();
@@ -21,7 +24,8 @@ export function OrgOnboarding() {
   if (status.data?.setup === "ready") return <Sheet title="Leadwright" testId="org-first-assistant-panel"><FirstAssistantLink /></Sheet>;
   const setup = status.isError ? undefined : status.data;
   const findings = save.data?.setup === "blocked" ? save.data.findings : setup?.findings ?? ["setup-unavailable"];
-  const outcomeUnknown = save.isError || save.data?.findings.includes("setup-call-failed") === true;
+  const invalid = save.error instanceof ApiError && save.error.status === 400 && save.error.code === "invalid_setup";
+  const outcomeUnknown = (save.isError && !invalid) || save.data?.findings.includes("setup-call-failed") === true;
   const setupAllowed = setup?.setup === "missing" && setup.canSetup;
   const needsSkill = findings.includes("observer-skill-missing");
   const busy = save.isPending || status.isFetching;
@@ -30,11 +34,12 @@ export function OrgOnboarding() {
       <form className="org-form max-w-2xl" onSubmit={(e) => {
         e.preventDefault();
         if (setupAllowed && !outcomeUnknown && !busy && validFolders) {
-          save.mutate({ projectIds, skillRoots: lines(skills), syncRoots: folderMode === "local" ? [] : lines(sync), ...(folderMode === "local" ? { localOnly: true } : {}) });
+          save.mutate({ projectIds, ...(lines(projectFolders).length > 0 ? { projectFolders: lines(projectFolders) } : {}), skillRoots: lines(skills), syncRoots: folderMode === "local" ? [] : lines(sync), ...(folderMode === "local" ? { localOnly: true } : {}) });
         }
       }}>
       {findings.length > 0 && <ul className="org-muted space-y-1">{findings.map((finding) => <li key={finding}>{setupFindingText(finding)}</li>)}</ul>}
-      {save.isError && <p role="alert">Setup could not be confirmed. Check again before retrying.</p>}
+      {invalid && <p role="alert">Use full local project folder paths and keep the project list within 32 entries.</p>}
+      {save.isError && !invalid && <p role="alert">Setup could not be confirmed. Check again before retrying.</p>}
       {save.isPending && <p className="org-muted" role="status">Checking the host and securing local credentials. This can take up to two minutes.</p>}
       {setup?.setup === "missing" && !setup.canSetup && <p>Open this page in a browser on the Command Center computer to finish local setup.</p>}
       {setupAllowed && (
@@ -73,20 +78,8 @@ export function OrgOnboarding() {
             </OrgSetupHelp>
             <textarea className="org-control col-span-full" id="org-setup-skills" required={needsSkill} value={skills} onChange={(e) => setSkills(e.target.value)} />
           </div>
-          <fieldset className="org-fieldset">
-            <legend>Projects available for observation (optional)</legend>
-            <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
-              <p className="org-muted">Choose which projects may be offered to assistants. Each assistant still needs its own read folders and observation selection.</p>
-              <OrgSetupHelp topic="project selection">
-                <p>For example, choose Example Project here, then allow one of its Codex sessions in the assistant wizard. Choosing the project here alone grants no assistant access.</p>
-              </OrgSetupHelp>
-            </div>
-            {setup.projects.length === 0 && <p>No projects are registered. Add a project to Command Center before allowing observation.</p>}
-            {setup.projects.map((project) => <label key={project.id} className="org-choice sw-switch-row">
-              <input type="checkbox" className="sw-switch" checked={projectIds.includes(project.id)}
-                onChange={(e) => setProjectIds(e.target.checked ? [...projectIds, project.id] : projectIds.filter((id) => id !== project.id))} /><span>{project.name}</span>
-            </label>)}
-          </fieldset>
+          <OrgProjectFolders projects={setup.projects} selected={projectIds} setSelected={setProjectIds}
+            folders={projectFolders} setFolders={setProjectFolders} />
         </>
       )}
       <div className="org-actions">
