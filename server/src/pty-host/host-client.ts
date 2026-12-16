@@ -1,0 +1,213 @@
+/*
+ * pty-host/host-client.ts — the server side of the PTY host link.
+ *
+ * `createHostSpawnFn` returns a `PtySpawnFn`, so PtyManager is unchanged: the
+ * spawn call returns a SYNCHRONOUS proxy handle at once. Frames sent before
+ * the host has answered `hello` are queued, so a write right after spawn is
+ * never lost. Spawn errors that only the host can detect arrive later as
+ * `onExit` with `HOST_SPAWN_FAILED_EXIT`; the server pre-checks the cwd itself
+ * so the WS-upgrade rejection (task_cwd_unusable) keeps its synchronous path.
+ */
+import { randomBytes, randomUUID } from "node:crypto";
+import type { Socket } from "node:net";
+import type { PtyHandleApi, PtySpawnFn } from "../terminal/pty-manager.js";
+import { isClaudeProgram } from "../terminal/shell-kind.js";
+import { buildSpawnEnv } from "../terminal/spawn-env.js";
+import {
+  HOST_PROTOCOL_VERSION,
+  LineSplitter,
+  encodeFrame,
+  clientMac,
+  hostProof,
+  macEqual,
+  tryParse,
+  type ClientFrame,
+  type HostFrame,
+} from "./protocol.js";
+
+/** onExit code for "the host could not start / lost this session". */
+export const HOST_SPAWN_FAILED_EXIT = -1;
+const SPAWN_ERROR_CODES = new Set(["program_rejected", "cwd_unusable", "spawn_failed", "exists"]);
+/** Frames queued while the link is not ready; beyond this the link is treated as dead. */
+const MAX_QUEUED_FRAMES = 10_000;
+/** The host must answer hello within this window, or the link is dead (queued input is never held forever). */
+export const HANDSHAKE_TIMEOUT_MS = 5000;
+
+type ExitCb = (e: { exitCode: number; signal?: number }) => void;
+type DataCb = (data: string) => void;
+
+interface Proxy {
+  data: Set<DataCb>;
+  exit: Set<ExitCb>;
+  done: boolean;
+  /** The host confirmed the spawn; until then a bad_frame answer means "it will never start". */
+  spawned: boolean;
+}
+
+export class HostLink {
+  private socket: Socket | null = null;
+  private ready = false;
+  private dead = false;
+  private handshakeTimer: NodeJS.Timeout | null = null;
+  private readonly nonce = randomBytes(16).toString("hex");
+  /** The host has proved it knows the token. `ready` and everything after it is refused until then. */
+  private proven = false;
+  private readonly queue: ClientFrame[] = [];
+  private readonly proxies = new Map<string, Proxy>();
+
+  constructor(
+    private readonly connect: () => Socket,
+    private readonly token: string,
+    private readonly onLinkLost: (reason: string) => void = () => {},
+    private readonly onReady: (sessionsInHost: number, hostVersion: string) => void = () => {},
+    private readonly handshakeTimeoutMs: number = HANDSHAKE_TIMEOUT_MS,
+    /** Keep the sessions in the host when this link goes away (otherwise the host ends them). */
+    private readonly keep: boolean = false,
+  ) {}
+
+  /** True once the link failed or was closed; a dead link never comes back (a new HostLink is needed). */
+  get isDead(): boolean {
+    return this.dead;
+  }
+
+  /** Open the link. Call once; frames sent earlier or later are queued until `ready`. */
+  open(): void {
+    const socket = this.connect();
+    this.socket = socket;
+    socket.setEncoding("utf8");
+    const splitter = new LineSplitter();
+    socket.on("data", (chunk: string) => {
+      for (const line of splitter.push(chunk)) this.onFrame(tryParse(line) as HostFrame);
+      if (splitter.overflow) socket.destroy();
+    });
+    socket.on("error", () => socket.destroy());
+    socket.on("close", () => this.lost("host connection closed"));
+    socket.on("connect", () => {
+      socket.write(encodeFrame({
+        t: "hello", protocol: HOST_PROTOCOL_VERSION, nonce: this.nonce, ...(this.keep ? { keep: true } : {}),
+      }));
+    });
+    this.handshakeTimer = setTimeout(() => {
+      if (!this.ready) this.lost("host did not answer hello in time");
+    }, this.handshakeTimeoutMs);
+    this.handshakeTimer.unref?.();
+  }
+
+  send(frame: ClientFrame): void {
+    if (this.dead) return;
+    if (!this.ready) {
+      if (this.queue.length >= MAX_QUEUED_FRAMES) return this.lost("host link queue overflow");
+      this.queue.push(frame);
+      return;
+    }
+    this.socket?.write(encodeFrame(frame));
+  }
+
+  register(id: string): Proxy {
+    const p: Proxy = { data: new Set(), exit: new Set(), done: false, spawned: false };
+    this.proxies.set(id, p);
+    return p;
+  }
+
+  /**
+   * Deliberate close (shutdown). Without `keep` the host ends this link's sessions anyway, so the
+   * proxies are finished HERE: PtyManager's onExit side effects (stopped marker, exit listener that
+   * records an interrupted assistant session) then run exactly as they do in-process. With `keep`
+   * the sessions live on and nothing is reported. The socket is ended, not destroyed, so a kill
+   * frame written a moment ago still reaches the host.
+   */
+  close(): void {
+    if (this.dead) return;
+    this.dead = true;
+    if (this.handshakeTimer) clearTimeout(this.handshakeTimer);
+    this.queue.length = 0;
+    if (!this.keep) for (const id of this.proxies.keys()) this.finish(id, { exitCode: HOST_SPAWN_FAILED_EXIT });
+    else this.proxies.clear(); // kept sessions live on in the host; this link holds nothing after the detach
+    const socket = this.socket;
+    if (!socket) return;
+    socket.end();
+    setTimeout(() => socket.destroy(), 500).unref?.();
+  }
+
+  private onFrame(f: HostFrame | undefined): void {
+    if (!f || typeof f !== "object") return;
+    if (f.t === "challenge") {
+      // The host must prove it knows the token BEFORE we answer or send anything: a process that only
+      // squatted the endpoint name cannot, and learns nothing (the token is never sent).
+      if (this.ready || !macEqual(f.proof, hostProof(this.token, this.nonce))) return this.lost("host failed to prove the token");
+      this.proven = true;
+      this.socket?.write(encodeFrame({ t: "auth", mac: clientMac(this.token, this.nonce, f.nonce) }));
+    } else if (!this.proven) {
+      // Any other frame before a verified challenge (a bare `ready` from an endpoint squatter, say) is a violation.
+      this.lost("host skipped the proof");
+    } else if (f.t === "ready") {
+      this.ready = true;
+      if (this.handshakeTimer) clearTimeout(this.handshakeTimer);
+      for (const q of this.queue.splice(0)) this.socket?.write(encodeFrame(q));
+      this.onReady(f.sessions, f.hostVersion);
+    } else if (f.t === "data") {
+      for (const cb of this.proxies.get(f.id)?.data ?? []) cb(f.data);
+    } else if (f.t === "spawned") {
+      const p = this.proxies.get(f.id);
+      if (p) p.spawned = true;
+    } else if (f.t === "exit") {
+      this.finish(f.id, { exitCode: f.exitCode, ...(f.signal !== undefined ? { signal: f.signal } : {}) });
+    } else if (f.t === "error") {
+      // Only a refused SPAWN ends a proxy. A failed write/resize/kill (`op_failed`, `no_session`) leaves
+      // the pty alive in the host; reporting it as exited would let the UI start a second Claude on it.
+      const proxy = f.id !== undefined ? this.proxies.get(f.id) : undefined;
+      if (f.id !== undefined && (SPAWN_ERROR_CODES.has(f.code) || (f.code === "bad_frame" && proxy && !proxy.spawned))) {
+        this.finish(f.id, { exitCode: HOST_SPAWN_FAILED_EXIT });
+      }
+      else if (f.code === "auth_failed") this.lost("host rejected the token");
+    }
+  }
+
+  private finish(id: string, e: { exitCode: number; signal?: number }): void {
+    const p = this.proxies.get(id);
+    if (!p || p.done) return;
+    p.done = true;
+    this.proxies.delete(id);
+    for (const cb of p.exit) cb(e);
+  }
+
+  private lost(reason: string): void {
+    if (this.dead) return;
+    this.dead = true;
+    if (this.handshakeTimer) clearTimeout(this.handshakeTimer);
+    this.queue.length = 0; // queued keystrokes of a dead link must not stay in memory
+    this.socket?.destroy();
+    for (const id of this.proxies.keys()) this.finish(id, { exitCode: HOST_SPAWN_FAILED_EXIT });
+    this.onLinkLost(reason);
+  }
+}
+
+/** Build the PtySpawnFn that PtyManager gets instead of the in-process node-pty one. */
+export function createHostSpawnFn(link: HostLink): PtySpawnFn {
+  return (shell, args, opts): PtyHandleApi => {
+    // A dead link would swallow the spawn silently. Throwing here reaches PtyManager's
+    // spawn try/catch (PtySpawnFailedError), so the caller gets a clean refusal instead.
+    if (link.isDead) throw new Error("pty host link is down");
+    const id = randomUUID();
+    const proxy = link.register(id);
+    const env: Record<string, string> = {};
+    for (const [k, v] of Object.entries(buildSpawnEnv(process.env as Record<string, string | undefined>, opts.env))) {
+      if (v !== undefined) env[k] = v;
+    }
+    const cols = opts.cols ?? 120;
+    const rows = opts.rows ?? 30;
+    link.send({
+      t: "spawn", id, kind: isClaudeProgram(shell) ? "claude" : "shell", program: shell, args,
+      cwd: opts.cwd, cols, rows, name: opts.name ?? "xterm", env,
+    });
+    return {
+      onData: (cb) => (proxy.data.add(cb), { dispose: () => void proxy.data.delete(cb) }),
+      onExit: (cb) => (proxy.exit.add(cb), { dispose: () => void proxy.exit.delete(cb) }),
+      write: (data) => link.send({ t: "write", id, data }),
+      resize: (c, r) => link.send({ t: "resize", id, cols: c, rows: r }),
+      kill: (signal) => link.send({ t: "kill", id, ...(signal !== undefined ? { signal } : {}) }),
+      pause: () => link.send({ t: "pause", id }),
+      resume: () => link.send({ t: "resume", id }),
+    };
+  };
+}

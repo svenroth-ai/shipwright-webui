@@ -1,0 +1,104 @@
+import { describe, expect, it, vi } from "vitest";
+import type { PtyHandleApi, PtySpawnFn } from "../terminal/pty-manager.js";
+import { selectPtySpawn, type HostHandle } from "./host-launcher.js";
+
+const fakeHandle = (tag: string): PtyHandleApi =>
+  Object.assign({ onData: () => ({ dispose() {} }), onExit: () => ({ dispose() {} }), write() {}, resize() {}, kill() {} }, { tag }) as PtyHandleApi;
+
+function setup(over: { connect?: () => Promise<HostHandle>; enabled?: boolean; keepSessions?: boolean } = {}) {
+  const inProc: PtySpawnFn = vi.fn(() => fakeHandle("in-process"));
+  const hostSpawn: PtySpawnFn = vi.fn(() => fakeHandle("hosted"));
+  let dead = false;
+  const detach = vi.fn();
+  const handle: HostHandle = { spawn: hostSpawn, isDead: () => dead, detach };
+  const connectHost = vi.fn(over.connect ?? (async () => handle));
+  const log = vi.fn();
+  const choice = selectPtySpawn({
+    enabled: over.enabled ?? true, keepSessions: over.keepSessions, dataDir: "x", distDir: "y", log,
+    inProcess: async () => inProc, connectHost,
+  });
+  return { choice, inProc, hostSpawn, connectHost, log, detach, kill: () => { dead = true; } };
+}
+const opts = { cwd: "." };
+
+// @covers FR-01.28
+describe("selectPtySpawn", () => {
+  it("default OFF: never touches the host, in-process spawn, shutdown kills", async () => {
+    const t = setup({ enabled: false });
+    const c = await t.choice;
+    expect(c.hosted).toBe(false);
+    c.spawn("pwsh", [], opts);
+    expect(t.inProc).toHaveBeenCalledTimes(1);
+    expect(t.connectHost).not.toHaveBeenCalled();
+    const killAll = vi.fn();
+    c.endSessions(killAll);
+    expect(killAll).toHaveBeenCalledTimes(1);
+  });
+
+  it("falls back to in-process at boot when the host cannot be reached, and says why", async () => {
+    const t = setup({ connect: async () => { throw new Error("did not come up"); } });
+    const c = await t.choice;
+    expect(c.hosted).toBe(false);
+    expect(t.log).toHaveBeenCalledWith(expect.stringContaining("did not come up"));
+    c.spawn("pwsh", [], opts);
+    expect(t.inProc).toHaveBeenCalledTimes(1);
+  });
+
+  it("hosted, default policy: shutdown runs the SAME teardown as in-process (killAll) and detaches", async () => {
+    const t = setup();
+    const c = await t.choice;
+    c.spawn("pwsh", [], opts);
+    expect(t.hostSpawn).toHaveBeenCalledTimes(1);
+    const killAll = vi.fn();
+    c.endSessions(killAll);
+    expect(killAll).toHaveBeenCalledTimes(1);
+    expect(t.detach).toHaveBeenCalledTimes(1);
+  });
+
+  it("a spawn that races the link death still gets an in-process terminal", async () => {
+    const t = setup();
+    (t.hostSpawn as ReturnType<typeof vi.fn>).mockImplementation(() => { throw new Error("pty host link is down"); });
+    const c = await t.choice;
+    const h = c.spawn("pwsh", [], opts);
+    expect(h).toBeDefined();
+    expect(t.inProc).toHaveBeenCalledTimes(1);
+  });
+
+  it("endSessions is idempotent: shutdown() and the process exit handler both call it, and the second call must not tear down kept sessions", async () => {
+    const t = setup({ keepSessions: true });
+    const c = await t.choice;
+    const killAll = vi.fn();
+    c.endSessions(killAll);
+    c.endSessions(killAll);
+    expect(killAll).not.toHaveBeenCalled();
+    expect(t.detach).toHaveBeenCalledTimes(1);
+  });
+
+  it("hosted with keepSessions: shutdown only detaches (the sessions live on in the host)", async () => {
+    const t = setup({ keepSessions: true });
+    const c = await t.choice;
+    const killAll = vi.fn();
+    c.endSessions(killAll);
+    expect(t.detach).toHaveBeenCalledTimes(1);
+    expect(killAll).not.toHaveBeenCalled();
+  });
+
+  it("forwards its logger to the launcher (the surviving-sessions warning must be audible)", async () => {
+    const t = setup();
+    await t.choice;
+    expect(t.connectHost).toHaveBeenCalledWith(expect.objectContaining({ log: t.log }));
+  });
+
+  it("host lost AFTER boot: new terminals start in-process, and shutdown kills them", async () => {
+    const t = setup();
+    const c = await t.choice;
+    t.kill();
+    c.spawn("pwsh", [], opts);
+    expect(t.hostSpawn).not.toHaveBeenCalled();
+    expect(t.inProc).toHaveBeenCalledTimes(1);
+    expect(t.log).toHaveBeenCalledWith(expect.stringContaining("host link is gone"));
+    const killAll = vi.fn();
+    c.endSessions(killAll);
+    expect(killAll).toHaveBeenCalledTimes(1);
+  });
+});

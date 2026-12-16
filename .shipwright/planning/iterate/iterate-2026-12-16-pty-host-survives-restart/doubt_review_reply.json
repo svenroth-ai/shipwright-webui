@@ -1,0 +1,23 @@
+{
+  "stage": "doubt",
+  "gating": "advisory-must-address",
+  "trigger": "async/concurrency + irreversible (host process holding live ptys, auth handshake)",
+  "reviewed_commit": "5a5b6225a1c04ba33ac68d09ab4542267d962c0e",
+  "verdict": "pass",
+  "doubts": [],
+  "round2_items": {
+    "high_bare_ready_bypass": "resolved. In server/src/pty-host/host-client.ts:131-146, onFrame handles `challenge` first. Every other frame, including `ready`, `data`, `error` with auth_failed, arrays and objects without `t`, goes into the `!this.proven` branch and calls lost(). `ready` (the only path that sets this.ready and flushes the queue, line 145) can only run after proven=true. proven is set only after macEqual(f.proof, hostProof(token, nonce)) passes. send() queues until ready (line 98). So spawn frames (which carry the env) and write frames (keystrokes) cannot reach an unproven peer. probeHost (host-launcher.ts:63-74) resolves ok only when proven, and it sends nothing sensitive in any case.",
+    "low_macEqual_nonstring": "resolved. protocol.ts:178-183 returns false for non-strings before calling Buffer.from or timingSafeEqual."
+  },
+  "bypass_attempts": [
+    "Frame ordering: a null or primitive JSON value is dropped by the object guard (harmless). Any object that is not a challenge before proven calls lost(). No frame type other than a verified `ready` flushes the queue.",
+    "Second challenge: before ready it needs a valid proof again, which only a token holder can produce. After ready, line 136 calls lost().",
+    "Queue flush: the only flush site is line 145, which is gated by proven. lost() and close() clear the queue.",
+    "Host side (host-core.ts:145-180): auth needs a pending entry, deleted on first use, so replay or a second auth fails and closes. hello on an authed connection is rejected. Non-handshake frames on an unauthed connection get not_authed and the connection is closed.",
+    "Relay by an endpoint squatter: needs the client connected to the squatter while a real host listens on another endpoint; the endpoint is one deterministic name derived from the token and the real host binds it first. Not raised."
+  ],
+  "residual_nits_non_blocking": [
+    "A second valid `ready` after ready would call onReady again (no data exposure). Optional: ignore `ready` once this.ready is true."
+  ],
+  "summary": "No concrete failure found on concurrency/ordering or boundary/contract. The proof gate holds: no spawn or write frame can be flushed before a verified host proof. Earlier deferrals stand as previously judged."
+}

@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-16-pty-host-survives-restart",
+  "date": "2026-12-16",
+  "section": "Iterate — feature: PTY host so terminal sessions can survive a server restart",
+  "title": "Optional PTY host process owns the embedded-terminal ptys, token never on the wire",
+  "context": "Every server update ended all running Claude sessions because the server owns the ptys. A spike showed a separate host process lets a session finish a turn across a server tree-kill.",
+  "decision": "Opt-in (SHIPWRIGHT_PTY_HOST=1) detached host behind the injected PtySpawnFn: synchronous proxy handle, NDJSON over a local pipe/socket, mutual challenge-response so the token never goes on the wire, host re-checks the allowlist, per-spawn in-process fallback. Sessions are kept only with SHIPWRIGHT_PTY_HOST_KEEP_SESSIONS=1.",
+  "consequences": "Default behaviour is unchanged. Detached sessions are unreachable until iteration 2 adds re-adoption, so keeping them is experimental. A running host is reused across restarts, so host changes need its idle exit or iteration 2 handover. Not verified on macOS.",
+  "rationale": "VS Code's ptyHost proves the pattern. A synchronous proxy keeps PtyHandleApi and 5 call sites unchanged. Default kill-on-disconnect avoids a second Claude on the same session (DO-NOT 5).",
+  "rejected": "tmux/dtach (absent on Windows, clash with the xterm snapshot model); making spawn async (touches 5 call sites); raw token in hello (squattable Windows pipe name).",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
+}

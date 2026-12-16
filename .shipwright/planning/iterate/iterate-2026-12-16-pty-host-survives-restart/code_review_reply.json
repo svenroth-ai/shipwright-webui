@@ -1,0 +1,10 @@
+{
+  "section": "iterate-2026-12-16-pty-host-survives-restart",
+  "reviewed_commit": "28ee8821637816a218fba3e38dcd51919704b8fd",
+  "verdict": "pass",
+  "review": [
+    {"severity": "low", "category": "correctness", "file": "server/src/pty-host/host-runtime.ts", "line": 119, "finding": "The stale-stub token replacement has no test; two servers booting at the same moment against the same old stub could each rename their own token into place (rare: needs a crash stub plus a simultaneous double boot).", "suggestion": "Optional: re-read after rename and return the file content; add a unit test."},
+    {"severity": "low", "category": "correctness", "file": "server/src/pty-host/host-core.ts", "line": 273, "finding": "For a KEEP session the orphan TTL expiry is the first kill and uses SIGKILL on POSIX (no graceful SIGHUP first). Keep mode is experimental and opt-in.", "suggestion": "Optional: SIGKILL only after a prior soft kill."}
+  ],
+  "notes": "Round-2 items verified fixed: close() delivers proxy exits on a non-keep link before ending the socket (no double delivery, keep mode unchanged), orphan timer escalates to SIGKILL on POSIX, stub token replaced atomically. Raw token in hello before host proof stays open by decision (Known Limitations). Neither low finding blocks."
+}

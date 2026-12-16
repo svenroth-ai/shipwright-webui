@@ -1,0 +1,503 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-16-pty-host-survives-restart",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-16T12:40:27.769231+00:00",
+      "disposition": "closed by reason_code independent-review-follows",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "independent-review-follows"
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "The spec keeps `PtyHandleApi` synchronous by returning a proxy immediately and queuing frames \"until the host answers hello.\" But if the host fails to start (or hello times out), what happens to frames already written by the user (keystrokes, resize events)? The design says failures arrive as `onExit(-1)`, but queued writes that were silently dropped mean user keystrokes vanish with no error at write time.",
+          "suggestion": "Define explicitly: either buffer-and-replay is guaranteed up to a bound, or the handle errors synchronously at spawn if hello hasn't completed within N ms. Test the \"hello never arrives\" path, not just link-cut-after-hello.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "No stated handling for the server restarting into hosted mode while an old host from a previous run is still alive. Iterate 2 delivers adoption, but iterate 1's launcher \"probes\" — if it finds an existing host from a prior (possibly older/incompatible) server, does it reuse it, kill it, or start a second? Two hosts writing competing `host.json`/`host.token` files would silently break both. This is a real state even in iterate 1 (user restarts server, doesn't get adoption, restarts again).",
+          "suggestion": "Specify the probe outcome: if a live host is found and not adopted, either refuse hosted mode with a clear message or kill it cleanly. Don't leave it undefined.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "Detaching instead of killing on shutdown means hosted ptys are now orphaned processes that outlive intentional shutdowns and crashes. If the server is being shut down to upgrade or uninstall, or the user simply stops using the app, running claude sessions persist indefinitely, consuming resources and holding port handles. The idle-exit behavior mitigates this only for idle hosts.",
+          "suggestion": "At minimum document the orphan lifecycle (idle timeout covers active sessions how?), and ensure the host's idle detection accounts for sessions with running processes — an active claude session should never be reaped by \"idle exit.\"",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "security",
+          "file": null,
+          "line": null,
+          "finding": "The token file in `<dataDir>/pty-host/` authenticates the local endpoint, but the plan doesn't state what stops a same-machine user with access to the dataDir (0600 mitigates only if the directory perms are also enforced — Windows named pipe ACLs are not 0600-style) from impersonating the server or connecting to a stale host. Also: does the host verify the client holds the token, or only that the token matches the file? If only file-match, any process reading the file can connect.",
+          "suggestion": "Confirm mutual expectations: host validates token per-connection, token is regenerated per host start, and stale-token hosts refuse old connections after a server restart (relevant even pre-adoption, since iterate 1 leaves hosts alive across restarts).",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "dependency",
+          "file": null,
+          "line": null,
+          "finding": "\"Runtime copy of node-pty\" implies copying/extracting native binaries into `<dataDir>/pty-host/runtime/<hash>/`. This needs the host to locate or install a compatible node runtime at that path (node-pty is a native addon — it requires a node binary and matching ABI). The plan mentions \"real compiled host\" in tests but not how the host binary/node runtime is provisioned in production, especially per-hash ABI matching against the server's node version.",
+          "suggestion": "Make the runtime provisioning step explicit in the launcher; verify behavior when the app's node version changes (hash changes) — old hosts should still run on their pinned copy, and the install path needs a failure fallback.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "approach",
+          "file": null,
+          "line": null,
+          "finding": "The file layout (protocol, host-core, host-main, host-client, host-runtime, host-launcher — six modules) plus fallback path plus intermediate launcher process is substantial for an opt-in iteration 1. This is not over-production per se — the two-iterate split is reasonable and the intermediate-exit trick is justified for tree-kill survival — but the in-process fallback means every bug fixed in hosted mode may need mirroring in the fallback path.",
+          "suggestion": "Ensure the fallback shares PtyManager/host-core logic rather than duplicating it, so the two paths can't diverge.",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-16T12:43:19.179550+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Review Findings\n\n**Category: edge-case — Severity: medium**\n**Finding:** The spec keeps `PtyHandleApi` synchronous by returning a proxy immediately and queuing frames \"until the host answers hello.\" But if the host fails to start (or hello times out), what happens to frames already written by the user (keystrokes, resize events)? The design says failures arrive as `onExit(-1)`, but queued writes that were silently dropped mean user keystrokes vanish with no error at write time.\n**Suggestion:** Define explicitly: either buffer-and-replay is guaranteed up to a bound, or the handle errors synchronously at spawn if hello hasn't completed within N ms. Test the \"hello never arrives\" path, not just link-cut-after-hello.\n\n**Category: edge-case — Severity: medium**\n**Finding:** No stated handling for the server *restarting into hosted mode while an old host from a previous run is still alive*. Iterate 2 delivers adoption, but iterate 1's launcher \"probes\" — if it finds an existing host from a prior (possibly older/incompatible) server, does it reuse it, kill it, or start a second? Two hosts writing competing `host.json`/`host.token` files would silently break both. This is a real state even in iterate 1 (user restarts server, doesn't get adoption, restarts again).\n**Suggestion:** Specify the probe outcome: if a live host is found and not adopted, either refuse hosted mode with a clear message or kill it cleanly. Don't leave it undefined.\n\n**Category: risk — Severity: medium**\n**Finding:** Detaching instead of killing on shutdown means hosted ptys are now orphaned processes that outlive intentional shutdowns *and crashes*. If the server is being shut down to *upgrade* or *uninstall*, or the user simply stops using the app, running claude sessions persist indefinitely, consuming resources and holding port handles. The idle-exit behavior mitigates this only for idle hosts.\n**Suggestion:** At minimum document the orphan lifecycle (idle timeout covers active sessi […truncated]\n\n[openai] 1. **Category** approach · **Severity** high  \n   **Finding.** Iteration 1 can leave a Claude session running after restart, but the restarted server has no way to reconnect the user to it. If the existing terminal flow opens a replacement for the same task, both sessions can operate in the same working directory. The idle-exit probe also leaves open what happens to a host with a live, unreachable PTY.  \n   **Suggestion.** Keep the flag experimental until re-adoption ships. For iteration 1, define how operators identify and explicitly terminate retained sessions, and test what happens when they reopen the same task after a restart.\n\n2. **Category** edge-case · **Severity** high  \n   **Finding.** The fallback boundary is ambiguous. If the host spawns a PTY and the connection drops before the client learns the outcome, retrying in-process can start a second Claude session. If the connection drops after the handle is active, the server also needs to resolve that handle and release its `PtyManager` state.  \n   **Suggestion.** Permit fallback only before a spawn request can reach the host. Put a deadline on the initial handshake, bound the pre-handshake queue, and settle affected proxy handles exactly once on disconnect. Add a test that cuts the link after the host accepts spawn but before the client learns the outcome.\n\n3. **Category** security · **Severity** high  \n   **Finding.** The design relies on a `0600` token file for authentication, but POSIX mode bits do not establish a Windows file ACL. If the token inherits permissions that let another local account read it, the command allowlist still permits that account to launch an allowed shell as the host user.  \n   **Suggestion.** Verify that the token and its parent directory are accessible only to the intended Windows account and that the named pipe enforces the intended local access boundary. Test that a second ordinary Windows account cannot read the token or authenticate to the host.\n\n4. **Category** […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 2,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/pty-host/host-runtime.ts",
+          "line": 119,
+          "finding": "The stale-stub token replacement has no test; two servers booting at the same moment against the same old stub could each rename their own token into place (rare: needs a crash stub plus a simultaneous double boot).",
+          "suggestion": "Optional: re-read after rename and return the file content; add a unit test.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/pty-host/host-core.ts",
+          "line": 273,
+          "finding": "For a KEEP session the orphan TTL expiry is the first kill and uses SIGKILL on POSIX (no graceful SIGHUP first). Keep mode is experimental and opt-in.",
+          "suggestion": "Optional: SIGKILL only after a prior soft kill.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-16T13:04:39.729856+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "28ee8821637816a218fba3e38dcd51919704b8fd",
+      "reviewer_notes": "Round-2 items verified fixed: close() delivers proxy exits on a non-keep link before ending the socket (no double delivery, keep mode unchanged), orphan timer escalates to SIGKILL on POSIX, stub token replaced atomically. Raw token in hello before host proof stays open by decision (Known Limitations). Neither low finding blocks.",
+      "payload_sha256": "a9655dd516a10c1f1912d7be5dd45ff0e6bb5414a8a0e18d319a9ab716fb47d5",
+      "payload_reviewed_commit": "28ee8821637816a218fba3e38dcd51919704b8fd",
+      "superseded": [
+        {
+          "review_type": "code",
+          "status": "not_run",
+          "findings_count": 12,
+          "findings": [
+            {
+              "severity": "medium",
+              "category": "correctness",
+              "file": "server/src/pty-host/host-launcher.ts",
+              "line": 135,
+              "finding": "Hosted mode with a live link only detaches and never calls killAll(); PtyManager's shutdown teardown (closing marker, finalize, scrollback closeStream) is skipped. Breaks hosted/in-process parity; the test locks the divergence in.",
+              "suggestion": "Call kill() unless keepSessions is set; adjust the test.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "medium",
+              "category": "security",
+              "file": "server/src/pty-host/host-runtime.ts",
+              "line": 44,
+              "finding": "Windows pipe name is predictable and the host is never authenticated to the client: a process of another local account that creates the pipe first receives the token, the server's full environment in every spawn frame and every keystroke.",
+              "suggestion": "Unguessable endpoint (random suffix stored in the ACL-restricted root) and/or host proves token knowledge (HMAC over a client nonce) before the client sends anything else.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "medium",
+              "category": "correctness",
+              "file": "server/src/pty-host/host-main.ts",
+              "line": 97,
+              "finding": "Backpressure cliff: above 8 MB the host destroys the connection; in the default policy that KILLS all sessions of that server. Comment is wrong for the default mode, no trace in host.log.",
+              "suggestion": "Flow control (pause ptys, resume on drain); keep a far higher hard cut as last resort with a host.log entry.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "security",
+              "file": "server/src/pty-host/host-main.ts",
+              "line": 107,
+              "finding": "Pre-auth cap is per chunk, not cumulative.",
+              "suggestion": "Per-connection counter.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "server/src/pty-host/host-core.ts",
+              "line": 126,
+              "finding": "A non-keep disconnect kills once; if kill throws or is ignored the session stays ownerless forever (orphan TTL only for keep).",
+              "suggestion": "Arm the orphan timer for non-keep disconnects too.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "server/src/pty-host/host-client.ts",
+              "line": 119,
+              "finding": "bad_frame answers carry no id, so a spawn rejected by validation leaves a proxy that never exits.",
+              "suggestion": "Echo id in bad_frame; end the proxy of a pending spawn on bad_frame.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "server/src/pty-host/host-launcher.ts",
+              "line": 166,
+              "finding": "proper-lockfile without onCompromised: default handler throws from a timer and can crash the server during boot.",
+              "suggestion": "Pass onCompromised that logs and fails the start (fallback in-process).",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "server/src/pty-host/host-runtime.ts",
+              "line": 88,
+              "finding": "readOrCreateToken is not atomic and runs outside the start lock.",
+              "suggestion": "Create with flag wx and re-read on EEXIST.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "performance",
+              "file": "server/src/pty-host/host-client.ts",
+              "line": 93,
+              "finding": "No backpressure handling after ready; queue not cleared in lost().",
+              "suggestion": "Clear queue on loss; treat a huge writableLength as link loss.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "server/src/pty-host/host-main.ts",
+              "line": 83,
+              "finding": "Number() on env settings without a guard: NaN makes timers fire after ~1 ms.",
+              "suggestion": "Positive-integer guard with default.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "server/src/pty-host/host-client.test.ts",
+              "line": 148,
+              "finding": "Weak test: passes even if the write never reached the host.",
+              "suggestion": "Wait for the spy to be called.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "performance",
+              "file": "server/src/pty-host/host-real.integration.test.ts",
+              "line": 84,
+              "finding": "Runs on every npm test with a tsc compile and detached hosts; cleanup only kills the host PID.",
+              "suggestion": "Dedicated include or end sessions via kill frames before SIGKILL; register host PID right after start.",
+              "source": "code-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-16T12:56:15.608668+00:00",
+          "disposition": "Stage 2 REJECT: 3 medium + 9 low findings; fixing and re-reviewing",
+          "recorded_by": "code-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": "{\n  \"section\": \"iterate-2026-12-16-pty-host-survives-restart\",\n  \"reviewed_commit\": \"7fc4ddf283ca916a6e491fdb1355b4eec27fdf21\",\n  \"verdict\": \"reject\",\n  \"review\": [\n    {\"severity\": \"medium\", \"category\": \"correctness\", \"file\": \"server/src/pty-host/host-launcher.ts\", \"line\": 135, \"finding\": \"Hosted mode with a live link only detaches and never calls killAll(); PtyManager's shutdown teardown (closing marker, finalize, scrollback closeStream) is skipped. Breaks hosted/in-process parity; the test locks the divergence in.\", \"suggestion\": \"Call kill() unless keepSessions is set; adjust the test.\"},\n    {\"severity\": \"medium\", \"category\": \"security\", \"file\": \"server/src/pty-host/host-runtime.ts\", \"line\": 44, \"finding\": \"Windows pipe name is predictable and the host is never authenticated to the client: a process of another local account that creates the pipe first receives the token, the server's full environment in every spawn frame and every keystroke.\", \"suggestion\": \"Unguessable endpoint (random suffix stored in the ACL-restricted root) and/or host proves token knowledge (HMAC over a client nonce) before the client sends anything else.\"},\n    {\"severity\": \"medium\", \"category\": \"correctness\", \"file\": \"server/src/pty-host/host-main.ts\", \"line\": 97, \"finding\": \"Backpressure cliff: above 8 MB the host destroys the connection; in the default policy that KILLS all sessions of that server. Comment is wrong for the default mode, no trace in host.log.\", \"suggestion\": \"Flow control (pause ptys, resume on drain); keep a far higher hard cut as last resort with a host.log entry.\"},\n    {\"severity\": \"low\", \"category\": \"security\", \"file\": \"server/src/pty-host/host-main.ts\", \"line\": 107, \"finding\": \"Pre-auth cap is per chunk, not cumulative.\", \"suggestion\": \"Per-connection counter.\"},\n    {\"severity\": \"low\", \"category\": \"correctness\", \"file\": \"server/src/pty-host/host-core.ts\", \"line\": 126, \"finding\": \"A non-keep disconnect kills once; if kill throws or is ignored the session stays ownerless forever (orphan TTL only for keep).\", \"suggestion\": \"Arm the orphan timer for non-keep disconnects too.\"},\n    {\"severity\": \"low\", \"category\": \"correctness\", \"file\": \"server/src/pty-host/host-client.ts\", \"line\": 119, \"finding\": \"bad_frame answers carry no id, so a spawn rejected by validation leaves a proxy that never exits.\", \"suggestion\": \"Echo id in bad_frame; end the proxy of a pending spawn on bad_frame.\"},\n    {\"severity\": \"low\", \"category\": \"correctness\", \"file\": \"server/src/pty-host/host-launcher.ts\", \"line\": 166, \"finding\": \"proper-lockfile without onCompromised: default handler throws from a timer and can crash the server during boot.\", \"suggestion\": \"Pass onCompromised that logs and fails the start (fallback in-process).\"},\n    {\"severity\": \"low\", \"category\": \"correctness\", \"file\": \"server/src/pty-host/host-runtime.ts\", \"line\": 88, \"finding\": \"readOrCreateToken is not atomic and runs outside the start lock.\", \"suggestion\": \"Create with flag wx and re-read on EEXIST.\"},\n    {\"severity\": \"low\", \"category\": \"performance\", \"file\": \"server/src/pty-host/host-client.ts\", \"line\": 93, \"finding\": \"No backpressure handling after ready; queue not cleared in lost().\", \"suggestion\": \"Clear queue on loss; treat a huge writableLength as link loss.\"},\n    {\"severity\": \"low\", \"category\": \"correctness\", \"file\": \"server/src/pty-host/host-main.ts\", \"line\": 83, \"finding\": \"Number() on env settings without a guard: NaN makes timers fire after ~1 ms.\", \"suggestion\": \"Positive-integer guard with default.\"},\n    {\"severity\": \"low\", \"category\": \"correctness\", \"file\": \"server/src/pty-host/host-client.test.ts\", \"line\": 148, \"finding\": \"Weak test: passes even if the write never reached the host.\", \"suggestion\": \"Wait for the spy to be called.\"},\n    {\"severity\": \"low\", \"category\": \"performance\", \"file\": \"server/src/pty-host/host-real.integration.test.ts\", \"line\": 84, \"finding\": \"Runs on every npm test with a tsc compile and detached hosts; cleanup only kills the ho […truncated]",
+          "model_tier": "opus",
+          "reason_code": "stage-2-rejected",
+          "verdict": "reject",
+          "reviewed_commit": "7fc4ddf283ca916a6e491fdb1355b4eec27fdf21",
+          "payload_sha256": "d8749ae3f2f049edc029783335b4d7119485236dd96110ae2fd17c3f2e67b4e7",
+          "payload_reviewed_commit": "7fc4ddf283ca916a6e491fdb1355b4eec27fdf21",
+          "rejection_reply": "{\n  \"section\": \"iterate-2026-12-16-pty-host-survives-restart\",\n  \"reviewed_commit\": \"7fc4ddf283ca916a6e491fdb1355b4eec27fdf21\",\n  \"verdict\": \"reject\",\n  \"review\": [\n    {\"severity\": \"medium\", \"category\": \"correctness\", \"file\": \"server/src/pty-host/host-launcher.ts\", \"line\": 135, \"finding\": \"Hosted mode with a live link only detaches and never calls killAll(); PtyManager's shutdown teardown (closing marker, finalize, scrollback closeStream) is skipped. Breaks hosted/in-process parity; the test locks the divergence in.\", \"suggestion\": \"Call kill() unless keepSessions is set; adjust the test.\"},\n    {\"severity\": \"medium\", \"category\": \"security\", \"file\": \"server/src/pty-host/host-runtime.ts\", \"line\": 44, \"finding\": \"Windows pipe name is predictable and the host is never authenticated to the client: a process of another local account that creates the pipe first receives the token, the server's full environment in every spawn frame and every keystroke.\", \"suggestion\": \"Unguessable endpoint (random suffix stored in the ACL-restricted root) and/or host proves token knowledge (HMAC over a client nonce) before the client sends anything else.\"},\n    {\"severity\": \"medium\", \"category\": \"correctness\", \"file\": \"server/src/pty-host/host-main.ts\", \"line\": 97, \"finding\": \"Backpressure cliff: above 8 MB the host destroys the connection; in the default policy that KILLS all sessions of that server. Comment is wrong for the default mode, no trace in host.log.\", \"suggestion\": \"Flow control (pause ptys, resume on drain); keep a far higher hard cut as last resort with a host.log entry.\"},\n    {\"severity\": \"low\", \"category\": \"security\", \"file\": \"server/src/pty-host/host-main.ts\", \"line\": 107, \"finding\": \"Pre-auth cap is per chunk, not cumulative.\", \"suggestion\": \"Per-connection counter.\"},\n    {\"severity\": \"low\", \"category\": \"correctness\", \"file\": \"server/src/pty-host/host-core.ts\", \"line\": 126, \"finding\": \"A non-keep disconnect kills once; if kill throws or is ignored the session stays ownerless forever (orphan TTL only for keep).\", \"suggestion\": \"Arm the orphan timer for non-keep disconnects too.\"},\n    {\"severity\": \"low\", \"category\": \"correctness\", \"file\": \"server/src/pty-host/host-client.ts\", \"line\": 119, \"finding\": \"bad_frame answers carry no id, so a spawn rejected by validation leaves a proxy that never exits.\", \"suggestion\": \"Echo id in bad_frame; end the proxy of a pending spawn on bad_frame.\"},\n    {\"severity\": \"low\", \"category\": \"correctness\", \"file\": \"server/src/pty-host/host-launcher.ts\", \"line\": 166, \"finding\": \"proper-lockfile without onCompromised: default handler throws from a timer and can crash the server during boot.\", \"suggestion\": \"Pass onCompromised that logs and fails the start (fallback in-process).\"},\n    {\"severity\": \"low\", \"category\": \"correctness\", \"file\": \"server/src/pty-host/host-runtime.ts\", \"line\": 88, \"finding\": \"readOrCreateToken is not atomic and runs outside the start lock.\", \"suggestion\": \"Create with flag wx and re-read on EEXIST.\"},\n    {\"severity\": \"low\", \"category\": \"performance\", \"file\": \"server/src/pty-host/host-client.ts\", \"line\": 93, \"finding\": \"No backpressure handling after ready; queue not cleared in lost().\", \"suggestion\": \"Clear queue on loss; treat a huge writableLength as link loss.\"},\n    {\"severity\": \"low\", \"category\": \"correctness\", \"file\": \"server/src/pty-host/host-main.ts\", \"line\": 83, \"finding\": \"Number() on env settings without a guard: NaN makes timers fire after ~1 ms.\", \"suggestion\": \"Positive-integer guard with default.\"},\n    {\"severity\": \"low\", \"category\": \"correctness\", \"file\": \"server/src/pty-host/host-client.test.ts\", \"line\": 148, \"finding\": \"Weak test: passes even if the write never reached the host.\", \"suggestion\": \"Wait for the spy to be called.\"},\n    {\"severity\": \"low\", \"category\": \"performance\", \"file\": \"server/src/pty-host/host-real.integration.test.ts\", \"line\": 84, \"finding\": \"Runs on every npm test with a tsc compile and detached hosts; cleanup only kills the host PID.\", \"suggestion\": \"Dedicated include or end sessions via kill frames before SIGKILL; register host PID right after start.\"}\n  ]\n}\n"
+        },
+        {
+          "review_type": "code",
+          "status": "not_run",
+          "findings_count": 4,
+          "findings": [
+            {
+              "severity": "medium",
+              "category": "correctness",
+              "file": "server/src/pty-host/host-launcher.ts",
+              "line": 143,
+              "finding": "Parity fix is half done: endSessions calls kill() (PtyManager teardown) but host.detach() then sets dead before destroy, so lost() returns early and no hosted proxy ever gets onExit. PtyManager's onExit side effects (closing marker in scrollback, onExitDone, exitListener which records an interrupted assistant session) never run in hosted default mode. The comment is wrong; the test cannot catch it.",
+              "suggestion": "For a non-keep link, deliver the exits locally when the link is closed on purpose, or wait for the exit frames (bounded ~500 ms) before detaching; add a PtyManager-on-non-keep-link test asserting the onExit side effects.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "security",
+              "file": "server/src/pty-host/host-client.ts",
+              "line": 83,
+              "finding": "hello still carries the raw token before the peer has proved anything; the token and pipe name persist, so after an idle exit another account can squat the known name and collect the token. A probe that ends in no_proof waits out the 8 s start loop and keeps the same token and name.",
+              "suggestion": "Never send the raw token: host proves first, client answers with HMAC(token, client + hostNonce); or rotate the token on no_proof.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "server/src/pty-host/host-core.ts",
+              "line": 133,
+              "finding": "The re-kill timer sends the same default signal (SIGHUP on POSIX) again; a child ignoring SIGHUP survives both and pins the host forever.",
+              "suggestion": "Escalate to SIGKILL on the timer kill (not on Windows, where a signal throws).",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "server/src/pty-host/host-runtime.ts",
+              "line": 112,
+              "finding": "A short or empty token file (crash between create and write) makes readOrCreateToken throw on every boot; hosted mode is disabled permanently.",
+              "suggestion": "Replace a stale short token atomically, or name the file and remedy in the error.",
+              "source": "code-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-16T13:01:36.174525+00:00",
+          "disposition": "Stage 2 round 2 REJECT: 1 medium (onExit parity at shutdown) + 3 low; fixing, round 3 is the last",
+          "recorded_by": "code-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": "{\n  \"section\": \"iterate-2026-12-16-pty-host-survives-restart\",\n  \"reviewed_commit\": \"9ba61c4f0fb470908c6e351eb9abbc737295738a\",\n  \"verdict\": \"reject\",\n  \"review\": [\n    {\"severity\": \"medium\", \"category\": \"correctness\", \"file\": \"server/src/pty-host/host-launcher.ts\", \"line\": 143, \"finding\": \"Parity fix is half done: endSessions calls kill() (PtyManager teardown) but host.detach() then sets dead before destroy, so lost() returns early and no hosted proxy ever gets onExit. PtyManager's onExit side effects (closing marker in scrollback, onExitDone, exitListener which records an interrupted assistant session) never run in hosted default mode. The comment is wrong; the test cannot catch it.\", \"suggestion\": \"For a non-keep link, deliver the exits locally when the link is closed on purpose, or wait for the exit frames (bounded ~500 ms) before detaching; add a PtyManager-on-non-keep-link test asserting the onExit side effects.\"},\n    {\"severity\": \"low\", \"category\": \"security\", \"file\": \"server/src/pty-host/host-client.ts\", \"line\": 83, \"finding\": \"hello still carries the raw token before the peer has proved anything; the token and pipe name persist, so after an idle exit another account can squat the known name and collect the token. A probe that ends in no_proof waits out the 8 s start loop and keeps the same token and name.\", \"suggestion\": \"Never send the raw token: host proves first, client answers with HMAC(token, client + hostNonce); or rotate the token on no_proof.\"},\n    {\"severity\": \"low\", \"category\": \"correctness\", \"file\": \"server/src/pty-host/host-core.ts\", \"line\": 133, \"finding\": \"The re-kill timer sends the same default signal (SIGHUP on POSIX) again; a child ignoring SIGHUP survives both and pins the host forever.\", \"suggestion\": \"Escalate to SIGKILL on the timer kill (not on Windows, where a signal throws).\"},\n    {\"severity\": \"low\", \"category\": \"correctness\", \"file\": \"server/src/pty-host/host-runtime.ts\", \"line\": 112, \"finding\": \"A short or empty token file (crash between create and write) makes readOrCreateToken throw on every boot; hosted mode is disabled permanently.\", \"suggestion\": \"Replace a stale short token atomically, or name the file and remedy in the error.\"}\n  ]\n}\n",
+          "model_tier": "opus",
+          "reason_code": "stage-2-rejected",
+          "verdict": "reject",
+          "reviewed_commit": "9ba61c4f0fb470908c6e351eb9abbc737295738a",
+          "payload_sha256": "1598a58ba8fd110e83211a3ed5c57370d2068cb104651addd28e93912cb328d5",
+          "payload_reviewed_commit": "9ba61c4f0fb470908c6e351eb9abbc737295738a",
+          "rejection_reply": "{\n  \"section\": \"iterate-2026-12-16-pty-host-survives-restart\",\n  \"reviewed_commit\": \"9ba61c4f0fb470908c6e351eb9abbc737295738a\",\n  \"verdict\": \"reject\",\n  \"review\": [\n    {\"severity\": \"medium\", \"category\": \"correctness\", \"file\": \"server/src/pty-host/host-launcher.ts\", \"line\": 143, \"finding\": \"Parity fix is half done: endSessions calls kill() (PtyManager teardown) but host.detach() then sets dead before destroy, so lost() returns early and no hosted proxy ever gets onExit. PtyManager's onExit side effects (closing marker in scrollback, onExitDone, exitListener which records an interrupted assistant session) never run in hosted default mode. The comment is wrong; the test cannot catch it.\", \"suggestion\": \"For a non-keep link, deliver the exits locally when the link is closed on purpose, or wait for the exit frames (bounded ~500 ms) before detaching; add a PtyManager-on-non-keep-link test asserting the onExit side effects.\"},\n    {\"severity\": \"low\", \"category\": \"security\", \"file\": \"server/src/pty-host/host-client.ts\", \"line\": 83, \"finding\": \"hello still carries the raw token before the peer has proved anything; the token and pipe name persist, so after an idle exit another account can squat the known name and collect the token. A probe that ends in no_proof waits out the 8 s start loop and keeps the same token and name.\", \"suggestion\": \"Never send the raw token: host proves first, client answers with HMAC(token, client + hostNonce); or rotate the token on no_proof.\"},\n    {\"severity\": \"low\", \"category\": \"correctness\", \"file\": \"server/src/pty-host/host-core.ts\", \"line\": 133, \"finding\": \"The re-kill timer sends the same default signal (SIGHUP on POSIX) again; a child ignoring SIGHUP survives both and pins the host forever.\", \"suggestion\": \"Escalate to SIGKILL on the timer kill (not on Windows, where a signal throws).\"},\n    {\"severity\": \"low\", \"category\": \"correctness\", \"file\": \"server/src/pty-host/host-runtime.ts\", \"line\": 112, \"finding\": \"A short or empty token file (crash between create and write) makes readOrCreateToken throw on every boot; hosted mode is disabled permanently.\", \"suggestion\": \"Replace a stale short token atomically, or name the file and remedy in the error.\"}\n  ]\n}\n"
+        }
+      ]
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-16T13:19:07.331426+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "5a5b6225a1c04ba33ac68d09ab4542267d962c0e",
+      "payload_sha256": "6aef40ef7861f6b38bb28e439acebc06d144560b5e4b273923d87080031d2d8b",
+      "payload_reviewed_commit": "5a5b6225a1c04ba33ac68d09ab4542267d962c0e"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 5,
+      "findings": [
+        {
+          "severity": null,
+          "category": null,
+          "file": "server/src/pty-host/host-launcher.ts` (~`selectPtySpawn`'s `spawn` wrapper, lines ~140–150)",
+          "line": null,
+          "finding": "The per-spawn fallback checks `host.isDead()` and then calls `host.spawn(...)`. But if the link dies between the check and the call, `createHostSpawnFn`'s own `link.isDead` guard throws (\"pty host link is down\"), which `selectPtySpawn` does not catch — the exception propagates as `PtySpawnFailedError` to the WS caller instead of falling back to the in-process spawn. This violates the stated contract \"a missing host must never cost the user their terminal\": the exact moment of link loss (host crash, pipe reset) can cost a user one terminal spawn.",
+          "suggestion": "Wrap `host.spawn(...)` in a try/catch inside the wrapper and fall back to `inProcess(shell, args, opts)` on throw (and set `fellBack`).  2. Category: edge-case | Severity: low",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": "server/src/pty-host/host-runtime.ts` — `readOrCreateToken` stub path",
+          "line": null,
+          "finding": "If the token file exists but is a fresh (<5 s old) short stub (crash between `wx` create and write, or a very slow racing writer), the function throws after only ~500 ms of waits, disabling hosted mode entirely until the operator deletes the file — with no self-heal. The spec's boundary artifact is the token; a transient stub shouldn't require manual intervention.",
+          "suggestion": "Extend the wait (e.g. retry with the mtime check for up to a few seconds) or replace any file that remains short after the wait regardless of mtime.  3. Category: edge-case | Severity: low",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": "server/src/pty-host/host-launcher.ts` — `connectOrStartHost` probe handling",
+          "line": null,
+          "finding": "A probe failure with reason `no_proof` (an impostor squatting the endpoint) is not in the \"present but unusable\" set, so the launcher proceeds to `installRuntime` + `startHost`: the spawned host dies immediately (POSIX live-probe exit / Windows pipe-name collision), then the 8 s poll retries against the impostor before throwing and falling back. No security hole (the token is never leaked), but the boot pays a full runtime copy + a wasted 8 s, and on Windows each retry spawns a process that dies via `runHost().catch(() => process.exit(1))`.",
+          "suggestion": "Treat `no_proof` like `auth_failed` — throw \"present but unusable\" and fall back immediately; optionally still log loudly so an operator investigates the squatter.  4. Category: bug | Severity: low",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": "server/src/pty-host/host-client.ts` — `close()` with `keep: true",
+          "line": null,
+          "finding": "In keep mode, `close()` deliberately leaves proxies unfinished, but they also stay registered in `this.proxies` with their callbacks held forever. Harmless today (the server exits right after), but if `HostLink` is ever reused outside shutdown this leaks listeners and would deliver a late `exit` frame to callbacks after \"silent detach\" semantics were promised.",
+          "suggestion": "On keep-close, clear the proxy map (or mark proxies done without invoking callbacks) so the link holds nothing after detach.  5. Category: test | Severity: low",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": "server/src/pty-host/select-pty-spawn.test.ts` / `host-client.test.ts",
+          "line": null,
+          "finding": "No test covers finding 1 (spawn racing the link death), and no test covers the token-stub path of `readOrCreateToken` beyond the happy/wrong-token cases. Given finding 1 is a spec-level contract (\"never cost the user their terminal\"), a regression here would pass the current suite.",
+          "suggestion": "Add a test where `host.isDead()` returns false but `host.spawn` throws, asserting the wrapper returns an in-process handle.",
+          "source": "external-review"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-16T13:21:21.141216+00:00",
+      "disposition": "GLM + Codex: revise. Fixed: await authenticated ready before handing out the link; local host version resolved in the awaited start; Windows dir restriction failure falls back in-process; spawn racing link death falls back; no_proof probe treated as unusable; keep-close clears proxies. Not done: token-stub wait window (rare, self-heals after 5 s), integration tree-kill fixture try/finally.",
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Findings\n\n**1. Category: bug | Severity: medium**\nFile: `server/src/pty-host/host-launcher.ts` (~`selectPtySpawn`'s `spawn` wrapper, lines ~140–150)\nFinding: The per-spawn fallback checks `host.isDead()` and then calls `host.spawn(...)`. But if the link dies between the check and the call, `createHostSpawnFn`'s own `link.isDead` guard throws (\"pty host link is down\"), which `selectPtySpawn` does not catch — the exception propagates as `PtySpawnFailedError` to the WS caller instead of falling back to the in-process spawn. This violates the stated contract \"a missing host must never cost the user their terminal\": the exact moment of link loss (host crash, pipe reset) can cost a user one terminal spawn.\nSuggestion: Wrap `host.spawn(...)` in a try/catch inside the wrapper and fall back to `inProcess(shell, args, opts)` on throw (and set `fellBack`).\n\n**2. Category: edge-case | Severity: low**\nFile: `server/src/pty-host/host-runtime.ts` — `readOrCreateToken` stub path\nFinding: If the token file exists but is a fresh (<5 s old) short stub (crash between `wx` create and write, or a very slow racing writer), the function throws after only ~500 ms of waits, disabling hosted mode entirely until the operator deletes the file — with no self-heal. The spec's boundary artifact is the token; a transient stub shouldn't require manual intervention.\nSuggestion: Extend the wait (e.g. retry with the mtime check for up to a few seconds) or replace any file that remains short after the wait regardless of mtime.\n\n**3. Category: edge-case | Severity: low**\nFile: `server/src/pty-host/host-launcher.ts` — `connectOrStartHost` probe handling\nFinding: A probe failure with reason `no_proof` (an impostor squatting the endpoint) is not in the \"present but unusable\" set, so the launcher proceeds to `installRuntime` + `startHost`: the spawned host dies immediately (POSIX live-probe exit / Windows pipe-name collision), then the 8 s poll retries against the impostor before throwing and […truncated]\n\n[openai] - **Category** spec  \n  **Severity** high  \n  **File** `server/src/pty-host/host-launcher.ts:219`  \n  **Finding** The launcher returns the persistent link before it authenticates. The probe authenticated a separate socket, so the host can disappear between the probe and the real handshake. A terminal opened in that window gets a queued proxy that later exits with `-1`, even though the in-process fallback is available.  \n  **Suggestion** Wait for authenticated `ready` before returning the host handle. Reject startup on handshake failure so `selectPtySpawn` can select the in-process backend.\n\n- **Category** regression  \n  **Severity** high  \n  **File** `server/src/pty-host/host-launcher.ts:212`  \n  **Finding** The asynchronous `ready` callback calls `hostVersionOf`, which synchronously reads the compiled host files. A `tsx` server sharing a data directory with a running compiled host can pass the probe and then throw `ENOENT` from the socket callback. The fallback catch cannot intercept that exception. The same path can fail if a deployment replaces the compiled files during startup.  \n  **Suggestion** Resolve the local host version inside the launcher's awaited startup path. If the compiled files are unavailable, select the in-process backend.\n\n- **Category** security  \n  **Severity** high  \n  **File** `server/src/pty-host/host-launcher.ts:161`  \n  **Finding** On Windows, startup proceeds to read or create the token even when restricting the host directory fails. The `0600` mode does not provide a Windows ACL, so a token created under a directory readable by another account can be exposed. The token grants terminal control, and the same directory holds the executable runtime copy.  \n  **Suggestion** Fall back to in-process PTYs when directory restriction fails. Verify the effective ACLs on the directory and any existing token and runtime files before reuse.\n\n- **Category** test  \n  **Severity** medium  \n  **File** `server/src/pty-host/host-real.integrati […truncated]",
+      "verdicts": {
+        "openai": "revise",
+        "glm": "revise"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-16T12:52:01.941608+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "7fc4ddf283ca916a6e491fdb1355b4eec27fdf21",
+      "ac_verdicts": [
+        {
+          "ac": "FR-01.28.new (AC1)",
+          "verdict": "matches",
+          "diff_location": "server/src/pty-host/host-core.ts:119",
+          "reason": "With hosting plus keep, stopping the server's link detaches its sessions. Proven by host-real.integration.test.ts with keepSessions: true; the default policy is tested separately.",
+          "weakens": false
+        },
+        {
+          "ac": "FR-01.28.new (AC2)",
+          "verdict": "matches",
+          "diff_location": "server/src/pty-host/host-launcher.ts:124",
+          "reason": "The fallback applies at boot and per spawn after the host is lost; shutdown kills in-process ptys created by the fallback. Both tested in select-pty-spawn.test.ts.",
+          "weakens": false
+        },
+        {
+          "ac": "FR-01.28.new (AC3)",
+          "verdict": "matches",
+          "diff_location": "server/src/pty-host/host-core.ts:145",
+          "reason": "Timing-safe token compare, frames before hello refused, allowlist re-checked, shell with arguments refused.",
+          "weakens": false
+        },
+        {
+          "ac": "FR-01.28.new (AC4)",
+          "verdict": "matches",
+          "diff_location": "server/src/pty-host/host-main.ts:85",
+          "reason": "Idle host removes its info file and exits; proven with the real host.",
+          "weakens": false
+        },
+        {
+          "ac": "FR-01.28.new (AC5)",
+          "verdict": "matches",
+          "diff_location": "server/src/pty-host/host-main.ts:40",
+          "reason": "Intermediate process detaches the host; the tree-kill test checks the host and its session are still alive.",
+          "weakens": false
+        }
+      ],
+      "payload_sha256": "acdaa384f028f212de32fbec64ffc61d6376d124a7fff9e6bfd5794593d096ae",
+      "payload_reviewed_commit": "7fc4ddf283ca916a6e491fdb1355b4eec27fdf21",
+      "superseded": [
+        {
+          "review_type": "spec",
+          "status": "not_run",
+          "findings_count": 1,
+          "findings": [
+            {
+              "severity": null,
+              "category": "unfaithful",
+              "file": "server/src/pty-host/host-client.ts:145 (and server/src/pty-host/host-launcher.ts:107, where the hosted choice is fixed for the whole process lifetime)",
+              "line": null,
+              "finding": "The fallback only happens once, at boot. selectPtySpawn picks host or in-process a single time. If the host later becomes unreachable (host killed or crashed, socket error, handshake timeout, queue overflow), HostLink goes dead for good and has no reconnect. From then on every new terminal throws 'pty host link is down', which PtyManager turns into PtySpawnFailedError, until the server restarts. So while the option is on and the host cannot be reached, terminals do NOT start inside the server; they do not start at all. That breaks the AC as written and the launcher's own contract ('A missing host must never cost the user their terminal', host-launcher.ts:7). The fix needs a spawn wrapper that, on a dead link, reconnects or restarts the host, or else uses the in-process spawn fn. endSessions must then still kill any in-process ptys created that way on shutdown, instead of only detaching. — spec: .shipwright/planning/iterate/iterate-2026-12-16-pty-host-survives-restart/ac-record.jsonl:1 items[1] (FR-01.28 AC2: 'Given the terminal host option is switched on, when the server cannot reach or start the host, then terminals start inside the server exactly as they do without the option.'); also .shipwright/planning/iterate/2026-12-16-pty-host-survives-restart.md:L11-12 (Goal: '... and the in-process fallback')",
+              "suggestion": ".shipwright/planning/iterate/iterate-2026-12-16-pty-host-survives-restart/ac-record.jsonl:1 items[1] (FR-01.28 AC2: 'Given the terminal host option is switched on, when the server cannot reach or start the host, then terminals start inside the server exactly as they do without the option.'); also .shipwright/planning/iterate/2026-12-16-pty-host-survives-restart.md:L11-12 (Goal: '... and the in-process fallback')",
+              "source": "spec-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-16T12:47:41.338687+00:00",
+          "disposition": "Stage 1 REJECT: fallback to in-process only at boot (AC2); fixing and re-reviewing",
+          "recorded_by": "spec-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": "{\n  \"stage\": \"spec-compliance\",\n  \"reviewed_commit\": \"afe8c01b9fcae1f6f5b9c3d49cbf232ab26b81b2\",\n  \"verdict\": \"REJECT\",\n  \"spec_citations\": [\n    {\n      \"spec_ref\": \".shipwright/planning/iterate/iterate-2026-12-16-pty-host-survives-restart/ac-record.jsonl:1 items[1] (FR-01.28 AC2: 'Given the terminal host option is switched on, when the server cannot reach or start the host, then terminals start inside the server exactly as they do without the option.'); also .shipwright/planning/iterate/2026-12-16-pty-host-survives-restart.md:L11-12 (Goal: '... and the in-process fallback')\",\n      \"divergence\": \"The fallback only happens once, at boot. selectPtySpawn picks host or in-process a single time. If the host later becomes unreachable (host killed or crashed, socket error, handshake timeout, queue overflow), HostLink goes dead for good and has no reconnect. From then on every new terminal throws 'pty host link is down', which PtyManager turns into PtySpawnFailedError, until the server restarts. So while the option is on and the host cannot be reached, terminals do NOT start inside the server; they do not start at all. That breaks the AC as written and the launcher's own contract ('A missing host must never cost the user their terminal', host-launcher.ts:7). The fix needs a spawn wrapper that, on a dead link, reconnects or restarts the host, or else uses the in-process spawn fn. endSessions must then still kill any in-process ptys created that way on shutdown, instead of only detaching.\",\n      \"diff_location\": \"server/src/pty-host/host-client.ts:145 (and server/src/pty-host/host-launcher.ts:107, where the hosted choice is fixed for the whole process lifetime)\",\n      \"kind\": \"unfaithful\"\n    }\n  ],\n  \"summary\": \"4 of 5 ACs on FR-01.28 hold. AC2 (fallback when the host cannot be reached) holds only at boot: if the host is lost after boot, new terminals are refused and do not fall back to in-process. No test exercises selectPtySpawn at all, so neither the boot-time fallback nor the default-off path is covered by a test. Default-off is unchanged. No out-of-scope build.\",\n  \"ac_verdicts\": [\n    {\"ac\": \"FR-01.28.new (AC1)\", \"verdict\": \"matches\", \"diff_location\": \"server/src/pty-host/host-core.ts:105\", \"reason\": \"Sessions of a closed connection are detached, never killed; proven by host-core.test, host-client.test and host-real.integration.test.\"},\n    {\"ac\": \"FR-01.28.new (AC2)\", \"verdict\": \"diverges\", \"diff_location\": \"server/src/pty-host/host-client.ts:145\", \"reason\": \"The fallback happens only at boot. If the host is lost after boot, every new spawn throws and no in-process terminal starts; no test covers selectPtySpawn.\", \"weakens\": false},\n    {\"ac\": \"FR-01.28.new (AC3)\", \"verdict\": \"matches\", \"diff_location\": \"server/src/pty-host/host-core.ts:125\", \"reason\": \"Token compared timing-safe, frames before hello refused, allowlist re-checked.\"},\n    {\"ac\": \"FR-01.28.new (AC4)\", \"verdict\": \"matches\", \"diff_location\": \"server/src/pty-host/host-main.ts:67\", \"reason\": \"onIdle removes the info file (pid-checked) and closes the server.\"},\n    {\"ac\": \"FR-01.28.new (AC5)\", \"verdict\": \"matches\", \"diff_location\": \"server/src/pty-host/host-main.ts:34\", \"reason\": \"Intermediate process detaches the host; proven by host-real.integration.test with taskkill /F /T.\"}\n  ]\n}\n",
+          "model_tier": "opus",
+          "reason_code": "stage-1-rejected",
+          "verdict": "reject",
+          "reviewed_commit": "afe8c01b9fcae1f6f5b9c3d49cbf232ab26b81b2",
+          "payload_sha256": "022327cd66bdfdb4f0000382fd6b45f585a6a449c2dfd686682240e8f707a070",
+          "payload_reviewed_commit": "afe8c01b9fcae1f6f5b9c3d49cbf232ab26b81b2",
+          "rejection_reply": "{\n  \"stage\": \"spec-compliance\",\n  \"reviewed_commit\": \"afe8c01b9fcae1f6f5b9c3d49cbf232ab26b81b2\",\n  \"verdict\": \"REJECT\",\n  \"spec_citations\": [\n    {\n      \"spec_ref\": \".shipwright/planning/iterate/iterate-2026-12-16-pty-host-survives-restart/ac-record.jsonl:1 items[1] (FR-01.28 AC2: 'Given the terminal host option is switched on, when the server cannot reach or start the host, then terminals start inside the server exactly as they do without the option.'); also .shipwright/planning/iterate/2026-12-16-pty-host-survives-restart.md:L11-12 (Goal: '... and the in-process fallback')\",\n      \"divergence\": \"The fallback only happens once, at boot. selectPtySpawn picks host or in-process a single time. If the host later becomes unreachable (host killed or crashed, socket error, handshake timeout, queue overflow), HostLink goes dead for good and has no reconnect. From then on every new terminal throws 'pty host link is down', which PtyManager turns into PtySpawnFailedError, until the server restarts. So while the option is on and the host cannot be reached, terminals do NOT start inside the server; they do not start at all. That breaks the AC as written and the launcher's own contract ('A missing host must never cost the user their terminal', host-launcher.ts:7). The fix needs a spawn wrapper that, on a dead link, reconnects or restarts the host, or else uses the in-process spawn fn. endSessions must then still kill any in-process ptys created that way on shutdown, instead of only detaching.\",\n      \"diff_location\": \"server/src/pty-host/host-client.ts:145 (and server/src/pty-host/host-launcher.ts:107, where the hosted choice is fixed for the whole process lifetime)\",\n      \"kind\": \"unfaithful\"\n    }\n  ],\n  \"summary\": \"4 of 5 ACs on FR-01.28 hold. AC2 (fallback when the host cannot be reached) holds only at boot: if the host is lost after boot, new terminals are refused and do not fall back to in-process. No test exercises selectPtySpawn at all, so neither the boot-time fallback nor the default-off path is covered by a test. Default-off is unchanged. No out-of-scope build.\",\n  \"ac_verdicts\": [\n    {\"ac\": \"FR-01.28.new (AC1)\", \"verdict\": \"matches\", \"diff_location\": \"server/src/pty-host/host-core.ts:105\", \"reason\": \"Sessions of a closed connection are detached, never killed; proven by host-core.test, host-client.test and host-real.integration.test.\"},\n    {\"ac\": \"FR-01.28.new (AC2)\", \"verdict\": \"diverges\", \"diff_location\": \"server/src/pty-host/host-client.ts:145\", \"reason\": \"The fallback happens only at boot. If the host is lost after boot, every new spawn throws and no in-process terminal starts; no test covers selectPtySpawn.\", \"weakens\": false},\n    {\"ac\": \"FR-01.28.new (AC3)\", \"verdict\": \"matches\", \"diff_location\": \"server/src/pty-host/host-core.ts:125\", \"reason\": \"Token compared timing-safe, frames before hello refused, allowlist re-checked.\"},\n    {\"ac\": \"FR-01.28.new (AC4)\", \"verdict\": \"matches\", \"diff_location\": \"server/src/pty-host/host-main.ts:67\", \"reason\": \"onIdle removes the info file (pid-checked) and closes the server.\"},\n    {\"ac\": \"FR-01.28.new (AC5)\", \"verdict\": \"matches\", \"diff_location\": \"server/src/pty-host/host-main.ts:34\", \"reason\": \"Intermediate process detaches the host; proven by host-real.integration.test with taskkill /F /T.\"}\n  ]\n}\n"
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-16T12:47:35.331451+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-16T12:46:38.744478+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

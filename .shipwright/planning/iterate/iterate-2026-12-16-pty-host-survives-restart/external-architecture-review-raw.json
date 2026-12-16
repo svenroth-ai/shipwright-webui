@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "1. **The question, answered in one sentence.** Yes \u2014 if terminal sessions must survive restarts on Windows, a detached host process is the only option on the table that delivers it, and the brief's version is roughly the right size; I would take option A.\n\n2. **The smallest thing that would do.** The host process itself is the smallest thing that satisfies \"survive restart\" + \"Windows works\": options B and C each fail one constraint (no detachable-session tool on Windows; update-batching does nothing for the dev restart script's process-tree kill). What I would trim: the host need not own a *wire protocol with version compatibility* in iteration 1 \u2014 since re-adoption (the only feature that needs protocol negotiation across a server version change) is deferred to iteration 2, iteration 1 could ship the host speaking a protocol it fully controls on both ends, with version handover designed later only if it proves necessary.\n\n3. **What it costs to keep.** A second always-potentially-running process with its own lifecycle (idle-exit, tree-kill detachment), an authenticated local endpoint, token and info files, a per-hash runtime copy of a native module under the data directory, and \u2014 once iterate 2 lands \u2014 re-adoption and version-handover logic that must reason about a host that may be older than the server. Every future change to terminal handling must now work in two implementations (hosted and in-process fallback), not one.\n\n4. **What it forecloses.** Two implementations existing indefinitely is the real cost: the fallback path can silently rot because most testing happens on one of them. The host also makes future changes to the pty API (new spawn options, resize semantics) require a protocol extension rather than a function signature change. None of this is a reason to reject; it is the price of the feature.\n\n5. **Findings**\n\n- Category: proportionality\n- Severity: medium\n- Finding: The in-process fallback means every future terminal feature is built, tested and debugged twice forever, or the fallback drifts broken \u2014 a standing obligation the brief doesn't acknowledge.\n- Suggestion: Plan an explicit end-state: either the fallback is removed once the host is proven (one implementation, flag removed), or the fallback is contract-tested against the same `PtyHandleApi` suite so drift is caught automatically. Name which one now, in the spec.\n\n- Category: simpler-alternative\n- Severity: low\n- Finding: The runtime copy of node-pty keyed by hash under `<dataDir>/pty-host/runtime/<hash>/` adds a standing on-disk lifecycle (stale runtime dirs accumulate across updates) to solve the Windows file-lock problem.\n- Suggestion: If a single stable copy outside the install directory (e.g. one pinned node-pty under `<dataDir>/pty-host/node-pty/`) also avoids the lock, take it; only fall back to per-hash copies if the host itself needs version-matched native code.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "**1. Decision.** Yes, choose A: several interruptions a week justify an on-demand PTY owner that survives server restarts.\n\n**2. Smallest thing that would do.** Use one local host for live PTYs, with its native library outside the server install folder. Route it through the existing spawn hook and let the restarted server list and reattach to live PTYs. Keep the opt-in fallback during rollout. B adds a terminal dependency without an identified Windows path, C reduces planned interruptions, and D accepts recurring loss.\n\n**3. What it costs to keep.** The project owns the host lifecycle, local authentication, native-library packaging, and protocol compatibility between a newly installed server and a host still running the previous version.\n\n**4. What it forecloses.** Server releases can no longer assume that replacing the install also replaces the running PTY owner. Incompatible host changes must wait for sessions to drain or support a handover.\n\n**5. Findings**\n\nNo findings.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "architecture",
+  "capture": {
+    "run_id": "iterate-2026-12-16-pty-host-survives-restart",
+    "at": "2026-12-16T12:43:25.040698+00:00"
+  },
+  "verdicts": {
+    "glm": "approve",
+    "openai": "approve"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=approve"
+  }
+}

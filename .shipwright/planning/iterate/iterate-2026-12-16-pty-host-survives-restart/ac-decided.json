@@ -1,0 +1,141 @@
+{
+  "unattended": true,
+  "resolved_items": [
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.28",
+      "files": [
+        "server/src/pty-host/host-core.ts",
+        "server/src/pty-host/host-launcher.ts"
+      ],
+      "new_text": "Given the terminal host option is switched on and a task terminal is running, when the Command Center server is stopped, then the terminal and the program inside it keep running.",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.28",
+      "files": [
+        "server/src/pty-host/host-launcher.ts"
+      ],
+      "new_text": "Given the terminal host option is switched on, when the server cannot reach or start the host, then terminals start inside the server exactly as they do without the option.",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.28",
+      "files": [
+        "server/src/pty-host/host-core.ts"
+      ],
+      "new_text": "Given a request reaches the terminal host, when it names any program other than an allowed shell or Claude, or presents a wrong access token, then the host refuses it and starts nothing.",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.28",
+      "files": [
+        "server/src/pty-host/host-main.ts"
+      ],
+      "new_text": "Given the terminal host holds no terminal and no server is connected, when its idle time has passed, then the host ends itself and leaves no stale files behind.",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.28",
+      "files": [
+        "server/src/pty-host/host-main.ts",
+        "server/src/pty-host/host-launcher.ts"
+      ],
+      "new_text": "Given the server is ended together with all its child processes, when its terminals were held by the host, then the host and those terminals are still running.",
+      "decided_by": "code",
+      "confirmed": false
+    }
+  ],
+  "ac_decisions": [
+    {
+      "ac": "FR-01.28.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.28.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.28.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.28.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.28.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    }
+  ],
+  "counts": {
+    "total": 5,
+    "auto": 5,
+    "asked": 0,
+    "exempt": 0,
+    "restore": 0,
+    "unchanged": 0,
+    "answered_inline": 0,
+    "unconfirmed": 0,
+    "exempt_share": 0.0,
+    "restore_share": 0.0
+  },
+  "status": "ok",
+  "ac_mode": {
+    "mode": "auto",
+    "source": "default (unattended)"
+  },
+  "run_id": "iterate-2026-12-16-pty-host-survives-restart",
+  "bind_id": "iterate-2026-12-16-pty-host-survives-restart",
+  "exemption_check": "tested against the current diff (15 file(s), 4 not observable)",
+  "surface": {
+    "observable": true,
+    "files": [
+      "server/src/index.ts",
+      "server/src/pty-host/host-client.test.ts",
+      "server/src/pty-host/host-client.ts",
+      "server/src/pty-host/host-core.test.ts",
+      "server/src/pty-host/host-core.ts",
+      "server/src/pty-host/host-launcher.ts",
+      "server/src/pty-host/host-main.ts",
+      "server/src/pty-host/host-real.integration.test.ts",
+      "server/src/pty-host/host-runtime.ts",
+      "server/src/pty-host/protocol.test.ts",
+      "server/src/pty-host/protocol.ts"
+    ],
+    "ignored": 4
+  }
+}

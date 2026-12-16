@@ -1,0 +1,7 @@
+{"items":[
+{"kind":"add","owner_fr":"FR-01.28","files":["server/src/pty-host/host-core.ts","server/src/pty-host/host-launcher.ts"],"new_text":"Given the terminal host option is switched on and a task terminal is running, when the Command Center server is stopped, then the terminal and the program inside it keep running."},
+{"kind":"add","owner_fr":"FR-01.28","files":["server/src/pty-host/host-launcher.ts"],"new_text":"Given the terminal host option is switched on, when the server cannot reach or start the host, then terminals start inside the server exactly as they do without the option."},
+{"kind":"add","owner_fr":"FR-01.28","files":["server/src/pty-host/host-core.ts"],"new_text":"Given a request reaches the terminal host, when it names any program other than an allowed shell or Claude, or presents a wrong access token, then the host refuses it and starts nothing."},
+{"kind":"add","owner_fr":"FR-01.28","files":["server/src/pty-host/host-main.ts"],"new_text":"Given the terminal host holds no terminal and no server is connected, when its idle time has passed, then the host ends itself and leaves no stale files behind."},
+{"kind":"add","owner_fr":"FR-01.28","files":["server/src/pty-host/host-main.ts","server/src/pty-host/host-launcher.ts"],"new_text":"Given the server is ended together with all its child processes, when its terminals were held by the host, then the host and those terminals are still running."}
+]}

@@ -1,0 +1,55 @@
+{
+ "behaviors": [
+  {
+   "behavior": "AC1 keep policy: a keep connection's sessions survive link loss and a process-tree kill of the server; without keep the host ends them",
+   "disposition": "tested",
+   "evidence": "server/src/pty-host/host-real.integration.test.ts::host survives a process-TREE kill of the server PASSED; server/src/pty-host/host-core.test.ts::DETACHES a keep connection: the session lives on, output is dropped, a pause is undone PASSED; server/src/pty-host/host-core.test.ts::a connection WITHOUT keep takes its sessions down with it (also after a server crash) PASSED",
+   "category": "integration"
+  },
+  {
+   "behavior": "AC1 default policy end to end with a real host: without keepSessions the host ends the sessions when the server link goes",
+   "disposition": "tested",
+   "evidence": "server/src/pty-host/host-real.integration.test.ts::DEFAULT policy: without keepSessions the host ends the sessions when the server link goes PASSED"
+  },
+  {
+   "behavior": "AC2 fallback: unreachable host at boot, link lost later, spawn racing link death, default OFF never contacts the host, shutdown kills in-process ptys",
+   "disposition": "tested",
+   "evidence": "server/src/pty-host/select-pty-spawn.test.ts::default OFF: never touches the host, in-process spawn, shutdown kills PASSED; server/src/pty-host/select-pty-spawn.test.ts::falls back to in-process at boot when the host cannot be reached, and says why PASSED; server/src/pty-host/select-pty-spawn.test.ts::host lost AFTER boot: new terminals start in-process, and shutdown kills them PASSED; server/src/pty-host/select-pty-spawn.test.ts::a spawn that races the link death still gets an in-process terminal PASSED"
+  },
+  {
+   "behavior": "AC2 hosted shutdown parity: same PtyManager teardown and onExit side effects as in-process; endSessions is idempotent",
+   "disposition": "tested",
+   "evidence": "server/src/pty-host/select-pty-spawn.test.ts::hosted, default policy: shutdown runs the SAME teardown as in-process (killAll) and detaches PASSED; server/src/pty-host/select-pty-spawn.test.ts::hosted with keepSessions: shutdown only detaches (the sessions live on in the host) PASSED; server/src/pty-host/host-client.test.ts::shutdown parity: PtyManager teardown + link close on a non-keep link runs the onExit side effects PASSED"
+  },
+  {
+   "behavior": "AC3 the token never goes on the wire; an impostor, a bare ready and a malformed challenge get nothing and no spawn frame leaves",
+   "disposition": "tested",
+   "evidence": "server/src/pty-host/host-client.test.ts::an impostor on the endpoint (no token proof) gets NOTHING: queued spawn frames are never sent PASSED; server/src/pty-host/host-client.test.ts::a host that answers hello with a bare ready (no challenge) is refused by link and probe PASSED; server/src/pty-host/host-client.test.ts::a challenge with a missing or non-string proof is a clean refusal, not a thrown error PASSED; server/src/pty-host/host-core.test.ts::closes the connection on a wrong token (bad mac) or protocol, and never authenticates it PASSED; server/src/pty-host/host-core.test.ts::refuses any frame before hello PASSED"
+  },
+  {
+   "behavior": "AC3 the host re-checks the allowlist (rules 1 + 17) and scopes control frames to the owning connection",
+   "disposition": "tested",
+   "evidence": "server/src/pty-host/host-core.test.ts::rejects an arbitrary program as a shell PASSED; server/src/pty-host/host-core.test.ts::rejects a shell given arguments PASSED; server/src/pty-host/host-core.test.ts::rejects claude declared as a shell PASSED; server/src/pty-host/host-core.test.ts::accepts claude with an argv array and a whitelisted shell PASSED; server/src/pty-host/host-core.test.ts::rejects a shell path that only ends like claude PASSED"
+  },
+  {
+   "behavior": "AC4 idle host exits and removes its info file; detached sessions end after the orphan TTL; a kill the child ignores cannot pin the host",
+   "disposition": "tested",
+   "evidence": "server/src/pty-host/host-core.test.ts::fires onIdle only when no session and no connection remain PASSED; server/src/pty-host/host-core.test.ts::ends a detached session after the orphan TTL, but not before PASSED; server/src/pty-host/host-core.test.ts::a non-keep disconnect whose kill is ignored cannot pin the host: it is killed again PASSED"
+  },
+  {
+   "behavior": "AC5 the host starts through an intermediate and outlives a process-tree kill of the server, and a second connect reuses the same host",
+   "disposition": "tested",
+   "evidence": "server/src/pty-host/host-real.integration.test.ts::host survives a process-TREE kill of the server PASSED",
+   "category": "integration"
+  },
+  {
+   "behavior": "Proxy handle contract: queued writes, output, exit, spawn refusals, malformed spawn, dead link, backpressure and flow control",
+   "disposition": "tested",
+   "evidence": "server/src/pty-host/host-client.test.ts::spawns through the proxy handle: queued write, output, exit PASSED; server/src/pty-host/host-client.test.ts::turns a host-side spawn refusal into onExit(HOST_SPAWN_FAILED_EXIT) PASSED; server/src/pty-host/host-client.test.ts::a spawn the host rejects as malformed ends the proxy instead of leaving it hanging PASSED; server/src/pty-host/host-client.test.ts::the UNCHANGED PtyManager runs on the host link (subscribers get output, kill ends it) PASSED; server/src/pty-host/host-core.test.ts::throttle pauses the connection's ptys, drain resumes them, a client pause survives a drain PASSED"
+  }
+ ],
+ "enumeration_basis": {
+  "acs": 5,
+  "covered_acs": 5
+ }
+}
