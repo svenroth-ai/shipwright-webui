@@ -9,7 +9,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 /** Bumped on any incompatible frame change. A host of another version is never reused for NEW sessions. */
-export const HOST_PROTOCOL_VERSION = 2;
+export const HOST_PROTOCOL_VERSION = 3;
 
 /** A frame longer than this is a protocol violation (a pty chunk is far below it). */
 export const MAX_FRAME_BYTES = 4 * 1024 * 1024;
@@ -27,6 +27,8 @@ export interface SpawnFrame {
   rows: number;
   name: string;
   env: Record<string, string>;
+  /** Stable owner key (the webui task id); lets a later server find and re-adopt the session. "" = none. */
+  key: string;
 }
 
 export type ClientFrame =
@@ -38,6 +40,8 @@ export type ClientFrame =
   | { t: "kill"; id: string; signal?: string }
   | { t: "pause"; id: string }
   | { t: "resume"; id: string }
+  /** Take over a DETACHED session (re-adoption after a server restart). */
+  | { t: "attach"; id: string; cols: number; rows: number }
   | { t: "list" };
 
 export interface SessionInfo {
@@ -48,6 +52,9 @@ export interface SessionInfo {
   cwd: string;
   cols: number;
   rows: number;
+  key: string;
+  /** Only in a `sessions` answer: a live server currently owns the session, so it is not adoptable. */
+  owned?: boolean;
 }
 
 export type HostFrame =
@@ -57,6 +64,7 @@ export type HostFrame =
   | { t: "data"; id: string; data: string }
   | { t: "exit"; id: string; exitCode: number; signal?: number }
   | { t: "error"; id?: string; code: string; message: string }
+  | { t: "attached"; info: SessionInfo }
   | { t: "sessions"; items: SessionInfo[] };
 
 const isStr = (v: unknown): v is string => typeof v === "string";
@@ -84,10 +92,11 @@ export function validateClientFrame(raw: unknown): ClientFrame | null {
       if (!dimOk(raw.cols) || !dimOk(raw.rows)) return null;
       if (!Array.isArray(raw.args) || !raw.args.every(isStr)) return null;
       if (!isObj(raw.env) || !Object.values(raw.env).every(isStr)) return null;
+      if (raw.key !== undefined && (!isStr(raw.key) || raw.key.length > 256)) return null;
       return {
         t: "spawn", id: raw.id, kind: raw.kind, program: raw.program,
         args: raw.args as string[], cwd: raw.cwd, cols: raw.cols, rows: raw.rows,
-        name: raw.name, env: raw.env as Record<string, string>,
+        name: raw.name, env: raw.env as Record<string, string>, key: isStr(raw.key) ? raw.key : "",
       };
     }
     case "write":
@@ -103,6 +112,10 @@ export function validateClientFrame(raw: unknown): ClientFrame | null {
     case "pause":
     case "resume":
       return isStr(raw.id) ? { t: raw.t, id: raw.id } : null;
+    case "attach":
+      return isStr(raw.id) && dimOk(raw.cols) && dimOk(raw.rows)
+        ? { t: "attach", id: raw.id, cols: raw.cols, rows: raw.rows }
+        : null;
     case "list":
       return { t: "list" };
     default:

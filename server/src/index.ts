@@ -427,8 +427,9 @@ if (isMainModule) {
       // survive a server restart. Any failure falls back to in-process ptys.
       const ptyChoice = await selectPtySpawn({
         enabled: process.env.SHIPWRIGHT_PTY_HOST === "1",
-        // Experimental until re-adoption ships: hosted ptys end with the server unless this is set.
-        keepSessions: process.env.SHIPWRIGHT_PTY_HOST_KEEP_SESSIONS === "1",
+        // Sessions outlive the server (that is the point of the host); the next server re-adopts them.
+        // SHIPWRIGHT_PTY_HOST_KEEP_SESSIONS=0 restores "end with the server".
+        keepSessions: process.env.SHIPWRIGHT_PTY_HOST_KEEP_SESSIONS !== "0",
         dataDir: config.registryDir,
         distDir: pathDirname(toFilePath(import.meta.url)),
         inProcess: createNodePtySpawnFn,
@@ -470,6 +471,16 @@ if (isMainModule) {
             dir: config.terminalScrollbackDir,
           }),
         );
+      }
+
+      // PTY host: take over the ptys the previous server left running (browser tabs reconnect and
+      // repaint through the ordinary attach + redraw path). Never blocks or fails the boot.
+      if (ptyChoice.hosted) {
+        try {
+          await ptyChoice.adoptSessions(ptyManager);
+        } catch (err) {
+          console.warn(`[pty-host] re-adoption failed: ${(err as Error).message}`);
+        }
       }
 
       // Boot-time TTL sweep — bounded, oldest-first, active-aware.

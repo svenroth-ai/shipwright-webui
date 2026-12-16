@@ -19,7 +19,8 @@ import { randomBytes } from "node:crypto";
 import {
   HOST_PROTOCOL_VERSION, LineSplitter, clientMac, encodeFrame, hostProof, macEqual, tryParse, type HostFrame,
 } from "./protocol.js";
-import type { PtySpawnFn } from "../terminal/pty-manager.js";
+import type { PtyHandleApi, PtyManager, PtySpawnFn } from "../terminal/pty-manager.js";
+import type { SessionInfo } from "./protocol.js";
 
 export interface HostLauncherOptions {
   dataDir: string;
@@ -40,6 +41,8 @@ export interface HostHandle {
   isDead(): boolean;
   /** Drop the link WITHOUT touching the sessions: they stay alive in the host. */
   detach(): void;
+  /** Take over every detached session the host holds that carries a key (a previous server's ptys). */
+  adoptDetached(): Promise<Array<{ info: SessionInfo; pty: PtyHandleApi }>>;
 }
 
 type Probe = { ok: true } | { ok: false; reason: string };
@@ -108,6 +111,8 @@ export interface PtySpawnChoice {
    * are killed through `killInProcess`.
    */
   endSessions(killInProcess: () => void): void;
+  /** Re-adopt the ptys a previous server left in the host; resolves to the task ids brought back. */
+  adoptSessions(manager: Pick<PtyManager, "adopt">): Promise<string[]>;
 }
 
 /**
@@ -154,12 +159,22 @@ export async function selectPtySpawn(o: HostLauncherOptions & {
           if (o.keepSessions !== true || fellBack || host.isDead()) kill();
           host.detach();
         },
+        adoptSessions: async (manager) => {
+          const adopted: string[] = [];
+          for (const { info, pty } of await host.adoptDetached()) {
+            // A task that already has a pty (or a program that is no longer allowed) must not get a second one.
+            if (manager.adopt(info.key, pty, info) !== null) adopted.push(info.key);
+            else pty.kill();
+          }
+          if (adopted.length > 0) log(`[pty-host] re-adopted ${adopted.length} session(s) from the previous server`);
+          return adopted;
+        },
       };
     } catch (err) {
       log(`[pty-host] unavailable, using in-process ptys: ${(err as Error).message}`);
     }
   }
-  return { spawn: inProcess, hosted: false, endSessions: (kill) => kill() };
+  return { spawn: inProcess, hosted: false, endSessions: (kill) => kill(), adoptSessions: async () => [] };
 }
 
 export async function connectOrStartHost(opts: HostLauncherOptions): Promise<HostHandle> {
@@ -224,10 +239,7 @@ export async function connectOrStartHost(opts: HostLauncherOptions): Promise<Hos
     (inHost, hostVersion) => {
       started = true;
       markReady();
-      // Iteration 1 cannot re-attach: say so loudly instead of letting the operator guess.
-      if (inHost > 0) {
-        log(`[pty-host] WARNING: ${inHost} session(s) are alive in the host (this or another server's; shared data dir) and are NOT re-attached yet; re-opening their tasks starts a second session`);
-      }
+      if (inHost > 0) log(`[pty-host] ${inHost} session(s) are alive in the host; detached ones are re-adopted`);
       // A running host is reused across server restarts, so a fix to the host files only arrives once it idles out.
       if (hostVersion !== expectedVersion) {
         log(`[pty-host] running host ${hostVersion} differs from this build (${expectedVersion}); it is reused until it exits (idle ${Math.round((Number(process.env.SHIPWRIGHT_PTY_HOST_IDLE_MS) || 600_000) / 1000)} s without sessions)`);
@@ -240,5 +252,18 @@ export async function connectOrStartHost(opts: HostLauncherOptions): Promise<Hos
   // Do not hand out a link that has not authenticated: the probe used its own socket, so the host may have
   // vanished since. A failed handshake here must reach selectPtySpawn's catch (= in-process fallback).
   await readyOnce;
-  return { spawn: createHostSpawnFn(link), isDead: () => link.isDead, detach: () => link.close() };
+  return {
+    spawn: createHostSpawnFn(link),
+    isDead: () => link.isDead,
+    detach: () => link.close(),
+    adoptDetached: async () => {
+      const out: Array<{ info: SessionInfo; pty: PtyHandleApi }> = [];
+      for (const info of await link.listSessions()) {
+        if (info.owned === true || info.key === "") continue; // a live server owns it, or it is not a task's pty
+        const pty = await link.adopt(info, info.cols, info.rows);
+        if (pty !== null) out.push({ info, pty });
+      }
+      return out;
+    },
+  };
 }

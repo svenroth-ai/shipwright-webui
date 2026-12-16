@@ -5,13 +5,26 @@ import {
 
 const spawn = {
   t: "spawn", id: "a", kind: "shell", program: "pwsh", args: [], cwd: "/x",
-  cols: 120, rows: 30, name: "xterm", env: { A: "1" },
+  cols: 120, rows: 30, name: "xterm", env: { A: "1" }, key: "task-1",
 };
 
 // @covers FR-01.28
 describe("pty-host protocol: validateClientFrame", () => {
   it("accepts a well-formed spawn frame", () => {
     expect(validateClientFrame(spawn)).toEqual(spawn);
+  });
+
+  it("defaults a missing spawn key to an empty one and refuses a non-string or oversized key", () => {
+    const { key: _drop, ...noKey } = spawn;
+    expect(validateClientFrame(noKey)).toEqual({ ...noKey, key: "" });
+    expect(validateClientFrame({ ...spawn, key: 5 })).toBeNull();
+    expect(validateClientFrame({ ...spawn, key: "k".repeat(257) })).toBeNull();
+  });
+
+  it("validates the attach frame (id plus sane dimensions)", () => {
+    expect(validateClientFrame({ t: "attach", id: "a", cols: 100, rows: 40 })).toEqual({ t: "attach", id: "a", cols: 100, rows: 40 });
+    expect(validateClientFrame({ t: "attach", id: "a", cols: 0, rows: 40 })).toBeNull();
+    expect(validateClientFrame({ t: "attach", cols: 100, rows: 40 })).toBeNull();
   });
 
   it("rejects non-objects, unknown types and missing fields", () => {

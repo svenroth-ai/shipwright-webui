@@ -63,6 +63,8 @@ export type PtySpawnFn = (
     cols?: number;
     rows?: number;
     env?: Record<string, string | undefined>;
+    /** Stable owner key (the task id). The PTY host stores it so a later server can re-adopt the session. */
+    key?: string;
   },
 ) => PtyHandleApi;
 
@@ -259,16 +261,7 @@ interface PtyEntry {
    * conditions that trigger the bug).
    */
   bufferedExceededSince: Map<unknown, number | null>;
-  /**
-   * iterate-2026-05-08 v0.8.7 AC-2 — set to `true` by `kill(taskId)` and
-   * by the idle-ceiling timer BEFORE invoking `entry.pty.kill()`. The
-   * `pty.onExit` handler appends a `──── shell stopped at HH:MM:SS ────`
-   * marker to disk-scrollback when this flag is true; a natural shell
-   * exit (closing=false) writes no marker. Closing-flag dedupe ensures
-   * duplicate kill() calls produce ONE marker total — the second
-   * kill sees the entry already gone (cleanup ran via onExit) and
-   * is a no-op.
-   */
+  /** v0.8.7 AC-2 — set by kill() / the idle ceiling BEFORE pty.kill(); onExit then appends the "shell stopped" marker (a natural exit writes none; duplicate kills yield ONE marker). */
   closing: boolean;
   /** D01/F01 — resolved in onExit so kill() can await teardown before a delete wipes side-files. */
   onExitDone?: () => void;
@@ -514,17 +507,30 @@ export class PtyManager {
         cols: opts.cols ?? 120,
         rows: opts.rows ?? 30,
         env: opts.env,
+        key: taskId,
       });
     } catch (err) {
       throw new PtySpawnFailedError(opts.cwd, err);
     }
+    return this.register(taskId, meta, pty, { cols: opts.cols ?? 120, rows: opts.rows ?? 30, inputReady: opts.inputReady }, isClaude);
+  }
+
+  /** Re-adoption (PTY host): register a pty that outlived the previous server. Null if the task has one or the program is not allowed. */
+  adopt(taskId: string, pty: PtyHandleApi, i: { program: string; cwd: string; cols: number; rows: number; kind: "shell" | "claude" }): PtyHandleMeta | null {
+    const isClaude = i.kind === "claude";
+    if (this.entries.has(taskId) || (isClaude ? !isClaudeProgram(i.program) : !isWhitelistedShell(i.program))) return null;
+    const meta: PtyHandleMeta = { taskId, cwd: i.cwd, shell: i.program, shellKind: inferShellKind(i.program) };
+    return this.register(taskId, meta, pty, { cols: i.cols, rows: i.rows, inputReady: undefined }, isClaude);
+  }
+
+  private register(taskId: string, meta: PtyHandleMeta, pty: PtyHandleApi, opts: { cols: number; rows: number; inputReady: PtySpawnOpts["inputReady"] }, isClaude: boolean): PtyHandleMeta {
     // ADR-088: optional headless mirror — lifetime co-extensive with the
     // entry (disposed in cleanup()); dims match the pty-spawn defaults.
     const mirror = this.headlessMirrorEnabled || opts.inputReady !== undefined
       ? new HeadlessMirror({
           taskId,
-          cols: opts.cols ?? 120,
-          rows: opts.rows ?? 30,
+          cols: opts.cols,
+          rows: opts.rows,
         })
       : null;
 
@@ -614,18 +620,8 @@ export class PtyManager {
   }
 
   /**
-   * iterate-2026-05-08 v0.8.7 AC-2 — append a single dim-grey ANSI marker
-   * frame to disk-scrollback on intentional kill. Best-effort; never throws
-   * (onExit cleanup must stay infallible). Format:
-   *
-   *     \r\n\x1b[2m──── shell stopped at HH:MM:SS ────\x1b[m\r\n
-   *
-   * Timing safety (openai 2026-05-08 high; D01 #5): ScrollbackStore.append()
-   * is fs.appendFileSync — one open(O_APPEND)→write→close per call, no
-   * per-task WriteStream. closeStream() only resets the size cache, so the
-   * marker append in onExit CANNOT land on a closed handle even though kill()
-   * fires closeStream before awaiting onExit; a deleted entry doesn't affect
-   * append correctness (lookup by taskId + reopen each call).
+   * v0.8.7 AC-2 — append one dim-grey `──── shell stopped at HH:MM:SS ────` frame to disk-scrollback on an
+   * intentional kill. Best-effort, never throws. Safe after kill(): ScrollbackStore.append() reopens per call.
    */
   private appendShellStoppedMarker(taskId: string): void {
     if (!this.scrollbackStore) return;

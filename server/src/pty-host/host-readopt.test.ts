@@ -1,0 +1,170 @@
+/*
+ * Re-adoption: a session that outlived its server is found by key, taken over by the next
+ * server through the real HostLink + PtyHostCore, and works like a freshly spawned pty.
+ */
+import { randomUUID } from "node:crypto";
+import net from "node:net";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { HostLink, createHostSpawnFn } from "./host-client.js";
+import { PtyHostCore, type HostConn, type HostPty, type HostSpawnImpl } from "./host-core.js";
+import { HOST_PROTOCOL_VERSION, LineSplitter, clientMac, encodeFrame, tryParse, type HostFrame } from "./protocol.js";
+import { selectPtySpawn, type HostHandle } from "./host-launcher.js";
+import { PtyManager, type PtyHandleApi } from "../terminal/pty-manager.js";
+
+const TOKEN = "r".repeat(48);
+
+class FakePty implements HostPty {
+  pid = 11;
+  written: string[] = [];
+  killed = false;
+  resized: Array<[number, number]> = [];
+  private dataCb: (d: string) => void = () => {};
+  private exitCb: (e: { exitCode: number }) => void = () => {};
+  onData(cb: (d: string) => void) { this.dataCb = cb; }
+  onExit(cb: (e: { exitCode: number }) => void) { this.exitCb = cb; }
+  write(d: string) { this.written.push(d); }
+  resize(c: number, r: number) { this.resized.push([c, r]); }
+  kill() { this.killed = true; this.exitCb({ exitCode: 0 }); }
+  emit(d: string) { this.dataCb(d); }
+}
+
+const ep = (): string =>
+  process.platform === "win32" ? `\\\\.\\pipe\\swre-${randomUUID()}` : path.join(os.tmpdir(), `swre-${randomUUID().slice(0, 8)}.sock`);
+
+const cleanup: Array<() => void> = [];
+afterEach(() => { for (const c of cleanup.splice(0)) c(); vi.useRealTimers(); });
+
+async function rig(orphanTtlMs = 0) {
+  const endpoint = ep();
+  const ptys: FakePty[] = [];
+  const spawn: HostSpawnImpl = () => { const p = new FakePty(); ptys.push(p); return p; };
+  const core = new PtyHostCore({ spawn, token: TOKEN, hostVersion: "t", idleMs: 60_000, onIdle: () => {}, isDirectory: () => true, orphanTtlMs });
+  const sockets = new Set<net.Socket>();
+  const server = net.createServer((socket) => {
+    sockets.add(socket);
+    socket.setEncoding("utf8");
+    const conn: HostConn = { send: (f: HostFrame) => { if (!socket.destroyed) socket.write(encodeFrame(f)); }, close: () => socket.end() };
+    core.connect(conn);
+    const sp = new LineSplitter();
+    socket.on("data", (c: string) => { for (const l of sp.push(c)) core.handle(conn, tryParse(l)); });
+    socket.on("close", () => { sockets.delete(socket); core.disconnect(conn); });
+    socket.on("error", () => socket.destroy());
+  });
+  await new Promise<void>((r) => server.listen(endpoint, r));
+  cleanup.push(() => { for (const s of sockets) s.destroy(); server.close(); });
+  const open = async (keep = true): Promise<HostLink> => {
+    const link = new HostLink(() => net.createConnection(endpoint), TOKEN, () => {}, () => {}, undefined, keep);
+    link.open();
+    cleanup.push(() => link.close());
+    await vi.waitFor(() => expect((link as unknown as { ready: boolean }).ready).toBe(true), { timeout: 3000 });
+    return link;
+  };
+  return { core, ptys, open };
+}
+
+// @covers FR-01.28
+describe("PTY host re-adoption", () => {
+  it("a new server lists a detached session by its key and takes it over; data and input flow again", async () => {
+    const r = await rig();
+    const first = await r.open();
+    createHostSpawnFn(first)("pwsh", [], { cwd: "/ok", key: "task-1" });
+    await vi.waitFor(() => expect(r.ptys).toHaveLength(1));
+    first.close(); // the old server goes away; keep=true detaches
+    await vi.waitFor(() => expect(r.core.sessionCount).toBe(1));
+
+    const second = await r.open();
+    let items = await second.listSessions();
+    // the host notices the old connection's close a moment after the old server is gone
+    await vi.waitFor(async () => { items = await second.listSessions(); expect(items[0]).toMatchObject({ owned: false }); }, { timeout: 3000 });
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ key: "task-1", owned: false });
+    const pty = await second.adopt(items[0]!, 90, 33);
+    expect(pty).not.toBeNull();
+    const seen: string[] = [];
+    pty!.onData((d) => seen.push(d));
+    r.ptys[0]!.emit("hello again");
+    await vi.waitFor(() => expect(seen).toEqual(["hello again"]));
+    pty!.write("ls\r");
+    await vi.waitFor(() => expect(r.ptys[0]!.written).toEqual(["ls\r"]));
+    expect(r.ptys[0]!.resized.at(-1)).toEqual([90, 33]);
+  });
+
+  it("refuses a session another live connection owns, and one that no longer exists", async () => {
+    const r = await rig();
+    const owner = await r.open();
+    createHostSpawnFn(owner)("pwsh", [], { cwd: "/ok", key: "task-2" });
+    await vi.waitFor(() => expect(r.ptys).toHaveLength(1));
+    const other = await r.open();
+    const [info] = await other.listSessions();
+    expect(info).toMatchObject({ owned: true });
+    expect(await other.adopt(info!, 80, 24)).toBeNull();
+    expect(await other.adopt({ ...info!, id: "ghost" }, 80, 24)).toBeNull();
+  });
+
+  it("listSessions resolves empty on a silent host instead of hanging the boot", async () => {
+    vi.useFakeTimers();
+    const link = new HostLink(() => new net.Socket(), TOKEN);
+    const p = link.listSessions();
+    await vi.advanceTimersByTimeAsync(5_001);
+    expect(await p).toEqual([]);
+  });
+
+  it("re-adopting cancels the orphan timer, so the session is not ended later", () => {
+    vi.useFakeTimers();
+    const ptys: FakePty[] = [];
+    const core = new PtyHostCore({
+      spawn: () => { const p = new FakePty(); ptys.push(p); return p; },
+      token: TOKEN, hostVersion: "t", idleMs: 60_000, onIdle: () => {}, isDirectory: () => true, orphanTtlMs: 1000,
+    });
+    const mkConn = () => {
+      const frames: HostFrame[] = [];
+      const c: HostConn = { send: (f) => void frames.push(f), close: () => {} };
+      core.connect(c);
+      const cn = "client-nonce-0123456789";
+      core.handle(c, { t: "hello", protocol: HOST_PROTOCOL_VERSION, nonce: cn, keep: true });
+      const ch = frames.at(-1) as { nonce: string };
+      core.handle(c, { t: "auth", mac: clientMac(TOKEN, cn, ch.nonce) });
+      return { c, frames };
+    };
+    const one = mkConn();
+    core.handle(one.c, { t: "spawn", id: "s", kind: "shell", program: "pwsh", args: [], cwd: "/ok", cols: 80, rows: 24, name: "x", env: {}, key: "k" });
+    core.disconnect(one.c); // detach: orphan timer armed (1 s)
+    const two = mkConn();
+    core.handle(two.c, { t: "attach", id: "s", cols: 100, rows: 40 });
+    expect(two.frames.at(-1)).toMatchObject({ t: "attached", info: { id: "s", key: "k", cols: 100, rows: 40 } });
+    vi.advanceTimersByTime(5000);
+    expect(ptys[0]!.killed).toBe(false);
+    expect(core.sessionCount).toBe(1);
+  });
+
+  it("PtyManager.adopt registers the pty like a spawn, refuses a second pty for the task and a disallowed program", () => {
+    const fake = { onData: () => ({ dispose() {} }), onExit: () => ({ dispose() {} }), write: vi.fn(), resize() {}, kill() {} } as PtyHandleApi;
+    const mgr = new PtyManager({ spawn: () => fake });
+    const info = { program: "pwsh", cwd: "/ok", cols: 100, rows: 30, kind: "shell" as const };
+    expect(mgr.adopt("t1", fake, info)).toMatchObject({ taskId: "t1", shell: "pwsh" });
+    expect(mgr.get("t1")).toBeDefined();
+    expect(mgr.adopt("t1", fake, info)).toBeNull();
+    expect(mgr.adopt("t2", fake, { ...info, program: "/bin/evil" })).toBeNull();
+    expect(mgr.adopt("t3", fake, { ...info, kind: "claude", program: "pwsh" })).toBeNull();
+  });
+
+  it("selectPtySpawn.adoptSessions adopts what the host hands over and kills duplicates", async () => {
+    const mk = (): PtyHandleApi & { kill: ReturnType<typeof vi.fn> } =>
+      ({ onData: () => ({ dispose() {} }), onExit: () => ({ dispose() {} }), write() {}, resize() {}, kill: vi.fn() }) as never;
+    const a = mk(); const dup = mk();
+    const info = (key: string) => ({ id: key, pid: 1, kind: "shell" as const, program: "pwsh", cwd: "/ok", cols: 80, rows: 24, key });
+    const handle: HostHandle = {
+      spawn: () => mk(), isDead: () => false, detach: () => {},
+      adoptDetached: async () => [{ info: info("t1"), pty: a }, { info: info("t1"), pty: dup }],
+    };
+    const choice = await selectPtySpawn({ enabled: true, dataDir: "x", distDir: "y", log: () => {}, inProcess: async () => () => mk(), connectHost: async () => handle });
+    const mgr = new PtyManager({ spawn: () => mk() });
+    expect(await choice.adoptSessions(mgr)).toEqual(["t1"]);
+    expect(dup.kill).toHaveBeenCalled();
+    expect(a.kill).not.toHaveBeenCalled();
+    const off = await selectPtySpawn({ enabled: false, dataDir: "x", distDir: "y", inProcess: async () => () => mk() });
+    expect(await off.adoptSessions(mgr)).toEqual([]);
+  });
+});

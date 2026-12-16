@@ -179,6 +179,37 @@ d("real PTY host (compiled, real node-pty, real shell)", () => {
   }, 90_000);
 
   // @covers FR-01.28
+  it("a NEW server link re-adopts the running shell by its key and keeps talking to it", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "swhost-adopt-"));
+    try {
+      const h1 = await launcher.connectOrStartHost({ dataDir: dir, distDir: dist, idleMs: 2500, startTimeoutMs: 20_000, keepSessions: true });
+      const sh = h1.spawn(shell, [], { cwd: os.homedir(), cols: 100, rows: 30, key: "task-adopt" });
+      let before = "";
+      sh.onData((x: string) => { before += x; });
+      await sleep(2000);
+      sh.write("echo BEFORE-RESTART\r");
+      await until(() => before.includes("BEFORE-RESTART"), 15_000);
+      const pid = JSON.parse(fs.readFileSync(runtime.hostPaths(dir).infoFile, "utf8")).pid as number;
+      cleanupPids.add(pid);
+      h1.detach(); // the old server ends
+
+      const h2 = await launcher.connectOrStartHost({ dataDir: dir, distDir: dist, idleMs: 2500, keepSessions: true });
+      let adopted: Array<{ info: { key: string }; pty: any }> = []; // eslint-disable-line @typescript-eslint/no-explicit-any
+      await until(() => { void h2.adoptDetached().then((a: typeof adopted) => { if (a.length > 0) adopted = a; }); return adopted.length > 0; }, 15_000);
+      expect(adopted[0]!.info.key).toBe("task-adopt");
+      let after = "";
+      adopted[0]!.pty.onData((x: string) => { after += x; });
+      adopted[0]!.pty.write("echo AFTER-RESTART\r");
+      await until(() => after.includes("AFTER-RESTART"), 15_000);
+      adopted[0]!.pty.kill();
+      h2.detach();
+      await until(() => !alive(pid), 20_000);
+    } finally {
+      try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* temp dir */ }
+    }
+  }, 90_000);
+
+  // @covers FR-01.28
   it("host survives a process-TREE kill of the server", async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "swhost-tk-"));
     const childScript = path.join(dir, "child.mjs");
