@@ -15,7 +15,7 @@ workflow they already love.
 5. [Your first project — step by step](#5-your-first-project--step-by-step)
    - [5.4 Use it without Shipwright — where the data lives](#54-use-it-without-shipwright--where-the-data-lives)
 6. [Daily workflow](#6-daily-workflow)
-   - [6.11 Leadwright setup and daily use](#611-leadwright-setup-and-daily-use)
+   - [6.11 Leadwright setup and daily use](leadwright-setup.md)
 7. [Updating the Command Center](#7-updating-the-command-center)
 8. [Autostart on Windows](#8-autostart-on-windows)
 9. [Configuration](#9-configuration)
@@ -608,75 +608,8 @@ other change.
 
 ### 6.11 Leadwright setup and daily use
 
-Open **Settings > Leadwright > Go to setup** on the computer running Command
-Center, using its local loopback address. These setup changes are for the local
-operator. When the organisation is ready, **Open Org** takes you to its chart or
-to **Create the first assistant**.
-
-Standard production deployment prepares Leadwright from verified Git snapshots
-when the official Leadwright and Shipwright Skill Check checkouts are beside
-Command Center. The server discovers the prepared runtime from its deployment
-receipt. For a custom installation, the optional server setting
-`SHIPWRIGHT_LEADWRIGHT_CHECKOUT` takes precedence and points to a compatible,
-built Leadwright checkout. If Settings reports **Leadwright installation
-unavailable**, address the installation finding before starting organisation
-setup. See the [Leadwright setup guide](https://github.com/svenroth-ai/leadwright/blob/main/docs/guide.md#setup)
-for prerequisites and the full installation instructions.
-
-#### Set up the organisation
-
-| Field | What to enter |
-| --- | --- |
-| **Cloud folder protection** | Choose **Protect cloud folders** if the computer has folders Leadwright should protect. Enter each top-level sync folder, one full path per line, such as `C:/Users/Sam/OneDrive`. Choose **Local only** when there are no synced folders to protect. |
-| **Additional skill folders** | Enter full paths to skill search folders, one per line, such as `C:/Skills`. Leave this blank to use the bundled Observer when it is available. If setup reports it missing, supply an existing skill folder as prompted. |
-| **Projects eligible for observation** | Choose registered projects, enter existing local project folders such as `C:/Projects/Studio`, or use both. A manual path works without registering the project in Command Center. This list makes projects eligible. You still grant folder and observation access to each assistant separately. |
-
-To extend the lists later, open **Settings > Leadwright > Add skill and project
-folders** from the same local address. Enter **Additional skill search folders**
-or choose registered and manually entered project folders. Each assistant uses
-one active skill. Switch it in the assistant's **Skill** setting in Org. If
-Leadwright is running, restart it from Org to load the added folders.
-
-#### Choose what an assistant can do
-
-- **Purpose, skill and skill check.** Describe the job, choose the skill that
-  guides it, and run the skill check in the wizard.
-- **Wakes, output and stage.** Choose a schedule or a listed event and name what
-  the assistant hands on. **Watches** observes its chosen sources. **Proposes**
-  submits work for approval. **Acts** can act within its granted permissions
-  and budget. Set **Approved by** to the operator or the assistant it reports
-  to when the stage offers that field.
-- **Name, ID and place.** Name the assistant, choose its lowercase folder ID,
-  and place it directly under you or under another assistant in the chart.
-- **Allowed read folders and May write.** Grant one or more exact external read
-  folders by registered project or full path. An empty list grants no external
-  read folders. Confirm a protected folder explicitly for that assistant. For
-  observation, approve the exact synced project or worktree. An assistant in
-  **Acts** can observe approved synced sources while direct reads of their files
-  stay blocked. Set external write folders separately, one full path per line.
-- **Observation access.** Choose **None**, **Only selected sessions**, or
-  **Entire selected projects, including future sessions**, separately for
-  Claude Code and Codex. Source selection uses the assistant's folder
-  permissions. Remove a source or folder grant from the assistant's settings
-  to revoke that access.
-- **Weekly budget in USD.** Leave it blank for no cap, enter `0` to stop starts
-  and resumes, or enter a positive amount and select **Sonnet 5.5** under
-  **Claude model for capped starts**. The rolling seven-day check uses API list-price
-  equivalents for admission. Costs can continue during a running session.
-
-#### Run Leadwright and review its output
-
-The organisation shares one background Leadwright process. If it is stopped,
-**Start Leadwright after saving** is an explicit choice in the assistant wizard.
-A running daemon picks up a saved assistant automatically and survives a
-Command Center restart. Use **Start Leadwright** or **Stop Leadwright** in Org.
-Stopping pauses automatic work for every assistant in the organisation. Use
-**Check again** when the status cannot be confirmed.
-
-**Mark as reviewed** records that you reviewed existing learning lines. Edit
-skill guidance through the checked skill editor. **Record review request** in
-the Inbox logs a plugin review request. You can inspect its observation evidence
-in the same Inbox entry. Implementing a plugin change needs separate approval.
+Open **Settings > Leadwright** on the host. The [Leadwright setup and field guide](leadwright-setup.md)
+explains initial setup, assistant permissions, budgets and reviewing observations.
 
 ---
 
