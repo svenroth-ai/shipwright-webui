@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { assistantKeys, fetchAssistantControl, fetchAssistantSkillOverview, type AssistantSkillOverviewView } from "../../../lib/assistantApi";
@@ -49,11 +50,12 @@ function SkillDescription({ view }: { view: AssistantSkillOverviewView }) {
 }
 
 function BaselineCheck({ id, skill }: { id: string; skill: string }) {
+  const hintId = useId();
   const check = useMutation({ mutationFn: () => fetchAssistantControl(id, skill), retry: false });
   const result = check.data;
   return <div className="grid gap-2 justify-items-start">
-    <button type="button" className={button} disabled={check.isPending} onClick={() => check.mutate()}>Check against baseline</button>
-    <p className="org-meta">This checks the approved requirements and can run the skill’s tests.</p>
+    <button type="button" className={button} aria-describedby={hintId} disabled={check.isPending} onClick={() => check.mutate()}>Check against baseline</button>
+    <p id={hintId} className="org-meta">This checks the approved requirements and can run the skill’s tests.</p>
     {check.isPending && <p role="status" className="org-meta">Checking the approved baseline. Tests may be running…</p>}
     {check.isError && <p role="alert" className="org-meta">{checkerUnavailable(check.error)
       ? "The Skill Checker is unavailable. Check its installation in Settings."
@@ -74,7 +76,7 @@ export function AssistantSkillOverview({ id, skill }: { id: string; skill: strin
   });
   const view = overview.isSuccess && !overview.isFetching && overview.data?.skill === skill ? overview.data : undefined;
   const canCheck = view?.baseline === "present" || view?.baseline === "unknown" || olderBackend(overview.error);
-  return <div className="org-row flex-col items-start gap-3" data-testid="assistant-skill-overview">
+  return <div className="org-form" data-testid="assistant-skill-overview">
     {(overview.isPending || overview.isFetching) && <p role="status" className="org-meta">Loading the skill overview…</p>}
     {overview.isError && <div className="org-actions">
       <p role="status" className="org-meta" data-testid="assistant-skill-overview-error">{overviewError(overview.error)}</p>

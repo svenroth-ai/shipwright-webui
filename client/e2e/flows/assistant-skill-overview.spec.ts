@@ -64,6 +64,14 @@ for (const [width, height, touch] of sizes) {
       await expect(page.getByTestId("assistant-learned-empty")).toBeVisible();
       await expect(page.getByTestId("assistant-observation-sources").getByText("Scan completed")).toHaveCount(2);
       await expect(panel.getByText("Never publish or deploy a release.")).not.toBeVisible();
+      const purpose = panel.getByText("Prepare clear release notes for the studio.");
+      const check = panel.getByRole("button", { name: "Check against baseline" });
+      await expect(check).toHaveAccessibleDescription(/can run the skill’s tests/);
+      const purposeBox = await purpose.boundingBox();
+      const checkBox = await check.boundingBox();
+      expect(purposeBox).not.toBeNull();
+      expect(checkBox).not.toBeNull();
+      expect(Math.abs(purposeBox!.x - checkBox!.x)).toBeLessThan(2);
       expect(fullChecks).toBe(0);
       expect(await overflow(page)).toEqual([]);
       await page.screenshot({ path: info.outputPath("overview.png"), animations: "disabled" });
@@ -85,7 +93,6 @@ for (const [width, height, touch] of sizes) {
       expect(await overflow(page)).toEqual([]);
       expect(fullChecks).toBe(0);
 
-      const check = panel.getByRole("button", { name: "Check against baseline" });
       if (touch) expect((await check.boundingBox())?.height).toBeGreaterThanOrEqual(44);
       await check.click();
       await expect(panel.getByText(/Tests may be running/)).toBeVisible();

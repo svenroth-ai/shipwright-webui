@@ -10,6 +10,8 @@
  *     `leadwright skill show <id>` -> `{ skill, text, hash }` (the SKILL.md text,
  *     resolved by Leadwright inside its skillRoots, capped at 128 KiB). The
  *     absolute `skillMdPath` of the reply is never passed to the browser.
+ *   GET /api/org/leads/:leadId/skill-overview
+ *     `leadwright skill overview <id>` -> bounded intent and baseline presence.
  *   GET /api/org/leads/:leadId/control-status
  *     `leadwright skill control-status <id>` -> `{ underControl,
  *     changedSinceControl }` (decision 7: a hint, never a block). The CLI's
@@ -20,7 +22,7 @@
  * Same `/api/org/leads/:leadId/*` family as the learnings and audit reads,
  * so an assistant id can never collide with a later collection route.
  *
- * Both CLI reads sit behind `org-cli-read-gate.ts` (WU 14A, from the 14B
+ * The CLI reads sit behind `org-cli-read-gate.ts` (WU 14A, from the 14B
  * doubt review): a cross-site or same-site request is refused before any
  * process starts, one run per (command, id) is shared by concurrent callers,
  * and past a small global cap the answer is 429 `leadwright_busy`.
@@ -28,7 +30,7 @@
  * Contract consumed: Leadwright `lib/leadwright-cli-contract.ts` +
  * `lib/leadwright-cli-contract-skill.ts` (origin/main a846823, units 0B and
  * 8), contractVersion 1, through WU B2's one client
- * (`core/leadwright-cli-client.ts`). Both commands are reads: no operator
+ * (`core/leadwright-cli-client.ts`). The commands are reads: no operator
  * secret, so no operator-route guard. Every route first passes
  * `requireChartLead` (400 on a malformed id, 403 for an id that is not a
  * non-archived assistant, the reader's own failure otherwise), so the CLI
@@ -55,7 +57,7 @@ import type { AssistantControlView, AssistantSkillOverviewView, AssistantSkillVi
 export interface AssistantPageRouteDeps {
   leadsRoot: string;
   openSync?: LeadwrightStateReadDeps["openSync"];
-  /** The configured Leadwright checkout; unset: the two CLI reads answer 503. */
+  /** The configured Leadwright checkout; unset: the CLI reads answer 503. */
   leadwrightCheckoutRoot?: string;
   /** Test seam: the CLI client call. */
   runCli?: typeof runLeadwrightCli;
