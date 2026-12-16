@@ -34,8 +34,10 @@ function failure(c: Context, error: unknown) {
 
 export function registerOrgPrincipalRoute(app: Hono, deps: Deps) {
   const operator: MiddlewareHandler = async (c, next) => {
-    const refusal = refuseWithoutFetchMetadata(c);
-    if (refusal) return refusal;
+    // Safe same-origin GETs omit Origin and take the operator guard's unaudited fast path.
+    if (c.req.header("sec-fetch-site") !== "same-origin") {
+      return refuseWithoutFetchMetadata(c) ?? c.json({ error: "operator_route_refused" }, 403);
+    }
     const env = leadwrightChildEnv({ leadsRoot: deps.leadsRoot }, deps.secretDeps?.env);
     const agreement = checkLeadwrightConfigAgreement({
       checkoutRoot: deps.leadwrightCheckoutRoot ?? deps.leadsRoot, leadsRoot: deps.leadsRoot, childEnv: env,

@@ -32,7 +32,7 @@ function fixture(ready = true) {
     secretDeps: { env: {}, homedir: () => root, readFileSync: () => ready ? "z".repeat(43) : "invalid" },
   });
   return {
-    get: (override = {}) => app.request(url, { headers: { ...headers, ...override } }),
+    get: (override = {}) => app.request(url, { headers: { "sec-fetch-site": "same-origin", ...override } }),
     post: (body: unknown, override = {}) => app.request(url, {
       method: "POST", headers: { ...headers, ...override }, body: JSON.stringify(body),
     }),
