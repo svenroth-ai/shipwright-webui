@@ -104,6 +104,32 @@ it("names every shared owner, stops on a stale token, and reads current status b
 });
 
 // @covers FR-01.83
+it("shows newly reported drift after an earlier successful write cached active status", async () => {
+  let applied = false;
+  mount((request) => {
+    if (request.action === "apply") {
+      applied = true;
+      return Response.json(view("personal", true));
+    }
+    if (request.scope === "shared" && applied) {
+      const current = view("shared");
+      return Response.json({
+        ...current, active: [{ ...view("personal", true).active[0], drift: ["owners-changed"] }],
+      });
+    }
+    return Response.json({ ...view("personal"), active: applied ? view("personal", true).active : [] });
+  });
+
+  open();
+  fireEvent.click(await screen.findByRole("button", { name: "Apply to this assistant" }));
+  expect(await screen.findByText("The skill text changed.")).toBeVisible();
+  await waitFor(() => expect(button("Preview shared option")).toBeEnabled());
+  fireEvent.click(button("Preview shared option"));
+  expect(await screen.findByText("The shared check still covers only the assistants originally approved.")).toBeVisible();
+  expect(screen.queryByText("The skill text changed.")).toBeNull();
+});
+
+// @covers FR-01.83
 it("automatically previews the exact visible learning and leaves a suggestion with no token read-only", async () => {
   vi.stubGlobal("IntersectionObserver", class {
     constructor(private callback: IntersectionObserverCallback) {}

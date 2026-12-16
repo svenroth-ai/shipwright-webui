@@ -82,7 +82,7 @@ for (const [width, height, touch] of sizes) {
       let active = false;
       let refused = false;
       await page.route("**/api/org/leads/planner/learnings/list", (route) => route.fulfill({ json: {
-        lines: [{ line: 1, hash, valid: true, folded: false, text: "- 2026-12-16: Keep the opening personal. → synthetic" }],
+        lines: [{ line: 1, hash, valid: true, folded: false, text: "- 2026-12-16: Use a friendly tone in the opening. → synthetic" }],
         unfolded: 1, listHash: hash, remind: false,
       } }));
       await page.route("**/api/org/leads/planner/skill/improve", async (route) => {
@@ -107,12 +107,12 @@ for (const [width, height, touch] of sizes) {
         if (request.source === "learning") {
           expect(request).toEqual({ action: "preview", source: "learning", line: 1, hash, scope: "personal" });
           return route.fulfill({ json: { ...status(), affected: owners, suggestions: [{
-            kind: "review", title: "Choose an example for the opening", reason: "The intended voice needs a concrete example.",
-            change: "Add an example when the wording is agreed.", source: "learning", line: 1, hash, scope: "personal",
+            kind: "guidance", title: "Personal working style", reason: "this learning describes a personal style preference. The learning already keeps it.",
+            change: "No change. The learning stays as it is.", source: "learning", line: 1, hash, scope: "personal",
           }] } });
         }
         return route.fulfill({ json: { ...status(), affected: owners, suggestions: active && shared ? [] : [{
-          kind: "code", title: "Keep submitted text short", change: "Output must be at most 120 words.",
+          kind: "code", title: "Keep submitted text short", change: "Each submission must be a text file with at most 120 words. Drafts stay available. You can undo this check.",
           reason: "Leadwright can count the words in a submitted output.", source: "skill",
           line: 2, hash, scope: request.scope, token: shared ? "imp-" + "b".repeat(32) : "imp-" + "c".repeat(32),
         }] } });
@@ -121,9 +121,22 @@ for (const [width, height, touch] of sizes) {
       await page.goto("/org/assistants/planner");
       const line = page.getByTestId("assistant-learned-line-1");
       await line.scrollIntoViewIfNeeded();
-      await expect(line.getByText("Choose an example for the opening")).toBeVisible();
+      await expect(line.getByText("Personal working style")).toBeVisible();
       await expect(line.getByRole("button", { name: /Apply/ })).toHaveCount(0);
-      await line.screenshot({ path: info.outputPath("learning.png"), animations: "disabled" });
+      const dismiss = line.getByRole("button", { name: "Dismiss suggestion" });
+      await dismiss.scrollIntoViewIfNeeded();
+      await expect(dismiss).toBeInViewport({ ratio: 1 });
+      await dismiss.click({ trial: true });
+      const footerBox = await page.getByTestId("assistant-fold").boundingBox();
+      const actionBox = await dismiss.boundingBox();
+      expect(actionBox).not.toBeNull();
+      expect(footerBox).not.toBeNull();
+      expect(actionBox!.y + actionBox!.height).toBeLessThanOrEqual(footerBox!.y);
+      if (touch) expect(actionBox!.height).toBeGreaterThanOrEqual(44);
+      await page.screenshot({ path: info.outputPath("learning.png"), animations: "disabled" });
+      if (touch) await dismiss.tap();
+      else await dismiss.click();
+      await expect(line.getByText("Personal working style")).toHaveCount(0);
       expect(writes).toEqual([]);
 
       const open = page.getByRole("button", { name: "Explore skill improvements" });
@@ -136,7 +149,7 @@ for (const [width, height, touch] of sizes) {
         await page.keyboard.press("Enter");
       }
       const panel = page.getByTestId("skill-improvements");
-      await expect(panel.getByText("Output must be at most 120 words.")).toBeVisible();
+      await expect(panel.getByText("Each submission must be a text file with at most 120 words. Drafts stay available. You can undo this check.")).toBeVisible();
       await expect(panel.getByText("Affects Studio planner", { exact: true })).toBeVisible();
       expect(await overflow(page)).toEqual([]);
       await panel.screenshot({ path: info.outputPath("personal.png"), animations: "disabled" });
@@ -171,7 +184,7 @@ for (const [width, height, touch] of sizes) {
         { action: "apply", source: "skill", line: 2, hash, scope: "shared", token: "imp-" + "b".repeat(32) },
         { action: "undo", scope: "shared", token: "imp-" + "b".repeat(32) },
       ]);
-      await expect(line.getByText("Keep the opening personal.", { exact: true })).toBeVisible();
+      await expect(line.getByText("Use a friendly tone in the opening.", { exact: true })).toBeVisible();
     });
   });
 }

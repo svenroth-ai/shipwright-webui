@@ -97,7 +97,11 @@ function ImprovementPanel({ id, target }: { id: string; target: ImprovementTarge
   const ownersKnown = affected.every((owner) => Boolean(displayName(owner))) && !org.isError;
   const canShare = Object.values(org.data?.leads ?? {}).filter((owner) => owner.skill === preview.data?.skill).length > 1;
   const suggestions = preview.isError ? [] : preview.data?.suggestions ?? [];
-  const active = skill && !status.isError ? (status.data ?? (preview.isError ? undefined : preview.data))?.active ?? [] : [];
+  const currentPreview = preview.isSuccess ? preview.data : undefined;
+  const currentStatus = status.isSuccess ? status.data : undefined;
+  const currentView = currentStatus && (!currentPreview || status.dataUpdatedAt > preview.dataUpdatedAt)
+    ? currentStatus : currentPreview;
+  const active = skill ? currentView?.active ?? [] : [];
   const identity = (s: ImprovementSuggestion) => JSON.stringify([s.scope, s.kind, s.line, s.hash, s.title, s.token]);
   const apply = (suggestion: ImprovementSuggestion) => {
     if (!suggestion.token || busy || (suggestion.scope === "shared" && !ownersKnown)) return;
@@ -148,7 +152,7 @@ function ImprovementPanel({ id, target }: { id: string; target: ImprovementTarge
         onClick={() => setScope(scope === "personal" ? "shared" : "personal")}>
         {scope === "personal" ? "Preview shared option" : "Back to personal preview"}
       </button></div>}
-    {skill && status.isError && !recovering && <div className="org-actions">
+    {skill && preview.isError && status.isError && !recovering && <div className="org-actions">
       <p className="org-meta" role="alert">Could not read active improvements.</p>
       <button type="button" className={button} disabled={status.isFetching} onClick={() => void status.refetch()}>Check status again</button>
     </div>}

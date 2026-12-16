@@ -54,14 +54,14 @@ export function SkillCheckStep({ answers, assistants, dispatch, task, createTask
       testId="assistant-wizard-step-check"
       question="The skill check"
       nextLabel="Use skill as is"
-      hint="It reads the skill and shows what it does in the skill check's own terms. Nothing is saved until you finish."
+      hint="Review what the skill does. You can use it without changing it."
       onBack={() => dispatch({ t: "back" })}
       onNext={() => dispatch({ t: "next" })}
       nextDisabled={!data || createTask.isPending}
     >
       {check.isPending && target !== null ? (
         <p className="aw-pending" role="status" data-testid="assistant-wizard-check-pending">
-          Checking the skill… The deterministic steps run now, including the skill&apos;s own tests, which can take a minute or two.
+          Checking the skill and running its tests. This can take a minute or two.
         </p>
       ) : null}
       {check.isError ? (
@@ -74,14 +74,14 @@ export function SkillCheckStep({ answers, assistants, dispatch, task, createTask
       ) : null}
       {data ? (
         <>
-          <p className="aw-muted">Use the checked skill as it is. Improvements are optional and available after saving.</p>
+          <p className="aw-muted">You can explore optional improvements after saving.</p>
           <IntentPanel intent={data.intent} kept={answers.keptNonGoals} onToggle={toggle} testId="assistant-wizard-check-result" />
           <p className="aw-muted" data-testid="assistant-wizard-control">
             {data.underControl
               ? data.changedSinceControl
-                ? "The skill is under control, but it changed since. Better check it again."
-                : "The skill is under control."
-              : "Better put the skill under control (a hint, not a requirement)."}
+                ? "The skill changed since it was approved. Review the changes before approving a new baseline."
+                : "The skill matches its approved baseline."
+              : "Setting an approved baseline is optional. It saves the checked skill so future checks can flag changes."}
           </p>
           <IntentTaskBox answers={answers} assistants={assistants} dispatch={dispatch} task={task} createTask={createTask} skill={data.skill} />
         </>
