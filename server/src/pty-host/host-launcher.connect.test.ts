@@ -9,12 +9,15 @@ import { LineSplitter, encodeFrame, hostProof, tryParse, type HostFrame } from "
 
 const dirs: string[] = [];
 const servers: net.Server[] = [];
+const conns = new Set<net.Socket>();
 const tmp = (): string => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), "swlc-"));
   dirs.push(d);
   return d;
 };
 afterEach(async () => {
+  for (const c of conns) c.destroy();
+  conns.clear();
   for (const s of servers.splice(0)) await new Promise<void>((r) => { s.close(() => r()); s.closeAllConnections?.(); });
   for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
@@ -65,7 +68,7 @@ setTimeout(() => process.exit(0), Number(env.SHIPWRIGHT_PTY_HOST_IDLE_MS) || 300
 async function listenAt(endpoint: string, onConn: (s: net.Socket) => void): Promise<void> {
   ensureEndpointDir(endpoint);
   if (process.platform !== "win32") fs.rmSync(endpoint, { force: true });
-  const server = net.createServer(onConn);
+  const server = net.createServer((s) => { conns.add(s); onConn(s); });
   servers.push(server);
   await new Promise<void>((r) => server.listen(endpoint, r));
 }
@@ -106,7 +109,10 @@ describe("connectOrStartHost", () => {
   it("refuses a host that answers but is not usable (no fallback guess, the caller goes in-process)", async () => {
     const dataDir = tmp();
     fs.mkdirSync(hostPaths(dataDir).root, { recursive: true });
-    await listenAt(secrets(dataDir).endpoint, (s) => { s.on("error", () => {}); s.destroy(); });
+    await listenAt(secrets(dataDir).endpoint, (s) => {
+      s.on("error", () => {});
+      s.write(encodeFrame({ t: "error", code: "auth_failed", message: "no" } as HostFrame));
+    });
     await expect(connectOrStartHost({ dataDir, distDir: fakeDist("serve") })).rejects.toThrow(/present but unusable/);
   });
 
