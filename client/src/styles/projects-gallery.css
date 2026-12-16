@@ -28,7 +28,7 @@ html[data-width="compact"] .log-gallery .log-card { padding: 16px; }
 .lc-name-link { position: static; text-decoration: none; }
 .lc-name-link::after { content: ""; position: absolute; inset: 0; border-radius: 12px; }
 .lc-name-link:focus-visible { outline: none; box-shadow: var(--focus); border-radius: 4px; }
-.log-card :is(button, a:not(.lc-name-link), [role="button"]) { position: relative; z-index: 1; }
+.log-card :is(button, a:not(.lc-name-link), [role="button"], .lc-path) { position: relative; z-index: 1; }
 
 .lc-top { display: flex; align-items: center; gap: 12px; min-height: 32px; }
 .lc-top .dot { width: 10px; height: 10px; flex-shrink: 0; border-radius: 50%; }

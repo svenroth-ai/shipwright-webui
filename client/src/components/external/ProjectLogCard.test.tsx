@@ -216,5 +216,7 @@ describe("ProjectLogCard", () => {
   it("a synthesized project has no link", () => {
     renderCard({ project: { ...PROJECT, id: "unassigned", synthesized: true, path: "" }, runs: undefined });
     expect(screen.queryByTestId("projects-link-unassigned")).toBeNull();
+    // and so it is not a j/k stop either (its click was a no-op already)
+    expect(screen.getByTestId("projects-card-unassigned").querySelector("[data-nav-item]")).toBeNull();
   });
 });

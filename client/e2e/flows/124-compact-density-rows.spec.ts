@@ -14,7 +14,7 @@ test.describe("compact density rows", { tag: ["@FR-01.38"] }, () => {
   test.use({ viewport: { width: 1440, height: 900 }, contextOptions: { reducedMotion: "reduce" } });
   test.beforeEach(async ({ page, request }) => {
     project = await seedProject(request, { name: "Spec 124c harbour", adopted: true, files: { "shipwright_events.jsonl": "\n" } });
-    task = await seedTask(request, { title: "Spec 124c task", projectId: project.projectId, cwd: project.path });
+    task = await seedTask(request, { title: "Spec 124c task", projectId: project.projectId, cwd: project.path, tags: ["alpha", "beta"] });
     await setActiveProject(page, project.projectId);
   });
   test.afterEach(async ({ request }) => {
@@ -46,5 +46,24 @@ test.describe("compact density rows", { tag: ["@FR-01.38"] }, () => {
     const want = `${0.3 * rem}px`;
     expect(await padding(page.getByTestId(`task-list-cell-${task.taskId}-title`))).toEqual({ top: want, bottom: want });
     expect(await padding(link)).toEqual({ top: "0px", bottom: "0px" });
+  });
+
+  // The chips and the timestamp carry their own title= hint: they sit above the stretched title link, so the
+  // pointer reaches them (and the hint shows) instead of the link's overlay.
+  test("a tag chip row sits above the stretched title link, the rest of the card still hits the link", async ({ page }) => {
+    await page.goto("/");
+    const tags = page.getByTestId(`task-card-tags-${task.taskId}`);
+    await expect(tags).toBeVisible({ timeout: 20_000 });
+    const hit = (loc: typeof tags, dx: number, dy: number) =>
+      loc.evaluate((e, [x, y]) => {
+        const r = e.getBoundingClientRect();
+        const top = document.elementFromPoint(r.left + x, r.top + y);
+        return { inTags: !!top && (top === e || e.contains(top)), isLink: !!top?.closest(".task-card-link") };
+      }, [dx, dy]);
+    expect(await hit(tags, 4, 4)).toEqual({ inTags: true, isLink: false });
+    const card = page.getByTestId(`task-card-${task.taskId}`);
+    const box = (await card.boundingBox())!;
+    const body = await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest(".task-card-link"), [box.x + box.width - 6, box.y + 6]);
+    expect(body).toBe(true);
   });
 });

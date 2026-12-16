@@ -18,7 +18,7 @@ export function TaskCardTags({ task }: { task: ExternalTask }) {
   const more = tags.length - shown.length;
   return (
     <div
-      className="mt-1.5 flex flex-wrap items-center gap-1"
+      className="mt-1.5 flex w-fit max-w-full flex-wrap items-center gap-1"
       data-testid={`task-card-tags-${task.taskId}`}
       title={tags.join(", ")}
     >
