@@ -93,6 +93,8 @@ describe("AssistantPage — Edit dialogs (WU 9B, AS-14)", () => {
     const dialog = await screen.findByTestId("assistant-edit-dialog-budget");
     const model = within(dialog).getByLabelText("Claude model for capped starts");
     expect(model).toHaveValue("");
+    expect(model).toHaveClass("sw-select", "wz-line");
+    expect(within(model).getByRole("option", { name: "Sonnet 5.5" })).toHaveValue("claude-sonnet-5-5");
     expect(within(dialog).getByText(/Saved model: claude-sonnet-4-6/)).toBeVisible();
     fireEvent.change(within(dialog).getByTestId("assistant-wizard-budget"), { target: { value: "150" } });
     expect(within(dialog).getByTestId("assistant-edit-save")).toBeDisabled();

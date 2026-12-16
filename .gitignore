@@ -146,3 +146,4 @@ client/e2e/.poc-screenshots/
 # Test coverage output (produced transiently in CI, uploaded as an artifact —
 # never committed). Feeds the diff-coverage gate (client + server cobertura).
 **/coverage/
+/server/.leadwright-runtime/

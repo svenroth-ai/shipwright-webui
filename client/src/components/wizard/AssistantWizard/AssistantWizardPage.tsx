@@ -12,7 +12,7 @@
  * Mobile app (FR-01.38): the shared title bar with a back arrow to the Org
  * page, and the wizard in an Org panel (org-panels.css).
  */
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { PageHead } from "../../common/PageHead";
 import { useOrgChart } from "../../../hooks/useOrgChart";
@@ -48,17 +48,14 @@ function WizardPanel({ children }: { children: ReactNode }) {
 export default function AssistantWizardPage() {
   const presence = useOrgChartPresence();
   const availability = useCreateAvailability(presence === "absent");
-  if (presence === "present") {
+  const first = presence === "absent" && availability.data?.availability === "cli_ready";
+  const [admitted, setAdmitted] = useState(false);
+  useEffect(() => { if (first || presence === "present") setAdmitted(true); }, [first, presence]);
+  // The first successful save refetches the old 404. Keep its mutation and confirmation mounted during that fetch.
+  if (presence === "present" || first || (presence === "loading" && admitted)) {
     return (
       <WizardPanel>
-        <AssistantWizard />
-      </WizardPanel>
-    );
-  }
-  if (presence === "absent" && availability.data?.availability === "cli_ready") {
-    return (
-      <WizardPanel>
-        <AssistantWizard firstAssistant />
+        <AssistantWizard firstAssistant={first || presence === "loading"} />
       </WizardPanel>
     );
   }

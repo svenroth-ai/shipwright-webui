@@ -71,6 +71,18 @@ npm run typecheck     # tsc --noEmit
 
 **Server tests require `SHIPWRIGHT_NETWORK_PROFILE=local`**: the CORS test in `index.test.ts` reads the network profile from the environment, and a Tailscale-profile host would fail it.
 
+For Organisation onboarding, the production launcher prepares a local
+Leadwright runtime from trusted sibling Git repositories. It uses the locally
+fetched Leadwright `origin/main` and the committed local Skill Check `main` that
+descends from its fetched `origin/main`. Both origins must be the corresponding
+`svenroth-ai` GitHub repository. The deployment uses Git archives and builds in
+`server/.leadwright-runtime`, keyed by both revisions. It leaves sibling working
+files, their dependencies and existing runtime versions in place. The runtime is
+reused on later deployments of the same pair. A trusted prebuilt installation
+can still be supplied through `SHIPWRIGHT_LEADWRIGHT_CHECKOUT`. For that explicit
+installation, `LEADWRIGHT_SKILL_CHECK_ROOT` can name its installed checker when it
+is elsewhere. Setup runs in a same-origin browser on a loopback listener.
+
 ### End-to-end tests
 
 ```bash

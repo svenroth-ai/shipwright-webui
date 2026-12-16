@@ -125,6 +125,7 @@ cd "$SERVER" || fail_untouched "Cannot cd into $SERVER."
 #    this very process down with it (header rule 2). `setsid` puts the helper in
 #    its own session (immune to the pty's SIGHUP); where setsid is absent (macOS)
 #    `nohup` alone makes it ignore SIGHUP. Either way it outlives this script.
+node "$SCRIPT_DIR/prepare-leadwright-install.mjs" || fail_untouched 'Could not write the Leadwright installation receipt.'
 mkdir -p "$LOG_DIR"
 echo
 say "$C_YELLOW" 'Build OK. Handing the restart to the detached swapper...'

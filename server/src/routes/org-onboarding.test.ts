@@ -1,0 +1,112 @@
+import { describe, expect, it } from "vitest";
+import { ok, post, SAME_ORIGIN, setup } from "./org-assistant-wizard.fixtures.js";
+
+const base = "/api/org/assistants";
+const record = { name: "Observer", observationSources: { claude: { mode: "none" }, codex: { mode: "none" } } };
+const browserRead = { headers: { "sec-fetch-site": "same-origin" } };
+
+describe("organisation onboarding and daemon control", () => {
+  // @covers FR-01.73
+  it("submits only selected registered projects with the server's fixed setup settings", async () => {
+    const { app, runCli } = setup({ setupPort: 5173, setupProjects: () => [{ id: "allowed", name: "Allowed", path: "C:/project" }] });
+    runCli.mockResolvedValue(ok({ setup: "ready", findings: [], operatorSecret: "discarded" }));
+    const input = { projectIds: ["allowed"], skillRoots: [], syncRoots: ["C:/sync"], syncFolderApprovals: [] };
+    const remote = await app.request(base + "/onboarding", post(input, { ...SAME_ORIGIN, "sec-fetch-site": "same-site" }));
+    expect(remote.status).toBe(403);
+    expect((await app.request(base + "/onboarding", post({ ...input, projectIds: ["invented"] }))).status).toBe(400);
+    expect(runCli).not.toHaveBeenCalled();
+    const response = await app.request(base + "/onboarding", post({ ...input, port: 9, command: "discarded" }));
+    expect(await response.json()).toEqual({ setup: "ready", findings: [] });
+    expect(runCli).toHaveBeenCalledWith("C:/lw", ["setup", "init"], expect.objectContaining({
+      timeoutMs: 120_000,
+      input: { setup: { port: 5173, ipv6: false, sdkSessionsPath: "C:/data/sdk-sessions.json",
+        skillRoots: [], syncRoots: ["C:/sync"], syncFolderApprovals: [], readableProjects: ["C:/project"] } },
+    }));
+  });
+
+  // @covers FR-01.73
+  it("reports an unconfirmed setup and reads the actual setup status afterwards", async () => {
+    const { app, runCli } = setup({ setupPort: 5173 });
+    runCli.mockResolvedValueOnce({ kind: "transport_failed", code: "not_run", reason: "synthetic deadline", outcomeUnknown: true })
+      .mockResolvedValueOnce(ok({ setup: "ready", findings: [] }));
+    const input = { projectIds: [], skillRoots: [], syncRoots: ["C:/sync"], syncFolderApprovals: [] };
+    expect(await (await app.request(base + "/onboarding", post(input))).json()).toEqual({ setup: "blocked", findings: ["setup-call-failed"] });
+    expect(await (await app.request(base + "/onboarding")).json()).toMatchObject({ setup: "ready", findings: [] });
+    expect(runCli).toHaveBeenLastCalledWith("C:/lw", ["setup", "status"], expect.objectContaining({ timeoutMs: 45_000 }));
+  });
+
+  // @covers FR-01.73
+  it("starts after a confirmed save and preserves a confirmed save if the start outcome is unknown", async () => {
+    const { app, runOperatorCli } = setup();
+    const created = ok({ id: "observer", assistant: { name: "Observer", status: "active", stage: "watches" } });
+    runOperatorCli.mockResolvedValueOnce(ok({ id: "different", assistant: {} }));
+    expect((await app.request(base, post({ id: "observer", record, startDaemon: true }))).status).toBe(502);
+    expect(runOperatorCli).toHaveBeenCalledTimes(1);
+    runOperatorCli.mockResolvedValueOnce(created).mockRejectedValueOnce(new Error("lost transport"));
+    const response = await app.request(base, post({ id: "observer", record, startDaemon: true }));
+    expect(await response.json()).toMatchObject({ id: "observer", daemon: { status: "unknown" } });
+    expect(runOperatorCli.mock.calls.map(([, args]) => args)).toEqual([["state", "create", "observer"], ["state", "create", "observer"], ["daemon", "start"]]);
+  });
+
+  // @covers FR-01.73
+  it("requires an explicit stop confirmation and projects only daemon status", async () => {
+    const { app, runOperatorCli, runCli } = setup();
+    runCli.mockResolvedValueOnce(ok({ status: "stopped", startFailed: true })).mockResolvedValueOnce(ok({ status: "stale" }));
+    expect(await (await app.request(base + "/daemon")).json()).toEqual({ status: "stopped", startFailed: true });
+    expect(await (await app.request(base + "/daemon")).json()).toEqual({ status: "unknown" });
+    expect((await app.request(base + "/daemon/start", post({ command: "denied" }))).status).toBe(400);
+    expect((await app.request(base + "/daemon/stop", post({ confirm: false }))).status).toBe(400);
+    expect(runOperatorCli).not.toHaveBeenCalled();
+    runOperatorCli.mockResolvedValueOnce(ok({ command: "daemon stop", status: "unknown", transition: "stopping", pid: 42 }));
+    const response = await app.request(base + "/daemon/stop", post({ confirm: true }));
+    expect(await response.json()).toEqual({ status: "unknown", transition: "stopping" });
+  });
+
+  // @covers FR-01.73
+  it("offers setup only on the local listener and shows missing installation without project paths", async () => {
+    const configured = setup({ setupPort: 5173, setupProjects: () => [{ id: "sample", name: "Sample", path: "C:/sample" }] });
+    configured.runCli.mockResolvedValueOnce(ok({ setup: "missing", findings: ["daemon-config", "unsafe detail"], observerSkill: "C:/observer" }));
+    expect(await (await configured.app.request(base + "/onboarding")).json()).toEqual({
+      setup: "missing", findings: ["daemon-config"], observerSkill: "C:/observer", canSetup: true, projects: [{ id: "sample", name: "Sample" }],
+    });
+    const remote = setup({ honoHost: "100.64.0.1", setupPort: 5173 });
+    remote.runCli.mockResolvedValueOnce({ kind: "not_configured" });
+    expect(await (await remote.app.request(base + "/onboarding")).json()).toEqual({
+      setup: "blocked", findings: ["install-missing"], canSetup: false, projects: [],
+    });
+    expect((await remote.app.request(base + "/onboarding", post({}))).status).toBe(403);
+  });
+
+  // @covers FR-01.73
+  it("passes exact session lookup to the scoped catalogue and strips rows outside the returned projects", async () => {
+    const { app, runOperatorCli } = setup();
+    const session = "12345678-1234-4123-8123-123456789abc";
+    const project = "C:/sample";
+    const at = "2026-12-16";
+    const codex = { threadId: session, rollout: "sessions/test.jsonl", at, project };
+    expect((await app.request(base + "/observation-sources?session=bad", browserRead)).status).toBe(400);
+    expect((await app.request(base + "/observation-sources", browserRead)).status).toBe(503);
+    runOperatorCli.mockResolvedValueOnce(ok({ projects: [project], codex: [codex, { ...codex, project: "C:/other" }],
+      claude: [{ sessionId: session, at, project, private: "discarded" }], incomplete: false }));
+    const response = await app.request(base + "/observation-sources?session=" + session, browserRead);
+    expect(await response.json()).toEqual({ projects: [project], codex: [codex], claude: [{ sessionId: session, project, at }], incomplete: false });
+    expect(runOperatorCli).toHaveBeenLastCalledWith("C:/lw", ["observation", "sources", session], expect.objectContaining({ requiredCommandUsage: "observation sources --stdin" }));
+  });
+
+  // @covers FR-01.73
+  it("reads archived scopes and checks revision and assistant id when saving", async () => {
+    const { app, runCli, runOperatorCli } = setup();
+    const scope = base + "/observer/observation-scope";
+    const sources = record.observationSources;
+    expect((await app.request(base + "/you/observation-scope", browserRead)).status).toBe(400);
+    expect((await app.request(scope, browserRead)).status).toBe(503);
+    runCli.mockResolvedValueOnce(ok({ id: "observer", assistant: { rev: 3, status: "archived", observationSources: sources } }));
+    expect(await (await app.request(scope, browserRead)).json()).toEqual({ rev: 3, sources, editable: false });
+    expect((await app.request(scope, post({ rev: 0, sources }))).status).toBe(400);
+    expect((await app.request(scope, post({ rev: 3, sources }))).status).toBe(502);
+    runOperatorCli.mockResolvedValueOnce(ok({ id: "observer" }));
+    expect(await (await app.request(scope, post({ rev: 3, sources }))).json()).toEqual({ saved: true });
+    expect(runOperatorCli).toHaveBeenLastCalledWith("C:/lw", ["state", "update", "observer", "--if-match", "3", "--group", "observation"],
+      expect.objectContaining({ input: { change: { observationSources: sources } } }));
+  });
+});

@@ -15,6 +15,9 @@ import { BUDGET_MODELS, budgetUsd, SCHEDULE_OPTIONS, type AssistantWizardAnswers
 type Set = (patch: Partial<AssistantWizardAnswers>) => void;
 
 const STAGES: Stage[] = ["watches", "proposes", "acts"];
+const BUDGET_MODEL_LABELS: Record<(typeof BUDGET_MODELS)[number], string> = {
+  "claude-sonnet-5-5": "Sonnet 5.5",
+};
 
 /** The schedule key of a cron the four presets do not cover (an Edit keeps it unless the operator picks another). */
 export const CURRENT_SCHEDULE_KEY = "current";
@@ -210,11 +213,12 @@ export function BudgetField({ answers, set }: { answers: AssistantWizardAnswers;
       {(budgetUsd(answers.budgetUsd) ?? 0) > 0 && (
         <>
           <label className="aw-label" htmlFor="assistant-budget-model">Claude model for capped starts</label>
-          <select id="assistant-budget-model" className="wz-input" value={answers.budgetModel} onChange={(e) => set({ budgetModel: e.target.value })}>
+          <WrappedSelect wrap={false} id="assistant-budget-model" className="sw-select wz-input wz-line"
+            value={answers.budgetModel} onChange={(e) => set({ budgetModel: e.target.value })}>
             <option value="">Choose a model</option>
-            {BUDGET_MODELS.map((model) => <option key={model} value={model}>{model}</option>)}
-          </select>
-          <p className="org-meta">The rolling limit uses API list-price equivalents to check new starts and resumes. Costs can continue during a running session.</p>
+            {BUDGET_MODELS.map((model) => <option key={model} value={model}>{BUDGET_MODEL_LABELS[model]}</option>)}
+          </WrappedSelect>
+          <p className="org-meta mt-2">The rolling limit uses API list-price equivalents to check new starts and resumes. Costs can continue during a running session.</p>
         </>
       )}
     </>

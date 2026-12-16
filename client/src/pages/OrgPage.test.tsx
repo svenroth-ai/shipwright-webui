@@ -135,17 +135,18 @@ describe("OrgPage — presence-state branches", () => {
   });
 
   // @covers FR-01.73
-  it("absent but the Leadwright CLI answers contract version 1: offers to create the first assistant, and only that (WU 9A)", async () => {
+  it("offers to create the first assistant after local prerequisites are confirmed", async () => {
     mockedPresence.mockReturnValue("absent");
     mockedChart.mockReturnValue(chartQuery());
     mockedRoster.mockReturnValue(rosterQuery());
-    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ availability: "cli_ready", reason: null }) })));
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => ({ ok: true, status: 200, json: async () => url.endsWith("/onboarding")
+      ? { setup: "ready", findings: [], canSetup: true, projects: [] } : { availability: "cli_ready", reason: null } })));
     try {
       renderPage();
-      expect(screen.getByTestId("org-first-assistant-pending")).toBeInTheDocument();
+      expect(screen.getByRole("status")).toHaveTextContent("Checking Leadwright setup");
       const link = await screen.findByTestId("org-first-assistant-link");
       expect(link).toHaveAttribute("href", "/org/new-lead");
-      expect(screen.getByTestId("org-page-not-installed")).toBeInTheDocument();
+      expect(screen.queryByTestId("org-page-not-installed")).not.toBeInTheDocument();
       expect(screen.queryByTestId("org-new-lead-button")).toBeNull();
       expect(screen.queryByTestId("org-inventory-link")).toBeNull();
     } finally {
