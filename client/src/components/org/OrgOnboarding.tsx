@@ -33,20 +33,24 @@ export function OrgOnboarding() {
   const save = useMutation({ mutationFn: postOrgOnboarding, onSettled: () => void cache.invalidateQueries({ queryKey: key }) });
   if (status.isPending) return <p className="org-note" data-testid="org-page-not-installed" role="status">Checking Leadwright setup…</p>;
   if (status.data?.setup === "ready") return <Sheet title="Leadwright" testId="org-first-assistant-panel"><FirstAssistantLink /></Sheet>;
-  const setup = status.data;
+  const setup = status.isError ? undefined : status.data;
   const findings = save.data?.setup === "blocked" ? save.data.findings : setup?.findings ?? ["setup-unavailable"];
+  const outcomeUnknown = save.isError || save.data?.findings.includes("setup-call-failed") === true;
+  const setupAllowed = setup?.setup === "missing" && setup.canSetup;
+  const busy = save.isPending || status.isFetching;
   return (
     <Sheet title="Set up Leadwright" testId="org-page-not-installed">
       <form className="org-form max-w-2xl" onSubmit={(e) => {
         e.preventDefault();
-        if (setup?.setup === "missing" && setup.canSetup && !save.isPending && !status.isFetching) {
+        if (setupAllowed && !outcomeUnknown && !busy) {
           save.mutate({ projectIds, skillRoots: lines(skills), syncRoots: lines(sync), syncFolderApprovals: lines(approvals) });
         }
       }}>
       {findings.length > 0 && <ul className="org-muted space-y-1">{findings.map((finding) => <li key={finding}>{help[finding] ?? `Check the Leadwright prerequisite “${finding}” on the host.`}</li>)}</ul>}
       {save.isError && <p role="alert">Setup could not be confirmed. Check again before retrying.</p>}
+      {save.isPending && <p className="org-muted" role="status">Checking the host and securing local credentials. This can take up to two minutes.</p>}
       {setup?.setup === "missing" && !setup.canSetup && <p>Open this page in a browser on the Command Center computer to finish local setup.</p>}
-      {setup?.setup === "missing" && setup.canSetup && (
+      {setupAllowed && (
         <>
           <label className="org-field">Additional skill folders, one full local path per line (optional)<textarea className="org-control" value={skills} onChange={(e) => setSkills(e.target.value)} /></label>
           <label className="org-field">Cloud sync roots, one full local path per line<textarea className="org-control" required value={sync} onChange={(e) => setSync(e.target.value)} /></label>
@@ -62,10 +66,10 @@ export function OrgOnboarding() {
         </>
       )}
       <div className="org-actions">
-        <button className="btn-outline btn-row-level" type="button" disabled={status.isFetching || save.isPending}
+        <button className="btn-outline btn-row-level" type="button" disabled={busy}
           onClick={() => { save.reset(); void status.refetch(); }}>Check again</button>
-        {setup?.setup === "missing" && setup.canSetup &&
-          <button className="btn-primary" type="submit" disabled={save.isPending || status.isFetching}>{save.isPending ? "Setting up…" : "Set up Leadwright"}</button>}
+        {setupAllowed &&
+          <button className="btn-primary" type="submit" disabled={busy || outcomeUnknown}>{save.isPending ? "Setting up…" : "Set up Leadwright"}</button>}
       </div>
       </form>
     </Sheet>

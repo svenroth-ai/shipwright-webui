@@ -20,7 +20,9 @@ describe("original observation", () => {
     vi.stubGlobal("fetch", fetch);
     const { container } = render(<OriginalObservationView entry={entry} quote="Recorded quote" />);
     expect(fetch).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Check original" }));
+    const checkOriginal = screen.getByRole("button", { name: "Check original" });
+    expect(checkOriginal).toHaveClass("btn-outline");
+    fireEvent.click(checkOriginal);
     expect(await screen.findByText("Operator words")).toBeVisible();
     expect(screen.getByText("Original operator text · Codex")).toBeVisible();
     expect(screen.getByText("Preceding assistant context (untrusted)")).toBeVisible();
@@ -30,12 +32,15 @@ describe("original observation", () => {
     expect(url).toBe("/api/org/decisions/observation-evidence");
     expect(JSON.parse(options.body)).toEqual({ leadId: entry.leadId, timestamp: entry.timestamp, digest: blockDigest(entry.block) });
     expect(options.cache).toBe("no-store");
-    fireEvent.click(screen.getByRole("button", { name: "Check again" }));
+    const recheck = screen.getByRole("button", { name: "Check again" });
+    expect(recheck).toHaveClass("btn-outline");
+    fireEvent.click(recheck);
     expect(screen.queryByText("Operator words")).toBeNull();
     expect(screen.queryByText("<script>Prior assistant text</script>")).toBeNull();
     revoked(Response.json({ available: false }));
     expect(await screen.findByText("Original evidence unavailable.")).toBeVisible();
     expect(screen.getByText("Recorded quote")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Try again" })).toHaveClass("btn-outline");
   });
 
   it("aborts an outstanding lookup when hidden and makes a new request when opened again", async () => {

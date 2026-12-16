@@ -18,9 +18,21 @@ describe("organisation onboarding and daemon control", () => {
     const response = await app.request(base + "/onboarding", post({ ...input, port: 9, command: "discarded" }));
     expect(await response.json()).toEqual({ setup: "ready", findings: [] });
     expect(runCli).toHaveBeenCalledWith("C:/lw", ["setup", "init"], expect.objectContaining({
+      timeoutMs: 120_000,
       input: { setup: { port: 5173, ipv6: false, sdkSessionsPath: "C:/data/sdk-sessions.json",
         skillRoots: [], syncRoots: ["C:/sync"], syncFolderApprovals: [], readableProjects: ["C:/project"] } },
     }));
+  });
+
+  // @covers FR-01.73
+  it("reports an unconfirmed setup and reads the actual setup status afterwards", async () => {
+    const { app, runCli } = setup({ setupPort: 5173 });
+    runCli.mockResolvedValueOnce({ kind: "transport_failed", code: "not_run", reason: "synthetic deadline", outcomeUnknown: true })
+      .mockResolvedValueOnce(ok({ setup: "ready", findings: [] }));
+    const input = { projectIds: [], skillRoots: [], syncRoots: ["C:/sync"], syncFolderApprovals: [] };
+    expect(await (await app.request(base + "/onboarding", post(input))).json()).toEqual({ setup: "blocked", findings: ["setup-call-failed"] });
+    expect(await (await app.request(base + "/onboarding")).json()).toMatchObject({ setup: "ready", findings: [] });
+    expect(runCli).toHaveBeenLastCalledWith("C:/lw", ["setup", "status"], expect.objectContaining({ timeoutMs: 45_000 }));
   });
 
   // @covers FR-01.73

@@ -6,6 +6,10 @@ const BASE = "/api/org/assistants";
 const LOOPBACK = new Set(["127.0.0.1", "::1", "[::1]", "localhost"]);
 const ID = /^(?!you$)[a-z0-9][a-z0-9-]*$/;
 const UUID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
+const SETUP_STATUS_TIMEOUT_MS = 45_000;
+// First setup checks the host twice and applies owner-only permissions to
+// the credential directory and files. On Windows each ACL check is a process.
+const SETUP_INIT_TIMEOUT_MS = 120_000;
 const text = (value: unknown): value is string => typeof value === "string" && value.length <= 2048;
 const strings = (value: unknown, limit = 128): value is string[] => Array.isArray(value) && value.length <= limit && value.every(text);
 const object = (value: unknown): Record<string, unknown> | null =>
@@ -49,7 +53,7 @@ export function mountOrgOnboarding(app: Hono, deps: AssistantWizardRouteDeps, ca
     ? next() : c.json({ error: "client_header_required" }, 403);
   app.get(BASE + "/onboarding", async (c) => {
     const loopback = LOOPBACK.has(deps.honoHost) && deps.setupPort !== undefined;
-    return c.json({ ...setupView(await read(checkout, ["setup", "status"], { ...root, timeoutMs: 20_000 })), canSetup: loopback,
+    return c.json({ ...setupView(await read(checkout, ["setup", "status"], { ...root, timeoutMs: SETUP_STATUS_TIMEOUT_MS })), canSetup: loopback,
       projects: loopback ? projects().map(({ id, name }) => ({ id, name })) : [] });
   });
   app.post(BASE + "/onboarding", cap, deps.operatorGuard, browserIntent, async (c) => {
@@ -67,7 +71,7 @@ export function mountOrgOnboarding(app: Hono, deps: AssistantWizardRouteDeps, ca
     const known = new Map(projects().map((project) => [project.id, project.path]));
     if (!input || !strings(input.projectIds, 32) || !strings(input.skillRoots, 32) || !strings(input.syncRoots, 32) ||
         !strings(input.syncFolderApprovals, 32) || input.projectIds.some((id) => !known.has(id))) return c.json({ error: "invalid_setup" }, 400);
-    const setup = await read(checkout, ["setup", "init"], { ...root, timeoutMs: 30_000, input: { setup: {
+    const setup = await read(checkout, ["setup", "init"], { ...root, timeoutMs: SETUP_INIT_TIMEOUT_MS, input: { setup: {
       port, ipv6: deps.honoHost === "::1" || deps.honoHost === "[::1]", sdkSessionsPath: deps.sdkSessionsPath,
       skillRoots: input.skillRoots, syncRoots: input.syncRoots, syncFolderApprovals: input.syncFolderApprovals,
       readableProjects: input.projectIds.map((id) => known.get(id)!),

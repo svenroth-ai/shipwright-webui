@@ -35,6 +35,30 @@ describe("organisation controls", () => {
     await waitFor(() => expect(screen.queryByText(/Use existing local directories/)).not.toBeInTheDocument());
   });
 
+  it("asks for a status check before retrying an unconfirmed setup @FR-01.73", async () => { // @covers FR-01.73
+    let complete!: () => void;
+    const pending = new Promise<void>((resolve) => { complete = resolve; });
+    const fetch = vi.fn(async (_url, init) => {
+      if (init?.method === "POST") {
+        await pending;
+        return reply({ setup: "blocked", findings: ["setup-call-failed"] });
+      }
+      return reply({ setup: "missing", canSetup: true, findings: ["daemon-config"], projects: [] });
+    });
+    vi.stubGlobal("fetch", fetch);
+    show(<OrgOnboarding />);
+    fireEvent.change(await screen.findByRole("textbox", { name: /Cloud sync roots/ }), { target: { value: "C:/sync" } });
+    fireEvent.click(screen.getByRole("button", { name: "Set up Leadwright" }));
+    expect(await screen.findByText(/securing local credentials/)).toHaveAttribute("role", "status");
+    complete();
+    expect(await screen.findByText(/Leadwright did not confirm the request/)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Set up Leadwright" })).toBeDisabled();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Check again" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Check again" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Set up Leadwright" })).toBeEnabled());
+    expect(fetch.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1);
+  });
+
   it("uses the shared stop confirmation and sends nothing on cancel @FR-01.73", async () => { // @covers FR-01.73
     let running = true;
     const fetch = vi.fn(async (_url, init) => {

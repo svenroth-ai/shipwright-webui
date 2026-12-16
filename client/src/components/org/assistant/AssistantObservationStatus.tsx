@@ -14,11 +14,11 @@ const LABELS = {
 
 function SourceStatus({ name, status }: { name: string; status: ObservationSourceStatus | null }) {
   return (
-    <div className="min-w-0">
-      <h3 className="font-medium">{name}</h3>
-      <p>{status === null ? "Status unknown" : status.problem === null ? (status.lastAttemptAt === null ? "Status unknown" : "Scan completed") : LABELS[status.problem]}</p>
+    <div className="grid min-w-0 gap-2">
+      <h3 className="font-semibold">{name}</h3>
+      <p className="org-muted">{status === null ? "Status unknown" : status.problem === null ? (status.lastAttemptAt === null ? "Status unknown" : "Scan completed") : LABELS[status.problem]}</p>
       {status !== null && (
-        <dl className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-2 break-words">
+        <dl className="org-meta grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-3 gap-y-1 border-t border-[var(--color-border)] pt-2 [overflow-wrap:anywhere] [&>dd]:font-medium">
           <dt>Pending</dt><dd>{status.pending ?? "Unknown"}</dd>
           <dt>Excluded for suspected secrets</dt><dd>{status.excluded ?? "Unknown"}</dd>
           <dt>Last attempt</dt><dd>{status.lastAttemptAt === null ? "Unknown" : <time dateTime={status.lastAttemptAt}>{new Date(status.lastAttemptAt).toLocaleString()}</time>}</dd>
