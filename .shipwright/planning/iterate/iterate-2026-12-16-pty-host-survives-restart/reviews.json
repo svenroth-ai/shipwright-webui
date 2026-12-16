@@ -311,15 +311,20 @@
     },
     "doubt": {
       "review_type": "doubt",
-      "status": "pending",
+      "status": "completed",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-16T13:19:07.331426+00:00",
       "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "recorded_by": "doubt-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "5a5b6225a1c04ba33ac68d09ab4542267d962c0e",
+      "payload_sha256": "6aef40ef7861f6b38bb28e439acebc06d144560b5e4b273923d87080031d2d8b",
+      "payload_reviewed_commit": "5a5b6225a1c04ba33ac68d09ab4542267d962c0e"
     },
     "external_code": {
       "review_type": "external_code",

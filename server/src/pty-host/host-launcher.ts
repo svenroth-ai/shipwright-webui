@@ -133,7 +133,14 @@ export async function selectPtySpawn(o: HostLauncherOptions & {
           fellBack = true;
           return inProcess(shell, args, opts);
         }
-        return host.spawn(shell, args, opts);
+        try {
+          return host.spawn(shell, args, opts);
+        } catch (err) {
+          // The link died between the isDead() check and the call: still do not cost the user the terminal.
+          if (!fellBack) log(`[pty-host] host spawn failed (${(err as Error).message}): new terminals start inside the server`);
+          fellBack = true;
+          return inProcess(shell, args, opts);
+        }
       };
       let ended = false;
       return {
@@ -159,14 +166,17 @@ export async function connectOrStartHost(opts: HostLauncherOptions): Promise<Hos
   const log = opts.log ?? (() => {});
   const paths = hostPaths(opts.dataDir);
   if (!ensurePrivateRoot(paths.root).restricted) {
-    log("[pty-host] could not restrict the host directory to the current user; the token is the only guard");
+    // The token file and the executable runtime copy live here: without a private directory another local
+    // account could read the token or replace the runtime. Not worth the risk: use in-process ptys.
+    throw new Error("could not restrict the host directory to the current user");
   }
+  const expectedVersion = hostVersionOf(opts.distDir); // resolved here, inside the awaited start (a missing build falls back)
   const token = readOrCreateToken(paths.tokenFile);
   const endpoint = hostEndpoint(opts.dataDir, token);
   ensureEndpointDir(endpoint);
 
   let probe = await probeHost(endpoint, token);
-  if (!probe.ok && (probe.reason === "auth_failed" || probe.reason === "closed")) {
+  if (!probe.ok && (probe.reason === "auth_failed" || probe.reason === "closed" || probe.reason === "no_proof")) {
     // A host answers, but it is not ours to use (other protocol or token): starting a second
     // one on the same endpoint cannot work. The caller falls back to in-process ptys.
     throw new Error(`pty host present but unusable (${probe.reason})`);
@@ -199,23 +209,36 @@ export async function connectOrStartHost(opts: HostLauncherOptions): Promise<Hos
     if (!probe.ok) throw new Error(`pty host did not come up (${probe.reason})`);
   }
 
+  let markReady!: () => void;
+  let failStart!: (e: Error) => void;
+  const readyOnce = new Promise<void>((res, rej) => { markReady = res; failStart = rej; });
+  readyOnce.catch(() => {}); // a rejection nobody awaits (link lost after start) must not be unhandled
+  let started = false;
   const link = new HostLink(
     () => net.createConnection(endpoint),
     token,
-    (reason) => log(`[pty-host] ${reason}`),
+    (reason) => {
+      log(`[pty-host] ${reason}`);
+      if (!started) failStart(new Error(reason));
+    },
     (inHost, hostVersion) => {
+      started = true;
+      markReady();
       // Iteration 1 cannot re-attach: say so loudly instead of letting the operator guess.
       if (inHost > 0) {
         log(`[pty-host] WARNING: ${inHost} session(s) are alive in the host (this or another server's; shared data dir) and are NOT re-attached yet; re-opening their tasks starts a second session`);
       }
       // A running host is reused across server restarts, so a fix to the host files only arrives once it idles out.
-      if (hostVersion !== hostVersionOf(opts.distDir)) {
-        log(`[pty-host] running host ${hostVersion} differs from this build (${hostVersionOf(opts.distDir)}); it is reused until it exits (idle ${Math.round((Number(process.env.SHIPWRIGHT_PTY_HOST_IDLE_MS) || 600_000) / 1000)} s without sessions)`);
+      if (hostVersion !== expectedVersion) {
+        log(`[pty-host] running host ${hostVersion} differs from this build (${expectedVersion}); it is reused until it exits (idle ${Math.round((Number(process.env.SHIPWRIGHT_PTY_HOST_IDLE_MS) || 600_000) / 1000)} s without sessions)`);
       }
     },
     undefined,
     opts.keepSessions === true,
   );
   link.open();
+  // Do not hand out a link that has not authenticated: the probe used its own socket, so the host may have
+  // vanished since. A failed handshake here must reach selectPtySpawn's catch (= in-process fallback).
+  await readyOnce;
   return { spawn: createHostSpawnFn(link), isDead: () => link.isDead, detach: () => link.close() };
 }

@@ -55,6 +55,15 @@ describe("selectPtySpawn", () => {
     expect(t.detach).toHaveBeenCalledTimes(1);
   });
 
+  it("a spawn that races the link death still gets an in-process terminal", async () => {
+    const t = setup();
+    (t.hostSpawn as ReturnType<typeof vi.fn>).mockImplementation(() => { throw new Error("pty host link is down"); });
+    const c = await t.choice;
+    const h = c.spawn("pwsh", [], opts);
+    expect(h).toBeDefined();
+    expect(t.inProc).toHaveBeenCalledTimes(1);
+  });
+
   it("endSessions is idempotent: shutdown() and the process exit handler both call it, and the second call must not tear down kept sessions", async () => {
     const t = setup({ keepSessions: true });
     const c = await t.choice;

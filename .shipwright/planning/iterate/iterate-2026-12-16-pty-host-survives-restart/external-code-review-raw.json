@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "openai": {
+      "feedback": "- **Category** spec  \n  **Severity** high  \n  **File** `server/src/pty-host/host-launcher.ts:219`  \n  **Finding** The launcher returns the persistent link before it authenticates. The probe authenticated a separate socket, so the host can disappear between the probe and the real handshake. A terminal opened in that window gets a queued proxy that later exits with `-1`, even though the in-process fallback is available.  \n  **Suggestion** Wait for authenticated `ready` before returning the host handle. Reject startup on handshake failure so `selectPtySpawn` can select the in-process backend.\n\n- **Category** regression  \n  **Severity** high  \n  **File** `server/src/pty-host/host-launcher.ts:212`  \n  **Finding** The asynchronous `ready` callback calls `hostVersionOf`, which synchronously reads the compiled host files. A `tsx` server sharing a data directory with a running compiled host can pass the probe and then throw `ENOENT` from the socket callback. The fallback catch cannot intercept that exception. The same path can fail if a deployment replaces the compiled files during startup.  \n  **Suggestion** Resolve the local host version inside the launcher's awaited startup path. If the compiled files are unavailable, select the in-process backend.\n\n- **Category** security  \n  **Severity** high  \n  **File** `server/src/pty-host/host-launcher.ts:161`  \n  **Finding** On Windows, startup proceeds to read or create the token even when restricting the host directory fails. The `0600` mode does not provide a Windows ACL, so a token created under a directory readable by another account can be exposed. The token grants terminal control, and the same directory holds the executable runtime copy.  \n  **Suggestion** Fall back to in-process PTYs when directory restriction fails. Verify the effective ACLs on the directory and any existing token and runtime files before reuse.\n\n- **Category** test  \n  **Severity** medium  \n  **File** `server/src/pty-host/host-real.integration.test.ts:191`  \n  **Finding** The process-tree test starts a server fixture with a permanent interval, but cleanup only tracks host PIDs. If readiness times out or reading `host.json` fails before `killTree`, the fixture can survive the failed test and keep the runner alive.  \n  **Suggestion** Put the fixture process and both temporary directories under `try/finally` cleanup as soon as they are created, and wait for the fixture to exit.\n\n**Overall assessment \u2014 ship-with-fixes.** The host/proxy design fits iteration 1, but startup needs to honor the fallback contract and enforce the Windows token boundary before release. Workspace commands were blocked, so this review used the supplied diff and specification context without independently checking the frozen AC record or running tests.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    },
+    "glm": {
+      "feedback": "## Findings\n\n**1. Category: bug | Severity: medium**\nFile: `server/src/pty-host/host-launcher.ts` (~`selectPtySpawn`'s `spawn` wrapper, lines ~140\u2013150)\nFinding: The per-spawn fallback checks `host.isDead()` and then calls `host.spawn(...)`. But if the link dies between the check and the call, `createHostSpawnFn`'s own `link.isDead` guard throws (\"pty host link is down\"), which `selectPtySpawn` does not catch \u2014 the exception propagates as `PtySpawnFailedError` to the WS caller instead of falling back to the in-process spawn. This violates the stated contract \"a missing host must never cost the user their terminal\": the exact moment of link loss (host crash, pipe reset) can cost a user one terminal spawn.\nSuggestion: Wrap `host.spawn(...)` in a try/catch inside the wrapper and fall back to `inProcess(shell, args, opts)` on throw (and set `fellBack`).\n\n**2. Category: edge-case | Severity: low**\nFile: `server/src/pty-host/host-runtime.ts` \u2014 `readOrCreateToken` stub path\nFinding: If the token file exists but is a fresh (<5 s old) short stub (crash between `wx` create and write, or a very slow racing writer), the function throws after only ~500 ms of waits, disabling hosted mode entirely until the operator deletes the file \u2014 with no self-heal. The spec's boundary artifact is the token; a transient stub shouldn't require manual intervention.\nSuggestion: Extend the wait (e.g. retry with the mtime check for up to a few seconds) or replace any file that remains short after the wait regardless of mtime.\n\n**3. Category: edge-case | Severity: low**\nFile: `server/src/pty-host/host-launcher.ts` \u2014 `connectOrStartHost` probe handling\nFinding: A probe failure with reason `no_proof` (an impostor squatting the endpoint) is not in the \"present but unusable\" set, so the launcher proceeds to `installRuntime` + `startHost`: the spawned host dies immediately (POSIX live-probe exit / Windows pipe-name collision), then the 8 s poll retries against the impostor before throwing and falling back. No security hole (the token is never leaked), but the boot pays a full runtime copy + a wasted 8 s, and on Windows each retry spawns a process that dies via `runHost().catch(() => process.exit(1))`.\nSuggestion: Treat `no_proof` like `auth_failed` \u2014 throw \"present but unusable\" and fall back immediately; optionally still log loudly so an operator investigates the squatter.\n\n**4. Category: bug | Severity: low**\nFile: `server/src/pty-host/host-client.ts` \u2014 `close()` with `keep: true`\nFinding: In keep mode, `close()` deliberately leaves proxies unfinished, but they also stay registered in `this.proxies` with their callbacks held forever. Harmless today (the server exits right after), but if `HostLink` is ever reused outside shutdown this leaks listeners and would deliver a late `exit` frame to callbacks after \"silent detach\" semantics were promised.\nSuggestion: On keep-close, clear the proxy map (or mark proxies done without invoking callbacks) so the link holds nothing after detach.\n\n**5. Category: test | Severity: low**\nFile: `server/src/pty-host/select-pty-spawn.test.ts` / `host-client.test.ts`\nFinding: No test covers finding 1 (spawn racing the link death), and no test covers the token-stub path of `readOrCreateToken` beyond the happy/wrong-token cases. Given finding 1 is a spec-level contract (\"never cost the user their terminal\"), a regression here would pass the current suite.\nSuggestion: Add a test where `host.isDead()` returns false but `host.spawn` throws, asserting the wrapper returns an in-process handle.\n\n## Verified-good observations (no action)\n\n- The mutual challenge-response is sound: token never on the wire, proofs bound to nonces, constant-time compare, impostor/bare-ready/skipped-proof all tested against both link and probe.\n- `endSessions` idempotency, op_failed \u2260 exit, bad_frame-before-spawned handling, queue-overflow, and handshake deadline are all correctly implemented and genuinely tested.\n- Shutdown ordering in `index.ts` (killAll then detach) and the non-keep default (host kills sessions on disconnect, matching pre-existing lifetime) match the spec's DO-NOT #5 reasoning.\n- The integration tests are real (compiled host, real node-pty, real shell, tree-kill), and the CI silent-skip discipline is a good pattern.\n\nOverall: the implementation is solid, security-conscious, and well tested; the findings are narrow correctness/robustness gaps around fallback races and token-file recovery, none of which undermine the design.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "openrouter",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "code",
+  "capture": {
+    "run_id": "iterate-2026-12-16-pty-host-survives-restart",
+    "at": "2026-12-16T13:19:32.135526+00:00"
+  },
+  "verdicts": {
+    "openai": "revise",
+    "glm": "revise"
+  },
+  "statuses": {
+    "openai": "success",
+    "glm": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=revise, openai=revise"
+  }
+}

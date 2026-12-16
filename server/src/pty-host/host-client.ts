@@ -122,6 +122,7 @@ export class HostLink {
     if (this.handshakeTimer) clearTimeout(this.handshakeTimer);
     this.queue.length = 0;
     if (!this.keep) for (const id of this.proxies.keys()) this.finish(id, { exitCode: HOST_SPAWN_FAILED_EXIT });
+    else this.proxies.clear(); // kept sessions live on in the host; this link holds nothing after the detach
     const socket = this.socket;
     if (!socket) return;
     socket.end();
