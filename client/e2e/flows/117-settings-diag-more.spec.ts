@@ -264,6 +264,9 @@ test.describe("desktop", { tag: ["@FR-01.38"] }, () => {
   test("Settings lists the sections beside the chosen card, also by a card address", async ({ page }) => {
     await open(page, "/settings/terminal");
     await expect(page.getByTestId("settings-side-nav").getByRole("link")).toHaveCount(CARDS.length);
+    // The list sits on a solid surface, not bare on the photo (the on-photo reset only fixes tokens).
+    const surface = await page.getByTestId("settings-side-nav").locator("ul").evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(surface).not.toMatch(/rgba\(0, 0, 0, 0\)|transparent/);
     for (const [id, , testId] of CARDS) {
       if (id === "terminal") await expect(page.getByTestId(testId)).toBeVisible();
       else await expect(page.getByTestId(testId)).toBeHidden();

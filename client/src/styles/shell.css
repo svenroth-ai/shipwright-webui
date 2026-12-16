@@ -239,7 +239,13 @@ html[data-width="compact"] .page-title:has(.sl-title) { max-width: 100%; }
 
 /* Settings side navigation (tablet and desktop, FR-01.38). */
 .settings-side-nav { flex: none; width: 240px; align-self: flex-start; position: sticky; top: 0; }
-.settings-side-nav ul { overflow: hidden; padding: 4px; }
+/* `.card` only resets the on-photo tokens (it carries no surface), so the nav draws its own,
+   the same solid surface the cards beside it use (settingsCardStyle). */
+.settings-side-nav ul {
+  overflow: hidden; padding: 4px; margin: 0; list-style: none;
+  background: var(--color-surface); border: 1px solid var(--color-border);
+  border-radius: var(--radius-card); box-shadow: var(--shadow-sm);
+}
 .settings-side-row {
   display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 8px 12px;
   border-radius: 8px; color: var(--body); font-size: 14px; font-weight: 500; text-decoration: none;

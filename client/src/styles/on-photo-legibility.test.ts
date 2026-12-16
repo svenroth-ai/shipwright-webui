@@ -228,3 +228,12 @@ describe("on-photo legibility — state labels on phone and tablet", () => {
     expect(rule?.[1]).toMatch(/--muted:\s*#79716B/);
   });
 });
+
+// @covers FR-01.38
+describe("on-photo legibility - the Settings side navigation draws its own solid surface", () => {
+  it("gives the list a background, because .card only resets tokens", () => {
+    const css = strip(readFileSync(path.join(SRC, "styles/shell.css"), "utf8"));
+    const rule = css.match(/\.settings-side-nav ul\s*\{([^}]*)\}/);
+    expect(rule?.[1]).toMatch(/background:\s*var\(--color-surface\)/);
+  });
+});
