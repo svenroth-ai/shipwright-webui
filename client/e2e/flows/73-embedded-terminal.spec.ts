@@ -144,6 +144,7 @@ test.describe("ADR-067 — Embedded terminal", () => {
     }
   });
 
+  // @covers FR-01.28
   test("POST /paste-image stores the image in the central data dir, never in the repo (rule 33)", async ({ request }) => {
     const cwd = await makeTaskCwd();
     const taskId = await createTask(request, cwd);
@@ -196,6 +197,7 @@ test.describe("ADR-067 — Embedded terminal", () => {
     }
   });
 
+  // @covers FR-01.28
   test("POST /append-gitignore refuses with 409 data_not_in_repo and leaves .gitignore alone (rule 33)", async ({ request }) => {
     const cwd = await makeTaskCwd();
     const taskId = await createTask(request, cwd);

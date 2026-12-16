@@ -255,6 +255,7 @@ describe("PtyHostCore: proof, flow control, bounded orphans", () => {
     expect(clientMac(TOKEN, "a", "b")).not.toBe(hostProof(TOKEN, "a")); // a host proof cannot be replayed as a client mac
   });
 
+  // @covers FR-01.28
   it("another live connection cannot write to or kill this connection's session; a detached one must be attached first", () => {
     const { core, c, ptys } = setup();
     login(core, c);
