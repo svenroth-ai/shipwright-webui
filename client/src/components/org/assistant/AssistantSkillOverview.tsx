@@ -28,7 +28,7 @@ function overviewError(error: unknown): string {
 
 function SkillDescription({ view }: { view: AssistantSkillOverviewView }) {
   const { intent } = view;
-  return <div className="grid gap-2 min-w-0 [overflow-wrap:anywhere]">
+  return <div className="grid gap-2 min-w-0 max-w-[65ch] [overflow-wrap:anywhere]">
     {intent.purpose ? <p>{intent.purpose}</p> : <p className="org-meta">No purpose described yet.</p>}
     <p className="org-meta">{intentSourceLabel(intent)}</p>
     {intent.capabilities.length > 0 && <div>
@@ -76,20 +76,20 @@ export function AssistantSkillOverview({ id, skill }: { id: string; skill: strin
   });
   const view = overview.isSuccess && !overview.isFetching && overview.data?.skill === skill ? overview.data : undefined;
   const canCheck = view?.baseline === "present" || view?.baseline === "unknown" || olderBackend(overview.error);
-  return <div className="org-form" data-testid="assistant-skill-overview">
+  return <div className="org-form assistant-skill-overview" data-testid="assistant-skill-overview" data-has-overview={view !== undefined}>
     {(overview.isPending || overview.isFetching) && <p role="status" className="org-meta">Loading the skill overview…</p>}
     {overview.isError && <div className="org-actions">
       <p role="status" className="org-meta" data-testid="assistant-skill-overview-error">{overviewError(overview.error)}</p>
       <button type="button" className={button} disabled={overview.isFetching} onClick={() => void overview.refetch()}>Refresh overview</button>
     </div>}
-    {view && <>
-      <SkillDescription view={view} />
-      {view.baseline === "absent" ? <div className="org-actions" data-testid="assistant-control-hint">
+    {view && <SkillDescription view={view} />}
+    {(view || canCheck) && <div className="grid min-w-0 gap-2 content-start [overflow-wrap:anywhere]">
+      {view && (view.baseline === "absent" ? <div className="grid gap-2 justify-items-start" data-testid="assistant-control-hint">
         <p className="org-meta">You can save an approved baseline to detect future changes.</p>
         <LegacySkillTask assistantId={id} skill={skill} control label="Create control task" testId="assistant-control-fix" />
       </div> : <p className="org-meta">{view.baseline === "present"
-        ? "An approved baseline is on file." : "Approved baseline status is unavailable."}</p>}
-    </>}
-    {canCheck && <BaselineCheck key={overview.dataUpdatedAt} id={id} skill={skill} />}
+        ? "An approved baseline is on file." : "Approved baseline status is unavailable."}</p>)}
+      {canCheck && <BaselineCheck key={overview.dataUpdatedAt} id={id} skill={skill} />}
+    </div>}
   </div>;
 }

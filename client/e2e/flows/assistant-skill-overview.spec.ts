@@ -38,7 +38,8 @@ for (const [width, height, touch] of sizes) {
             source: width === 390 ? "derived" : "written", confirmed: width !== 390,
             capabilities: [{ id: "CAP-1", text: "Group changes by what users can do." },
               { id: "CAP-2", text: "Highlight changes that need action." }],
-            scenarios: [{ id: "SCN-1", text: "Draft notes when a release is ready." }],
+            scenarios: [{ id: "SCN-1", text: "Draft notes when a release is ready." },
+              { id: "SCN-2", text: "Link the corresponding item, such as studio-release-notes-draft-workflow-regression-and-accessibility-review-artifact." }],
             nonGoals: [{ id: "NG-1", text: "Never publish or deploy a release." }] },
         } });
         if (pathname.endsWith("/control-status")) {
@@ -67,11 +68,16 @@ for (const [width, height, touch] of sizes) {
       const purpose = panel.getByText("Prepare clear release notes for the studio.");
       const check = panel.getByRole("button", { name: "Check against baseline" });
       await expect(check).toHaveAccessibleDescription(/can run the skill’s tests/);
-      const purposeBox = await purpose.boundingBox();
-      const checkBox = await check.boundingBox();
-      expect(purposeBox).not.toBeNull();
-      expect(checkBox).not.toBeNull();
-      expect(Math.abs(purposeBox!.x - checkBox!.x)).toBeLessThan(2);
+      const name = page.locator(".assistant-job-main");
+      const explore = page.getByRole("button", { name: "Explore skill improvements" });
+      const [nameBox, purposeBox, checkBox, exploreBox] = await Promise.all([
+        name.boundingBox(), purpose.boundingBox(), check.boundingBox(), explore.boundingBox(),
+      ]);
+      if (!nameBox || !purposeBox || !checkBox || !exploreBox) throw new Error("Skill overview controls are missing");
+      expect(Math.abs(purposeBox.x - nameBox.x)).toBeLessThan(2);
+      expect(Math.abs(exploreBox.x - nameBox.x)).toBeLessThan(2);
+      if (width >= 1024) expect(checkBox.x).toBeGreaterThan(purposeBox.x + purposeBox.width);
+      else expect(Math.abs(checkBox.x - nameBox.x)).toBeLessThan(2);
       expect(fullChecks).toBe(0);
       expect(await overflow(page)).toEqual([]);
       await page.screenshot({ path: info.outputPath("overview.png"), animations: "disabled" });
