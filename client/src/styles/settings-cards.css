@@ -33,11 +33,11 @@ html:not([data-width="compact"]) .settings-row--inline select { width: auto !imp
 @media not (pointer: coarse) {
   html:not([data-width="compact"]) .settings-surface .sw-switch-row:has(> input.sw-switch) { flex-direction: row-reverse; justify-content: space-between; }
 }
-/* a card too narrow to hold both (a tablet beside the navigation): the control goes under the text, full width, so its value shows whole */
+/* a card too narrow to hold a LONG select beside its label (a tablet beside the navigation): it goes under the text, full width, so its value shows whole; short selects stay at the right */
 @container settings-card (max-width: 540px) {
-  html:not([data-width="compact"]) .settings-row--inline { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
-  html:not([data-width="compact"]) .settings-row--inline > .settings-ctl { order: 2; justify-self: stretch; }
-  html:not([data-width="compact"]) .settings-row--inline select, html:not([data-width="compact"]) .settings-row--inline .sw-select-wrap { width: 100% !important; }
+  html:not([data-width="compact"]) .settings-row--long { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+  html:not([data-width="compact"]) .settings-row--long > .settings-ctl { order: 2; justify-self: stretch; }
+  html:not([data-width="compact"]) .settings-row--long select, html:not([data-width="compact"]) .settings-row--long .sw-select-wrap { width: 100% !important; }
 }
 /* a control that sits under its label keeps the help below the control, as in the prototype */
 html:not([data-width="compact"]) .settings-row--stack > [data-settings-help] { order: 2; }

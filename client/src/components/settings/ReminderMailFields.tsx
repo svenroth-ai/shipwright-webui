@@ -25,8 +25,8 @@ const control = {
 } as const;
 const help = { fontSize: "12px", color: "var(--color-muted)" } as const;
 
-/** `inline`: a short control (a select) sits at the right end of the row on a wide screen (settings-cards.css). */
-function Field({ label, htmlFor, helpText, inline = false, children }: { label: string; htmlFor: string; helpText?: ReactNode; inline?: boolean; children: ReactNode }) {
+/** `inline`: a select sits at the right end of the row on a wide screen (settings-cards.css); `long`: its options are long, so a narrow card (a tablet) puts it under the label. */
+function Field({ label, htmlFor, helpText, inline = false, long = false, children }: { label: string; htmlFor: string; helpText?: ReactNode; inline?: boolean; long?: boolean; children: ReactNode }) {
   // Beside the label on a wide screen the field comes first; on a phone it follows its help text.
   const phone = useWidthClass() === "compact";
   const parts = [
@@ -40,7 +40,7 @@ function Field({ label, htmlFor, helpText, inline = false, children }: { label: 
     ) : null,
   ];
   return (
-    <div className={`flex flex-col gap-1${inline ? " settings-row--inline" : ""}`}>
+    <div className={`flex flex-col gap-1${inline ? " settings-row--inline" : ""}${long ? " settings-row--long" : ""}`}>
       <label htmlFor={htmlFor} className="font-medium settings-label" style={{ fontSize: "14px", color: "var(--color-text)" }}>
         {label}
       </label>
@@ -93,7 +93,7 @@ export function ReminderMailFields({
       >
         <input id="reminder-mail-sender" type="email" autoComplete="off" value={form.sender} onChange={(e) => set("sender", e.target.value)} style={control} />
       </Field>
-      <Field inline label="What to send" htmlFor="reminder-mail-format">
+      <Field inline long label="What to send" htmlFor="reminder-mail-format">
         <div>
           <WrappedSelect fill id="reminder-mail-format" value={form.format} selectedLabel={MAIL_FORMAT_LABELS[form.format]} onChange={(e) => set("format", e.target.value as MailFormat)} style={control}>
             {Object.entries(MAIL_FORMAT_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
@@ -158,7 +158,7 @@ export function ReminderMailFields({
           {passwordSet ? "Password: set" : "Password: not set"}
         </span>
       </Field>
-      <Field inline label="How often the server checks what is due" htmlFor="reminder-mail-interval">
+      <Field inline long label="How often the server checks what is due" htmlFor="reminder-mail-interval">
         <select id="reminder-mail-interval" value={form.checkInterval} onChange={(e) => set("checkInterval", e.target.value as CheckInterval)} style={control}>
           <option value="15m">every 15 minutes</option>
           <option value="1h">every hour</option>

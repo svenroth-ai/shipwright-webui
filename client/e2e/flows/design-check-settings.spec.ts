@@ -100,6 +100,12 @@ for (const { w, h, touch } of SIZES) {
         const card = await page.getByTestId("settings-reminder-mail").boundingBox();
         const swBox = await sw.boundingBox();
         expect(card!.x + card!.width - (swBox!.x + swBox!.width)).toBeLessThanOrEqual(32);
+        // a short drop-down sits at the right end of its row, beside the label (also on a tablet)
+        const time = page.locator("#reminder-mail-summary-time");
+        const timeBox = await time.boundingBox();
+        expect(card!.x + card!.width - (timeBox!.x + timeBox!.width)).toBeLessThanOrEqual(32);
+        const label = await page.locator("label[for=reminder-mail-summary-time]").boundingBox();
+        expect(timeBox!.y).toBeLessThan(label!.y + label!.height);
         // a text field takes the full card width
         const input = await page.locator("#reminder-mail-recipient").boundingBox();
         expect(input!.width).toBeGreaterThan(card!.width - 64);
