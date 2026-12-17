@@ -103,3 +103,4 @@ _Regenerate:_ `uv run {shared_root}/scripts/tools/rebuild_adr_index.py --project
 - [Shared surfaces for responsive pages and sheets](iterate-2026-12-12-3-pages-sheets-states-surfaces.md)
 - [One shared tooltip layer and one primary colour for launch actions](iterate-2026-12-17-design-check-controls-icon-tooltip.md)
 - [Settings pages share one card structure and visible field frames](iterate-2026-12-17-design-check-settings-settings-cards.md)
+- [Saved terminal screens obey history off, Clear and retention](iterate-2026-12-17-terminal-history-snapshot-promises.md)

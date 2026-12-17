@@ -58,7 +58,7 @@
  * pre-extraction guarantee: it is re-checked SYNCHRONOUSLY immediately before
  * the write enqueue (no await between), so a caller passing
  * `() => !entry.tornDown` aborts the write exactly when the old guard would
- * have. The kill/finalize path OMITS the predicate (its write MUST land — it
+ * have. The kill/finalize path passes only the clear fence (its write lands unless the user cleared; it
  * is the authoritative exit snapshot, fenced by kill-awaits-finalize-before-
  * clear).
  */
@@ -94,7 +94,7 @@ export interface WriteSnapshotPreservingLargerOpts {
    *  (kill sets tornDown + clear() unlinks the snapshot) lands in the gap;
    *  without this, the post-read write would re-create the just-wiped file.
    *  The flush path passes `() => !entry.tornDown`; the kill/finalize path
-   *  OMITS it (its write must land). See the RESURRECTION GUARD note above. */
+   *  passes only the user-clear fence (its write must land otherwise). See the RESURRECTION GUARD note above. */
   shouldProceed?: () => boolean;
 }
 

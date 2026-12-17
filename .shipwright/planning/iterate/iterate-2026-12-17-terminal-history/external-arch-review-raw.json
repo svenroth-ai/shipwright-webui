@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "**1. Should this mechanism exist?** No new standing mechanism \u2014 Option A is right: this changes machinery that already exists (snapshot writers, clear route, sweep), and the brief claims nothing new stands, correctly.\n\n**2. The smallest thing that would do** Option A: guard writes on the history-off flag, extend Clear to also unlink the snapshot and reset the live in-memory screen, and add snapshot deletion to the existing sweep. No new service, file, or gate.\n\n**3. What it costs to keep** Future changes to history/clear/sweep must now reason about the snapshot alongside the log \u2014 but that obligation already existed for the log path; this closes a gap rather than adding one. One real ongoing duty: the clear fence and in-flight-flush race must stay correct across future changes to the flush pipeline \u2014 that is a small invariant to document, which the ADR reversal record covers.\n\n**4. What it forecloses** none identified. Retaining snapshots (Option C) would have foreclosed little either way; A forecloses nothing future.\n\n**5. Findings**\n\n- Category: existence\n- Severity: low\n- Finding: Option B would remove state (the in-memory screen while history is off) rather than add rules \u2014 often the cheapest shape \u2014 but it changes user-visible behavior beyond the bug's scope and the unit's judgement to keep the live restore is recorded, so it is not smaller, just different.\n- Suggestion: keep A.\n\n- Category: proportionality\n- Severity: low\n- Finding: The snapshot sweep deletion is irreversible, but it is the same irreversibility the log retention sweep already has and users already understand; no extra gate or grace period is warranted.\n- Suggestion: reuse retention period as-is; do not add a tombstone or soft-delete.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "Choose A and extend the existing snapshot lifecycle to honor the history setting, Clear history, and retention through the machinery that already owns those operations.\n\nThe smallest change is to guard disk writes and replay while history is off, keep live in-memory restore, make the existing clear route delete the snapshot and reset the live copy behind a fence, and expire eligible snapshots in the existing boot and daily sweep.\n\nThe ongoing obligation is to apply those rules to any future snapshot writer or replay path and maintain snapshot expiry as part of the existing sweep.\n\nRetention forecloses recovery of an expired snapshot once the sweep deletes it.\n\nNo findings.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "architecture",
+  "capture": {
+    "run_id": "iterate-2026-12-17-terminal-history",
+    "at": "2026-12-17T17:44:45.888481+00:00"
+  },
+  "verdicts": {
+    "glm": "approve",
+    "openai": "approve"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=approve"
+  }
+}

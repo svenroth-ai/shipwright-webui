@@ -28,6 +28,7 @@ import { HeadlessMirror } from "./headless-mirror.js";
 import { IdleReaper, DEFAULT_IDLE_TIMEOUT_MS } from "./idle-reaper.js";
 import type { SnapshotRecord, SnapshotStore } from "./snapshot-store.js";
 import { writeSnapshotPreservingLarger } from "./snapshot-preserve.js";
+import { HistoryClearFence, resetLiveMirror } from "./terminal-history.js";
 import { BackpressureTelemetry, type BackpressureNotice } from "./backpressure-telemetry.js";
 import { ChunkedPtyWriter, type ChunkWriteScheduler } from "./pty-write-chunker.js";
 import { inferShellKind, isClaudeProgram, isWhitelistedShell, type ShellKind } from "./shell-kind.js";
@@ -348,6 +349,9 @@ export class PtyManager {
   private readonly scrollbackStore: ScrollbackStore | undefined;
   private readonly snapshotStore: SnapshotStore | undefined;
   private readonly headlessMirrorEnabled: boolean;
+  /** False while history is off: the live mirror still restores a running terminal, nothing goes to disk. */
+  private readonly snapshotPersist: boolean;
+  private readonly historyFence = new HistoryClearFence();
   private readonly expectedTerminalVersion: string;
   private createGate: PtyCreateGate | null = null; private spawnPreflight: ((taskId: string) => Promise<void>) | null = null;
   /** WU 4A2 — told when a pty's process is gone (any cause), after cleanup. */
@@ -402,6 +406,7 @@ export class PtyManager {
     // without a persistence path.
     this.headlessMirrorEnabled =
       (opts.headlessMirrorEnabled ?? false) && !!opts.snapshotStore;
+    this.snapshotPersist = !opts.scrollbackStore?.disabled;
     this.expectedTerminalVersion = opts.expectedTerminalVersion ?? "unknown";
     this.watchdogStuckThresholdBytes =
       opts.watchdogStuckThresholdBytes ?? 524_288; // 512 KiB
@@ -1028,29 +1033,21 @@ export class PtyManager {
    */
   async flushMirrorSnapshot(taskId: string): Promise<void> {
     const entry = this.entries.get(taskId);
-    if (!entry || !entry.mirror || !this.snapshotStore) return;
+    if (!entry || !entry.mirror || !this.snapshotStore || !this.snapshotPersist) return;
+    const unchanged = this.historyFence.unchangedSince(taskId, this.historyFence.current(taskId));
     try {
       const stable = await entry.mirror.serializeStable();
       // D01 #2 — re-check the captured entry on THIS tick: a flush that parked
       // at serializeStable across a delete's kill+clear must NOT re-land the file.
       if (entry.tornDown) return;
       const { cols, rows } = entry.mirror.dimensions;
-      // ADR-096 shared preservation gate — do NOT clobber a richer on-disk
-      // snapshot with a thinner mirror (see snapshot-preserve.ts). Same gate
-      // as finalizeMirrorSnapshot. Mirror is NOT disposed here (rule 21).
-      //
-      // shouldProceed re-checks entry.tornDown SYNCHRONOUSLY immediately
-      // before the write enqueue — the helper's unqueued `await store.read`
-      // yields the loop after the guard above, so a delete cascade that lands
-      // in that gap (kill sets tornDown + clear() unlinks the snapshot) MUST
-      // abort this write, or it would resurrect the just-wiped secret-bearing
-      // snapshot (doubt-review HIGH, iterate-2026-07-12). finalize OMITS this
-      // predicate — its kill-path write is authoritative and must land.
+      // ADR-096 gate; mirror NOT disposed (rule 21). shouldProceed re-checks tornDown (iterate-2026-07-12) and the
+      // clear fence (a user clear wins) SYNCHRONOUSLY before the write is queued.
       await writeSnapshotPreservingLarger(
         this.snapshotStore,
         taskId,
         { cols, rows, data: stable },
-        { caller: "flushMirrorSnapshot", shouldProceed: () => !entry.tornDown },
+        { caller: "flushMirrorSnapshot", shouldProceed: () => !entry.tornDown && unchanged() },
       );
     } catch (err) {
       // eslint-disable-next-line no-console
@@ -1058,6 +1055,13 @@ export class PtyManager {
         `[pty-manager] flushMirrorSnapshot failed for ${taskId}: ${(err as Error).message}`,
       );
     }
+  }
+
+  /** User-clear: fence off snapshot writes that serialized the old screen (bumped before AND after the reset), then wipe the live mirror in write order. Never throws. */
+  async clearHistory(taskId: string): Promise<void> {
+    this.historyFence.bump(taskId);
+    await resetLiveMirror(this.entries.get(taskId)?.mirror);
+    this.historyFence.bump(taskId);
   }
 
   /** Replace the placeholder subscription with the routes' real callbacks. */
@@ -1162,7 +1166,7 @@ export class PtyManager {
     // store the promise on the entry so BOTH onExit and kill() await the SAME
     // finalize (a synchronous onExit no longer drops kill()'s await). Failures
     // never propagate — finalizeMirrorSnapshot is best-effort/infallible.
-    if (entry.mirror && this.snapshotStore) {
+    if (entry.mirror && this.snapshotStore && this.snapshotPersist) {
       entry.finalizePromise = this.finalizeMirrorSnapshot(taskId, entry.mirror);
     } else {
       if (entry.mirror) { try { entry.mirror.dispose(); } catch { /* ignore */ } }
@@ -1193,6 +1197,7 @@ export class PtyManager {
     taskId: string,
     mirror: HeadlessMirror,
   ): Promise<void> {
+    const unchanged = this.historyFence.unchangedSince(taskId, this.historyFence.current(taskId));
     try {
       const stable = await mirror.serializeStable();
       const { cols, rows } = mirror.dimensions;
@@ -1201,7 +1206,7 @@ export class PtyManager {
           this.snapshotStore,
           taskId,
           { cols, rows, data: stable },
-          { caller: "finalizeMirrorSnapshot" },
+          { caller: "finalizeMirrorSnapshot", shouldProceed: unchanged },
         );
       }
     } catch (err) {

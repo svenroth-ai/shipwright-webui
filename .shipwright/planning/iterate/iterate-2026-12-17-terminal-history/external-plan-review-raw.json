@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "## Review Findings\n\n**Category: approach \u2014 Severity: medium**\n**Finding:** The `HistoryClearFence` epoch mechanism is the riskiest piece. The spec requires that \"a write already in flight\" cannot resurrect the old screen, and the plan handles this by ordering clear through the mirror's write queue and draining queued snapshot writes via `deleteIf`. But an in-flight PTY flush that has *already read* the mirror state before the fence check and writes after the drain will still land post-clear. The plan mentions \"fence-guarded flush/finalize\" but doesn't state whether the guard is a re-check after enqueue or only at entry.\n**Suggestion:** Define the invariant precisely: snapshot write must re-validate the epoch *inside* the per-task queue (i.e., the write job carries the epoch captured at flush start and `deleteIf`/write logic discards writes whose epoch predates the current clear epoch). Verify the \"clear vs in-flight flush\" probe actually exercises a flush parked *after* the serialize step, not merely one parked before.\n\n**Category: edge-case \u2014 Severity: medium**\n**Finding:** Clearing a *running* terminal's live mirror is specified, but clearing also implies the mirror's contents are wiped \u2014 what does the *attached client* see after clear? A running terminal with active output will produce new scrollback immediately; if the mirror is cleared mid-stream, partial ANSI sequences could be cut, producing a garbled replay on next attach.\n**Suggestion:** Clarify whether clear truncates at a frame boundary or does a hard reset of the mirror state; test with an active terminal producing colored/partial escape sequences across the clear boundary.\n\n**Category: risk \u2014 Severity: medium**\n**Finding:** `index.ts` change: \"no `snapshotStore.init()` while history is off.\" If history is toggled off\u2192on at runtime (if the setting is dynamic), the store may never be initialized and writes will silently fail or throw. The spec's history-off AC covers the on-switch case (\"a snapshot from before the switch is not replayed\") but the reverse transition isn't addressed in the plan.\n**Suggestion:** If the setting is restart-only, document that and ensure boot always initializes when enabled. If dynamic, add lazy init on first write or re-init on toggle; add a test for off\u2192on restart (which the probes mention \u2014 make sure the plan's index.ts edit handles it explicitly).\n\n**Category: approach \u2014 Severity: low**\n**Finding:** `snapshot-sweep.ts` as a separate module plus `deleteIf` plus a new `terminal-history.ts` orchestrator is borderline over-production for what is: (a) one route body calling two clears plus a mirror reset, (b) a retention filter in the existing sweep path. Three new abstractions (`HistoryClearFence`, `clearTerminalHistory`, `diskReplayStore`) for one route and one WS consumer.\n**Suggestion:** Consider folding the `.snapshot` retention check into the existing `ScrollbackStore.sweepExpired` (or a sibling method on the same store) rather than a new module, and putting `clearHistory` on PtyManager directly. Keep the fence \u2014 that's justified \u2014 but `diskReplayStore(...)` as an indirection for the WS ctx is a single-use wrapper; pass the store.\n\n**Category: risk \u2014 Severity: low**\n**Finding:** `snapshot-store.clear()` \"does not create a missing directory\" \u2014 good, but the WS replay path must also tolerate a store that was never initialized (history off at boot). `resolveReplaySnapshot`/`tryReadSnapshot` need a disabled guard, not just an empty directory, otherwise reads may throw on a missing root.\n**Suggestion:** Explicit disabled/no-init guard in the replay read path; add a probe for replay when the directory doesn't exist at all (the plan lists \"history off with no directory\" \u2014 confirm it covers the *read* path, not just writes).\n\n**Category: dependency \u2014 Severity: low**\n**Finding:** The sweep AC requires retention deletion \"also while history is off\" \u2014 but the verified current code shows `sweepExpired` \"returns early when disabled.\" The plan's boot/daily snapshot sweep in `index.ts` must be independent of the scrollback store's disabled early-return, and the new sweep must skip tasks with running terminals (it says \"active re-checked inside the per-task queue\" \u2014 re-check *running* too).\n**Suggestion:** Ensure the snapshot sweep's liveness check re-evaluates both task-active and terminal-running status at delete time, not from a pre-computed list, since a terminal can start between listing and deletion.\n\n**Category: security \u2014 Severity: low**\n**Finding:** Clear and sweep now delete files; ensure task IDs used in filename construction in `deleteIf`/sweep can't traverse outside the scrollback directory (path join with an unvalidated taskId). If existing stores already sanitize, no change needed \u2014 but the new sweep module is new code and should reuse the store's path resolution rather than building paths itself.\n**Suggestion:** Route all path construction through the existing store helpers.\n\n## Overall Assessment\n\nThe approach is fundamentally sound \u2014 the defect diagnosis is verified against real code and the alternative (dropping live restore) was correctly rejected. The main revision needed is tightening the fence-epoch semantics for in-flight writes and confirming the off\u2192on re-init path; the new module count could be trimmed but isn't blocking.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "1. **Category** edge-case \u00b7 **Severity** high  \n   **Finding.** The fence covers flush and finalize, but the plan leaves replay ordering unspecified. A viewer attaching during clear can capture the old mirror or read the old snapshot and receive it after the clear succeeds. A flush started after the epoch advances but before the mirror reset finishes can also capture the old screen under the new epoch.  \n   **Suggestion.** Make clear a per-task barrier shared by snapshot capture and replay. Invalidate work that began before clear, and hold new captures and replay until the mirror reset and disk deletion finish. Add a test that pauses a replay before delivery and completes a clear while it waits.\n\n2. **Category** risk \u00b7 **Severity** medium  \n   **Finding.** RIS resets terminal state as well as screen contents. Because the reset is injected only into the mirror, a running editor or other full-screen application can continue emitting incremental output that assumes the previous cursor position, modes, and active buffer. A later attach can then restore a screen that misinterpreted output produced after clear.  \n   **Suggestion.** Use the narrowest mirror operation that erases visible cells and scrollback while preserving the state needed to interpret subsequent PTY output. Verify with an alternate-screen application that emits incremental output after clear.\n\n3. **Category** edge-case \u00b7 **Severity** medium  \n   **Finding.** The sweep plans to recheck activity inside the per-task queue, but a snapshot can also become younger between the directory scan and deletion. A queued write can refresh a candidate, and the terminal can stop before the sweep reaches it, leaving the task eligible by activity but the snapshot ineligible by age.  \n   **Suggestion.** Recheck the current file\u2019s retention timestamp inside the same queue immediately before unlinking. Once it is eligible, perform the deletion under that queue and cover the stale-candidate case with a test.\n\nKeeping the live mirror while gating disk writes and replay is a sound fit for the change. Clear needs a shared ordering guarantee, and the sweep needs to verify age at deletion time. This review is based on the supplied plan because workspace commands were blocked.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "iterate",
+  "capture": {
+    "run_id": "iterate-2026-12-17-terminal-history",
+    "at": "2026-12-17T17:42:38.697365+00:00"
+  },
+  "verdicts": {
+    "glm": "revise",
+    "openai": "revise"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=revise, openai=revise"
+  }
+}

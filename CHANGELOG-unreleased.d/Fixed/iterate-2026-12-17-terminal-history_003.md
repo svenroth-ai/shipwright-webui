@@ -1,0 +1,1 @@
+Saved terminal screens older than the retention period are now deleted for tasks that are not active and have no running terminal, also while history is off (irreversible); a done task shows a blank terminal after the retention period.

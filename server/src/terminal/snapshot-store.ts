@@ -15,29 +15,14 @@
  *
  *     # shipwright-snapshot v2 xterm@6.0.0 120x30
  *
- * Header semantics (external review OpenAI #8 — disambiguation):
- *   `<cols>x<rows>` is the FINAL terminal size at the moment the
- *   snapshot was written (i.e. the pty's last-known dimensions before
- *   pty.kill / pty.onExit). It is NOT initial size, and resize history
- *   is NOT preserved. Iterate A is write-only; the consumer in Iterate
- *   B uses these dims to construct a replay-time Terminal of matching
- *   shape so the serialize→write idempotence (M2) holds.
+ * Header: `<cols>x<rows>` is the FINAL terminal size when the snapshot was written (not the initial
+ * size, no resize history); the replay Terminal is built to that shape so serialize->write idempotence
+ * (M2) holds.
  *
- * Version semantics:
- *   - `v2` is the current envelope version. Bumped from `v1` in Iterate
- *     I (ADR-097) when @xterm/headless was upgraded 5.5.0 → 6.0.0. The
- *     loader rejects v1 with `unknown_version` — pre-upgrade tasks
- *     surface as "no replay envelope, blank terminal with live shell"
- *     (per ADR-087 trade-off). Bump on incompatible header changes
- *     (e.g. adding a hash field, JSON envelope, or any future xterm
- *     major where the addon-serialize byte-stream is not guaranteed
- *     parser-compatible across versions).
- *   - `xterm@<version>` is the @xterm/headless / @xterm/addon-serialize
- *     PINNED version that produced the payload (architecture
- *     invariant #4 in the plan-of-record, amended in ADR-097). On read,
- *     the caller MAY reject snapshots whose terminalVersion does not
- *     match the currently-pinned version — Iterate A only embeds it;
- *     Iterate B wires the strict-match policy at the replay path.
+ * Version: `v2` is the current envelope (v1 -> v2 in ADR-097 with the @xterm/headless 5.5.0 -> 6.0.0
+ * upgrade; the loader rejects v1 with `unknown_version`, so such tasks replay nothing, ADR-087).
+ * `xterm@<version>` is the PINNED @xterm/headless version that produced the payload; the replay path
+ * applies the strict-match policy. Bump on any incompatible header change.
  *
  * Path-safety: reuses the same UUID + realpath patterns as
  * scrollback-store.ts. UUID format is validated on every public method;
@@ -101,7 +86,7 @@ export function _resetTerminalVersionCacheForTesting(): void {
   cachedTerminalVersion = null;
 }
 
-const UUID_PATTERN = /^[0-9a-fA-F-]{36}$/;
+export const UUID_PATTERN = /^[0-9a-fA-F-]{36}$/;
 // ADR-097: bumped from v1 to v2 when @xterm/headless was upgraded
 // 5.5.0 → 6.0.0. Loader rejects v1 (and any other unknown version)
 // with `unknown_version`; the caller (replay-snapshot.ts) treats that
@@ -179,8 +164,7 @@ export class SnapshotStore {
    * scrollback-store's per-task queue. Read/has stay unqueued (they touch
    * only the FINAL `.snapshot`; rename is atomic vs concurrent readers).
    * clear() drains this queue (onIdle) BEFORE unlinking the final AND before
-   * sweeping tmp strays (D19/F26), so no live rename can race the wipe. The
-   * crypto.randomBytes(4) tmp suffix is a belt-AND-braces second defense.
+   * sweeping tmp strays (D19/F26), so no live rename can race the wipe.
    */
   private readonly writeQueues = new Map<string, PQueue>();
 
@@ -326,10 +310,7 @@ export class SnapshotStore {
   }
 
   /**
-   * Best-effort variant — used by task-delete cascade (Iterate C
-   * MEDIUM-B1 fix). Silently no-ops on malformed taskId; logs warn on
-   * any clear failure but does not throw. Mirrors scrollback-store's
-   * `clearBestEffort` contract.
+   * Best-effort variant for the task-delete cascade: no-op on a malformed taskId, warns instead of throwing.
    */
   async clearBestEffort(taskId: string): Promise<void> {
     if (!UUID_PATTERN.test(taskId)) return;
@@ -363,6 +344,8 @@ export class SnapshotStore {
       }
       this.writeQueues.delete(taskId);
     }
+    // Nothing was ever written (history off): do not create the directory just to clear it.
+    if (!this.resolvedDir && !(await fsAsync.stat(this.dir).catch((e: NodeJS.ErrnoException) => { if (e.code === "ENOENT") return null; throw e; }))) return;
     const dir = await this.ensureDirResolved();
     const target = await this.resolveTargetPath(taskId);
     try {
@@ -371,6 +354,22 @@ export class SnapshotStore {
       if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
     }
     await clearTaskSnapshotTmp({ dir, taskId });
+  }
+
+  /** Retention sweep: in the per-task write queue, delete when `ageOk` still holds and (checked last, no await before the unlink) `inactive`. */
+  async deleteIf(taskId: string, ageOk: () => Promise<boolean>, inactive: () => boolean): Promise<boolean> {
+    this.validateTaskId(taskId);
+    try {
+      const removed = await this.getOrCreateWriteQueue(taskId).add(async () => {
+        const target = await this.resolveTargetPath(taskId);
+        if (!(await ageOk()) || !inactive()) return false;
+        await fsAsync.unlink(target);
+        return true;
+      });
+      return removed === true;
+    } finally {
+      await this.releaseQueue(taskId);
+    }
   }
 
   /**
