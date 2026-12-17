@@ -145,6 +145,8 @@ describe("authenticated proposal observation evidence", () => {
     { n: 8 },
     { time: "2026-12-15T10:01:00.000Z" },
     { source: "codex" },
+    { provenance: "work-outcome" },
+    { provenance: "unknown" },
     { text: ["not", "a string"] },
     { project: "C:\\private\\project" },
   ])("withholds mismatched or malformed evidence fields %j", async (change) => {

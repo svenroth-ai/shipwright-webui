@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { useState, type ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { AssistantDestinations } from "./AssistantDestinations";
 import { AssistantObservationScope } from "./AssistantObservationScope";
 import { OrgDaemonControls } from "./OrgDaemonControls";
 import { INITIAL_STATE } from "../wizard/AssistantWizard/assistantWizardState";
@@ -19,6 +20,36 @@ const session = "12345678-1234-4123-8123-123456789abc";
 afterEach(() => vi.unstubAllGlobals());
 
 describe("organisation controls", () => {
+  it("keeps message access separate for two clients with the same session ID", async () => {
+    let targets: unknown[] = [];
+    const requests: unknown[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.includes("observation-sources")) return reply({ projects: ["C:/Alpha"], incomplete: false,
+        claude: [{ sessionId: session, project: "C:/Alpha", at: "" }],
+        codex: [{ threadId: session, project: "C:/Alpha", rollout: "sessions/test.jsonl", at: "" }] });
+      if (!url.includes("message-destinations")) return reply([]);
+      if (init?.method === "POST") {
+        const body = JSON.parse(String(init.body));
+        targets = body.targets;
+        requests.push(body);
+        return reply({ saved: true });
+      }
+      return reply({ rev: requests.length + 1, targets, editable: true });
+    }));
+    show(<AssistantDestinations id="observer" stage="proposes" />);
+    fireEvent.click(screen.getByRole("button", { name: "Manage destinations" }));
+    const picker = await screen.findByRole("combobox", { name: "Destination session" });
+    const codex = within(picker).getByRole("option", { name: /Codex/ }) as HTMLOptionElement;
+    expect(screen.queryByRole("button", { name: "Allow session" })).not.toBeInTheDocument();
+    fireEvent.change(picker, { target: { value: codex.value } });
+    fireEvent.click(screen.getByRole("button", { name: "Allow session" }));
+    const remove = await screen.findByRole("button", { name: "Remove access" });
+    expect(requests).toEqual([{ rev: 1, targets: [{ client: "codex", project: "C:/Alpha", sessionId: session, expiresAt: expect.any(String) }] }]);
+    fireEvent.click(remove);
+    await screen.findByText("No sessions allowed.");
+    expect(requests[1]).toEqual({ rev: 2, targets: [] });
+  });
+
   it("shows the setup step once and saves the selected folders and projects @FR-01.73", async () => { // @covers FR-01.73
     const fetch = vi.fn(async (_url, init) => init?.method === "POST"
       ? reply({ setup: "blocked", findings: ["setup-folders"] })
@@ -163,9 +194,20 @@ describe("organisation controls", () => {
     fireEvent.click(within(screen.getByRole("group", { name: "Codex" })).getByRole("button", { name: "Show full session IDs" }));
     expect([...document.querySelectorAll("code")].some((node) => node.textContent === session)).toBe(true);
     fireEvent.click(screen.getByRole("checkbox", { name: new RegExp(`Registered Alpha.*${session}`) }));
+    const learn = screen.getByRole("checkbox", { name: "Learn from me" });
+    const work = screen.getByRole("checkbox", { name: "Follow the work" });
+    expect(learn).toBeChecked();
+    expect(work).not.toBeChecked();
+    fireEvent.click(work);
+    expect(learn).toBeChecked();
+    expect(work).toBeChecked();
+    fireEvent.click(learn);
+    fireEvent.click(work);
+    expect(screen.getByRole("button", { name: "Save observation access" })).toBeDisabled();
+    fireEvent.click(work);
     fireEvent.click(screen.getByRole("button", { name: "Save observation access" }));
     await screen.findByRole("button", { name: "Manage observation access" });
     const write = fetch.mock.calls.find(([, init]) => init?.method === "POST");
-    expect(JSON.parse(write?.[1]?.body ?? "")).toMatchObject({ rev: 2, sources: { claude: { mode: "none" }, codex: { sessions: [{ threadId: session }] } } });
+    expect(JSON.parse(write?.[1]?.body ?? "")).toMatchObject({ rev: 2, sources: { modes: { codex: { learnFromMe: false, followWork: true } }, claude: { mode: "none" }, codex: { sessions: [{ threadId: session }] } } });
   });
 });

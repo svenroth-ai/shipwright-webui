@@ -43,6 +43,7 @@ import { MailFailedBanner } from "./inbox/MailFailedBanner";
 import { useReminderMail } from "../hooks/useReminderMail";
 import { useFoldReminders } from "./inbox/FoldReminders";
 import { useAssistantItems } from "./inbox/AssistantItems";
+import { InboxSessionDrafts, useSessionDrafts } from "./inbox/InboxSessionDrafts";
 import { InboxPendingLearnings, usePendingLearnings } from "./inbox/InboxPendingLearnings";
 import { InboxLateSources } from "./inbox/InboxLateSources";
 import { useLateSlot } from "./inbox/useLateSlot";
@@ -92,6 +93,8 @@ export default function InboxPage() {
   // The app shell already reads the org chart. Observe it without issuing another GET from Inbox.
   const checkLearnings = useOrgChartPresence(false) === "present" && !away;
   const pendingLearnings = usePendingLearnings(checkLearnings);
+  const drafts = useSessionDrafts(checkLearnings);
+  const draftCount = checkLearnings && !drafts.isError ? drafts.data?.proposals?.length ?? 0 : 0;
   const learningCount = checkLearnings && !pendingLearnings.isError ? pendingLearnings.data?.entries.length ?? 0 : 0;
   const learningIssue = checkLearnings && (pendingLearnings.isError || (pendingLearnings.data?.ambiguous ?? 0) > 0);
   const isLoading = !away && (sessionsLoading || tasksLoading || reminders.isLoading || mail.isPending);
@@ -103,7 +106,7 @@ export default function InboxPage() {
   // Not placed while the task list loads (a watcher would land in Unassigned, then move).
   const placeable = useMemo(() => (tasksLoading ? NO_WATCHERS : assistantItems.items.filter((i) => isWatcherItem(i) && inboxListed(i))), [tasksLoading, assistantItems.items]);
   const lateItems = useMemo(() => assistantItems.items.filter((i) => !isWatcherItem(i)), [assistantItems.items]);
-  const openCount = sessionCount + reminders.entries.length + folds.reminders.length + lateItems.length + placeable.length + learningCount;
+  const openCount = sessionCount + reminders.entries.length + folds.reminders.length + lateItems.length + placeable.length + learningCount + draftCount;
   const nameOf = (id: string): string => projectsById.get(id)?.name ?? id;
   const { ui: reminderUi, startModal } = useReminderActions();
   const [newOpen, setNewOpen] = useState(false);
@@ -263,8 +266,9 @@ export default function InboxPage() {
                   )}
                   <InboxLateSources {...late} at="top" part="items" />
                   {slot === "top" && checkLearnings && <InboxPendingLearnings query={pendingLearnings} />}
+                  {checkLearnings && <InboxSessionDrafts query={drafts} />}
 
-                  {!away && !latePending && !hasGroups && !reminders.problems.any && folds.reminders.length === 0 && lateItems.length === 0 && learningCount === 0 && !learningIssue && (
+                  {!away && !latePending && !hasGroups && !reminders.problems.any && folds.reminders.length === 0 && lateItems.length === 0 && learningCount === 0 && !learningIssue && !draftCount && !(checkLearnings && drafts.isError) && (
                     <InboxEmptyState />
                   )}
 

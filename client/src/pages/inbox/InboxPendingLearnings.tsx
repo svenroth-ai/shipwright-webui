@@ -20,7 +20,7 @@ export function InboxPendingLearnings({ query }: { query: ReturnType<typeof useP
   return (
     <div data-testid="inbox-pending-learnings">
       {entries.length > 0 && (
-        <div className="inbox-banner is-info">
+        <div className="inbox-banner is-assistant">
           <Sparkles size={16} aria-hidden="true" />
           <div className="inbox-banner-body">
             {learnings > 0 && <div>{learnings} learning {learnings === 1 ? "proposal needs" : "proposals need"} your review.</div>}

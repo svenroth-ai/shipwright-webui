@@ -74,6 +74,7 @@ import type { CreateAvailabilityView } from "../types/org-assistant-wizard.js";
 import { orgWriteGuard } from "./org-write-guard.js";
 import { projected, REASON_SLUG } from "./org-assistant-wizard-reply.js";
 import { daemonView, mountDaemonControl } from "./org-daemon-control.js";
+import { mountSessionMessages } from "./org-session-messages.js";
 import { mountOrgOnboarding } from "./org-onboarding.js";
 
 export { REASON_SLUG };
@@ -179,6 +180,7 @@ export function createAssistantWizardRouter(deps: AssistantWizardRouteDeps): Hon
   const capBody = bodyLimit({ maxSize: MAX_BODY_BYTES, onError: (c) => c.json({ error: "body_too_large" }, 413) });
   mountDaemonControl(app, { checkout: deps.leadwrightCheckoutRoot, ...operatorOptions, guard: deps.operatorGuard, read: runCli, write: runOperatorCli }, capBody);
   mountOrgOnboarding(app, deps, capBody, runCli, runOperatorCli);
+  mountSessionMessages(app, deps, capBody, runOperatorCli);
   const skillChecks = new Map<string, Promise<LeadwrightCliOutcome>>();
   let liveSkillChecks = 0;
 

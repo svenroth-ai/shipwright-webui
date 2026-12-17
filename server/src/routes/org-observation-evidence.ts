@@ -44,6 +44,8 @@ function proposalEvidence(deps: OrgFileReadDeps, timestamp: string, leadId: stri
 
 function projectObservation(value: unknown, ref: ExcerptRef) {
   if (value === null || typeof value !== "object" || Array.isArray(value)) return null;
+  // This view is exclusively for evidence attributed to a human preference.
+  if (Object.hasOwn(value, "provenance")) return null;
   const { session, time, n, text, source, context, project, truncated, contextTruncated } = value as Record<string, unknown>;
   const expectedSource = CODEX_KEY.test(ref.session) ? "codex" : "claude";
   if (session !== ref.session || time !== ref.time || n !== Number(ref.message) || typeof text !== "string") return null;

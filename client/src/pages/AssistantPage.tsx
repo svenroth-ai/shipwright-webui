@@ -28,6 +28,7 @@ import { DetailProvider } from "../components/common/detailSelection";
 import { LeadwrightNotSetUp } from "../components/org/LeadwrightNotSetUp";
 import { AssistantJob } from "../components/org/assistant/AssistantJob";
 import { AssistantObservationStatus } from "../components/org/assistant/AssistantObservationStatus";
+import { AssistantDestinations } from "../components/org/AssistantDestinations";
 import { AssistantObservationScope } from "../components/org/AssistantObservationScope";
 import { AssistantSettings } from "../components/org/assistant/AssistantSettings";
 import { AssistantDoingNow, AssistantWaiting } from "../components/org/assistant/AssistantSections";
@@ -73,6 +74,7 @@ function AssistantBody({ view }: { view: AssistantPageView }) {
             <AssistantLearned id={view.id} skill={view.skill} />
             <AssistantObservationStatus id={view.id} />
             <ObservationScopeLink id={view.id} stage={view.stage} />
+            <AssistantDestinations id={view.id} stage={view.stage} />
             <AssistantFinished view={view} />
           </div>
         </div>

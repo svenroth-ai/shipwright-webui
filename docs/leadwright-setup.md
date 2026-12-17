@@ -161,3 +161,45 @@ previous version if it is still available.
 Claude reviews the chosen learning, skill instructions and relevant skill
 files. Only use material appropriate for model review. Generating a
 suggestion is separate from reviewing a learning or enabling an output check.
+
+## Observe work and review messages
+
+Open an assistant and choose **Manage observation access**. For each client,
+select individual sessions or a project. Choose either or both options.
+
+* **Learn from me** uses your instructions and corrections. This is the
+  default for existing observation sources.
+* **Follow the work** tracks what the agent reports. An agent's report
+  can inform a review even when you say nothing. It does not establish a
+  personal preference.
+
+Watching a project grants no permission to contact its sessions.
+A Watches assistant cannot send notes. With Proposes, review drafts in
+**Inbox > Review messages**. Approval keeps the draft unsent.
+**Queue message** makes it available for the next prompt in that session.
+A budget stop, a spending cap or missing pickup prevents manual queueing.
+
+### Connect a receiving session
+
+1. Open **Message access > Manage destinations**. Check the project,
+   client and session ID. Choose how long to allow access, then **Allow session**.
+2. Under **Delivery settings**, expand the one-time setup for Claude Code
+   or Codex. On the Leadwright computer, open the local WebUI and choose
+   **Preview settings**. Review the two entries under **View settings**.
+   Merge them with your existing settings as shown. Keep existing entries.
+3. Reopen the client, check both entries with `/hooks` and review any trust
+   prompts. Choose **Enable pickup** for that session in the WebUI.
+   This does not start a session or interrupt ongoing work.
+4. Try a disposable session first. After its next prompt, check **Message history**.
+   A receipt confirms delivery only. If no receipt arrives after handoff,
+   check the session before sending another note. There is no automatic retry.
+
+With Acts, **Allow without review** is a separate choice per session.
+Choose a daily limit of one to four messages. Only your own input can
+support this shortcut. Use **Require my review** to turn it off.
+The receiving session may use additional tokens. Leave spending limits in
+place if you need them. You can still review drafts.
+
+Use **Cancel message** to withdraw a queued note before pickup.
+**Disable pickup** stops the connection. **Remove access** revokes the
+destination independently of observation.

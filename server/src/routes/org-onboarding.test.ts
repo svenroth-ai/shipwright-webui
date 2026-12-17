@@ -170,6 +170,38 @@ describe("organisation onboarding and daemon control", () => {
   });
 
   // @covers FR-01.73
+  it("previews only the matching pair of native hooks on the local setup origin", async () => {
+    const { app, runOperatorCli } = setup({ setupPort: 5173 });
+    const path = base + "/message-hooks";
+    const handler = { type: "command", command: "C:/node.exe", args: ["C:/app/session-message-hook.js", "claude", "--config", "C:/app/setup.json"], timeout: 20 };
+    const pair = [{ hooks: [handler] }];
+    const settings = { hooks: { UserPromptSubmit: pair, Stop: pair } };
+    expect((await app.request(path, post({ client: "claude" }, { ...SAME_ORIGIN, "sec-fetch-site": "same-site" }))).status).toBe(403);
+    expect(runOperatorCli).not.toHaveBeenCalled();
+    runOperatorCli.mockResolvedValueOnce(ok({ client: "claude", settings: { ...settings, other: "internal" } }))
+      .mockResolvedValueOnce(ok({ client: "codex", settings }));
+    expect(await (await app.request(path, post({ client: "claude" }))).json()).toEqual({ settings });
+    expect((await app.request(path, post({ client: "codex" }))).status).toBe(503);
+  });
+
+  // @covers FR-01.73
+  it("limits destinations to operator requests and keeps internal checkpoints off the wire", async () => {
+    const { app, runOperatorCli } = setup();
+    const path = base + "/observer/message-destinations";
+    const target = { client: "codex", project: "C:/work", sessionId: "12345678-1234-4123-8123-123456789abc", expiresAt: "2028-01-01T00:00:00Z" };
+    const stored = { ...target, checkpoint: "internal" };
+    runOperatorCli.mockResolvedValueOnce(ok({ id: "observer", assistant: { rev: 7, status: "active", stage: "acts", budget: { usd: 3 }, messageDestinations: [stored] } }));
+    expect(await (await app.request(path, browserRead)).json()).toEqual({ rev: 7, targets: [target], editable: true, automatic: {}, capped: true, canAutomate: false });
+    expect((await app.request(path, post({ rev: 7, targets: [target, target] }))).status).toBe(400);
+    runOperatorCli.mockResolvedValueOnce(ok({ id: "observer" }));
+    expect((await app.request(path, post({ rev: 7, targets: [stored] }))).status).toBe(200);
+    expect(runOperatorCli).toHaveBeenLastCalledWith("C:/lw", ["state", "update", "observer", "--group", "messaging", "--if-match", "7"],
+      expect.objectContaining({ input: { change: { messageDestinations: [target] } } }));
+    runOperatorCli.mockResolvedValueOnce(ok({ id: "observer" }));
+    expect((await app.request(path, post({ rev: 8, targets: [] }))).status).toBe(200);
+  });
+
+  // @covers FR-01.73
   it("reads archived scopes and checks revision and assistant id when saving", async () => {
     const { app, runCli, runOperatorCli } = setup();
     const scope = base + "/observer/observation-scope";

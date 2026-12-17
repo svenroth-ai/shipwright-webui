@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { fetchObservationCatalog, type ObservationSources, type SourceChoice } from "../../lib/assistantWizardApi";
+import { fetchObservationCatalog, type ObservationMode, type ObservationSources, type SourceChoice } from "../../lib/assistantWizardApi";
 import { WrappedSelect } from "../common/WrappedSelect";
 import { useProjects } from "../../hooks/useProjects";
 import { baseName } from "../../lib/sessionInfoFormat";
@@ -8,8 +8,12 @@ import type { Project } from "../../types";
 
 export const NO_OBSERVATION: ObservationSources = { claude: { mode: "none" }, codex: { mode: "none" } };
 export function completeObservationChoice(sources: ObservationSources): boolean {
-  return [sources.claude, sources.codex].every((value) => value.mode === "none" ||
-    (value.mode === "projects" ? value.projects.length > 0 : value.sessions.length > 0));
+  return (["claude", "codex"] as const).every((client) => {
+    const source = sources[client];
+    const mode = sources.modes?.[client];
+    return source.mode === "none" || ((!mode || mode.learnFromMe || mode.followWork) &&
+      (source.mode === "projects" ? source.projects.length > 0 : source.sessions.length > 0));
+  });
 }
 
 type Session = { project: string };
@@ -18,7 +22,7 @@ const sessionDay = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone
 const sessionTime = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
 const rolloutTime = /^(\d{4}-\d{2}-\d{2})T([01]\d|2[0-3])-([0-5]\d)-([0-5]\d)$/;
 
-function sessionDate(at: string | undefined): { label: string; dateTime: string } | undefined {
+export function sessionDate(at: string | undefined): { label: string; dateTime: string } | undefined {
   if (!at) return undefined;
   const rollout = rolloutTime.exec(at);
   if (rollout) {
@@ -42,7 +46,7 @@ function projectPathKey(path: string): string {
     : path.replace(/\/+$/, "") || "/";
 }
 
-function observationProjectLabels(paths: readonly string[], registry: readonly Project[]): Map<string, ProjectLabel> {
+export function observationProjectLabels(paths: readonly string[], registry: readonly Project[]): Map<string, ProjectLabel> {
   const projects = registry.filter((project) => !project.synthesized && project.name.trim() && project.path);
   const labels = paths.map((projectPath) => {
     const exact = projects.filter((project) => project.path === projectPath);
@@ -57,7 +61,7 @@ function observationProjectLabels(paths: readonly string[], registry: readonly P
   }]));
 }
 
-function ProjectName({ project, labels }: { project: string; labels: ReadonlyMap<string, ProjectLabel> }) {
+export function ProjectName({ project, labels }: { project: string; labels: ReadonlyMap<string, ProjectLabel> }) {
   const label = labels.get(project);
   return <>
     <span className="block font-medium">{label?.name ?? project}</span>
@@ -70,7 +74,8 @@ const modes = {
   projects: "Entire selected projects, including future sessions",
 };
 
-function SourceFields<T extends Session>({ label, value, set, projects, sessions, idOf, labels }: {
+function SourceFields<T extends Session>({ label, value, set, projects, sessions, idOf, labels, focus, onFocusChange }: {
+  focus: ObservationMode; onFocusChange: (next: ObservationMode) => void;
   label: string; value: SourceChoice<T>; set: (value: SourceChoice<T>) => void;
   projects: readonly string[]; sessions: readonly (T & { at: string })[]; idOf: (item: T) => string;
   labels: ReadonlyMap<string, ProjectLabel>;
@@ -145,6 +150,18 @@ function SourceFields<T extends Session>({ label, value, set, projects, sessions
         </div>}
         </>
       )}
+      {value.mode !== "none" && <div className="grid gap-2 border-t border-stone-200 pt-3">
+        <span className="font-medium">What to observe</span>
+        {([
+          ["learnFromMe", "Learn from me", "Notice how you give instructions and correct the work."],
+          ["followWork", "Follow the work", "Track what the agent reports, even when you don’t reply. Its decisions aren’t treated as yours."],
+        ] as const).map(([key, title, detail]) => <label className="org-choice sw-switch-row" key={key}>
+          <input type="checkbox" className="sw-switch" checked={focus[key]} aria-label={title}
+            onChange={(event) => onFocusChange({ ...focus, [key]: event.target.checked })} />
+          <span><span className="block font-medium">{title}</span><span className="org-meta block">{detail}</span></span>
+        </label>)}
+        {!focus.learnFromMe && !focus.followWork && <p role="alert">Choose at least one option or turn off observation for {label}.</p>}
+      </div>}
     </fieldset>
   );
 }
@@ -154,6 +171,20 @@ export function ObservationSourceFields({ value, set, assistant }: { value: Obse
   const [session, setSession] = useState<string>();
   const id = useId();
   const registry = useProjects();
+  function preferences(client: "claude" | "codex") {
+    return {
+      focus: value.modes?.[client] ?? { learnFromMe: true, followWork: false },
+      onFocusChange: (next: ObservationMode) => set({ ...value, modes: { ...value.modes, [client]: next } }),
+    };
+  }
+  function updateSource(next: ObservationSources, client: "claude" | "codex") {
+    if (next[client].mode === "none" && next.modes) {
+      next.modes = { ...next.modes };
+      delete next.modes[client];
+      if (!Object.keys(next.modes).length) delete next.modes;
+    }
+    set(next);
+  }
   const valid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(search.trim());
   const catalog = useQuery({ queryKey: ["org-observation-catalog", assistant, session], queryFn: () => fetchObservationCatalog(session, assistant), retry: false });
   const current = catalog.isError ? undefined : catalog.data;
@@ -183,9 +214,9 @@ export function ObservationSourceFields({ value, set, assistant }: { value: Obse
         <p role="status">{catalog.isError ? "Available sources could not be listed." : "The source list is incomplete."}</p>
         <button type="button" className="btn-outline btn-row-level" disabled={catalog.isFetching} onClick={() => void catalog.refetch()}>Check again</button>
       </div>}
-      <SourceFields label="Claude Code" value={value.claude} set={(claude) => set({ ...value, claude })} projects={current?.projects ?? []} labels={labels}
+      <SourceFields label="Claude Code" value={value.claude} {...preferences("claude")} set={(claude) => updateSource({ ...value, claude }, "claude")} projects={current?.projects ?? []} labels={labels}
         sessions={current?.claude ?? []} idOf={(session) => session.sessionId} />
-      <SourceFields label="Codex" value={value.codex} set={(codex) => set({ ...value, codex })} projects={current?.projects ?? []} labels={labels}
+      <SourceFields label="Codex" value={value.codex} {...preferences("codex")} set={(codex) => updateSource({ ...value, codex }, "codex")} projects={current?.projects ?? []} labels={labels}
         sessions={current?.codex ?? []} idOf={(session) => session.threadId} />
     </div>
   );

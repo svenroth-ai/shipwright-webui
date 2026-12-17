@@ -76,7 +76,9 @@ export type DaemonView = NonNullable<AssistantCreatedView["daemon"]>;
 export type ClaudeObservation = { sessionId: string; project: string };
 export type CodexObservation = { threadId: string; rollout: string; project: string };
 export type SourceChoice<T> = { mode: "none" } | { mode: "projects"; projects: string[] } | { mode: "sessions"; sessions: T[] };
+export type ObservationMode = { learnFromMe: boolean; followWork: boolean };
 export interface ObservationSources {
+  modes?: Partial<Record<"claude" | "codex", ObservationMode>>;
   claude: SourceChoice<ClaudeObservation>;
   codex: SourceChoice<CodexObservation>;
 }
@@ -198,6 +200,46 @@ export async function fetchObservationCatalog(session?: string, assistant?: stri
   if (session !== undefined) query.set("session", session);
   if (assistant !== undefined) query.set("assistant", assistant);
   return json(await call(`${BASE}/observation-sources${query.size ? `?${query}` : ""}`));
+}
+
+export type MessageTarget = { client: "claude" | "codex"; project: string; sessionId: string; expiresAt: string };
+export type DestinationAccess = { automatic?: Record<string, number>; capped?: boolean; canAutomate?: boolean; rev: number; targets: MessageTarget[]; editable: boolean };
+export interface SessionDraft {
+  delivery: "unsent" | "queued" | "handed-off" | "acknowledged";
+  pickupExpiresAt?: string;
+  rejected: boolean;
+  id: string;
+  revision: number;
+  assistant: string;
+  text: string;
+  destination: MessageTarget;
+  provenance: "operator-input" | "work-outcome";
+  quote: string;
+  approved: boolean;
+}
+export type MessageAccessChange = { kind: "connection"; action: "status" | "enable" | "disable" } |
+  { kind: "automation"; action: "enable"; maxPerDay: number } | { kind: "automation"; action: "disable" };
+export async function messageAccess(id: string, revision: number, target: string, change: MessageAccessChange): Promise<{ enabled: boolean }> {
+  return json(await call(`${BASE}/session-messages/${encodeURIComponent(id)}/access`, postJson({ ...change, revision, target })));
+}
+export type MessageReview = { action: "edit"; text: string } | { action: "approve" | "reject" | "queue" };
+export async function previewMessageHooks(client: MessageTarget["client"]): Promise<{ settings: object }> {
+  return json(await call(BASE + "/message-hooks", postJson({ client })));
+}
+export async function fetchMessageHistory(id: string): Promise<{ proposals: SessionDraft[]; supported: boolean }> {
+  return json(await call(`${BASE}/session-messages/pending?history=${encodeURIComponent(id)}`));
+}
+export async function fetchSessionDrafts(): Promise<{ proposals: SessionDraft[]; supported: boolean }> {
+  return json(await call(`${BASE}/session-messages/pending`));
+}
+export async function reviewSessionDraft({ id, revision }: SessionDraft, review: MessageReview): Promise<{ saved: true }> {
+  return json(await call(`${BASE}/session-messages/${encodeURIComponent(id)}/review`, postJson({ ...review, revision })));
+}
+export async function fetchDestinations(id: string): Promise<DestinationAccess> {
+  return json(await call(`${BASE}/${encodeURIComponent(id)}/message-destinations`));
+}
+export async function saveDestinations(id: string, rev: number, targets: MessageTarget[]): Promise<{ saved: true }> {
+  return json(await call(`${BASE}/${encodeURIComponent(id)}/message-destinations`, postJson({ rev, targets })));
 }
 
 export async function fetchObservationScope(id: string): Promise<{ rev: number; sources: ObservationSources | null; editable: boolean }> {

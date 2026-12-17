@@ -16,14 +16,16 @@
     "daemon status": "reads whether the configured local organisation daemon is running, stopped or unknown",
     "daemon start --stdin": "operator only; start the configured standalone daemon if confirmed stopped",
     "daemon stop --stdin": "operator only; request cooperative stop of this organisation's managed daemon",
+    "setup message-hooks --stdin": "operator only; setup.client claude or codex; preview native pickup and receipt settings for the current built local installation; no configuration edits or hook trust changes",
     "setup status": "read local configuration and prerequisite status without returning credentials",
     "setup init --stdin": "local operator account; stdin.setup contains the selected folders and server settings; create only the previously absent pilot configuration and missing credentials",
     "setup extend --stdin": "local operator account; stdin.setup is {skillRoots: string[], readableProjects: string[]} of absolute local folders, at least one in total; append only the missing folders to the ready managed configuration, keeping every other entry, credential, approval and assistant; adding a synchronised project does not grant an assistant permission to observe it; takes effect when the daemon next starts",
     "observation sources --stdin": "operator only; list project paths and source identifiers within the configured extraction ceiling, without any session text; optional --assistant <id> uses saved read folders and protected exceptions; --folder <path> checks protection without scanning sessions",
-    "state list": "every assistant; read",
-    "state get <id>": "one assistant with the ones reporting to it (manages) and the ones waking on its output (subscribers); read",
+    "state list": "every assistant; read; destination bindings visible only to the verified operator via --stdin",
+    "state get <id>": "one assistant with the ones reporting to it (manages) and the ones waking on its output (subscribers); read; destination bindings visible only to the verified operator via --stdin",
     "state create <id> --stdin": "operator only; stdin.record is the assistant without rev; one call stores it and prepares its working folder <leadsRoot>/<id>/work (workDir), a folder that is a link or lies outside the leads root refuses the create",
     "state update <id> --group <skill|approver|wake-output|stage|roots|budget|status> --if-match <rev> --stdin": "operator only; one edit dialog: stdin.change may name only that group's fields (skill; approver; wake and output; stage; readRoots, writeRoots and writeRootExceptions; budget; status), anything else is validation; status follows set-status's rules; a stale revision is a conflict carrying the record as it is now",
+    "state update <id> --group messaging --if-match <rev> --stdin": "operator only; replace change.messageDestinations with explicit client, project, sessionId and expiresAt entries, or [] to revoke all; the local CLI supplies checkpoints; no transport or observation grant",
     "wake options <id>": "read; the wake picker: one output_approved event per other assistant that is not archived (label 'output approved - assistant', its status) and the fixed events; never the assistant's own output",
     "wake options --new": "read; the same picker for an assistant not created yet: every non-archived assistant's output and the fixed events",
     "skill check-task create <assistant|skill> [--control on]": "operator only; writes a draft board task of kind skill-check (leadTaskKind, skillCheckSkill, domain = the assistant) into the task list for the skill check's model step; a skill name stands for the one non-archived assistant with that skill; refused when another assistant's skill lies inside the skill's folder, is the same folder under another name, or cannot be resolved (error.reason skill-nested; task-launch-spec checks it again at the start), for a user skill, or for an archived assistant; --control on asks the session to put the skill under control at the end; audited",
@@ -77,6 +79,12 @@
     "triage dismiss <triage id> --project <folder name> --reason <text>": "an assistant's own session, proposes or acts (a watches assistant is denied); closes an open finding of a start project through the web interface (Leadwright writes no triage log). acts: at once (effect dismissed), except a finding about a pull request, a security, secret or prompt finding or an unknown kind of GitHub card, and any request of a session launched with web tools, which become a proposal. proposes: one card_proposal item naming the finding and the reason; item approve closes it, item decline leaves it open. The reason is one line, at most 300 characters. Refused with nothing stored: while work on the finding is asked for or running, while a request to close it waits, after the operator declined one (30 days), more than 10 in one session",
     "wake show [--part <n>]": "an assistant's own wake session (proposes or acts); what woke it: reasons, answers with their question, messages, event payloads, changed paths, project events, finished tasks, decisions and watched sessions waiting (task id, turnRef for session answer, question and options or the end of the last message). Text the operator did not write is fenced. A long record has several parts (parts, next); what a part serves counts as read, its messages included. Served only to the task the record was made for (otherwise not-found). Content no session read is handed to at most three sessions",
     "observation evidence <assistant-id> <pointer> --stdin": "operator only; rechecks current permission and returns one verified observation; unavailable evidence returns not-found without content",
+    "session message-propose --to <client:session-id> --text <text> --source <pointer> --evidence-quote <quote>": "a proposing or acting assistant in its own task; records an unsent session draft with a checked quote and destination snapshot; --scope auto requires a separate acts grant and a direct operator quote",
+    "session message-automation <assistant> --stdin": "operator only; separately enable or disable automatic next-prompt pickup for a granted destination, at the current assistant revision",
+    "session message-connect <assistant> --stdin": "operator only; sessionMessage carries action status, enable or disable, current assistant revision and exact target; replies never expose connection material",
+    "session message-targets": "a proposing or acting assistant in its own task; lists only its own unexpired destinations; no connection test",
+    "session message-list --stdin": "operator only; lists up to 20 unsent or rejected proposals; optional sessionMessage {cursor,view} for the next page or open/history only",
+    "session message-review <id> --stdin": "operator only; sessionMessage carries action edit, reject, approve or queue, revision and text on edit; only edits can refresh a changed destination snapshot; queue binds the note to an existing native connection without starting a turn",
     "learning observations": "the current wake task reads its own eligible observations, up to 20 at a time and fair across sessions. Each carries a source, pointer, time and fenced excerpt. Quote only the excerpt text between markers. History contains up to eight acknowledged excerpts for context. Pending counts all current unacknowledged observations including the delivered batch. Close with task done --observation-batch <batchId> after assessing the whole batch. Omit the option for a null batchId",
     "learning propose (--text <text> | --text-file <file>) (--evidence-turn <turn> | --evidence-quote <quote> --source <ref>) [--scope lead|all|plugin]": "an assistant's own session, any stage; opens one learning decision (a learning.* key) in decisions-proposed.md that the operator countersigns; the skill and the learnings file are never written. --evidence-turn must be a turn of the session's own transcript that task turns marks usable; --evidence-quote needs --source (an excerpt pointer session:time:number, checked against the assistant's own observations); no evidence, an unusable turn or a quote without its source is refused and nothing is stored; the same text again is a duplicate (refused). --scope all proposes it for every assistant (default lead). --scope plugin is not a learning: it opens a separate plugin review request (key plugin-review.<digest> of the assistant, the observation pointer and the text; the line starts 'Plugin review only (no policy change): ') in the same inbox, in every stage including watches; it takes only --evidence-quote with --source an existing observation pointer of the caller (never a turn, file, rejected: or decision: pointer; usage error otherwise), the text names the concrete project and plugin, and the operator's countersign only queues it for consideration: no learning, rule, skill or plugin is written. The quote claims its observation passage like a learning (an overlapping or replayed one is refused as a duplicate, also after a decision); the key and wording are reserved (learning propose and decision propose refuse them). At most 20 decision and learning proposals of one assistant wait at once",
     "decision propose --key <key> (--text <text> | --text-file <file>) (--evidence-turn <turn> | --evidence-quote <quote> --source <ref>)": "an assistant's own session, proposes or acts (a watches assistant is denied); opens one decision-log entry in decisions-proposed.md that the operator countersigns; decision_log.md is never written. Evidence as for learning propose; --source may also be a rejected: or decision: pointer, never file: or event:. Refused with nothing stored: a key starting learning. or plugin-review., text starting 'Plugin review only', a key already proposed or decided, more than 4096 bytes of text, a 21st waiting proposal",
@@ -284,6 +292,157 @@
           "ok",
           "command",
           "status"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 2
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "setup message-hooks"
+          },
+          "client": {
+            "type": "string",
+            "enum": [
+              "claude",
+              "codex"
+            ]
+          },
+          "configurationFile": {
+            "type": "string",
+            "enum": [
+              "settings.json",
+              "hooks.json"
+            ]
+          },
+          "requiresTrustReview": {
+            "type": "boolean"
+          },
+          "settings": {
+            "type": "object",
+            "properties": {
+              "hooks": {
+                "type": "object",
+                "properties": {
+                  "UserPromptSubmit": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "hooks": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "const": "command"
+                              },
+                              "command": {
+                                "type": "string"
+                              },
+                              "args": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "timeout": {
+                                "type": "integer",
+                                "exclusiveMinimum": 0,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "command",
+                              "timeout"
+                            ],
+                            "additionalProperties": {}
+                          }
+                        }
+                      },
+                      "required": [
+                        "hooks"
+                      ],
+                      "additionalProperties": {}
+                    }
+                  },
+                  "Stop": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "hooks": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "const": "command"
+                              },
+                              "command": {
+                                "type": "string"
+                              },
+                              "args": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "timeout": {
+                                "type": "integer",
+                                "exclusiveMinimum": 0,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "command",
+                              "timeout"
+                            ],
+                            "additionalProperties": {}
+                          }
+                        }
+                      },
+                      "required": [
+                        "hooks"
+                      ],
+                      "additionalProperties": {}
+                    }
+                  }
+                },
+                "required": [
+                  "UserPromptSubmit",
+                  "Stop"
+                ],
+                "additionalProperties": {}
+              }
+            },
+            "required": [
+              "hooks"
+            ],
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "client",
+          "configurationFile",
+          "requiresTrustReview",
+          "settings"
         ],
         "additionalProperties": {}
       },
@@ -4874,6 +5033,10 @@
                   "codex"
                 ]
               },
+              "provenance": {
+                "type": "string",
+                "const": "work-outcome"
+              },
               "context": {
                 "type": "string"
               },
@@ -4901,6 +5064,733 @@
           "ok",
           "command",
           "observation"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 2
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "session message-connect"
+          },
+          "id": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          },
+          "configured": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "id",
+          "target",
+          "configured"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 2
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "session message-automation"
+          },
+          "id": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "target": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "id",
+          "revision",
+          "target",
+          "enabled"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 2
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "session message-targets"
+          },
+          "destinations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "client": {
+                  "type": "string",
+                  "enum": [
+                    "claude",
+                    "codex"
+                  ]
+                },
+                "project": {
+                  "type": "string"
+                },
+                "sessionId": {
+                  "type": "string"
+                },
+                "expiresAt": {
+                  "type": "string"
+                },
+                "target": {
+                  "type": "string"
+                },
+                "automatic": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "client",
+                "project",
+                "sessionId",
+                "expiresAt",
+                "target",
+                "automatic"
+              ],
+              "additionalProperties": {}
+            }
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "destinations"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 2
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "session message-list"
+          },
+          "proposals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "assistant": {
+                  "type": "string"
+                },
+                "taskId": {
+                  "type": "string"
+                },
+                "destination": {
+                  "type": "object",
+                  "properties": {
+                    "client": {
+                      "type": "string",
+                      "enum": [
+                        "claude",
+                        "codex"
+                      ]
+                    },
+                    "project": {
+                      "type": "string",
+                      "maxLength": 2048
+                    },
+                    "sessionId": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+                    },
+                    "expiresAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "bindingId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "identity": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "checkpoint": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "snapshotBytes": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 268435456
+                    }
+                  },
+                  "required": [
+                    "client",
+                    "project",
+                    "sessionId",
+                    "expiresAt",
+                    "bindingId",
+                    "identity",
+                    "checkpoint",
+                    "snapshotBytes"
+                  ],
+                  "additionalProperties": false
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2000
+                },
+                "evidence": {
+                  "type": "object",
+                  "properties": {
+                    "pointer": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "quote": {
+                      "type": "string",
+                      "minLength": 24,
+                      "maxLength": 500
+                    },
+                    "digest": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "provenance": {
+                      "type": "string",
+                      "enum": [
+                        "operator-input",
+                        "work-outcome"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "pointer",
+                    "quote",
+                    "digest",
+                    "provenance"
+                  ],
+                  "additionalProperties": false
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "draft",
+                    "rejected"
+                  ]
+                },
+                "delivery": {
+                  "type": "string",
+                  "enum": [
+                    "unsent",
+                    "queued",
+                    "handed-off",
+                    "acknowledged"
+                  ]
+                },
+                "authorization": {
+                  "type": "string",
+                  "enum": [
+                    "operator",
+                    "automatic"
+                  ]
+                },
+                "createdAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                "updatedAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                "approvedAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                "pickupExpiresAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                }
+              },
+              "required": [
+                "id",
+                "revision",
+                "assistant",
+                "taskId",
+                "destination",
+                "text",
+                "evidence",
+                "state",
+                "delivery",
+                "createdAt",
+                "updatedAt"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "nextCursor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "proposals"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 2
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "session message-review"
+          },
+          "proposal": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "revision": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "assistant": {
+                "type": "string"
+              },
+              "taskId": {
+                "type": "string"
+              },
+              "destination": {
+                "type": "object",
+                "properties": {
+                  "client": {
+                    "type": "string",
+                    "enum": [
+                      "claude",
+                      "codex"
+                    ]
+                  },
+                  "project": {
+                    "type": "string",
+                    "maxLength": 2048
+                  },
+                  "sessionId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+                  },
+                  "expiresAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                  },
+                  "bindingId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "identity": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "checkpoint": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "snapshotBytes": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 268435456
+                  }
+                },
+                "required": [
+                  "client",
+                  "project",
+                  "sessionId",
+                  "expiresAt",
+                  "bindingId",
+                  "identity",
+                  "checkpoint",
+                  "snapshotBytes"
+                ],
+                "additionalProperties": false
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "evidence": {
+                "type": "object",
+                "properties": {
+                  "pointer": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "quote": {
+                    "type": "string",
+                    "minLength": 24,
+                    "maxLength": 500
+                  },
+                  "digest": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "provenance": {
+                    "type": "string",
+                    "enum": [
+                      "operator-input",
+                      "work-outcome"
+                    ]
+                  }
+                },
+                "required": [
+                  "pointer",
+                  "quote",
+                  "digest",
+                  "provenance"
+                ],
+                "additionalProperties": false
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "draft",
+                  "rejected"
+                ]
+              },
+              "delivery": {
+                "type": "string",
+                "enum": [
+                  "unsent",
+                  "queued",
+                  "handed-off",
+                  "acknowledged"
+                ]
+              },
+              "authorization": {
+                "type": "string",
+                "enum": [
+                  "operator",
+                  "automatic"
+                ]
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "updatedAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "approvedAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "pickupExpiresAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              }
+            },
+            "required": [
+              "id",
+              "revision",
+              "assistant",
+              "taskId",
+              "destination",
+              "text",
+              "evidence",
+              "state",
+              "delivery",
+              "createdAt",
+              "updatedAt"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "proposal"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 2
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "session message-propose"
+          },
+          "proposal": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "revision": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "assistant": {
+                "type": "string"
+              },
+              "taskId": {
+                "type": "string"
+              },
+              "destination": {
+                "type": "object",
+                "properties": {
+                  "client": {
+                    "type": "string",
+                    "enum": [
+                      "claude",
+                      "codex"
+                    ]
+                  },
+                  "project": {
+                    "type": "string",
+                    "maxLength": 2048
+                  },
+                  "sessionId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+                  },
+                  "expiresAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                  },
+                  "bindingId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "identity": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "checkpoint": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "snapshotBytes": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 268435456
+                  }
+                },
+                "required": [
+                  "client",
+                  "project",
+                  "sessionId",
+                  "expiresAt",
+                  "bindingId",
+                  "identity",
+                  "checkpoint",
+                  "snapshotBytes"
+                ],
+                "additionalProperties": false
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "evidence": {
+                "type": "object",
+                "properties": {
+                  "pointer": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "quote": {
+                    "type": "string",
+                    "minLength": 24,
+                    "maxLength": 500
+                  },
+                  "digest": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "provenance": {
+                    "type": "string",
+                    "enum": [
+                      "operator-input",
+                      "work-outcome"
+                    ]
+                  }
+                },
+                "required": [
+                  "pointer",
+                  "quote",
+                  "digest",
+                  "provenance"
+                ],
+                "additionalProperties": false
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "draft",
+                  "rejected"
+                ]
+              },
+              "delivery": {
+                "type": "string",
+                "enum": [
+                  "unsent",
+                  "queued",
+                  "handed-off",
+                  "acknowledged"
+                ]
+              },
+              "authorization": {
+                "type": "string",
+                "enum": [
+                  "operator",
+                  "automatic"
+                ]
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "updatedAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "approvedAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "pickupExpiresAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              }
+            },
+            "required": [
+              "id",
+              "revision",
+              "assistant",
+              "taskId",
+              "destination",
+              "text",
+              "evidence",
+              "state",
+              "delivery",
+              "createdAt",
+              "updatedAt"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "proposal"
         ],
         "additionalProperties": {}
       },
@@ -4950,6 +5840,10 @@
                     "claude",
                     "codex"
                   ]
+                },
+                "provenance": {
+                  "type": "string",
+                  "const": "work-outcome"
                 },
                 "text": {
                   "type": "string"
@@ -5015,6 +5909,10 @@
                     "claude",
                     "codex"
                   ]
+                },
+                "provenance": {
+                  "type": "string",
+                  "const": "work-outcome"
                 },
                 "text": {
                   "type": "string"
