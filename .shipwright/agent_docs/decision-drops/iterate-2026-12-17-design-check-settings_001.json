@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-17-design-check-settings",
+  "date": "2026-12-17",
+  "section": "Iterate — change: Settings like the prototype (design check B)",
+  "title": "Settings cards share one row structure and one visible field frame",
+  "context": "The owner's design check found Settings differing from the prototype: no dark active nav row, no header row or hairlines, controls not at the right, faint field frames, beige phone fields, a coloured note in the New dialogs.",
+  "decision": "One row structure at every width with wide-only chrome in settings-cards.css, container-query stacking for narrow cards, one --field-line token (3.65:1), white fields, and a neutral .new-issue-note.",
+  "consequences": "Settings, Project settings and the New dialogs change look; the phone keeps its layout. Four acceptance criteria were added to FR-01.38 and are covered by unit and real-browser tests at four widths.",
+  "rationale": "A single structure removes the phone and desktop drift, and a size container follows the real card width, which depends on the navigation.",
+  "rejected": "Viewport media queries (card width is not the viewport) and a second markup per width.",
+  "commit": "",
+  "architecture_impact": "none",
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-17-design-check-settings-settings-cards.md",
+  "kind": "decision",
+  "supersedes_none": true
+}

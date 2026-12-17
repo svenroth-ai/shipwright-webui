@@ -1,0 +1,13 @@
+{
+  "screens": {
+    "settings-reminder-mail": null,
+    "settings-task-states": null,
+    "settings-terminal": null,
+    "settings-standalone-view": null,
+    "settings-codex": null,
+    "settings-stack-profiles": null,
+    "settings-actions": null,
+    "settings-leadwright": null,
+    "project-settings": null
+  }
+}
