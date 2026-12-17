@@ -75,6 +75,7 @@ describe("LaunchCTA — happy path", () => {
     expect(btn.disabled).toBe(false);
   });
 
+  // @covers FR-01.38
   it("Launch is the primary teal like Resume; hover swaps to the darker primary token, restores on leave (design-check A6)", () => {
     renderCTA(makeTask());
     const btn = screen.getByTestId("cta-launch-in-terminal") as HTMLButtonElement;

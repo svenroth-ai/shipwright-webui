@@ -17,6 +17,7 @@ const STORAGE_KEY = "shipwright:sidebar-collapsed";
 test.describe("Desktop sidebar collapse — persisted (spec 98)", () => {
   test.use({ viewport: DESKTOP });
 
+  // @covers FR-01.38
   test("defaults to expanded, collapsing shows icons only, and the choice survives a reload", async ({
     page,
   }) => {

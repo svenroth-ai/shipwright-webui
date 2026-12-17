@@ -123,6 +123,7 @@ describe("IconTooltipLayer (design-check A5)", () => {
 });
 
 describe("iconTooltip rules", () => {
+  // @covers FR-01.38
   it("an icon-only button's tooltip is its aria-label", () => {
     const b = document.createElement("button");
     b.setAttribute("aria-label", "Refresh tree");
@@ -133,6 +134,7 @@ describe("iconTooltip rules", () => {
     b.remove();
   });
 
+  // @covers FR-01.38
   it("places the bubble below, flips above at the bottom edge and stays inside the viewport", () => {
     const rect = (left: number, top: number) => ({ left, top, width: 32, height: 32, right: left + 32, bottom: top + 32 }) as DOMRect;
     const vp = { width: 400, height: 300 };

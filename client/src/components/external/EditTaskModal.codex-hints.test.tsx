@@ -87,11 +87,13 @@ describe("EditTaskModal — Codex Light §3.5 runtime-aware hint copy", () => {
     expect(screen.getByText(/the first prompt Codex sees/)).toBeInTheDocument();
   });
 
+  // @covers FR-01.38
   it("Autonomy hint shows the default Claude/AskUser copy for a Claude-runtime task", () => {
     renderModal(baseTask({ runtime: "claude" }));
     expect(within(screen.getByTestId("autonomy-hint")).getByText(/Claude pauses at every AskUser/)).toBeInTheDocument();
   });
 
+  // @covers FR-01.38
   it("Autonomy hint shows Codex-accurate copy for a Codex-runtime task", () => {
     renderModal(baseTask({ runtime: "codex" }));
     expect(
