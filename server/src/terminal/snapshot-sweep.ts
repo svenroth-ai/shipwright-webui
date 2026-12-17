@@ -4,8 +4,8 @@
  * The scrollback sweep only knows `.log` / `.log.1`, so snapshots used to live forever. This sweep deletes a
  * snapshot whose file is older than the retention period when its task is not active and has no running
  * terminal. It runs also while history is off (a snapshot from before the switch must not outlive retention).
- * Deleting an old snapshot is irreversible by design. Active-ness is evaluated again INSIDE the store's
- * per-task queue, so a task that became active (or a write that refreshed the file) after the listing wins.
+ * Deleting an old snapshot is irreversible by design. Age is re-read INSIDE the store's per-task queue and
+ * active-ness is checked last, right before the unlink, so a write or a task that became active after the listing wins.
  */
 
 import * as fsAsync from "node:fs/promises";
@@ -50,8 +50,8 @@ export async function sweepExpiredSnapshots(
     try {
       const { mtimeMs } = await fsAsync.stat(path.join(store.dir, name));
       if (mtimeMs < cutoffMs && !opts.isActive(m[1])) expired.push({ taskId: m[1], mtimeMs }); // isActive only for expired ones (it is not free)
-    } catch {
-      result.errors++;
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== "ENOENT") result.errors++; // gone meanwhile (a clear): nothing to do
     }
   }
   expired.sort((a, b) => a.mtimeMs - b.mtimeMs); // oldest first
@@ -61,11 +61,11 @@ export async function sweepExpiredSnapshots(
       continue;
     }
     try {
-      const gone = await store.deleteIf(taskId, async () => {
-        if (opts.isActive(taskId)) return false;
-        const { mtimeMs } = await fsAsync.stat(path.join(store.dir, `${taskId}.snapshot`));
-        return mtimeMs < cutoffMs;
-      });
+      const gone = await store.deleteIf(
+        taskId,
+        async () => (await fsAsync.stat(path.join(store.dir, `${taskId}.snapshot`))).mtimeMs < cutoffMs,
+        () => !opts.isActive(taskId),
+      );
       if (gone) result.deleted++;
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code !== "ENOENT") result.errors++;

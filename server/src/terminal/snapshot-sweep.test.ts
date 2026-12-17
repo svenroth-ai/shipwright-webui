@@ -66,7 +66,7 @@ describe("snapshot retention sweep", () => {
     const rig = await startServer(true);
     let calls = 0;
     const res = await sweepExpiredSnapshots(rig.snapshots, 1, {
-      isActive: () => { if (++calls === 2) { const f = path.join(dir, `${ids.oldIdle}.snapshot`); fsSync.utimesSync(f, new Date(), new Date()); } return false; },
+      isActive: () => { if (++calls === 1) { const f = path.join(dir, `${ids.oldIdle}.snapshot`); fsSync.utimesSync(f, new Date(), new Date()); } return false; },
     });
     expect(res.deleted).toBe(0);
     expect(snapshotFiles(dir)).toEqual([`${ids.oldIdle}.snapshot`]);

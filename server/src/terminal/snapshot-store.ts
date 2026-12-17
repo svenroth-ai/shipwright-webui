@@ -345,7 +345,7 @@ export class SnapshotStore {
       this.writeQueues.delete(taskId);
     }
     // Nothing was ever written (history off): do not create the directory just to clear it.
-    if (!this.resolvedDir && !(await fsAsync.stat(this.dir).catch(() => null))) return;
+    if (!this.resolvedDir && !(await fsAsync.stat(this.dir).catch((e: NodeJS.ErrnoException) => { if (e.code === "ENOENT") return null; throw e; }))) return;
     const dir = await this.ensureDirResolved();
     const target = await this.resolveTargetPath(taskId);
     try {
@@ -356,15 +356,13 @@ export class SnapshotStore {
     await clearTaskSnapshotTmp({ dir, taskId });
   }
 
-  /**
-   * Retention sweep: inside the per-task write queue (no write interleaves), delete the snapshot when
-   * `shouldDelete` still says so. Returns whether a file was removed.
-   */
-  async deleteIf(taskId: string, shouldDelete: () => Promise<boolean>): Promise<boolean> {
+  /** Retention sweep: in the per-task write queue, delete when `ageOk` still holds and (checked last, no await before the unlink) `inactive`. */
+  async deleteIf(taskId: string, ageOk: () => Promise<boolean>, inactive: () => boolean): Promise<boolean> {
     this.validateTaskId(taskId);
     const removed = await this.getOrCreateWriteQueue(taskId).add(async () => {
-      if (!(await shouldDelete())) return false;
-      await fsAsync.unlink(await this.resolveTargetPath(taskId));
+      const target = await this.resolveTargetPath(taskId);
+      if (!(await ageOk()) || !inactive()) return false;
+      await fsAsync.unlink(target);
       return true;
     });
     await this.releaseQueue(taskId);
