@@ -1,7 +1,7 @@
 /*
  * Flow I — Folder-tree + file byte routes (O33).
  *
- *   1. GET /tree returns entries; .shipwright-webui is flagged ignored.
+ *   1. GET /tree returns entries; scratch-ignored is flagged ignored.
  *   2. GET /file returns bytes WITH X-Content-Type-Options: nosniff +
  *      explicit Content-Type matching the extension.
  *   3. Path traversal attempts (relative `..`, absolute paths, drive
@@ -43,6 +43,10 @@ test.describe("Flow I — Tree + file routes", () => {
       files: {
         "README.md": "# UAT 1 Test Project\n\nSeeded by the E2E fixture.\n",
         "src/index.ts": "export const seeded = true;\n",
+        // The webui's own data no longer lives in the repo (CLAUDE.md rule 33), so the
+        // fixture brings its own ignored folder.
+        ".gitignore": "scratch-ignored/\n",
+        "scratch-ignored/note.txt": "x\n",
       },
     });
     await setActiveProject(page, project.projectId);
@@ -51,7 +55,8 @@ test.describe("Flow I — Tree + file routes", () => {
     await cleanupProject(request, project);
   });
 
-  test("GET /tree returns the UAT 1 root with .shipwright-webui flagged ignored", async ({
+  // @covers FR-01.02
+  test("GET /tree returns the UAT 1 root with scratch-ignored flagged ignored", async ({
     request,
   }) => {
     const resp = await getTree(request);
@@ -60,10 +65,32 @@ test.describe("Flow I — Tree + file routes", () => {
       entries: Array<{ name: string; kind: "file" | "dir"; ignored: boolean }>;
     };
     expect(Array.isArray(body.entries)).toBe(true);
-    const sw = body.entries.find((e) => e.name === ".shipwright-webui");
-    expect(sw, "tree must include .shipwright-webui entry").toBeDefined();
+    const sw = body.entries.find((e) => e.name === "scratch-ignored");
+    expect(sw, "tree must include scratch-ignored entry").toBeDefined();
     expect(sw?.ignored).toBe(true);
     expect(sw?.kind).toBe("dir");
+  });
+
+  // @covers FR-01.02 (FR-01.19: remote callers get no gitignored entries by default)
+  test("a proxied (remote) caller gets no ignored entries unless it passes includeIgnored=1", async ({
+    request,
+  }) => {
+    const url = new URL(`${BASE}/api/external/projects/${project.projectId}/tree`);
+    const remote = { "X-Forwarded-For": "203.0.113.9" };
+    const plain = (await (await request.get(url.toString(), { headers: remote })).json()) as {
+      entries: Array<{ name: string; ignored: boolean }>;
+      ignoredOmitted?: boolean;
+    };
+    expect(plain.ignoredOmitted).toBe(true);
+    expect((plain as { ignoredDefault?: boolean }).ignoredDefault).toBe(true);
+    expect(plain.entries.some((e) => e.ignored)).toBe(false);
+    expect(plain.entries.some((e) => e.name === "scratch-ignored")).toBe(false);
+
+    url.searchParams.set("includeIgnored", "1");
+    const opted = (await (await request.get(url.toString(), { headers: remote })).json()) as {
+      entries: Array<{ name: string; ignored: boolean }>;
+    };
+    expect(opted.entries.find((e) => e.name === "scratch-ignored")?.ignored).toBe(true);
   });
 
   test("GET /file returns bytes with X-Content-Type-Options: nosniff and explicit Content-Type", async ({

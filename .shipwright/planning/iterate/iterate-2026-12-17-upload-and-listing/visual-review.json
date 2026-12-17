@@ -1,0 +1,44 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-17-upload-and-listing",
+    "revision": "febbe7c11cf31131e39f902e1f2bcd37a3b318561578a16cf1f76c65907f30a9",
+    "screens": [
+      {
+        "id": "task-detail-folder-tree",
+        "route": "/tasks/a15fd233-a11a-4605-829c-b292d5e15226",
+        "state": "task detail with the folder tree, local caller: all entries listed, the ignored folder shown muted, Show ignored entries toggle on",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "40245cfbbe9142e7505f25dc5f21a4a671816f1dbeb205c3a1fd4a61f05b7dc3",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "4eaeb5aba56ee39e9aafd65d17831dcb254f16996329211a87ca04fac5d985bb",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "1373b8c03dc483a71ecd7c42acd45860fcd0e0e43f3d79d6dfad09650bc00db1",
+    "verdict": "approve",
+    "scope": "The diff changes logic only, in FolderTree.tsx and useHideIgnored.ts. No markup, class or style changed. Both captures show the affected screen in the local-caller state at 1440 and 390 wide (phone with the Files tab open): all entries listed, scratch-ignored muted in italic, Show ignored entries on. The remote default (ignored entries left out, switch off) is not captured; it adds no new element. Console errors: 0. No design mockup.",
+    "screens": {
+      "task-detail-folder-tree": {
+        "desktop": {
+          "layout": "Three panes; FILES lists scratch-ignored (muted italic), src, .gitignore, README.md. The switch sits in the pane footer. Nothing is clipped or scrolls sideways.",
+          "usability": "Tree text and switch label are legible and reachable; Launch stays visible."
+        },
+        "phone": {
+          "layout": "Files tab active; the FILES card takes the full width with the same four entries and the switch pinned at the bottom edge. No clipping or sideways scrolling at 390 px.",
+          "usability": "Entry text and switch are legible and large enough to tap; Launch stays reachable."
+        }
+      }
+    }
+  }
+}

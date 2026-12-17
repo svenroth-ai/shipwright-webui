@@ -296,11 +296,11 @@
       "id": "projects.tree",
       "method": "GET",
       "path": "/api/external/projects/:projectId/tree",
-      "query": ["path?"],
+      "query": ["path?", "includeIgnored?"],
       "source_lines": "routes.ts:2045-2128",
       "future_sub_router": "tree",
       "client_consumer": "client/src/lib/externalApi.ts fetchProjectTree",
-      "success": {"status": 200, "keys": ["entries"]},
+      "success": {"status": 200, "keys": ["entries"], "optional_keys": ["ignoredDefault", "ignoredOmitted"]},
       "error_branches": [
         {"code": "project_not_found", "status": 404, "extra_keys": ["projectId"]},
         {"code": "project_path_unavailable", "status": 400, "extra_keys": ["projectId"]},
@@ -371,6 +371,8 @@
         {"code": "payload_too_large", "status": 413, "extra_keys": ["maxBytes", "size"]},
         {"code": "invalid_json", "status": 400, "extra_keys": ["detail"]},
         {"code": "schema_validation_failed", "status": 400, "extra_keys": ["errors"]},
+        {"code": "unsupported_schema_version", "status": 400, "extra_keys": ["declared", "supportedMax", "message"]},
+        {"code": "invalid_schema_version", "status": 400, "extra_keys": ["declared", "supportedMax", "message"]},
         {"code": "invalid_placeholder", "status": 400, "extra_keys": ["placeholder", "actionId", "template"]},
         {"code": "path_unsafe", "status": 400, "extra_keys": ["reason", "path"]},
         {"code": "upload_write_failed", "status": 500, "extra_keys": ["detail", "path"]}

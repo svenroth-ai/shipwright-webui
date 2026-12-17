@@ -16,33 +16,40 @@ function storageKey(projectId: string): string {
   return `${KEY_PREFIX}${projectId}`;
 }
 
-function readFlag(projectId: string): boolean {
-  if (typeof localStorage === "undefined") return false;
+/** The stored choice: null = never chosen, true = hide, false = the user explicitly chose to show. */
+function readStored(projectId: string): boolean | null {
+  if (typeof localStorage === "undefined") return null;
   try {
     const raw = localStorage.getItem(storageKey(projectId));
-    if (raw === null) return false;
+    if (raw === null) return null;
     const parsed = JSON.parse(raw);
-    return parsed === true;
+    return typeof parsed === "boolean" ? parsed : null;
   } catch {
-    return false;
+    return null;
   }
 }
 
+/**
+ * Returns `[hide, setHide, explicitShow]`. `explicitShow` is true only after the
+ * user switched "Show ignored entries" on (FR-01.19: that is the explicit
+ * option a remote-served app needs before it lists gitignored entries; a
+ * never-touched toggle is not an explicit choice).
+ */
 export function useHideIgnored(
   projectId: string,
-): [boolean, (next: boolean) => void] {
-  const [hide, setHide] = useState<boolean>(() => readFlag(projectId));
+): [boolean, (next: boolean) => void, boolean] {
+  const [stored, setStored] = useState<boolean | null>(() => readStored(projectId));
 
   // When the projectId changes (user nav'd to a task under a different
   // project), re-read the per-project flag so we don't carry the previous
   // project's preference.
   useEffect(() => {
-    setHide(readFlag(projectId));
+    setStored(readStored(projectId));
   }, [projectId]);
 
   const set = useCallback(
     (next: boolean) => {
-      setHide(next);
+      setStored(next);
       try {
         localStorage.setItem(storageKey(projectId), JSON.stringify(next));
       } catch {
@@ -52,5 +59,5 @@ export function useHideIgnored(
     [projectId],
   );
 
-  return [hide, set];
+  return [stored === true, set, stored === false];
 }

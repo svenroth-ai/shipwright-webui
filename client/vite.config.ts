@@ -100,6 +100,10 @@ export default defineConfig(({ mode }) => {
           target: proxyTarget,
           ws: true,
           changeOrigin: true,
+          // FR-01.19: the dev proxy reaches Hono over loopback; xfwd adds
+          // X-Forwarded-For so the server (core/request-locality.ts) can tell
+          // a remote browser behind this proxy from a local one.
+          xfwd: true,
           // Iterate K follow-up (ADR-099, 2026-05-14) — make the Vite WS
           // proxy robust against abrupt client/backend disconnects.
           //

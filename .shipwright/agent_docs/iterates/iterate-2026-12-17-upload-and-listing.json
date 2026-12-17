@@ -1,0 +1,119 @@
+{
+  "run_id": "iterate-2026-12-17-upload-and-listing",
+  "date": "2026-12-17T17:07:25.084481Z",
+  "event_at": "2026-12-17T16:46:47.747587+00:00",
+  "type": "bug",
+  "complexity": "medium",
+  "prior_source": "keyword",
+  "branch": "iterate/upload-and-listing",
+  "spec": ".shipwright/planning/iterate/2026-12-17-upload-and-listing.md",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-17-upload-and-listing",
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": [
+    "touches_public_api",
+    "touches_io_boundary"
+  ],
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "A newer actions schemaVersion is refused with 400 naming both versions and nothing is stored",
+        "disposition": "tested",
+        "evidence": "actions-upload.schema-version.test.ts::refuses a newer schemaVersion: 400, message naming both versions, nothing stored PASSED"
+      },
+      {
+        "behavior": "A refused upload creates no data folder",
+        "disposition": "tested",
+        "evidence": "actions-upload.schema-version.test.ts::refuses a newer schemaVersion without creating the data folder at all PASSED"
+      },
+      {
+        "behavior": "A malformed schemaVersion is refused as invalid_schema_version",
+        "disposition": "tested",
+        "evidence": "actions-upload.schema-version.test.ts::refuses a malformed schemaVersion (string, fraction, zero, negative, overflow, boolean) as invalid_schema_version PASSED"
+      },
+      {
+        "behavior": "The supported maximum version is still accepted",
+        "disposition": "tested",
+        "evidence": "actions-upload.schema-version.test.ts::still accepts the supported schemaVersion (boundary: the known max itself) PASSED"
+      },
+      {
+        "behavior": "A remote caller gets no ignored entries by default and is told",
+        "disposition": "tested",
+        "evidence": "tree-route.remote.test.ts::a tailnet or LAN caller does not get ignored entries by default, and is told they were left out PASSED"
+      },
+      {
+        "behavior": "A local caller's listing is unchanged",
+        "disposition": "tested",
+        "evidence": "tree-route.remote.test.ts::local callers (127.0.0.1, ::1, ::ffff:127.0.0.1) still get every entry, ignored ones flagged PASSED"
+      },
+      {
+        "behavior": "Proxy evidence classifies a loopback-peer request as remote; unknown peer fails closed",
+        "disposition": "tested",
+        "evidence": "tree-route.remote.test.ts::a proxied request is remote even though the socket peer is loopback PASSED"
+      },
+      {
+        "behavior": "The tailscale serve header shape is remote",
+        "disposition": "tested",
+        "evidence": "tree-route.remote.test.ts::the tailscale serve shape (loopback peer + forwarded host/proto/for, with or without a login header) is remote PASSED"
+      },
+      {
+        "behavior": "includeIgnored=1 is the explicit way to show ignored entries, flagged",
+        "disposition": "tested",
+        "evidence": "tree-route.remote.test.ts::includeIgnored=1 is the explicit way: a remote caller then gets the flagged entries PASSED"
+      },
+      {
+        "behavior": "Nested gitignore, info/exclude and env files are withheld and flagged",
+        "disposition": "tested",
+        "evidence": "tree-route.remote.test.ts::a file ignored only by a NESTED .gitignore or by .git/info/exclude is withheld from a remote caller PASSED"
+      },
+      {
+        "behavior": "Children of an ignored directory and non-canonical paths are withheld",
+        "disposition": "tested",
+        "evidence": "tree-route.remote.test.ts::non-canonical paths (./secrets, src/../secrets, secrets/) cannot dodge the ignored-folder check, and ./ no longer 500s PASSED"
+      },
+      {
+        "behavior": "Direct file read of a named ignored path still works (discovery-only)",
+        "disposition": "tested",
+        "evidence": "tree-route.remote.test.ts::a remote caller that already knows an ignored path can still read it: the requirement governs listing only PASSED"
+      },
+      {
+        "behavior": "Client: first load off, switching on asks the server explicitly and lists them",
+        "disposition": "tested",
+        "evidence": "FolderTree.remote.test.tsx::switching Show ignored entries on asks the server explicitly and then lists them PASSED"
+      },
+      {
+        "behavior": "Client: a stale in-flight answer cannot leave the toggle stuck off",
+        "disposition": "tested",
+        "evidence": "FolderTree.remote.test.tsx::switching on while a level is still loading drops that stale answer and reloads with the option PASSED"
+      },
+      {
+        "behavior": "Real server: a proxied caller gets no ignored entries without includeIgnored=1",
+        "disposition": "tested",
+        "evidence": "70-i-tree-file-routes.spec.ts::a proxied (remote) caller gets no ignored entries unless it passes includeIgnored=1 PASSED"
+      }
+    ],
+    "counts": {
+      "testable": 15,
+      "tested": 15,
+      "untestable": 0,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "acs": 6,
+      "covered_acs": 6
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "runner": "npm.cmd --prefix client run test:e2e:chromium -- --reporter=json client/e2e/flows/70-i-tree-file-routes.spec.ts",
+    "exit_code": 0,
+    "tests_run": 6,
+    "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\upload-and-listing\\.shipwright\\runs\\iterate-2026-12-17-upload-and-listing\\surface_verification.log",
+    "timestamp": "2026-12-17T17:07:17.387Z",
+    "attempts": 1
+  }
+}

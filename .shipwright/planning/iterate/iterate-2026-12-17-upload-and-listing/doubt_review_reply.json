@@ -1,0 +1,42 @@
+{
+  "stage": "doubt",
+  "reviewed_commit": "56555946bf17d0def84b818df424254c3ec8024e",
+  "run_id": "iterate-2026-12-17-upload-and-listing",
+  "gating": "advisory-must-address",
+  "trigger": "irreversible operations (upload write path) + async/race-prone client state (FolderTree generation/reset) + security-relevant request classification",
+  "doubts": [
+    {
+      "severity": "medium",
+      "lens": "concurrency",
+      "claim_under_doubt": "Switching 'Show ignored entries' on reloads the tree and lists the ignored entries (AC 4)",
+      "disproof_attempt": "Remote app, the root has nothing ignored, so omittedRef is false. The user expands a folder, and fetch A is sent with includeIgnored=false. While A is still in flight the user switches the toggle on: stored becomes false and explicitShow becomes true. Because omittedRef.current is still false, the reset effect returns early and generation is NOT bumped. A then lands with ignoredOmitted:true, and the gen check accepts it. Now anyOmitted is true, so checked renders OFF even though explicitShow is already true. Clicking the toggle calls setHideIgnored(false), but stored is already false, so React bails out and the folder's cached omitted answer is never re-fetched. The toggle stays stuck at off and the entries stay missing until a project switch or page reload.",
+      "file": "client/src/components/external/FolderTree.tsx",
+      "what_would_resolve_it": "Drop or refetch any answer whose request's includeIgnored differs from the current explicitShow, or bump generation and reset whenever explicitShow switches on while any level is loading. Add a test: a deferred subdir fetch, then the toggle switched on before it resolves."
+    },
+    {
+      "severity": "low",
+      "lens": "hidden-coupling",
+      "claim_under_doubt": "A local caller's listing is unchanged",
+      "disproof_attempt": "subPrefix is now relative(realpath(root), realpath(abs)) instead of the raw query path. For a directory symlink or junction inside the root, the ignore lookups for its children now use the TARGET path. Local callers see two changes: node_modules/<pkg>/* is no longer flagged ignored; a non-ignored link into an ignored folder now flags its children ignored.",
+      "file": "server/src/external/tree/routes.ts",
+      "what_would_resolve_it": "Compute the flag from the lexical path for local callers and use the realpath only for the remote withhold decision, or accept and disclose the symlink flagging change with a test pinning the chosen behaviour."
+    },
+    {
+      "severity": "low",
+      "lens": "boundary",
+      "claim_under_doubt": "Remote callers via the project's own shipped HTTPS front are classified remote",
+      "disproof_attempt": "With SHIPWRIGHT_TAILSCALE_HTTPS=1 the server binds LOOPBACK and tailscale serve proxies to 127.0.0.1, so every remote request arrives from a loopback peer and the fix rests on tailscale serve sending headers. No test pins that header set, and the real probe was not run.",
+      "file": "server/src/core/request-locality.ts",
+      "what_would_resolve_it": "Add a fixture test with tailscale serve's header shape (loopback peer + X-Forwarded-Host + X-Forwarded-Proto: https + X-Forwarded-For: 100.x, with and without Tailscale-User-Login) asserting remote, or capture the headers once from a real request."
+    },
+    {
+      "severity": "low",
+      "lens": "boundary",
+      "claim_under_doubt": "The API contract is recorded",
+      "disproof_attempt": "api-contract-baseline.json projects.tree still lists query ['path?'] and success keys ['entries'] only. It records neither includeIgnored nor ignoredOmitted, and the new upload error codes are absent.",
+      "file": "server/src/external/__tests__/api-contract-baseline.json",
+      "what_would_resolve_it": "Add the query param, the optional key and the two error branches to the baseline, or state why the baseline is not maintained for additive fields."
+    }
+  ],
+  "summary": "1 medium (toggle race, a stale in-flight answer leaves 'Show ignored entries' stuck off) and 3 low. Attacked and found nothing on: classifier bypass from a remote peer, own-interface addresses, getConnInfo availability, listing leaks via non-canonical paths, Windows aliases, nested ignore ancestors, upload version check variants, and the localStorage change."
+}

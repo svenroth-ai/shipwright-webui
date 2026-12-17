@@ -5,6 +5,12 @@
  * `ignored: true` is advisory per plan § 7 O6 — the client decides
  * whether to show or hide.
  *
+ * FR-01.19: a REMOTE request (core/request-locality.ts: not a direct loopback
+ * connection) does not get gitignored entries by default; `?includeIgnored=1`
+ * is the explicit way to ask for them. A local request is unchanged. This
+ * governs DISCOVERY only: GET /file and /files/exist still serve a path the
+ * caller already knows (see architecture.md, FR-01.19 note).
+ *
  * CLAUDE.md rule 10 / ADR-044: path-guard via realpath + path.relative
  * (not startsWith — symlinks/unicode/Windows junctions defeat prefix
  * checks). The `.gitignore` directory-form negation regression
@@ -15,13 +21,22 @@
 
 import { Hono } from "hono";
 import { readdir } from "node:fs/promises";
+import { realpathSync } from "node:fs";
+import { relative } from "node:path";
 
 import { pathGuard, realPathGuard } from "../../core/path-guard.js";
 import { loadIgnore } from "../../core/gitignore-cache.js";
+import { isRemoteRequest } from "../../core/request-locality.js";
+import { ignoredBelowRoot, nestedIgnoreMatcher } from "../../core/nested-ignore.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
 
 export interface TreeRouterDeps {
   getProjectById?: (id: string) => ExternalRouteProjectView | undefined;
+}
+
+/** `.env`, `.env.local`, `.env.production` ... but not the committed templates. */
+function isSecretLikeName(e: { name: string; kind: "file" | "dir" }): boolean {
+  return e.kind === "file" && /^\.env(\..+)?$/.test(e.name) && !/\.(example|sample|template|dist)$/.test(e.name);
 }
 
 export function createTreeRouter(deps: TreeRouterDeps): Hono {
@@ -51,15 +66,31 @@ export function createTreeRouter(deps: TreeRouterDeps): Hono {
     }
 
     const ig = loadIgnore(project.path);
+    // FR-01.19: ignored entries are withheld from a remote caller unless it asks.
+    const remote = isRemoteRequest(c);
+    const withholdIgnored = remote && c.req.query("includeIgnored") !== "1";
 
     // Build the subpath prefix relative to project.path for ignore lookups.
     // If the caller requested "src", an entry "index.ts" should be tested
     // against "src/index.ts" so that a .gitignore rule like "src/index.ts"
     // matches. We always use POSIX separators for ignore() — the `ignore`
     // package documents that.
-    const subPrefix = relpath.length > 0 && relpath !== "."
-      ? relpath.replace(/\\/g, "/").replace(/\/+$/, "")
-      : "";
+    // The LEXICAL prefix comes from the guarded absolute path, not the raw
+    // query (`./x`, `a/../x` and a trailing slash name the same directory) and
+    // is what the ignore FLAGS use, so a local caller's flags are unchanged.
+    // The REAL prefix is the on-disk spelling (win32 `secrets.` / `SECRE~1`,
+    // a symlinked folder's target); a remote caller is checked against both.
+    const posixRel = (root: string, abs: string): string => relative(root, abs).replace(/\\/g, "/").replace(/\/+$/, "");
+    const lexPrefix = posixRel(project.path, guard.absolute);
+    const realPrefix = (() => {
+      try {
+        return posixRel(realpathSync.native(project.path), realpathSync.native(guard.absolute));
+      } catch {
+        return lexPrefix; // readdir below reports a missing directory
+      }
+    })();
+    const prefixes = realPrefix === lexPrefix ? [lexPrefix] : [lexPrefix, realPrefix];
+    const subPrefix = lexPrefix;
 
     let entries;
     try {
@@ -92,17 +123,38 @@ export function createTreeRouter(deps: TreeRouterDeps): Hono {
       }
     }
 
-    const out = entries.map((d) => {
+    // Listing the CHILDREN of an ignored directory would reveal the same names.
+    if (withholdIgnored && prefixes.some((p) => p !== "" && (ig.ignores(`${p}/`) || ignoredBelowRoot(project.path!, p, true)))) {
+      return c.json({ entries: [], ignoredOmitted: true, ignoredDefault: true });
+    }
+
+    // A remote caller's flags also cover what a nested .gitignore or
+    // .git/info/exclude ignores (core/nested-ignore.ts) and environment files
+    // that no ignore file covers, in both response modes, so switching the
+    // client toggle off hides them again. A local caller's flags are unchanged.
+    const nestedFor = remote
+      ? prefixes.map((p) => ({ p, match: nestedIgnoreMatcher(project.path!, p ? p.split("/") : []) }))
+      : [];
+    const all = entries.map((d) => {
       const kind: "file" | "dir" = d.isDirectory() ? "dir" : "file";
       // `ignore` requires a relative path. Trailing slash signals "directory"
       // and is load-bearing for negation patterns like `!/.shipwright/agent_docs/`
       // — testing the bare form would silently match the broader `/.shipwright/*`
       // rule and defeat the re-include.
-      const entryRelpath = subPrefix ? `${subPrefix}/${d.name}` : d.name;
-      const testPath = kind === "dir" ? `${entryRelpath}/` : entryRelpath;
-      const ignored = ig.ignores(testPath);
+      const testFor = (p: string): string => {
+        const rel = p ? `${p}/${d.name}` : d.name;
+        return kind === "dir" ? `${rel}/` : rel;
+      };
+      let ignored = ig.ignores(testFor(subPrefix));
+      if (remote && !ignored) {
+        ignored =
+          isSecretLikeName({ name: d.name, kind }) ||
+          prefixes.some((p) => ig.ignores(testFor(p))) ||
+          nestedFor.some(({ p, match }) => match([...(p ? p.split("/") : []), d.name], kind === "dir"));
+      }
       return { name: d.name, kind, ignored };
     });
+    const out = withholdIgnored ? all.filter((e) => !e.ignored) : all;
 
     // Stable sort — dirs first, then alpha. Keeps the UI deterministic.
     out.sort((a, b) => {
@@ -110,7 +162,13 @@ export function createTreeRouter(deps: TreeRouterDeps): Hono {
       return a.name.localeCompare(b.name);
     });
 
-    return c.json({ entries: out });
+    // ignoredDefault: the remote default applied (the client's toggle starts off);
+    // ignoredOmitted: and something was actually left out.
+    return c.json(
+      withholdIgnored
+        ? { entries: out, ignoredDefault: true, ...(out.length < all.length ? { ignoredOmitted: true } : {}) }
+        : { entries: out },
+    );
   });
 
   return app;
