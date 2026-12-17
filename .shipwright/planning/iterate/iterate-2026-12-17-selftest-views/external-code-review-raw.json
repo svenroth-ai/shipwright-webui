@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "Reviewed the diff against the spec's ACs and looked for correctness, security, test-quality, and regression issues.\n\n**AC coverage**\n- AC-1/AC-2: the existence pin is replaced by `_accounted_for` (tracked OR exact root-rule ignored), and the dead-entry/dropped-name tests pin the failure directions. Consistent with the spec's tests-first record.\n- AC-4: the stale negation is removed from `.gitignore`; the test asserts provenance via `check-ignore --verbose` with source `.gitignore` and pattern `\"/\" + rel`, matching the managed block's `/.shipwright/agent_docs/<name>.md` form \u2014 asserted by rule text, not line number, as required.\n- AC-3: `_assert_generation_set` gives the membership/size pin, `test_a_dead_entry_is_not_accounted_for` covers misspelt/renamed entries, and `test_dropping_a_view_from_the_set_breaks_generation` uses `pytest.raises` on both a lost and a misspelt set \u2014 not tautological.\n\n**Correctness checks I performed**\n- `check-ignore --verbose` output format is `source:line:pattern\\tpath`; `split(\"\\t\",1)[0].split(\":\",2)` correctly yields `[source, line, pattern]`. Good.\n- Exit codes: 0/1 handled, anything else (exit 128, missing git) asserts loudly rather than reading as \"not ignored\" \u2014 the plan-reviewer's glm/medium finding is addressed.\n- `git ls-files --error-unmatch` exits non-zero for untracked paths, so `_tracked` is correct; `--no-index` makes the ignore probe independent of tracking state, so developer trees and clean CI checkouts converge.\n- The `test_dropping_a_view_from_the_set_breaks_generation` misspelt set is size-3 but membership-mismatched *and* has an unaccounted entry \u2014 it fails on both the identity pin and accounting, so it isn't accidentally passing for the wrong reason.\n\n**Findings**\n\n- Category: edge-case\n- Severity: low\n- File: scripts/ci/tests/test_pr_review_generated.py (`_ignored_by_root_rule`)\n- Finding: If the managed `.gitignore` block ever escapes the pattern to a glob (e.g. `/.shipwright/agent_docs/*`), the exact `pattern == \"/\" + rel` comparison fails even though AC-4's intent (\"ignored by the managed block\") would still hold. This is the accepted trade-off from the glm/low \"ignored-but-not-generated\" disclosure (broad globs could mask dead entries), so it's deliberate, not a defect.\n- Suggestion: None needed \u2014 it's disclosed in the spec; only revisit if the managed block pattern format changes upstream.\n\nNo spec compliance gaps, no correctness bugs, no security issues (the subprocess calls use a fixed argv with a repo-controlled relative path, no shell), and no regression risk: the only consumer of the two views (`pr_review_generated.py`) does name matching without reading files, per the architecture review.\n\nOverall assessment: ship-as-is \u2014 the diff implements all four ACs coherently, the relaxed test keeps both drift directions pinned, and the removed negation is documented for future re-syncs.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "- Category: spec\n- Severity: high\n- .gitignore:136\n- Finding: The diff removes the two negation rules but leaves both generated views tracked. Git ignore rules do not remove index entries, so a clean checkout of this change still contains both files. That leaves AC-1 and AC-2 unmet, and the old assertion still passes on the shipped tree.\n- Suggestion: Include tracked-file deletions for `session_handoff.md` and `triage_inbox.md`. Verify the old assertion fails and the full reviewer self-test passes in a clean checkout of the resulting commit.\n\n- Category: test\n- Severity: medium\n- scripts/ci/tests/test_pr_review_generated.py:94\n- Finding: The accounting assertion can pass through `_tracked()` for both local views even if their exact ignore rules are removed, replaced with globs, or negated again. With both files still tracked in this diff, the new tests can pass without verifying AC-4.\n- Suggestion: Assert `_ignored_by_root_rule()` directly for each local view, independently of the general accounting check.\n\n- Category: spec\n- Severity: low\n- scripts/ci/tests/test_pr_review_generated.py:87\n- Finding: `_accounted_for()` omits the \u201cin the tree\u201d alternative in AC-2. An expected document that exists on disk but is untracked and has no exact root ignore rule fails the assertion.\n- Suggestion: Add a filesystem presence check after the ignore and index checks. Keep the direct ignore-rule assertions for the two local views so their presence cannot mask a broken rule.\n\n**Overall assessment:** Ship-with-fixes. Include the two deletions and make the self-test enforce both the accounting alternatives and the specific ignore rules.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "code",
+  "capture": {
+    "run_id": "iterate-2026-12-17-selftest-views",
+    "at": "2026-12-17T14:18:12.915156+00:00"
+  },
+  "verdicts": {
+    "glm": "approve",
+    "openai": "revise"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=revise"
+  }
+}
