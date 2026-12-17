@@ -8,6 +8,9 @@
     "settings-stack-profiles": null,
     "settings-actions": null,
     "settings-leadwright": null,
-    "project-settings": null
+    "project-settings": null,
+    "settings-stack-profiles-form": null,
+    "new-task": null,
+    "new-iterate": null
   }
 }

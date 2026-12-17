@@ -1,0 +1,352 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-17-design-check-settings",
+    "revision": "54bd2f822e44d5d7d8b886016a9e8ba0cf0c11928fc27d9b63506baa7160cb2f",
+    "screens": [
+      {
+        "id": "settings-reminder-mail",
+        "route": "/settings/reminder-mail",
+        "state": "reminder mail card with header row, rows, right-aligned switch and selects, full-width fields",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "08240806051d1c6884c30b01ddd40a878ac9d7211558f29387ea8b618683d4bd",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "64a6055565f29c1170304857eec0cfab89f3312ddcbf9cbce93ed745b3573ed0",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "settings-task-states",
+        "route": "/settings/task-states",
+        "state": "task states card",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "3531dd0bbd062fa7d83e236262dd15bfef8aded84067b8537e5fa060b9e79a5e",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "f61d4bcbd85fbf4cdc6fa6d00fc0ebefea414e5a5072bff9cca0468aef26efb7",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "settings-terminal",
+        "route": "/settings/terminal",
+        "state": "terminal card with appearance select",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "f86312169980514086615233b78bb3ca3db101df108500131ab10b60cbc94a6d",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "29fb9ad6dedd25ed693b9bddd79e010dd7d14e89721b884f1672ff31c396f6cf",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "settings-standalone-view",
+        "route": "/settings/standalone-view",
+        "state": "standalone view card",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "3354968271cf524744868cabf7c7a7d449e44c7f76c1cc9d70cceba8feab6ead",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "15a5c717bce4ed9d95e145a993b074c1b67f755ef190b351ebdf3788221c51d3",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "settings-codex",
+        "route": "/settings/codex",
+        "state": "codex card with selects and runtime control",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "35d88da4f13b168f09af3349f94a07df04934181f0a6f35da247bb5a1128d94f",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "ec9cf31de4ad98e496f082eb2ff281602077033d78fce3e2e8392b3cad28178a",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "settings-stack-profiles",
+        "route": "/settings/stack-profiles",
+        "state": "stack profiles: boxed built-in profiles with Check at the right and the vertical Make your own form",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "13b75a2997f1440cabbc47f99e33fb0cf4a508566074caf509beabb1fbb342e3",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "0bce50260ece53b8e35925068c3514d8e4b38f5273321e26a85a2996f59e1a98",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "settings-actions",
+        "route": "/settings/actions",
+        "state": "configure actions card: four projects (Bundled, Custom, Malformed) with one long name",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "3e4936f5151d65bc02c3a107433d41fb60d993fd310a4b7c50656b4979938d7b",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "06c69d930f6aa89375002e4e219f516aab7e9fe6b3344a7fa9241dff9394b00a",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "settings-leadwright",
+        "route": "/settings/leadwright",
+        "state": "leadwright card",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "1cd75844348be76b71791c0466becd01571b96f1db8074ef562780496a7de41d",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "d1fd3dca070a06406c66e55169fb1679fa8abcc8045dfbc0ca8d3991155099fb",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "project-settings",
+        "route": "/projects",
+        "state": "project settings dialog of the malformed project: chip, Upload and Reset row",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "a8a7f0eba4f4d5c2939bca0ab557890fa0a8dee0afad4f1214ae84bd74e089d5",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "d4720a2d0ae7a015d1e6d9efcd1e91764b352dbd5eb31c05a43b09e0e44ad445",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "settings-stack-profiles-form",
+        "route": "/settings/stack-profiles",
+        "state": "stack profiles: the vertical Make your own form (Start from, New name, Save for, Create, hint) scrolled into view",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "56b6ad10ecdc228ada7e26978fae85f9abdd8c3a674581e2a7d6318080a4ffac",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "a81e05ea944fdad6f54dda003f2f29301477f52b9597f627de0cca4982c7aa20",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "new-task",
+        "route": "/",
+        "state": "New task dialog: Phase select with the same frame as the other fields, neutral note box (scrolled to the note)",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "8b09dfe43d705fbd1f6dc2ccdfeb88f89f9c329f90d867579ef45e15ecc6c9a7",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "bfee583fe9a8fb2dd176a9a69ae5eb9e428f48bf010ae242e2675effd90a2782",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "new-iterate",
+        "route": "/",
+        "state": "New iterate dialog: neutral note box (scrolled to the note)",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "84911cff3dd56a0b49845c77c1f19d907cd602e0a9393f7b5f3af36221673834",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "fae01fb038c0cf309dad1689a29d0fef7259054393349f6027293ec207671186",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "373cfa8f1bca476ae80884c318cae9919dbd2233c6418820c6f3e220fb9f473b",
+    "verdict": "approve",
+    "scope": "Covers package B: all eight Settings sections, Stack profiles scrolled to its form, Project settings with the Malformed chip, and New task and New iterate scrolled to the note box, at 1440 and 390. All other built images are hash-identical to the previous bundle. The reminder-mail desktop hash changed, but the image is unchanged. Install as app is outside the bundle, but its separate real-browser shots match the other cards; this does not block.",
+    "screens": {
+      "settings-reminder-mail": {
+        "desktop": {
+          "layout": "Card about 720 px wide, centred with the navigation. Title row with a hairline, then rows. Switches sit at the right, text fields run full width below their labels. No overflow. Matches the 1440 prototype. The prototype gives both selects the same width and cuts the value; the build sizes each to its content and shows the full value, as package B asks.",
+          "usability": "Dark active nav row. Field borders are clearly visible. The full select value 'Both: one mail per item and a daily summary' is shown. Labels are legible. The prototype has sample values and the switch on; the build shows the empty default. Neither difference matters."
+        },
+        "phone": {
+          "layout": "Section label, white card, rows, white fields. Nothing is clipped horizontally; the rest is reached by scrolling. Matches the 390 prototype, except that the Sender hint sits above the field rather than below it. Minor.",
+          "usability": "The switch sits right of its label. Fields are white with a visible border. The select shows the full value on two lines, where the prototype truncates it and uses a chevron-right."
+        }
+      },
+      "settings-task-states": {
+        "desktop": {
+          "layout": "The name field fills the row, with the colour select, arrows and delete at the right. Fixed columns are shown as chips with a lock. Add state and Save sit at the bottom. Matches the prototype's rows; the icons are slightly smaller and 'session state' is bold. Minor.",
+          "usability": "Save is the standard 132 px primary button (narrower in the prototype), pale while there are no changes. Disabled arrows are visibly dimmed. Legible."
+        },
+        "phone": {
+          "layout": "Name field on one line; colour select, arrows and delete on the next. No horizontal overflow. There is no 390 prototype for this section, and the structure is shared with desktop.",
+          "usability": "Touch targets are adequate. White fields with visible borders."
+        }
+      },
+      "settings-terminal": {
+        "desktop": {
+          "layout": "Appearance row has the label, help and select at the right. The GPU row puts its switch top-right and its help across the full width. The prototype centres the switch and keeps the help beside it. Not material.",
+          "usability": "Full value 'Auto - match Claude Code' is visible, where the prototype cuts it. Legible."
+        },
+        "phone": {
+          "layout": "Stacked label, help and control inside a white card. No 390 prototype for this section.",
+          "usability": "The GPU switch sits below its help, left-aligned, while the Reminder mail switch sits right of its label. A small inconsistency; it does not block."
+        }
+      },
+      "settings-standalone-view": {
+        "desktop": {
+          "layout": "Intro, a switch row and an explanation below a hairline. Matches the prototype, except that the build shows bullets where the prototype only indents. Not material.",
+          "usability": "Legible; the switch is at the right end."
+        },
+        "phone": {
+          "layout": "Same structure in a white card; no overflow. No 390 prototype for this section.",
+          "usability": "The switch is reachable right of its label."
+        }
+      },
+      "settings-codex": {
+        "desktop": {
+          "layout": "Three rows: select at the right, a segmented control, and a select at the right. Matches the prototype. The Codex Light note sits inside its row here and in its own row in the prototype. The prototype's 'Codex stall timeout' field does not exist in the app code, so it is out of scope.",
+          "usability": "Full values shown. Legible."
+        },
+        "phone": {
+          "layout": "Stacked rows with full-width selects; no clipping. No 390 prototype for this section.",
+          "usability": "Segmented control and selects are reachable."
+        }
+      },
+      "settings-stack-profiles": {
+        "desktop": {
+          "layout": "Intro, project select, built-in profiles in boxes with Check at the right, as in the prototype. The prototype's 'Your profiles' sample group is absent because this capture has no user profiles. Not material.",
+          "usability": "Check buttons are aligned. A muted line says the user profiles directory is missing. Legible."
+        },
+        "phone": {
+          "layout": "Boxed profiles with Check beside the text; no horizontal overflow. Consistent with the 820 prototype.",
+          "usability": "Check is a large touch target."
+        }
+      },
+      "settings-stack-profiles-form": {
+        "desktop": {
+          "layout": "Vertical form: Start from, New name, Save for, Create, then the hint. Same order and widths as the 820 prototype's form.",
+          "usability": "Create is disabled while the name is empty, and is visibly dimmed. It is smaller than in the prototype. Minor."
+        },
+        "phone": {
+          "layout": "Full-width fields, reachable after scrolling. Matches the 820 prototype's structure.",
+          "usability": "Legible; the disabled Create is distinguishable."
+        }
+      },
+      "settings-actions": {
+        "desktop": {
+          "layout": "Four project boxes. The long name wraps to two lines, with the chip below it and the path truncated with an ellipsis. Buttons sit at the right. The chip below the name matches the 820 prototype; the 1440 prototype puts it inline. Fine for long names.",
+          "usability": "Chips read Bundled, Custom and Malformed, not in capitals. Reset is visibly disabled for Bundled projects. The upload icon points up, the prototype's down. Not material."
+        },
+        "phone": {
+          "layout": "Buttons sit below the name, chip and path; the long name wraps; nothing overflows. No 390 prototype.",
+          "usability": "Buttons are large enough to tap."
+        }
+      },
+      "settings-leadwright": {
+        "desktop": {
+          "layout": "Title row, a status row, then Open Org and a secondary button, following the shared card pattern. No prototype.",
+          "usability": "The primary action is clear and visible."
+        },
+        "phone": {
+          "layout": "Full-width stacked buttons in a white card.",
+          "usability": "The primary action is full width and reachable."
+        }
+      },
+      "project-settings": {
+        "desktop": {
+          "layout": "Centred dialog: fields, colours, a data switch, then the actions box with the Malformed chip, Upload and Reset, matching Configure actions.",
+          "usability": "Save is the primary action, bottom right. The chip is not in capitals."
+        },
+        "phone": {
+          "layout": "Bottom sheet; the colours wrap to two lines; Cancel and Save are pinned at the bottom.",
+          "usability": "Save is reachable; no clipping."
+        }
+      },
+      "new-task": {
+        "desktop": {
+          "layout": "Scrolled to the note. The note box is a light neutral fill with a grey left edge and dark text, set off from the beige body, matching the prototype's neutral note. Phase select has the same frame as Title. The icon header, upper-case labels and Creating-in bar differ from the prototype; package B does not touch them.",
+          "usability": "Note text has high contrast. Launch is pale because the title is empty."
+        },
+        "phone": {
+          "layout": "Note box is fully visible above the pinned footer and matches the 390 prototype.",
+          "usability": "Legible; Save to Backlog and Launch are reachable."
+        }
+      },
+      "new-iterate": {
+        "desktop": {
+          "layout": "The note box is fully visible with a neutral fill and grey edge, matching the prototype. Runtime, upper-case labels and the header differ from the prototype; these are out of scope.",
+          "usability": "Legible; the footer actions are visible."
+        },
+        "phone": {
+          "layout": "The note box is visible and matches the 390 prototype. There is an extra empty gap above Description. Minor.",
+          "usability": "Legible; actions are reachable."
+        }
+      }
+    }
+  }
+}
