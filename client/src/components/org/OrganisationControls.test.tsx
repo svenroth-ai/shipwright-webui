@@ -20,6 +20,54 @@ const session = "12345678-1234-4123-8123-123456789abc";
 afterEach(() => vi.unstubAllGlobals());
 
 describe("organisation controls", () => {
+  // @covers FR-01.85
+  it("separates receiver setup, per-target automation and evidence of receipt", async () => {
+    const target = "claude:" + session;
+    const destination = { client: "claude", sessionId: session, project: "C:/Demo", expiresAt: "2099-01-01T00:00:00Z" };
+    const writes: unknown[] = [];
+    let enabled = false;
+    let automatic = {};
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.includes("observation-sources")) return reply({ claude: [], codex: [], projects: [] });
+      if (url.endsWith("/message-destinations")) return reply({
+        rev: 1 + writes.length, targets: [destination], automatic, canAutomate: true, editable: true,
+      });
+      if (url.includes("/pending?history=observer")) return reply({ supported: true, proposals: [
+        { id: "first", destination, delivery: "handed-off", text: "Await confirmation." },
+        { id: "second", destination, delivery: "acknowledged", text: "Received." },
+      ] });
+      if (url.endsWith("/message-hooks")) return reply({ settings: { hooks: {} } });
+      if (url.endsWith("/observer/access")) {
+        const request = JSON.parse(String(init?.body));
+        if (request.action !== "status") {
+          writes.push(request);
+          if (request.kind === "connection") enabled = request.action === "enable";
+          else automatic = { [target]: request.maxPerDay };
+        }
+        return reply({ enabled });
+      }
+      return reply([]);
+    }));
+    show(<AssistantDestinations id="observer" stage="acts" />);
+    fireEvent.click(screen.getByText("Manage destinations"));
+    fireEvent.click(await screen.findByText("Message history"));
+    await screen.findByText("Receipt confirmed");
+    await screen.findByText("Handed off · Receipt unconfirmed");
+    fireEvent.click(screen.getByText("Delivery settings"));
+    fireEvent.click(await screen.findByText("Set up Claude Code once"));
+    fireEvent.click(screen.getByText("Preview settings"));
+    await screen.findByText("Copy settings");
+    expect(writes).toEqual([]);
+    expect(screen.queryByText("Allow without review")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Enable pickup" }));
+    fireEvent.click(await screen.findByText("Allow without review"));
+    await screen.findByText("Delivery settings · Automatic");
+    expect(writes).toEqual([
+      { action: "enable", kind: "connection", revision: 1, target },
+      { action: "enable", kind: "automation", revision: 1, target, maxPerDay: 1 },
+    ]);
+  });
+
   it("keeps message access separate for two clients with the same session ID", async () => {
     let targets: unknown[] = [];
     const requests: unknown[] = [];
