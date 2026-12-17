@@ -106,51 +106,155 @@
     },
     "code": {
       "review_type": "code",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "completed",
+      "findings_count": 2,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "scripts/ci/tests/test_pr_review_generated.py",
+          "line": 96,
+          "finding": "In _assert_generation_set the equality pin runs before the accounting loop, so the misspelt set in test_dropping_a_view_from_the_set_breaks_generation fails at the equality line; the test overstates what it shows.",
+          "suggestion": "Run accounting before equality and assert the failure message with match for each broken set.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "scripts/ci/tests/test_pr_review_generated.py",
+          "line": 99,
+          "finding": "One blank line before def _section (E302).",
+          "suggestion": "Add the missing blank line.",
+          "source": "code-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-17T14:21:32.536667+00:00",
       "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "52c4f8fbea5db395f2a7a002d8eac0771d3c5223",
+      "reviewer_notes": "Checked and found sound: git check-ignore --verbose parsing, exit-code handling (0/1 accepted, 128 fails loudly), worktree .gitignore has no remaining negation, no other consumer needs the files on disk.",
+      "payload_sha256": "172f1d323b0232aaa312b11a532b0838ae8a27212f133552cd6a108cf923536a",
+      "payload_reviewed_commit": "52c4f8fbea5db395f2a7a002d8eac0771d3c5223"
     },
     "doubt": {
       "review_type": "doubt",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "completed",
+      "findings_count": 3,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "hidden coupling & blast radius",
+          "file": "scripts/ci/pr_review_generated.py",
+          "line": null,
+          "finding": "Claim under doubt: keeping the two views in the generated-path filter is harmless — A PR that force-adds either path is still dropped from the AI reviewer's input by pr_review_generated.py; the hole predates the change.",
+          "suggestion": "Written rebuttal: out of scope, risk predates the change, re-adding needs git add -f.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "concurrency & ordering (sibling branches)",
+          "file": ".shipwright/planning/campaigns/2026-12-09-promise-fixes-UNITS.md",
+          "line": null,
+          "finding": "Claim under doubt: merging does not disturb parallel branches — A branch that still tracks and modified either view gets a modify/delete conflict; the UNITS file tells runners to restore both views from origin/main, which fails after merge.",
+          "suggestion": "List open PRs touching either path before merging; tell sibling runners to drop the restore step.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary & contract",
+          "file": ".shipwright/compliance/dashboard.md",
+          "line": null,
+          "finding": "Claim under doubt: nothing tracked points at the removed views — .shipwright/compliance/dashboard.md links to ../agent_docs/triage_inbox.md.",
+          "suggestion": "Rebuttal: generated file, out of scope.",
+          "source": "doubt-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-17T14:24:16.696290+00:00",
       "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "recorded_by": "doubt-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "4246deb11b3760f2529b87ed0a8bf8646ea502f5",
+      "payload_sha256": "0514db7f0aac005a74482d3d6dfcff639143e11caac87cd712ff3ddbb477237a",
+      "payload_reviewed_commit": "4246deb11b3760f2529b87ed0a8bf8646ea502f5"
     },
     "external_code": {
       "review_type": "external_code",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
-      "provider": null,
-      "completed_at": null,
+      "status": "completed",
+      "findings_count": 4,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "scripts/ci/tests/test_pr_review_generated.py (`_ignored_by_root_rule`)",
+          "line": null,
+          "finding": "If the managed `.gitignore` block ever escapes the pattern to a glob (e.g. `/.shipwright/agent_docs/`), the exact `pattern == \"/\" + rel` comparison fails even though AC-4's intent (\"ignored by the managed block\") would still hold. This is the accepted trade-off from the glm/low \"ignored-but-not-generated\" disclosure (broad globs could mask dead entries), so it's deliberate, not a defect.",
+          "suggestion": "None needed — it's disclosed in the spec; only revisit if the managed block pattern format changes upstream.  No spec compliance gaps, no correctness bugs, no security issues (the subprocess calls use a fixed argv with a repo-controlled relative path, no shell), and no regression risk: the only consumer of the two views (`pr_review_generated.py`) does name matching without reading files, per the architecture review.  Overall assessment: ship-as-is — the diff implements all four ACs coherently, the relaxed test keeps both drift directions pinned, and the removed negation is documented for future re-syncs.  SHIPWRIGHT_VERDICT: approve",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "spec",
+          "file": null,
+          "line": null,
+          "finding": "The diff removes the two negation rules but leaves both generated views tracked. Git ignore rules do not remove index entries, so a clean checkout of this change still contains both files. That leaves AC-1 and AC-2 unmet, and the old assertion still passes on the shipped tree.",
+          "suggestion": "Include tracked-file deletions for `session_handoff.md` and `triage_inbox.md`. Verify the old assertion fails and the full reviewer self-test passes in a clean checkout of the resulting commit.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "test",
+          "file": null,
+          "line": null,
+          "finding": "The accounting assertion can pass through `_tracked()` for both local views even if their exact ignore rules are removed, replaced with globs, or negated again. With both files still tracked in this diff, the new tests can pass without verifying AC-4.",
+          "suggestion": "Assert `_ignored_by_root_rule()` directly for each local view, independently of the general accounting check.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "spec",
+          "file": null,
+          "line": null,
+          "finding": "_accounted_for()` omits the “in the tree” alternative in AC-2. An expected document that exists on disk but is untracked and has no exact root ignore rule fails the assertion.",
+          "suggestion": "Add a filesystem presence check after the ignore and index checks. Keep the direct ignore-rule assertions for the two local views so their presence cannot mask a broken rule.  Overall assessment: Ship-with-fixes. Include the two deletions and make the self-test enforce both the accounting alternatives and the specific ignore rules.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-17T14:20:00.532717+00:00",
       "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] Reviewed the diff against the spec's ACs and looked for correctness, security, test-quality, and regression issues.\n\n**AC coverage**\n- AC-1/AC-2: the existence pin is replaced by `_accounted_for` (tracked OR exact root-rule ignored), and the dead-entry/dropped-name tests pin the failure directions. Consistent with the spec's tests-first record.\n- AC-4: the stale negation is removed from `.gitignore`; the test asserts provenance via `check-ignore --verbose` with source `.gitignore` and pattern `\"/\" + rel`, matching the managed block's `/.shipwright/agent_docs/<name>.md` form — asserted by rule text, not line number, as required.\n- AC-3: `_assert_generation_set` gives the membership/size pin, `test_a_dead_entry_is_not_accounted_for` covers misspelt/renamed entries, and `test_dropping_a_view_from_the_set_breaks_generation` uses `pytest.raises` on both a lost and a misspelt set — not tautological.\n\n**Correctness checks I performed**\n- `check-ignore --verbose` output format is `source:line:pattern\\tpath`; `split(\"\\t\",1)[0].split(\":\",2)` correctly yields `[source, line, pattern]`. Good.\n- Exit codes: 0/1 handled, anything else (exit 128, missing git) asserts loudly rather than reading as \"not ignored\" — the plan-reviewer's glm/medium finding is addressed.\n- `git ls-files --error-unmatch` exits non-zero for untracked paths, so `_tracked` is correct; `--no-index` makes the ignore probe independent of tracking state, so developer trees and clean CI checkouts converge.\n- The `test_dropping_a_view_from_the_set_breaks_generation` misspelt set is size-3 but membership-mismatched *and* has an unaccounted entry — it fails on both the identity pin and accounting, so it isn't accidentally passing for the wrong reason.\n\n**Findings**\n\n- Category: edge-case\n- Severity: low\n- File: scripts/ci/tests/test_pr_review_generated.py (`_ignored_by_root_rule`)\n- Finding: If the managed `.gitignore` block ever escapes the pattern to a glob (e.g. `/.shipwright/agent_docs/*`), the exac […truncated]\n\n[openai] - Category: spec\n- Severity: high\n- .gitignore:136\n- Finding: The diff removes the two negation rules but leaves both generated views tracked. Git ignore rules do not remove index entries, so a clean checkout of this change still contains both files. That leaves AC-1 and AC-2 unmet, and the old assertion still passes on the shipped tree.\n- Suggestion: Include tracked-file deletions for `session_handoff.md` and `triage_inbox.md`. Verify the old assertion fails and the full reviewer self-test passes in a clean checkout of the resulting commit.\n\n- Category: test\n- Severity: medium\n- scripts/ci/tests/test_pr_review_generated.py:94\n- Finding: The accounting assertion can pass through `_tracked()` for both local views even if their exact ignore rules are removed, replaced with globs, or negated again. With both files still tracked in this diff, the new tests can pass without verifying AC-4.\n- Suggestion: Assert `_ignored_by_root_rule()` directly for each local view, independently of the general accounting check.\n\n- Category: spec\n- Severity: low\n- scripts/ci/tests/test_pr_review_generated.py:87\n- Finding: `_accounted_for()` omits the “in the tree” alternative in AC-2. An expected document that exists on disk but is untracked and has no exact root ignore rule fails the assertion.\n- Suggestion: Add a filesystem presence check after the ignore and index checks. Keep the direct ignore-rule assertions for the two local views so their presence cannot mask a broken rule.\n\n**Overall assessment:** Ship-with-fixes. Include the two deletions and make the self-test enforce both the accounting alternatives and the specific ignore rules.\n\nSHIPWRIGHT_VERDICT: revise",
+      "verdicts": {
+        "glm": "approve",
+        "openai": "revise"
+      }
     },
     "spec": {
       "review_type": "spec",
-      "status": "pending",
+      "status": "completed",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-17T14:19:53.382250+00:00",
       "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "3e26053ddfd69ce601f299142f3d26c8543f2d95",
+      "payload_sha256": "4daed426576850a4a3f9c5c22f0fe43dfa7dd06beb3db0f8dedfbdba9bb32983",
+      "payload_reviewed_commit": "3e26053ddfd69ce601f299142f3d26c8543f2d95"
     },
     "plan_internal": {
       "review_type": "plan_internal",
