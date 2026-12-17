@@ -91,3 +91,8 @@ html[data-input="touch"] .ps-input:not(.ps-path):not(:focus):not([aria-invalid="
 
 /* The Bundled chip is the neutral grey at every width, in Settings and in Project settings. */
 .actions-state[data-state="bundled"] { background: var(--g200) !important; color: var(--g700) !important; }
+
+/* Stack profiles: a free-form surface; its blocks and each profile are separated by a hairline like the rows of the other cards */
+html:not([data-width="compact"]) [data-testid="settings-stack-profiles"] .settings-surface--plain > * + * { border-top: 1px solid var(--color-border); margin-top: 12px; padding-top: 12px; }
+html:not([data-width="compact"]) [data-testid="settings-stack-profiles"] .settings-surface--plain ul { gap: 0 !important; }
+html:not([data-width="compact"]) [data-testid="settings-stack-profiles"] .settings-profile + .settings-profile { border-top: 1px solid var(--color-border); margin-top: 12px; padding-top: 12px; }
