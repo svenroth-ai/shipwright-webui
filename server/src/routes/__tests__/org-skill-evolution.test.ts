@@ -71,7 +71,10 @@ it("rejects rewritten target paths, different learning hashes and stale write re
 // @covers FR-01.84
 it("refuses a legacy draft without a prompt review while retaining rollback", async () => {
   const old = { ...version, audit: undefined };
-  const { post } = fixture(success({ ...base, draft: old }), success({ ...base, current: old }));
+  const { post } = fixture(success({ ...base, draft: old }), success({ ...base, current: old }), success({ ...base, current: old, draft: old }));
   expect((await post({ action: "status" })).status).toBe(502);
   expect((await post({ action: "status" })).status).toBe(200);
+  const mixed = await (await post({ action: "status" })).json();
+  expect(mixed.current.token).toBe(token);
+  expect(mixed.draft).toBeUndefined();
 });

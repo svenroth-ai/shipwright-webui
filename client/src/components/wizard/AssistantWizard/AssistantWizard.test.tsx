@@ -443,3 +443,21 @@ it("does not silently continue another template or mutate the original skill", a
     { action: "turn", base: "/skills/new", message: "Make a shorter brief", revision: 8 },
   ]);
 });
+
+// @covers FR-01.84
+it("asks again after reloading a different draft from another tab", async () => {
+  const results = [{ status: 200, body: { ...draft, base: "/skills/first" } }, { status: 409, body: { error: "conflict" } },
+    { status: 200, body: { ...draft, base: "/skills/second", revision: 12 } }];
+  stubFetch({ "POST /api/org/skill-creator": () => results.shift()! });
+  renderWizard();
+  fireEvent.click(screen.getByTestId("assistant-wizard-existing"));
+  fireEvent.click(screen.getByTestId("assistant-wizard-skill-folder-opt"));
+  fireEvent.change(screen.getByTestId("assistant-wizard-skill-folder"), { target: { value: "/skills/new" } });
+  fireEvent.click(creatorButton(/Tailor a copy/));
+  fireEvent.click(await screen.findByText("Continue previous conversation"));
+  fireEvent.click(creatorButton(/Save and check/));
+  fireEvent.click(await screen.findByText("Check again"));
+  await screen.findByText("second");
+  expect(screen.queryByText("Save and check skill")).toBeNull();
+  expect(creatorButton(/Continue previous/)).toBeVisible();
+});

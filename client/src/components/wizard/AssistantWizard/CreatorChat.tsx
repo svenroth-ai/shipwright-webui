@@ -50,7 +50,7 @@ export function CreatorChat({ base, back, useSkill }: Props) {
     mutationFn: (q: DraftRequest) => skillDraft(q), retry: false,
     onSuccess: (data, q) => {
       setLatest(data);
-      if (q.action !== "read") setResume(q.action !== "discard");
+      setResume(q.action === "turn" || q.action === "save");
       setDiscard(false);
       if (q.action !== "read") setMessage("");
       if (q.action === "save" && data.folder && data.plan) useSkill(data.folder, data.plan.intent);

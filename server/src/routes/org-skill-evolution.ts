@@ -60,6 +60,8 @@ function evolutionOf(raw: unknown, request: Request, id: string) {
       (v.message !== undefined && !text(v.message))) return null;
   const draft = v.draft === undefined ? undefined : versionOf(v.draft);
   const current = v.current === undefined ? undefined : versionOf(v.current);
+  if (request.action === "status" && draft && !draft.audit?.trim() && current)
+    return { skill: v.skill, affected: v.affected, current, message: "Prepare a new suggestion to review the older draft." };
   if ((draft && !draft.audit?.trim()) || draft === null || current === null ||
       (request.action === "prepare" && draft && (draft.line !== request.line || draft.hash !== request.hash)) ||
       (request.action === "activate" && (draft || current?.token !== request.token)) ||
