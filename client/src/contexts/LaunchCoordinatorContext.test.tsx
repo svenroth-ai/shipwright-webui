@@ -12,6 +12,7 @@ import { StrictMode, useEffect } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  DROPPED_LAUNCH,
   LaunchCoordinatorProvider,
   useLaunchCoordinator,
   type LaunchCoordinator,
@@ -150,7 +151,7 @@ describe("LaunchCoordinatorProvider consumeLaunch", () => {
       token = staleDispatch(COMMANDS, false);
     });
 
-    expect(token).toBe(0);
+    expect(token).toBe(DROPPED_LAUNCH);
     expect(get().pendingLaunch).toBeNull();
     expect(get().lastCancelReason).toBe("task-change");
   });

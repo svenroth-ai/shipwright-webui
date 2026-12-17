@@ -31,8 +31,10 @@ const OTHERS: InboxItem[] = [
   { ...base, kind: "phase_gate", promptText: "A phase is paused." } as InboxItem,
 ];
 
+let lastClient: QueryClient;
 function renderCard(item: InboxItem) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  lastClient = qc;
   return render(
     <QueryClientProvider client={qc}>
       <MemoryRouter>
@@ -73,6 +75,17 @@ describe("Inbox dismiss for a waiting AskUserQuestion", () => {
     expect(await screen.findByTestId("inbox-dismiss-error-tu-A")).toBeInTheDocument();
     expect(screen.getByTestId("inbox-dismiss-tu-A")).toBeInTheDocument();
     expect(dismissInboxItem).toHaveBeenCalledTimes(1);
+  });
+
+  // @covers FR-01.04
+  it("refreshes the list also when the request fails (the question may have been answered in the terminal meanwhile)", async () => {
+    dismissInboxItem.mockRejectedValueOnce(new Error("404"));
+    renderCard(ASK);
+    const invalidate = vi.spyOn(lastClient, "invalidateQueries");
+    fireEvent.click(screen.getByTestId("inbox-row-title-tu-A"));
+    fireEvent.click(screen.getByTestId("inbox-dismiss-tu-A"));
+    await screen.findByTestId("inbox-dismiss-error-tu-A");
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["external-inbox"] });
   });
 
   // @covers FR-01.04

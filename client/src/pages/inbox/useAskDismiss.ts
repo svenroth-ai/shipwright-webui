@@ -24,7 +24,8 @@ export function useAskDismiss(item: InboxItem): AskDismiss | null {
   const inFlight = useRef(false); // set synchronously: two activations before the re-render must send ONE request
   const mutation = useMutation({
     mutationFn: dismissInboxItem,
-    onSuccess: () => qc.invalidateQueries({ queryKey: INBOX_QUERY_KEY }),
+    // On settle, not only on success: a 404 (the question was answered in the terminal meanwhile) must refresh the list too.
+    onSettled: () => qc.invalidateQueries({ queryKey: INBOX_QUERY_KEY }),
   });
   if (item.kind !== "ask_tool") return null;
   const toolUseId = item.toolUseId;

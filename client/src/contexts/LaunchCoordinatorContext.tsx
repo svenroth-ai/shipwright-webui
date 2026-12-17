@@ -65,6 +65,9 @@ export interface LaunchCoordinator {
   lastCancelReason: CancelReason | null;
 }
 
+/** Token returned by `dispatchAutoLaunch` for a launch dropped because its task is no longer the current one (0 = no provider). */
+export const DROPPED_LAUNCH = -1;
+
 const NO_OP_COORDINATOR: LaunchCoordinator = {
   pendingLaunch: null,
   dispatchAutoLaunch: () => 0,
@@ -121,7 +124,8 @@ export function LaunchCoordinatorProvider({
     }
   }
 
-  // Mirror of the state for consumeLaunch's identity check (derived, so a discarded render cannot leave it wrong).
+  // Mirror of the state for consumeLaunch's identity check. Render-written refs can briefly run ahead of the commit (a transition render);
+  // the failure mode is a dropped launch, never a mis-targeted one.
   pendingTokenRef.current = pendingLaunch?.launchToken ?? null;
 
   // Bound to the scope it was created in: a CTA awaits POST /launch and only then calls this, so a click on task A
@@ -130,7 +134,7 @@ export function LaunchCoordinatorProvider({
     (commands: CopyCommandForms, resume: boolean): number => {
       if (scope !== undefined && scopeRef.current !== scope) {
         setLastCancelReason("task-change");
-        return 0;
+        return DROPPED_LAUNCH;
       }
       tokenRef.current += 1;
       const token = tokenRef.current;
