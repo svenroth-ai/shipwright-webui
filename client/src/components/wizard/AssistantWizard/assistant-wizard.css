@@ -132,6 +132,11 @@ html[data-input="touch"] :is(.aw-row, .aw-fs) select {
 .assistant-wizard-page .wz-left.wz-block.aw-creator { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 16px; color: var(--g800); font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
 .aw-creator > * { min-width: 0; }
 .aw-creator .wz-q { margin: 0; color: var(--g900); }
+/* Match the Settings field frame above the global touch override. */
+.assistant-wizard-page .wz-input:not(:focus, [aria-invalid="true"]),
+html[data-input="touch"] .assistant-wizard-page .wz-input:not(:focus):not([aria-invalid="true"]) {
+  border-color: var(--field-line, #8e847e) !important; background: white;
+}
 .ac-options, .aw-creator form, .ac-plan { display: grid; gap: 12px; }
 .ac-options button {
   display: flex; align-items: center; gap: 16px; text-align: left; padding: 18px;
@@ -143,7 +148,7 @@ html[data-input="touch"] :is(.aw-row, .aw-fs) select {
 .ac-options strong, .ac-history strong, .aw-creator label { display: block; font-weight: 600; color: var(--g900); }
 .ac-options strong { font-size: 16px; margin-bottom: 4px; }
 .aw-creator :is(.ac-note, form p) { font-size: 14px; color: var(--g700); }
-.aw-creator .wz-input { min-height: 96px; height: 100px; max-width: none; margin: 0; width: 100%; color: var(--g900); background: white; border-color: var(--g300); }
+.aw-creator .wz-input { min-height: 96px; height: 100px; max-width: none; margin: 0; width: 100%; color: var(--g900); background: white; }
 .aw-creator form button, .aw-creator > .btn-primary { justify-self: start; }
 .aw-creator summary { cursor: pointer; min-height: 44px; align-content: center; font-weight: 600; color: var(--g800); }
 .ac-answer, .ac-plan, .ac-history[open] { padding: 16px; background: var(--g100); border-radius: 12px; }

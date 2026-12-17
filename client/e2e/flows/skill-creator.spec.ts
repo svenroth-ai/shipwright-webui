@@ -70,6 +70,12 @@ for (const [width, height, touch] of sizes) {
       await shot("choose");
       await start.click();
       await page.getByLabel("Your goal").fill("Write a weekly brief from project updates.");
+      await page.getByLabel("Your goal").blur();
+      const [border, background] = await page.getByLabel("Your goal").evaluate(el => {
+        const style = getComputedStyle(el);
+        return [style.borderTopColor, style.backgroundColor] as const;
+      });
+      expect(contrastRatio(border, background)).toBeGreaterThanOrEqual(3);
       const send = page.getByRole("button", { name: "Send to Claude" });
       await shot("intro");
       await send.click();
