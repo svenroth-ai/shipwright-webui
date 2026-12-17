@@ -57,6 +57,10 @@ describe("ReminderMailCard", () => {
     await userEvent.clear(address);
     await userEvent.type(address, "http://example.test");
     expect(address).toHaveValue("http://example.test");
+    const port = screen.getByLabelText("Port");
+    await userEvent.clear(port);
+    await userEvent.type(port, "2525x");
+    expect(port).toHaveValue("2525");
     const interval = screen.getByLabelText("How often the server checks what is due");
     await userEvent.selectOptions(interval, "15m");
     expect(interval).toHaveValue("15m");
