@@ -9,7 +9,7 @@
 
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { Hono } from "hono";
-import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync, mkdirSync, symlinkSync } from "node:fs";
 import path from "node:path";
 import { tmpdir } from "node:os";
 
@@ -24,7 +24,7 @@ const LOCAL_MAPPED = { incoming: { socket: { remoteAddress: "::ffff:127.0.0.1" }
 const TAILNET = { incoming: { socket: { remoteAddress: "100.101.102.103" } } };
 const LAN = { incoming: { socket: { remoteAddress: "192.168.1.20" } } };
 
-type Entries = { entries: Array<{ name: string; ignored: boolean }>; ignoredOmitted?: boolean };
+type Entries = { entries: Array<{ name: string; ignored: boolean }>; ignoredOmitted?: boolean; ignoredDefault?: boolean };
 
 describe("GET /tree: gitignored entries and remote callers (FR-01.19)", () => {
   let dir: string;
@@ -166,6 +166,58 @@ describe("GET /tree: gitignored entries and remote callers (FR-01.19)", () => {
     const r = await app.request(url("?path=secrets."), {}, TAILNET);
     const body = (await r.json()) as Entries & { error?: string };
     expect(body.entries ?? []).toEqual([]); // either refused outright or listed empty, never the children
+  });
+
+  // @covers FR-01.02
+  it("the opted-in response flags nested-ignored and env entries as ignored, so the client toggle can hide them again", async () => {
+    mkdirSync(path.join(dir, "config"));
+    writeFileSync(path.join(dir, "config", "cred.json"), "{}");
+    writeFileSync(path.join(dir, "config", ".gitignore"), "cred.json\n");
+    writeFileSync(path.join(dir, ".gitignore"), "secrets\n"); // .env no longer covered by the root file
+    __clearGitignoreCacheForTests();
+    const nested = (await (await app.request(url("?path=config&includeIgnored=1"), {}, TAILNET)).json()) as Entries;
+    expect(nested.entries.find((e) => e.name === "cred.json")?.ignored).toBe(true);
+    const root = (await (await app.request(url("?includeIgnored=1"), {}, TAILNET)).json()) as Entries;
+    expect(root.entries.find((e) => e.name === ".env")?.ignored).toBe(true);
+    // a local caller's flags are unchanged: the nested rule is not applied to the flag
+    const local = (await (await app.request(url("?path=config"), {}, LOCAL)).json()) as Entries;
+    expect(local.entries.find((e) => e.name === "cred.json")?.ignored).toBe(false);
+  });
+
+  // @covers FR-01.02
+  it("ignoredDefault marks every remote-default answer, even when nothing was left out", async () => {
+    const body = (await (await app.request(url("?path=src"), {}, TAILNET)).json()) as Entries;
+    expect(body.ignoredDefault).toBe(true);
+    expect(body.ignoredOmitted).toBeUndefined();
+    const local = (await (await app.request(url("?path=src"), {}, LOCAL)).json()) as Entries;
+    expect(local.ignoredDefault).toBeUndefined();
+    const opted = (await (await app.request(url("?path=src&includeIgnored=1"), {}, TAILNET)).json()) as Entries;
+    expect(opted.ignoredDefault).toBeUndefined();
+  });
+
+  // @covers FR-01.02
+  it("the tailscale serve shape (loopback peer + forwarded host/proto/for, with or without a login header) is remote", async () => {
+    const base = { "x-forwarded-host": "box.tail1234.ts.net", "x-forwarded-proto": "https", "x-forwarded-for": "100.101.102.103" };
+    expect(await names(await app.request(url(), { headers: base }, LOCAL))).not.toContain(".env");
+    expect(await names(await app.request(url(), { headers: { ...base, "tailscale-user-login": "me@example.com" } }, LOCAL))).not.toContain(".env");
+    // even the weak markers alone (no address header) count as proxy evidence
+    const weak = { "x-forwarded-host": "box.tail1234.ts.net", "x-forwarded-proto": "https" };
+    expect(await names(await app.request(url(), { headers: weak }, LOCAL))).not.toContain(".env");
+  });
+
+  // @covers FR-01.02
+  it("a local caller's flags for a symlinked folder follow the link path, as before; a remote caller is also checked against the target", async () => {
+    mkdirSync(path.join(dir, "real"));
+    writeFileSync(path.join(dir, "real", "k.txt"), "k");
+    try {
+      symlinkSync(path.join(dir, "secrets"), path.join(dir, "link-to-secrets"), "junction");
+    } catch {
+      return; // the platform refuses to create a link here
+    }
+    const local = (await (await app.request(url("?path=link-to-secrets"), {}, LOCAL)).json()) as Entries;
+    expect(local.entries.find((e) => e.name === "key.txt")?.ignored).toBe(false); // lexical path link-to-secrets/key.txt is not ignored
+    const remote = (await (await app.request(url("?path=link-to-secrets"), {}, TAILNET)).json()) as Entries;
+    expect(remote.entries).toEqual([]); // the target is an ignored folder
   });
 
   // @covers FR-01.02

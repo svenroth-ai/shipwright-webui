@@ -1,0 +1,38 @@
+{
+  "stage": "spec-compliance",
+  "verdict": "PASS",
+  "spec_citations": [],
+  "summary": "All 5 acceptance criteria are met and stay within scope. AC1: upload.ts:122-140 refuses an integer schemaVersion above ACTIONS_SCHEMA_VERSION with 400 unsupported_schema_version (declared, supportedMax, message). The check runs before any write or mkdir, and formatUploadError shows the message through ActionsConfigRow.tsx:89/111 and ProjectWizard.tsx:114. AC2: tree/routes.ts:90 and :111-142 withhold ignored entries and the children of an ignored folder from a remote caller (request-locality.ts: non-loopback peer, unknown peer, or proxy header) and set ignoredOmitted:true. AC3: includeIgnored=1 lists the flagged entries, and a local caller gets the old listing. AC4: useHideIgnored now returns explicitShow, and that value alone drives includeIgnored. FolderTree shows the toggle as off while ignoredOmitted is set, and turning it on refetches with the option. AC5: new server and client tests cover each change. The extra pieces are all named in the spec: nested .gitignore and .git/info/exclude, withholding .env*, Vite xfwd, subPrefix taken from guard.absolute, and invalid_schema_version. The FR-01.02/FR-01.27 MODIFY text and the review records list them, so they are not scope creep. Two non-blocking doubts. (a) The toggle state comes only from the root's ignoredOmitted. A remote root with nothing withheld would show the toggle on. In practice the built-in .git default makes the root always withhold something (gitignore-cache.ts:37). (b) A JSON null schemaVersion is treated as missing rather than invalid (upload.ts:123). The spec only says a 'missing' version is not refused by this check.",
+  "ac_verdicts": [
+    {
+      "ac": "item-1",
+      "verdict": "matches",
+      "diff_location": "server/src/external/actions/upload.ts:122",
+      "reason": "A newer integer schemaVersion returns 400 with a message naming both versions before any write or mkdir, so nothing is stored.",
+      "weakens": false
+    },
+    {
+      "ac": "item-2",
+      "verdict": "matches",
+      "diff_location": "server/src/external/tree/routes.ts:127",
+      "reason": "For a remote or proxied caller without includeIgnored=1, the route filters out entries matched by the root, nested or exclude ignore rules and .env/.env.* files (except templates), and lists no children of an ignored folder.",
+      "weakens": false
+    },
+    {
+      "ac": "item-3",
+      "verdict": "matches",
+      "diff_location": "client/src/components/external/FolderTree.tsx:210",
+      "reason": "With an explicit show, FolderTree sends includeIgnored=1, and the server returns every entry with ignored ones flagged.",
+      "weakens": false
+    },
+    {
+      "ac": "item-4",
+      "verdict": "matches",
+      "diff_location": "client/src/components/external/FolderTree.tsx:273",
+      "reason": "If the user never chose, explicitShow is false, so no option is sent and the server omits ignored entries. The toggle then renders off because ignoredOmitted is true; the doubt is that this rests on the root-level flag only.",
+      "weakens": false
+    }
+  ],
+  "reviewed_commit": "1928b411c9b2389f949f13712f33301b180c1a28",
+  "run_id": "iterate-2026-12-17-upload-and-listing"
+}

@@ -1,0 +1,33 @@
+{
+  "section": "iterate-2026-12-17-upload-and-listing (round 2, pin 56555946)",
+  "reviewed_commit": "56555946bf17d0def84b818df424254c3ec8024e",
+  "run_id": "iterate-2026-12-17-upload-and-listing",
+  "verdict": "PASS",
+  "review": [
+    {
+      "severity": "low",
+      "category": "correctness",
+      "file": "client/src/components/external/FolderTree.tsx",
+      "line": 79,
+      "finding": "Race in the reset decision. Whether a reload happens depends on omittedRef, which only counts levels that have already loaded. Take a remote app whose root level withheld nothing. The user expands `src`, and the request (sent without includeIgnored) is still in flight when they switch Show ignored entries on. Because omittedRef is still false, the effect returns early and does not bump the generation. The `src` answer then arrives and is stored with ignoredOmitted=true, so the toggle reads off while explicitShow is already true. Clicking the toggle now calls setStored(false) with the value it already has, so nothing re-renders and nothing reloads. The user has to click twice (off, then on) to see the entries.",
+      "suggestion": "Also treat a level that is still loading as possibly omitted, e.g. omittedRef.current = Object.values(cache).some(st => st?.ignoredOmitted === true || st?.loading === true) for the reset check. Alternatively, record includeIgnored with each request in loadDir and drop an answer whose flag no longer matches the current explicitShow."
+    },
+    {
+      "severity": "low",
+      "category": "correctness",
+      "file": ".shipwright/planning/01-adopted/spec.md",
+      "line": 11,
+      "finding": "The spec now contradicts the code. The adopted FR-01.19 bullet says \"Limits: nested .gitignore files and .git/info/exclude are not read\", and the iterate spec's Known limitations (line 22) says the same. This pin adds core/nested-ignore.ts, which reads both sources for the remote default, and tree-route.remote.test.ts asserts that it does.",
+      "suggestion": "Change the limit sentence in both files to what the code does: nested .gitignore and .git/info/exclude are read, core.excludesFile is not, and a negation in a deeper file cannot re-include an entry a shallower file excludes."
+    },
+    {
+      "severity": "low",
+      "category": "correctness",
+      "file": "server/src/external/tree/routes.ts",
+      "line": 80,
+      "finding": "subPrefix now comes from realpath, so ignore lookups for a symlinked directory inside the project use the target path, not the link path. This also changes the ignored flag for local callers. Example: an ignored link cache-link -> public/assets. Before this change its children were tested as cache-link/... and flagged ignored (parent rule). Now they are tested as public/assets/... and are not flagged. For a remote caller, the children check no longer withholds the children of an ignored symlink that points to a directory that is not ignored. The caller has to know the link name, so the impact is small.",
+      "suggestion": "Use realpath only to canonicalise the spelling of the path components that are not symlinks. Or run the ignore checks against both the lexical prefix and the real prefix, and treat an entry as ignored when either matches."
+    }
+  ],
+  "notes": "Round-1 fixes checked against the diff: Vite xfwd handling, nestedIgnoreMatcher compiled once per request, win32 alias via realpathSync.native, toggle across all levels, restorable test override. All verified correct. Architecture rules: no shipwright:architecture-rules block in conventions.md."
+}

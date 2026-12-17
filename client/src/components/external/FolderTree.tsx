@@ -37,8 +37,8 @@ interface DirState {
   error: string | null;
   entries: TreeEntry[] | null;
   expanded: boolean;
-  /** FR-01.19: the server left gitignored entries out of this level. */
-  ignoredOmitted?: boolean;
+  /** FR-01.19: the server applied the remote default to this level (ignored entries off). */
+  ignoredDefault?: boolean;
 }
 
 type DirCache = Record<string, DirState | undefined>;
@@ -62,10 +62,12 @@ export function FolderTree({ projectId, selectedPath, onSelect, projectRoot = nu
   // fresh cache with a stale answer).
   const cacheStarted = useRef(false);
   const generation = useRef(0);
-  // FR-01.19: has ANY loaded level been answered without the ignored entries?
-  const anyOmitted = useMemo(() => Object.values(cache).some((st) => st?.ignoredOmitted === true), [cache]);
-  const omittedRef = useRef(false);
-  omittedRef.current = anyOmitted;
+  // FR-01.19: has ANY level been answered under the remote default (ignored entries off)?
+  const anyDefault = useMemo(() => Object.values(cache).some((st) => st?.ignoredDefault === true), [cache]);
+  // ...or is one still in flight (asked without the option, its answer may still say "default")?
+  const anyLoading = useMemo(() => Object.values(cache).some((st) => st?.loading === true), [cache]);
+  const reloadOnShowRef = useRef(false);
+  reloadOnShowRef.current = anyDefault || anyLoading;
   const prevExplicit = useRef(explicitShow);
   const prevProject = useRef(projectId);
   useEffect(() => {
@@ -73,10 +75,10 @@ export function FolderTree({ projectId, selectedPath, onSelect, projectRoot = nu
     const showSwitchedOn = !prevExplicit.current && explicitShow;
     prevProject.current = projectId;
     prevExplicit.current = explicitShow;
-    // Switching "Show ignored entries" ON reloads only when a server answer left
-    // entries out (a remote-served app); otherwise the cache is already complete
-    // and the switch stays a pure client-side filter, as it was before.
-    if (!projectChanged && !(showSwitchedOn && omittedRef.current) && cacheStarted.current) return;
+    // Switching "Show ignored entries" ON reloads when a server answer applied the
+    // remote default or one is still in flight; otherwise the cache is already
+    // complete and the switch stays a pure client-side filter, as it was before.
+    if (!projectChanged && !(showSwitchedOn && reloadOnShowRef.current) && cacheStarted.current) return;
     cacheStarted.current = true;
     generation.current += 1;
     setCache({});
@@ -101,7 +103,7 @@ export function FolderTree({ projectId, selectedPath, onSelect, projectRoot = nu
         if (gen !== generation.current) return;
         setCache((prev) => ({
           ...prev,
-          [relpath]: { loading: false, error: null, entries: res.entries, expanded: true, ignoredOmitted: res.ignoredOmitted === true },
+          [relpath]: { loading: false, error: null, entries: res.entries, expanded: true, ignoredDefault: res.ignoredDefault === true },
         }));
       } catch (err) {
         if (gen !== generation.current) return;
@@ -143,8 +145,8 @@ export function FolderTree({ projectId, selectedPath, onSelect, projectRoot = nu
   );
 
   const rootState = cache[ROOT];
-  // FR-01.19: the server left ignored entries out (remote caller, no explicit option).
-  const ignoredOmitted = anyOmitted;
+  // FR-01.19: the server applied the remote default (ignored entries off, no explicit option).
+  const remoteDefault = anyDefault;
 
   const visibleRows = useMemo(() => {
     const rows: TreeRow[] = [];
@@ -284,7 +286,7 @@ export function FolderTree({ projectId, selectedPath, onSelect, projectRoot = nu
       <label className="ft-foot sw-switch-row" data-testid="folder-tree-show-ignored-label">
         <input
           type="checkbox"
-          checked={!hideIgnored && !ignoredOmitted}
+          checked={!hideIgnored && !remoteDefault}
           onChange={(e) => setHideIgnored(!e.target.checked)}
           className="sw-switch cursor-pointer"
           data-testid="folder-tree-show-ignored-toggle"

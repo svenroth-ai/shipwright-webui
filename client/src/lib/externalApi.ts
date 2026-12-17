@@ -749,6 +749,8 @@ export interface TreeResponse {
   entries: TreeEntry[];
   /** FR-01.19: true when the server left gitignored entries out (a remote caller that did not ask for them). */
   ignoredOmitted?: boolean;
+  /** FR-01.19: true when the remote default applied to this answer (the toggle starts off), even if nothing was left out. */
+  ignoredDefault?: boolean;
 }
 
 /**

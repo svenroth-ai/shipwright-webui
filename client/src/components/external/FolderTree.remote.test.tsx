@@ -22,7 +22,7 @@ function remoteServer() {
   return vi.fn(async (url: string | URL | Request) => {
     const q = new URL(String(url), "http://x").searchParams;
     const include = q.get("includeIgnored") === "1";
-    const body = include ? { entries: ALL } : { entries: ALL.filter((e) => !e.ignored), ignoredOmitted: true };
+    const body = include ? { entries: ALL } : { entries: ALL.filter((e) => !e.ignored), ignoredOmitted: true, ignoredDefault: true };
     return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
   });
 }
@@ -96,7 +96,7 @@ describe("FolderTree: remote-served app, ignored entries off until asked for", (
       const q = new URL(String(url), "http://x").searchParams;
       const sub = q.get("path") === "src";
       const body = sub
-        ? { entries: [{ name: "a.ts", kind: "file", ignored: false }], ignoredOmitted: true }
+        ? { entries: [{ name: "a.ts", kind: "file", ignored: false }], ignoredOmitted: true, ignoredDefault: true }
         : { entries: [{ name: "src", kind: "dir", ignored: false }] };
       return new Response(JSON.stringify(body), { status: 200 });
     });
@@ -128,5 +128,40 @@ describe("FolderTree: remote-served app, ignored entries off until asked for", (
     });
     expect(screen.queryByTestId("folder-tree-row-stale")).toBeNull();
     expect(screen.getByTestId("folder-tree-row-fresh")).toBeTruthy();
+  });
+
+  // @covers FR-01.02
+  it("a remote root with nothing left out still starts with the toggle off (the default is the remote one)", async () => {
+    const f = vi.fn(async () => new Response(JSON.stringify({ entries: [{ name: "src", kind: "dir", ignored: false }], ignoredDefault: true }), { status: 200 }));
+    globalThis.fetch = f as unknown as typeof fetch;
+    render(<FolderTree projectId="p" selectedPath={null} onSelect={() => {}} />);
+    await waitFor(() => screen.getByTestId("folder-tree-row-src"));
+    expect((screen.getByTestId("folder-tree-show-ignored-toggle") as HTMLInputElement).checked).toBe(false);
+  });
+
+  // @covers FR-01.02
+  it("switching on while a level is still loading drops that stale answer and reloads with the option", async () => {
+    let releaseSub: (r: Response) => void = () => {};
+    const rootAnswer = { entries: [{ name: "src", kind: "dir", ignored: false }], ignoredDefault: true };
+    const f = vi.fn((url: string | URL | Request) => {
+      const q = new URL(String(url), "http://x").searchParams;
+      if (q.get("path") === "src" && q.get("includeIgnored") !== "1") return new Promise<Response>((res) => (releaseSub = res));
+      if (q.get("path") === "src") return Promise.resolve(new Response(JSON.stringify({ entries: [{ name: "a.ts", kind: "file", ignored: false }, { name: ".env", kind: "file", ignored: true }] }), { status: 200 }));
+      return Promise.resolve(new Response(JSON.stringify(q.get("includeIgnored") === "1" ? { entries: rootAnswer.entries } : rootAnswer), { status: 200 }));
+    });
+    globalThis.fetch = f as unknown as typeof fetch;
+    render(<FolderTree projectId="p" selectedPath={null} onSelect={() => {}} />);
+    await waitFor(() => screen.getByTestId("folder-tree-row-src"));
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("folder-tree-row-src")); // sub-level request stays in flight, asked without the option
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("folder-tree-show-ignored-toggle")); // switch on
+    });
+    await act(async () => {
+      releaseSub(new Response(JSON.stringify({ entries: [{ name: "a.ts", kind: "file", ignored: false }], ignoredOmitted: true, ignoredDefault: true }), { status: 200 }));
+    });
+    expect((screen.getByTestId("folder-tree-show-ignored-toggle") as HTMLInputElement).checked).toBe(true); // the stale default answer did not flip it off
+    expect(f.mock.calls.some((c) => String(c[0]).includes("includeIgnored=1"))).toBe(true);
   });
 });

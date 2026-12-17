@@ -67,27 +67,30 @@ export function createTreeRouter(deps: TreeRouterDeps): Hono {
 
     const ig = loadIgnore(project.path);
     // FR-01.19: ignored entries are withheld from a remote caller unless it asks.
-    const withholdIgnored = isRemoteRequest(c) && c.req.query("includeIgnored") !== "1";
+    const remote = isRemoteRequest(c);
+    const withholdIgnored = remote && c.req.query("includeIgnored") !== "1";
 
     // Build the subpath prefix relative to project.path for ignore lookups.
     // If the caller requested "src", an entry "index.ts" should be tested
     // against "src/index.ts" so that a .gitignore rule like "src/index.ts"
     // matches. We always use POSIX separators for ignore() — the `ignore`
     // package documents that.
-    // Derived from the guarded absolute path, not the raw query: `./x`, `a/../x`
-    // and a trailing slash all name the same directory for ignore lookups.
-    // On win32 `secrets.` and `SECRE~1` open the same directory; use the on-disk spelling.
-    const subPrefix = (() => {
-      let abs = guard.absolute;
-      let root: string = project.path!;
+    // The LEXICAL prefix comes from the guarded absolute path, not the raw
+    // query (`./x`, `a/../x` and a trailing slash name the same directory) and
+    // is what the ignore FLAGS use, so a local caller's flags are unchanged.
+    // The REAL prefix is the on-disk spelling (win32 `secrets.` / `SECRE~1`,
+    // a symlinked folder's target); a remote caller is checked against both.
+    const posixRel = (root: string, abs: string): string => relative(root, abs).replace(/\\/g, "/").replace(/\/+$/, "");
+    const lexPrefix = posixRel(project.path, guard.absolute);
+    const realPrefix = (() => {
       try {
-        abs = realpathSync.native(abs);
-        root = realpathSync.native(root);
+        return posixRel(realpathSync.native(project.path), realpathSync.native(guard.absolute));
       } catch {
-        /* fall back to the guarded string path; readdir below reports a missing directory */
+        return lexPrefix; // readdir below reports a missing directory
       }
-      return relative(root, abs).replace(/\\/g, "/").replace(/\/+$/, "");
     })();
+    const prefixes = realPrefix === lexPrefix ? [lexPrefix] : [lexPrefix, realPrefix];
+    const subPrefix = lexPrefix;
 
     let entries;
     try {
@@ -121,32 +124,37 @@ export function createTreeRouter(deps: TreeRouterDeps): Hono {
     }
 
     // Listing the CHILDREN of an ignored directory would reveal the same names.
-    if (withholdIgnored && subPrefix !== "" && (ig.ignores(`${subPrefix}/`) || ignoredBelowRoot(project.path, subPrefix, true))) {
-      return c.json({ entries: [], ignoredOmitted: true });
+    if (withholdIgnored && prefixes.some((p) => p !== "" && (ig.ignores(`${p}/`) || ignoredBelowRoot(project.path!, p, true)))) {
+      return c.json({ entries: [], ignoredOmitted: true, ignoredDefault: true });
     }
 
+    // A remote caller's flags also cover what a nested .gitignore or
+    // .git/info/exclude ignores (core/nested-ignore.ts) and environment files
+    // that no ignore file covers, in both response modes, so switching the
+    // client toggle off hides them again. A local caller's flags are unchanged.
+    const nestedFor = remote
+      ? prefixes.map((p) => ({ p, match: nestedIgnoreMatcher(project.path!, p ? p.split("/") : []) }))
+      : [];
     const all = entries.map((d) => {
       const kind: "file" | "dir" = d.isDirectory() ? "dir" : "file";
       // `ignore` requires a relative path. Trailing slash signals "directory"
       // and is load-bearing for negation patterns like `!/.shipwright/agent_docs/`
       // — testing the bare form would silently match the broader `/.shipwright/*`
       // rule and defeat the re-include.
-      const entryRelpath = subPrefix ? `${subPrefix}/${d.name}` : d.name;
-      const testPath = kind === "dir" ? `${entryRelpath}/` : entryRelpath;
-      const ignored = ig.ignores(testPath);
+      const testFor = (p: string): string => {
+        const rel = p ? `${p}/${d.name}` : d.name;
+        return kind === "dir" ? `${rel}/` : rel;
+      };
+      let ignored = ig.ignores(testFor(subPrefix));
+      if (remote && !ignored) {
+        ignored =
+          isSecretLikeName({ name: d.name, kind }) ||
+          prefixes.some((p) => ig.ignores(testFor(p))) ||
+          nestedFor.some(({ p, match }) => match([...(p ? p.split("/") : []), d.name], kind === "dir"));
+      }
       return { name: d.name, kind, ignored };
     });
-    // A remote default also withholds what a nested .gitignore or
-    // .git/info/exclude ignores (core/nested-ignore.ts) and environment files
-    // that no ignore file covers (a project without any).
-    const nested = withholdIgnored ? nestedIgnoreMatcher(project.path, subPrefix ? subPrefix.split("/") : []) : null;
-    const out = nested
-      ? all.filter((e) => {
-          if (e.ignored || isSecretLikeName(e)) return false;
-          const parts = subPrefix ? [...subPrefix.split("/"), e.name] : [e.name];
-          return !nested(parts, e.kind === "dir");
-        })
-      : all;
+    const out = withholdIgnored ? all.filter((e) => !e.ignored) : all;
 
     // Stable sort — dirs first, then alpha. Keeps the UI deterministic.
     out.sort((a, b) => {
@@ -154,7 +162,13 @@ export function createTreeRouter(deps: TreeRouterDeps): Hono {
       return a.name.localeCompare(b.name);
     });
 
-    return c.json(withholdIgnored && out.length < all.length ? { entries: out, ignoredOmitted: true } : { entries: out });
+    // ignoredDefault: the remote default applied (the client's toggle starts off);
+    // ignoredOmitted: and something was actually left out.
+    return c.json(
+      withholdIgnored
+        ? { entries: out, ignoredDefault: true, ...(out.length < all.length ? { ignoredOmitted: true } : {}) }
+        : { entries: out },
+    );
   });
 
   return app;

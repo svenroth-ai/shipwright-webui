@@ -97,51 +97,306 @@
     },
     "code": {
       "review_type": "code",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "completed",
+      "findings_count": 3,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/components/external/FolderTree.tsx",
+          "line": 79,
+          "finding": "Race in the reset decision. Whether a reload happens depends on omittedRef, which only counts levels that have already loaded. Take a remote app whose root level withheld nothing. The user expands `src`, and the request (sent without includeIgnored) is still in flight when they switch Show ignored entries on. Because omittedRef is still false, the effect returns early and does not bump the generation. The `src` answer then arrives and is stored with ignoredOmitted=true, so the toggle reads off while explicitShow is already true. Clicking the toggle now calls setStored(false) with the value it already has, so nothing re-renders and nothing reloads. The user has to click twice (off, then on) to see the entries.",
+          "suggestion": "Also treat a level that is still loading as possibly omitted, e.g. omittedRef.current = Object.values(cache).some(st => st?.ignoredOmitted === true || st?.loading === true) for the reset check. Alternatively, record includeIgnored with each request in loadDir and drop an answer whose flag no longer matches the current explicitShow.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": ".shipwright/planning/01-adopted/spec.md",
+          "line": 11,
+          "finding": "The spec now contradicts the code. The adopted FR-01.19 bullet says \"Limits: nested .gitignore files and .git/info/exclude are not read\", and the iterate spec's Known limitations (line 22) says the same. This pin adds core/nested-ignore.ts, which reads both sources for the remote default, and tree-route.remote.test.ts asserts that it does.",
+          "suggestion": "Change the limit sentence in both files to what the code does: nested .gitignore and .git/info/exclude are read, core.excludesFile is not, and a negation in a deeper file cannot re-include an entry a shallower file excludes.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/external/tree/routes.ts",
+          "line": 80,
+          "finding": "subPrefix now comes from realpath, so ignore lookups for a symlinked directory inside the project use the target path, not the link path. This also changes the ignored flag for local callers. Example: an ignored link cache-link -> public/assets. Before this change its children were tested as cache-link/... and flagged ignored (parent rule). Now they are tested as public/assets/... and are not flagged. For a remote caller, the children check no longer withholds the children of an ignored symlink that points to a directory that is not ignored. The caller has to know the link name, so the impact is small.",
+          "suggestion": "Use realpath only to canonicalise the spelling of the path components that are not symlinks. Or run the ignore checks against both the lexical prefix and the real prefix, and treat an entry as ignored when either matches.",
+          "source": "code-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-17T16:23:02.914042+00:00",
       "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "56555946bf17d0def84b818df424254c3ec8024e",
+      "reviewer_notes": "Round-1 fixes checked against the diff: Vite xfwd handling, nestedIgnoreMatcher compiled once per request, win32 alias via realpathSync.native, toggle across all levels, restorable test override. All verified correct. Architecture rules: no shipwright:architecture-rules block in conventions.md.",
+      "payload_sha256": "75fb0da287eb67360f805d4e6f38cc4739025ee15eee2023473796930e25e85d",
+      "payload_reviewed_commit": "56555946bf17d0def84b818df424254c3ec8024e",
+      "superseded": [
+        {
+          "review_type": "code",
+          "status": "not_run",
+          "findings_count": 5,
+          "findings": [
+            {
+              "severity": "high",
+              "category": "correctness",
+              "file": "client/vite.config.ts",
+              "line": 423,
+              "finding": "The new `xfwd: true` makes a local dev browser count as remote. That is the opposite of the spec promise: \"A browser on this machine behind the Vite dev proxy stays local.\" Vite's bundled http-proxy XHeaders sets X-Forwarded-For, and also X-Forwarded-Port, X-Forwarded-Proto and X-Forwarded-Host. All three of those are in MARKER_HEADERS (server/src/core/request-locality.ts). So `isRemoteRequest` returns true for every request that goes through the dev proxy, even when the X-Forwarded-For hop is ::1. In dev mode the local owner then loses ignored entries by default and gets ignoredOmitted:true (a regression for local callers). The unit test at tree-route.remote.test.ts only sends `x-forwarded-for: ::1`, not the header set the real proxy sends, so it passes while the real path fails.",
+              "suggestion": "Classify the X-Forwarded-Port/Proto/Host headers together with an all-local X-Forwarded-For: they are proxy markers only when no all-local address header is present. Alternatively drop them from MARKER_HEADERS, because by themselves they carry no address, and keep Via, CF-Connecting-IP, True-Client-IP and Tailscale-User-Login as markers. Change the dev-proxy test so it sends the exact four headers http-proxy sets (x-forwarded-for ::1, x-forwarded-port 5173, x-forwarded-proto http, x-forwarded-host localhost:5173) and expects local. If possible, also add a real-proxy F0.5 probe through Vite.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "medium",
+              "category": "performance",
+              "file": "server/src/core/nested-ignore.ts",
+              "line": 468,
+              "finding": "`ignoredBelowRoot` runs once per listed entry (tree/routes.ts). On each call it does a synchronous `readFileSync` of `.git/info/exclude` and of every ancestor `.gitignore`, and builds a fresh `ignore()` instance, with no caching. For a remote listing of a directory at depth d with N non-ignored entries, that is N x (d+1) blocking file reads plus rule compilations on the event loop, for every request. `isLocalAddress` likewise calls `os.networkInterfaces()` again for each address checked (request-locality.ts).",
+              "suggestion": "Build a matcher once per request: read exclude and the ancestor .gitignore files of `subPrefix` once, compile each one once, then test each entry against those precompiled matchers. Optionally cache them the way gitignore-cache does, keyed by mtime. Compute `ownAddresses()` once per `isRemoteRequest` call.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "security",
+              "file": "server/src/external/tree/routes.ts",
+              "line": 78,
+              "finding": "`subPrefix` comes from the string-resolved `guard.absolute`, not from the real on-disk name. On Windows, `?path=secrets.` (trailing dot or space) or an 8.3 short name (`SECRE~1`) opens the same directory through readdir, but `ig.ignores('secrets./')` / `ignoredBelowRoot` do not match, so the children-of-an-ignored-directory check is skipped for a remote caller. The impact is limited because `includeIgnored=1` is documented as not being an access control.",
+              "suggestion": "Derive `subPrefix` from `fs.realpathSync.native(guard.absolute)` relative to `realpathSync.native(project.path)`, which gives the canonical case, long name and no trailing dot. Alternatively reject relpath segments that end in '.' or ' ' or contain '~' on win32. Add a win32-only test.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "client/src/components/external/FolderTree.tsx",
+              "line": 133,
+              "finding": "The toggle's checked state only looks at the root level's `ignoredOmitted`. When the root listing withheld nothing but an expanded subfolder did, the toggle shows 'Show ignored entries' as on while entries are hidden. In addition, a local user who switches the toggle back on (stored false, so explicitShow becomes true) now gets a full tree reset and refetch: all expanded folders collapse, where before this was a pure client-side filter.",
+              "suggestion": "Derive `ignoredOmitted` from any loaded DirState. For local callers, consider resetting only when a server answer actually withheld something, so the tree is not refetched when nothing was withheld.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "readability",
+              "file": "server/src/core/request-locality.ts",
+              "line": 559,
+              "finding": "`__setOwnAddressesForTests(null)` does not restore the real `networkInterfaces()` default. It installs an empty set. tree-route.remote.test.ts sets the override in beforeEach and never resets it.",
+              "suggestion": "Keep the default implementation in a named const and restore it on null. Call `__setOwnAddressesForTests(null)` in afterEach.",
+              "source": "code-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-17T16:18:52.730636+00:00",
+          "disposition": "closed by reason_code stage-2-rejected",
+          "recorded_by": "code-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": "{\n  \"section\": \"iterate-2026-12-17-upload-and-listing\",\n  \"reviewed_commit\": \"2ee9e6e1cb7360a32d238a345b5d1c7d84b956d3\",\n  \"run_id\": \"iterate-2026-12-17-upload-and-listing\",\n  \"review\": [\n    {\n      \"severity\": \"high\",\n      \"category\": \"correctness\",\n      \"file\": \"client/vite.config.ts\",\n      \"line\": 423,\n      \"finding\": \"The new `xfwd: true` makes a local dev browser count as remote. That is the opposite of the spec promise: \\\"A browser on this machine behind the Vite dev proxy stays local.\\\" Vite's bundled http-proxy XHeaders sets X-Forwarded-For, and also X-Forwarded-Port, X-Forwarded-Proto and X-Forwarded-Host. All three of those are in MARKER_HEADERS (server/src/core/request-locality.ts). So `isRemoteRequest` returns true for every request that goes through the dev proxy, even when the X-Forwarded-For hop is ::1. In dev mode the local owner then loses ignored entries by default and gets ignoredOmitted:true (a regression for local callers). The unit test at tree-route.remote.test.ts only sends `x-forwarded-for: ::1`, not the header set the real proxy sends, so it passes while the real path fails.\",\n      \"suggestion\": \"Classify the X-Forwarded-Port/Proto/Host headers together with an all-local X-Forwarded-For: they are proxy markers only when no all-local address header is present. Alternatively drop them from MARKER_HEADERS, because by themselves they carry no address, and keep Via, CF-Connecting-IP, True-Client-IP and Tailscale-User-Login as markers. Change the dev-proxy test so it sends the exact four headers http-proxy sets (x-forwarded-for ::1, x-forwarded-port 5173, x-forwarded-proto http, x-forwarded-host localhost:5173) and expects local. If possible, also add a real-proxy F0.5 probe through Vite.\"\n    },\n    {\n      \"severity\": \"medium\",\n      \"category\": \"performance\",\n      \"file\": \"server/src/core/nested-ignore.ts\",\n      \"line\": 468,\n      \"finding\": \"`ignoredBelowRoot` runs once per listed entry (tree/routes.ts). On each call it does a synchronous `readFileSync` of `.git/info/exclude` and of every ancestor `.gitignore`, and builds a fresh `ignore()` instance, with no caching. For a remote listing of a directory at depth d with N non-ignored entries, that is N x (d+1) blocking file reads plus rule compilations on the event loop, for every request. `isLocalAddress` likewise calls `os.networkInterfaces()` again for each address checked (request-locality.ts).\",\n      \"suggestion\": \"Build a matcher once per request: read exclude and the ancestor .gitignore files of `subPrefix` once, compile each one once, then test each entry against those precompiled matchers. Optionally cache them the way gitignore-cache does, keyed by mtime. Compute `ownAddresses()` once per `isRemoteRequest` call.\"\n    },\n    {\n      \"severity\": \"low\",\n      \"category\": \"security\",\n      \"file\": \"server/src/external/tree/routes.ts\",\n      \"line\": 78,\n      \"finding\": \"`subPrefix` comes from the string-resolved `guard.absolute`, not from the real on-disk name. On Windows, `?path=secrets.` (trailing dot or space) or an 8.3 short name (`SECRE~1`) opens the same directory through readdir, but `ig.ignores('secrets./')` / `ignoredBelowRoot` do not match, so the children-of-an-ignored-directory check is skipped for a remote caller. The impact is limited because `includeIgnored=1` is documented as not being an access control.\",\n      \"suggestion\": \"Derive `subPrefix` from `fs.realpathSync.native(guard.absolute)` relative to `realpathSync.native(project.path)`, which gives the canonical case, long name and no trailing dot. Alternatively reject relpath segments that end in '.' or ' ' or contain '~' on win32. Add a win32-only test.\"\n    },\n    {\n      \"severity\": \"low\",\n      \"category\": \"correctness\",\n      \"file\": \"client/src/components/external/FolderTree.tsx\",\n      \"line\": 133,\n      \"finding\": \"The toggle's checked state only looks at the root level's `ignoredOmitted`. When the root listing withheld nothing but an expanded subfold […truncated]",
+          "model_tier": "opus",
+          "reason_code": "stage-2-rejected",
+          "verdict": "reject",
+          "reviewed_commit": "2ee9e6e1cb7360a32d238a345b5d1c7d84b956d3",
+          "payload_sha256": "6b775749bc435148ac303fead794fc61ae695a9a05651b38637ca933cdfaefae",
+          "payload_reviewed_commit": "2ee9e6e1cb7360a32d238a345b5d1c7d84b956d3",
+          "rejection_reply": "{\n  \"section\": \"iterate-2026-12-17-upload-and-listing\",\n  \"reviewed_commit\": \"2ee9e6e1cb7360a32d238a345b5d1c7d84b956d3\",\n  \"run_id\": \"iterate-2026-12-17-upload-and-listing\",\n  \"review\": [\n    {\n      \"severity\": \"high\",\n      \"category\": \"correctness\",\n      \"file\": \"client/vite.config.ts\",\n      \"line\": 423,\n      \"finding\": \"The new `xfwd: true` makes a local dev browser count as remote. That is the opposite of the spec promise: \\\"A browser on this machine behind the Vite dev proxy stays local.\\\" Vite's bundled http-proxy XHeaders sets X-Forwarded-For, and also X-Forwarded-Port, X-Forwarded-Proto and X-Forwarded-Host. All three of those are in MARKER_HEADERS (server/src/core/request-locality.ts). So `isRemoteRequest` returns true for every request that goes through the dev proxy, even when the X-Forwarded-For hop is ::1. In dev mode the local owner then loses ignored entries by default and gets ignoredOmitted:true (a regression for local callers). The unit test at tree-route.remote.test.ts only sends `x-forwarded-for: ::1`, not the header set the real proxy sends, so it passes while the real path fails.\",\n      \"suggestion\": \"Classify the X-Forwarded-Port/Proto/Host headers together with an all-local X-Forwarded-For: they are proxy markers only when no all-local address header is present. Alternatively drop them from MARKER_HEADERS, because by themselves they carry no address, and keep Via, CF-Connecting-IP, True-Client-IP and Tailscale-User-Login as markers. Change the dev-proxy test so it sends the exact four headers http-proxy sets (x-forwarded-for ::1, x-forwarded-port 5173, x-forwarded-proto http, x-forwarded-host localhost:5173) and expects local. If possible, also add a real-proxy F0.5 probe through Vite.\"\n    },\n    {\n      \"severity\": \"medium\",\n      \"category\": \"performance\",\n      \"file\": \"server/src/core/nested-ignore.ts\",\n      \"line\": 468,\n      \"finding\": \"`ignoredBelowRoot` runs once per listed entry (tree/routes.ts). On each call it does a synchronous `readFileSync` of `.git/info/exclude` and of every ancestor `.gitignore`, and builds a fresh `ignore()` instance, with no caching. For a remote listing of a directory at depth d with N non-ignored entries, that is N x (d+1) blocking file reads plus rule compilations on the event loop, for every request. `isLocalAddress` likewise calls `os.networkInterfaces()` again for each address checked (request-locality.ts).\",\n      \"suggestion\": \"Build a matcher once per request: read exclude and the ancestor .gitignore files of `subPrefix` once, compile each one once, then test each entry against those precompiled matchers. Optionally cache them the way gitignore-cache does, keyed by mtime. Compute `ownAddresses()` once per `isRemoteRequest` call.\"\n    },\n    {\n      \"severity\": \"low\",\n      \"category\": \"security\",\n      \"file\": \"server/src/external/tree/routes.ts\",\n      \"line\": 78,\n      \"finding\": \"`subPrefix` comes from the string-resolved `guard.absolute`, not from the real on-disk name. On Windows, `?path=secrets.` (trailing dot or space) or an 8.3 short name (`SECRE~1`) opens the same directory through readdir, but `ig.ignores('secrets./')` / `ignoredBelowRoot` do not match, so the children-of-an-ignored-directory check is skipped for a remote caller. The impact is limited because `includeIgnored=1` is documented as not being an access control.\",\n      \"suggestion\": \"Derive `subPrefix` from `fs.realpathSync.native(guard.absolute)` relative to `realpathSync.native(project.path)`, which gives the canonical case, long name and no trailing dot. Alternatively reject relpath segments that end in '.' or ' ' or contain '~' on win32. Add a win32-only test.\"\n    },\n    {\n      \"severity\": \"low\",\n      \"category\": \"correctness\",\n      \"file\": \"client/src/components/external/FolderTree.tsx\",\n      \"line\": 133,\n      \"finding\": \"The toggle's checked state only looks at the root level's `ignoredOmitted`. When the root listing withheld nothing but an expanded subfolder did, the toggle shows 'Show ignored entries' as on while entries are hidden. In addition, a local user who switches the toggle back on (stored false, so explicitShow becomes true) now gets a full tree reset and refetch: all expanded folders collapse, where before this was a pure client-side filter.\",\n      \"suggestion\": \"Derive `ignoredOmitted` from any loaded DirState. For local callers, consider resetting only when a server answer actually withheld something, so the tree is not refetched when nothing was withheld.\"\n    },\n    {\n      \"severity\": \"low\",\n      \"category\": \"readability\",\n      \"file\": \"server/src/core/request-locality.ts\",\n      \"line\": 559,\n      \"finding\": \"`__setOwnAddressesForTests(null)` does not restore the real `networkInterfaces()` default. It installs an empty set. tree-route.remote.test.ts sets the override in beforeEach and never resets it.\",\n      \"suggestion\": \"Keep the default implementation in a named const and restore it on null. Call `__setOwnAddressesForTests(null)` in afterEach.\"\n    }\n  ],\n  \"notes\": \"Upload path: the top-level object guard runs before schemaVersion is read, and the integer/range logic plus tests are correct and fail on the old fail-soft code. The FolderTree generation-ref race handling is correct. The Forwarded-header parser handles quoted IPv6 with a port and fails closed on garbage.\"\n}\n"
+        }
+      ]
     },
     "doubt": {
       "review_type": "doubt",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "completed",
+      "findings_count": 4,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "concurrency",
+          "file": "client/src/components/external/FolderTree.tsx",
+          "line": null,
+          "finding": "Claim under doubt: Switching 'Show ignored entries' on reloads the tree and lists the ignored entries (AC 4) — Remote app, the root has nothing ignored, so omittedRef is false. The user expands a folder, and fetch A is sent with includeIgnored=false. While A is still in flight the user switches the toggle on: stored becomes false and explicitShow becomes true. Because omittedRef.current is still false, the reset effect returns early and generation is NOT bumped. A then lands with ignoredOmitted:true, and the gen check accepts it. Now anyOmitted is true, so checked renders OFF even though explicitShow is already true. Clicking the toggle calls setHideIgnored(false), but stored is already false, so React bails out and the folder's cached omitted answer is never re-fetched. The toggle stays stuck at off and the entries stay missing until a project switch or page reload.",
+          "suggestion": "Drop or refetch any answer whose request's includeIgnored differs from the current explicitShow, or bump generation and reset whenever explicitShow switches on while any level is loading. Add a test: a deferred subdir fetch, then the toggle switched on before it resolves.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "hidden-coupling",
+          "file": "server/src/external/tree/routes.ts",
+          "line": null,
+          "finding": "Claim under doubt: A local caller's listing is unchanged — subPrefix is now relative(realpath(root), realpath(abs)) instead of the raw query path. For a directory symlink or junction inside the root, the ignore lookups for its children now use the TARGET path. Local callers see two changes: node_modules/<pkg>/* is no longer flagged ignored; a non-ignored link into an ignored folder now flags its children ignored.",
+          "suggestion": "Compute the flag from the lexical path for local callers and use the realpath only for the remote withhold decision, or accept and disclose the symlink flagging change with a test pinning the chosen behaviour.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary",
+          "file": "server/src/core/request-locality.ts",
+          "line": null,
+          "finding": "Claim under doubt: Remote callers via the project's own shipped HTTPS front are classified remote — With SHIPWRIGHT_TAILSCALE_HTTPS=1 the server binds LOOPBACK and tailscale serve proxies to 127.0.0.1, so every remote request arrives from a loopback peer and the fix rests on tailscale serve sending headers. No test pins that header set, and the real probe was not run.",
+          "suggestion": "Add a fixture test with tailscale serve's header shape (loopback peer + X-Forwarded-Host + X-Forwarded-Proto: https + X-Forwarded-For: 100.x, with and without Tailscale-User-Login) asserting remote, or capture the headers once from a real request.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary",
+          "file": "server/src/external/__tests__/api-contract-baseline.json",
+          "line": null,
+          "finding": "Claim under doubt: The API contract is recorded — api-contract-baseline.json projects.tree still lists query ['path?'] and success keys ['entries'] only. It records neither includeIgnored nor ignoredOmitted, and the new upload error codes are absent.",
+          "suggestion": "Add the query param, the optional key and the two error branches to the baseline, or state why the baseline is not maintained for additive fields.",
+          "source": "doubt-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-17T16:24:52.000251+00:00",
       "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "recorded_by": "doubt-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "56555946bf17d0def84b818df424254c3ec8024e",
+      "payload_sha256": "7c614592d7937007c4814e388381d552bca5c1066a7493c0572baa70cd728b6d",
+      "payload_reviewed_commit": "56555946bf17d0def84b818df424254c3ec8024e"
     },
     "external_code": {
       "review_type": "external_code",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
-      "provider": null,
-      "completed_at": null,
+      "status": "completed",
+      "findings_count": 8,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "server/src/external/tree-route.remote.test.ts — \"a Windows-style alias of an ignored folder\" test",
+          "line": null,
+          "finding": "The test returns early on non-Windows platforms (`if (process.platform !== \"win32\") return;`), so on Linux/macOS CI it passes unconditionally without exercising anything. The `secrets.` alias protection itself also isn't visibly implemented in `routes.ts` — it presumably relies on `realpathSync.native` normalization, but that is never verified outside win32.",
+          "suggestion": "On non-win32, assert that `?path=secrets.` returns 400 or an empty listing anyway (the realpath derivation should already normalize/throw), so the test isn't a silent no-op on most CI runners.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "bug",
+          "file": "client/src/components/external/FolderTree.tsx — reset effect (`showSwitchedOn && omittedRef.current`)",
+          "line": null,
+          "finding": "After a remote user switches Show-ignored ON (reload with `includeIgnored=1`) and then OFF, the effect early-returns without a reload; the cache keeps the full, server-returned entries and relies on the client-side `hideIgnored` filter. That means the \"ignored\" rows are still present in client memory/state for a remote session even though the server's default is to withhold them. It matches the pre-existing client-filter behavior, so it's a disclosure-in-memory nuance rather than a listing leak (no request is made), but worth a conscious decision since the spec's promise is \"no ignored row is shown\" — rows must not be rendered. If `visibleRows` filters on `hideIgnored` (it did before), this is fine; if the filter was removed anywhere, it isn't. Confirm the row filter remains.",
+          "suggestion": "Verify `visibleRows` still applies `hideIgnored` to `ignored` rows; if it does, no change needed.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "server/src/core/request-locality.ts — `forwardedHops` regex",
+          "line": null,
+          "finding": "An unquoted IPv6 hop like `for=2001:db8::1` (technically RFC-noncompliant but common in the wild) fails to strip the port and, more importantly, `for=::ffff:192.168.1.9` is handled, but a `Forwarded` element containing an `obfnode`/quoted value with `;` inside quotes (e.g. `for=\"192.168.1.9\";host=\"a;b\"`) would mis-split on the quoted `;`. Mis-parse returns null → classified remote, which is the safe direction, so impact is limited to false-remote, never false-local.",
+          "suggestion": "Acceptable as-is given fail-closed behavior; optionally note the fail-closed direction in the header comment.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "client/e2e/flows/70-i-tree-file-routes.spec.ts — remote probe uses `X-Forwarded-For: 100.64.0.9",
+          "line": null,
+          "finding": "100.64.0.9 is in the CGNAT range that Tailscale uses; on a CI/developer machine running Tailscale with that exact address as an own interface, `readOwnAddresses()` would classify it local and the test would fail spuriously. Unlikely but real.",
+          "suggestion": "Use an address that cannot be an interface address on the runner (e.g. `203.0.113.9`, TEST-NET-3).  Checks that came back clean: the upload refusal correctly runs before any mkdir/write (tests prove the data folder is never created); malformed `schemaVersion` handling matches the spec including the `null` case; `useHideIgnored` is backward-compatible for the `[hide, set]` consumers (stored `true`/absent behave identically to before, and the new third element is additive); the generation counter correctly drops stale tree responses across project switches; the ignored-parent-directory early return correctly covers `./secrets`, `secrets/`, and `src/../secrets` via the realpath-derived `subPrefix`; nested `.gitignore` layer indexing (level 1..len, with root handled by `loadIgnore`) is correct for both root and deep listings.  Overall assessment: ship-as-is; the implementation matches the acceptance criteria with strong fail-closed defaults, and the remaining findings are refinements, not blockers.  SHIPWRIGHT_VERDICT: approve",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec ·",
+          "file": null,
+          "line": null,
+          "finding": "A first-time remote user sees Show ignored entries checked whenever the server has yet to report an omission. If the root contains no ignored entries, the toggle stays checked after loading and flips off by itself when the user opens a directory with an ignored file. The new test at `client/src/components/external/FolderTree.remote.test.tsx:99` expects this behavior, although the acceptance criterion requires the toggle to start off for a remote user who has never chosen.",
+          "suggestion": "Return the listing’s remote-default status independently of `ignoredOmitted` and use it to initialize the toggle. Test a remote root with zero omissions.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug ·",
+          "file": null,
+          "line": null,
+          "finding": "A default request can still be pending when the user opts in. For example, with a stored hide preference, the user can switch Show ignored entries on while the root loads. Since no response has reported an omission yet, the effect leaves the pending request in place. When that request returns an omission, it turns the toggle off. Clicking again leaves `explicitShow` true and triggers no reload.",
+          "suggestion": "When the user opts in, invalidate or retry pending requests that did not send `includeIgnored=1`. Add a test that resolves the default request after the click.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec ·",
+          "file": null,
+          "line": null,
+          "finding": "The opt-in response skips the nested ignore matcher, so an entry hidden by a nested `.gitignore` or `.git/info/exclude` comes back with `ignored: false`. The test explicitly checks only that the opted-in file is present. The client then keeps that file visible when the user switches Show ignored entries off again, because it filters the cached entries by their `ignored` flags.",
+          "suggestion": "Apply the same ignore classification to both remote response modes and use the opt-in only to decide whether to filter. Assert the returned flag and verify that turning the toggle off hides the row again.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "regression ·",
+          "file": null,
+          "line": null,
+          "finding": "A remote listing now synchronously reads nested `.gitignore` files and `.git/info/exclude` without checking their file type. On POSIX, if one of those paths is a named pipe with no writer, the read blocks the Node event loop and stalls unrelated requests. The `catch` cannot handle a read that never returns.",
+          "suggestion": "Read only regular ignore files and skip symlinks and special files. Use nonblocking open and verify the opened file type if the path can change concurrently.  Ship-with-fixes. The upload rejection follows the specified error and no-write path. The tree changes need to make the toggle reliable and preserve ignore flags when the user opts in.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-17T16:21:42.458212+00:00",
       "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] The diff is well-executed and closely tracks the spec. I looked hard for real defects; here is what I found.\n\n- Category: edge-case\n  Severity: low\n  File: server/src/external/tree-route.remote.test.ts — \"a Windows-style alias of an ignored folder\" test\n  Finding: The test returns early on non-Windows platforms (`if (process.platform !== \"win32\") return;`), so on Linux/macOS CI it passes unconditionally without exercising anything. The `secrets.` alias protection itself also isn't visibly implemented in `routes.ts` — it presumably relies on `realpathSync.native` normalization, but that is never verified outside win32.\n  Suggestion: On non-win32, assert that `?path=secrets.` returns 400 or an empty listing anyway (the realpath derivation should already normalize/throw), so the test isn't a silent no-op on most CI runners.\n\n- Category: bug\n  Severity: low\n  File: client/src/components/external/FolderTree.tsx — reset effect (`showSwitchedOn && omittedRef.current`)\n  Finding: After a remote user switches Show-ignored ON (reload with `includeIgnored=1`) and then OFF, the effect early-returns without a reload; the cache keeps the full, server-returned entries and relies on the client-side `hideIgnored` filter. That means the \"ignored\" rows are still present in client memory/state for a remote session even though the server's default is to withhold them. It matches the pre-existing client-filter behavior, so it's a disclosure-in-memory nuance rather than a listing leak (no request is made), but worth a conscious decision since the spec's promise is \"no ignored row is shown\" — rows must not be rendered. If `visibleRows` filters on `hideIgnored` (it did before), this is fine; if the filter was removed anywhere, it isn't. Confirm the row filter remains.\n  Suggestion: Verify `visibleRows` still applies `hideIgnored` to `ignored` rows; if it does, no change needed.\n\n- Category: edge-case\n  Severity: low\n  File: server/src/core/request-locality.ts — `forwardedHops`  […truncated]\n\n[openai] 1. **Category:** spec · **Severity:** medium · `client/src/components/external/FolderTree.tsx:287`  \n   **Finding:** A first-time remote user sees **Show ignored entries** checked whenever the server has yet to report an omission. If the root contains no ignored entries, the toggle stays checked after loading and flips off by itself when the user opens a directory with an ignored file. The new test at `client/src/components/external/FolderTree.remote.test.tsx:99` expects this behavior, although the acceptance criterion requires the toggle to start off for a remote user who has never chosen.  \n   **Suggestion:** Return the listing’s remote-default status independently of `ignoredOmitted` and use it to initialize the toggle. Test a remote root with zero omissions.\n\n2. **Category:** bug · **Severity:** medium · `client/src/components/external/FolderTree.tsx:79`  \n   **Finding:** A default request can still be pending when the user opts in. For example, with a stored hide preference, the user can switch **Show ignored entries** on while the root loads. Since no response has reported an omission yet, the effect leaves the pending request in place. When that request returns an omission, it turns the toggle off. Clicking again leaves `explicitShow` true and triggers no reload.  \n   **Suggestion:** When the user opts in, invalidate or retry pending requests that did not send `includeIgnored=1`. Add a test that resolves the default request after the click.\n\n3. **Category:** spec · **Severity:** medium · `server/src/external/tree/routes.ts:142`  \n   **Finding:** The opt-in response skips the nested ignore matcher, so an entry hidden by a nested `.gitignore` or `.git/info/exclude` comes back with `ignored: false`. The test explicitly checks only that the opted-in file is present. The client then keeps that file visible when the user switches **Show ignored entries** off again, because it filters the cached entries by their `ignored` flags.  \n   **Suggestion:** App […truncated]",
+      "verdicts": {
+        "glm": "approve",
+        "openai": "revise"
+      }
     },
     "spec": {
       "review_type": "spec",
-      "status": "pending",
+      "status": "completed",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-17T16:16:54.552163+00:00",
       "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "1928b411c9b2389f949f13712f33301b180c1a28",
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "server/src/external/actions/upload.ts:122",
+          "reason": "A newer integer schemaVersion returns 400 with a message naming both versions before any write or mkdir, so nothing is stored.",
+          "weakens": false
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "server/src/external/tree/routes.ts:127",
+          "reason": "For a remote or proxied caller without includeIgnored=1, the route filters out entries matched by the root, nested or exclude ignore rules and .env/.env.* files (except templates), and lists no children of an ignored folder.",
+          "weakens": false
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "client/src/components/external/FolderTree.tsx:210",
+          "reason": "With an explicit show, FolderTree sends includeIgnored=1, and the server returns every entry with ignored ones flagged.",
+          "weakens": false
+        },
+        {
+          "ac": "item-4",
+          "verdict": "matches",
+          "diff_location": "client/src/components/external/FolderTree.tsx:273",
+          "reason": "If the user never chose, explicitShow is false, so no option is sent and the server omits ignored entries. The toggle then renders off because ignoredOmitted is true; the doubt is that this rests on the root-level flag only.",
+          "weakens": false
+        }
+      ],
+      "payload_sha256": "f6ae838077084034e634efa642168d69145a1ca47609d4eeb025ef6e7d8e3166",
+      "payload_reviewed_commit": "1928b411c9b2389f949f13712f33301b180c1a28"
     },
     "plan_internal": {
       "review_type": "plan_internal",

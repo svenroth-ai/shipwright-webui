@@ -71,12 +71,13 @@ test.describe("Flow I — Tree + file routes", () => {
     request,
   }) => {
     const url = new URL(`${BASE}/api/external/projects/${project.projectId}/tree`);
-    const remote = { "X-Forwarded-For": "100.64.0.9" };
+    const remote = { "X-Forwarded-For": "203.0.113.9" };
     const plain = (await (await request.get(url.toString(), { headers: remote })).json()) as {
       entries: Array<{ name: string; ignored: boolean }>;
       ignoredOmitted?: boolean;
     };
     expect(plain.ignoredOmitted).toBe(true);
+    expect((plain as { ignoredDefault?: boolean }).ignoredDefault).toBe(true);
     expect(plain.entries.some((e) => e.ignored)).toBe(false);
     expect(plain.entries.some((e) => e.name === ".shipwright-webui")).toBe(false);
 

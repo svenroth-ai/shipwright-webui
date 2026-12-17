@@ -14,7 +14,7 @@
  * per-user global file) is not read.
  */
 
-import { readFileSync } from "node:fs";
+import { lstatSync, readFileSync } from "node:fs";
 import path from "node:path";
 import ignoreModule, { type Ignore } from "ignore";
 
@@ -22,6 +22,8 @@ const ignore = (ignoreModule as unknown as { default?: () => Ignore }).default ?
 
 function readIgnoreFile(file: string): string | null {
   try {
+    // A regular file only: a named pipe or a device would block the read forever.
+    if (!lstatSync(file).isFile()) return null;
     return readFileSync(file, "utf8");
   } catch {
     return null;
