@@ -113,66 +113,19 @@ export function ActionsConfigRow({
   }
 
   return (
-    <div
-      data-testid={`actions-config-row-${project.id}`}
-      style={{
-        // Sven 2026-07-17: the per-project rows were white-on-white inside the
-        // white "Configure actions" card. --inset (#F5F5F4) is a solid light grey
-        // (never flipped by .on-photo), so the row reads as a distinct card.
-        border: "1px solid var(--line-strong)",
-        borderRadius: "var(--radius-button)",
-        padding: "12px",
-        background: "var(--inset)",
-      }}
-    >
-      <div className={`flex items-center justify-between${hideProjectHeader ? "" : " settings-action-row"}`} style={{ gap: "12px" }}>
-        {hideProjectHeader ? (
+    <div data-testid={`actions-config-row-${project.id}`} className="actions-row">
+      <div className="actions-line">
+        <div className="actions-id" data-settings-help={hideProjectHeader ? undefined : `actions-config-reset-${project.id}`}>
+          {hideProjectHeader ? null : <span className="actions-name">{project.name}</span>}
           <StateBadge testId={`actions-config-state-${project.id}`} state={sourceState} />
-        ) : (
-          <div className="flex flex-col" style={{ minWidth: 0, flex: 1 }} data-settings-help={`actions-config-reset-${project.id}`}>
-            <div className="flex items-center" style={{ gap: "8px" }}>
-              <span
-                className="font-semibold"
-                style={{ fontSize: "13px", color: "var(--color-text)" }}
-              >
-                {project.name}
-              </span>
-              <StateBadge testId={`actions-config-state-${project.id}`} state={sourceState} />
-            </div>
-            <span
-              style={{
-                fontSize: "12px",
-                color: "var(--color-muted)",
-                fontFamily:
-                  "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap",
-              }}
-              title={project.path}
-            >
-              {project.path}
-            </span>
-          </div>
-        )}
+          {hideProjectHeader ? null : <span className="actions-path" title={project.path}>{project.path}</span>}
+        </div>
 
-        <div className="flex flex-wrap items-center" style={{ gap: "8px" }}>
+        <div className="actions-btns">
           <label
-            // pointer-coarse:min-h-[44px] — touch-target floor (iterate-2026-
-            // 09-09-phone-touch-targets-plus-cta audit; the inline `style`
-            // padding stays, min-height just adds headroom on top of it).
-            className="relative inline-flex items-center pointer-coarse:min-h-[44px] focus-within:ring-2 focus-within:ring-[var(--color-primary)]"
-            style={{
-              fontSize: "12px",
-              fontWeight: 600,
-              color: "var(--color-text)",
-              padding: "6px 10px",
-              border: "1px solid var(--color-border)",
-              borderRadius: "var(--radius-button)",
-              cursor: upload.isPending ? "not-allowed" : "pointer",
-              background: "var(--color-surface)",
-              opacity: upload.isPending ? 0.6 : 1,
-            }}
+            // pointer-coarse:min-h-[44px] and the matching button rule live in settings-actions.css (touch-target floor).
+            className="actions-btn relative focus-within:ring-2 focus-within:ring-[var(--color-primary)]"
+            style={{ cursor: upload.isPending ? "not-allowed" : "pointer", opacity: upload.isPending ? 0.6 : 1 }}
           >
             <Upload size={14} aria-hidden className="settings-upload-icon" />
             {upload.isPending ? "Uploading…" : "Upload .json"}
@@ -192,23 +145,8 @@ export function ActionsConfigRow({
             onClick={handleReset}
             data-testid={`actions-config-reset-${project.id}`}
             disabled={!canReset || reset.isPending}
-            className="sw-btn inline-flex items-center pointer-coarse:min-h-[44px]"
-            title={
-              canReset
-                ? "Remove .shipwright-webui/actions.json"
-                : "Already on bundled default"
-            }
-            style={{
-              fontSize: "12px",
-              fontWeight: 600,
-              padding: "6px 10px",
-              border: "1px solid var(--color-border)",
-              borderRadius: "var(--radius-button)",
-              background: "var(--color-surface)",
-              color: "var(--color-text)",
-              cursor: !canReset || reset.isPending ? "not-allowed" : "pointer",
-              opacity: !canReset || reset.isPending ? 0.5 : 1,
-            }}
+            className="actions-btn"
+            title={canReset ? "Remove .shipwright-webui/actions.json" : "Already on bundled default"}
           >
             {reset.isPending ? "Resetting…" : "Reset to default"}
           </button>
@@ -268,25 +206,11 @@ function StateBadge({
   state: "custom" | "bundled" | "malformed";
   testId: string;
 }) {
-  const palette: Record<typeof state, { bg: string; fg: string; label: string }> = {
-    custom: { bg: "#dcefff", fg: "#0b4f8a", label: "Custom" },
-    bundled: { bg: "#eee9df", fg: "#5a4d3b", label: "Bundled" },
-    malformed: { bg: "#fde2e2", fg: "#9b1c1c", label: "Malformed" },
-  };
-  const c = palette[state];
+  // Colours per state live in settings-actions.css (Custom blue, Malformed red, Bundled grey).
+  const label = { custom: "Custom", bundled: "Bundled", malformed: "Malformed" }[state];
   return (
-    <span
-      data-testid={testId} className="actions-state" data-state={state}
-      style={{
-        fontSize: "12px",
-        fontWeight: 600,
-        padding: "2px 8px",
-        borderRadius: "9999px",
-        background: c.bg,
-        color: c.fg,
-      }}
-    >
-      {c.label}
+    <span data-testid={testId} className="actions-state" data-state={state}>
+      {label}
     </span>
   );
 }

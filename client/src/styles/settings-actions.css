@@ -1,0 +1,47 @@
+/* ============================================================================
+   Configure actions (Settings) and the actions row of Project settings: one
+   structure at every width (FR-01.38, design check B).
+   Name, then chip, then path stand in the left part; Upload and Reset are two
+   equal buttons at the right. When the row is narrow the buttons go below.
+   ============================================================================ */
+.actions-row {
+  container: actions-row / inline-size;
+  border: 1px solid var(--g300);
+  border-radius: var(--radius-button);
+  padding: 12px;
+  background: var(--inset);
+}
+.actions-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.actions-id { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; flex: 1 1 0; min-width: 0; }
+.actions-name { font-size: 14px; font-weight: 600; color: var(--color-text); overflow-wrap: anywhere; }
+.actions-path {
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 12px; color: var(--color-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.actions-btns { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; flex: none; }
+.actions-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box;
+  height: 36px; padding: 0 12px; font-size: 13px; font-weight: 600; line-height: 1.2; white-space: nowrap;
+  color: var(--color-text); background: var(--color-surface);
+  border: 1px solid var(--g300); border-radius: var(--radius-button);
+}
+.actions-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.actions-btn:not(:disabled):hover { background: var(--g100); }
+@media (pointer: coarse) { .actions-btn { height: 44px; font-size: 15px; } }
+.settings-upload-icon { flex: none; }
+
+/* status chip: Custom blue, Malformed red, Bundled grey - normal case at every width */
+.actions-state {
+  display: inline-block; flex: none; padding: 2px 10px; font-size: 12px; font-weight: 600; line-height: 1.4;
+  border-radius: 9999px; border: 1px solid transparent; white-space: nowrap; text-transform: none;
+}
+.actions-state[data-state="custom"] { background: #dcefff; color: #0b4f8a; border-color: #a9d1f5; }
+.actions-state[data-state="malformed"] { background: #fde2e2; color: #9b1c1c; border-color: #f2b4b4; }
+.actions-state[data-state="bundled"] { background: var(--g200) !important; color: var(--g700) !important; border-color: var(--g300); }
+
+/* a narrow row: the buttons go below the name/chip/path (or below the chip in Project settings) */
+@container actions-row (max-width: 429px) {
+  .actions-line { flex-direction: column; align-items: stretch; }
+  .actions-btns { flex-wrap: wrap; }
+}

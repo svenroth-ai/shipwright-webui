@@ -54,7 +54,6 @@ html:not([data-width="compact"]) .settings-row--stack > [data-settings-help] { o
 html:not([data-width="compact"]) .settings-surface :where(input:not([type="checkbox"]):not([type="file"]):not([type="number"])) {
   width: 100% !important; max-width: none !important; align-self: stretch !important;
 }
-html:not([data-width="compact"]) .settings-create :where(input) { width: auto !important; }
 
 /* Task states: the name fills the row, the colour select and the buttons stay at the right */
 html:not([data-width="compact"]) .settings-surface .ts-row { flex-wrap: nowrap; }
@@ -89,10 +88,14 @@ html[data-input="touch"] .ps-input:not(.ps-path):not(:focus):not([aria-invalid="
   html:not([data-width="compact"]) .ts-row-buttons { margin-left: auto; }
 }
 
-/* The Bundled chip is the neutral grey at every width, in Settings and in Project settings. */
-.actions-state[data-state="bundled"] { background: var(--g200) !important; color: var(--g700) !important; }
+/* (chip colours: settings-actions.css) */
 
-/* Stack profiles: a free-form surface; its blocks and each profile are separated by a hairline like the rows of the other cards */
-html:not([data-width="compact"]) [data-testid="settings-stack-profiles"] .settings-surface--plain > * + * { border-top: 1px solid var(--color-border); margin-top: 12px; padding-top: 12px; }
-html:not([data-width="compact"]) [data-testid="settings-stack-profiles"] .settings-surface--plain ul { gap: 0 !important; }
-html:not([data-width="compact"]) [data-testid="settings-stack-profiles"] .settings-profile + .settings-profile { border-top: 1px solid var(--color-border); margin-top: 12px; padding-top: 12px; }
+/* Stack profiles (every width): each profile is a bordered box with Check at the right; "Make your own" is one vertical form */
+.settings-profile { display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: var(--inset); border: 1px solid var(--g300); border-radius: 8px; }
+.settings-profile-text { display: flex; flex-direction: column; gap: 2px; flex: 1 1 0; min-width: 0; }
+.settings-profile > button { flex: none; }
+.settings-create { display: flex; flex-direction: column; align-items: stretch; gap: 12px; }
+.settings-create > label { width: 100%; max-width: 320px; }
+.settings-create :is(select, input) { width: 100% !important; max-width: none !important; min-width: 0; box-sizing: border-box; }
+.settings-create > button { align-self: flex-start; }
+.settings-profile-pick { width: 100%; max-width: 320px; }
