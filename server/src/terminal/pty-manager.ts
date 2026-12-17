@@ -198,14 +198,9 @@ interface PtyEntry {
   pty: PtyHandleApi;
   inputReady?: () => boolean;
   /**
-   * Iterate-2026-05-11 (ADR-088) — optional @xterm/headless mirror.
-   * Present when `headlessMirrorEnabled` was true at construction time.
-   * Lifetime mirrors the pty entry: created in spawn(), serialized to
-   * disk and disposed in cleanup() (via the snapshot-finalize path).
-   *
-   * Architecture invariant #1 from the plan-of-record: headless mirrors
-   * exist only for LIVE ptys. There is no in-memory mirror for
-   * idle/completed tasks — only the on-disk snapshot file.
+   * Iterate-2026-05-11 (ADR-088) — optional @xterm/headless mirror, present when `headlessMirrorEnabled` was true at
+   * construction. Lifetime mirrors the pty entry: created in spawn(), serialized to disk and disposed in cleanup()
+   * (snapshot-finalize path). Invariant #1: mirrors exist only for LIVE ptys; idle/completed tasks keep the snapshot file.
    */
   mirror: HeadlessMirror | null;
   /**
@@ -528,6 +523,8 @@ export class PtyManager {
     if (this.entries.has(taskId) || (isClaude ? !isClaudeProgram(i.program) : !isWhitelistedShell(i.program) || this.createGate?.(taskId))) return null; // same create gate as spawn (rule 17)
     const meta: PtyHandleMeta = { taskId, cwd: i.cwd, shell: i.program, shellKind: inferShellKind(i.program) };
     const m = this.register(taskId, meta, pty, { cols: i.cols, rows: i.rows, inputReady: undefined }, true); // outlived a server: never "fresh" (ptyReused guard, DO-NOT #5)
+    // The previous server's mirror is gone with it; its persisted output is the only history left (replayed before any live chunk).
+    this.entries.get(taskId)?.mirror?.seedFrom(this.scrollbackStore ? this.scrollbackStore.read(taskId) : Promise.resolve(""));
     return this.entries.has(taskId) ? m : null; // it may already have exited (replayed exit)
   }
 

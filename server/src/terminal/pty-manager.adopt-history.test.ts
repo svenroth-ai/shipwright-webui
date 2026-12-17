@@ -1,0 +1,110 @@
+/*
+ * pty-manager.adopt-history.test.ts — a re-adopted pty (PTY host keep mode) must replay its history.
+ *
+ * The previous server held the history in its in-memory headless mirror; the new server's mirror
+ * starts empty. The WS attach replay is live-mirror first (ADR-092), so without seeding the mirror
+ * the client got a blank grid and could not scroll until the next output. The raw output the
+ * previous server persisted (scrollback log) is the only history left, so adopt() replays it into
+ * the new mirror, before any live chunk.
+ *
+ * @covers FR-01.28
+ */
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import * as fs from "node:fs/promises";
+import * as fsSync from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+import { PtyManager, type PtyHandleApi } from "./pty-manager.js";
+import { ScrollbackStore } from "./scrollback-store.js";
+import { SnapshotStore } from "./snapshot-store.js";
+
+const TASK = "9aeb2c2d-92dd-4240-8af3-1fc53b8c84cb";
+const INFO = { program: "pwsh", cwd: process.cwd(), cols: 80, rows: 10, kind: "shell" as const };
+
+interface FakePty extends PtyHandleApi {
+  emit(data: string): void;
+}
+
+function fakePty(): FakePty {
+  const data: Array<(s: string) => void> = [];
+  return {
+    onData(cb) { data.push(cb); return { dispose() {} }; },
+    onExit() { return { dispose() {} }; },
+    write() {}, resize() {}, kill() {}, pause() {}, resume() {},
+    emit(d) { for (const l of data) l(d); },
+  };
+}
+
+describe("PtyManager.adopt - history replay", () => {
+  let dir: string;
+  let scrollback: ScrollbackStore;
+  let snapshot: SnapshotStore;
+
+  beforeEach(async () => {
+    dir = fsSync.mkdtempSync(path.join(os.tmpdir(), "pty-adopt-history-"));
+    scrollback = new ScrollbackStore(dir, { maxBytesPerTask: 1 << 20 });
+    await scrollback.init();
+    snapshot = new SnapshotStore(dir);
+    await snapshot.init();
+  });
+
+  afterEach(async () => {
+    await scrollback.shutdown();
+    await fs.rm(dir, { recursive: true, force: true });
+  });
+
+  const manager = () =>
+    new PtyManager({
+      spawn: () => fakePty(),
+      scrollbackStore: scrollback,
+      headlessMirrorEnabled: true,
+      snapshotStore: snapshot,
+      idleTimeoutMs: 60_000,
+    });
+
+  const lines = (n: number) => Array.from({ length: n }, (_, i) => `history line ${i + 1}\r\n`).join("");
+
+  it("replays the previous server's output into the live mirror", async () => {
+    scrollback.append(TASK, Buffer.from(lines(40), "utf8")); // far more than the 10 visible rows
+    const mgr = manager();
+    mgr.adopt(TASK, fakePty(), INFO);
+
+    const snap = await mgr.serializeMirrorIfLive(TASK);
+    expect(snap?.data).toContain("history line 1\r\n"); // scrolled off the viewport: only the scrollback holds it
+    expect(snap?.data).toContain("history line 40");
+  });
+
+  it("puts live output that arrives during the seeding after the history, in order", async () => {
+    scrollback.append(TASK, Buffer.from(lines(3), "utf8"));
+    const mgr = manager();
+    const pty = fakePty();
+    mgr.adopt(TASK, pty, INFO);
+    pty.emit("live after adopt\r\n"); // before the log read has resolved
+
+    const snap = await mgr.serializeMirrorIfLive(TASK);
+    const data = snap?.data ?? "";
+    expect(data.indexOf("history line 3")).toBeGreaterThanOrEqual(0);
+    expect(data.indexOf("live after adopt")).toBeGreaterThan(data.indexOf("history line 3"));
+  });
+
+  it("adopts without history when there is no scrollback log", async () => {
+    const mgr = manager();
+    expect(mgr.adopt(TASK, fakePty(), INFO)).not.toBeNull();
+    const snap = await mgr.serializeMirrorIfLive(TASK);
+    expect(snap).not.toBeNull(); // an empty grid, as before - never a failure
+  });
+
+  it("does not seed a freshly spawned pty (only adopt replays the log)", async () => {
+    scrollback.append(TASK, Buffer.from(lines(3), "utf8"));
+    const mgr = new PtyManager({
+      spawn: () => fakePty(),
+      scrollbackStore: scrollback,
+      headlessMirrorEnabled: true,
+      snapshotStore: snapshot,
+      idleTimeoutMs: 60_000,
+    });
+    mgr.spawn(TASK, { cwd: process.cwd(), shell: "bash" });
+    const snap = await mgr.serializeMirrorIfLive(TASK);
+    expect(snap?.data ?? "").not.toContain("history line");
+  });
+});
