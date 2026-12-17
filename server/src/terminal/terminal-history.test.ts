@@ -277,7 +277,13 @@ describe("Clear history wipes the snapshot and the live screen", () => {
 
   it("an invalid task id is refused with 400 and nothing is touched", async () => {
     const rig = await startServer(true);
+    await rig.attach();
+    rig.spawn.last().__emit(`${OLD}\r\n`);
+    await delay();
+    await rig.mgr.flushMirrorSnapshot(TASK);
+    const before = snapshotFiles(dir);
     expect((await clearViaRoute(rig, "not-a-uuid")).status).toBe(400);
-    expect(await rig.mgr.clearHistory(TASK), "no fence entry is needed to answer 400").toBeUndefined();
+    expect(snapshotFiles(dir), "an invalid id touched the directory").toEqual(before);
+    await rig.mgr.kill(TASK);
   });
 });

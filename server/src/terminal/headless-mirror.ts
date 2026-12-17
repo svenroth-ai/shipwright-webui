@@ -356,7 +356,7 @@ export class HeadlessMirror {
   }
 
   /** True while the alternate screen is active (a history clear must keep it). */
-  get isAlternateScreen(): boolean { return this.term.buffer.active.type === "alternate"; }
+  get isAlternateScreen(): boolean { try { return !this.disposed && this.term.buffer.active.type === "alternate"; } catch { return false; } }
 
   /**
    * Decoded text of the visible viewport (the bottom page) — scrollback

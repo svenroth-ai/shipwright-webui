@@ -359,14 +359,17 @@ export class SnapshotStore {
   /** Retention sweep: in the per-task write queue, delete when `ageOk` still holds and (checked last, no await before the unlink) `inactive`. */
   async deleteIf(taskId: string, ageOk: () => Promise<boolean>, inactive: () => boolean): Promise<boolean> {
     this.validateTaskId(taskId);
-    const removed = await this.getOrCreateWriteQueue(taskId).add(async () => {
-      const target = await this.resolveTargetPath(taskId);
-      if (!(await ageOk()) || !inactive()) return false;
-      await fsAsync.unlink(target);
-      return true;
-    });
-    await this.releaseQueue(taskId);
-    return removed === true;
+    try {
+      const removed = await this.getOrCreateWriteQueue(taskId).add(async () => {
+        const target = await this.resolveTargetPath(taskId);
+        if (!(await ageOk()) || !inactive()) return false;
+        await fsAsync.unlink(target);
+        return true;
+      });
+      return removed === true;
+    } finally {
+      await this.releaseQueue(taskId);
+    }
   }
 
   /**
