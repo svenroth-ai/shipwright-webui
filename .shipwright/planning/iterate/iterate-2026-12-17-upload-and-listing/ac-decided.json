@@ -1,0 +1,125 @@
+{
+  "unattended": true,
+  "resolved_items": [
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.27",
+      "new_text": "Given an actions file written for a newer format version than the app understands, when the user uploads it, then the upload is refused with a message naming both versions and nothing is stored.",
+      "files": [
+        "server/src/external/actions/upload.ts"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.02",
+      "new_text": "Given the app is reached from another device or through a proxy, when the folder tree is listed without asking for ignored files, then files excluded by the project's ignore rules and environment files such as .env are not listed.",
+      "files": [
+        "server/src/external/tree/routes.ts"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.02",
+      "new_text": "Given the app is reached from another device and the user has switched Show ignored entries on, when the folder tree loads, then the ignored entries are listed and marked as ignored.",
+      "files": [
+        "client/src/components/external/FolderTree.tsx"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.02",
+      "new_text": "Given the app is reached from another device and the user has never chosen, when the folder tree opens, then Show ignored entries is off and no ignored entry is shown.",
+      "files": [
+        "client/src/components/external/FolderTree.tsx"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    }
+  ],
+  "ac_decisions": [
+    {
+      "ac": "FR-01.27.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.02.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.02.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.02.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    }
+  ],
+  "counts": {
+    "total": 4,
+    "auto": 4,
+    "asked": 0,
+    "exempt": 0,
+    "restore": 0,
+    "unchanged": 0,
+    "answered_inline": 0,
+    "unconfirmed": 0,
+    "exempt_share": 0.0,
+    "restore_share": 0.0
+  },
+  "status": "ok",
+  "ac_mode": {
+    "mode": "auto",
+    "source": "default (unattended)"
+  },
+  "run_id": "iterate-2026-12-17-upload-and-listing",
+  "bind_id": "iterate-2026-12-17-upload-and-listing",
+  "exemption_check": "tested against the current diff (28 file(s), 12 not observable)",
+  "surface": {
+    "observable": true,
+    "files": [
+      "client/e2e/flows/70-i-tree-file-routes.spec.ts",
+      "client/src/components/external/FolderTree.remote.test.tsx",
+      "client/src/components/external/FolderTree.tsx",
+      "client/src/hooks/useHideIgnored.test.ts",
+      "client/src/hooks/useHideIgnored.ts",
+      "client/src/lib/actionsUpload.test.ts",
+      "client/src/lib/actionsUpload.ts",
+      "client/src/lib/externalApi.ts",
+      "client/vite.config.ts",
+      "server/src/core/nested-ignore.ts",
+      "server/src/core/request-locality.ts",
+      "server/src/external/actions-upload.test.ts",
+      "server/src/external/actions/upload.ts",
+      "server/src/external/tree-route.remote.test.ts",
+      "server/src/external/tree-route.test.ts",
+      "server/src/external/tree/routes.ts"
+    ],
+    "ignored": 12
+  }
+}

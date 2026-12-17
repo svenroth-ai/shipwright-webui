@@ -61,3 +61,24 @@ describe("useHideIgnored — per-project persistence", () => {
     expect(result.current[0]).toBe(false);
   });
 });
+
+describe("useHideIgnored: explicitShow (FR-01.19)", () => {
+  // @covers FR-01.02
+  it("is false until the user chose; true only for a stored explicit show", () => {
+    const a = renderHook(() => useHideIgnored("proj-a"));
+    expect(a.result.current[2]).toBe(false);
+    act(() => a.result.current[1](false));
+    expect(a.result.current[2]).toBe(true);
+    act(() => a.result.current[1](true));
+    expect(a.result.current[2]).toBe(false);
+  });
+
+  // @covers FR-01.02
+  it("a seeded false counts as explicit, malformed does not", () => {
+    localStorage.setItem("webui.tree.hideIgnored.proj-a", "false");
+    expect(renderHook(() => useHideIgnored("proj-a")).result.current[2]).toBe(true);
+    localStorage.setItem("webui.tree.hideIgnored.proj-b", "{broken");
+    expect(renderHook(() => useHideIgnored("proj-b")).result.current[2]).toBe(false);
+  });
+});
+

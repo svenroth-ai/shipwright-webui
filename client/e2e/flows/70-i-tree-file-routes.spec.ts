@@ -66,6 +66,27 @@ test.describe("Flow I — Tree + file routes", () => {
     expect(sw?.kind).toBe("dir");
   });
 
+  // @covers FR-01.02 (FR-01.19: remote callers get no gitignored entries by default)
+  test("a proxied (remote) caller gets no ignored entries unless it passes includeIgnored=1", async ({
+    request,
+  }) => {
+    const url = new URL(`${BASE}/api/external/projects/${project.projectId}/tree`);
+    const remote = { "X-Forwarded-For": "100.64.0.9" };
+    const plain = (await (await request.get(url.toString(), { headers: remote })).json()) as {
+      entries: Array<{ name: string; ignored: boolean }>;
+      ignoredOmitted?: boolean;
+    };
+    expect(plain.ignoredOmitted).toBe(true);
+    expect(plain.entries.some((e) => e.ignored)).toBe(false);
+    expect(plain.entries.some((e) => e.name === ".shipwright-webui")).toBe(false);
+
+    url.searchParams.set("includeIgnored", "1");
+    const opted = (await (await request.get(url.toString(), { headers: remote })).json()) as {
+      entries: Array<{ name: string; ignored: boolean }>;
+    };
+    expect(opted.entries.find((e) => e.name === ".shipwright-webui")?.ignored).toBe(true);
+  });
+
   test("GET /file returns bytes with X-Content-Type-Options: nosniff and explicit Content-Type", async ({
     request,
   }) => {

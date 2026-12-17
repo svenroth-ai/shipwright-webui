@@ -52,6 +52,8 @@ function inMemoryDeps(): SdkSessionsStoreDeps {
   };
 }
 
+const LOCAL_ENV = { incoming: { socket: { remoteAddress: "127.0.0.1" } } };
+
 describe("GET /api/external/projects/:projectId/tree (section 04a)", () => {
   let app: Hono;
   let projectDir: string;
@@ -93,8 +95,8 @@ describe("GET /api/external/projects/:projectId/tree (section 04a)", () => {
       name: "test",
       path: projectDir,
     };
-    app = new Hono();
-    app.route(
+    const inner = new Hono();
+    inner.route(
       "/",
       createExternalRoutes({
         store,
@@ -103,6 +105,14 @@ describe("GET /api/external/projects/:projectId/tree (section 04a)", () => {
         ptyManager: { get: () => undefined },
       }),
     );
+    // These tests exercise the LOCAL listing (every entry, flagged). A bare
+    // app.request carries no peer address, which the server classifies as
+    // remote (FR-01.19), so give every call a loopback peer. The remote
+    // behaviour is covered in tree-route.remote.test.ts.
+    app = {
+      request: (input: RequestInfo | URL, init?: RequestInit) =>
+        inner.request(input, init, LOCAL_ENV),
+    } as unknown as Hono;
   });
 
   afterEach(() => {

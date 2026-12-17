@@ -1,0 +1,173 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-17-upload-and-listing",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-17T16:13:43.002748+00:00",
+      "disposition": "closed by reason_code independent-review-follows",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "independent-review-follows"
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 7,
+      "findings": [
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "includeIgnored=1` is honored for any caller — the withholding is a default, not an access control. Since no authentication exists, a remote attacker simply adds the query param and gets the full listing including `.env`. The spec discloses this, but the AC (\"gitignored entries are not listed... remotely\") reads stronger than what's actually delivered; the promise as stated is not truly kept against a curious/adversarial remote peer.",
+          "suggestion": "Either soften the AC to match reality (\"not listed by default\"), or gate `includeIgnored=1` to local callers only (one-line check in the route using the new `isRemoteRequest`). The classifier already exists, so the strict version costs almost nothing.  2. Category: security | Severity: medium",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "The name-oracle surface is disclosed but unmitigated: `GET /file` and `GET /files/exist` let a remote caller read or probe any path they can name, including `.env`. The listing fix stops discovery, but `.env` is the world's most guessable filename — withholding it from `/tree` provides little real protection if `GET /file` will serve it.",
+          "suggestion": "This is fine as \"reported, not changed\" for the campaign, but the spec/changelog should not imply `.env` is now protected remotely — only that it's not enumerated. Recommend a follow-up item, or apply the same locality check to `/file` for dotfiles as a cheap intermediate step.  3. Category: edge-case | Severity: medium",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "Loopback proxy with no forwarded header is classed local — and worse, `xfwd: true` on the Vite dev proxy means any remote traffic reaching the app through that proxy... actually the inverse: xfwd is what fixes dev, but in production any proxy that terminates in front of the app and strips forwarded headers (or a misconfigured one) classes all remote users as local. The classifier's trust model (\"a forwarded header means remote\") is safe-by-default in the right direction (header → remote), but the residual hole is a loopback listener behind another local proxy (ssh -L, tailscale funnel to localhost, etc.), where remote traffic arrives with a loopback peer and no headers.",
+          "suggestion": "Document this in the ADR explicitly (it's a known limitation of any peer-classification approach), and confirm the tailscale \"own interface addresses local\" fix doesn't reintroduce exactly this hole for `tailscale serve` (which proxies to localhost). The spec says a real `tailscale serve` probe wasn't possible — try to run one before closing, since that's the deployment scenario most likely to be silently false-local.  4. Category: edge-case | Severity: low",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "Children of gitignored folders: the mini-plan says they're withheld, but it's easy to implement this as a flag-filter only (children of an ignored dir are not themselves flagged `ignored` in a typical walker). The AC covers it, but make sure the test covers a nested file under an ignored directory, not just `.env` itself.",
+          "suggestion": "Add an explicit failing-first test: `.env.local` inside an ignored directory, remote caller, assert absent.  5. Category: risk | Severity: low",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "useHideIgnored` semantics change: existing users with stored `false` now mean \"explicit show\" instead of default. That's correct for the local case, but a remote user with stale `false` gets ignored entries on first load — fine per the \"explicit show\" reading, but the AC says \"a user who never chose\" sees the toggle off. Verify the hook distinguishes \"absent\" from \"false\" in localStorage (the mini-plan's `explicitShow` suggests yes, but this is the most likely regression point for local users).",
+          "suggestion": "Ensure the stored-value read distinguishes `undefined` from `false`; add a client test for first-visit-remote.  6. Category: approach | Severity: low",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "Read-side loaders of already-stored newer-version files stay fail-soft (out of scope), but the upload now refuses them. That means an actions file uploaded under an older app version and then rejected on re-upload after the fix creates a confusing state: file exists and warns on load, can't be re-uploaded. Acceptable, but the Settings error message should hint at the app version being older than the file.",
+          "suggestion": "Include `supportedMax` (already planned) in the client-rendered message so the user can tell which side is stale.  7. Category: dependency | Severity: low",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "Client and server must ship together for the `ignoredOmitted` field: an old client against the new server is fine (extra field ignored), but a new client against an old server will read `ignoredOmitted` as undefined and may show the toggle off while ignored entries are silently present. If deployment is always in lockstep, no action; if not, guard on field presence rather than absence-of-entries.",
+          "suggestion": null,
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-17T16:13:42.695199+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Review Findings\n\n**1. Category: security | Severity: medium**\n**Finding:** `includeIgnored=1` is honored for any caller — the withholding is a default, not an access control. Since no authentication exists, a remote attacker simply adds the query param and gets the full listing including `.env`. The spec discloses this, but the AC (\"gitignored entries are not listed... remotely\") reads stronger than what's actually delivered; the promise as stated is not truly kept against a curious/adversarial remote peer.\n**Suggestion:** Either soften the AC to match reality (\"not listed by default\"), or gate `includeIgnored=1` to local callers only (one-line check in the route using the new `isRemoteRequest`). The classifier already exists, so the strict version costs almost nothing.\n\n**2. Category: security | Severity: medium**\n**Finding:** The name-oracle surface is disclosed but unmitigated: `GET /file` and `GET /files/exist` let a remote caller read or probe any path they can name, including `.env`. The listing fix stops *discovery*, but `.env` is the world's most guessable filename — withholding it from `/tree` provides little real protection if `GET /file` will serve it.\n**Suggestion:** This is fine as \"reported, not changed\" for the campaign, but the spec/changelog should not imply `.env` is now protected remotely — only that it's not enumerated. Recommend a follow-up item, or apply the same locality check to `/file` for dotfiles as a cheap intermediate step.\n\n**3. Category: edge-case | Severity: medium**\n**Finding:** Loopback proxy with no forwarded header is classed local — and worse, `xfwd: true` on the Vite dev proxy means *any* remote traffic reaching the app through that proxy... actually the inverse: xfwd is what fixes dev, but in production any proxy that terminates in front of the app and *strips* forwarded headers (or a misconfigured one) classes all remote users as local. The classifier's trust model (\"a forwarded header means remote\") is safe-by […truncated]\n\n[openai] 1. **Category** security · **Severity** high  \n   **Finding** The proposed filter still returns files ignored only by a nested `.gitignore`. The `.env` fallback covers a few names, but a file such as `config/local-credentials.json` can still appear in a default remote listing. The same gap can expose children when a caller requests a directory ignored by a nested rule.  \n   **Suggestion** Apply repository ignore rules to the requested directory, its ancestors, and the returned entries. Add tests for a file ignored only by a nested rule and for a direct `/tree` request into an ignored directory.\n\n2. **Category** security · **Severity** medium  \n   **Finding** The acceptance criteria classify every non-loopback peer or request carrying a proxy header as remote, while the reviewed design allows host interface addresses and some forwarded loopback requests to count as local. Vite’s `xfwd` setting covers one proxy path. A loopback proxy that supplies no recognized header still receives the local listing.  \n   **Suggestion** Define the supported proxy behavior and align the classifier and acceptance criteria with it. Verify the default listing through each supported remote entry point, including Tailscale Serve if supported. Where a supported loopback proxy cannot reliably convey locality, configure proxied traffic to receive the remote default.\n\n3. **Category** risk · **Severity** medium  \n   **Finding** The mini-plan keeps warn-and-store behavior for malformed `schemaVersion` values, while the internal review says they return `invalid_schema_version`. Under the mini-plan, a string such as `\"999\"` bypasses the integer check and can reach storage.  \n   **Suggestion** Align the plan, acceptance criteria, and tests. Specify how a missing version is handled for legacy files and which present values are invalid. Verify that rejected uploads leave an existing file untouched and create no data directory.\n\nServer-side filtering and upload validation before storage a […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-17T16:12:10.134895+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-17T16:12:10.324651+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

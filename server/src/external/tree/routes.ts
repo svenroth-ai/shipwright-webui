@@ -5,6 +5,12 @@
  * `ignored: true` is advisory per plan § 7 O6 — the client decides
  * whether to show or hide.
  *
+ * FR-01.19: a REMOTE request (core/request-locality.ts: not a direct loopback
+ * connection) does not get gitignored entries by default; `?includeIgnored=1`
+ * is the explicit way to ask for them. A local request is unchanged. This
+ * governs DISCOVERY only: GET /file and /files/exist still serve a path the
+ * caller already knows (see architecture.md, FR-01.19 note).
+ *
  * CLAUDE.md rule 10 / ADR-044: path-guard via realpath + path.relative
  * (not startsWith — symlinks/unicode/Windows junctions defeat prefix
  * checks). The `.gitignore` directory-form negation regression
@@ -15,13 +21,21 @@
 
 import { Hono } from "hono";
 import { readdir } from "node:fs/promises";
+import { relative } from "node:path";
 
 import { pathGuard, realPathGuard } from "../../core/path-guard.js";
 import { loadIgnore } from "../../core/gitignore-cache.js";
+import { isRemoteRequest } from "../../core/request-locality.js";
+import { ignoredBelowRoot } from "../../core/nested-ignore.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
 
 export interface TreeRouterDeps {
   getProjectById?: (id: string) => ExternalRouteProjectView | undefined;
+}
+
+/** `.env`, `.env.local`, `.env.production` ... but not the committed templates. */
+function isSecretLikeName(e: { name: string; kind: "file" | "dir" }): boolean {
+  return e.kind === "file" && /^\.env(\..+)?$/.test(e.name) && !/\.(example|sample|template|dist)$/.test(e.name);
 }
 
 export function createTreeRouter(deps: TreeRouterDeps): Hono {
@@ -51,15 +65,17 @@ export function createTreeRouter(deps: TreeRouterDeps): Hono {
     }
 
     const ig = loadIgnore(project.path);
+    // FR-01.19: ignored entries are withheld from a remote caller unless it asks.
+    const withholdIgnored = isRemoteRequest(c) && c.req.query("includeIgnored") !== "1";
 
     // Build the subpath prefix relative to project.path for ignore lookups.
     // If the caller requested "src", an entry "index.ts" should be tested
     // against "src/index.ts" so that a .gitignore rule like "src/index.ts"
     // matches. We always use POSIX separators for ignore() — the `ignore`
     // package documents that.
-    const subPrefix = relpath.length > 0 && relpath !== "."
-      ? relpath.replace(/\\/g, "/").replace(/\/+$/, "")
-      : "";
+    // Derived from the guarded absolute path, not the raw query: `./x`, `a/../x`
+    // and a trailing slash all name the same directory for ignore lookups.
+    const subPrefix = relative(project.path, guard.absolute).replace(/\\/g, "/").replace(/\/+$/, "");
 
     let entries;
     try {
@@ -92,7 +108,12 @@ export function createTreeRouter(deps: TreeRouterDeps): Hono {
       }
     }
 
-    const out = entries.map((d) => {
+    // Listing the CHILDREN of an ignored directory would reveal the same names.
+    if (withholdIgnored && subPrefix !== "" && (ig.ignores(`${subPrefix}/`) || ignoredBelowRoot(project.path, subPrefix, true))) {
+      return c.json({ entries: [], ignoredOmitted: true });
+    }
+
+    const all = entries.map((d) => {
       const kind: "file" | "dir" = d.isDirectory() ? "dir" : "file";
       // `ignore` requires a relative path. Trailing slash signals "directory"
       // and is load-bearing for negation patterns like `!/.shipwright/agent_docs/`
@@ -103,6 +124,16 @@ export function createTreeRouter(deps: TreeRouterDeps): Hono {
       const ignored = ig.ignores(testPath);
       return { name: d.name, kind, ignored };
     });
+    // A remote default also withholds what a nested .gitignore or
+    // .git/info/exclude ignores (core/nested-ignore.ts) and environment files
+    // that no ignore file covers (a project without any).
+    const out = withholdIgnored
+      ? all.filter((e) => {
+          if (e.ignored || isSecretLikeName(e)) return false;
+          const rel = subPrefix ? `${subPrefix}/${e.name}` : e.name;
+          return !ignoredBelowRoot(project.path!, rel, e.kind === "dir");
+        })
+      : all;
 
     // Stable sort — dirs first, then alpha. Keeps the UI deterministic.
     out.sort((a, b) => {
@@ -110,7 +141,7 @@ export function createTreeRouter(deps: TreeRouterDeps): Hono {
       return a.name.localeCompare(b.name);
     });
 
-    return c.json({ entries: out });
+    return c.json(withholdIgnored && out.length < all.length ? { entries: out, ignoredOmitted: true } : { entries: out });
   });
 
   return app;

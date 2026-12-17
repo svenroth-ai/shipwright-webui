@@ -1,0 +1,6 @@
+{"items": [
+ {"kind":"add","owner_fr":"FR-01.27","new_text":"Given an actions file written for a newer format version than the app understands, when the user uploads it, then the upload is refused with a message naming both versions and nothing is stored.","files":["server/src/external/actions/upload.ts"]},
+ {"kind":"add","owner_fr":"FR-01.02","new_text":"Given the app is reached from another device or through a proxy, when the folder tree is listed without asking for ignored files, then files excluded by the project's ignore rules and environment files such as .env are not listed.","files":["server/src/external/tree/routes.ts"]},
+ {"kind":"add","owner_fr":"FR-01.02","new_text":"Given the app is reached from another device and the user has switched Show ignored entries on, when the folder tree loads, then the ignored entries are listed and marked as ignored.","files":["client/src/components/external/FolderTree.tsx"]},
+ {"kind":"add","owner_fr":"FR-01.02","new_text":"Given the app is reached from another device and the user has never chosen, when the folder tree opens, then Show ignored entries is off and no ignored entry is shown.","files":["client/src/components/external/FolderTree.tsx"]}
+]}

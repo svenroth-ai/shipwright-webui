@@ -37,6 +37,8 @@ interface DirState {
   error: string | null;
   entries: TreeEntry[] | null;
   expanded: boolean;
+  /** FR-01.19: the server left gitignored entries out of this level. */
+  ignoredOmitted?: boolean;
 }
 
 type DirCache = Record<string, DirState | undefined>;
@@ -49,20 +51,28 @@ function joinPath(parent: string, name: string): string {
 
 export function FolderTree({ projectId, selectedPath, onSelect, projectRoot = null, headBand = false, label = null }: Props) {
   const [cache, setCache] = useState<DirCache>({});
-  const [hideIgnored, setHideIgnored] = useHideIgnored(projectId);
+  const [hideIgnored, setHideIgnored, explicitShow] = useHideIgnored(projectId);
   const treeRef = useRef<HTMLDivElement | null>(null);
   const [focusedPath, setFocusedPath] = useState<string | null>(null);
   const [menu, setMenu] = useState<TreeMenuTarget | null>(null);
   const { toast, copy } = useCopyToast();
 
+  // explicitShow is a dependency: switching "Show ignored entries" on must
+  // refetch, because a remote-served app left them out of the first answer.
+  // `generation` drops a response that was requested before the reset (a root
+  // request still in flight when the toggle flipped would otherwise overwrite
+  // the fresh cache with the stale, ignored-free answer).
+  const generation = useRef(0);
   useEffect(() => {
+    generation.current += 1;
     setCache({});
     setFocusedPath(null);
     setMenu(null);
-  }, [projectId]);
+  }, [projectId, explicitShow]);
 
   const loadDir = useCallback(
     async (relpath: string) => {
+      const gen = generation.current;
       setCache((prev) => ({
         ...prev,
         [relpath]: {
@@ -73,12 +83,14 @@ export function FolderTree({ projectId, selectedPath, onSelect, projectRoot = nu
         },
       }));
       try {
-        const res = await fetchProjectTree(projectId, relpath || undefined);
+        const res = await fetchProjectTree(projectId, relpath || undefined, { includeIgnored: explicitShow });
+        if (gen !== generation.current) return;
         setCache((prev) => ({
           ...prev,
-          [relpath]: { loading: false, error: null, entries: res.entries, expanded: true },
+          [relpath]: { loading: false, error: null, entries: res.entries, expanded: true, ignoredOmitted: res.ignoredOmitted === true },
         }));
       } catch (err) {
+        if (gen !== generation.current) return;
         const msg = err instanceof ApiError ? err.code : err instanceof Error ? err.message : String(err);
         setCache((prev) => ({
           ...prev,
@@ -91,7 +103,7 @@ export function FolderTree({ projectId, selectedPath, onSelect, projectRoot = nu
         }));
       }
     },
-    [projectId],
+    [projectId, explicitShow],
   );
 
   useEffect(() => {
@@ -117,6 +129,8 @@ export function FolderTree({ projectId, selectedPath, onSelect, projectRoot = nu
   );
 
   const rootState = cache[ROOT];
+  // FR-01.19: the server left ignored entries out (remote caller, no explicit option).
+  const ignoredOmitted = rootState?.ignoredOmitted === true;
 
   const visibleRows = useMemo(() => {
     const rows: TreeRow[] = [];
@@ -256,7 +270,7 @@ export function FolderTree({ projectId, selectedPath, onSelect, projectRoot = nu
       <label className="ft-foot sw-switch-row" data-testid="folder-tree-show-ignored-label">
         <input
           type="checkbox"
-          checked={!hideIgnored}
+          checked={!hideIgnored && !ignoredOmitted}
           onChange={(e) => setHideIgnored(!e.target.checked)}
           className="sw-switch cursor-pointer"
           data-testid="folder-tree-show-ignored-toggle"

@@ -9,7 +9,8 @@
  *   1. Project resolvable + has a filesystem path.
  *   2. Raw body ≤ ACTIONS_UPLOAD_MAX_BYTES.
  *   3. Body parses as JSON.
- *   4. checkContractVersion (fail-soft: warns once, never blocks).
+ *   4. schemaVersion present but not an integer in 1..ACTIONS_SCHEMA_VERSION
+ *      is refused (400 unsupported_schema_version / invalid_schema_version).
  *   5. validateActionsSchema returns no errors.
  *
  * Atomic write: writeFileSync to a sibling tmp path, then renameSync.
@@ -39,10 +40,7 @@ import {
   validateActionsSchema,
   type SchemaError,
 } from "../../core/actions-schema-validator.js";
-import {
-  checkContractVersion,
-  ACTIONS_SCHEMA_VERSION,
-} from "../../core/contract-version.js";
+import { ACTIONS_SCHEMA_VERSION } from "../../core/contract-version.js";
 import { projectDataDir, projectDataGuardRoot } from "../../core/project-data-dir.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
 import { ACTIONS_UPLOAD_MAX_BYTES, dryRunTemplate } from "./_helpers.js";
@@ -116,15 +114,30 @@ export function registerActionsUpload(
       );
     }
 
-    // Fail-soft: emits a one-shot warn on console for newer-than-known
-    // schemaVersion, but does not block the upload.
-    checkContractVersion({
-      artefact: ".shipwright-webui/actions.json (upload)",
-      path: project.path,
-      declared: parsed.schemaVersion,
-      knownMax: ACTIONS_SCHEMA_VERSION,
-      fieldName: "schemaVersion",
-    });
+    // A file written for a NEWER format than this build understands is
+    // refused, not stored (audit question `schema-version-upload`): storing it
+    // would make the app read an actions file it cannot interpret. A write is a
+    // deliberate act, so the read-side fail-soft does not apply: only a missing
+    // version (legacy files) or an integer from 1 up to the known max is stored.
+    const declared: unknown = parsed.schemaVersion;
+    if (declared !== undefined && declared !== null) {
+      const supported =
+        typeof declared === "number" && Number.isInteger(declared) && declared >= 1 && declared <= ACTIONS_SCHEMA_VERSION;
+      if (!supported) {
+        const newer = typeof declared === "number" && Number.isInteger(declared) && declared > ACTIONS_SCHEMA_VERSION;
+        return c.json(
+          {
+            error: newer ? "unsupported_schema_version" : "invalid_schema_version",
+            declared,
+            supportedMax: ACTIONS_SCHEMA_VERSION,
+            message: newer
+              ? `This actions file uses format version ${declared}, which is newer than the version ${ACTIONS_SCHEMA_VERSION} this app understands. Nothing was saved. Update the app or export the file for format version ${ACTIONS_SCHEMA_VERSION}.`
+              : `schemaVersion must be a whole number from 1 to ${ACTIONS_SCHEMA_VERSION}. Nothing was saved.`,
+          },
+          400,
+        );
+      }
+    }
 
     const errors: SchemaError[] = validateActionsSchema(parsed);
     if (errors.length > 0) {

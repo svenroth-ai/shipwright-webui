@@ -14,6 +14,11 @@ export function formatUploadError(err: unknown): string {
       const codes = errors.map((e) => e.code).slice(0, 3).join(", ");
       return `Schema validation failed: ${codes || "unknown"}`;
     }
+    if (err.code === "unsupported_schema_version" || err.code === "invalid_schema_version") {
+      return typeof err.payload.message === "string"
+        ? err.payload.message
+        : "This actions file uses a newer format version than this app understands. Nothing was saved.";
+    }
     if (err.code === "invalid_json") {
       return `Invalid JSON: ${err.detail ?? "could not parse"}`;
     }

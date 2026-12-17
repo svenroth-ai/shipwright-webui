@@ -1,0 +1,1 @@
+Uploading an actions file written for a newer format version (or with a malformed version number) is now refused with a message naming both versions; nothing is stored. It was stored with only a console warning.

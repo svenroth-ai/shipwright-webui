@@ -747,6 +747,8 @@ export interface TreeEntry {
 
 export interface TreeResponse {
   entries: TreeEntry[];
+  /** FR-01.19: true when the server left gitignored entries out (a remote caller that did not ask for them). */
+  ignoredOmitted?: boolean;
 }
 
 /**
@@ -779,9 +781,12 @@ export const CLIENT_FILE_TEXT_MAX_BYTES = 1 * 1024 * 1024;
 export async function fetchProjectTree(
   projectId: string,
   path?: string,
+  opts: { includeIgnored?: boolean } = {},
 ): Promise<TreeResponse> {
   const q = new URLSearchParams();
   if (path !== undefined && path !== "") q.set("path", path);
+  // FR-01.19: the explicit way to ask a remote-served app for gitignored entries.
+  if (opts.includeIgnored) q.set("includeIgnored", "1");
   const url = `${EXTERNAL_API}/projects/${encodeURIComponent(projectId)}/tree${
     q.size > 0 ? `?${q.toString()}` : ""
   }`;

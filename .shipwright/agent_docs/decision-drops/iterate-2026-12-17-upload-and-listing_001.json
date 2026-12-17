@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-17-upload-and-listing",
+  "date": "2026-12-17",
+  "section": "Iterate - bug: upload refuses newer schema, remote tree hides ignored",
+  "title": "One locality classifier; remote /tree withholds ignored entries by default",
+  "context": "FR-01.27 promised a refused unsupported actions version but the upload only warned; FR-01.19 promised ignored files are not listed, yet /tree handed every name to every caller and the server had no notion of remote.",
+  "decision": "Upload refuses a present schemaVersion outside 1..max (400 unsupported_schema_version or invalid_schema_version). New core/request-locality.ts classifies a request as remote unless it is a direct loopback or own-interface peer with no proxy evidence; /tree then omits ignored, nested-ignored and .env entries unless includeIgnored=1, and the client sends that only after an explicit Show ignored choice.",
+  "consequences": "Remote browsers see a smaller tree by default and the toggle starts off; a stored false now means explicit show. includeIgnored is a default, not an access control; /file and /files/exist still serve named paths; a loopback proxy without a forwarding header looks local.",
+  "rationale": "Server-side withholding is the smallest option that keeps the promise at response level; both external architecture reviewers approved it. A hostname-based client default was considered and rejected because the names would still cross the wire.",
+  "rejected": "Client-only default (names still sent), gating /file and /files/exist (outside the requirement), gating includeIgnored to local callers (removes the required explicit way), doing nothing.",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
+}
