@@ -75,13 +75,15 @@ function inboxSourceFiles(): string[] {
 
 const FILES = inboxSourceFiles();
 
-// Each allowed REST editor gets exactly one textarea. FR-01.85 saves a draft
-// by revision. Neither editor can write to a terminal. All other checks below
-// cover both files and the rest of the Inbox without exclusions.
-const REST_EDITORS = [
-  path.join("pages", "inbox", "InboxCard.LeadQuestion.tsx"),
-  path.join("pages", "inbox", "InboxSessionDrafts.tsx"),
-];
+// FR-04.19 — the one file allowed a `<textarea>` (only): a `lead_question`
+// answer PATCHes `poFeedback` over REST, not a pty. Matched on the exact
+// relative path, not basename, so no other file anywhere under the walked
+// tree can inherit this by sharing a filename; an `<input>` or
+// contentEditable in this SAME file is still forbidden — see file header.
+const LEAD_ANSWER_FILE = path.join("pages", "inbox", "InboxCard.LeadQuestion.tsx");
+const FILES_EXCLUDING_LEAD_ANSWER = FILES.filter(
+  (f) => path.relative(SRC, f) !== LEAD_ANSWER_FILE,
+);
 
 function scan(re: RegExp, files: string[] = FILES): string[] {
   const hits: string[] = [];
@@ -94,12 +96,12 @@ function scan(re: RegExp, files: string[] = FILES): string[] {
 
 // @covers FR-01.04
 describe("Inbox fence — no control writes into a pty (AC1)", () => {
-  it("has NO text input surface (input / textarea / contentEditable), except the lead answer and the unsent draft editors", () => {
+  it("has NO text input surface (input / textarea / contentEditable), except the FR-04.19 lead-answer field", () => {
     expect(scan(/<input[\s/>]/i), "Inbox rendered an <input>").toEqual([]);
-    const editors = FILES.flatMap((file) =>
-      Array.from(strip(readFileSync(file, "utf8")).matchAll(/<textarea[\s/>]/gi), () => path.relative(SRC, file)),
-    );
-    expect(editors.sort()).toEqual([...REST_EDITORS].sort());
+    expect(
+      scan(/<textarea[\s/>]/i, FILES_EXCLUDING_LEAD_ANSWER),
+      "Inbox rendered a <textarea> outside the FR-04.19 lead-answer field",
+    ).toEqual([]);
     expect(
       scan(/contenteditable/i),
       "Inbox rendered a contentEditable surface",

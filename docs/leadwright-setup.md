@@ -173,33 +173,29 @@ select individual sessions or a project. Choose either or both options.
   can inform a review even when you say nothing. It does not establish a
   personal preference.
 
-Watching a project grants no permission to contact its sessions.
-A Watches assistant cannot send notes. With Proposes, review drafts in
-**Inbox > Review messages**. Approval keeps the draft unsent.
-**Queue message** makes it available for the next prompt in that session.
-A budget stop, a spending cap or missing pickup prevents manual queueing.
+### Choose who can talk to whom
 
-### Connect a receiving session
+On the assistant page, open **Communication > Manage communication**.
+With **Allow messages** on, select who this assistant may contact first and save.
+The selection applies across sessions. By default no one is selected. An
+assistant can receive messages from authorised senders and, if its stage
+allows, reply. To stop incoming and outgoing messages, turn the switch off
+and save. Turning it back on keeps your contacts. Review any old pending
+requests again as new proposals before sending them.
 
-1. Open **Message access > Manage destinations**. Check the project,
-   client and session ID. Choose how long to allow access, then **Allow session**.
-2. Under **Delivery settings**, expand the one-time setup for Claude Code
-   or Codex. On the Leadwright computer, open the local WebUI and choose
-   **Preview settings**. Review the two entries under **View settings**.
-   Merge them with your existing settings as shown. Keep existing entries.
-3. Reopen the client, check both entries with `/hooks` and review any trust
-   prompts. Choose **Enable pickup** for that session in the WebUI.
-   This does not start a session or interrupt ongoing work.
-4. Try a disposable session first. After its next prompt, check **Message history**.
-   A receipt confirms delivery only. If no receipt arrives after handoff,
-   check the session before sending another note. There is no automatic retry.
+A recipient can reply once to each message in that conversation. Starting a separate conversation
+in the opposite direction requires its own permission. Each assistant still
+follows its own stage and access rules.
 
-With Acts, **Allow without review** is a separate choice per session.
-Choose a daily limit of one to four messages. Only your own input can
-support this shortcut. Use **Require my review** to turn it off.
-The receiving session may use additional tokens. Leave spending limits in
-place if you need them. You can still review drafts.
+* **Watches** observes without sending or replying.
+* **Proposes** shows you the recipient and message. Approve the exact proposal
+  in the assistant conversation or in the Inbox. If you change the assignment,
+  review the new proposal before it goes out.
+* **Acts** sends within the selected permissions. Long exchanges can still
+  require your review.
 
-Use **Cancel message** to withdraw a queued note before pickup.
-**Disable pickup** stops the connection. **Remove access** revokes the
-destination independently of observation.
+Open **Waiting for you** on the assistant page to review a pending message.
+Check the recipient and wording before choosing **Send message**. Choose
+**Decline** to stop it or **Discuss** to return to the conversation when
+available. See sent and received messages under **Doing now**. Observing a project
+or session does not give permission to send messages.

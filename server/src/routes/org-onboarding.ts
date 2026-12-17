@@ -56,24 +56,6 @@ function sourceCatalog(outcome: LeadwrightCliOutcome) {
   return { projects, ...(strings(protectedProjects) ? { protectedProjects: protectedProjects.filter((p) => projects.includes(p)) } : {}), claude: rows(claude, "claude"), codex: rows(codex, "codex"), incomplete };
 }
 
-const messagingUsage = "state update <id> --group messaging --if-match <rev> --stdin";
-
-export function destinations(value: unknown) {
-  if (!Array.isArray(value) || value.length > 8) return null;
-  const seen = new Set<string>();
-  const rows = [];
-  for (const item of value) {
-    const { client, project, sessionId, expiresAt } = object(item) ?? {};
-    if ((client !== "claude" && client !== "codex") || !text(project) || !localFolder(project) ||
-        !text(sessionId) || !UUID.test(sessionId) || !text(expiresAt) || !Number.isFinite(Date.parse(expiresAt))) return null;
-    const key = client + ":" + sessionId;
-    if (seen.has(key)) return null;
-    seen.add(key);
-    rows.push({ client, project, sessionId, expiresAt });
-  }
-  return rows;
-}
-
 export function mountOrgOnboarding(app: Hono, deps: AssistantWizardRouteDeps, cap: MiddlewareHandler, read: typeof runLeadwrightCli, write: typeof runLeadwrightOperatorCli) {
   const root = { leadsRoot: deps.leadsRoot };
   const configured = { ...root, sdkSessionsPath: deps.sdkSessionsPath };
@@ -99,32 +81,6 @@ export function mountOrgOnboarding(app: Hono, deps: AssistantWizardRouteDeps, ca
     if (!own || c.req.header("sec-fetch-site") !== "same-origin") return c.json({ error: "local_setup_required" }, 403);
     await next();
   };
-  app.post(BASE + "/message-hooks", cap, deps.operatorGuard, browserIntent, localSetup, async (c) => {
-    c.header("Cache-Control", "no-store");
-    const client = object(await c.req.json().catch(() => null))?.client;
-    if (client !== "codex" && client !== "claude") return c.json({ error: "invalid_client" }, 400);
-    const result = await write(checkout, ["setup", "message-hooks"], {
-      ...configured, requiredCommandUsage: "setup message-hooks --stdin", input: { setup: { client } },
-    });
-    const reply = result.kind === "ok" && result.reply.client === client ? result.reply : null;
-    const hooks = object(object(reply?.settings)?.hooks);
-    const safe = (event: unknown) => {
-      if (!Array.isArray(event) || event.length !== 1) return null;
-      const list = object(event[0])?.hooks;
-      if (!Array.isArray(list) || list.length !== 1) return null;
-      const handler = object(list[0]);
-      if (handler?.type !== "command" || handler.timeout !== 20 || !text(handler.command) || !handler.command) return null;
-      const { command, args } = handler;
-      if (client === "claude" ? !strings(args, 4) || args.length !== 4 || args[1] !== client || args[2] !== "--config" ||
-        !localFolder(args[0]) || !localFolder(args[3]) || !localFolder(command) || !args[0].endsWith("session-message-hook.js")
-        : args !== undefined || !command.includes("session-message-hook.js") || !command.includes("--config")) return null;
-      return [{ hooks: [{ type: "command", command, ...(args ? { args } : {}), timeout: 20 }] }];
-    };
-    const submit = safe(hooks?.UserPromptSubmit);
-    const stop = safe(hooks?.Stop);
-    if (!submit || !stop || JSON.stringify(submit) !== JSON.stringify(stop)) return c.json({ error: "hooks_unavailable" }, 503);
-    return c.json({ settings: { hooks: { UserPromptSubmit: submit, Stop: stop } } });
-  });
   app.post(BASE + "/onboarding", cap, deps.operatorGuard, browserIntent, localSetup, async (c) => {
     const input = object(await c.req.json().catch(() => null));
     const readableProjects = input === null ? null : projectFolders(input, projects());
@@ -170,37 +126,6 @@ export function mountOrgOnboarding(app: Hono, deps: AssistantWizardRouteDeps, ca
       ...configured, requiredCommandUsage: "observation sources --stdin", timeoutMs: 30_000,
     }));
     return catalog === null ? c.json({ error: "observation_sources_unavailable" }, 503) : c.json(catalog);
-  });
-  app.get(BASE + "/:id/message-destinations", deps.operatorGuard, async (c) => {
-    const id = c.req.param("id");
-    if (!id || !ID.test(id)) return c.json({ error: "invalid_assistant_id" }, 400);
-    const result = await write(checkout, ["state", "get", id], { ...configured, requiredCommandUsage: messagingUsage });
-    const assistant = result.kind === "ok" && result.reply.id === id ? object(result.reply.assistant) : null;
-    const targets = destinations(assistant?.messageDestinations === undefined ? [] : assistant.messageDestinations);
-    if (!assistant || !Number.isSafeInteger(assistant.rev) || !targets) return c.json({ error: "destinations_unavailable" }, 503);
-    c.header("Cache-Control", "no-store");
-    const automatic: Record<string, number> = {};
-    for (const entry of Array.isArray(assistant.messageDestinations) ? assistant.messageDestinations : []) {
-      const limit = object(entry.automation)?.maxPerDay;
-      if (typeof limit === "number" && Number.isInteger(limit) && limit >= 1 && limit <= 4) {
-        automatic[entry.client + ":" + entry.sessionId] = limit;
-      }
-    }
-    return c.json({ rev: assistant.rev, targets, automatic, capped: typeof object(assistant.budget)?.usd === "number", canAutomate: assistant.stage === "acts" && assistant.status === "active" &&
-      object(assistant.budget)?.usd === null, editable: assistant.status !== "archived" });
-  });
-  app.post(BASE + "/:id/message-destinations", cap, deps.operatorGuard, browserIntent, async (c) => {
-    const id = c.req.param("id");
-    const input = object(await c.req.json().catch(() => null));
-    const targets = destinations(input?.targets);
-    if (!id || !ID.test(id) || typeof input?.rev !== "number" || !Number.isSafeInteger(input.rev) || input.rev < 1 || !targets) {
-      return c.json({ error: "invalid_destinations" }, 400);
-    }
-    const result = await write(checkout, ["state", "update", id, "--group", "messaging", "--if-match", String(input.rev)],
-      { ...configured, requiredCommandUsage: messagingUsage, timeoutMs: 60_000, input: { change: { messageDestinations: targets } } });
-    if (result.kind === "ok" && result.reply.id === id) return c.json({ saved: true });
-    if (result.kind === "refused") return c.json({ error: "destinations_refused" }, 409);
-    return c.json({ error: "destinations_unconfirmed", outcomeUnknown: true }, 502);
   });
   app.get(BASE + "/:id/observation-scope", deps.operatorGuard, async (c) => {
     const id = c.req.param("id");

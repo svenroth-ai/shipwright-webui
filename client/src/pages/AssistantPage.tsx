@@ -28,7 +28,7 @@ import { DetailProvider } from "../components/common/detailSelection";
 import { LeadwrightNotSetUp } from "../components/org/LeadwrightNotSetUp";
 import { AssistantJob } from "../components/org/assistant/AssistantJob";
 import { AssistantObservationStatus } from "../components/org/assistant/AssistantObservationStatus";
-import { AssistantDestinations } from "../components/org/AssistantDestinations";
+import { AssistantCommunication } from "../components/org/AssistantCommunication";
 import { AssistantObservationScope } from "../components/org/AssistantObservationScope";
 import { AssistantSettings } from "../components/org/assistant/AssistantSettings";
 import { AssistantDoingNow, AssistantWaiting } from "../components/org/assistant/AssistantSections";
@@ -62,20 +62,20 @@ function Note({ children, error = false, testId }: { children: ReactNode; error?
 function AssistantBody({ view }: { view: AssistantPageView }) {
   return (
     <>
-      <AssistantJob view={view} />
       <div className="assistant-columns">
         <div className="assistant-grid">
           <div className="assistant-col">
-            <AssistantSettings view={view} />
-            <AssistantDoingNow id={view.id} />
+            <AssistantJob view={view} />
             <AssistantWaiting id={view.id} />
+            <AssistantDoingNow id={view.id} />
+            <AssistantLearned id={view.id} skill={view.skill} />
+            <AssistantFinished view={view} />
           </div>
           <div className="assistant-col">
-            <AssistantLearned id={view.id} skill={view.skill} />
-            <AssistantObservationStatus id={view.id} />
+            <AssistantSettings view={view} />
             <ObservationScopeLink id={view.id} stage={view.stage} />
-            <AssistantDestinations id={view.id} stage={view.stage} />
-            <AssistantFinished view={view} />
+            <AssistantCommunication id={view.id} stage={view.stage} />
+            <AssistantObservationStatus id={view.id} />
           </div>
         </div>
       </div>

@@ -119,7 +119,8 @@ test.describe("org on phone, tablet and desktop", () => {
         return { width: Math.round(el.getBoundingClientRect().width), radius: s.borderTopLeftRadius, top: s.borderTopColor, left: s.borderLeftColor, topWidth: s.borderTopWidth };
       }),
     );
-    expect(panels).toHaveLength(3);
+    await expect(page.getByTestId("org-daemon-card")).toBeVisible();
+    expect(panels).toHaveLength(4);
     expect(new Set(panels.map((p) => `${p.width}/${p.radius}`)).size).toBe(1);
     for (const p of panels) expect([p.top, p.topWidth]).toEqual([p.left, "1px"]);
     const cards = await page.getByTestId("lead-card").evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((r) => ({ top: Math.round(r.top), height: Math.round(r.height) })));

@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { useState, type ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AssistantDestinations } from "./AssistantDestinations";
+import { AssistantCommunication } from "./AssistantCommunication";
 import { AssistantObservationScope } from "./AssistantObservationScope";
 import { OrgDaemonControls } from "./OrgDaemonControls";
 import { INITIAL_STATE } from "../wizard/AssistantWizard/assistantWizardState";
@@ -21,81 +21,34 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("organisation controls", () => {
   // @covers FR-01.85
-  it("separates receiver setup, per-target automation and evidence of receipt", async () => {
-    const target = "claude:" + session;
-    const destination = { client: "claude", sessionId: session, project: "C:/Demo", expiresAt: "2099-01-01T00:00:00Z" };
-    const writes: unknown[] = [];
-    let enabled = false;
-    let automatic = {};
-    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
-      if (url.includes("observation-sources")) return reply({ claude: [], codex: [], projects: [] });
-      if (url.endsWith("/message-destinations")) return reply({
-        rev: 1 + writes.length, targets: [destination], automatic, canAutomate: true, editable: true,
-      });
-      if (url.includes("/pending?history=observer")) return reply({ supported: true, proposals: [
-        { id: "first", destination, delivery: "handed-off", text: "Await confirmation." },
-        { id: "second", destination, delivery: "acknowledged", text: "Received." },
-      ] });
-      if (url.endsWith("/message-hooks")) return reply({ settings: { hooks: {} } });
-      if (url.endsWith("/observer/access")) {
-        const request = JSON.parse(String(init?.body));
-        if (request.action !== "status") {
-          writes.push(request);
-          if (request.kind === "connection") enabled = request.action === "enable";
-          else automatic = { [target]: request.maxPerDay };
-        }
-        return reply({ enabled });
-      }
-      return reply([]);
-    }));
-    show(<AssistantDestinations id="observer" stage="acts" />);
-    fireEvent.click(screen.getByText("Manage destinations"));
-    fireEvent.click(await screen.findByText("Message history"));
-    await screen.findByText("Receipt confirmed");
-    await screen.findByText("Handed off · Receipt unconfirmed");
-    fireEvent.click(screen.getByText("Delivery settings"));
-    fireEvent.click(await screen.findByText("Set up Claude Code once"));
-    fireEvent.click(screen.getByText("Preview settings"));
-    await screen.findByText("Copy settings");
-    expect(writes).toEqual([]);
-    expect(screen.queryByText("Allow without review")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Enable pickup" }));
-    fireEvent.click(await screen.findByText("Allow without review"));
-    await screen.findByText("Delivery settings · Automatic");
-    expect(writes).toEqual([
-      { action: "enable", kind: "connection", revision: 1, target },
-      { action: "enable", kind: "automation", revision: 1, target, maxPerDay: 1 },
-    ]);
+  it("does not present an older Leadwright installation as replies only", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => reply({ error: "command_unsupported" }, 501)));
+    show(<AssistantCommunication id="planner" stage="proposes" />);
+    expect(await screen.findByText(/Update Leadwright/)).toBeVisible();
+    expect(screen.queryByText("Replies only")).toBeNull();
+    expect(screen.queryByText("Manage communication")).toBeNull();
   });
 
-  it("keeps message access separate for two clients with the same session ID", async () => {
-    let targets: unknown[] = [];
-    const requests: unknown[] = [];
-    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
-      if (url.includes("observation-sources")) return reply({ projects: ["C:/Alpha"], incomplete: false,
-        claude: [{ sessionId: session, project: "C:/Alpha", at: "" }],
-        codex: [{ threadId: session, project: "C:/Alpha", rollout: "sessions/test.jsonl", at: "" }] });
-      if (!url.includes("message-destinations")) return reply([]);
+  // @covers FR-01.85
+  it("keeps communication paused on Watches and reloads the saved selection on a stale write", async () => {
+    const writes: unknown[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init?: RequestInit) => {
       if (init?.method === "POST") {
-        const body = JSON.parse(String(init.body));
-        targets = body.targets;
-        requests.push(body);
-        return reply({ saved: true });
+        writes.push(JSON.parse(String(init.body)));
+        return reply({ error: "change_refused" }, 409);
       }
-      return reply({ rev: requests.length + 1, targets, editable: true });
+      return reply({ rev: 3, enabled: true, recipients: [], people: [{ id: "marketing", name: "Marketing" }] });
     }));
-    show(<AssistantDestinations id="observer" stage="proposes" />);
-    fireEvent.click(screen.getByRole("button", { name: "Manage destinations" }));
-    const picker = await screen.findByRole("combobox", { name: "Destination session" });
-    const codex = within(picker).getByRole("option", { name: /Codex/ }) as HTMLOptionElement;
-    expect(screen.queryByRole("button", { name: "Allow session" })).not.toBeInTheDocument();
-    fireEvent.change(picker, { target: { value: codex.value } });
-    fireEvent.click(screen.getByRole("button", { name: "Allow session" }));
-    const remove = await screen.findByRole("button", { name: "Remove access" });
-    expect(requests).toEqual([{ rev: 1, targets: [{ client: "codex", project: "C:/Alpha", sessionId: session, expiresAt: expect.any(String) }] }]);
-    fireEvent.click(remove);
-    await screen.findByText("No sessions allowed.");
-    expect(requests[1]).toEqual({ rev: 2, targets: [] });
+    show(<AssistantCommunication id="planner" stage="watches" />);
+    fireEvent.click(await screen.findByText("Manage communication"));
+    expect(screen.getByText(/While watching/)).toBeVisible();
+    fireEvent.click(screen.getByLabelText("Marketing"));
+    fireEvent.click(screen.getByText("Save"));
+    await screen.findByRole("alert");
+    expect(writes).toEqual([{ rev: 3, enabled: true, recipients: ["marketing"] }]);
+    fireEvent.click(screen.getByText("Reload"));
+    await screen.findByText("Watching only");
+    expect(writes).toHaveLength(1);
   });
 
   it("shows the setup step once and saves the selected folders and projects @FR-01.73", async () => { // @covers FR-01.73

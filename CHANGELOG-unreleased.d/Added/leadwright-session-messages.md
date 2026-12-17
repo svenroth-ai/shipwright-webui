@@ -1,1 +1,1 @@
-Choose whether each assistant learns from your input, follows agent reports or both. Grant access to individual sessions, review messages in Inbox and track pickup and receipts.
+Choose how assistants learn from your input and follow work. Manage which assistants they can contact across sessions.

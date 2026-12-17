@@ -457,91 +457,56 @@
               ],
               "additionalProperties": false
             },
-            "messageDestinations": {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "properties": {
-                  "client": {
-                    "type": "string",
-                    "enum": [
-                      "claude",
-                      "codex"
-                    ]
-                  },
-                  "project": {
-                    "type": "string",
-                    "maxLength": 2048,
-                    "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/leadwright-state-schema.ts, or a schema it imports) via superRefine/refine are NOT enforced by this generated mirror."
-                  },
-                  "sessionId": {
-                    "type": "string",
-                    "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
-                  },
-                  "expiresAt": {
-                    "type": "string"
-                  },
-                  "bindingId": {
-                    "type": "string"
-                  },
-                  "identity": {
-                    "type": "string",
-                    "pattern": "^[a-f0-9]{64}$"
-                  },
-                  "checkpoint": {
-                    "type": "string",
-                    "pattern": "^[a-f0-9]{64}$"
-                  },
-                  "snapshotBytes": {
-                    "type": "integer",
-                    "exclusiveMinimum": 0,
-                    "maximum": 268435456
-                  },
-                  "automation": {
-                    "type": "object",
-                    "properties": {
-                      "id": {
-                        "type": "string"
-                      },
-                      "budgetMode": {
-                        "type": "string",
-                        "enum": [
-                          "uncapped",
-                          "priced"
-                        ]
-                      },
-                      "model": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 100
-                      },
-                      "maxPerDay": {
-                        "type": "integer",
-                        "minimum": 1,
-                        "maximum": 4
-                      }
-                    },
-                    "required": [
-                      "id",
-                      "budgetMode",
-                      "maxPerDay"
-                    ],
-                    "additionalProperties": false
-                  }
+            "communication": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
                 },
-                "required": [
-                  "client",
-                  "project",
-                  "sessionId",
-                  "expiresAt",
-                  "bindingId",
-                  "identity",
-                  "checkpoint",
-                  "snapshotBytes"
-                ],
-                "additionalProperties": false
+                "recipients": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+                  },
+                  "maxItems": 32,
+                  "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/leadwright-state-schema.ts, or a schema it imports) via superRefine/refine are NOT enforced by this generated mirror."
+                }
               },
-              "maxItems": 8,
+              "required": [
+                "enabled",
+                "recipients"
+              ],
+              "additionalProperties": false
+            },
+            "communicationBindings": {
+              "type": "object",
+              "properties": {
+                "epoch": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "grants": {
+                  "type": "object",
+                  "patternProperties": {
+                    "^(?!you$)[a-z0-9][a-z0-9-]*$": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "epoch",
+                "grants"
+              ],
+              "additionalProperties": false,
               "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/leadwright-state-schema.ts, or a schema it imports) via superRefine/refine are NOT enforced by this generated mirror."
             },
             "writeRoots": {
@@ -1071,91 +1036,56 @@
               ],
               "additionalProperties": false
             },
-            "messageDestinations": {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "properties": {
-                  "client": {
-                    "type": "string",
-                    "enum": [
-                      "claude",
-                      "codex"
-                    ]
-                  },
-                  "project": {
-                    "type": "string",
-                    "maxLength": 2048,
-                    "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/leadwright-state-schema.ts, or a schema it imports) via superRefine/refine are NOT enforced by this generated mirror."
-                  },
-                  "sessionId": {
-                    "type": "string",
-                    "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
-                  },
-                  "expiresAt": {
-                    "type": "string"
-                  },
-                  "bindingId": {
-                    "type": "string"
-                  },
-                  "identity": {
-                    "type": "string",
-                    "pattern": "^[a-f0-9]{64}$"
-                  },
-                  "checkpoint": {
-                    "type": "string",
-                    "pattern": "^[a-f0-9]{64}$"
-                  },
-                  "snapshotBytes": {
-                    "type": "integer",
-                    "exclusiveMinimum": 0,
-                    "maximum": 268435456
-                  },
-                  "automation": {
-                    "type": "object",
-                    "properties": {
-                      "id": {
-                        "type": "string"
-                      },
-                      "budgetMode": {
-                        "type": "string",
-                        "enum": [
-                          "uncapped",
-                          "priced"
-                        ]
-                      },
-                      "model": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 100
-                      },
-                      "maxPerDay": {
-                        "type": "integer",
-                        "minimum": 1,
-                        "maximum": 4
-                      }
-                    },
-                    "required": [
-                      "id",
-                      "budgetMode",
-                      "maxPerDay"
-                    ],
-                    "additionalProperties": false
-                  }
+            "communication": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
                 },
-                "required": [
-                  "client",
-                  "project",
-                  "sessionId",
-                  "expiresAt",
-                  "bindingId",
-                  "identity",
-                  "checkpoint",
-                  "snapshotBytes"
-                ],
-                "additionalProperties": false
+                "recipients": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+                  },
+                  "maxItems": 32,
+                  "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/leadwright-state-schema.ts, or a schema it imports) via superRefine/refine are NOT enforced by this generated mirror."
+                }
               },
-              "maxItems": 8,
+              "required": [
+                "enabled",
+                "recipients"
+              ],
+              "additionalProperties": false
+            },
+            "communicationBindings": {
+              "type": "object",
+              "properties": {
+                "epoch": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "grants": {
+                  "type": "object",
+                  "patternProperties": {
+                    "^(?!you$)[a-z0-9][a-z0-9-]*$": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "epoch",
+                "grants"
+              ],
+              "additionalProperties": false,
               "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/leadwright-state-schema.ts, or a schema it imports) via superRefine/refine are NOT enforced by this generated mirror."
             },
             "writeRoots": {
@@ -1543,6 +1473,50 @@
           "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$",
           "description": "the message this one answers (a key of messages)"
         },
+        "permission": {
+          "type": "object",
+          "properties": {
+            "owner": {
+              "type": "string",
+              "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+            },
+            "target": {
+              "type": "string",
+              "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+            },
+            "grantId": {
+              "type": "string"
+            },
+            "senderEpoch": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "recipientEpoch": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "owner",
+            "target",
+            "grantId",
+            "senderEpoch",
+            "recipientEpoch"
+          ],
+          "additionalProperties": false
+        },
         "text": {
           "type": "string",
           "minLength": 1,
@@ -1810,237 +1784,6 @@
     "Runtime": {
       "type": "object",
       "properties": {
-        "sessionMessages": {
-          "type": "object",
-          "additionalProperties": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "revision": {
-                "type": "integer",
-                "exclusiveMinimum": 0
-              },
-              "assistant": {
-                "type": "string"
-              },
-              "taskId": {
-                "type": "string"
-              },
-              "destination": {
-                "type": "object",
-                "properties": {
-                  "client": {
-                    "type": "string",
-                    "enum": [
-                      "claude",
-                      "codex"
-                    ]
-                  },
-                  "project": {
-                    "type": "string",
-                    "maxLength": 2048,
-                    "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/leadwright-state-schema.ts, or a schema it imports) via superRefine/refine are NOT enforced by this generated mirror."
-                  },
-                  "sessionId": {
-                    "type": "string",
-                    "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
-                  },
-                  "expiresAt": {
-                    "type": "string"
-                  },
-                  "bindingId": {
-                    "type": "string"
-                  },
-                  "identity": {
-                    "type": "string",
-                    "pattern": "^[a-f0-9]{64}$"
-                  },
-                  "checkpoint": {
-                    "type": "string",
-                    "pattern": "^[a-f0-9]{64}$"
-                  },
-                  "snapshotBytes": {
-                    "type": "integer",
-                    "exclusiveMinimum": 0,
-                    "maximum": 268435456
-                  },
-                  "automation": {
-                    "type": "object",
-                    "properties": {
-                      "id": {
-                        "type": "string"
-                      },
-                      "budgetMode": {
-                        "type": "string",
-                        "enum": [
-                          "uncapped",
-                          "priced"
-                        ]
-                      },
-                      "model": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 100
-                      },
-                      "maxPerDay": {
-                        "type": "integer",
-                        "minimum": 1,
-                        "maximum": 4
-                      }
-                    },
-                    "required": [
-                      "id",
-                      "budgetMode",
-                      "maxPerDay"
-                    ],
-                    "additionalProperties": false
-                  }
-                },
-                "required": [
-                  "client",
-                  "project",
-                  "sessionId",
-                  "expiresAt",
-                  "bindingId",
-                  "identity",
-                  "checkpoint",
-                  "snapshotBytes"
-                ],
-                "additionalProperties": false
-              },
-              "text": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 2000,
-                "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/leadwright-state-schema.ts, or a schema it imports) via superRefine/refine are NOT enforced by this generated mirror."
-              },
-              "evidence": {
-                "type": "object",
-                "properties": {
-                  "pointer": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 200
-                  },
-                  "quote": {
-                    "type": "string",
-                    "minLength": 24,
-                    "maxLength": 500
-                  },
-                  "digest": {
-                    "type": "string",
-                    "pattern": "^[a-f0-9]{64}$"
-                  },
-                  "provenance": {
-                    "type": "string",
-                    "enum": [
-                      "operator-input",
-                      "work-outcome"
-                    ]
-                  }
-                },
-                "required": [
-                  "pointer",
-                  "quote",
-                  "digest",
-                  "provenance"
-                ],
-                "additionalProperties": false
-              },
-              "state": {
-                "type": "string",
-                "enum": [
-                  "draft",
-                  "rejected"
-                ]
-              },
-              "delivery": {
-                "type": "string",
-                "enum": [
-                  "unsent",
-                  "queued",
-                  "handed-off",
-                  "acknowledged"
-                ]
-              },
-              "authorization": {
-                "type": "string",
-                "enum": [
-                  "operator",
-                  "automatic"
-                ]
-              },
-              "pickup": {
-                "type": "object",
-                "properties": {
-                  "connection": {
-                    "type": "string",
-                    "pattern": "^[a-f0-9]{64}$"
-                  },
-                  "expiresAt": {
-                    "type": "string"
-                  },
-                  "automationId": {
-                    "type": "string"
-                  },
-                  "model": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 100
-                  },
-                  "nonce": {
-                    "type": "string",
-                    "pattern": "^[a-f0-9]{32}$"
-                  },
-                  "promptId": {
-                    "type": "string",
-                    "maxLength": 256
-                  }
-                },
-                "required": [
-                  "connection",
-                  "expiresAt"
-                ],
-                "additionalProperties": false
-              },
-              "createdAt": {
-                "type": "string"
-              },
-              "updatedAt": {
-                "type": "string"
-              },
-              "approvedAt": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "revision",
-              "assistant",
-              "taskId",
-              "destination",
-              "text",
-              "evidence",
-              "state",
-              "delivery",
-              "createdAt",
-              "updatedAt"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "sessionMessageHistory": {
-          "type": "object",
-          "patternProperties": {
-            "^[a-f0-9]{64}$": {
-              "type": "string"
-            }
-          },
-          "additionalProperties": false,
-          "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/leadwright-state-schema.ts, or a schema it imports) via superRefine/refine are NOT enforced by this generated mirror."
-        },
         "wakesPerDay": {
           "type": "object",
           "patternProperties": {

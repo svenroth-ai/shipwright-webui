@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useOrgChart } from "../../../hooks/useOrgChart";
@@ -33,12 +33,15 @@ function errorMessage(err: unknown, learning = false) {
   return "Could not load skill improvements. Try again.";
 }
 
-export function SkillImprovements({ id, initiallyOpen }: { id: string; initiallyOpen: boolean }) {
+export function SkillImprovements({ id, initiallyOpen, children }: { id: string; initiallyOpen: boolean; children?: ReactNode }) {
   const [open, setOpen] = useState(initiallyOpen);
   return <div className="org-form justify-items-start">
-    <button type="button" className={button} aria-expanded={open} onClick={() => setOpen(!open)}>
-      {open ? "Close skill improvements" : "Explore skill improvements"}
-    </button>
+    <div className="org-actions">
+      {children}
+      <button type="button" className={button} aria-expanded={open} onClick={() => setOpen(!open)}>
+        {open ? "Hide suggestions" : "Suggestions"}
+      </button>
+    </div>
     {open && <ImprovementPanel id={id} target={skillTarget} />}
   </div>;
 }

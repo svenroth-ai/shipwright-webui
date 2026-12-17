@@ -69,15 +69,25 @@ for (const [width, height, touch] of sizes) {
       const check = panel.getByRole("button", { name: "Check against baseline" });
       await expect(check).toHaveAccessibleDescription(/can run the skill’s tests/);
       const name = page.locator(".assistant-job-main");
-      const explore = page.getByRole("button", { name: "Explore skill improvements" });
+      const explore = page.getByRole("button", { name: "Suggestions", exact: true });
       const [nameBox, purposeBox, checkBox, exploreBox] = await Promise.all([
         name.boundingBox(), purpose.boundingBox(), check.boundingBox(), explore.boundingBox(),
       ]);
       if (!nameBox || !purposeBox || !checkBox || !exploreBox) throw new Error("Skill overview controls are missing");
       expect(Math.abs(purposeBox.x - nameBox.x)).toBeLessThan(2);
-      expect(Math.abs(exploreBox.x - nameBox.x)).toBeLessThan(2);
-      if (width >= 1024) expect(checkBox.x).toBeGreaterThan(purposeBox.x + purposeBox.width);
-      else expect(Math.abs(checkBox.x - nameBox.x)).toBeLessThan(2);
+      const changes = await page.getByRole("button", { name: "Skill changes", exact: true }).boundingBox();
+      if (!changes) throw new Error("Missing skill changes action");
+      expect(Math.abs(changes.x - nameBox.x)).toBeLessThan(2);
+      expect(changes.y).toBe(exploreBox.y);
+      expect(exploreBox.x).toBeGreaterThan(changes.x + changes.width);
+      expect(exploreBox.height).toBe(changes.height);
+      expect(checkBox.height).toBe(changes.height);
+      const col = await page.getByTestId("assistant-job").locator("..").boundingBox();
+      if (col && col.width >= 736) expect(checkBox.x).toBeGreaterThan(purposeBox.x + purposeBox.width);
+      else {
+        expect(Math.abs(checkBox.x - nameBox.x)).toBeLessThan(2);
+        expect(checkBox.y).toBeGreaterThan(purposeBox.y + purposeBox.height);
+      }
       expect(fullChecks).toBe(0);
       expect(await overflow(page)).toEqual([]);
       await page.screenshot({ path: info.outputPath("overview.png"), animations: "disabled" });

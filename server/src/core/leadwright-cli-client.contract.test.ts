@@ -37,6 +37,11 @@ describe("Leadwright CLI contract — pinned (WU B2)", () => {
     expect(contract.contractVersion).toBe(LEADWRIGHT_CLI_CONTRACT_VERSION);
   });
 
+  // @covers FR-01.85
+  it("advertises the operator command for assistant communication", () => {
+    expect(contract.commands["state update <id> --group communication --if-match <rev> --stdin"]).toContain("operator only");
+  });
+
   // @covers FR-01.70
   it("the vendored secrets contract's version is the one the operator-secret reader follows", () => {
     const secrets = JSON.parse(readFileSync(path.join(path.dirname(VENDORED), "secrets-contract.json"), "utf8")) as { contractVersion: number };
@@ -96,22 +101,6 @@ describe("Leadwright CLI contract — pinned (WU B2)", () => {
       ["skill", "check-task", "result", "0b3c9a8e-0000-4000-8000-000000000000"],
     ];
     for (const args of calls) expect(replyCommands).toContain(expectedCommand(args));
-  });
-
-  // @covers FR-01.85
-  it.each([
-    ["session message-list --stdin", ["session", "message-list"]],
-    ["session message-review <id> --stdin", ["session", "message-review", "proposal"]],
-    ["session message-connect <assistant> --stdin", ["session", "message-connect", "planner"]],
-    ["session message-automation <assistant> --stdin", ["session", "message-automation", "planner"]],
-    ["setup message-hooks --stdin", ["setup", "message-hooks"]],
-  ] as const)("recognizes the actual success envelope for %s", (usage, args) => {
-    expect(Object.keys(contract.commands)).toContain(usage);
-    const name = expectedCommand([...args]);
-    expect(name).toBe(args.slice(0, 2).join(" "));
-    expect(contract.reply.anyOf).toContainEqual(expect.objectContaining({
-      properties: expect.objectContaining({ command: expect.objectContaining({ const: name }) }),
-    }));
   });
 
   const checkout = process.env.SHIPWRIGHT_LEADWRIGHT_CHECKOUT;

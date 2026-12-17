@@ -202,44 +202,19 @@ export async function fetchObservationCatalog(session?: string, assistant?: stri
   return json(await call(`${BASE}/observation-sources${query.size ? `?${query}` : ""}`));
 }
 
-export type MessageTarget = { client: "claude" | "codex"; project: string; sessionId: string; expiresAt: string };
-export type DestinationAccess = { automatic?: Record<string, number>; capped?: boolean; canAutomate?: boolean; rev: number; targets: MessageTarget[]; editable: boolean };
-export interface SessionDraft {
-  delivery: "unsent" | "queued" | "handed-off" | "acknowledged";
-  pickupExpiresAt?: string;
-  rejected: boolean;
-  id: string;
-  revision: number;
-  assistant: string;
-  text: string;
-  destination: MessageTarget;
-  provenance: "operator-input" | "work-outcome";
-  quote: string;
-  approved: boolean;
+export type CommunicationAccess = {
+  rev: number;
+  enabled: boolean;
+  recipients: string[];
+  people: { id: string; name: string }[];
+};
+export async function fetchCommunication(id: string): Promise<CommunicationAccess | null> {
+  const response = await call(`${BASE}/${encodeURIComponent(id)}/communication`);
+  if (response.status === 501) return null;
+  return json<CommunicationAccess>(response);
 }
-export type MessageAccessChange = { kind: "connection"; action: "status" | "enable" | "disable" } |
-  { kind: "automation"; action: "enable"; maxPerDay: number } | { kind: "automation"; action: "disable" };
-export async function messageAccess(id: string, revision: number, target: string, change: MessageAccessChange): Promise<{ enabled: boolean }> {
-  return json(await call(`${BASE}/session-messages/${encodeURIComponent(id)}/access`, postJson({ ...change, revision, target })));
-}
-export type MessageReview = { action: "edit"; text: string } | { action: "approve" | "reject" | "queue" };
-export async function previewMessageHooks(client: MessageTarget["client"]): Promise<{ settings: object }> {
-  return json(await call(BASE + "/message-hooks", postJson({ client })));
-}
-export async function fetchMessageHistory(id: string): Promise<{ proposals: SessionDraft[]; supported: boolean }> {
-  return json(await call(`${BASE}/session-messages/pending?history=${encodeURIComponent(id)}`));
-}
-export async function fetchSessionDrafts(): Promise<{ proposals: SessionDraft[]; supported: boolean }> {
-  return json(await call(`${BASE}/session-messages/pending`));
-}
-export async function reviewSessionDraft({ id, revision }: SessionDraft, review: MessageReview): Promise<{ saved: true }> {
-  return json(await call(`${BASE}/session-messages/${encodeURIComponent(id)}/review`, postJson({ ...review, revision })));
-}
-export async function fetchDestinations(id: string): Promise<DestinationAccess> {
-  return json(await call(`${BASE}/${encodeURIComponent(id)}/message-destinations`));
-}
-export async function saveDestinations(id: string, rev: number, targets: MessageTarget[]): Promise<{ saved: true }> {
-  return json(await call(`${BASE}/${encodeURIComponent(id)}/message-destinations`, postJson({ rev, targets })));
+export async function saveCommunication(id: string, change: Omit<CommunicationAccess, "people">): Promise<{ saved: true }> {
+  return json(await call(`${BASE}/${encodeURIComponent(id)}/communication`, postJson(change)));
 }
 
 export async function fetchObservationScope(id: string): Promise<{ rev: number; sources: ObservationSources | null; editable: boolean }> {
