@@ -79,7 +79,11 @@ export function SidebarNav({ inboxCount, inboxProblem = false, triageCount }: Si
         {/* "Jump to": a field-like button above the list that opens the command palette
             (prototype .nav__jump). Not in the icon rail. */}
         {!railed && (
-          <button type="button" className="nav-jump" onClick={openCommandPalette} data-testid="sidebar-jump-to" aria-haspopup="dialog">
+          <button type="button" className="nav-jump" onClick={(e) => {
+              // Safari leaves a clicked button unfocused: focus it so the palette gives focus back to it on close.
+              e.currentTarget.focus();
+              openCommandPalette();
+            }} data-testid="sidebar-jump-to" aria-haspopup="dialog">
             <Search size={16} aria-hidden="true" />
             <span className="nav-jump-label">Jump to</span>
             <kbd>{formatChord({ mod: true, key: 'K' })}</kbd>

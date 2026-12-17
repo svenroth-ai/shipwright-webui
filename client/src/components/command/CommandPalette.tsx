@@ -236,7 +236,8 @@ export function CommandPalette({
           onOpenAutoFocus={(e) => {
             // No Radix trigger here (the palette opens from a chord or a button elsewhere):
             // remember the opener so focus goes back to it on close (design-check C3).
-            returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+            const opener = document.activeElement;
+            returnFocus.current = opener instanceof HTMLElement && opener !== document.body ? opener : null;
             focusSearch(e);
           }}
           onCloseAutoFocus={(e) => {

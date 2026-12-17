@@ -167,7 +167,7 @@ export function TerminalLaunchButton({
           "text-[var(--color-muted)] transition-colors hover:bg-[var(--color-muted-bg)] hover:text-[var(--color-text)] disabled:opacity-50"
         }
         style={{ borderRadius: "var(--radius-button)" }}
-        title={copied ? "Copied!" : `${label} command`}
+        data-tooltip={copied ? "Copied!" : undefined}
         aria-label={`${label} command`}
         data-testid="terminal-launch-compact"
       >
@@ -219,7 +219,7 @@ export function TerminalLaunchButton({
         onMouseLeave={(ev) => {
           ev.currentTarget.style.background = bgVar;
         }}
-        title={copied ? "Copied!" : `Copy ${effectiveLabel} command`}
+        data-tooltip={copied ? "Copied!" : undefined}
         aria-label={`${effectiveLabel} command`}
         data-testid={`terminal-launch-solid-${wantResume ? "resume" : "launch"}`}
         data-tone="primary"
