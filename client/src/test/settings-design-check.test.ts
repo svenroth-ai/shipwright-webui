@@ -76,3 +76,11 @@ describe("B2 setting cards", () => {
     expect(css).toMatch(/\.settings-card > h2\s*\{[^}]*border-bottom: 1px solid var\(--color-border\)/);
   });
 });
+
+describe("the settings body keeps its width when a section is tall enough to scroll", () => {
+  // @covers FR-01.38
+  it("the body reserves the scrollbar gutter (proven in a real browser by settings-no-layout-jump.spec.ts)", () => {
+    expect(read("styles/settings-cards.css")).toMatch(/\.settings-scroll-body\s*\{[^}]*scrollbar-gutter: stable/);
+    expect(read("pages/SettingsPage.tsx")).toMatch(/className="[^"]*\boverflow-y-auto settings-scroll-body\b[^"]*" data-testid="settings-scroll-body"/);
+  });
+});

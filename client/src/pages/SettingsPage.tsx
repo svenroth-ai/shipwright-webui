@@ -128,7 +128,7 @@ export default function SettingsPage() {
           inert here and only imply a flex context that does not exist.
           .page-container (inside) centers to 1280px and applies 24px horizontal
           padding; the vertical padding gives breathing room under the header. */}
-      <div ref={body} className="flex-1 overflow-y-auto" data-testid="settings-scroll-body">
+      <div ref={body} className="flex-1 overflow-y-auto settings-scroll-body" data-testid="settings-scroll-body">
         <div
           className={`page-container phone-gutter settings-cards ${phone ? "flex flex-col gap-4" : "flex items-start gap-6"}`}
           style={{ paddingTop: "24px", paddingBottom: "24px" }}
