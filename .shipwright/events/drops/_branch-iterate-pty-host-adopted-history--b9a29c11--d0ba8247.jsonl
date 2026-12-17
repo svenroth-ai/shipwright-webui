@@ -1,0 +1,1 @@
+{"v":1,"id":"evt-1be83eb6db2845b5","ts":"2026-12-17T15:06:56.618333+00:00","type":"grade_snapshot","session":"d8e4dd1e-4a33-4dd2-948f-49ac43140fe6","grade":"A","score":98.1,"dirty":true,"lineage":"branch","branch":"iterate/pty-host-adopted-history","base":"e5784f2aae0918e99317a51edc76a2251726fe07","run":"_branch-iterate-pty-host-adopted-history"}

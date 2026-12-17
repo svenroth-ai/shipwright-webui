@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-17-pty-host-adopted-history",
+  "date": "2026-12-17",
+  "section": "Iterate - bug: pty-host-adopted-history",
+  "title": "A re-adopted terminal replays its own persisted output",
+  "context": "After a server restart with the PTY host kept, an adopted terminal got an empty headless mirror, and the live-mirror-first replay served that blank grid, so it could not scroll until new output arrived.",
+  "decision": "adopt() reads the task scrollback log synchronously before register() subscribes and register() writes it into the mirror before pty.onData. A pty writes an invisible lifetime mark at register when an earlier lifetime is in the log, and an adopt replays only what follows the last mark, sealed with CAN and an SGR reset.",
+  "consequences": "History and scrolling are there at once; output buffered by the host appears once, after the history. Limits: only the persisted tail up to maxBytesPerTask, and the first adopt after the upgrade replays older logs whole.",
+  "rationale": "The log is the only history left, and reading it before the subscription keeps host-buffered output from being logged and replayed twice.",
+  "rejected": "Calling resize() or a second Claude to repaint (DO-NOT 5 and 29); an async read (raced live output).",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
+}

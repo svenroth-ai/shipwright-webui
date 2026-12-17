@@ -32,6 +32,7 @@ import { BackpressureTelemetry, type BackpressureNotice } from "./backpressure-t
 import { ChunkedPtyWriter, type ChunkWriteScheduler } from "./pty-write-chunker.js";
 import { inferShellKind, isClaudeProgram, isWhitelistedShell, type ShellKind } from "./shell-kind.js";
 import { PtyCreateRefusedError, PtyStrandedError, type PtyCreateGate } from "./pty-create-gate.js";
+import { LIFETIME_MARK, currentLifetime } from "./pty-lifetime.js";
 
 // ---------------------------------------------------------------------------
 // Public types
@@ -198,14 +199,9 @@ interface PtyEntry {
   pty: PtyHandleApi;
   inputReady?: () => boolean;
   /**
-   * Iterate-2026-05-11 (ADR-088) — optional @xterm/headless mirror.
-   * Present when `headlessMirrorEnabled` was true at construction time.
-   * Lifetime mirrors the pty entry: created in spawn(), serialized to
-   * disk and disposed in cleanup() (via the snapshot-finalize path).
-   *
-   * Architecture invariant #1 from the plan-of-record: headless mirrors
-   * exist only for LIVE ptys. There is no in-memory mirror for
-   * idle/completed tasks — only the on-disk snapshot file.
+   * Iterate-2026-05-11 (ADR-088) — optional @xterm/headless mirror, present when `headlessMirrorEnabled` was true at
+   * construction. Lifetime mirrors the pty entry: created in spawn(), serialized to disk and disposed in cleanup()
+   * (snapshot-finalize path). Invariant #1: mirrors exist only for LIVE ptys; idle/completed tasks keep the snapshot file.
    */
   mirror: HeadlessMirror | null;
   /**
@@ -527,11 +523,12 @@ export class PtyManager {
     const isClaude = i.kind === "claude";
     if (this.entries.has(taskId) || (isClaude ? !isClaudeProgram(i.program) : !isWhitelistedShell(i.program) || this.createGate?.(taskId))) return null; // same create gate as spawn (rule 17)
     const meta: PtyHandleMeta = { taskId, cwd: i.cwd, shell: i.program, shellKind: inferShellKind(i.program) };
-    const m = this.register(taskId, meta, pty, { cols: i.cols, rows: i.rows, inputReady: undefined }, true); // outlived a server: never "fresh" (ptyReused guard, DO-NOT #5)
+    // The previous server's mirror died with it; its persisted output is the only history left. Read BEFORE register() subscribes (the host handle flushes buffered output into onData synchronously, and register() logs it).
+    const m = this.register(taskId, meta, pty, { cols: i.cols, rows: i.rows, inputReady: undefined, adopted: true, history: currentLifetime(this.scrollbackStore?.readSync(taskId)) }, true); // outlived a server: never "fresh" (ptyReused guard, DO-NOT #5)
     return this.entries.has(taskId) ? m : null; // it may already have exited (replayed exit)
   }
 
-  private register(taskId: string, meta: PtyHandleMeta, pty: PtyHandleApi, opts: { cols: number; rows: number; inputReady: PtySpawnOpts["inputReady"] }, launched: boolean): PtyHandleMeta {
+  private register(taskId: string, meta: PtyHandleMeta, pty: PtyHandleApi, opts: { cols: number; rows: number; inputReady: PtySpawnOpts["inputReady"]; adopted?: boolean; history?: string }, launched: boolean): PtyHandleMeta {
     // ADR-088: optional headless mirror — lifetime co-extensive with the
     // entry (disposed in cleanup()); dims match the pty-spawn defaults.
     const mirror = this.headlessMirrorEnabled || opts.inputReady !== undefined
@@ -563,7 +560,10 @@ export class PtyManager {
       lastInputAt: null,
     };
     this.entries.set(taskId, entry);
+    if (opts.history) void mirror?.write(opts.history).catch(() => undefined); // before the subscription below: history first, live chunks after
 
+    // An earlier lifetime is in the log: mark where this one starts (not at its first output, which may never come before a restart). An adopted pty continues the lifetime the log already marks.
+    if (!opts.adopted && this.scrollbackStore?.hasLogSync(taskId)) this.scrollbackStore.append(taskId, Buffer.from(LIFETIME_MARK));
     // Forward pty output to all subscribers + reset idle timer.
     pty.onData((data) => {
       this.touchIdle(entry);
@@ -581,14 +581,9 @@ export class PtyManager {
           );
         }
       }
-      // ADR-088: shadow-write to the headless mirror. The mirror's
-      // write() returns a Promise that resolves after the parser
-      // callback fires; we kick it off but DO NOT await — the
-      // broadcast must stay synchronous so the WS write loop is not
-      // serialized behind xterm.js's parser. The promise resolves on
-      // the next microtask and any throw is swallowed by `.catch`.
-      // Architecture invariant #3 (await before serialize) is held by
-      // serializeStable() at snapshot time — not by every chunk write.
+      // ADR-088: shadow-write to the headless mirror. Not awaited: the broadcast must stay synchronous so the WS write
+      // loop is not serialized behind xterm.js's parser; a throw is swallowed by `.catch`. Invariant #3 (await before
+      // serialize) is held by serializeStable() at snapshot time, not by every chunk write.
       if (entry.mirror) {
         entry.mirror.write(data).catch((err) => {
           // eslint-disable-next-line no-console

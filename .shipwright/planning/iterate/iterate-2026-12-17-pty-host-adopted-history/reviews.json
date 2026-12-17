@@ -1,0 +1,248 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-17-pty-host-adopted-history",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-17T14:22:58.497920+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-17T14:47:28.638157+00:00",
+      "disposition": "small iterate (three contained fixes, reviewed by the opus cascade); the external and plan reviews start at medium",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-17T14:31:42.448843+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "54353384ae7396f326459b1ff7c3defb29334112",
+      "payload_sha256": "9b9542ca59611d9ba57510f84d6a947c434a26d81dfa8f2b0e97f380694e9905",
+      "payload_reviewed_commit": "54353384ae7396f326459b1ff7c3defb29334112",
+      "superseded": [
+        {
+          "review_type": "code",
+          "status": "not_run",
+          "findings_count": 3,
+          "findings": [
+            {
+              "severity": "high",
+              "category": "correctness",
+              "file": "server/src/terminal/pty-manager.ts",
+              "line": 525,
+              "finding": "The history is read and written to the mirror AFTER register() has already subscribed pty.onData, and the real adopted handle delivers buffered output synchronously when it is subscribed. HostLink.handleFor (server/src/pty-host/host-client.ts:165-168) flushes `proxy.early` into the callback inside onData(). Output the host forwarded between the attach answer and manager.adopt goes into the early buffer. This happens in adoptAll's sequential await loop, where every session waits until all are attached, and also on the on-demand adoptOne path. Inside register(), that output is logged with scrollbackStore.append and mirrored first. Then readSync (line 527) reads a log that already contains those chunks, and mirror.write(history) (line 528) runs. Result: the early output appears in the mirror twice, and the first copy comes BEFORE the history. This is the interleave/double-replay that the comment on line 526 says is ruled out. The tests do not catch it because fakePty() keeps no early buffer and emits nothing before or during the subscription.",
+              "suggestion": "Read and seed before the subscription. Call `const history = this.scrollbackStore?.readSync(taskId)` before register(), pass it in as a register option, and in register() call `mirror.write(history)` right after the HeadlessMirror is created and before `pty.onData(...)`. Add a test whose fake handle queues an early chunk and flushes it synchronously inside onData (as HostLink does). Assert that the chunk appears exactly once and after the last history line. That test fails with the current code.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "server/src/terminal/pty-manager.ts",
+              "line": 528,
+              "finding": "`void mirror.write(history)` has no `.catch`, while the onData path (line 591) does. HeadlessMirror.write never rejects today (it resolves even on a disposed mirror or a parser throw), so nothing breaks now. The pattern is still inconsistent, and if write() ever rejects, the result is an unhandled rejection at boot.",
+              "suggestion": "Use the same `.catch(err => console.warn(...))` as the live path, or move this into register() as described in the high finding and reuse that path.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "performance",
+              "file": "server/src/terminal/scrollback-store.ts",
+              "line": 602,
+              "finding": "readSync blocks the event loop for up to maxBytesPerTask per adopted session: a full read plus two UTF-8 encode/decode passes in assemble(). At boot this happens N times in a row while adoptAll runs, and on demand when a task terminal opens. That is acceptable at the current cap. The trade-off is not documented next to the cap, and nothing guards against the cap being raised later.",
+              "suggestion": "Add one line to the readSync doc stating that the cost is bounded by maxBytesPerTask and that this is the reason sync I/O is acceptable here. No code change needed.",
+              "source": "code-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-17T14:29:42.382866+00:00",
+          "disposition": "closed by reason_code stage-2-rejected",
+          "recorded_by": "code-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": "{\"section\":\"iterate-2026-12-17-pty-host-adopted-history (round 1)\",\"verdict\":\"REJECT\",\"reviewed_commit\":\"223f3ff3567d01e3e2b6b34b12780476450bbfe0\",\"review\":[{\"severity\":\"high\",\"category\":\"correctness\",\"file\":\"server/src/terminal/pty-manager.ts\",\"line\":525,\"finding\":\"The history is read and written to the mirror AFTER register() has already subscribed pty.onData, and the real adopted handle delivers buffered output synchronously when it is subscribed. HostLink.handleFor (server/src/pty-host/host-client.ts:165-168) flushes `proxy.early` into the callback inside onData(). Output the host forwarded between the attach answer and manager.adopt goes into the early buffer. This happens in adoptAll's sequential await loop, where every session waits until all are attached, and also on the on-demand adoptOne path. Inside register(), that output is logged with scrollbackStore.append and mirrored first. Then readSync (line 527) reads a log that already contains those chunks, and mirror.write(history) (line 528) runs. Result: the early output appears in the mirror twice, and the first copy comes BEFORE the history. This is the interleave/double-replay that the comment on line 526 says is ruled out. The tests do not catch it because fakePty() keeps no early buffer and emits nothing before or during the subscription.\",\"suggestion\":\"Read and seed before the subscription. Call `const history = this.scrollbackStore?.readSync(taskId)` before register(), pass it in as a register option, and in register() call `mirror.write(history)` right after the HeadlessMirror is created and before `pty.onData(...)`. Add a test whose fake handle queues an early chunk and flushes it synchronously inside onData (as HostLink does). Assert that the chunk appears exactly once and after the last history line. That test fails with the current code.\"},{\"severity\":\"low\",\"category\":\"correctness\",\"file\":\"server/src/terminal/pty-manager.ts\",\"line\":528,\"finding\":\"`void mirror.write(history)` has no `.catch`, while the onData path (line 591) does. HeadlessMirror.write never rejects today (it resolves even on a disposed mirror or a parser throw), so nothing breaks now. The pattern is still inconsistent, and if write() ever rejects, the result is an unhandled rejection at boot.\",\"suggestion\":\"Use the same `.catch(err => console.warn(...))` as the live path, or move this into register() as described in the high finding and reuse that path.\"},{\"severity\":\"low\",\"category\":\"performance\",\"file\":\"server/src/terminal/scrollback-store.ts\",\"line\":602,\"finding\":\"readSync blocks the event loop for up to maxBytesPerTask per adopted session: a full read plus two UTF-8 encode/decode passes in assemble(). At boot this happens N times in a row while adoptAll runs, and on demand when a task terminal opens. That is acceptable at the current cap. The trade-off is not documented next to the cap, and nothing guards against the cap being raised later.\",\"suggestion\":\"Add one line to the readSync doc stating that the cost is bounded by maxBytesPerTask and that this is the reason sync I/O is acceptable here. No code change needed.\"}]}\n",
+          "model_tier": "opus",
+          "reason_code": "stage-2-rejected",
+          "verdict": "reject",
+          "reviewed_commit": "223f3ff3567d01e3e2b6b34b12780476450bbfe0",
+          "payload_sha256": "06adfde0bec48e1d7087aeb32b06c1d8f4dab6411fe410bd4b2b7554f99065b5",
+          "payload_reviewed_commit": "223f3ff3567d01e3e2b6b34b12780476450bbfe0",
+          "rejection_reply": "{\"section\":\"iterate-2026-12-17-pty-host-adopted-history (round 1)\",\"verdict\":\"REJECT\",\"reviewed_commit\":\"223f3ff3567d01e3e2b6b34b12780476450bbfe0\",\"review\":[{\"severity\":\"high\",\"category\":\"correctness\",\"file\":\"server/src/terminal/pty-manager.ts\",\"line\":525,\"finding\":\"The history is read and written to the mirror AFTER register() has already subscribed pty.onData, and the real adopted handle delivers buffered output synchronously when it is subscribed. HostLink.handleFor (server/src/pty-host/host-client.ts:165-168) flushes `proxy.early` into the callback inside onData(). Output the host forwarded between the attach answer and manager.adopt goes into the early buffer. This happens in adoptAll's sequential await loop, where every session waits until all are attached, and also on the on-demand adoptOne path. Inside register(), that output is logged with scrollbackStore.append and mirrored first. Then readSync (line 527) reads a log that already contains those chunks, and mirror.write(history) (line 528) runs. Result: the early output appears in the mirror twice, and the first copy comes BEFORE the history. This is the interleave/double-replay that the comment on line 526 says is ruled out. The tests do not catch it because fakePty() keeps no early buffer and emits nothing before or during the subscription.\",\"suggestion\":\"Read and seed before the subscription. Call `const history = this.scrollbackStore?.readSync(taskId)` before register(), pass it in as a register option, and in register() call `mirror.write(history)` right after the HeadlessMirror is created and before `pty.onData(...)`. Add a test whose fake handle queues an early chunk and flushes it synchronously inside onData (as HostLink does). Assert that the chunk appears exactly once and after the last history line. That test fails with the current code.\"},{\"severity\":\"low\",\"category\":\"correctness\",\"file\":\"server/src/terminal/pty-manager.ts\",\"line\":528,\"finding\":\"`void mirror.write(history)` has no `.catch`, while the onData path (line 591) does. HeadlessMirror.write never rejects today (it resolves even on a disposed mirror or a parser throw), so nothing breaks now. The pattern is still inconsistent, and if write() ever rejects, the result is an unhandled rejection at boot.\",\"suggestion\":\"Use the same `.catch(err => console.warn(...))` as the live path, or move this into register() as described in the high finding and reuse that path.\"},{\"severity\":\"low\",\"category\":\"performance\",\"file\":\"server/src/terminal/scrollback-store.ts\",\"line\":602,\"finding\":\"readSync blocks the event loop for up to maxBytesPerTask per adopted session: a full read plus two UTF-8 encode/decode passes in assemble(). At boot this happens N times in a row while adoptAll runs, and on demand when a task terminal opens. That is acceptable at the current cap. The trade-off is not documented next to the cap, and nothing guards against the cap being raised later.\",\"suggestion\":\"Add one line to the readSync doc stating that the cost is bounded by maxBytesPerTask and that this is the reason sync I/O is acceptable here. No code change needed.\"}]}\n"
+        }
+      ]
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "concurrency & ordering",
+          "file": null,
+          "line": null,
+          "finding": "Claim under doubt: every non-first pty lifetime is preceded by LIFETIME_MARK in the log, so an adopt replays only its own lifetime — The mark is written lazily, on the pty's FIRST onData chunk (pty-manager.ts:575), not when the pty is registered. Scenario: lifetime 1 died inside Claude's alt screen with mouse tracking on. Lifetime 2 (pwsh, which takes about 0.5 to 2 s before its first byte) is spawned, and the server restarts (keep mode) before pwsh prints anything. While the session is detached, the host drops its output (host-core.ts:313 sends to `session.owner?`, which is null when detached), so the previous server never logged a chunk and never wrote a mark. On adopt, `marked = opts.adopted === true` (line 565), so the new server never writes one either. currentLifetime() then slices from lifetime 1's mark, or replays the whole log if lifetime 1 was the first one, and the adopted mirror inherits the stale ?1049h/?1000h/?1006h state. That is exactly round-1 doubt 1 again, in a narrow window (restart between spawn and first output). The two-lifetimes test misses it because `second.emit(...)` runs before the adopt.",
+          "suggestion": null,
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "concurrency & ordering",
+          "file": null,
+          "line": null,
+          "finding": "Claim under doubt: everything after the last mark belongs to the current lifetime — kill() sets tornDown and registers `stopping`, but only the assistant start route checks stoppingSince. A WS-upgrade shell respawn can register a new pty before the old pty's onExit fires (line 615 explicitly tolerates 'a newer pty of the task'). The old entry's onExit then calls appendShellStoppedMarker (line 612), and that is not gated on tornDown. The previous lifetime's dim 'shell stopped at HH:MM:SS' line therefore lands AFTER the new lifetime's mark (or after the new pty's first chunk) and is replayed in the adopted mirror. tornDown does stop the old pty's late data chunks, so only this marker line leaks. The effect is cosmetic: one misplaced grey line, and SGR is reset afterwards.",
+          "suggestion": null,
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary & contract",
+          "file": null,
+          "line": null,
+          "finding": "Claim under doubt: the maxBytesPerTask tail never makes currentLifetime replay something wrong — If the mark falls entirely before the tail window, everything in the window belongs to the current lifetime, which is correct. If the tail cut lands INSIDE the 28-byte mark, lastIndexOf finds nothing and the whole tail is replayed starting with e.g. 'shipwright-lifetime\\x07': that text is printed as visible characters on the first replayed row (BEL itself is harmless). The probability is about 28/maxBytesPerTask per adopt, and the same class already exists for any sequence the tail cuts (a cut CSI prints its parameters). Rotation itself is safe: the mark goes through append(), so it is buffered in order during ROTATION_* states and survives into .log.1, and readSync assembles .log.1 + .log in order.",
+          "suggestion": null,
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "reversibility / pre-existing behaviour",
+          "file": null,
+          "line": null,
+          "finding": "Claim under doubt: logs written by the older version are handled — A pty that was spawned by a pre-marker server and is adopted by the new one finds no mark at all, so it replays the whole log, including earlier lifetimes and their alt-screen state. Round-1 doubt 1 therefore persists for exactly one upgrade restart per task. A disabled store reads '' and replays nothing; hasLogSync is never reached, because `this.scrollbackStore && !entry.tornDown` gates it and append() returns false when disabled. Once an adopted pty exits, its successor writes a mark because the log exists, which is correct.",
+          "suggestion": null,
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "hidden coupling & blast radius",
+          "file": null,
+          "line": null,
+          "finding": "Claim under doubt: the mark or the private OSC leaks into something user-visible — Checked: the mark goes only to scrollbackStore.append. The live mirror write and the WS broadcast receive the raw `data` without it. The adopted mirror gets only the text after the mark. ScrollbackStore.read() has no production consumer. bytes() in the WS ready envelope grows by 28 bytes per lifetime, which does not matter for the privacy footer. clear() unlinks the mark along with the log. hasLogSync skips the realpath guard (DO-NOT #18), but it only calls existsSync and its result only decides whether a mark is written.",
+          "suggestion": null,
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary & contract",
+          "file": null,
+          "line": null,
+          "finding": "Claim under doubt: CAN (0x18) + SGR reset seals a cut sequence without printing anything or disturbing DCS/alt state — xterm.js EscapeSequenceParser maps 0x18/0x1a in every state to EXECUTE -> GROUND. For OSC_STRING it calls oscParser.end(false) and for DCS_PASSTHROUGH dcsParser.unhook(false), so the handler is aborted, not applied. There is no default execute handler for 0x18, so nothing is printed. An alt screen and modes set legitimately by the current lifetime are kept, because CAN only resets the parser and \\x1b[m only resets attributes. While detached the host drops output (host-core.ts:313), so the remainder of a cut sequence never arrives.",
+          "suggestion": null,
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-17T14:47:17.150757+00:00",
+      "disposition": "Advisory doubt reviewer, two rounds (no verdict of its own; pass = every standing doubt addressed). Round 1 (54353384a): earlier lifetimes in the log and a log cut inside an escape sequence fixed in 457e691b6 (lifetime mark, CAN + SGR reset, tests); settings E2E proof: run red (nav x 340 vs 335) before the gutter fix, green after. Round 2 (457e691b6): the medium (mark written at first output) fixed in 800725440 (mark at register, test). Accepted as low and documented: misplaced shell-stopped line on a racing respawn; a tail cut inside the 28-byte mark; one upgrade restart replays logs written before marks existed.",
+      "recorded_by": "doubt-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "457e691b6d399a70be93a166451f92f2162cd20e",
+      "payload_sha256": "767d192e32b7a93835c74107fbd58f52fb198db6b354d6c19883ac03e39ab935",
+      "payload_reviewed_commit": "457e691b6d399a70be93a166451f92f2162cd20e"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-17T14:47:29.453535+00:00",
+      "disposition": "small iterate (three contained fixes, reviewed by the opus cascade); the external and plan reviews start at medium",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-17T14:24:54.531310+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "92960f37d157871fac2f7d13b8d51c3c4ee5b9cd",
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "server/src/terminal/pty-manager.ts:527",
+          "reason": "adopt() seeds the new live mirror from the previous server's persisted scrollback log before any live chunk (headless-mirror.ts seedFrom/seedGate). The WS attach is live-mirror first (ws-upgrade-handler.ts:196 -> serializeMirrorIfLive -> serializeStable -> flushPendingWrites awaits seedGate), so the first replay_snapshot already holds the earlier content and its scrollback. That meets the promise. One doubt for Stage 2, which is not a spec divergence: ScrollbackStore.append is a synchronous appe",
+          "weakens": false
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "client/src/styles/command-center.css:39",
+          "reason": "A flat white 0.6 wash under the glass layer raises the weakest stop of --glass-light (.6 at 64%, weather-deck.css:158) to about .84 white. No dark-theme override of .cmd-palette or --glass-light exists, and the @supports fallback stays at .94.",
+          "weakens": false
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "client/src/styles/settings-cards.css:13",
+          "reason": "scrollbar-gutter: stable is set on the Settings route's own scroller (SettingsPage.tsx:131, .settings-scroll-body below the title bar). Short and tall sections therefore centre navigation and card in the same width. The shell scroller sources remain gutter-free (shell-scroll-invariant.test.ts RESERVES_WIDTH), so DO-NOT #27 holds. The real-browser spec settings-no-layout-jump.spec.ts disables --hide-scrollbars, so it actually measures this.",
+          "weakens": false
+        }
+      ],
+      "payload_sha256": "07ac7f12986b271e81f372a09acdc6a52bb63a3297f860be97032b2fc0de0490",
+      "payload_reviewed_commit": "92960f37d157871fac2f7d13b8d51c3c4ee5b9cd"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-17T14:47:28.886789+00:00",
+      "disposition": "small iterate (three contained fixes, reviewed by the opus cascade); the external and plan reviews start at medium",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-17T14:47:29.246724+00:00",
+      "disposition": "small iterate (three contained fixes, reviewed by the opus cascade); the external and plan reviews start at medium",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    }
+  }
+}

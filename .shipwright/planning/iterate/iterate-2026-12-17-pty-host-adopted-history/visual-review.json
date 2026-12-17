@@ -1,0 +1,100 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-17-pty-host-adopted-history",
+    "revision": "22aa2a4e6c0f4788e452d79f77b77e2bc7c1565ae67d1f641b469c8ce3227d27",
+    "screens": [
+      {
+        "id": "jump-palette",
+        "route": "/more",
+        "state": "Jump to palette open over the scene",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "93573faf6792c85b2e49e2ba7156f7e4a6b898e267dd0994cb783fd7f5074492",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "d6a3888537312168493a0fcce5a34080f861b25de14919fa444eb90464e6b2f1",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "settings-terminal",
+        "route": "/settings/terminal",
+        "state": "Settings, Terminal section",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "1a118af9d3b96b4913dc8c2d5156ec5efd43636fed060e7603371a0879683630",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "8cc31202e4a06261c0756554a8260365b00ceb59f0c15f27ffc7c49169385e0d",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "settings-reminder-mail",
+        "route": "/settings/reminder-mail",
+        "state": "Settings, Reminder mail section",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "3f9742e5598909443844ce59e87b2605b8403812905151a506240d2e81ab3df9",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "0d0dde98a1a18444faf171eeec1a7388d39f1ac640f37207d226afb2551e730b",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "4385095ce2afc441271569bc2f57cee99b47ce134b4d23d977ada256dcf4a951",
+    "verdict": "approve",
+    "scope": "Two visible changes: white wash on .cmd-palette and scrollbar-gutter: stable on the Settings route body; the pty changes are server-side with no screen. New bundle covers both at 1440 and 390: palette open, a short (Terminal) and a tall (Reminder mail) Settings section, per both FR-01.38 ACs. No mockup. Caveats: shortcuts sheet not shot (same rule); photo ground, not black; capture hides scrollbars, E2E proves gutter.",
+    "screens": {
+      "jump-palette": {
+        "desktop": {
+          "layout": "Centred palette, about 640px wide, under the More title bar: search field, OPEN group (7 items), FILTER & VIEW group (2 items). Nothing clipped, no horizontal overflow; sidebar and title bar untouched.",
+          "usability": "Body reads as near-opaque frosted white; the photo shows only as soft haze at the right edge and search row. Labels, headings and placeholder are clearly legible; the teal highlighted row is distinct; search input on top. AC 'background does not show through the text' met: dark rigging behind the upper area stays a faint blur with no contrast loss."
+        },
+        "phone": {
+          "layout": "Opens as a full-width bottom sheet with grab handle, search row, two groups and 9 items; only a sliver of the More title shows above, as expected for a sheet. No clipping, no horizontal overflow.",
+          "usability": "Sheet is effectively solid white with no background bleed, so the opacity AC is met. Text is large and legible, rows are full-width tap targets, the highlighted first row is clear, search field on top and reachable."
+        }
+      },
+      "settings-terminal": {
+        "desktop": {
+          "layout": "Full-bleed title bar. Nav card left edge about x=335, section card about x=599, centred under the 720px cap. Terminal nav item active (dark pill); card shows Appearance (select) and GPU acceleration (toggle). Nothing clipped, no horizontal overflow.",
+          "usability": "Clear hierarchy: card title, setting labels, grey helper text. Text legible; select and toggle right-aligned and reachable; active nav obvious. AC 'navigation and card stay at the same horizontal position': nav (about x=335) and card (about x=599) match the tall Reminder mail section exactly."
+        },
+        "phone": {
+          "layout": "Sub-page with back button and Terminal title, section label, one card; full-width select, toggle below its text, tab bar with More active. No overflow; even side margins, so the gutter rule causes no visible shift.",
+          "usability": "Legible text, full-width select, reachable toggle; the back arrow is top-left and clear. The layout AC is desktop-only; no regression from the reserved gutter on phone."
+        }
+      },
+      "settings-reminder-mail": {
+        "desktop": {
+          "layout": "Same frame as Terminal: nav about x=335, card about x=599, Reminder mail active. Tall card runs below the fold to SMTP server, the route body scrolls under a fixed title bar. Controls align to the card's right inner edge. Nothing clipped, no horizontal overflow.",
+          "usability": "Legible. The 'Send reminder mail' toggle is at the top of the card and reachable; other fields scroll into reach. AC met: left edges match the short Terminal section, so no sideways jump. Capture draws no scrollbar, so the gutter is not visible; settings-no-layout-jump.spec.ts covers it with real scrollbars."
+        },
+        "phone": {
+          "layout": "Sub-page with back button and Reminder mail title, section label, one long card. Full-width inputs and selects; multi-line select text wraps inside its box; content scrolls above the fixed tab bar. No horizontal overflow.",
+          "usability": "Legible. The 'Send reminder mail' toggle is near the top and reachable; inputs are generous touch targets; the tab bar covers no control in view. The layout AC is desktop-only; no regression from the gutter, side margins even."
+        }
+      }
+    }
+  }
+}

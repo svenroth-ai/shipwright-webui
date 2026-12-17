@@ -1,0 +1,95 @@
+{
+  "run_id": "iterate-2026-12-17-pty-host-adopted-history",
+  "date": "2026-12-17T15:06:41.922447Z",
+  "event_at": "2026-12-17T07:19:23.357992+00:00",
+  "type": "bug",
+  "complexity": "small",
+  "branch": "iterate/pty-host-adopted-history",
+  "spec": ".shipwright/planning/iterate/iterate-2026-12-17-pty-host-adopted-history/plan.md",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-17-pty-host-adopted-history",
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "An adopted terminal replays its persisted output into the live mirror, so history and scrolling are there at once",
+        "disposition": "tested",
+        "evidence": "server/src/terminal/pty-manager.adopt-history.test.ts::replays the previous server's output into the live mirror"
+      },
+      {
+        "behavior": "Live output right after the adopt appears exactly once, after the history",
+        "disposition": "tested",
+        "evidence": "server/src/terminal/pty-manager.adopt-history.test.ts::shows live output that arrives right after the adopt once, after the history"
+      },
+      {
+        "behavior": "Output the host buffered before the adopt appears exactly once, after the history",
+        "disposition": "tested",
+        "evidence": "server/src/terminal/pty-manager.adopt-history.test.ts::shows output the host buffered before the adopt once, after the history (HostLink flushes it inside onData)"
+      },
+      {
+        "behavior": "An earlier killed pty's full-screen modes are not carried into an adopted terminal",
+        "disposition": "tested",
+        "evidence": "server/src/terminal/pty-manager.adopt-history.test.ts::replays only the current lifetime: a full-screen mode an earlier, killed pty left behind is not carried over"
+      },
+      {
+        "behavior": "A shell that printed nothing yet still starts its own lifetime",
+        "disposition": "tested",
+        "evidence": "server/src/terminal/pty-manager.adopt-history.test.ts::a respawned pty that printed nothing yet still starts its own lifetime"
+      },
+      {
+        "behavior": "A log cut inside an escape sequence does not swallow live output",
+        "disposition": "tested",
+        "evidence": "server/src/terminal/pty-manager.adopt-history.test.ts::does not swallow live output when the log ends inside an escape sequence"
+      },
+      {
+        "behavior": "A log written before lifetime marks existed replays whole",
+        "disposition": "tested",
+        "evidence": "server/src/terminal/pty-manager.adopt-history.test.ts::replays a log written before the marker existed whole"
+      },
+      {
+        "behavior": "A task without a log, and a freshly spawned pty, are not seeded",
+        "disposition": "tested",
+        "evidence": "server/src/terminal/pty-manager.adopt-history.test.ts::adopts without history when there is no scrollback log"
+      },
+      {
+        "behavior": "The synchronous log read matches read(), orders archive before live and tails to the cap",
+        "disposition": "tested",
+        "evidence": "server/src/terminal/scrollback-store.read-sync.test.ts::puts the rotated archive before the live file and keeps only the last maxBytesPerTask bytes"
+      },
+      {
+        "behavior": "The Settings navigation and cards keep their left edge in every section",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/settings-no-layout-jump.spec.ts::navigation and card keep their left edge in every section"
+      },
+      {
+        "behavior": "The Settings body reserves the scrollbar gutter",
+        "disposition": "tested",
+        "evidence": "client/src/test/settings-design-check.test.ts::the body reserves the scrollbar gutter (proven in a real browser by settings-no-layout-jump.spec.ts)"
+      },
+      {
+        "behavior": "The command palette is opaque enough on a black ground",
+        "disposition": "tested",
+        "evidence": "client/src/styles/command-center.test.ts::.cmd-palette lays an opaque-enough white wash over the glass, so a black ground does not show through"
+      }
+    ],
+    "counts": {
+      "testable": 12,
+      "tested": 12,
+      "untestable": 0,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "acs": 3,
+      "covered_acs": 3
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "runner": "npm.cmd --prefix client run test:e2e:chromium -- --reporter=list,json e2e/flows/settings-no-layout-jump.spec.ts e2e/flows/85-v0.8.9-replay-pushdown-to-scrollback.spec.ts e2e/flows/96-terminal-post-replay-redraw.spec.ts e2e/flows/83-v0.8.7-scrollback-hygiene.spec.ts e2e/flows/v0-9-6-disk-snapshot-replay.spec.ts",
+    "exit_code": 0,
+    "tests_run": 8,
+    "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\pty-host-adopted-history\\.shipwright\\runs\\iterate-2026-12-17-pty-host-adopted-history\\surface_verification.log",
+    "timestamp": "2026-12-17T15:04:47.734Z",
+    "attempts": 1
+  }
+}

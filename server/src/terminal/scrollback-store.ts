@@ -6,21 +6,11 @@
  * StringDecoder so multi-byte UTF-8 split across the rotation boundary
  * round-trips cleanly.
  *
- * Iterate C (ADR-087, 2026-05-12): the chunked-replay path that used
- * to consume `read()` (via the now-deleted `readForReplay()` accessor)
- * is RETIRED. Cell-state snapshots (snapshot-store + @xterm/headless
- * mirror, ADR-088/089) are the sole replay primitive. This module
- * remains for two surviving consumers:
- *   - `bytes()` — surfaced in the WS `ready` envelope `scrollbackBytes`
- *     field so the privacy-disclosure footer can render.
- *   - `clear()` / `clearBestEffort()` — user-clear button + DELETE
- *     cascade still wipe the disk file even though it has no replay
- *     consumer (privacy contract).
- *
- * The sanitizer + replay-time PowerShell-boilerplate collapse (formerly
- * ADR-069 / ADR-077 compensations) are GONE. Disk content is now raw
- * pty bytes; consumers reading via `read()` get those bytes verbatim.
- * No production code path currently calls `read()` post-Iterate-C.
+ * Iterate C (ADR-087): the chunked-replay path is RETIRED; cell-state snapshots (ADR-088/089) are the sole replay
+ * primitive. Disk content is raw pty bytes (the ADR-069 sanitizer is gone). Surviving consumers:
+ *   - `bytes()` - the WS `ready` envelope `scrollbackBytes` field (privacy-disclosure footer).
+ *   - `clear()` / `clearBestEffort()` - user-clear button + DELETE cascade (privacy contract).
+ *   - `readSync()` - seeds the mirror of a pty re-adopted from the PTY host (iterate-2026-12-17).
  *
  * Architecture invariants (frozen by external review v3→v7 + Round 4):
  *   - append() uses fs.appendFileSync (one syscall sequence per call —
@@ -182,13 +172,7 @@ export class ScrollbackStore {
 
     const st = this.getOrInitState(taskId);
 
-    // Iterate C (ADR-087): the ADR-069 sanitizer has been retired. Disk
-    // content is now raw pty bytes — the cell-state snapshot store
-    // (ADR-088/089) is the sole replay primitive, and snapshots are
-    // produced by @xterm/headless from the live byte stream regardless
-    // of what the disk file holds. `read()` still returns these raw
-    // bytes verbatim for any diagnostic consumer.
-
+    // ADR-087: disk content is raw pty bytes (the ADR-069 sanitizer is retired); snapshots come from the live byte stream.
     // Rotation in flight → buffer (NEVER drop chunks; ANSI/UTF-8 corruption).
     if (st.state !== "NORMAL") {
       this.bufferDuringRotation(taskId, st, data);
@@ -216,12 +200,7 @@ export class ScrollbackStore {
     return true;
   }
 
-  /**
-   * Read the last `maxBytesPerTask` bytes (combines `.log.1` + `.log`
-   * if rotation has happened). Returns "" if no scrollback exists or
-   * disabled. UTF-8-safe via StringDecoder — multi-byte split across
-   * rotation boundary is handled correctly.
-   */
+  /** The last `maxBytesPerTask` bytes (`.log.1` + `.log` after a rotation); "" if none or disabled. UTF-8-safe across the rotation boundary. */
   async read(taskId: string): Promise<string> {
     if (this.disabled) return "";
     this.validateTaskId(taskId);
@@ -230,13 +209,7 @@ export class ScrollbackStore {
     return st.queue.add(() => this.readLocked(taskId)) as Promise<string>;
   }
 
-  /**
-   * Total persisted bytes for a task — sum of `.log` (live) + `.log.1`
-   * (rotated archive). The cached size in PerTaskState reflects ONLY
-   * the live `.log` and resets on rotation, so a callee using `bytes()`
-   * to gate replay-presence UI would otherwise get a false 0 right
-   * after rotation. Phase-3 review fix (HIGH).
-   */
+  /** Total persisted bytes: `.log` + `.log.1`. The cached per-task size covers only the live `.log` and resets on rotation, which would read 0 right after one. */
   async bytes(taskId: string): Promise<number> {
     if (this.disabled) return 0;
     this.validateTaskId(taskId);
@@ -250,8 +223,7 @@ export class ScrollbackStore {
         if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
       }
     }
-    // Refresh per-task size cache against the live .log (only the
-    // live size is the size cache's contract).
+    // Refresh the size cache against the live .log.
     const st = this.states.get(taskId);
     if (st) {
       try {
@@ -524,10 +496,7 @@ export class ScrollbackStore {
         if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
       }
 
-      // Phase-3 review fix (MEDIUM): unlink any existing `.log.1`
-      // BEFORE renaming. fs.rename overwrite semantics differ across
-      // Node versions / OSes — explicit unlink makes rotation
-      // deterministic + idempotent.
+      // Unlink any existing `.log.1` BEFORE renaming: rename-overwrite semantics differ across Node versions / OSes.
       try {
         await fsAsync.unlink(archive);
       } catch (err) {
@@ -543,8 +512,7 @@ export class ScrollbackStore {
         await this.safeRename(live, archive);
       } catch (err) {
         if ((err as NodeJS.ErrnoException).code !== "ENOENT") {
-          // Rename failed after retries. Don't drop bytes — the
-          // rotationBuffer carries data; flush goes to a fresh `.log`.
+          // Rename failed after retries: no bytes dropped, the rotationBuffer flushes to a fresh `.log`.
           // eslint-disable-next-line no-console
           console.warn(
             `[scrollback] rotate rename failed for ${taskId}: ${(err as Error).message}`,
@@ -614,19 +582,47 @@ export class ScrollbackStore {
       if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
     }
 
-    if (!liveBuf && !archiveBuf) return "";
+    return this.assemble(archiveBuf, liveBuf);
+  }
 
-    // Iterate C (ADR-087) — the ADR-069 sanitizer is RETIRED. We return
-    // the raw bytes verbatim. UTF-8 decode is still done via
-    // StringDecoder so multi-byte codepoints split across the rotation
-    // boundary round-trip cleanly.
+  /**
+   * Synchronous twin of read() for the one caller that must not interleave with a live append: a pty re-adopted
+   * from the PTY host seeds its mirror with this before any live chunk. Same realpath guard; "" on any failure.
+   * Blocking is acceptable because the cost is bounded by maxBytesPerTask.
+   */
+  readSync(taskId: string): string {
+    try {
+      if (this.disabled) return "";
+      this.validateTaskId(taskId);
+      const dir = (this.resolvedDir ??= fsSync.realpathSync(this.dir));
+      const inDir = (name: string): Buffer | null => {
+        try {
+          const real = fsSync.realpathSync(path.join(dir, name));
+          const rel = path.relative(dir, real);
+          return rel.startsWith("..") || path.isAbsolute(rel) ? null : fsSync.readFileSync(real);
+        } catch { return null; }
+      };
+      return this.assemble(inDir(`${taskId}.log.1`), inDir(`${taskId}.log`));
+    } catch { return ""; }
+  }
+
+  /** Whether an earlier pty already logged output for this task. Sync, once per lifetime, before its first chunk is appended. */
+  hasLogSync(taskId: string): boolean {
+    try {
+      this.validateTaskId(taskId);
+      const dir = this.resolvedDir ?? this.dir;
+      return [`${taskId}.log`, `${taskId}.log.1`].some((n) => fsSync.existsSync(path.join(dir, n)));
+    } catch { return false; }
+  }
+
+  /** Archive then live as raw bytes (the ADR-069 sanitizer is retired); StringDecoder keeps a codepoint split at the rotation boundary whole; tailed to maxBytesPerTask. */
+  private assemble(archiveBuf: Buffer | null, liveBuf: Buffer | null): string {
+    if (!liveBuf && !archiveBuf) return "";
     const decoder = new StringDecoder("utf8");
     let out = "";
     if (archiveBuf) out += decoder.write(archiveBuf);
     if (liveBuf) out += decoder.write(liveBuf);
     out += decoder.end();
-
-    // Tail to maxBytesPerTask of UTF-8-encoded length.
     const maxBytes = this.opts.maxBytesPerTask;
     const utf8Buf = Buffer.from(out, "utf8");
     if (utf8Buf.byteLength <= maxBytes) return out;

@@ -7,6 +7,11 @@
    rules in settings-pages.css).
    ============================================================================ */
 
+/* The body scrolls only for the tall sections. Without a reserved gutter that scrollbar takes its width out of the centred
+   content and the navigation and card jump sideways when you switch section. This is the ROUTE's own scroller below its
+   title bar, so the title bar still reaches the edge (the shell scroller must not reserve width: DO-NOT #27). */
+.settings-scroll-body { scrollbar-gutter: stable; }
+
 /* navigation and card sit centred together; the card is at most 720px wide */
 html:not([data-width="compact"]) .settings-cards { justify-content: center; }
 .settings-card-area { display: flex; flex-direction: column; flex: 0 1 720px; min-width: 0; gap: 16px; }
