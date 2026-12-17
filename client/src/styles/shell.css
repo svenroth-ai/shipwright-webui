@@ -254,7 +254,7 @@ html[data-width="compact"] .page-title:has(.sl-title) { max-width: 100%; }
 .settings-side-row[aria-current="page"] { background: var(--g900); color: #fff; font-weight: 600; }
 .settings-side-row[aria-current="page"] svg { color: #fff; }
 .settings-side-row:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
-@media (forced-colors: active) { .settings-side-row[aria-current="page"] { outline: 2px solid Highlight; } }
+@media (forced-colors: active) { .settings-side-row[aria-current="page"] { border-left: 4px solid Highlight; } }
 @media (pointer: coarse) { .settings-side-row { min-height: 44px; } }
 
 /* "Jump to" in the expanded sidebar: a field-like button that opens the command palette (prototype .nav__jump) */
