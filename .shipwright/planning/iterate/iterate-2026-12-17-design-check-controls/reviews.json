@@ -30,38 +30,29 @@
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 2,
+      "findings_count": 1,
       "findings": [
         {
           "severity": "low",
-          "category": null,
-          "file": "client/src/components/common/IconTooltip.tsx",
-          "line": null,
-          "finding": "Escape then pointer move onto the glyph reopens the tooltip; set pressed on Escape.",
-          "suggestion": null,
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": null,
-          "file": ".shipwright/designs/visual-guidelines.md",
-          "line": null,
-          "finding": "Still lists the removed --color-resume tokens.",
-          "suggestion": null,
+          "category": "readability",
+          "file": "client/src/components/external/TerminalLaunchButton.tsx",
+          "line": 170,
+          "finding": "Non-blocking. The data-tooltip Copied! on the compact and solid variants almost never shows, because a click sets pressed in IconTooltipLayer. The visible Copied label at lg and up is the real feedback.",
+          "suggestion": "Optional: drop the Copied! data-tooltip. Do not hold the merge for it.",
           "source": "code-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-16T23:51:58.483265+00:00",
+      "completed_at": "2026-12-17T00:34:22.007613+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": "structured",
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "137ad3d471cd7637e47d715e457978df748e9894",
-      "payload_sha256": "d4a7e05d6ca935fd5e6c760bfe23c1f6f7769abd18315a30f079f93ad1106497",
-      "payload_reviewed_commit": "137ad3d471cd7637e47d715e457978df748e9894",
+      "reviewed_commit": "917bc2e81055c0f630589064d22bfac6d63e77c6",
+      "payload_sha256": "26cf788c410278702a0d75abd2a044dc808b052c4108ac9fc1424adf70f3b700",
+      "payload_reviewed_commit": "917bc2e81055c0f630589064d22bfac6d63e77c6",
       "superseded": [
         {
           "review_type": "code",
@@ -118,6 +109,69 @@
           "payload_sha256": "7e7f0b302f8466d104a5ef18122a8682a3af332cb5c2b10ec282fc739cd909d9",
           "payload_reviewed_commit": "df4996019db0f351e6af3310c2611f44151aa317",
           "rejection_reply": "{\"reviewed_commit\":\"df4996019db0f351e6af3310c2611f44151aa317\",\"verdict\":\"reject\",\"review\":[\n{\"severity\":\"medium\",\"file\":\"client/src/components/common/IconTooltip.tsx\",\"finding\":\"Tooltip can reopen over its own open non-modal menu after pointerdown when the pointer moves onto a child svg.\"},\n{\"severity\":\"medium\",\"file\":\"client/src/components/common/IconTooltip.tsx\",\"finding\":\"Capture scroll listener hides the tooltip on a scroll of ANY element (streaming terminal or log panes).\"},\n{\"severity\":\"medium\",\"file\":\"client/src/components/external/LeadTagFilter.tsx\",\"finding\":\"Active assistant filter tooltip shows raw tag prefixes instead of readable labels.\"},\n{\"severity\":\"low\",\"finding\":\"Stale anchor paint; title removal inside resolveTooltipTarget; broad coarse-pointer CSS rule; stale comments; triage re-export; dead --color-resume tokens; ringVar duplicate; test gaps; e2e audit soft spots.\"}]}\n"
+        },
+        {
+          "review_type": "code",
+          "status": "completed",
+          "findings_count": 2,
+          "findings": [
+            {
+              "severity": "low",
+              "category": null,
+              "file": "client/src/components/common/IconTooltip.tsx",
+              "line": null,
+              "finding": "Escape then pointer move onto the glyph reopens the tooltip; set pressed on Escape.",
+              "suggestion": null,
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": null,
+              "file": ".shipwright/designs/visual-guidelines.md",
+              "line": null,
+              "finding": "Still lists the removed --color-resume tokens.",
+              "suggestion": null,
+              "source": "code-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-16T23:51:58.483265+00:00",
+          "disposition": null,
+          "recorded_by": "code-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": null,
+          "model_tier": "opus",
+          "verdict": "pass",
+          "reviewed_commit": "137ad3d471cd7637e47d715e457978df748e9894",
+          "payload_sha256": "d4a7e05d6ca935fd5e6c760bfe23c1f6f7769abd18315a30f079f93ad1106497",
+          "payload_reviewed_commit": "137ad3d471cd7637e47d715e457978df748e9894",
+          "misfit_verdicts": [
+            {
+              "kind": "verdict",
+              "scope": "client/e2e/flows/117-board-desk.spec.ts::keeps the Commit column and the green Launch::FR-01.38",
+              "reason_code": "accept"
+            },
+            {
+              "kind": "verdict",
+              "scope": "client/src/components/external/TaskList.test.tsx::shows the green, labelled Launch of a card and keeps the Commit column from tablet width::FR-01.38",
+              "reason_code": "accept"
+            },
+            {
+              "kind": "verdict",
+              "scope": "client/src/components/shipslog/LogEntryRows.touch.test.tsx::keeps the raw state word for a mouse::FR-01.38",
+              "reason_code": "accept"
+            },
+            {
+              "kind": "verdict",
+              "scope": "client/src/lib/sessionStateLabel.test.ts::keeps the raw state word for a mouse::FR-01.38",
+              "reason_code": "accept"
+            },
+            {
+              "kind": "verdict",
+              "scope": "client/src/lib/sessionStateLabel.test.ts::reads as plain words on touch::FR-01.38",
+              "reason_code": "accept"
+            }
+          ]
         }
       ],
       "misfit_verdicts": [
