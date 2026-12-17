@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "openai": {
+      "feedback": "1. **Category: spec \u00b7 Severity: medium \u00b7 File:line: `server/src/terminal/terminal-history.ts:3`**  \n   **Finding:** The supplied diff contains no decision record. The module comment mentions the partial reversal of ADR-088, and the sweep comment mentions irreversible deletion, but the acceptance criterion calls for a decision record that states both.  \n   **Suggestion:** Include an ADR update or a new decision record that describes the partial reversal and the irreversibility of deleting expired snapshots.\n\n2. **Category: bug \u00b7 Severity: medium \u00b7 File:line: `server/src/terminal/snapshot-store.ts:348`**  \n   **Finding:** The directory check treats every `stat` failure as a missing directory. With history off, the store starts unresolved, so a permission error can make Clear history return `204` while a pre-switch snapshot remains on disk.  \n   **Suggestion:** Return early only for `ENOENT`. Propagate other errors through the route\u2019s existing failure response.\n\n3. **Category: bug \u00b7 Severity: medium \u00b7 File:line: `server/src/terminal/snapshot-sweep.ts:65`**  \n   **Finding:** The final activity check happens before the asynchronous age check and target-path resolution. A terminal can start while either operation is pending, and the sweep will then unlink its snapshot. The per-task queue serializes snapshot operations, while terminal startup can proceed independently.  \n   **Suggestion:** Resolve the target and recheck its age first, then check activity synchronously immediately before invoking `unlink`. Add a test that starts the terminal while the age or path check is pending.\n\n4. **Category: test \u00b7 Severity: low \u00b7 File:line: `server/src/terminal/terminal-history.test.ts:167`**  \n   **Finding:** The history-off transition test attaches after populating a running mirror with fresh output. Live replay can mask a regression that re-enables disk replay, so the test can pass even if an old snapshot is still replayed for a stopped task.  \n   **Suggestion:** Add a replay-only attach with history off and a version-compatible snapshot still on disk. Use the same snapshot in a history-on control to verify it would otherwise replay.\n\n**Overall assessment:** Ship-with-fixes. The persistence gate and clear fence address the main paths, but Clear can falsely report success and the sweep can delete a newly active terminal\u2019s snapshot. This review was limited to the supplied diff because workspace inspection was unavailable.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    },
+    "glm": {
+      "feedback": "## Findings\n\n- Category: test | Severity: medium\n  File: server/src/terminal/terminal-history.test.ts \u2014 \"clear wins against a snapshot write already in flight\" and \"clear wins against the exit snapshot\"\n  Finding: The race tests are not deterministic. `const flush = rig.mgr.flushMirrorSnapshot(TASK); const cleared = clearViaRoute(rig);` \u2014 nothing guarantees `flush` is actually parked inside `serializeStable` (or inside `writeSnapshotPreservingLarger`'s read gap) when the clear runs. If the flush completes first, the test degenerates into \"write then clear\" and passes with a broken fence too. The only thing making it *likely* to park is that `serializeStable`/`read` await at least one tick.\n  Suggestion: Instrument the race deterministically \u2014 e.g. wrap the fake pty/mirror so `serializeStable` resolves only after a deferred is released post-clear, or use the store's queue hook to pause the write; assert the fence check was actually crossed mid-flight. As written, deleting `unchanged()` from `shouldProceed` would likely still pass these tests intermittently.\n\n- Category: edge-case | Severity: medium\n  File: server/src/index.ts:528-534 + snapshot-sweep.ts\n  Finding: The sweep's `isActive: (id) => computeActiveTaskIds().has(id)` is claimed to cover \"no running terminal\", but nothing in the diff shows `computeActiveTaskIds()` includes tasks with a live pty but not in the active-task set (e.g. a long-running terminal whose task state is `done`/`draft`, or a pty kept alive after task completion). If it only reflects task *state*, a running terminal's snapshot could be deleted mid-session. The plan review asserts the adoption ordering fixes this, but the diff itself carries no test that a running-but-not-\"active\" task's snapshot survives the sweep.\n  Suggestion: Verify/point to the definition of `computeActiveTaskIds` (it's not in the diff) and add a sweep test where `isActive` returns false but a terminal is running, mirroring the production predicate rather than a test-local set.\n\n- Category: bug | Severity: low\n  File: server/src/terminal/snapshot-sweep.ts:47-50 (stat-in-loop) and deleteIf re-check\n  Finding: A file removed between `readdir` and `stat` (e.g. by a concurrent user clear) increments `errors` even though nothing went wrong; likewise inside `deleteIf` a concurrent clear that already unlinked causes `unlink` to throw ENOENT which the sweep swallows, but `deleteIf`'s queue callback rejects the whole queue op and the outer catch treats ENOENT as fine \u2014 acceptable, yet the listing-phase ENOENT is miscounted as an error. Harmless telemetry noise only.\n  Suggestion: Treat `ENOENT` in the listing `stat` as \"skip\", not `errors++`.\n\n- Category: regression | Severity: low\n  File: server/src/terminal/routes.ts (clear-scrollback)\n  Finding: The removed `if (!scrollbackStore) return 204` early-return means the route now always calls `ptyManager.clearHistory(taskId)` and validates the taskId. For previously-legal non-UUID task ids under test configs (`scrollbackStore` absent used to short-circuit before `scrollbackStore.clear`'s UUID validation), the route now returns 400 instead of 204. This matches the \"validate the id first\" fix from plan review, so it is intended \u2014 but any caller passing a non-UUID id in a no-store setup sees a changed status.\n  Suggestion: Confirm no internal caller (client menu, scripts) sends non-UUID ids; if they can, this is a behavior change to document.\n\n- Category: test | Severity: low\n  File: client/e2e/flows/terminal-history-clear.spec.ts \u2014 final attach block\n  Finding: `expect(replays.length).toBeGreaterThan(0)` after clear asserts *some* replay frame arrives, but the \"later detach does not write the old screen back\" half of the AC is explicitly punted to the server test with a comment about ConPTY repaint. Fine as a disclosure, but the browser test alone would pass even if the detach wrote the old screen back, since it never detaches again after the post-clear attach-and-check.\n  Suggestion: Acceptable given the server-side disk assertions; consider one more detach/re-attach cycle asserting no `OLD` in the subsequent replay when platforms allow.\n\nEverything else checks out: the double-bump fence (before/after `resetLiveMirror`) plus the store queue drain in `clear()` correctly covers the serialize-then-write window for both flush and finalize; the history-off wiring (`snapshotPersist`, `diskReplayStore`, skip-`init`, clear-without-creating-directory) matches the ACs; the mode-preserving erase sequence is tested; the snapshot-vs-log clear ordering and error aggregation match the plan-review fixes; the retention sweep re-checks age and activity inside the queue.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "code",
+  "capture": {
+    "run_id": "iterate-2026-12-17-terminal-history",
+    "at": "2026-12-17T18:14:27.670198+00:00"
+  },
+  "verdicts": {
+    "openai": "revise",
+    "glm": "approve"
+  },
+  "statuses": {
+    "openai": "success",
+    "glm": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=revise"
+  }
+}

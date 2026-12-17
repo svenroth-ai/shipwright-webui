@@ -1,0 +1,287 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-17-terminal-history",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-17T17:50:34.700112+00:00",
+      "disposition": "closed by reason_code independent-review-follows",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "independent-review-follows"
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 7,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "approach",
+          "file": null,
+          "line": null,
+          "finding": "The `HistoryClearFence` epoch mechanism is the riskiest piece. The spec requires that \"a write already in flight\" cannot resurrect the old screen, and the plan handles this by ordering clear through the mirror's write queue and draining queued snapshot writes via `deleteIf`. But an in-flight PTY flush that has already read the mirror state before the fence check and writes after the drain will still land post-clear. The plan mentions \"fence-guarded flush/finalize\" but doesn't state whether the guard is a re-check after enqueue or only at entry.",
+          "suggestion": "Define the invariant precisely: snapshot write must re-validate the epoch inside the per-task queue (i.e., the write job carries the epoch captured at flush start and `deleteIf`/write logic discards writes whose epoch predates the current clear epoch). Verify the \"clear vs in-flight flush\" probe actually exercises a flush parked after the serialize step, not merely one parked before.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "Clearing a running terminal's live mirror is specified, but clearing also implies the mirror's contents are wiped — what does the attached client see after clear? A running terminal with active output will produce new scrollback immediately; if the mirror is cleared mid-stream, partial ANSI sequences could be cut, producing a garbled replay on next attach.",
+          "suggestion": "Clarify whether clear truncates at a frame boundary or does a hard reset of the mirror state; test with an active terminal producing colored/partial escape sequences across the clear boundary.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "index.ts` change: \"no `snapshotStore.init()` while history is off.\" If history is toggled off→on at runtime (if the setting is dynamic), the store may never be initialized and writes will silently fail or throw. The spec's history-off AC covers the on-switch case (\"a snapshot from before the switch is not replayed\") but the reverse transition isn't addressed in the plan.",
+          "suggestion": "If the setting is restart-only, document that and ensure boot always initializes when enabled. If dynamic, add lazy init on first write or re-init on toggle; add a test for off→on restart (which the probes mention — make sure the plan's index.ts edit handles it explicitly).",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "approach",
+          "file": null,
+          "line": null,
+          "finding": "snapshot-sweep.ts` as a separate module plus `deleteIf` plus a new `terminal-history.ts` orchestrator is borderline over-production for what is: (a) one route body calling two clears plus a mirror reset, (b) a retention filter in the existing sweep path. Three new abstractions (`HistoryClearFence`, `clearTerminalHistory`, `diskReplayStore`) for one route and one WS consumer.",
+          "suggestion": "Consider folding the `.snapshot` retention check into the existing `ScrollbackStore.sweepExpired` (or a sibling method on the same store) rather than a new module, and putting `clearHistory` on PtyManager directly. Keep the fence — that's justified — but `diskReplayStore(...)` as an indirection for the WS ctx is a single-use wrapper; pass the store.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "snapshot-store.clear()` \"does not create a missing directory\" — good, but the WS replay path must also tolerate a store that was never initialized (history off at boot). `resolveReplaySnapshot`/`tryReadSnapshot` need a disabled guard, not just an empty directory, otherwise reads may throw on a missing root.",
+          "suggestion": "Explicit disabled/no-init guard in the replay read path; add a probe for replay when the directory doesn't exist at all (the plan lists \"history off with no directory\" — confirm it covers the read path, not just writes).",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "dependency",
+          "file": null,
+          "line": null,
+          "finding": "The sweep AC requires retention deletion \"also while history is off\" — but the verified current code shows `sweepExpired` \"returns early when disabled.\" The plan's boot/daily snapshot sweep in `index.ts` must be independent of the scrollback store's disabled early-return, and the new sweep must skip tasks with running terminals (it says \"active re-checked inside the per-task queue\" — re-check running too).",
+          "suggestion": "Ensure the snapshot sweep's liveness check re-evaluates both task-active and terminal-running status at delete time, not from a pre-computed list, since a terminal can start between listing and deletion.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "security",
+          "file": null,
+          "line": null,
+          "finding": "Clear and sweep now delete files; ensure task IDs used in filename construction in `deleteIf`/sweep can't traverse outside the scrollback directory (path join with an unvalidated taskId). If existing stores already sanitize, no change needed — but the new sweep module is new code and should reuse the store's path resolution rather than building paths itself.",
+          "suggestion": "Route all path construction through the existing store helpers.",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-17T17:50:35.651961+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Review Findings\n\n**Category: approach — Severity: medium**\n**Finding:** The `HistoryClearFence` epoch mechanism is the riskiest piece. The spec requires that \"a write already in flight\" cannot resurrect the old screen, and the plan handles this by ordering clear through the mirror's write queue and draining queued snapshot writes via `deleteIf`. But an in-flight PTY flush that has *already read* the mirror state before the fence check and writes after the drain will still land post-clear. The plan mentions \"fence-guarded flush/finalize\" but doesn't state whether the guard is a re-check after enqueue or only at entry.\n**Suggestion:** Define the invariant precisely: snapshot write must re-validate the epoch *inside* the per-task queue (i.e., the write job carries the epoch captured at flush start and `deleteIf`/write logic discards writes whose epoch predates the current clear epoch). Verify the \"clear vs in-flight flush\" probe actually exercises a flush parked *after* the serialize step, not merely one parked before.\n\n**Category: edge-case — Severity: medium**\n**Finding:** Clearing a *running* terminal's live mirror is specified, but clearing also implies the mirror's contents are wiped — what does the *attached client* see after clear? A running terminal with active output will produce new scrollback immediately; if the mirror is cleared mid-stream, partial ANSI sequences could be cut, producing a garbled replay on next attach.\n**Suggestion:** Clarify whether clear truncates at a frame boundary or does a hard reset of the mirror state; test with an active terminal producing colored/partial escape sequences across the clear boundary.\n\n**Category: risk — Severity: medium**\n**Finding:** `index.ts` change: \"no `snapshotStore.init()` while history is off.\" If history is toggled off→on at runtime (if the setting is dynamic), the store may never be initialized and writes will silently fail or throw. The spec's history-off AC covers the on-switch case (\"a sn […truncated]\n\n[openai] 1. **Category** edge-case · **Severity** high  \n   **Finding.** The fence covers flush and finalize, but the plan leaves replay ordering unspecified. A viewer attaching during clear can capture the old mirror or read the old snapshot and receive it after the clear succeeds. A flush started after the epoch advances but before the mirror reset finishes can also capture the old screen under the new epoch.  \n   **Suggestion.** Make clear a per-task barrier shared by snapshot capture and replay. Invalidate work that began before clear, and hold new captures and replay until the mirror reset and disk deletion finish. Add a test that pauses a replay before delivery and completes a clear while it waits.\n\n2. **Category** risk · **Severity** medium  \n   **Finding.** RIS resets terminal state as well as screen contents. Because the reset is injected only into the mirror, a running editor or other full-screen application can continue emitting incremental output that assumes the previous cursor position, modes, and active buffer. A later attach can then restore a screen that misinterpreted output produced after clear.  \n   **Suggestion.** Use the narrowest mirror operation that erases visible cells and scrollback while preserving the state needed to interpret subsequent PTY output. Verify with an alternate-screen application that emits incremental output after clear.\n\n3. **Category** edge-case · **Severity** medium  \n   **Finding.** The sweep plans to recheck activity inside the per-task queue, but a snapshot can also become younger between the directory scan and deletion. A queued write can refresh a candidate, and the terminal can stop before the sweep reaches it, leaving the task eligible by activity but the snapshot ineligible by age.  \n   **Suggestion.** Recheck the current file’s retention timestamp inside the same queue immediately before unlinking. Once it is eligible, perform the deletion under that queue and cover the stale-candidate case with a test.\n\nKee […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 9,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "test |",
+          "file": "server/src/terminal/terminal-history.test.ts — \"clear wins against a snapshot write already in flight\" and \"clear wins against the exit snapshot\"",
+          "line": null,
+          "finding": "The race tests are not deterministic. `const flush = rig.mgr.flushMirrorSnapshot(TASK); const cleared = clearViaRoute(rig);` — nothing guarantees `flush` is actually parked inside `serializeStable` (or inside `writeSnapshotPreservingLarger`'s read gap) when the clear runs. If the flush completes first, the test degenerates into \"write then clear\" and passes with a broken fence too. The only thing making it likely to park is that `serializeStable`/`read` await at least one tick.",
+          "suggestion": "Instrument the race deterministically — e.g. wrap the fake pty/mirror so `serializeStable` resolves only after a deferred is released post-clear, or use the store's queue hook to pause the write; assert the fence check was actually crossed mid-flight. As written, deleting `unchanged()` from `shouldProceed` would likely still pass these tests intermittently.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case |",
+          "file": "server/src/index.ts:528-534 + snapshot-sweep.ts",
+          "line": null,
+          "finding": "The sweep's `isActive: (id) => computeActiveTaskIds().has(id)` is claimed to cover \"no running terminal\", but nothing in the diff shows `computeActiveTaskIds()` includes tasks with a live pty but not in the active-task set (e.g. a long-running terminal whose task state is `done`/`draft`, or a pty kept alive after task completion). If it only reflects task state, a running terminal's snapshot could be deleted mid-session. The plan review asserts the adoption ordering fixes this, but the diff itself carries no test that a running-but-not-\"active\" task's snapshot survives the sweep.",
+          "suggestion": "Verify/point to the definition of `computeActiveTaskIds` (it's not in the diff) and add a sweep test where `isActive` returns false but a terminal is running, mirroring the production predicate rather than a test-local set.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "bug |",
+          "file": "server/src/terminal/snapshot-sweep.ts:47-50 (stat-in-loop) and deleteIf re-check",
+          "line": null,
+          "finding": "A file removed between `readdir` and `stat` (e.g. by a concurrent user clear) increments `errors` even though nothing went wrong; likewise inside `deleteIf` a concurrent clear that already unlinked causes `unlink` to throw ENOENT which the sweep swallows, but `deleteIf`'s queue callback rejects the whole queue op and the outer catch treats ENOENT as fine — acceptable, yet the listing-phase ENOENT is miscounted as an error. Harmless telemetry noise only.",
+          "suggestion": "Treat `ENOENT` in the listing `stat` as \"skip\", not `errors++`.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "regression |",
+          "file": "server/src/terminal/routes.ts (clear-scrollback)",
+          "line": null,
+          "finding": "The removed `if (!scrollbackStore) return 204` early-return means the route now always calls `ptyManager.clearHistory(taskId)` and validates the taskId. For previously-legal non-UUID task ids under test configs (`scrollbackStore` absent used to short-circuit before `scrollbackStore.clear`'s UUID validation), the route now returns 400 instead of 204. This matches the \"validate the id first\" fix from plan review, so it is intended — but any caller passing a non-UUID id in a no-store setup sees a changed status.",
+          "suggestion": "Confirm no internal caller (client menu, scripts) sends non-UUID ids; if they can, this is a behavior change to document.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test |",
+          "file": "client/e2e/flows/terminal-history-clear.spec.ts — final attach block",
+          "line": null,
+          "finding": "expect(replays.length).toBeGreaterThan(0)` after clear asserts some replay frame arrives, but the \"later detach does not write the old screen back\" half of the AC is explicitly punted to the server test with a comment about ConPTY repaint. Fine as a disclosure, but the browser test alone would pass even if the detach wrote the old screen back, since it never detaches again after the post-clear attach-and-check.",
+          "suggestion": "Acceptable given the server-side disk assertions; consider one more detach/re-attach cycle asserting no `OLD` in the subsequent replay when platforms allow.  Everything else checks out: the double-bump fence (before/after `resetLiveMirror`) plus the store queue drain in `clear()` correctly covers the serialize-then-write window for both flush and finalize; the history-off wiring (`snapshotPersist`, `diskReplayStore`, skip-`init`, clear-without-creating-directory) matches the ACs; the mode-preserving erase sequence is tested; the snapshot-vs-log clear ordering and error aggregation match the plan-review fixes; the retention sweep re-checks age and activity inside the queue.  SHIPWRIGHT_VERDICT: approve",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec ·",
+          "file": null,
+          "line": null,
+          "finding": "The supplied diff contains no decision record. The module comment mentions the partial reversal of ADR-088, and the sweep comment mentions irreversible deletion, but the acceptance criterion calls for a decision record that states both.",
+          "suggestion": "Include an ADR update or a new decision record that describes the partial reversal and the irreversibility of deleting expired snapshots.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug ·",
+          "file": null,
+          "line": null,
+          "finding": "The directory check treats every `stat` failure as a missing directory. With history off, the store starts unresolved, so a permission error can make Clear history return `204` while a pre-switch snapshot remains on disk.",
+          "suggestion": "Return early only for `ENOENT`. Propagate other errors through the route’s existing failure response.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug ·",
+          "file": null,
+          "line": null,
+          "finding": "The final activity check happens before the asynchronous age check and target-path resolution. A terminal can start while either operation is pending, and the sweep will then unlink its snapshot. The per-task queue serializes snapshot operations, while terminal startup can proceed independently.",
+          "suggestion": "Resolve the target and recheck its age first, then check activity synchronously immediately before invoking `unlink`. Add a test that starts the terminal while the age or path check is pending.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test ·",
+          "file": null,
+          "line": null,
+          "finding": "The history-off transition test attaches after populating a running mirror with fresh output. Live replay can mask a regression that re-enables disk replay, so the test can pass even if an old snapshot is still replayed for a stopped task.",
+          "suggestion": "Add a replay-only attach with history off and a version-compatible snapshot still on disk. Use the same snapshot in a history-on control to verify it would otherwise replay.  Overall assessment: Ship-with-fixes. The persistence gate and clear fence address the main paths, but Clear can falsely report success and the sweep can delete a newly active terminal’s snapshot. This review was limited to the supplied diff because workspace inspection was unavailable.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-17T18:15:30.789247+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] ## Findings\n\n- Category: test | Severity: medium\n  File: server/src/terminal/terminal-history.test.ts — \"clear wins against a snapshot write already in flight\" and \"clear wins against the exit snapshot\"\n  Finding: The race tests are not deterministic. `const flush = rig.mgr.flushMirrorSnapshot(TASK); const cleared = clearViaRoute(rig);` — nothing guarantees `flush` is actually parked inside `serializeStable` (or inside `writeSnapshotPreservingLarger`'s read gap) when the clear runs. If the flush completes first, the test degenerates into \"write then clear\" and passes with a broken fence too. The only thing making it *likely* to park is that `serializeStable`/`read` await at least one tick.\n  Suggestion: Instrument the race deterministically — e.g. wrap the fake pty/mirror so `serializeStable` resolves only after a deferred is released post-clear, or use the store's queue hook to pause the write; assert the fence check was actually crossed mid-flight. As written, deleting `unchanged()` from `shouldProceed` would likely still pass these tests intermittently.\n\n- Category: edge-case | Severity: medium\n  File: server/src/index.ts:528-534 + snapshot-sweep.ts\n  Finding: The sweep's `isActive: (id) => computeActiveTaskIds().has(id)` is claimed to cover \"no running terminal\", but nothing in the diff shows `computeActiveTaskIds()` includes tasks with a live pty but not in the active-task set (e.g. a long-running terminal whose task state is `done`/`draft`, or a pty kept alive after task completion). If it only reflects task *state*, a running terminal's snapshot could be deleted mid-session. The plan review asserts the adoption ordering fixes this, but the diff itself carries no test that a running-but-not-\"active\" task's snapshot survives the sweep.\n  Suggestion: Verify/point to the definition of `computeActiveTaskIds` (it's not in the diff) and add a sweep test where `isActive` returns false but a terminal is running, mirroring the production predicate rather t […truncated]\n\n[openai] 1. **Category: spec · Severity: medium · File:line: `server/src/terminal/terminal-history.ts:3`**  \n   **Finding:** The supplied diff contains no decision record. The module comment mentions the partial reversal of ADR-088, and the sweep comment mentions irreversible deletion, but the acceptance criterion calls for a decision record that states both.  \n   **Suggestion:** Include an ADR update or a new decision record that describes the partial reversal and the irreversibility of deleting expired snapshots.\n\n2. **Category: bug · Severity: medium · File:line: `server/src/terminal/snapshot-store.ts:348`**  \n   **Finding:** The directory check treats every `stat` failure as a missing directory. With history off, the store starts unresolved, so a permission error can make Clear history return `204` while a pre-switch snapshot remains on disk.  \n   **Suggestion:** Return early only for `ENOENT`. Propagate other errors through the route’s existing failure response.\n\n3. **Category: bug · Severity: medium · File:line: `server/src/terminal/snapshot-sweep.ts:65`**  \n   **Finding:** The final activity check happens before the asynchronous age check and target-path resolution. A terminal can start while either operation is pending, and the sweep will then unlink its snapshot. The per-task queue serializes snapshot operations, while terminal startup can proceed independently.  \n   **Suggestion:** Resolve the target and recheck its age first, then check activity synchronously immediately before invoking `unlink`. Add a test that starts the terminal while the age or path check is pending.\n\n4. **Category: test · Severity: low · File:line: `server/src/terminal/terminal-history.test.ts:167`**  \n   **Finding:** The history-off transition test attaches after populating a running mirror with fresh output. Live replay can mask a regression that re-enables disk replay, so the test can pass even if an old snapshot is still replayed for a stopped task.  \n   **Suggestion:** Add a […truncated]",
+      "verdicts": {
+        "openai": "revise",
+        "glm": "approve"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-17T18:15:40.414699+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "10e7cfba45064b6655fa0d67da4128ae868bd327",
+      "ac_verdicts": [
+        {
+          "ac": "FR-01.28.AC19",
+          "verdict": "matches",
+          "diff_location": "server/src/terminal/terminal-history.ts:1102",
+          "reason": "The clear route deletes logs and snapshot, maps failure to 400/403/500, and resets the live mirror behind a clear fence that drops a flush or finalize already in progress. Doubt: on Windows the running shell's own redraw after an attach (not the server replay) can show text still on its screen, which the ADR discloses.",
+          "weakens": false
+        },
+        {
+          "ac": "FR-01.28.AC20",
+          "verdict": "matches",
+          "diff_location": "server/src/terminal/snapshot-sweep.ts:606",
+          "reason": "The boot pass (after re-adoption) and the daily pass delete snapshots older than the TTL for tasks that are not active and have no live pty, also while history is off. They are bounded by maxFilesPerPass and run oldest first, with activity and age checked again inside the per-task queue.",
+          "weakens": false
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "server/src/terminal/pty-manager.ts:1036",
+          "reason": "snapshotPersist=false stops the flush and finalize writes, init is skipped so no directory is created, clear does not create one, and diskReplayStore hides a pre-switch snapshot while the live mirror restore stays.",
+          "weakens": false
+        }
+      ],
+      "payload_sha256": "eec3bd10a277d1656ea8d5b9f1b9f46bb58cf4cf7b5802869cb92f2bd53dabb7",
+      "payload_reviewed_commit": "10e7cfba45064b6655fa0d67da4128ae868bd327"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-17T17:50:34.997108+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-17T17:50:35.321958+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

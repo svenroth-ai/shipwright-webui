@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-17-terminal-history",
+  "date": "2026-12-17",
+  "section": "Iterate - bug: terminal history keeps its promises",
+  "title": "Saved terminal screens obey history off, Clear and retention (partial reversal of ADR-088)",
+  "context": "ADR-088 kept the snapshot regardless of history size, Clear and retention, so three FR-01.28 promises were broken (verified on main).",
+  "decision": "The snapshot follows history off (no write, no replay of old ones), Clear (file + live mirror, clear wins over a write in flight) and retention (sweep deletes old ones of inactive tasks).",
+  "consequences": "Deleting an old snapshot is irreversible. History off still keeps the live in-memory restore of a running terminal. Old .log files are untouched while history is off.",
+  "rationale": "Text promises privacy-style behaviour, so code is fixed (campaign rule); ADR-088 format and live-first replay stay.",
+  "rejected": "Dropping the live mirror when history is off (loses reconnect restore); rewording the requirement to keep snapshots.",
+  "commit": "",
+  "architecture_impact": "data-flow",
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-17-terminal-history-snapshot-promises.md",
+  "kind": "decision",
+  "supersedes_none": true
+}

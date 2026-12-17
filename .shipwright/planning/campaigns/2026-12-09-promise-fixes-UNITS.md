@@ -47,6 +47,7 @@ commit) first and says which way it went.
 - Evidence first, then restore or reword (W8): `inbox-dismiss`, `pr-pill`, `launch-cancel` (default for launch-cancel: cancel on task change).
 - Test rewrite (W9): `stale-e2e`.
 - Judgement inside W1: switching history off writes nothing to disk and keeps the live in-memory restore for a running session.
+- W1 as delivered (iterate-2026-12-17-terminal-history; decision record `.shipwright/planning/adr/iterate-2026-12-17-terminal-history-snapshot-promises.md`, veto path): this partly reverses ADR-088, which kept the screen snapshot regardless of history size, Clear and retention. Deleting an old snapshot after the retention period is irreversible by design. While history is off a snapshot from before the switch is not replayed (removed by retention); Clear takes effect on the next attach, open browser views are not wiped.
 
 ## Unit W1: Terminal history keeps its promises
 
