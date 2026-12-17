@@ -6,7 +6,7 @@ import { SkillEvolutionButton } from "./SkillEvolution";
 const line = 1;
 const hash = "a".repeat(16);
 const token = "b".repeat(64);
-const version = { token, title: "Keep reports clear", summary: "Explain the next action.",
+const version = { audit: "Clear intent. No edits.", token, title: "Keep reports clear", summary: "Explain the next action.",
   changes: [{ path: "SKILL.md", before: "# Original", after: "<script>draft</script>" }],
   checks: ["Skill check passed"], examples: [{ input: "Report", expected: "Next action" }], line, hash };
 const base = { skill: "studio", affected: ["planner"] };

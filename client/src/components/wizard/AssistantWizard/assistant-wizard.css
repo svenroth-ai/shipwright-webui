@@ -127,3 +127,44 @@ html[data-input="touch"] :is(.aw-row, .aw-fs) select {
   min-height: 44px;
   font-size: 16px;
 }
+
+/* Skill creator uses the wizard shell and the shared Org buttons. */
+.assistant-wizard-page .wz-left.wz-block.aw-creator { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 16px; color: var(--g800); font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+.aw-creator > * { min-width: 0; }
+.aw-creator .wz-q { margin: 0; color: var(--g900); }
+.ac-options, .aw-creator form, .ac-plan { display: grid; gap: 12px; }
+.ac-options button {
+  display: flex; align-items: center; gap: 16px; text-align: left; padding: 18px;
+  background: white; color: var(--g700); border: 1px solid var(--g300); border-radius: 12px; cursor: pointer;
+}
+.ac-options button:is(:hover, :focus-visible) { border-color: var(--g500); background: var(--g50); }
+.ac-options svg { flex-shrink: 0; width: 20px; color: var(--g700); }
+.ac-options span { flex: 1; }
+.ac-options strong, .ac-history strong, .aw-creator label { display: block; font-weight: 600; color: var(--g900); }
+.ac-options strong { font-size: 16px; margin-bottom: 4px; }
+.aw-creator :is(.ac-note, form p) { font-size: 14px; color: var(--g700); }
+.aw-creator .wz-input { min-height: 96px; height: 100px; max-width: none; margin: 0; width: 100%; color: var(--g900); background: white; border-color: var(--g300); }
+.aw-creator form button, .aw-creator > .btn-primary { justify-self: start; }
+.aw-creator summary { cursor: pointer; min-height: 44px; align-content: center; font-weight: 600; color: var(--g800); }
+.ac-answer, .ac-plan, .ac-history[open] { padding: 16px; background: var(--g100); border-radius: 12px; }
+.ac-history[open], .ac-plan pre { max-height: 18rem; overflow-y: auto; }
+.ac-history p { margin-top: 12px; }
+.ac-answer, .ac-history p, .ac-plan pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ac-plan { background: white; border: 1px solid var(--g300); gap: 6px; }
+.ac-plan > * { min-width: 0; }
+.ac-plan h2 { font-size: 18px; font-weight: 600; }
+.ac-plan h3 { margin-top: 8px; font-weight: 600; }
+.ac-plan ul { list-style: disc; padding-left: 20px; margin-bottom: 8px; }
+.ac-plan details, .ac-foot { border-top: 1px solid var(--g200); }
+.ac-plan pre { padding: 12px; font: inherit; background: var(--g100); }
+.ac-foot { display: flex; justify-content: space-between; gap: 12px; padding-top: 16px; }
+
+.assistant-wizard-page .wz .wz-opt:hover { border-color: var(--g500); }
+.assistant-wizard-page .wz .wz-opt.sel { background: var(--g100); border-color: var(--g700); box-shadow: inset 0 0 0 1px var(--g700); }
+.aw-creator .wz-input::placeholder { color: var(--g700); }
+.aw-creator .ac-author { display: block; font-weight: 600; margin-bottom: 4px; }
+.aw-creator .ac-save { display: grid; grid-template-columns: 1fr; gap: 12px; }
+.aw-creator .ac-save button { justify-self: start; }
+.aw-creator .ac-answer { margin: 0; }
+.aw-creator .ac-history { margin: 0; }
+.aw-creator .ac-revise { border-top: 1px solid var(--g200); padding-top: 12px; }

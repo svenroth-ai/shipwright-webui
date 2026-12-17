@@ -2,7 +2,7 @@
  * assistantWizardState — the new-assistant wizard's reducer, flight-plan rows
  * and the record Finish sends (assistant-sessions WU 9A, AS-13, mockup 9).
  *
- * Five steps: (1) what it should do, (2) which skill, (3) the skill check,
+ * Five steps: (1) how to start, (2) create or choose a skill, (3) the skill check,
  * (4) wake, output, stage, approver, (5) name, place, roots, budget.
  *
  * The record is the assistant without `rev` as Leadwright's
@@ -240,7 +240,7 @@ export function deriveRows(a: AssistantWizardAnswers): FlightRow[] {
   const wake = a.wakeKind === "event" ? a.wakeEvent?.label : schedule?.label;
   const skill = a.checkedSkill ?? (a.skillChoice?.kind === "assistant" ? a.skillChoice.skill : a.skillChoice?.folder);
   return [
-    { key: "What it does", value: a.purpose.trim(), answered: a.purpose.trim() !== "", why: "" },
+    { key: "Starting point", value: a.purpose.trim(), answered: a.purpose.trim() !== "", why: "" },
     { key: "Skill", value: skill ? `/${skill}` : "", answered: !!skill, why: "" },
     { key: "Skill check", value: a.checkedSkill ? "checked" : "", answered: a.checkedSkill !== null, why: "" },
     {

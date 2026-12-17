@@ -115,11 +115,11 @@ html[data-width="compact"] .inbox-scroll.org-ground { padding-top: 0; }
 .skill-review > :last-child:not(:has(.skill-footer)):not(.skill-footer) { padding-bottom: 16px; }
 .skill-outcome {
   display: grid; gap: 8px; margin: 0; padding: 16px; border-radius: 12px;
-  background: #eef7f5; color: #173e38;
+  background: var(--g100); color: var(--g900);
 }
 .skill-outcome h3 { font-size: 17px; line-height: 23px; font-weight: 650; }
-.skill-method { color: #14665b; font-size: 14px; font-weight: 600; }
-.skill-review summary:not(.btn-outline) { color: #10665a; font-weight: 600; }
+.skill-method { color: var(--g700); font-size: 14px; font-weight: 600; }
+.skill-review summary:not(.btn-outline) { color: var(--g800); font-weight: 600; }
 .skill-review pre { background: var(--g100); color: var(--g900); padding: 12px; border-radius: 8px; font-size: 14px; }
 .skill-review .skill-note, .skill-audience { font-size: 14px; line-height: 20px; color: var(--g700); }
 .skill-footer { border-top: 1px solid var(--g200); margin-inline: -20px; padding: 12px 20px; }

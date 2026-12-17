@@ -5,7 +5,7 @@ export type EvolutionLearning = { line: number; hash: string };
 export type EvolutionRequest = { action: "status" } | ({ action: "prepare" } & EvolutionLearning) |
   { action: "activate" | "rollback"; token: string };
 export type EvolutionVersion = EvolutionLearning & {
-  token: string; title: string; summary: string;
+  audit?: string; token: string; title: string; summary: string;
   changes: { path: string; before: string | null; after: string | null }[];
   checks: string[]; examples: { input: string; expected: string }[];
 };

@@ -1,32 +1,21 @@
-/*
- * Step 1 — what should it do (WU 9A, AS-13). The answer guides the operator
- * through the next steps and the flight plan. Leadwright's record has no
- * field for it yet (gap recorded in the iterate spec): it is not sent.
- */
-import { WizardStep } from "./WizardStep";
-import type { AssistantWizardAction, AssistantWizardAnswers } from "./assistantWizardState";
+import { BookOpen, Sparkles, ChevronRight } from "lucide-react";
+import { StepDots } from "../IntentWizard/StepDots";
+import { TOTAL_STEPS } from "./assistantWizardState";
 
-export function PurposeStep({ answers, dispatch }: { answers: AssistantWizardAnswers; dispatch: (a: AssistantWizardAction) => void }) {
-  return (
-    <WizardStep
-      step={0}
-      testId="assistant-wizard-step-purpose"
-      question="What should it do?"
-      hint="Say it in your own words. It guides the next steps; Leadwright does not store it. You pick or check the skill that does the job next."
-      onNext={() => dispatch({ t: "next" })}
-      nextDisabled={answers.purpose.trim() === ""}
-    >
-      <label className="sr-only" htmlFor="assistant-wizard-purpose">
-        What it should do
-      </label>
-      <textarea
-        id="assistant-wizard-purpose"
-        className="wz-input"
-        data-testid="assistant-wizard-purpose"
-        placeholder="Plans our content every week from the topics we already have, asks me which items to take, and hands each chosen item to the writer."
-        value={answers.purpose}
-        onChange={(e) => dispatch({ t: "set", patch: { purpose: e.target.value } })}
-      />
-    </WizardStep>
-  );
+export function PurposeStep({ start }: { start: (mode: "new" | "existing") => void }) {
+  return <div className="wz-left wz-block org-card aw-creator" data-testid="assistant-wizard-step-purpose">
+    <StepDots total={TOTAL_STEPS} current={0} />
+    <h1 className="wz-q">How would you like to start?</h1>
+    <p>Choose one skill for this assistant. You’ll set its access and budget later.</p>
+    <div className="ac-options">
+      <button type="button" onClick={() => start("new")}>
+        <Sparkles aria-hidden="true" /><span><strong>Create a new skill</strong>
+        Describe the job to Claude or continue your draft.</span><ChevronRight aria-hidden="true" />
+      </button>
+      <button type="button" onClick={() => start("existing")} data-testid="assistant-wizard-existing">
+        <BookOpen aria-hidden="true" /><span><strong>Use an existing skill</strong>
+        Pick a skill to use as it is or tailor a copy with Claude.</span><ChevronRight aria-hidden="true" />
+      </button>
+    </div>
+  </div>;
 }
