@@ -18,7 +18,7 @@ Run ID: iterate-2026-12-17-lost-controls (change, medium). Spec: `2026-12-17-los
    - tests: `MissionPrStatus.test.tsx` (4 states, unknown, error, non-https) + presence in both hosts. Fails without the fix.
    - CSS: one rule in `styles/mission-result.css` for spacing only.
 4. Spec + changelog + docs: edit `spec.md` FR-01.04 AC08 and FR-01.10 AC04 (frozen texts), CHANGELOG drops under `CHANGELOG-unreleased.d/`, ADR decision drop (F3), architecture.md update line if a convention note is warranted.
-5. E2E: `client/e2e/flows/123-lost-controls.spec.ts` via `isolated-stack.mjs`: dismiss ask_tool row end to end (desktop menu, phone sheet), PR pill via a fulfilled status route in the browser; screenshots phone and desktop.
+5. E2E: `client/e2e/flows/127-lost-controls.spec.ts` via `isolated-stack.mjs`: dismiss ask_tool row end to end (desktop menu, phone sheet), PR pill via a fulfilled status route in the browser; screenshots phone and desktop.
 
 ## Work order
 launch cancel -> inbox dismiss -> PR pill -> spec/changelog -> e2e + visual QA -> reviews -> finalization.
