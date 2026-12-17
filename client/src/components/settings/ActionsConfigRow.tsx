@@ -123,7 +123,7 @@ export function ActionsConfigRow({
 
         <div className="actions-btns">
           <label
-            // pointer-coarse:min-h-[44px] and the matching button rule live in settings-actions.css (touch-target floor).
+            // the 44px touch-target floor for both buttons lives in settings-actions.css.
             className="actions-btn relative focus-within:ring-2 focus-within:ring-[var(--color-primary)]"
             style={{ cursor: upload.isPending ? "not-allowed" : "pointer", opacity: upload.isPending ? 0.6 : 1 }}
           >

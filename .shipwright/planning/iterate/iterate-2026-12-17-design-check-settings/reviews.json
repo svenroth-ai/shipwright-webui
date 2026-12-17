@@ -35,33 +35,33 @@
         {
           "severity": "low",
           "category": null,
-          "file": "client/src/components/settings/ActionsConfigRow.tsx",
+          "file": "client/e2e/helpers/desktop-control-contrast.ts",
           "line": null,
-          "finding": "StateBadge inline Bundled palette entry is overridden by settings-cards.css (!important); dead inline value. Optional cleanup.",
+          "finding": "Fix correct: each background layered over the ancestors of its own element. Minor: lumOf repeats the sRGB channel math of luminance; one shared helper would remove about 5 lines.",
           "suggestion": null,
           "source": "code-reviewer"
         },
         {
           "severity": "low",
           "category": null,
-          "file": "client/src/components/external/NewIssueModal/types.ts",
+          "file": "client/src/components/settings/ActionsConfigRow.tsx",
           "line": null,
-          "finding": "ModePalette.textStrong and stripe are now only read by palette.test.ts; optional removal.",
+          "finding": "Comment still says pointer-coarse:min-h-[44px] but settings-actions.css sets height 44px on .actions-btn. Reword it.",
           "suggestion": null,
           "source": "code-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-17T03:09:07.651245+00:00",
+      "completed_at": "2026-12-17T06:58:05.405750+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": "structured",
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "104df056f05ba1864e5b1a4d141abe5895bd34cb",
-      "payload_sha256": "0a607add7fe3c0a83e031f1557c8fb52db32378a8133b9d0131a5e87ce9bf4c6",
-      "payload_reviewed_commit": "104df056f05ba1864e5b1a4d141abe5895bd34cb",
+      "reviewed_commit": "8bbf5bfcc52ce14621e6c796fac93d97588d5c00",
+      "payload_sha256": "a17db54679d57c0848a500c3984b6cc8f6db5d9359ea367dece68c932724a340",
+      "payload_reviewed_commit": "8bbf5bfcc52ce14621e6c796fac93d97588d5c00",
       "superseded": [
         {
           "review_type": "code",
@@ -136,6 +136,42 @@
           "payload_sha256": "4547193b57c79eb67b2ea8295c8277834681c66a24e1e6098c95c1b8b2cfab6a",
           "payload_reviewed_commit": "4ff67b056e90872dc6807b4645bdae37e61b7657",
           "rejection_reply": "{\"reviewed_commit\":\"4ff67b056e90872dc6807b4645bdae37e61b7657\",\"verdict\":\"reject\",\"review\":[{\"severity\":\"high\",\"file\":\"client/src/styles/settings-cards.css\",\"finding\":\"Disabled fields render white: base rule L60 specificity (0,6,1) beats :disabled rule L64 (0,5,1), both !important. Fix: raise L64 weight or add :enabled to L60.\"},{\"severity\":\"medium\",\"file\":\"client/src/test/settings-design-check.test.ts\",\"finding\":\"Header cites e2e/flows/design-check-settings.spec.ts as proof of the cascade; B3 covered only by regexes on CSS source, which cannot see specificity. Add computed-style check in a real browser (border at least 3:1, white fill, different fill when disabled).\"},{\"severity\":\"medium\",\"file\":\"client/src/components/external/NewIssueModal/types.ts\",\"finding\":\"Dead code after C2: ModePalette.textStrong and stripe unread; doc comments on L33-39 stale. Remove or fix comments.\"},{\"severity\":\"low\",\"file\":\"client/src/components/external/NewIssueModal/ModalShell.note.test.tsx\",\"finding\":\"4.5:1 check uses hard-coded hex literals instead of reading tokens from weather-deck.css.\"},{\"severity\":\"low\",\"file\":\"client/src/components/settings/ActionsConfigRow.tsx\",\"finding\":\"Inline bundled palette entry never renders (overridden with !important). Also project-dialogs.css L56 chip 13px on touch vs 12px in Settings.\"},{\"severity\":\"low\",\"file\":\"client/src/styles/settings-cards.css\",\"finding\":\"L46 width:100% !important stretches short number fields (Codextender port, 100px) to card width; exclude [type=number] or drop the unused width.\"}],\"misfit_verdicts\":[]}\n"
+        },
+        {
+          "review_type": "code",
+          "status": "completed",
+          "findings_count": 2,
+          "findings": [
+            {
+              "severity": "low",
+              "category": null,
+              "file": "client/src/components/settings/ActionsConfigRow.tsx",
+              "line": null,
+              "finding": "StateBadge inline Bundled palette entry is overridden by settings-cards.css (!important); dead inline value. Optional cleanup.",
+              "suggestion": null,
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": null,
+              "file": "client/src/components/external/NewIssueModal/types.ts",
+              "line": null,
+              "finding": "ModePalette.textStrong and stripe are now only read by palette.test.ts; optional removal.",
+              "suggestion": null,
+              "source": "code-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-17T03:09:07.651245+00:00",
+          "disposition": null,
+          "recorded_by": "code-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": null,
+          "model_tier": "opus",
+          "verdict": "pass",
+          "reviewed_commit": "104df056f05ba1864e5b1a4d141abe5895bd34cb",
+          "payload_sha256": "0a607add7fe3c0a83e031f1557c8fb52db32378a8133b9d0131a5e87ce9bf4c6",
+          "payload_reviewed_commit": "104df056f05ba1864e5b1a4d141abe5895bd34cb"
         }
       ]
     },
