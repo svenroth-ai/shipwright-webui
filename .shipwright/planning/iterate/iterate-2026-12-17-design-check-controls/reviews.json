@@ -30,29 +30,19 @@
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 1,
-      "findings": [
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": "client/e2e/flows/design-check-controls.spec.ts",
-          "line": 306,
-          "finding": "The filled-tile exception is wider than the spec: filled = t.bg !== rgba(0, 0, 0, 0) accepts any title-bar tool with a background. Non-blocking: every tool is bordered today and a bordered tool must match the first one.",
-          "suggestion": "Use the filled branch only for the back arrow.",
-          "source": "code-reviewer"
-        }
-      ],
+      "findings_count": 0,
+      "findings": [],
       "provider": null,
-      "completed_at": "2026-12-17T01:36:41.761698+00:00",
+      "completed_at": "2026-12-17T02:13:46.751175+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": "structured",
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "07e85651f36a9d008e869bd91e627804870737d2",
-      "payload_sha256": "7c8feb46167f0c5b7b72ebd898c7f132b7f644155b99516b61bb2687d9c85185",
-      "payload_reviewed_commit": "07e85651f36a9d008e869bd91e627804870737d2",
+      "reviewed_commit": "90865809467962e92dd98c1ae8fe2b1c1bd90492",
+      "payload_sha256": "dbc9f0bf2b12516c0a0b7d73f84fcd4569e066d91f1612ef44490ec2fa51755e",
+      "payload_reviewed_commit": "90865809467962e92dd98c1ae8fe2b1c1bd90492",
       "superseded": [
         {
           "review_type": "code",
@@ -199,6 +189,60 @@
           "reviewed_commit": "917bc2e81055c0f630589064d22bfac6d63e77c6",
           "payload_sha256": "26cf788c410278702a0d75abd2a044dc808b052c4108ac9fc1424adf70f3b700",
           "payload_reviewed_commit": "917bc2e81055c0f630589064d22bfac6d63e77c6",
+          "misfit_verdicts": [
+            {
+              "kind": "verdict",
+              "scope": "client/e2e/flows/117-board-desk.spec.ts::keeps the Commit column and the green Launch::FR-01.38",
+              "reason_code": "accept"
+            },
+            {
+              "kind": "verdict",
+              "scope": "client/src/components/external/TaskList.test.tsx::shows the green, labelled Launch of a card and keeps the Commit column from tablet width::FR-01.38",
+              "reason_code": "accept"
+            },
+            {
+              "kind": "verdict",
+              "scope": "client/src/components/shipslog/LogEntryRows.touch.test.tsx::keeps the raw state word for a mouse::FR-01.38",
+              "reason_code": "accept"
+            },
+            {
+              "kind": "verdict",
+              "scope": "client/src/lib/sessionStateLabel.test.ts::keeps the raw state word for a mouse::FR-01.38",
+              "reason_code": "accept"
+            },
+            {
+              "kind": "verdict",
+              "scope": "client/src/lib/sessionStateLabel.test.ts::reads as plain words on touch::FR-01.38",
+              "reason_code": "accept"
+            }
+          ]
+        },
+        {
+          "review_type": "code",
+          "status": "completed",
+          "findings_count": 1,
+          "findings": [
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "client/e2e/flows/design-check-controls.spec.ts",
+              "line": 306,
+              "finding": "The filled-tile exception is wider than the spec: filled = t.bg !== rgba(0, 0, 0, 0) accepts any title-bar tool with a background. Non-blocking: every tool is bordered today and a bordered tool must match the first one.",
+              "suggestion": "Use the filled branch only for the back arrow.",
+              "source": "code-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-17T01:36:41.761698+00:00",
+          "disposition": null,
+          "recorded_by": "code-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": null,
+          "model_tier": "opus",
+          "verdict": "pass",
+          "reviewed_commit": "07e85651f36a9d008e869bd91e627804870737d2",
+          "payload_sha256": "7c8feb46167f0c5b7b72ebd898c7f132b7f644155b99516b61bb2687d9c85185",
+          "payload_reviewed_commit": "07e85651f36a9d008e869bd91e627804870737d2",
           "misfit_verdicts": [
             {
               "kind": "verdict",
