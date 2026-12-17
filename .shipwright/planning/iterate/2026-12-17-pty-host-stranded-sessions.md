@@ -57,3 +57,11 @@ The design above stands; these changes are binding and supersede it where they d
 8. **Modules.** New `pty-host/hosted-keys-store.ts` and `pty-host/stranded-guard.ts`; `selectPtySpawn` moves to `pty-host/select-pty-spawn.ts` and `adoptAll` to `pty-host/host-adopt.ts` (importers updated; no re-export, to avoid an import cycle). Each touched baseline file (`pty-manager.ts`, `routes.ts`, `ws-upgrade-handler.ts`, `index.ts`) gets one await line and is offset in the same file.
 9. **Tests are real.** AC-1 runs against a genuine host PROCESS (real node-pty shell) whose compiled protocol and core files are rewritten to the version-3 wire behaviour (supports only 3, answers any other hello with `auth_failed`), not a mock and not a copy of the old sources (those are not guaranteed to exist in a shallow CI checkout).
 10. **Limits added.** Rolling the server back to a protocol-3 build leaves a protocol-4 host unusable for it (rollback cost, documented). Two servers on one data dir stay unsupported. A v3 host lacks the `killRequested` grace change.
+
+## Internal Architecture Review (architecture-internal-reviewer)
+- **Ran:** yes (late: the pass was missed before the build and run after the cascade; no finding required rework)
+- **Severity:** medium
+- **Summary:** Building something is justified; the smaller variant "handshake plus wildcard refusal, no per-key file" would have sufficed for an opt-in trial, but keeping the built option is fine.
+- **Findings:** necessity, low, no rework (options 1, 3, 5 rightly out) · smallest-option, medium, disclosed (judgement call, keep) · complexity-cost, medium, disclosed (retire the modules together with keep mode if the trial fails; the wiring fence test guards the gate) · completeness, medium, disclosed (the 409 message should name the manual remedy, ending the host process via the pid in host.json; follow-up) · completeness, low, disclosed (assistant-work answers a plain start_failed; a distinguishable code needs a versioned contract) · security, low, no action (drop protocol 3 from SUPPORTED_PROTOCOLS once v3 hosts are gone).
+- **Known limitations:** the five disclosed items above.
+- **Status:** 0 fixed, 5 disclosed, 0 declined
