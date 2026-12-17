@@ -160,10 +160,9 @@ describe("selectPtySpawn: the stranded guard", () => {
     spawn("sh", [], { cwd: ".", key: "task-1" });
     dead = true;
     exits[0]!({ exitCode: -1 }); // the link dropped: the session may live on in the host
-    expect(() => spawn("sh", [], { cwd: ".", key: "task-1" })).toThrow(PtyStrandedError);
-    await (await choice).ensureTerminalAllowed("task-1"); // the host endpoint refuses: gone
+    await (await choice).ensureTerminalAllowed("task-1"); // the FIRST open after the drop already asks the host: gone
     expect(() => spawn("sh", [], { cwd: ".", key: "task-1" })).not.toThrow();
     expect(inProc).toHaveBeenCalledTimes(1);
-    expect(new HostedKeysStore(path.join(dir, "pty-host"), () => {}).read().keys ?? []).not.toContain("task-1");
+    expect(new HostedKeysStore(path.join(dir, "pty-host"), () => {}).read()).toEqual({ state: "ok", keys: new Set() });
   });
 });

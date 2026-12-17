@@ -113,7 +113,11 @@ export async function selectPtySpawn(o: HostLauncherOptions & {
     return inner(shell, args, opts);
   };
 
-  const ensureTerminalAllowed = (taskId: string): Promise<void> => guard.ensureAllowed(taskId);
+  const ensureTerminalAllowed = (taskId: string): Promise<void> => {
+    // The link dropped while this server held the key: it may live on in the host, so check it NOW (not on the second open).
+    if (host?.isDead() && hostedKeys.has(taskId)) guard.strand([taskId]);
+    return guard.ensureAllowed(taskId);
+  };
 
   if (o.enabled) {
     try {
@@ -159,8 +163,8 @@ export async function selectPtySpawn(o: HostLauncherOptions & {
           h.detach();
         },
         adoptSessions: async (m, isKnownTask) => {
-          if (!keep) return []; // adoption belongs to keep mode (a non-keeping server would just kill them at shutdown)
-          manager = m;
+          manager = m; // also without keep: the on-demand takeover of a leftover session needs the table
+          if (!keep) return []; // boot adoption belongs to keep mode (a non-keeping server would just kill them at shutdown)
           const adopted: string[] = [];
           for (const { info, pty } of await h.adoptDetached()) {
             // A task that already has a pty (or a program that is no longer allowed) must not get a second one.
