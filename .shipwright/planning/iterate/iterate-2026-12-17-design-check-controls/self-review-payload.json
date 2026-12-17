@@ -1,0 +1,9 @@
+{"items":[
+{"name":"Spec Compliance","verdict":"pass","note":"A1-A7, C1, C3 each have a test; 8 new ACs in FR-01.38."},
+{"name":"Test Coverage","verdict":"pass","note":"vitest, e2e design-check-controls spec, fences."},
+{"name":"Security","verdict":"pass","note":"No new input surface; tooltip text is set via textContent."},
+{"name":"Error Handling","verdict":"pass","note":"Tooltip layer fails toward no tooltip; palette return focus checks isConnected."},
+{"name":"Performance Basics","verdict":"pass","note":"One document-level listener set, 350ms delay timer."},
+{"name":"Naming & Structure","verdict":"pass","note":"Shared primitives in common/, files under 300 lines."},
+{"name":"Affected Boundaries","verdict":"pass","note":"Radix menu triggers, terminal keys, palette focus checked in e2e."},
+{"name":"Test Hygiene Probe","verdict":"pass","note":"Pinned old-look tests changed because the requirement changed, assertions kept strict."}]}
