@@ -1,0 +1,44 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-17-lost-controls",
+    "revision": "3aec79aa5945025d52929fddaa18c3e72c4593050d0a221edb6782e4227c33e4",
+    "screens": [
+      {
+        "id": "task-detail-mission",
+        "route": "/tasks/142200ba-6b65-48e5-9883-194d5fab8175",
+        "state": "task detail, Mission tab of a finished task: the page now scopes its launch coordinator to the task id; the Mission pull request status pill and the Inbox Dismiss states are covered by the e2e screenshots",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "9a2477f72b0d2a71658b54411bfdc091f0916bdb2ca631aaa2bc282888bd31cf",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "42bf388a468d8465ea45d76826a6b220e3f8d31cbfd569c666b0493017e1e47c",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "0a50fdeefefea30182c6e472f3129712f6b703c00eb741fcc52453ccee940030",
+    "verdict": "approve",
+    "scope": "The diff has two visible changes: a live PR status pill on the Mission tab (delivery row and artifact panel) and an Inbox Dismiss for ask_tool rows. The launch-cancel change has no visual effect. I opened all 10 images. The capture shows the real Mission tab at 1440 and 390. The 8 e2e shots cover the Open pill (desktop delivery and panel, phone delivery) and Dismiss (details, hover zone, tablet menu, phone list and sheet). No design applies.",
+    "screens": {
+      "task-detail-mission": {
+        "desktop": {
+          "layout": "Real capture: three columns intact. The delivery row wraps its statement at full width, with #765 on the right and Commit below. No clipping or horizontal overflow, and no live pill (status not determined, which the spec allows). E2e: the Open pill stacks under #7 without squeezing the statement. The panel row shows '#7 Open' inline with 8px spacing. Recorded 'pending merge' and live 'Open' are both labelled.",
+          "usability": "Text is legible and the amber pill has its text label, so status is not shown by colour alone. The #N link, the Commit button and Launch in the header stay visible and reachable. Dismiss in Inbox details is a quiet secondary next to the primary 'Answer in the terminal'. The wide-row hover zone keeps one primary button. In the tablet menu Dismiss is the last item in red, and the text question row has none."
+        },
+        "phone": {
+          "layout": "Real capture: the tab bar, the 3x2 'Where it stands' grid and the scrolled run-result card fit 390px with no horizontal overflow. The delivery row's #765 sits below the card's internal scroll fold (it scrolls inside the card, not clipped). E2e phone delivery shows the full row: pending merge, then the statement, then #7 with Open stacked to the right and Commit below. The statement keeps its width.",
+          "usability": "All text is legible. The PR link, the pill and Commit can be reached by scrolling inside the card. The Launch button in the header stays visible. In the phone Inbox, the actions sheet lists Dismiss last in red with Cancel. The tap target is asserted at 44px or more in the spec. The phone list shot shows rows with three-dot menus, and the ask_tool row is below the fold there; it is reached through the sheet."
+        }
+      }
+    }
+  }
+}
