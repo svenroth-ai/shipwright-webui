@@ -109,10 +109,13 @@ export function LaunchCoordinatorProvider({
   const tokenRef = useRef(0);
   const pendingTokenRef = useRef<number | null>(null);
   const [scope, setScope] = useState(scopeKey);
+  const scopeRef = useRef(scopeKey);
+  scopeRef.current = scopeKey;
   if (scope !== scopeKey) {
     setScope(scopeKey);
     // undefined -> id is the page resolving its task, not a switch.
     if (pendingLaunch && scope !== undefined) {
+      pendingTokenRef.current = null;
       setPendingLaunch(null);
       setLastCancelReason("task-change");
     }
@@ -121,8 +124,14 @@ export function LaunchCoordinatorProvider({
   // Mirror of the state for consumeLaunch's identity check (derived, so a discarded render cannot leave it wrong).
   pendingTokenRef.current = pendingLaunch?.launchToken ?? null;
 
+  // Bound to the scope it was created in: a CTA awaits POST /launch and only then calls this, so a click on task A
+  // that resolves after the person moved to task B arrives here with A's (stale) scope and is dropped.
   const dispatchAutoLaunch = useCallback(
     (commands: CopyCommandForms, resume: boolean): number => {
+      if (scope !== undefined && scopeRef.current !== scope) {
+        setLastCancelReason("task-change");
+        return 0;
+      }
       tokenRef.current += 1;
       const token = tokenRef.current;
       pendingTokenRef.current = token;
@@ -134,7 +143,7 @@ export function LaunchCoordinatorProvider({
       });
       return token;
     },
-    [pendingTimeoutMs],
+    [scope, pendingTimeoutMs],
   );
 
   const consumeLaunch = useCallback((token: number) => {

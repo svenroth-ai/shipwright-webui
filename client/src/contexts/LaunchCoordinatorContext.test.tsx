@@ -82,6 +82,8 @@ describe("LaunchCoordinatorProvider scopeKey (task switch)", () => {
     view.rerender(ui("task-B", "launch-for-B"));
 
     expect(get().pendingLaunch?.commands.posix).toBe("launch-for-B");
+    // A's launch was cancelled by the switch (B's dispatch alone would not set this reason).
+    expect(get().lastCancelReason).toBe("task-change");
   });
 
   it("a launch cancelled by A to B does not come back when returning to A", () => {
@@ -136,5 +138,29 @@ describe("LaunchCoordinatorProvider consumeLaunch", () => {
     view.rerender(ui("task-B"));
     act(() => get().consumeLaunch(token));
     expect(get().lastCancelReason).toBe("task-change");
+  });
+
+  it("drops a dispatch that task A's click makes after the person moved to task B (POST still in flight)", () => {
+    const { view, ui, get } = setup("task-A");
+    const staleDispatch = get().dispatchAutoLaunch; // what task A's CTA holds while its POST /launch is in flight
+    view.rerender(ui("task-B"));
+
+    let token = -1;
+    act(() => {
+      token = staleDispatch(COMMANDS, false);
+    });
+
+    expect(token).toBe(0);
+    expect(get().pendingLaunch).toBeNull();
+    expect(get().lastCancelReason).toBe("task-change");
+  });
+
+  it("still accepts a dispatch made under the current task", () => {
+    const { view, ui, get } = setup("task-A");
+    view.rerender(ui("task-B"));
+    act(() => {
+      get().dispatchAutoLaunch(COMMANDS, false);
+    });
+    expect(get().pendingLaunch).not.toBeNull();
   });
 });

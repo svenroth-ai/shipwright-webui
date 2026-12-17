@@ -25,8 +25,9 @@ const PILL: Record<KnownState, { label: string; status: "ok" | "warn" | "err" | 
 };
 
 function LivePill({ prUrl }: { prUrl: string }) {
-  const { data } = usePrStatus(prUrl);
-  const state = data?.state;
+  const { data, isError } = usePrStatus(prUrl);
+  // React Query keeps the last good data when a refetch fails: a failed lookup must not leave an old pill standing.
+  const state = isError ? undefined : data?.state;
   if (!state || !Object.prototype.hasOwnProperty.call(PILL, state)) return null;
   const pill = PILL[state as KnownState];
   return (

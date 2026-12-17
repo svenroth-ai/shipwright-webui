@@ -20,8 +20,10 @@ import { RunResultCard } from "./RunResultCard";
 
 const URL_OK = "https://github.com/o/r/pull/7";
 
+let lastClient: QueryClient;
 function wrap(node: React.ReactElement) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  lastClient = qc;
   return render(<QueryClientProvider client={qc}>{node}</QueryClientProvider>);
 }
 
@@ -44,32 +46,37 @@ describe("MissionPrStatus", () => {
   });
 
   // @covers FR-01.04
-  it("shows no pill when the state is unknown or the request fails", async () => {
+  it("shows no pill when the state is unknown or the request fails (after the lookup has settled)", async () => {
     getPrStatus.mockResolvedValueOnce({ state: "unknown", merged: false });
     const first = wrap(<MissionPrStatus prUrl={URL_OK} />);
-    await waitFor(() => expect(getPrStatus).toHaveBeenCalled());
+    await waitFor(() => expect(lastClient.getQueryState(["pr-status", URL_OK])?.status).toBe("success"));
     expect(first.container.querySelector(".mc-pr-status")).toBeNull();
     first.unmount();
     getPrStatus.mockRejectedValueOnce(new Error("offline"));
     const second = wrap(<MissionPrStatus prUrl={URL_OK} />);
-    await waitFor(() => expect(getPrStatus).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(lastClient.getQueryState(["pr-status", URL_OK])?.status).toBe("error"));
     expect(second.container.querySelector(".mc-pr-status")).toBeNull();
   });
 
   // @covers FR-01.04
-  it("never asks the server about a URL that is not a GitHub pull request over https", () => {
-    for (const bad of ["http://github.com/o/r/pull/7", "https://example.com/o/r/pull/7", "javascript:alert(1)", "", null, undefined]) {
-      wrap(<MissionPrStatus prUrl={bad} />);
-    }
-    expect(getPrStatus).not.toHaveBeenCalled();
+  it("removes a pill that was shown when a later lookup fails", async () => {
+    getPrStatus.mockResolvedValueOnce({ state: "open", merged: false });
+    const view = wrap(<MissionPrStatus prUrl={URL_OK} />);
+    expect(await screen.findByTestId("mission-pr-status-open")).toBeInTheDocument();
+    getPrStatus.mockRejectedValueOnce(new Error("offline"));
+    await lastClient.refetchQueries({ queryKey: ["pr-status", URL_OK] });
+    await waitFor(() => expect(view.container.querySelector(".mc-pr-status")).toBeNull());
   });
 
   // @covers FR-01.04
-  it("shows the live state even when the recorded delivery state says something else (or the same)", async () => {
-    getPrStatus.mockResolvedValue({ state: "merged", merged: true });
-    wrap(<MissionPrStatus prUrl={URL_OK} />);
-    expect(await screen.findByTestId("mission-pr-status-merged")).toBeInTheDocument();
+  it("never asks the server about a URL that is not a GitHub pull request over https", async () => {
+    for (const bad of ["http://github.com/o/r/pull/7", "https://example.com/o/r/pull/7", "https://github.com/o/r/pull/0", "javascript:alert(1)", "", null, undefined]) {
+      wrap(<MissionPrStatus prUrl={bad} />).unmount();
+    }
+    await new Promise((r) => setTimeout(r, 0)); // a deferred fetch would show up by now
+    expect(getPrStatus).not.toHaveBeenCalled();
   });
+
 });
 
 const COMMIT: CommitArtifact = {
@@ -95,5 +102,15 @@ describe("Mission PR links carry the live status", () => {
       <RunResultCard rows={[]} delivery={{ kind: "delivery", text: "Done.", commands: [], artifact: "commit" }} commitArtifact={COMMIT} />,
     );
     expect(await screen.findByTestId("mission-pr-status-closed")).toBeInTheDocument();
+  });
+
+  // @covers FR-01.04
+  it("the live status stands beside the recorded delivery state and does not replace it", async () => {
+    getPrStatus.mockResolvedValue({ state: "merged", merged: true });
+    wrap(
+      <RunResultCard rows={[]} delivery={{ kind: "delivery", text: "Done.", commands: [], artifact: "commit" }} commitArtifact={COMMIT} />,
+    );
+    expect(await screen.findByTestId("mission-pr-status-merged")).toBeInTheDocument();
+    expect(screen.getByTestId("run-result-delivery")).toHaveTextContent(/pending merge/i);
   });
 });

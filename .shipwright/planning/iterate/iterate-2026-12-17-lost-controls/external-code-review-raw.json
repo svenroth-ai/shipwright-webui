@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "openai": {
+      "feedback": "1. **Category: spec \u00b7 Severity: medium**  \n   `client/src/pages/inbox/InboxRow.tsx:65`  \n   **Finding:** Dismiss is available through the narrow row\u2019s action menu and through the details dialog. The wide desktop row still has no direct menu path to Dismiss. The 1440 px test explicitly expects a single action button and verifies Dismiss separately in the details dialog, leaving the desktop row-menu part of AC\u20111 unmet.  \n   **Suggestion:** Expose the row\u2019s overflow menu at desktop widths while preserving \u201cAnswer in the terminal\u201d as the sole primary action. Add a 1440 px test that dismisses the question through that menu.\n\n2. **Category: bug \u00b7 Severity: high**  \n   `client/src/contexts/LaunchCoordinatorContext.tsx:125`  \n   **Finding:** The scope reset clears a launch already queued when the task changes. The stable `dispatchAutoLaunch` callback still accepts a late completion from task A after B has mounted. A user can start A\u2019s async launch request, switch to B before it resolves, and have A\u2019s response queue A\u2019s command in B\u2019s coordinator. The switch tests queue A\u2019s command before navigation, so they miss this sequence.  \n   **Suggestion:** Bind the launch request to the task scope at initiation and discard its completion if that scope has since been left. Test a deferred A response resolving after B has mounted and verify that B\u2019s own launch remains queued.\n\n3. **Category: spec \u00b7 Severity: medium**  \n   `client/src/components/external/mission/MissionPrStatus.tsx:28`  \n   **Finding:** The pill reads only `data`. React Query retains the last successful data when a background refetch fails, so an earlier Open or Draft pill can remain visible after the status request fails. AC\u20112 requires the pill to disappear while the PR link stays usable.  \n   **Suggestion:** Suppress the pill when the query reports an error. Test a successful lookup followed by a failed refetch and verify that the link remains.\n\n4. **Category: test \u00b7 Severity: low**  \n   `client/src/components/external/mission/MissionPrStatus.test.tsx:50`  \n   **Finding:** The unknown/error test waits for the request to start and then checks for an absent pill. It can pass while the component is still loading, before it processes `unknown` or the rejection.  \n   **Suggestion:** Wait for the query to settle in each case before asserting that the pill is absent.\n\n**Overall assessment: ship-with-fixes.** I reviewed the supplied diff statically. The late launch completion can carry a command across tasks, and the Inbox menu and PR error state need changes to meet their acceptance criteria.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    },
+    "glm": {
+      "feedback": "## Review\n\nI read the diff against the three acceptance criteria and the review-record claims. The implementation is solid overall \u2014 the render-time scope reset in the coordinator is the right StrictMode-safe pattern, the https/GitHub-URL guard is done correctly, and the dismiss error path (details stay open, inline error, pending guard) matches what the external review asked for. A few concrete issues:\n\n- **Category: test** \u2014 **Severity: medium**\n- File: `client/src/contexts/LaunchCoordinatorContext.test.tsx` \u2014 test `\"does not cancel a launch the new task's own effect dispatches in the switching commit\"`\n- Finding: This test cannot fail without the fix. If the scope-clear were removed entirely, the `dispatchAutoLaunch` for B in the child effect simply *overwrites* the pending entry, and `pendingLaunch?.commands.posix === \"launch-for-B\"` still passes. The test therefore validates nothing about the fix (the spec's AC-3 second clause and the external-review claim \"already tested\" are both wrong about this).\n- Suggestion: Also assert the cancellation happened before B's dispatch \u2014 e.g. verify `lastCancelReason` is `\"task-change\"` after the rerender (it is only ever set by the fix in this sequence; `dispatchAutoLaunch` does not reset it), or capture the coordinator value mid-sequence.\n\n- **Category: test** \u2014 **Severity: low**\n- File: `client/src/components/external/mission/MissionPrStatus.test.tsx` \u2014 test `\"shows no pill when the state is unknown or the request fails\"`\n- Finding: The `waitFor` only waits for `getPrStatus` to be *called*, then unmounts. If the fetch resolves after the unmount, a broken implementation that renders a pill for `unknown` would never get the chance \u2014 the assertion passes vacuously.\n- Suggestion: Wait for query resolution (e.g. `await waitFor(() => expect(getPrStatus.mock.results[0]?.value).resolves)` or a short resolved-promise flush) before asserting `.mc-pr-status` is null.\n\n- **Category: edge-case** \u2014 **Severity: low**\n- File: `client/src/contexts/LaunchCoordinatorContext.tsx` \u2014 the render-time clear block\n- Finding: The task-change clear calls `setPendingLaunch(null)` but does not reset `pendingTokenRef.current`. The safety comes from the derived mirror line re-running on the follow-up render (where `pendingLaunch` is null), so the committed value is correct \u2014 but during the intermediate render the ref still holds A's token. This currently works because `consumeLaunch` is only ever called from post-commit effects, but the two mechanisms are coupled by timing, not by construction.\n- Suggestion: Move the reset into the task-change branch itself (`pendingTokenRef.current = null` next to `setPendingLaunch(null)`) so the ref and the state change atomically; the derived mirror then just backstops the dispatch path.\n\n- **Category: spec** \u2014 **Severity: low**\n- File: `client/src/pages/inbox/useAskDismiss.ts` vs. the miniplan (`2026-12-17-lost-controls-miniplan.md`, item 2)\n- Finding: The miniplan says `useAskDismiss` wraps the existing `useDismissInboxItem` hook; the implementation builds a fresh `useMutation` around `dismissInboxItem` instead. Functionally equivalent and arguably cleaner, but it's a deviation from the recorded plan (the external-review discussion of `useDismissInboxItem` assumed the wrapper existed).\n- Suggestion: Either update the miniplan/PR-body note to record the deviation, or route through `useDismissInboxItem` as planned; either way it should be documented so the review trail matches the code.\n\n- **Category: bug** \u2014 **Severity: low**\n- File: `client/src/pages/TaskDetailPage.tsx` \u2014 the `readerCancelTimerRef` effect\n- Finding: The comment about cancelling on task switch is placed *after* the returned cleanup function in the diff, which reads like it documents the dependency change but is actually orphaned from the effect body. Trivial now, but the effect's cleanup now also runs on taskId change \u2014 verify nothing else in that effect body assumed mount-only semantics (e.g. one-time WebSocket wiring) that now re-initializes mid-session on a task switch.\n- Suggestion: Move the comment above the cleanup and re-check every statement in that effect for idempotent re-run on `[taskId]` change.\n\nThings I checked and found sound: the `leading` swipe-action fix (Dismiss can't become leading when `task` is undefined), the `undefined \u2192 first id` guard, the A\u2192B\u2192A case, the fixed `PILL` table (no server-string interpolation into class names), the `isGithubPullUrl` mirror gating the status request while the anchor keeps its broader https check (matches AC-2's \"link still opens\"), the query-key extraction (`INBOX_QUERY_KEY` identical to the old literal, so no cache-key regression), and the E2E dismissal fixture's id extraction (`split(\"/\").at(-2)` is correct for a `/dismiss`-suffixed path).\n\nOverall: ship-with-fixes \u2014 the code is correct in behavior, but one of the load-bearing tests doesn't actually discriminate the fix, and the coordinator's token-ref coupling should be tightened.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "openrouter",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "code",
+  "capture": {
+    "run_id": "iterate-2026-12-17-lost-controls",
+    "at": "2026-12-17T20:15:02.697271+00:00"
+  },
+  "verdicts": {
+    "openai": "revise",
+    "glm": "revise"
+  },
+  "statuses": {
+    "openai": "success",
+    "glm": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=revise, openai=revise"
+  }
+}

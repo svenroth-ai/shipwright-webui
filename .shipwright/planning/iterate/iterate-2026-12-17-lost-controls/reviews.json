@@ -124,15 +124,43 @@
     },
     "spec": {
       "review_type": "spec",
-      "status": "pending",
+      "status": "completed",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-17T20:14:38.308230+00:00",
       "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "f924f4232e7138f5572d6cc851c0edc8fc7c97ce",
+      "ac_verdicts": [
+        {
+          "ac": "FR-01.04.AC01",
+          "verdict": "matches",
+          "diff_location": "client/src/pages/inbox/useAskDismiss.ts:22",
+          "reason": "An ask_tool row now offers a dismiss action (row menu, swipe, details) that POSTs the tool-use id; project/title rows unchanged.",
+          "weakens": false
+        },
+        {
+          "ac": "FR-01.04.AC08",
+          "verdict": "matches",
+          "diff_location": "client/src/components/external/mission/MissionPrStatus.tsx:581",
+          "reason": "Both Mission PR links carry a live Open/Merged/Closed/Draft pill from pr-status, nothing when unknown or failed, and the link stays. The new text drops the transcript card size requirement because that surface is retired; it does not narrow the status promise.",
+          "weakens": false
+        },
+        {
+          "ac": "FR-01.10.AC04",
+          "verdict": "matches",
+          "diff_location": "client/src/contexts/LaunchCoordinatorContext.tsx:833",
+          "reason": "The scopeKey change clears the pending launch (task-change) alongside the unchanged second-tab, page-leave and 30 s timeout paths. The late-consume token guard and the taskId-keyed reader timer cleanup prevent a later injection. The new text adds a case and drops none.",
+          "weakens": false
+        }
+      ],
+      "payload_sha256": "5c0d44b825b4eb1bae86942caf5f63ac56d1386b4c5018ce277b236745199ec2",
+      "payload_reviewed_commit": "f924f4232e7138f5572d6cc851c0edc8fc7c97ce"
     },
     "plan_internal": {
       "review_type": "plan_internal",

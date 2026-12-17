@@ -8,7 +8,7 @@ Run ID: iterate-2026-12-17-lost-controls (change, medium). Spec: `2026-12-17-los
    - edit `client/src/pages/TaskDetailPage.tsx`: pass `scopeKey={taskId}`.
    - tests: `LaunchCoordinatorContext.test.tsx` (new or extend): dispatch for A, rerender with scopeKey B -> pending null, reason `task-change`; same key rerender keeps it; a dispatch after the switch survives; timeout path unchanged. Fails without the fix.
 2. Inbox dismiss (ask_tool only)
-   - new `client/src/pages/inbox/useAskDismiss.ts`: wraps `useDismissInboxItem`; returns `{ dismiss, dismissing }` for an `ask_tool` item, `null` otherwise.
+   - new `client/src/pages/inbox/useAskDismiss.ts`: builds its own `useMutation` around `dismissInboxItem` (deviation: about 12 existing tests mock `hooks/useExternalInbox` without a `useDismissInboxItem` export, so the hook module cannot be used there; the query key moved to `hooks/inboxQueryKey.ts`); returns `{ dismiss, dismissing }` for an `ask_tool` item, `null` otherwise.
    - edit `InboxCard.tsx` (call the hook, pass `onDismiss` to row and dialog), `InboxRow.tsx` (optional `onDismiss`: last action `{id:"dismiss", label:"Dismiss", icon:X, danger:true}`), `InboxDetailDialog.tsx` (optional `onDismiss`: `ax-btn2` "Dismiss" in the foot, closes the details).
    - edit `InboxPage.test.tsx` stale assertion text (the removed "dismiss-tu-A" check) to the new decision; new `InboxCard.dismiss.test.tsx`: ask_tool row exposes Dismiss and POSTs the toolUseId; text_question/terminal_prompt/phase_gate rows do not; details button works; pending disables. Fails without the fix.
    - no change to `InboxPage.tsx`, `AssistantItems*`, `components/org/*` (draft #769 is merged, but these stay untouched).

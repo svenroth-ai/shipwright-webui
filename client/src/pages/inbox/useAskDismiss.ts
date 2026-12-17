@@ -6,6 +6,7 @@
  * waits. Only the `ask_tool` kind has such a route: a text question clears
  * itself when answered (FR-01.04) and the other kinds are read-only hand-offs.
  */
+import { useRef } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { INBOX_QUERY_KEY } from "../../hooks/inboxQueryKey";
@@ -20,6 +21,7 @@ export interface AskDismiss {
 
 export function useAskDismiss(item: InboxItem): AskDismiss | null {
   const qc = useQueryClient();
+  const inFlight = useRef(false); // set synchronously: two activations before the re-render must send ONE request
   const mutation = useMutation({
     mutationFn: dismissInboxItem,
     onSuccess: () => qc.invalidateQueries({ queryKey: INBOX_QUERY_KEY }),
@@ -27,7 +29,13 @@ export function useAskDismiss(item: InboxItem): AskDismiss | null {
   if (item.kind !== "ask_tool") return null;
   const toolUseId = item.toolUseId;
   return {
-    dismiss: () => (mutation.isPending ? Promise.resolve(false) : mutation.mutateAsync(toolUseId).then(() => true, () => false)),
+    dismiss: () => {
+      if (inFlight.current) return Promise.resolve(false);
+      inFlight.current = true;
+      return mutation.mutateAsync(toolUseId).then(() => true, () => false).finally(() => {
+        inFlight.current = false;
+      });
+    },
     dismissing: mutation.isPending,
     failed: mutation.isError,
   };
