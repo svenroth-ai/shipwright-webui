@@ -1,0 +1,184 @@
+{
+  "run_id": "iterate-2026-12-17-pty-host-stranded-sessions",
+  "date": "2026-12-17T07:19:10.597755Z",
+  "event_at": "2026-12-16T22:33:55.782645+00:00",
+  "type": "feature",
+  "complexity": "medium",
+  "prior_source": "default",
+  "branch": "iterate/pty-host-stranded-sessions",
+  "spec": ".shipwright/planning/iterate/2026-12-17-pty-host-stranded-sessions.md",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-17-pty-host-stranded-sessions",
+  "declared_removals": [],
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": [
+    "touches_io_boundary"
+  ],
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "A host of the previous protocol is still used and its terminal re-adopted by a new server (real host process, same pid, input works)",
+        "disposition": "tested",
+        "evidence": "server/src/pty-host/host-legacy.integration.test.ts::the new server keeps using it: same host, session listed and re-adopted, input still works"
+      },
+      {
+        "behavior": "A version difference is told apart from a wrong password; a wrong token never cycles versions",
+        "disposition": "tested",
+        "evidence": "server/src/pty-host/host-negotiate.test.ts::a wrong token fails after the challenge and never cycles through versions"
+      },
+      {
+        "behavior": "An unsupported hello is answered protocol_mismatch with the host protocol, before any challenge",
+        "disposition": "tested",
+        "evidence": "server/src/pty-host/host-protocol-compat.test.ts::answers an unsupported protocol with protocol_mismatch and the host protocol, before any challenge"
+      },
+      {
+        "behavior": "The handshake frames are pinned so a later change cannot strand older servers",
+        "disposition": "tested",
+        "evidence": "server/src/pty-host/host-protocol-compat.test.ts::pins the handshake frames (a change here strands every older server)"
+      },
+      {
+        "behavior": "A host of the previous protocol is negotiated down after one refused hello",
+        "disposition": "tested",
+        "evidence": "server/src/pty-host/host-negotiate.test.ts::a host of the previous protocol refuses the first hello at once and is used at protocol 3"
+      },
+      {
+        "behavior": "A link must speak the negotiated version",
+        "disposition": "tested",
+        "evidence": "server/src/pty-host/host-negotiate.test.ts::a link must speak the version it negotiated: a host answering ready with another protocol is a lost link"
+      },
+      {
+        "behavior": "The hosted keys are written before the host sees the spawn and forgotten on a real exit",
+        "disposition": "tested",
+        "evidence": "server/src/pty-host/select-pty-spawn.stranded.test.ts::keep mode saves the key BEFORE the host sees the spawn, and forgets it on a real exit"
+      },
+      {
+        "behavior": "A lost link is not an exit: the key stays saved",
+        "disposition": "tested",
+        "evidence": "server/src/pty-host/select-pty-spawn.stranded.test.ts::a lost link is not an exit: the key stays saved"
+      },
+      {
+        "behavior": "A write that could not take the lock is retried, never dropped",
+        "disposition": "tested",
+        "evidence": "server/src/pty-host/hosted-keys-store.test.ts::never drops a write that could not take the lock: it is retried"
+      },
+      {
+        "behavior": "A missing or unreadable keys file is reported, not read as empty",
+        "disposition": "tested",
+        "evidence": "server/src/pty-host/hosted-keys-store.test.ts::reports a missing and an unreadable file instead of pretending nothing is hosted"
+      },
+      {
+        "behavior": "A stranded key refuses a second terminal while the host is unreachable and alive",
+        "disposition": "tested",
+        "evidence": "server/src/pty-host/stranded-guard.test.ts::refuses a stranded key while the host is unreachable and its process is alive"
+      },
+      {
+        "behavior": "An indeterminate probe is never gone; a dead host process settles it",
+        "disposition": "tested",
+        "evidence": "server/src/pty-host/stranded-guard.test.ts::an indeterminate probe is never 'gone', but a dead host process settles it"
+      },
+      {
+        "behavior": "A confirmed gone host frees the keys",
+        "disposition": "tested",
+        "evidence": "server/src/pty-host/stranded-guard.test.ts::a host that is gone (endpoint refuses) frees every key and drops them from the file"
+      },
+      {
+        "behavior": "A host check slower than the budget leaves the key refused and kills nothing",
+        "disposition": "tested",
+        "evidence": "server/src/pty-host/stranded-guard.test.ts::a host check slower than the budget leaves the key refused and nothing is killed"
+      },
+      {
+        "behavior": "A stale host list never frees a key stranded after it was requested",
+        "disposition": "tested",
+        "evidence": "server/src/pty-host/stranded-guard.test.ts::a key stranded while the host is being inspected stays stranded"
+      },
+      {
+        "behavior": "A saved key refuses a second terminal even with hosting switched off",
+        "disposition": "tested",
+        "evidence": "server/src/pty-host/select-pty-spawn.stranded.test.ts::hosting switched OFF after a keep run: a saved key still refuses a second terminal until the host is gone"
+      },
+      {
+        "behavior": "A held terminal the boot pass missed is taken over when its task is opened, never killing a newer pty",
+        "disposition": "tested",
+        "evidence": "server/src/pty-host/select-pty-spawn.stranded.test.ts::on demand: a detached session the boot pass missed is taken over when its terminal is opened; a task that got a pty meanwhile never kills it"
+      },
+      {
+        "behavior": "After a lost link the key is freed once the host is confirmed gone",
+        "disposition": "tested",
+        "evidence": "server/src/pty-host/select-pty-spawn.stranded.test.ts::link lost, then the host is confirmed gone: the key is freed for good and a terminal starts in-process"
+      },
+      {
+        "behavior": "Prewarm answers 409 terminal_still_running with a plain message",
+        "disposition": "tested",
+        "evidence": "server/src/terminal/terminal-stranded.test.ts::prewarm: 409 terminal_still_running with the plain message, and no spawn"
+      },
+      {
+        "behavior": "The WS upgrade is rejected before any handler is built",
+        "disposition": "tested",
+        "evidence": "server/src/terminal/terminal-stranded.test.ts::WS upgrade: rejected with terminal_still_running before any handler is built"
+      },
+      {
+        "behavior": "Paste-image answers 409 instead of a silent ptyWritten=false",
+        "disposition": "tested",
+        "evidence": "server/src/terminal/terminal-stranded.test.ts::paste-image: 409 terminal_still_running instead of a silent ptyWritten=false"
+      },
+      {
+        "behavior": "The assistant start route refuses with 409 and starts nothing",
+        "disposition": "tested",
+        "evidence": "server/src/external/assistant-start/start-route.stranded.test.ts::answers 409 terminal_still_running and starts nothing"
+      },
+      {
+        "behavior": "The assistant-work route takes the card back and spawns nothing on a refusal",
+        "disposition": "tested",
+        "evidence": "server/src/external/assistant-work/route-stranded.test.ts::a refused preflight takes the card back and spawns nothing"
+      },
+      {
+        "behavior": "A crashed host's leftover host.json no longer blocks pruning",
+        "disposition": "tested",
+        "evidence": "server/src/pty-host/host-runtime.test.ts::a crashed host's leftover host.json (its pid is dead) no longer blocks pruning"
+      },
+      {
+        "behavior": "The kill-request flag is cleared after the grace period when the child survives",
+        "disposition": "tested",
+        "evidence": "server/src/pty-host/host-protocol-compat.test.ts::lets the key go again after the grace period when the child survives the kill"
+      },
+      {
+        "behavior": "Boot adoption uses the same store as the terminal routes and the preflight is wired",
+        "disposition": "tested",
+        "evidence": "server/src/pty-host/boot-adoption-wiring.test.ts::the task-existence predicate reads sdkSessionsStore"
+      },
+      {
+        "behavior": "The client shows the plain sentence for a stranded terminal",
+        "disposition": "tested",
+        "evidence": "client/src/lib/prewarmIssue.test.ts::describePrewarmFailure"
+      },
+      {
+        "behavior": "Real browser run with the PTY host on: prewarm race, live replay, reattach under load",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows (3 Playwright tests, F0.5, surface_verification.json)"
+      }
+    ],
+    "counts": {
+      "testable": 28,
+      "tested": 28,
+      "untestable": 0,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "acs": 6,
+      "covered_acs": 6
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "runner": "node client/e2e/isolated-stack.mjs --project=chromium --reporter=list,json e2e/flows/fix-pty-reused-prewarm-race-smoke.spec.ts e2e/flows/v0-9-6-live-pty-replay.spec.ts e2e/flows/78-reattach-under-pty-load.spec.ts",
+    "exit_code": 0,
+    "tests_run": 3,
+    "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\pty-host-stranded-sessions\\.shipwright\\runs\\iterate-2026-12-17-pty-host-stranded-sessions\\surface_verification.log",
+    "timestamp": "2026-12-17T07:12:26.521Z",
+    "attempts": 1
+  }
+}

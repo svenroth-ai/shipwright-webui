@@ -1,0 +1,1 @@
+A task whose earlier terminal may still run in the PTY host no longer gets a second terminal beside it. Launch and Resume show a plain message instead, and the terminal is taken over as soon as the task is opened.
