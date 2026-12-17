@@ -21,6 +21,10 @@ Deleting an old snapshot cannot be undone: after the sweep the restore screen of
 
 With the default retention of 1 day (`SHIPWRIGHT_TERMINAL_SCROLLBACK_TTL_DAYS`) a stopped task that is not active (done, draft, backlog) shows a blank terminal once its snapshot is older than a day, because the snapshot is the only replay source (CLAUDE.md rule 20). The snapshot reuses the log's retention value; a separate value is a possible follow-up, not built.
 
+## Promises kept outside the frozen criterion
+
+The frozen cleanup criterion (FR-01.28, retention) is worded as outcomes and may not carry env var names or logging rules, so two promises of the older wording are stated here and remain true in code: (1) the retention period is configurable through the environment variable SHIPWRIGHT_TERMINAL_SCROLLBACK_TTL_DAYS (default 1 day) and applies to saved output and saved screens alike; (2) structured logging of the cleanup never echoes terminal content or command bytes (the snapshot sweep logs only counts: deleted, remaining, errors). Operator decision open: whether to restate both inside the criterion text (needs a signed answer, since the frozen text changes).
+
 ## Rules touched
 
 Finalize (exit snapshot) is now abortable by a user clear (it passes the clear fence). The snapshot sweep is a second, automatic, irreversible delete path next to `/clear-scrollback` (regression_guards.md entry 18 amended). The boot pass runs after PTY-host re-adoption, so an adopted running terminal counts as live.

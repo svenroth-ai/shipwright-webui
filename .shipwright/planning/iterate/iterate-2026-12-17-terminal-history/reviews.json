@@ -223,39 +223,39 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-17T18:15:40.414699+00:00",
+      "completed_at": "2026-12-17T21:12:34.488448+00:00",
       "disposition": null,
       "recorded_by": "spec-reviewer",
       "parse_status": "structured",
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "10e7cfba45064b6655fa0d67da4128ae868bd327",
+      "reviewed_commit": "ae911becabf1355d3e7e5803c08fbc2fc9314e40",
       "ac_verdicts": [
         {
           "ac": "FR-01.28.AC19",
           "verdict": "matches",
-          "diff_location": "server/src/terminal/terminal-history.ts:1102",
-          "reason": "The clear route deletes logs and snapshot, maps failure to 400/403/500, and resets the live mirror behind a clear fence that drops a flush or finalize already in progress. Doubt: on Windows the running shell's own redraw after an attach (not the server replay) can show text still on its screen, which the ADR discloses.",
+          "diff_location": "server/src/terminal/terminal-history.ts:1130",
+          "reason": "The route now clears logs, the snapshot and the live mirror, guarded by a fence against in-flight flush and finalize writes; a disk failure returns 500 (tests: clear not running, clear running, in-flight flush, exit finalize, failing log clear).",
           "weakens": false
         },
         {
           "ac": "FR-01.28.AC20",
           "verdict": "matches",
-          "diff_location": "server/src/terminal/snapshot-sweep.ts:606",
-          "reason": "The boot pass (after re-adoption) and the daily pass delete snapshots older than the TTL for tasks that are not active and have no live pty, also while history is off. They are bounded by maxFilesPerPass and run oldest first, with activity and age checked again inside the per-task queue.",
-          "weakens": false
+          "diff_location": "server/src/terminal/snapshot-sweep.ts:628",
+          "reason": "The boot pass (after adoption) and the daily pass delete snapshots older than the TTL for tasks that are neither active nor running, oldest first, bounded by maxFilesPerPass, also while history is off; the log sweep is unchanged. weakens is true because the new text drops two promises the old bullet made: that logging never echoes scrollback content, and that the TTL is configurable via SHIPWRIGHT_TERMINAL_SCROLLBACK_TTL_DAYS. The code still keeps both.",
+          "weakens": true
         },
         {
           "ac": "item-3",
           "verdict": "matches",
           "diff_location": "server/src/terminal/pty-manager.ts:1036",
-          "reason": "snapshotPersist=false stops the flush and finalize writes, init is skipped so no directory is created, clear does not create one, and diskReplayStore hides a pre-switch snapshot while the live mirror restore stays.",
+          "reason": "snapshotPersist=false short-circuits flush and finalize, index.ts never inits the snapshot dir when history is off, and diskReplayStore returns no store so a snapshot from before the switch is not replayed while the live mirror still restores a running terminal.",
           "weakens": false
         }
       ],
-      "payload_sha256": "eec3bd10a277d1656ea8d5b9f1b9f46bb58cf4cf7b5802869cb92f2bd53dabb7",
-      "payload_reviewed_commit": "10e7cfba45064b6655fa0d67da4128ae868bd327"
+      "payload_sha256": "0c6f9fe6ff102f7ea52b1fa7f14f1ecc4087c6513523f3877111e08dfadfd085",
+      "payload_reviewed_commit": "ae911becabf1355d3e7e5803c08fbc2fc9314e40"
     },
     "plan_internal": {
       "review_type": "plan_internal",
