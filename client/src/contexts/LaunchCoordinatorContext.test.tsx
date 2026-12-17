@@ -49,6 +49,7 @@ function setup(scopeKey: string | undefined) {
 }
 
 describe("LaunchCoordinatorProvider scopeKey (task switch)", () => {
+  // @covers FR-01.10
   it("cancels a pending launch when the task changes, with reason task-change", () => {
     const { view, ui, get } = setup("task-A");
     act(() => {
@@ -62,6 +63,7 @@ describe("LaunchCoordinatorProvider scopeKey (task switch)", () => {
     expect(get().lastCancelReason).toBe("task-change");
   });
 
+  // @covers FR-01.10
   it("keeps a pending launch while the task stays the same", () => {
     const { view, ui, get } = setup("task-A");
     act(() => {
@@ -74,6 +76,7 @@ describe("LaunchCoordinatorProvider scopeKey (task switch)", () => {
     expect(get().lastCancelReason).toBeNull();
   });
 
+  // @covers FR-01.10
   it("does not cancel a launch the new task's own effect dispatches in the switching commit", () => {
     const { view, ui, get } = setup("task-A");
     act(() => {
@@ -87,6 +90,7 @@ describe("LaunchCoordinatorProvider scopeKey (task switch)", () => {
     expect(get().lastCancelReason).toBe("task-change");
   });
 
+  // @covers FR-01.10
   it("a launch cancelled by A to B does not come back when returning to A", () => {
     const { view, ui, get } = setup("task-A");
     act(() => {
@@ -97,6 +101,7 @@ describe("LaunchCoordinatorProvider scopeKey (task switch)", () => {
     expect(get().pendingLaunch).toBeNull();
   });
 
+  // @covers FR-01.10
   it("an unresolved scope (undefined) becoming the first task id is not a switch", () => {
     const { view, ui, get } = setup(undefined);
     act(() => {
@@ -106,11 +111,13 @@ describe("LaunchCoordinatorProvider scopeKey (task switch)", () => {
     expect(get().pendingLaunch).not.toBeNull();
   });
 
+  // @covers FR-01.10
   it("the task page hands its task id to the provider", () => {
     const src = readFileSync(path.resolve(__dirname, "../pages/TaskDetailPage.tsx"), "utf8");
     expect(src).toMatch(/<LaunchCoordinatorProvider scopeKey=\{taskId\}>/);
   });
 
+  // @covers FR-01.10
   it("still cancels on the 30 second timeout", () => {
     vi.useFakeTimers();
     try {
@@ -130,6 +137,7 @@ describe("LaunchCoordinatorProvider scopeKey (task switch)", () => {
 });
 
 describe("LaunchCoordinatorProvider consumeLaunch", () => {
+  // @covers FR-01.10
   it("a late consume of a cancelled launch does not overwrite the task-change reason", () => {
     const { view, ui, get } = setup("task-A");
     let token = 0;
@@ -141,6 +149,7 @@ describe("LaunchCoordinatorProvider consumeLaunch", () => {
     expect(get().lastCancelReason).toBe("task-change");
   });
 
+  // @covers FR-01.10
   it("drops a dispatch that task A's click makes after the person moved to task B (POST still in flight)", () => {
     const { view, ui, get } = setup("task-A");
     const staleDispatch = get().dispatchAutoLaunch; // what task A's CTA holds while its POST /launch is in flight
@@ -156,6 +165,7 @@ describe("LaunchCoordinatorProvider consumeLaunch", () => {
     expect(get().lastCancelReason).toBe("task-change");
   });
 
+  // @covers FR-01.10
   it("still accepts a dispatch made under the current task", () => {
     const { view, ui, get } = setup("task-A");
     view.rerender(ui("task-B"));

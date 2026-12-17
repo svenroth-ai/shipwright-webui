@@ -134,6 +134,7 @@ describe("LaunchCTA — happy path", () => {
 });
 
 describe("LaunchCTA — a click whose request outlives the task (FR-01.10.AC04)", () => {
+  // @covers FR-01.10
   it("does not flash 'Launching…' or prewarm a terminal when the person switched tasks before /launch answered", async () => {
     let answerLaunch!: (r: Response) => void;
     const fetchInner = vi.fn((url: string | URL | Request) => {
