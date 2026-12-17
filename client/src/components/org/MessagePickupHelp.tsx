@@ -25,7 +25,7 @@ export function MessagePickupHelp({ client }: { client: MessageTarget["client"] 
         <p>Add both entries to <code>{file}</code> in your home folder, or the corresponding file in your custom profile. Keep your existing settings and avoid duplicate entries.</p>
         <details>
           <summary className="cursor-pointer py-2 font-medium">View settings</summary>
-          <pre className="whitespace-pre-wrap break-all rounded-lg border border-stone-300 bg-stone-50 p-3 text-xs text-stone-900">{snippet}</pre>
+          <pre className="whitespace-pre-wrap break-all rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-3 text-xs">{snippet}</pre>
         </details>
         <div className="org-actions">
           <button type="button" className="btn-outline btn-row-level"

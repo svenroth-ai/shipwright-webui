@@ -150,7 +150,7 @@ function SourceFields<T extends Session>({ label, value, set, projects, sessions
         </div>}
         </>
       )}
-      {value.mode !== "none" && <div className="grid gap-2 border-t border-stone-200 pt-3">
+      {value.mode !== "none" && <div className="grid gap-2 border-t border-[var(--color-border)] pt-3">
         <span className="font-medium">What to observe</span>
         {([
           ["learnFromMe", "Learn from me", "Notice how you give instructions and correct the work."],

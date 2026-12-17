@@ -35,7 +35,7 @@ function MessageHistory({ id }: { id: string }) {
     {open && (history.isFetching ? <p role="status">Checking receipts…</p> : history.isError || history.data?.supported === false
       ? <p role="alert">Could not check receipts.</p>
       : !history.data?.proposals.length ? <p>No past messages.</p>
-      : history.data.proposals.map((item) => <div className="grid gap-2 border-t border-stone-200 py-3 [overflow-wrap:anywhere]" key={item.id}>
+      : history.data.proposals.map((item) => <div className="grid gap-2 border-t border-[var(--color-border)] py-3 [overflow-wrap:anywhere]" key={item.id}>
         <strong>{item.rejected ? "Dismissed" : item.delivery === "acknowledged" ? "Receipt confirmed" : "Handed off · Receipt unconfirmed"}</strong>
         <p className="org-meta">{item.destination.client === "codex" ? "Codex" : "Claude Code"} · {item.destination.project} · …{item.destination.sessionId.slice(-8)}</p>
         <p className="whitespace-pre-wrap" dir="auto">{item.text}</p>
@@ -141,7 +141,7 @@ function DestinationForm({ id, current, refresh }: { id: string; current: Destin
     </div>)}
     {save.isError && <div role="alert">The change could not be confirmed. <button type="button" className="btn-outline btn-row-level" onClick={refresh}>Reload access</button></div>}
     {current.targets.length < 8 && <>
-      <div className="grid min-w-0 gap-3 border-t border-stone-200 pt-4">
+      <div className="grid min-w-0 gap-3 border-t border-[var(--color-border)] pt-4">
         <h3 className="font-semibold">Add a destination</h3>
         {catalog.isPending ? <p role="status">Checking sessions…</p> : catalog.isError || data?.incomplete
           ? <p role="status">Some sessions could not be listed.</p> : null}

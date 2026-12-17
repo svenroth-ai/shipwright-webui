@@ -19,7 +19,7 @@ function Draft({ item, refresh }: { item: SessionDraft; refresh: () => Promise<u
   const expired = Date.parse(destination.expiresAt) <= Date.now();
   const timedOut = queued && Date.parse(item.pickupExpiresAt ?? "") <= Date.now();
   const blocked = action.isPending || action.isError;
-  return <article className="org-form min-w-0 text-sm text-stone-900 [overflow-wrap:anywhere]">
+  return <article className="org-form min-w-0 text-sm [overflow-wrap:anywhere]">
     <header className="grid gap-1">
       <h3 className="text-base font-semibold">{baseName(destination.project)} · {destination.client === "codex" ? "Codex" : "Claude Code"}</h3>
       <p className="org-muted">Session …{destination.sessionId.slice(-8)} · From {item.assistant} · {expired ? "Access expired" : timedOut ? "Queue expired" : queued ? "Queued" : item.approved ? "Approved" : "Draft"} · Not sent</p>
@@ -28,9 +28,9 @@ function Draft({ item, refresh }: { item: SessionDraft; refresh: () => Promise<u
         <p>{destination.project}</p><p>Session {destination.sessionId}</p>
       </details>
     </header>
-    <div className="grid gap-1 border-t border-stone-200 pt-3">
+    <div className="grid gap-1 border-t border-[var(--color-border)] pt-3">
       <h4 className="font-semibold">{item.provenance === "work-outcome" ? "What the agent reported" : "What you wrote"}</h4>
-      <blockquote className="m-0 whitespace-pre-wrap text-stone-700" dir="auto">{item.quote}</blockquote>
+      <blockquote className="m-0 whitespace-pre-wrap org-muted" dir="auto">{item.quote}</blockquote>
     </div>
     {editing ? <label className="org-field">Message
       <textarea className="org-control" dir="auto" rows={5} value={text} maxLength={2000} disabled={action.isPending}
