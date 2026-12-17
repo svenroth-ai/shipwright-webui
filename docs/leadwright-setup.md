@@ -44,10 +44,19 @@ shown separately and kept exactly as recorded. If the profile changes
 before you save, the editor keeps your draft so you can review it before
 loading the current profile.
 
+## Start with a new or existing skill
+
+Choose **Create a new skill** to describe one concrete job. Claude asks about decisions that affect the result. Try “Compare product promises with development decisions and draft a question about any contradiction.” There is one shared draft per organisation. Reopen **Create a new skill** to continue after closing the wizard. **Start over** clears the conversation after confirmation. It keeps any saved skill.
+
+Each send uses a USD 0.50 estimate limit plus another USD 0.50 for the prompt review when a plan is ready. No assistant budget exists yet. Review the proposed capabilities and examples. Expand **Prompt review** for findings and suggested edits. Ask for revisions before saving. The report is advice and does not grant permissions or apply edits. **Save and check skill** saves a separate skill and runs the normal skill check. You can then finish assistant setup.
+
+**Use an existing skill** lets you proceed without authoring. **Tailor a copy with Claude** uses the selected instructions as a reference. Review the new skill independently. Files and permissions of the original are not copied.
+
+For changes from learnings, the suggestion and review each reserve up to USD 0.50 from the assistant budget. Preparing a revision for the same learning incorporates the previous review if the source is unchanged. Update Leadwright if audited activation is unavailable.
+
 ## Choose what an assistant can do
 
-- **Purpose, skill and skill check.** Describe the job, choose the skill that
-  guides it, and run the skill check in the wizard.
+- **Purpose, skill and skill check.** Create or choose a skill, and run the skill check in the wizard.
 - **Wakes, output and stage.** Choose a schedule or a listed event and name what
   the assistant hands on. **Watches** observes its chosen sources. **Proposes**
   submits work for approval. **Acts** can act within its granted permissions

@@ -64,8 +64,7 @@ function renderWizard() {
 const next = () => fireEvent.click(screen.getByTestId("assistant-wizard-next"));
 
 async function walkToCheck() {
-  fireEvent.change(screen.getByTestId("assistant-wizard-purpose"), { target: { value: "Publish the approved plan" } });
-  next();
+  fireEvent.click(screen.getByTestId("assistant-wizard-existing"));
   fireEvent.click(screen.getByTestId("assistant-wizard-skill-folder-opt"));
   fireEvent.change(screen.getByTestId("assistant-wizard-skill-folder"), { target: { value: "C:\\skills\\content-publisher" } });
   next();
@@ -91,8 +90,7 @@ describe("AssistantWizard — step 3, the skill check", () => {
       },
     });
     renderWizard();
-    fireEvent.change(screen.getByTestId("assistant-wizard-purpose"), { target: { value: "Publish" } });
-    next();
+    fireEvent.click(screen.getByTestId("assistant-wizard-existing"));
     fireEvent.click(screen.getByTestId("assistant-wizard-skill-folder-opt"));
     fireEvent.change(screen.getByTestId("assistant-wizard-skill-folder"), { target: { value: "C:\\skills\\content-publisher" } });
     next();
@@ -160,8 +158,7 @@ describe("AssistantWizard — step 3, the skill check", () => {
       [`GET /api/org/assistants/skill-check-task/${TASK_ID}`]: { status: 502, body: { error: "leadwright_transport_failed" } },
     });
     renderWizard();
-    fireEvent.change(screen.getByTestId("assistant-wizard-purpose"), { target: { value: "Plan" } });
-    next();
+    fireEvent.click(screen.getByTestId("assistant-wizard-existing"));
     fireEvent.click((await screen.findAllByTestId("assistant-wizard-skill-opt"))[0]);
     next();
     await screen.findByTestId("assistant-wizard-check-result");
@@ -378,4 +375,89 @@ describe("AssistantWizard — step 4 and Finish", () => {
     next();
     await waitFor(() => expect(screen.getByTestId("assistant-wizard-finish-error")).toHaveTextContent("Couldn't reach the server"));
   });
+});
+
+const draft = {
+  revision: 7, messages: [{ role: "user", text: "Summarise changes" }, { role: "assistant", text: "Here is the proposal." }],
+  ready: true, costUsd: 0.06, audit: "Review the title.",
+  plan: { name: "brief", intent: "Summarise changes", instructions: "Read notes", scenarios: ["A note arrives"],
+    boundaries: ["No external delivery"], capabilities: ["List changes"], step: { name: "trim", config: {},
+      transform: { code: "input => input.trim()", tests: [{ input: " A ", expected: "A" }] } } },
+};
+const creatorButton = (name: RegExp) => screen.getByRole("button", { name });
+const begin = () => fireEvent.click(creatorButton(/Create a new skill/));
+
+// @covers FR-01.84
+it("keeps draft code optional, requires a fresh decision on conflict and never retries a paid action", async () => {
+  const results = [{ status: 200, body: draft }, { status: 409, body: { error: "conflict" } },
+    { status: 200, body: { ...draft, revision: 9 } }, { status: 200, body: { ...draft, folder: "/tmp/brief", revision: 10 } }];
+  const calls = stubFetch({ "POST /api/org/skill-creator": () => results.shift()!,
+    "GET /api/org/assistants/skill-check": { status: 200, body: CHECK } });
+  renderWizard();
+  begin();
+  const save = await screen.findByRole("button", { name: "Save and check skill" });
+  expect(screen.getByText(/input =>/)).not.toBeVisible();
+  fireEvent.click(screen.getByText(/Automated step/));
+  fireEvent.click(screen.getByText("View code"));
+  expect(screen.getByText(/input =>/)).toBeVisible();
+  const reply = screen.getByLabelText("What would you change?");
+  fireEvent.change(reply, { target: { value: "Please revise" } });
+  expect(save).toBeDisabled();
+  fireEvent.change(reply, { target: { value: "" } });
+  fireEvent.click(save);
+  await screen.findByText(/draft changed/);
+  expect(save).toBeDisabled();
+  fireEvent.click(creatorButton(/Check again/));
+  await waitFor(() => expect(save).toBeEnabled());
+  fireEvent.click(save);
+  await screen.findByTestId("assistant-wizard-check-result");
+  expect(calls.filter(c => c.url.endsWith("/skill-creator")).map(c => JSON.parse(String(c.init?.body)))).toEqual([
+    { action: "read" }, { action: "save", revision: 7 }, { action: "read" }, { action: "save", revision: 9 },
+  ]);
+});
+
+// @covers FR-01.84
+it("does not silently continue another template or mutate the original skill", async () => {
+  const empty = { revision: 8, ready: false, messages: [], costUsd: null };
+  const results = [{ ...draft, base: "/skills/older" }, empty, { ...draft, ready: false, audit: undefined }];
+  const calls = stubFetch({ "POST /api/org/skill-creator": () => ({ status: 200, body: results.shift() }) });
+  renderWizard();
+  fireEvent.click(screen.getByTestId("assistant-wizard-existing"));
+  fireEvent.click(screen.getByTestId("assistant-wizard-skill-folder-opt"));
+  fireEvent.change(screen.getByTestId("assistant-wizard-skill-folder"), { target: { value: "/skills/new" } });
+  fireEvent.click(creatorButton(/Tailor a copy/));
+  await screen.findByText("older");
+  expect(screen.queryByText("Save and check skill")).toBeNull();
+  fireEvent.click(creatorButton(/Continue previous/));
+  expect(creatorButton(/Save and check/)).toBeVisible();
+  fireEvent.click(creatorButton(/Start over/));
+  fireEvent.click(creatorButton(/Cancel/));
+  fireEvent.click(creatorButton(/Start over/));
+  fireEvent.click(creatorButton(/Clear conversation/));
+  fireEvent.change(await screen.findByLabelText("Your goal"), { target: { value: "Make a shorter brief" } });
+  fireEvent.click(creatorButton(/Send to Claude/));
+  await screen.findByLabelText("What would you change?");
+  expect(screen.queryByText("Save and check skill")).toBeNull();
+  expect(calls.filter(c => c.url.endsWith("/skill-creator")).map(c => JSON.parse(String(c.init?.body)))).toEqual([
+    { action: "read" }, { action: "discard", revision: 7 },
+    { action: "turn", base: "/skills/new", message: "Make a shorter brief", revision: 8 },
+  ]);
+});
+
+// @covers FR-01.84
+it("asks again after reloading a different draft from another tab", async () => {
+  const results = [{ status: 200, body: { ...draft, base: "/skills/first" } }, { status: 409, body: { error: "conflict" } },
+    { status: 200, body: { ...draft, base: "/skills/second", revision: 12 } }];
+  stubFetch({ "POST /api/org/skill-creator": () => results.shift()! });
+  renderWizard();
+  fireEvent.click(screen.getByTestId("assistant-wizard-existing"));
+  fireEvent.click(screen.getByTestId("assistant-wizard-skill-folder-opt"));
+  fireEvent.change(screen.getByTestId("assistant-wizard-skill-folder"), { target: { value: "/skills/new" } });
+  fireEvent.click(creatorButton(/Tailor a copy/));
+  fireEvent.click(await screen.findByText("Continue previous conversation"));
+  fireEvent.click(creatorButton(/Save and check/));
+  fireEvent.click(await screen.findByText("Check again"));
+  await screen.findByText("second");
+  expect(screen.queryByText("Save and check skill")).toBeNull();
+  expect(creatorButton(/Continue previous/)).toBeVisible();
 });

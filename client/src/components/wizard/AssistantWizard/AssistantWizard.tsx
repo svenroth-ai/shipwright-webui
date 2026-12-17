@@ -16,6 +16,7 @@ import { daemonStatusLabel, useDaemonStatus } from "../../org/OrgDaemonControls"
 import { NO_OBSERVATION } from "../../org/ObservationSourceFields";
 import { FlightPlanRail } from "../IntentWizard/FlightPlanRail";
 import { PlaceStep } from "./PlaceStep";
+import { CreatorChat } from "./CreatorChat";
 import { PurposeStep } from "./PurposeStep";
 import { SkillCheckStep } from "./SkillCheckStep";
 import { SkillStep, type ExistingAssistant } from "./SkillStep";
@@ -35,6 +36,7 @@ export function AssistantWizard({ firstAssistant = false }: { firstAssistant?: b
   const create = useCreateAssistant();
   const daemon = useDaemonStatus(create.isSuccess);
   const a = state.answers;
+  const [creator, setCreator] = useState<{ base?: string } | null>(null);
 
   if (create.isSuccess) {
     const running = !daemon.isError && (daemon.data ?? create.data.daemon)?.status === "running";
@@ -65,10 +67,20 @@ export function AssistantWizard({ firstAssistant = false }: { firstAssistant?: b
   let body: React.ReactNode;
   switch (state.step) {
     case 0:
-      body = <PurposeStep answers={a} dispatch={dispatch} />;
+      body = <PurposeStep start={mode => {
+        setCreator(mode === "new" ? {} : null);
+        dispatch({ t: "set", patch: { purpose: mode === "new" ? "Create a new skill" : "Use an existing skill" } });
+        dispatch({ t: "next" });
+      }} />;
       break;
     case 1:
-      body = <SkillStep answers={a} dispatch={dispatch} assistants={assistants} />;
+      body = creator ? <CreatorChat base={creator.base}
+        back={() => { if (creator.base) setCreator(null); else dispatch({ t: "back" }); }}
+        useSkill={(folder, intent) => {
+          dispatch({ t: "pickSkill", choice: { kind: "folder", folder } });
+          dispatch({ t: "set", patch: { purpose: intent } });
+          dispatch({ t: "next" });
+        }} /> : <SkillStep answers={a} dispatch={dispatch} assistants={assistants} onTailor={base => setCreator({ base })} />;
       break;
     case 2:
       body = (

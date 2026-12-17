@@ -37,8 +37,7 @@ test.describe("New-assistant wizard", () => {
   // @covers FR-01.73
   test("reaches the skill check; with no Leadwright checkout configured it says so and offers no result", async ({ page }) => {
     await page.goto("/org/new-lead");
-    await page.getByTestId("assistant-wizard-purpose").fill("Publish the approved content plan");
-    await page.getByTestId("assistant-wizard-next").click();
+    await page.getByTestId("assistant-wizard-existing").click();
 
     await expect(page.getByTestId("assistant-wizard-step-skill")).toBeVisible();
     // The existing assistant's skill is offered without typing anything.
