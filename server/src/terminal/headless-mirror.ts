@@ -127,13 +127,18 @@ export class HeadlessMirror {
   private readonly scrollback: number;
   private disposed = false;
   /**
-   * Unresolved write() resolvers (Promise -> resolver). serializeStable() awaits them so the parser is not
-   * mid-CSI/OSC at snapshot time (invariant #3); dispose() drains them so flushPendingWrites never hangs
-   * on a disposed Terminal. Bounded by the in-flight write count.
+   * Tracks unresolved write() resolvers. serializeStable() awaits the
+   * corresponding promises before snapshotting so the parser cannot be
+   * mid-CSI / mid-OSC when the serialize callback runs (Gemini
+   * external-review #4 + architecture invariant #3 + external code
+   * review HIGH: tracking resolvers explicitly so `dispose()` can
+   * forcibly resolve them and never hang `flushPendingWrites`).
+   *
+   * Stored as a Map of Promise -> resolver so dispose() can drain the
+   * set without waiting for parser callbacks that may never fire on a
+   * disposed Terminal. The set is bounded by the in-flight write count.
    */
   private pendingWrites = new Map<Promise<void>, () => void>();
-  /** Pending while seedFrom() replays history; live writes and serialize wait behind it. */
-  private seedGate: Promise<void> | null = null;
 
   constructor(opts: HeadlessMirrorOpts) {
     this.taskId = opts.taskId;
@@ -159,25 +164,33 @@ export class HeadlessMirror {
     return this.term;
   }
 
-  /** Feed raw bytes (Buffer | Uint8Array | string); resolves after the parser callback (invariant #3: mid-escape split correctness). */
+  /**
+   * Feed raw bytes into the headless mirror. Awaits the parser callback
+   * before resolving — this is architecture invariant #3, required for
+   * mid-escape split correctness.
+   *
+   * Accepts Buffer | Uint8Array | string. node-pty emits strings by
+   * default; the snapshot pipeline can also feed Buffers.
+   */
   write(data: Buffer | Uint8Array | string): Promise<void> {
-    return this.seedGate ? this.seedGate.then(() => this.writeNow(data)) : this.writeNow(data);
-  }
-
-  private writeNow(data: Buffer | Uint8Array | string): Promise<void> {
     if (this.disposed) {
       // No-op on disposed mirror; never throw from the pty.onData hot path.
       return Promise.resolve();
     }
-    // Resolver kept so dispose() can drain pending writes without the parser callback (hang risk).
+    // Capture resolver in a closure so dispose() can drain pending
+    // writes without depending on the parser callback ever firing on a
+    // disposed Terminal (external code review HIGH: hang risk).
     let storedResolve!: () => void;
     const p = new Promise<void>((resolve) => {
       storedResolve = resolve;
       try {
-        // Buffer is a Uint8Array subclass, so the cast to the typings' string | Uint8Array is safe.
+        // Cast: @xterm/headless typings accept string | Uint8Array.
+        // Buffer is a Uint8Array subclass so the cast is safe.
         this.term.write(data as string | Uint8Array, () => resolve());
       } catch (err) {
-        // Parser exceptions are swallowed: the broadcast loop must stay live and serializeStable() must not block.
+        // Parser exceptions are silently swallowed — the broadcast loop
+        // must stay live (external review Gemini #3). The pending-writes
+        // tracking still resolves so serializeStable() doesn't block.
         // eslint-disable-next-line no-console
         console.warn(
           `[headless-mirror] term.write threw for ${this.taskId}: ${(err as Error).message}`,
@@ -193,23 +206,11 @@ export class HeadlessMirror {
   }
 
   /**
-   * Replay history from before this mirror existed (a pty re-adopted from the PTY host: the previous server's
-   * mirror died with it). Live writes and serialize wait behind it; a failed read means no history.
-   */
-  seedFrom(history: Promise<string>): void {
-    const gate: Promise<void> = history
-      .then((text) => (text ? this.writeNow(text) : undefined), () => undefined)
-      .finally(() => { if (this.seedGate === gate) this.seedGate = null; });
-    this.seedGate = gate;
-  }
-
-  /**
    * Await every in-flight write callback. Used internally by
    * serializeStable so the parser is in a stable state when round1
    * runs (architecture invariant #3 + external review Gemini #4).
    */
   private async flushPendingWrites(): Promise<void> {
-    if (this.seedGate) await this.seedGate;
     // Snapshot the current set; new writes that arrive while we wait
     // are not part of this flush. This is intentional: serializeStable
     // captures the state at the moment cleanup decided to snapshot.

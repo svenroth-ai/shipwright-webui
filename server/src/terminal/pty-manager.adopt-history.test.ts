@@ -5,7 +5,7 @@
  * starts empty. The WS attach replay is live-mirror first (ADR-092), so without seeding the mirror
  * the client got a blank grid and could not scroll until the next output. The raw output the
  * previous server persisted (scrollback log) is the only history left, so adopt() replays it into
- * the new mirror, before any live chunk.
+ * the new mirror, synchronously, before any live chunk can arrive.
  *
  * @covers FR-01.28
  */
@@ -74,16 +74,19 @@ describe("PtyManager.adopt - history replay", () => {
     expect(snap?.data).toContain("history line 40");
   });
 
-  it("puts live output that arrives during the seeding after the history, in order", async () => {
+  it("shows live output that arrives right after the adopt once, after the history", async () => {
     scrollback.append(TASK, Buffer.from(lines(3), "utf8"));
     const mgr = manager();
     const pty = fakePty();
     mgr.adopt(TASK, pty, INFO);
-    pty.emit("live after adopt\r\n"); // before the log read has resolved
+    // The chunk is logged (as pty-manager does) and mirrored: the history was read before it existed, so it is not in it.
+    const live = "live after adopt\r\n";
+    scrollback.append(TASK, Buffer.from(live, "utf8"));
+    pty.emit(live);
 
-    const snap = await mgr.serializeMirrorIfLive(TASK);
-    const data = snap?.data ?? "";
-    expect(data.indexOf("history line 3")).toBeGreaterThanOrEqual(0);
+    const data = (await mgr.serializeMirrorIfLive(TASK))?.data ?? "";
+    expect(data.split("live after adopt").length - 1).toBe(1);
+    expect(data.split("history line 3").length - 1).toBe(1);
     expect(data.indexOf("live after adopt")).toBeGreaterThan(data.indexOf("history line 3"));
   });
 

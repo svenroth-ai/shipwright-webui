@@ -523,8 +523,9 @@ export class PtyManager {
     if (this.entries.has(taskId) || (isClaude ? !isClaudeProgram(i.program) : !isWhitelistedShell(i.program) || this.createGate?.(taskId))) return null; // same create gate as spawn (rule 17)
     const meta: PtyHandleMeta = { taskId, cwd: i.cwd, shell: i.program, shellKind: inferShellKind(i.program) };
     const m = this.register(taskId, meta, pty, { cols: i.cols, rows: i.rows, inputReady: undefined }, true); // outlived a server: never "fresh" (ptyReused guard, DO-NOT #5)
-    // The previous server's mirror is gone with it; its persisted output is the only history left (replayed before any live chunk).
-    this.entries.get(taskId)?.mirror?.seedFrom(this.scrollbackStore ? this.scrollbackStore.read(taskId) : Promise.resolve(""));
+    // The previous server's mirror died with it; its persisted output is the only history left. Read synchronously so no live chunk can interleave (or be logged and replayed twice).
+    const history = this.scrollbackStore?.readSync(taskId);
+    if (history) void this.entries.get(taskId)?.mirror?.write(history);
     return this.entries.has(taskId) ? m : null; // it may already have exited (replayed exit)
   }
 
