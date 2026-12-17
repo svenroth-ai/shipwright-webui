@@ -1,0 +1,10 @@
+{"items": [
+  {"name": "Spec Compliance", "verdict": "pass", "note": "Three declared ACs (adopted terminal replays history, palette opacity, settings no-jump) each map to one commit and one pinned test."},
+  {"name": "Error Handling", "verdict": "pass", "note": "seedFrom: a failed or missing scrollback read means no history, never a failed mirror; disposed mirror stays a no-op; adopt without a scrollback store seeds an empty string."},
+  {"name": "Security Basics", "verdict": "pass", "note": "No new input surface, no new spawn path (DO-NOT #5/#17 untouched); the scrollback read goes through the existing UUID-validated store."},
+  {"name": "Test Quality", "verdict": "pass", "note": "The adopt test failed before the fix (2 of 4 red) and covers order of live chunks vs history, no log, and a fresh spawn staying unseeded; the settings spec failed before the fix (nav x 340 vs 335) with real scrollbars; the palette fence computes the effective alpha."},
+  {"name": "Performance Basics", "verdict": "pass", "note": "One scrollback read (at most the persisted cap) per adopted pty at boot; no change on the hot path except one null check per mirror write."},
+  {"name": "Naming & Structure", "verdict": "pass", "note": "Seed logic lives in HeadlessMirror (seedFrom/writeNow); pty-manager.ts 1363 lines (baseline 1366) and headless-mirror.ts 416 (baseline 417) did not grow."},
+  {"name": "Affected Boundaries", "verdict": "n/a", "note": "No serialized format changed; the scrollback log is only read."},
+  {"name": "Test Hygiene Probe", "verdict": "pass", "note": "scan_test_hygiene.py --diff: no findings."}
+]}
