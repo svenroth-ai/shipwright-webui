@@ -30,9 +30,9 @@ html:not([data-width="compact"]) .settings-row--inline > .settings-label { grid-
 html:not([data-width="compact"]) .settings-row--inline > [data-settings-help] { grid-column: 1; margin-top: 2px; }
 html:not([data-width="compact"]) .settings-row--inline > .settings-ctl { grid-column: 2; grid-row: 1 / span 2; justify-self: end; }
 html:not([data-width="compact"]) .settings-row--inline select { width: auto !important; max-width: 100%; }
-/* a touch screen already puts the switch at the right end (switch.css) */
+/* a touch screen already puts the switch at the right end (switch.css); a mouse gets it at every width, a narrow window included */
 @media not (pointer: coarse) {
-  html:not([data-width="compact"]) .settings-surface .sw-switch-row:has(> input.sw-switch) { flex-direction: row-reverse; justify-content: space-between; }
+  .settings-surface .sw-switch-row:has(> input.sw-switch) { flex-direction: row-reverse; justify-content: space-between; }
 }
 /* a card too narrow to hold a LONG select beside its label (a tablet beside the navigation): it goes under the text, full width, so its value shows whole; short selects stay at the right */
 /* a card too narrow even for a short select beside its label (a medium window with the navigation): every inline row stacks */

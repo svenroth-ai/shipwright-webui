@@ -136,3 +136,15 @@ for (const { w, h, touch } of SIZES) {
     });
   });
 }
+
+test.describe("A narrow window with a mouse", { tag: ["@FR-01.38"] }, () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: false });
+  test("the switch sits at the right end of its row, like on a touch phone", async ({ page }) => {
+    await page.goto("/settings/reminder-mail");
+    const row = page.locator("label.sw-switch-row").first();
+    const sw = page.getByTestId("reminder-mail-enabled");
+    await expect(sw).toBeVisible();
+    const [r, s] = [await box(row), await box(sw)];
+    expect(s.x).toBeGreaterThan(r.x + r.width / 2); // the switch is in the right half, the label text at the left
+  });
+});
