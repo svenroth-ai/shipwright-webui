@@ -86,7 +86,7 @@ export function _resetTerminalVersionCacheForTesting(): void {
   cachedTerminalVersion = null;
 }
 
-const UUID_PATTERN = /^[0-9a-fA-F-]{36}$/;
+export const UUID_PATTERN = /^[0-9a-fA-F-]{36}$/;
 // ADR-097: bumped from v1 to v2 when @xterm/headless was upgraded
 // 5.5.0 → 6.0.0. Loader rejects v1 (and any other unknown version)
 // with `unknown_version`; the caller (replay-snapshot.ts) treats that

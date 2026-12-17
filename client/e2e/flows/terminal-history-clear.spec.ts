@@ -80,6 +80,11 @@ test.describe("terminal history clear (FR-01.28)", () => {
       expect(replays.some((r) => r.includes(OLD)), "control: the restore carried the marker").toBe(true);
       replays.length = 0;
 
+      // Leave first and let the shell's answer to the post-replay redraw nudge settle: on Windows (ConPTY) a late
+      // repaint of the old screen would otherwise land after the clear and be a program repaint, not stored history.
+      await page.goto("/");
+      await page.waitForTimeout(1_000);
+
       // Clear history through the route the menu uses, while the terminal keeps running.
       const cleared = await request.post(`/api/terminal/${encodeURIComponent(taskId)}/clear-scrollback`, { headers: { origin: new URL(page.url()).origin } });
       expect(cleared.status()).toBe(204);

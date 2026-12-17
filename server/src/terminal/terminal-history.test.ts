@@ -6,7 +6,7 @@
  * pass. Real PtyManager + real HeadlessMirror + real ScrollbackStore/SnapshotStore + the real clear route and
  * WS handler; only the OS pty is faked.
  */
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Hono } from "hono";
 import type { MiddlewareHandler } from "hono";
 import * as fs from "node:fs/promises";
@@ -34,8 +34,7 @@ function makeSpawn(): { fn: PtySpawnFn; last: () => FakePty } {
   let last: FakePty | undefined;
   return {
     fn: () => {
-      const dataL: Array<(s: string) => void> = [];
-      const exitL: Array<(e: { exitCode: number }) => void> = [];
+      const dataL: Array<(s: string) => void> = [], exitL: Array<(e: { exitCode: number }) => void> = [];
       last = {
         onData: (cb) => (dataL.push(cb), { dispose() {} }),
         onExit: (cb) => (exitL.push(cb), { dispose() {} }),
@@ -49,10 +48,10 @@ function makeSpawn(): { fn: PtySpawnFn; last: () => FakePty } {
   };
 }
 
-/** The directory as a sorted file listing - the observable under test. */
+// The directory as a sorted file listing is the observable under test.
 const listing = (dir: string): string[] => (fsSync.existsSync(dir) ? fsSync.readdirSync(dir).sort() : []);
-const snapshotFiles = (dir: string): string[] => listing(dir).filter((n) => n.includes(".snapshot"));
-const logFiles = (dir: string): string[] => listing(dir).filter((n) => /\.log(\.1)?$/.test(n));
+const snapshotFiles = (d: string): string[] => listing(d).filter((n) => n.includes(".snapshot"));
+const logFiles = (d: string): string[] => listing(d).filter((n) => /\.log(\.1)?$/.test(n));
 const readSnapshotRaw = (dir: string, id = TASK): string => fsSync.readFileSync(path.join(dir, `${id}.snapshot`), "utf8");
 
 const task = (cwd: string): ExternalTask => ({
@@ -107,8 +106,9 @@ async function startServer(historyOn: boolean, taskState: "active" | "done" = "a
     };
     const handlers = buildWsHandlers(ctx);
     handlers.onOpen?.({} as Event, ws as never);
-    await delay(250);
-    const frame = readSent(ws).find((s) => (s as { type?: string }).type === "replay_snapshot") as { data?: string } | undefined;
+    const find = () => readSent(ws).find((s) => (s as { type?: string }).type === "replay_snapshot") as { data?: string } | undefined;
+    await vi.waitFor(() => { if (!find()) throw new Error("no replay frame yet"); }, { timeout: 1500, interval: 25 }).catch(() => undefined); // no frame is a valid answer (nothing to replay)
+    const frame = find();
     return { ws, handlers, replay: frame?.data };
   };
   return { mgr, scrollback, snapshots, spawn, app, attach };
@@ -119,9 +119,8 @@ const clearViaRoute = (rig: Rig, id = TASK): Promise<Response> =>
 
 /** Park the next snapshot read (the gap inside writeSnapshotPreservingLarger) until `release()`; `writes` counts snapshot writes that reach the store. */
 function parkNextRead(rig: Rig): { reached: Promise<void>; release: () => void; writes: () => number } {
-  let release = () => {};
+  let release = () => {}, markReached = () => {};
   const gate = new Promise<void>((r) => { release = r; });
-  let markReached = () => {};
   const reached = new Promise<void>((r) => { markReached = r; });
   let writes = 0;
   const read = rig.snapshots.read.bind(rig.snapshots);
@@ -130,6 +129,14 @@ function parkNextRead(rig: Rig): { reached: Promise<void>; release: () => void; 
   rig.snapshots.read = async (id: string) => { if (!parked) { parked = true; markReached(); await gate; } return read(id); };
   rig.snapshots.write = async (id: string, payload: Parameters<typeof write>[1]) => { writes++; return write(id, payload); };
   return { reached, release, writes: () => writes };
+}
+
+/** Spawn the terminal and print the OLD screen into it; `flush` also writes the snapshot to disk. */
+async function seedOld(rig: Rig, flush = false): Promise<void> {
+  rig.mgr.spawn(TASK, { cwd, shell: "bash" });
+  rig.spawn.last().__emit(`${OLD}\r\n`);
+  await delay();
+  if (flush) await rig.mgr.flushMirrorSnapshot(TASK);
 }
 
 // @covers FR-01.28
@@ -152,10 +159,7 @@ describe("history off writes nothing to disk", () => {
   it("transition enabled -> disabled -> restart: the old snapshot is neither rewritten nor replayed, new output adds nothing", async () => {
     // lifetime 1: history on
     const on = await startServer(true);
-    on.mgr.spawn(TASK, { cwd, shell: "bash" });
-    on.spawn.last().__emit(`${OLD}\r\n`);
-    await delay();
-    await on.mgr.flushMirrorSnapshot(TASK);
+    await seedOld(on, true);
     await on.mgr.kill(TASK);
     await delay();
     expect(snapshotFiles(dir)).toEqual([`${TASK}.snapshot`]);
@@ -187,10 +191,7 @@ describe("history off writes nothing to disk", () => {
 describe("Clear history wipes the snapshot and the live screen", () => {
   it("terminal not running: the snapshot file is gone and the next attach replays nothing", async () => {
     const on = await startServer(true);
-    on.mgr.spawn(TASK, { cwd, shell: "bash" });
-    on.spawn.last().__emit(`${OLD}\r\n`);
-    await delay();
-    await on.mgr.flushMirrorSnapshot(TASK);
+    await seedOld(on, true);
     await on.mgr.kill(TASK);
     await delay();
     expect(snapshotFiles(dir)).toEqual([`${TASK}.snapshot`]);
@@ -205,10 +206,7 @@ describe("Clear history wipes the snapshot and the live screen", () => {
 
   it("terminal running: next attach shows nothing from before the clear, and a later detach does not write the old screen back", async () => {
     const rig = await startServer(true);
-    rig.mgr.spawn(TASK, { cwd, shell: "bash" });
-    rig.spawn.last().__emit(`${OLD}\r\n`);
-    await delay();
-    await rig.mgr.flushMirrorSnapshot(TASK);
+    await seedOld(rig, true);
     expect(readSnapshotRaw(dir)).toContain(OLD);
     expect((await clearViaRoute(rig)).status).toBe(204);
     expect(listing(dir), "disk is clean right after the clear").toEqual([]);
@@ -230,9 +228,7 @@ describe("Clear history wipes the snapshot and the live screen", () => {
 
   it("clear wins against a snapshot write already in flight (detach flush, then clear at once)", async () => {
     const rig = await startServer(true);
-    rig.mgr.spawn(TASK, { cwd, shell: "bash" });
-    rig.spawn.last().__emit(`${OLD}\r\n`);
-    await delay();
+    await seedOld(rig);
     const parked = parkNextRead(rig);
     const flush = rig.mgr.flushMirrorSnapshot(TASK); // serialized the old screen, now parked before its write
     await parked.reached;
@@ -247,9 +243,7 @@ describe("Clear history wipes the snapshot and the live screen", () => {
 
   it("clear wins against the exit snapshot of a terminal that is stopping at the same moment", async () => {
     const rig = await startServer(true);
-    rig.mgr.spawn(TASK, { cwd, shell: "bash" });
-    rig.spawn.last().__emit(`${OLD}\r\n`);
-    await delay();
+    await seedOld(rig);
     const parked = parkNextRead(rig);
     const stopping = rig.mgr.kill(TASK); // finalize serialized the old screen, now parked before its write
     await parked.reached;
@@ -263,10 +257,7 @@ describe("Clear history wipes the snapshot and the live screen", () => {
 
   it("history off: clear still removes a snapshot left from before the switch and does not create files", async () => {
     const on = await startServer(true);
-    on.mgr.spawn(TASK, { cwd, shell: "bash" });
-    on.spawn.last().__emit(`${OLD}\r\n`);
-    await delay();
-    await on.mgr.flushMirrorSnapshot(TASK);
+    await seedOld(on, true);
     await on.mgr.kill(TASK);
     await delay();
     const off = await startServer(false);
@@ -287,10 +278,7 @@ describe("Clear history wipes the snapshot and the live screen", () => {
 
   it("a failing log clear does not leave the snapshot behind and the failure is reported", async () => {
     const rig = await startServer(true);
-    rig.mgr.spawn(TASK, { cwd, shell: "bash" });
-    rig.spawn.last().__emit(`${OLD}\r\n`);
-    await delay();
-    await rig.mgr.flushMirrorSnapshot(TASK);
+    await seedOld(rig, true);
     expect(snapshotFiles(dir)).toEqual([`${TASK}.snapshot`]);
     rig.scrollback.clear = async () => { throw Object.assign(new Error("EBUSY"), { code: "EBUSY" }); };
     expect((await clearViaRoute(rig)).status).toBe(500);

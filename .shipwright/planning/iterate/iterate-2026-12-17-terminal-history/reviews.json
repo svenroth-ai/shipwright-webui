@@ -97,15 +97,68 @@
     },
     "code": {
       "review_type": "code",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "not_run",
+      "findings_count": 5,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "readability",
+          "file": "server/src/terminal/terminal-history.test.ts",
+          "line": 188,
+          "finding": "Catalog T (test repetition). This new test file has 312 lines, over the 300-line limit, and it is not in .shipwright/config/shipwright_bloat_baseline.json, so it is a new limit crossing with no entry. The same setup block (startServer, mgr.spawn, spawn.last().__emit(OLD), delay, flushMirrorSnapshot, and in most tests kill + delay) is written out about five times: lines ~152-161, 188-196, 206-212, 264-271 and 288-294. What to remove: the copies of that block. Estimated saving: about 20 lines, which brings the file under 300. Tests stay green: no assertion changes, only the setup moves into a helper.",
+          "suggestion": "Extract a helper such as `async function seedOldScreen(rig, { stop }: { stop: boolean })` that spawns, emits OLD, waits, flushes and optionally kills. Call it from each test and keep every disk-listing assertion as it is.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "client/e2e/flows/terminal-history-clear.spec.ts",
+          "line": 84,
+          "finding": "The test can fail at random (non-deterministic). The clear runs while the browser is still attached from the second openTerminal. That attach makes the client send its post-replay `{type:\"redraw\"}` (DO-NOT #29, PtyManager.forceRedraw = a resize to the same size). On Windows, ConPTY answers that by repainting its visible screen, which still contains OLD; the ADR 'Known residue' paragraph confirms this. The poll at line 79 passes as soon as the replay paints OLD, so the redraw answer can still be in flight when the clear POST lands. If it arrives after the clear, it writes OLD back into the live mirror, the third attach's replay_snapshot contains OLD, and the assertion at line 91 fails.",
+          "suggestion": "Detach before clearing: page.goto('/') first and let output settle (for example, poll the server until no new pty output arrives, or wait for the redraw response), then POST clear-scrollback. Alternatively, wait until the redraw nudge of attach #2 has been answered before the clear. That still tests 'running terminal, next attach shows nothing from before'.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/terminal/terminal-history.test.ts",
+          "line": 110,
+          "finding": "attach() waits a fixed delay(250) and then reads the replay_snapshot frame once. `expect(a.replay).toBeDefined()` (running-clear test) and the `toContain(NEW)` live-restore assertion depend on the replay finishing within 250 ms. Under F0 or CI load this can fail at random. The parked-read race tests were made deterministic, but the attach helper still relies on wall-clock time.",
+          "suggestion": "Poll for the frame with vi.waitFor(() => readSent(ws).find(...replay_snapshot...), { timeout: 2000 }). For the 'expect undefined' case (done task, no snapshot), poll for the handler's terminal state, or keep a short fixed wait only on that branch.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "server/src/terminal/terminal-history.ts",
+          "line": 75,
+          "finding": "clearTerminalHistory defines its own looser UUID_PATTERN (/^[0-9a-fA-F-]{36}$/). SnapshotStore and ScrollbackStore each already define the id check. A second, different pattern can drift: an id that passes here but fails the stores' pattern bumps the fence and then throws from the store instead of returning a clean 400 first.",
+          "suggestion": "Reuse the stores' exported pattern or validator (or export one from snapshot-store), so the route's 400 check and the stores apply the same rule.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "server/src/index.ts",
+          "line": 468,
+          "finding": "While history is off, snapshotStoreReady is now set to true without init(). The boot log then still prints 'headless-mirror enabled ... cell-state snapshots are the sole replay primitive' with dir = the scrollback directory, although no snapshot is ever written or replayed from disk in this mode. Operators get a misleading log line.",
+          "suggestion": "When scrollbackStore.disabled, log a variant such as 'headless-mirror enabled, live restore only (history off, no snapshots on disk)'.",
+          "source": "code-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
-      "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "completed_at": "2026-12-17T21:34:27.743742+00:00",
+      "disposition": "closed by reason_code stage-2-rejected",
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": "{\"reviewed_commit\":\"1b028028e5a002f91cb46ca16a37717b2c6b754d\",\"verdict\":\"reject\",\"review\":[{\"severity\":\"medium\",\"category\":\"readability\",\"file\":\"server/src/terminal/terminal-history.test.ts\",\"line\":188,\"finding\":\"Catalog T (test repetition). This new test file has 312 lines, over the 300-line limit, and it is not in .shipwright/config/shipwright_bloat_baseline.json, so it is a new limit crossing with no entry. The same setup block (startServer, mgr.spawn, spawn.last().__emit(OLD), delay, flushMirrorSnapshot, and in most tests kill + delay) is written out about five times: lines ~152-161, 188-196, 206-212, 264-271 and 288-294. What to remove: the copies of that block. Estimated saving: about 20 lines, which brings the file under 300. Tests stay green: no assertion changes, only the setup moves into a helper.\",\"suggestion\":\"Extract a helper such as `async function seedOldScreen(rig, { stop }: { stop: boolean })` that spawns, emits OLD, waits, flushes and optionally kills. Call it from each test and keep every disk-listing assertion as it is.\"},{\"severity\":\"medium\",\"category\":\"correctness\",\"file\":\"client/e2e/flows/terminal-history-clear.spec.ts\",\"line\":84,\"finding\":\"The test can fail at random (non-deterministic). The clear runs while the browser is still attached from the second openTerminal. That attach makes the client send its post-replay `{type:\\\"redraw\\\"}` (DO-NOT #29, PtyManager.forceRedraw = a resize to the same size). On Windows, ConPTY answers that by repainting its visible screen, which still contains OLD; the ADR 'Known residue' paragraph confirms this. The poll at line 79 passes as soon as the replay paints OLD, so the redraw answer can still be in flight when the clear POST lands. If it arrives after the clear, it writes OLD back into the live mirror, the third attach's replay_snapshot contains OLD, and the assertion at line 91 fails.\",\"suggestion\":\"Detach before clearing: page.goto('/') first and let output settle (for example, poll the server until no new pty output arrives, or wait for the redraw response), then POST clear-scrollback. Alternatively, wait until the redraw nudge of attach #2 has been answered before the clear. That still tests 'running terminal, next attach shows nothing from before'.\"},{\"severity\":\"low\",\"category\":\"correctness\",\"file\":\"server/src/terminal/terminal-history.test.ts\",\"line\":110,\"finding\":\"attach() waits a fixed delay(250) and then reads the replay_snapshot frame once. `expect(a.replay).toBeDefined()` (running-clear test) and the `toContain(NEW)` live-restore assertion depend on the replay finishing within 250 ms. Under F0 or CI load this can fail at random. The parked-read race tests were made deterministic, but the attach helper still relies on wall-clock time.\",\"suggestion\":\"Poll for the frame with vi.waitFor(() => readSent(ws).find(...replay_snapshot...), { timeout: 2000 }). For the 'expect undefined' case (done task, no snapshot), poll for the handler's terminal state, or keep a short fixed wait only on that branch.\"},{\"severity\":\"low\",\"category\":\"readability\",\"file\":\"server/src/terminal/terminal-history.ts\",\"line\":75,\"finding\":\"clearTerminalHistory defines its own looser UUID_PATTERN (/^[0-9a-fA-F-]{36}$/). SnapshotStore and ScrollbackStore each already define the id check. A second, different pattern can drift: an id that passes here but fails the stores' pattern bumps the fence and then throws from the store instead of returning a clean 400 first.\",\"suggestion\":\"Reuse the stores' exported pattern or validator (or export one from snapshot-store), so the route's 400 check and the stores apply the same rule.\"},{\"severity\":\"low\",\"category\":\"readability\",\"file\":\"server/src/index.ts\",\"line\":468,\"finding\":\"While history is off, snapshotStoreReady is now set to true without init(). The boot log then still prints 'headless-mirror enabled ... cell-state snapshots are the sole replay primitive' with dir = the scrollback directory, although no snapshot is ever written or repl […truncated]",
+      "model_tier": "opus",
+      "reason_code": "stage-2-rejected",
+      "verdict": "reject",
+      "reviewed_commit": "1b028028e5a002f91cb46ca16a37717b2c6b754d",
+      "payload_sha256": "41792c04ec9f3355ba2b8c7282ff26f97cbebe0d775a1f3e29b88e59cb1134d8",
+      "payload_reviewed_commit": "1b028028e5a002f91cb46ca16a37717b2c6b754d",
+      "rejection_reply": "{\"reviewed_commit\":\"1b028028e5a002f91cb46ca16a37717b2c6b754d\",\"verdict\":\"reject\",\"review\":[{\"severity\":\"medium\",\"category\":\"readability\",\"file\":\"server/src/terminal/terminal-history.test.ts\",\"line\":188,\"finding\":\"Catalog T (test repetition). This new test file has 312 lines, over the 300-line limit, and it is not in .shipwright/config/shipwright_bloat_baseline.json, so it is a new limit crossing with no entry. The same setup block (startServer, mgr.spawn, spawn.last().__emit(OLD), delay, flushMirrorSnapshot, and in most tests kill + delay) is written out about five times: lines ~152-161, 188-196, 206-212, 264-271 and 288-294. What to remove: the copies of that block. Estimated saving: about 20 lines, which brings the file under 300. Tests stay green: no assertion changes, only the setup moves into a helper.\",\"suggestion\":\"Extract a helper such as `async function seedOldScreen(rig, { stop }: { stop: boolean })` that spawns, emits OLD, waits, flushes and optionally kills. Call it from each test and keep every disk-listing assertion as it is.\"},{\"severity\":\"medium\",\"category\":\"correctness\",\"file\":\"client/e2e/flows/terminal-history-clear.spec.ts\",\"line\":84,\"finding\":\"The test can fail at random (non-deterministic). The clear runs while the browser is still attached from the second openTerminal. That attach makes the client send its post-replay `{type:\\\"redraw\\\"}` (DO-NOT #29, PtyManager.forceRedraw = a resize to the same size). On Windows, ConPTY answers that by repainting its visible screen, which still contains OLD; the ADR 'Known residue' paragraph confirms this. The poll at line 79 passes as soon as the replay paints OLD, so the redraw answer can still be in flight when the clear POST lands. If it arrives after the clear, it writes OLD back into the live mirror, the third attach's replay_snapshot contains OLD, and the assertion at line 91 fails.\",\"suggestion\":\"Detach before clearing: page.goto('/') first and let output settle (for example, poll the server until no new pty output arrives, or wait for the redraw response), then POST clear-scrollback. Alternatively, wait until the redraw nudge of attach #2 has been answered before the clear. That still tests 'running terminal, next attach shows nothing from before'.\"},{\"severity\":\"low\",\"category\":\"correctness\",\"file\":\"server/src/terminal/terminal-history.test.ts\",\"line\":110,\"finding\":\"attach() waits a fixed delay(250) and then reads the replay_snapshot frame once. `expect(a.replay).toBeDefined()` (running-clear test) and the `toContain(NEW)` live-restore assertion depend on the replay finishing within 250 ms. Under F0 or CI load this can fail at random. The parked-read race tests were made deterministic, but the attach helper still relies on wall-clock time.\",\"suggestion\":\"Poll for the frame with vi.waitFor(() => readSent(ws).find(...replay_snapshot...), { timeout: 2000 }). For the 'expect undefined' case (done task, no snapshot), poll for the handler's terminal state, or keep a short fixed wait only on that branch.\"},{\"severity\":\"low\",\"category\":\"readability\",\"file\":\"server/src/terminal/terminal-history.ts\",\"line\":75,\"finding\":\"clearTerminalHistory defines its own looser UUID_PATTERN (/^[0-9a-fA-F-]{36}$/). SnapshotStore and ScrollbackStore each already define the id check. A second, different pattern can drift: an id that passes here but fails the stores' pattern bumps the fence and then throws from the store instead of returning a clean 400 first.\",\"suggestion\":\"Reuse the stores' exported pattern or validator (or export one from snapshot-store), so the route's 400 check and the stores apply the same rule.\"},{\"severity\":\"low\",\"category\":\"readability\",\"file\":\"server/src/index.ts\",\"line\":468,\"finding\":\"While history is off, snapshotStoreReady is now set to true without init(). The boot log then still prints 'headless-mirror enabled ... cell-state snapshots are the sole replay primitive' with dir = the scrollback directory, although no snapshot is ever written or replayed from disk in this mode. Operators get a misleading log line.\",\"suggestion\":\"When scrollbackStore.disabled, log a variant such as 'headless-mirror enabled, live restore only (history off, no snapshots on disk)'.\"}],\"notes\":\"Architecture-rules check could not run: no `<!-- shipwright:architecture-rules:begin` block exists in .shipwright/agent_docs/conventions.md, so no rules are declared. Bloat ceilings checked against the baseline: pty-manager.ts 1366 = baseline 1366 (exception, ADR-101), snapshot-store.ts 510 <= 511, routes.ts 547 <= 554, headless-mirror.ts 417 = 417; no ratchet. Clear fence checked: a flush or finalize whose fence passes before the second bump can still queue an old-screen write, but clearTerminalHistory then runs snapshotStore.clear, which drains the queue (onIdle) before the unlink, so the old screen is still removed from disk. A thinner post-reset flush that races the disk clear is skipped by the preservation gate and then unlinked. Both are correct. Sweep: the active check covers live ptys (computeActiveTaskIds includes getLiveTaskIds), and age plus active-ness are re-checked inside the queue. The ConPTY repaint after Clear is disclosed in the ADR's 'Known residue'; it is not raised as a product finding, only as the E2E determinism risk above. No external LLM review was run.\"}"
     },
     "doubt": {
       "review_type": "doubt",
@@ -223,39 +276,39 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-17T21:12:34.488448+00:00",
+      "completed_at": "2026-12-17T21:31:13.461143+00:00",
       "disposition": null,
       "recorded_by": "spec-reviewer",
       "parse_status": "structured",
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "ae911becabf1355d3e7e5803c08fbc2fc9314e40",
+      "reviewed_commit": "1b028028e5a002f91cb46ca16a37717b2c6b754d",
       "ac_verdicts": [
         {
           "ac": "FR-01.28.AC19",
           "verdict": "matches",
-          "diff_location": "server/src/terminal/terminal-history.ts:1130",
-          "reason": "The route now clears logs, the snapshot and the live mirror, guarded by a fence against in-flight flush and finalize writes; a disk failure returns 500 (tests: clear not running, clear running, in-flight flush, exit finalize, failing log clear).",
+          "diff_location": "server/src/terminal/terminal-history.ts:1152",
+          "reason": "clearTerminalHistory validates the id, wipes the live mirror between two fence bumps, then runs both the scrollback clear and the snapshot clear and throws the first failure, which the route maps to 400/403/500. Flush (pty-manager.ts:1270) and finalize (pty-manager.ts:1310) are gated by the fence, so neither a later detach nor a write already in flight can restore the old screen.",
           "weakens": false
         },
         {
           "ac": "FR-01.28.AC20",
           "verdict": "matches",
-          "diff_location": "server/src/terminal/snapshot-sweep.ts:628",
-          "reason": "The boot pass (after adoption) and the daily pass delete snapshots older than the TTL for tasks that are neither active nor running, oldest first, bounded by maxFilesPerPass, also while history is off; the log sweep is unchanged. weakens is true because the new text drops two promises the old bullet made: that logging never echoes scrollback content, and that the TTL is configurable via SHIPWRIGHT_TERMINAL_SCROLLBACK_TTL_DAYS. The code still keeps both.",
-          "weakens": true
+          "diff_location": "server/src/terminal/snapshot-sweep.ts:627",
+          "reason": "sweepExpiredSnapshots deletes .snapshot files older than the TTL for tasks that are neither active nor live. It runs even when history is off, goes oldest first, stops at maxFilesPerPass (config default) and logs only counts. It is wired at boot after re-adoption and on the daily timer in index.ts. The existing log sweep is unchanged.",
+          "weakens": false
         },
         {
           "ac": "item-3",
           "verdict": "matches",
-          "diff_location": "server/src/terminal/pty-manager.ts:1036",
-          "reason": "snapshotPersist=false short-circuits flush and finalize, index.ts never inits the snapshot dir when history is off, and diskReplayStore returns no store so a snapshot from before the switch is not replayed while the live mirror still restores a running terminal.",
+          "diff_location": "server/src/terminal/pty-manager.ts:235",
+          "reason": "snapshotPersist is false when the scrollback store is disabled, so flush and finalize write nothing. index.ts:145 skips snapshotStore.init, so no directory is created. diskReplayStore in routes.ts:483 hides a snapshot from before the switch. The live mirror still restores a running terminal (proven by the disk-listing tests in terminal-history.test.ts).",
           "weakens": false
         }
       ],
-      "payload_sha256": "0c6f9fe6ff102f7ea52b1fa7f14f1ecc4087c6513523f3877111e08dfadfd085",
-      "payload_reviewed_commit": "ae911becabf1355d3e7e5803c08fbc2fc9314e40"
+      "payload_sha256": "93b50a3dcf599cfee16255a0e97638beefb8ef5e2a95953c26ebdf8a7e65b8f2",
+      "payload_reviewed_commit": "1b028028e5a002f91cb46ca16a37717b2c6b754d"
     },
     "plan_internal": {
       "review_type": "plan_internal",

@@ -17,7 +17,7 @@
 import type { HeadlessMirror } from "./headless-mirror.js";
 import type { PtyManager } from "./pty-manager.js";
 import type { ScrollbackStore } from "./scrollback-store.js";
-import type { SnapshotStore } from "./snapshot-store.js";
+import { UUID_PATTERN, type SnapshotStore } from "./snapshot-store.js";
 
 /**
  * Erase every cell and the scrollback of the live mirror WITHOUT a full reset (RIS would drop the modes a
@@ -71,8 +71,6 @@ export interface ClearTerminalHistoryDeps {
   scrollbackStore?: ScrollbackStore;
   snapshotStore?: SnapshotStore;
 }
-
-const UUID_PATTERN = /^[0-9a-fA-F-]{36}$/;
 
 /**
  * User-clear. Order: validate the id (nothing is touched for a bad one), the live copy (so nothing old can be

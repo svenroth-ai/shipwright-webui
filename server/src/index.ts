@@ -469,8 +469,7 @@ if (isMainModule) {
         console.log(
           JSON.stringify({
             level: "info",
-            message:
-              "headless-mirror enabled (ADR-088/087); cell-state snapshots are the sole replay primitive",
+            message: scrollbackStore.disabled ? "headless-mirror enabled; history off, live restore only (no snapshots on disk)" : "headless-mirror enabled (ADR-088/087); cell-state snapshots are the sole replay primitive",
             dir: config.terminalScrollbackDir,
           }),
         );
