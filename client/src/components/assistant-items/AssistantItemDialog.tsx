@@ -38,7 +38,7 @@ export function AssistantItemDialog({ item, onClose, profile = false }: { profil
       title={item.messageToName ? `Send to ${item.messageToName}?` : "Recipient unavailable"}
       subtitle={`From ${item.assistantName} · ${formatRelativeTime(item.at)}`}
       testId={`inbox-assistant-item-detail-${key}`} ground="plain"
-      className="fixed left-1/2 top-1/2 z-50 flex max-h-[90dvh] w-[min(32rem,92vw)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl bg-white text-[#1c1917] shadow-xl [overflow-wrap:anywhere]">
+      className="fixed left-1/2 top-1/2 z-50 flex max-h-[90dvh] w-[min(32rem,92vw)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl bg-white text-[var(--ink-fixed)] shadow-xl [overflow-wrap:anywhere]">
       <div className="min-h-0 overflow-y-auto px-5 py-5 text-sm leading-6">
         <p className="whitespace-pre-wrap" data-testid={`inbox-assistant-item-message-${key}`}>{item.messageText}</p>
         {showsReason(item) && <p className="mt-3 text-sm">{item.reason}</p>}

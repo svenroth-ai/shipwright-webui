@@ -78,6 +78,9 @@ describe("observation source status", () => {
     const claude = (await screen.findByRole("heading", { name: "Claude" })).parentElement!;
     const codex = screen.getByRole("heading", { name: "Codex" }).parentElement!;
     expect(within(claude).getByText("Intake paused at capacity")).toBeVisible();
+    expect(within(claude).queryByText("Pending")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Show details", expanded: false }));
+    expect(screen.getByRole("button", { name: "Hide details", expanded: true })).toBeVisible();
     expect(within(claude).getByText("0")).toBeVisible();
     expect(within(codex).getByText("Could not read source")).toBeVisible();
     expect(within(codex).queryByText("0")).toBeNull();

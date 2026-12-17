@@ -2182,10 +2182,10 @@ write surface; gated, path-guarded, and concurrency-safe.
 ### FR-01.85 Observe work and contact other assistants
 - (E) Given a wide assistant profile, when reviewing a pending message, then a centred dialog shows the sender, recipient and assignment without moving the profile columns. The main column groups work and decisions, the other groups settings and permissions. Phones retain a single column and a bottom sheet.
 - (E) Given observation sources on an assistant profile, when details are collapsed, then each source still shows its status. Expanding reveals counts and scan times.
-- (E) Given a selected Claude Code or Codex source, the wizard and assistant settings offer Learn from me, Follow the work or both. Existing choices default to learning from the user. Work outcomes never establish operator preferences.
-- (E) Observation grants no messaging rights. Choose named assistants for new conversations independently of sessions. Turning communication off stops sending and receiving and keeps the selection for later. Without a selection, communication allows replies only, subject to stage. Older installations without these permissions show an update notice.
-- (E) Only the recipient can reply once per message within a permitted conversation. A new conversation in reverse needs its own grant. Revocation blocks pending delivery.
-- (E) Watches cannot initiate or reply. Proposes needs one approval tied to the recipient and exact message in conversation or Inbox. Acts may send within current grants and conversation limits. A message never elevates the recipient.
+- (E) Given a Claude Code or Codex source, when selecting observation in the wizard or assistant settings, then Learn from me and Follow the work can be selected separately or together. Existing choices default to learning from the user. Work outcomes never establish operator preferences.
+- (E) Given an assistant, when the operator enables messaging, then only named recipients can be contacted first, independently of observation and sessions. An empty selection allows replies only, subject to stage. Switching off stops sending and receiving while retaining the selection. Older installations without these permissions show an update notice.
+- (E) Given a permitted conversation, when a message arrives, then only its recipient may reply once without a reverse grant. A new conversation in reverse needs its own grant. Revocation blocks pending delivery.
+- (E) Given a permitted recipient, when sending or replying, then Watches cannot send, Proposes needs one approval tied to the recipient and exact message in conversation or Inbox, and Acts may send within current grants and conversation limits. A message never elevates the recipient.
 
 ## Quality Requirements
 
