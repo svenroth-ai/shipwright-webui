@@ -4,9 +4,9 @@
     "date": "2026-12-17",
     "unit": {
       "status": "passed",
-      "passed": 13483,
+      "passed": 13505,
       "skipped": 54,
-      "total": 13537
+      "total": 13559
     },
     "integration": {
       "status": "not_run"
@@ -188,13 +188,13 @@
       "exit_code": 0,
       "tests_run": 3,
       "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\pty-host-stranded-sessions\\.shipwright\\runs\\iterate-2026-12-17-pty-host-stranded-sessions\\surface_verification.log",
-      "timestamp": "2026-12-17T07:12:26.521Z",
+      "timestamp": "2026-12-17T07:43:01.763Z",
       "attempts": 1
     }
   },
   "source_state": {
     "run_id": "iterate-2026-12-17-pty-host-stranded-sessions",
-    "commit": "5294792a1a4e0a9a840d26a63e4bf7b3c13a9643",
+    "commit": "660f2c7021e8a7af794d692676f6093fb37756b3",
     "dirty": false,
     "base": null,
     "release": null

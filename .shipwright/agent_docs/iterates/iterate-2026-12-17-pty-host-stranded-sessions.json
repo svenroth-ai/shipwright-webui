@@ -1,7 +1,7 @@
 {
   "run_id": "iterate-2026-12-17-pty-host-stranded-sessions",
-  "date": "2026-12-17T07:19:10.597755Z",
-  "event_at": "2026-12-16T22:33:55.782645+00:00",
+  "date": "2026-12-17T07:44:47.598469Z",
+  "event_at": "2026-12-17T07:19:23.357992+00:00",
   "type": "feature",
   "complexity": "medium",
   "prior_source": "default",
@@ -178,7 +178,7 @@
     "exit_code": 0,
     "tests_run": 3,
     "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\pty-host-stranded-sessions\\.shipwright\\runs\\iterate-2026-12-17-pty-host-stranded-sessions\\surface_verification.log",
-    "timestamp": "2026-12-17T07:12:26.521Z",
+    "timestamp": "2026-12-17T07:43:01.763Z",
     "attempts": 1
   }
 }
