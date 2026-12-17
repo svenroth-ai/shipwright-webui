@@ -10,7 +10,7 @@ import { spawn as spawnChild } from "node:child_process";
 import net from "node:net";
 import { sep as nodePathSep } from "node:path";
 import lockfile from "proper-lockfile";
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import {
   ensureEndpointDir, ensurePrivateRoot, hostEndpoint, hostPaths, hostPidAlive, hostVersionOf, installRuntime, readOrCreateToken,
 } from "./host-runtime.js";
@@ -109,8 +109,10 @@ export async function negotiateHost(endpoint: string, token: string, timeoutMs =
  */
 export async function inspectHost(dataDir: string): Promise<HostInspection> {
   const paths = hostPaths(dataDir);
-  if (!existsSync(paths.tokenFile)) return { status: "gone" };
-  const token = readOrCreateToken(paths.tokenFile);
+  // The endpoint is derived from the token: a missing or short token proves nothing about the host (the pid decides).
+  let token: string;
+  try { token = readFileSync(paths.tokenFile, "utf8").trim(); } catch { return { status: "unresolved" }; }
+  if (token.length < 32) return { status: "unresolved" };
   const endpoint = hostEndpoint(dataDir, token);
   const r = await negotiateHost(endpoint, token);
   if (!r.ok) return r.reason === "ENOENT" || r.reason === "ECONNREFUSED" ? { status: "gone" } : { status: "unresolved" };

@@ -71,22 +71,24 @@ export class StrandedGuard {
   }
 
   private async resolve(key: string): Promise<void> {
+    // Only keys stranded BEFORE the host list was requested may be judged by it (a later one is not in a stale list).
+    const before = new Set(this.keys);
     const r = await this.d.inspect();
     if (r.status === "unresolved" && !this.d.pidAlive()) {
-      this.clearGone();
+      this.clearGone(before);
       return;
     }
-    if (r.status === "gone") return this.clearGone();
+    if (r.status === "gone") return this.clearGone(before);
     if (r.status !== "alive") return;
     // An authenticated list: the exact set of keys the host still holds (wildcard becomes precise).
     const held = new Set(r.sessions.filter((s) => s.key !== "").map((s) => s.key));
     if (this.wildcard) { this.wildcard = false; this.strand(held); }
-    for (const k of [...this.keys]) if (!held.has(k)) { this.keys.delete(k); this.d.release?.(k); }
+    for (const k of [...this.keys]) if (before.has(k) && !held.has(k)) { this.keys.delete(k); this.d.release?.(k); }
     if (this.keys.has(key) && (await this.d.adopt?.(key, r.sessions)) === true) this.keys.delete(key);
   }
 
-  private clearGone(): void {
-    for (const k of this.keys) this.d.release?.(k);
-    this.clear();
+  private clearGone(before: Set<string>): void {
+    for (const k of [...this.keys]) if (before.has(k)) { this.keys.delete(k); this.d.release?.(k); }
+    this.wildcard = false; // the host is gone: no unknown inventory remains
   }
 }

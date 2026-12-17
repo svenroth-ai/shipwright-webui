@@ -206,7 +206,7 @@ export function hostPidOf(infoFile: string): number | undefined {
 /** Is the process named in host.json alive? (a secondary signal only: pids get reused) */
 export function hostPidAlive(infoFile: string): boolean {
   const pid = hostPidOf(infoFile);
-  if (pid === undefined) return false;
+  if (pid === undefined) return existsSync(infoFile); // a file we cannot read (lock, damage) counts as running, as in pruning
   try {
     process.kill(pid, 0);
     return true;

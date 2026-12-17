@@ -89,3 +89,30 @@ describe("StrandedGuard", () => {
     }
   });
 });
+
+// @covers FR-01.28
+describe("StrandedGuard: a list that predates a key never frees it", () => {
+  it("a key stranded while the host is being inspected stays stranded", async () => {
+    let answer!: (r: HostInspection) => void;
+    const g = new StrandedGuard({ inspect: () => new Promise<HostInspection>((r) => { answer = r; }), pidAlive: () => true });
+    g.strand(["task-a"]);
+    const pending = g.ensureAllowed("task-a");
+    g.strand(["task-k"]); // stranded after the list was requested
+    answer({ status: "alive", sessions: [] });
+    await pending;
+    expect(g.isStranded("task-a")).toBe(false);
+    expect(g.isStranded("task-k")).toBe(true);
+  });
+
+  it("gone frees only the keys stranded before the check", async () => {
+    let answer!: (r: HostInspection) => void;
+    const g = new StrandedGuard({ inspect: () => new Promise<HostInspection>((r) => { answer = r; }), pidAlive: () => false });
+    g.strand(["task-a"]);
+    const pending = g.ensureAllowed("task-a");
+    g.strand(["task-k"]);
+    answer({ status: "gone" });
+    await pending;
+    expect(g.isStranded("task-a")).toBe(false);
+    expect(g.isStranded("task-k")).toBe(true);
+  });
+});
