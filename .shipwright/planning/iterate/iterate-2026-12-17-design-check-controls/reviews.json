@@ -119,6 +119,33 @@
           "payload_reviewed_commit": "df4996019db0f351e6af3310c2611f44151aa317",
           "rejection_reply": "{\"reviewed_commit\":\"df4996019db0f351e6af3310c2611f44151aa317\",\"verdict\":\"reject\",\"review\":[\n{\"severity\":\"medium\",\"file\":\"client/src/components/common/IconTooltip.tsx\",\"finding\":\"Tooltip can reopen over its own open non-modal menu after pointerdown when the pointer moves onto a child svg.\"},\n{\"severity\":\"medium\",\"file\":\"client/src/components/common/IconTooltip.tsx\",\"finding\":\"Capture scroll listener hides the tooltip on a scroll of ANY element (streaming terminal or log panes).\"},\n{\"severity\":\"medium\",\"file\":\"client/src/components/external/LeadTagFilter.tsx\",\"finding\":\"Active assistant filter tooltip shows raw tag prefixes instead of readable labels.\"},\n{\"severity\":\"low\",\"finding\":\"Stale anchor paint; title removal inside resolveTooltipTarget; broad coarse-pointer CSS rule; stale comments; triage re-export; dead --color-resume tokens; ringVar duplicate; test gaps; e2e audit soft spots.\"}]}\n"
         }
+      ],
+      "misfit_verdicts": [
+        {
+          "kind": "verdict",
+          "scope": "client/e2e/flows/117-board-desk.spec.ts::keeps the Commit column and the green Launch::FR-01.38",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/src/components/external/TaskList.test.tsx::shows the green, labelled Launch of a card and keeps the Commit column from tablet width::FR-01.38",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/src/components/shipslog/LogEntryRows.touch.test.tsx::keeps the raw state word for a mouse::FR-01.38",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/src/lib/sessionStateLabel.test.ts::keeps the raw state word for a mouse::FR-01.38",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/src/lib/sessionStateLabel.test.ts::reads as plain words on touch::FR-01.38",
+          "reason_code": "accept"
+        }
       ]
     },
     "doubt": {
