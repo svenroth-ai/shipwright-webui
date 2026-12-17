@@ -354,7 +354,7 @@ describe("TaskCard — Move to Backlog (FR-01.01)", () => { // @covers FR-01.01
 // against an already-used session is rejected with "Session ID already in use".
 // ---------------------------------------------------------------------------
 describe("TaskCard — Resume vs Launch on a backlogged task (FR-01.01 AC-6)", () => { // @covers FR-01.01
-  it("a never-launched draft shows the green Launch button (regression fence)", () => {
+  it("a never-launched draft shows the Launch button (regression fence)", () => {
     renderCard(baseTask({ state: "draft" }));
     expect(screen.getByTestId("task-card-launch-task-1")).toBeInTheDocument();
     expect(screen.queryByTestId("task-card-resume-task-1")).toBeNull();

@@ -27,7 +27,6 @@ export function ViewerToggle() {
       data-testid="viewer-toggle"
       aria-pressed={viewer.open}
       aria-label={label}
-      title={label}
     >
       {viewer.open ? (
         <PanelRightClose size={15} aria-hidden="true" />

@@ -5,8 +5,9 @@
    ============================================================================ */
 
 /* ── back: a plain arrow, no tile ────────────────────────────────────────── */
-html[data-input="touch"] .page-head :is([data-testid="page-back"], [data-testid="assistant-back"]) { background: transparent; }
-html[data-input="touch"] .page-head :is([data-testid="page-back"], [data-testid="assistant-back"]):active { background: rgba(255, 255, 255, .13); }
+/* the phone app bar draws bare icons; tablet and desktop keep the one boxed tool form (design-check A7) */
+html[data-input="touch"][data-width="compact"] .page-head :is([data-testid="page-back"], [data-testid="assistant-back"]) { background: transparent; }
+html[data-input="touch"][data-width="compact"] .page-head :is([data-testid="page-back"], [data-testid="assistant-back"]):active { background: rgba(255, 255, 255, .13); }
 html[data-input="touch"] .page-head :is([data-testid="page-back"], [data-testid="assistant-back"]) svg { width: 22px; height: 22px; }
 
 /* ── task header: the menu is a bare icon, like the back arrow ───────────── */
@@ -49,9 +50,9 @@ html[data-input="touch"] [data-testid="task-detail-back"] {
 html[data-input="touch"] [data-testid="task-detail-back"]:active { background: rgba(255, 255, 255, .13); }
 html[data-input="touch"] [data-testid="task-detail-back"] svg { width: 22px; height: 22px; }
 
-/* ── Triage "View and filters": a plain icon like the board's, no box ────── */
-html[data-input="touch"] .triage-view-button { border-color: transparent; background: transparent; }
-html[data-input="touch"] .triage-view-button:active { background: rgba(255, 255, 255, .13); }
+/* ── Triage "View and filters": a plain icon on the phone, boxed like every other tool above it ── */
+html[data-input="touch"][data-width="compact"] .triage-view-button { border-color: transparent; background: transparent; }
+html[data-input="touch"][data-width="compact"] .triage-view-button:active { background: rgba(255, 255, 255, .13); }
 
 /* the phone flight-plan chip: a solid light card with pinned dark text (same as the assistant wizard's) */
 html[data-width="compact"] .fp-chip {

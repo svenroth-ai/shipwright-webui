@@ -22,6 +22,7 @@
 import { UserCheck } from "lucide-react";
 
 import { useOrgChartPresence } from "../../hooks/useOrgChartPresence";
+import { TOOLBAR_ICON_BUTTON } from "../common/toolbarStyles";
 
 interface ClaimFilterToggleProps {
   active: boolean;
@@ -38,10 +39,9 @@ export function ClaimFilterToggle({ active, onToggle }: ClaimFilterToggleProps) 
       aria-pressed={active}
       data-testid="board-claim-filter-toggle"
       data-active={active || undefined}
+      data-tooltip={active ? "Claimed: only claimed tasks" : undefined}
       onClick={onToggle}
-      // pointer-coarse:min-h-[44px] — touch-target floor (height only; see
-      // ViewToggle.tsx for the width-exemption rationale this shares).
-      className="relative inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-button)] pointer-coarse:min-h-[44px] border-[1.5px] border-[var(--color-border)] text-[var(--color-muted)] transition-colors hover:border-[var(--color-primary)] hover:text-[var(--color-text)] data-[active]:border-[var(--color-primary)] data-[active]:text-[var(--color-primary)]"
+      className={TOOLBAR_ICON_BUTTON}
     >
       <UserCheck size={15} />
     </button>

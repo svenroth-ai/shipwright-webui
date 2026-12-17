@@ -1,0 +1,128 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-17-design-check-controls",
+    "revision": "e8f1e4295fae7b8c457d84fb761cb90b65e148c4feb04e162c2bda0208a10b66",
+    "screens": [
+      {
+        "id": "board",
+        "route": "/",
+        "state": "task board title bar and first column",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "d68107e4419d5a295fb0aad10da1827878618757ec787abd81674ee27f2bd8ae",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "7fc454242e586e7119ea9f077c7140be997e591d1ecc5009e796d9977db83db6",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "triage",
+        "route": "/triage",
+        "state": "triage list with title-bar tools",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "2741482d31e35b8dfc9a9eb6e9c3741ab47912864b4cbc21eeab0858824b6642",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "2fd71c8a1ec1f2a974bb2e107212f7244e28cca70cd6826e83c889fec7e1bcbc",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "projects",
+        "route": "/projects",
+        "state": "projects with the density tool",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "6a96889b1e07aa2ef0cbd524b7913d3629975ba8f575715eb0e3ec6fdbbb9a3d",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "8801d6d964cc1153f2842e99fedc076061b03e3f94711d4e28f67fde1a910947",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "shipslog",
+        "route": "/projects/83ea4f0c-e658-43ef-8ef2-f6c638813568/log",
+        "state": "ship's log title bar with back arrow and search",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "5834abb160f4c5b8abb7c0febafb6b36ff79794602be214a2f5a3a65d6e6ff23",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "806acad424becfa258d895bbc8f237f8e94612ba66284d9a480399c85b4273b7",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "a14ebfee56af5440832d4b98ee3ec236ec472116ad7ab6fd0fc584e7710d1fa7",
+    "verdict": "approve",
+    "scope": "All 4 changed screens (Board, Triage, Projects, Ship's Log) are covered at 1440 and 390 with real data and 0 console errors. There are no designs. The round-1 fix shows: the All-projects Plain Claude picker is boxed. Tablet 820/1180 and touch 44px are not in this bundle; the caller says e2e geometry checks cover them. The 390 shots use a mouse, so the bare-icon touch-phone rule does not apply and I did not judge it.",
+    "screens": {
+      "board": {
+        "desktop": {
+          "layout": "One title-bar row with no overflow. Bordered All-projects picker, then the Board/List segment, then eight bordered icon tools (filter, flag, tag, bot, bell, person, layers, density), all the same square height. On the right are the bordered Plain Claude terminal tool, the filled New split button and the bordered search. Everything is aligned to one baseline. The three columns below are fully visible.",
+          "usability": "Labels and counts are legible on the dark bar. The primary action, New, sits top right with high contrast and is reachable. The task card's Launch CTA is visible."
+        },
+        "phone": {
+          "layout": "The header shows the All projects title, search and the filled + button with no clipping. The Backlog/In progress/Done segment and the filter tool fit within 390px with no horizontal overflow. The card is fully visible above the bottom nav.",
+          "usability": "Text is legible. The primary + action is top right and reachable, and Launch on the card is visible. The bottom nav is unobstructed."
+        }
+      },
+      "triage": {
+        "desktop": {
+          "layout": "One title-bar row: Triage (0) title, then the bordered All-projects select, filter, Group and Sort dropdowns, density and search. All share the same border and height, with no overflow. The status chips and severity legend sit in the body row below, not in the title bar, and are fully visible. The empty state reads 'No triage items pending.'",
+          "usability": "Text is legible. This screen has no create action, and every filter, group, sort and search control is visible and reachable."
+        },
+        "phone": {
+          "layout": "The header (title, search, filters tool) is not clipped. The status-chip row is a horizontal chip scroller: 'In progress 0' is cut at the right edge and Parked is off-screen. That is the scroll affordance of the chip strip, not page overflow, because the page itself does not scroll sideways. The empty-state banner fits the width.",
+          "usability": "Text is legible and the controls are reachable. Hidden chips can be reached by swiping the chip row."
+        }
+      },
+      "projects": {
+        "desktop": {
+          "layout": "Title 'Projects (1 total)' on the left. On the right are the bordered density tool and the filled Create Project button, at the same height on one row. The project card is fully visible, and the long path is truncated with an ellipsis on purpose.",
+          "usability": "Text is legible. Create Project, the primary action, is top right and reachable. Open log, settings and delete on the card are visible."
+        },
+        "phone": {
+          "layout": "The header shows the title, density tool and filled + button with no clipping. The card fits the 390 width, the path truncates with an ellipsis, and there is no horizontal overflow.",
+          "usability": "Text is legible. The primary + is reachable top right, and Open log is reachable on the card."
+        }
+      },
+      "shipslog": {
+        "desktop": {
+          "layout": "The back arrow is a filled square tile of the same size as the bordered search tool, followed by the title 'Harbor demo board', the Ship's Log badge and a subtitle. On the right are search, the New split button and the bordered Open board button, all on one row at one height with no overflow. The body columns are fully visible.",
+          "usability": "Text is legible. New and Plan it are visible and reachable. Plan it looks muted, which fits an empty input."
+        },
+        "phone": {
+          "layout": "The header shows the back tile, the title truncated with an ellipsis ('Harbor demo bo...'), search, the filled + and the open-board icon, with nothing clipped and no overflow. The cards stack in one column. The iterate input placeholder is cut at the field edge, which is normal for an input placeholder.",
+          "usability": "Text is legible. The primary + is top right and reachable. Plan it is a full-width button, and back navigation is reachable."
+        }
+      }
+    }
+  }
+}

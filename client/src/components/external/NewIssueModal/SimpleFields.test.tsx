@@ -5,7 +5,7 @@
  */
 
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 
 import {
   TitleFieldFragment,
@@ -68,25 +68,27 @@ describe("SimpleFields — Codex Light AC3 runtime-aware hint copy", () => {
     expect(screen.queryByText(/the first prompt Claude sees/)).not.toBeInTheDocument();
   });
 
+  // @covers FR-01.38
   it("Autonomy hint shows the default Claude/AskUser copy when no runtime is passed", () => {
     render(<AutonomyFieldFragment autonomy="guided" setAutonomy={vi.fn()} />);
-    expect(screen.getByText(/Claude pauses at every AskUser/)).toBeInTheDocument();
+    expect(within(screen.getByTestId("autonomy-hint")).getByText(/Claude pauses at every AskUser/)).toBeInTheDocument();
   });
 
+  // @covers FR-01.38
   it("Autonomy hint shows Codex-accurate copy for runtime='codex' (Guided)", () => {
     render(<AutonomyFieldFragment autonomy="guided" setAutonomy={vi.fn()} runtime="codex" />);
     expect(
-      screen.getByText(/Codex asks before it acts or when it needs your input/),
+      within(screen.getByTestId("autonomy-hint")).getByText(/Codex asks before it acts or when it needs your input/),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/Claude pauses at every AskUser/)).not.toBeInTheDocument();
+    expect(within(screen.getByTestId("autonomy-hint")).queryByText(/Claude pauses at every AskUser/)).not.toBeInTheDocument();
   });
 
   // @covers FR-01.38
   it("Autonomy hint shows Codex-accurate copy for runtime='codex' (Autonomous)", () => {
     render(<AutonomyFieldFragment autonomy="autonomous" setAutonomy={vi.fn()} runtime="codex" />);
-    expect(screen.getByText(/Codex runs through AskUser defaults without pausing/)).toBeInTheDocument();
+    expect(within(screen.getByTestId("autonomy-hint")).getByText(/Codex runs through AskUser defaults without pausing/)).toBeInTheDocument();
     expect(
-      screen.queryByText(/Claude runs through AskUser defaults/),
+      within(screen.getByTestId("autonomy-hint")).queryByText(/Claude runs through AskUser defaults/),
     ).not.toBeInTheDocument();
   });
 });

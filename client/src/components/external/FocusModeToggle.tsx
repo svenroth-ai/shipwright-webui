@@ -24,7 +24,6 @@ export function FocusModeToggle() {
       data-testid="terminal-maximize"
       aria-pressed={maximized}
       aria-label={label}
-      title={label}
     >
       {maximized ? (
         <Minimize2 size={15} aria-hidden="true" />

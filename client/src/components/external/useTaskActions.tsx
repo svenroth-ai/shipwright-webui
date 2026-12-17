@@ -26,7 +26,7 @@ import { useDoneGuard } from "./useDoneGuard";
 
 const NONTERMINAL_STATES: ExternalTaskState[] = ["active", "idle", "awaiting_external_start"];
 
-/** The one button of a task: Backlog (never launched) → green Launch. Active,
+/** The one button of a task: Backlog (never launched) → Launch. Active,
  *  idle or a draft that ran → Resume. A running assistant session is only
  *  opened. Done → nothing. */
 export function taskPrimaryAction(task: ExternalTask): ReactNode {
@@ -41,7 +41,7 @@ export function taskPrimaryAction(task: ExternalTask): ReactNode {
   if (!launch && !resume) return null;
   return (
     <span data-testid={`task-card-${launch ? "launch" : "resume"}-${task.taskId}`}>
-      <TerminalLaunchButton task={task} variant="solid" color={launch ? "green" : "orange"} size="xs" resume={resume} />
+      <TerminalLaunchButton task={task} variant="solid" size="xs" resume={resume} />
     </span>
   );
 }

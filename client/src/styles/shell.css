@@ -105,13 +105,14 @@ html[data-kbd-open] .tab-bar { display: none; }
    filters stay on screen while a query is active */
 .page-head:not([data-fit="4"]) .page-head-search { min-width: 200px; }
 
-.page-head .board-view-switch {
-  /* A light control on the dark header keeps the same palette as the form version. */
-  --color-surface: #fff;
-  --color-text: var(--g900);
-  --accent: #0e7a6b;
-  --nav-active-rail: var(--accent);
-  padding-block: 0;
+/* Board / List on the dark title bar: dark tone (SegmentedControl tone="dark"), a visible 4 px track
+   inset on all sides: 36 px track with 28 px segments on a pointer. On touch the track stays 44 px
+   (the other tools' height) and each segment reaches the full 44 px hit area through ::after. */
+.page-head .board-view-switch { padding: 4px; }
+.page-head .board-view-switch .sw-seg-item { position: relative; min-height: 28px; }
+@media (pointer: coarse) {
+  .page-head .board-view-switch .sw-seg-item { min-height: 36px; }
+  .page-head .board-view-switch .sw-seg-item::after { content: ""; position: absolute; inset: -4px 0; }
 }
 
 /* fit levels — see components/shell/useHeaderFit.ts. Level 4 gives the tools a
@@ -186,9 +187,6 @@ html:not([data-width="compact"]) .page-head[data-fit="4"] .page-head-search { or
 .page-head[data-single-row] .page-head-tools--end > :not([data-testid="project-filter-dropdown"]) { flex-shrink: 0; }
 .page-head[data-single-row] .page-head-end { gap: 8px; }
 .page-head[data-single-row] .page-head-search { min-width: 192px; }
-.page-head[data-single-row] .page-head-search-toggle,
-.page-head[data-single-row] [data-testid="triage-legend-button"] { border-color: transparent; background: transparent; }
-.page-head[data-single-row] :is(.page-head-search-toggle, [data-testid="triage-legend-button"]):active { background: rgba(255, 255, 255, .13); }
 
 /* phone: one compact app bar */
 html[data-width="compact"] .page-head { min-height: 56px; }
@@ -254,3 +252,15 @@ html[data-width="compact"] .page-title:has(.sl-title) { max-width: 100%; }
 .settings-side-row[aria-current="page"] { background: var(--inset); font-weight: 700; box-shadow: inset 3px 0 0 var(--color-primary); }
 .settings-side-row:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
 @media (pointer: coarse) { .settings-side-row { min-height: 44px; } }
+
+/* "Jump to" in the expanded sidebar: a field-like button that opens the command palette (prototype .nav__jump) */
+.nav-jump {
+  display: flex; align-items: center; gap: 8px; width: 100%; height: 36px; margin: 0 0 8px; padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, .16); border-radius: 8px; background: rgba(255, 255, 255, .06);
+  color: rgba(255, 255, 255, .72); font-size: 13px; text-align: left;
+}
+.nav-jump:hover { color: #fff; background: rgba(255, 255, 255, .1); }
+.nav-jump:focus-visible { outline: 2px solid var(--nav-active-rail); outline-offset: 2px; }
+.nav-jump-label { flex: 1; min-width: 0; }
+.nav-jump kbd { margin-left: auto; padding: 3px 6px; border: 1px solid rgba(255, 255, 255, .22); border-radius: 4px; font: 500 12px/1 var(--mono, ui-monospace, monospace); }
+@media (pointer: coarse) { .nav-jump { height: 44px; } }

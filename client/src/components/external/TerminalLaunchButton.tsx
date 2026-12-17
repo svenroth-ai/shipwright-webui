@@ -14,19 +14,13 @@
  *              CTAs and anywhere else we want a primary action inline.
  *
  * Iterate 3.7e-a (Foundation, 2026-04-22) — R3 button variants:
- *   - `solid` variant now accepts an optional `color` prop:
- *       "brown" (default — var(--color-primary)) — Resume actions.
- *       "green" (var(--color-success))           — Launch actions on draft
- *                                                  / awaiting_external_start
- *                                                  cards (Backlog column).
+ *   - design-check A6 (2026-12): Launch, Resume and Retry are ONE colour, the
+ *     primary teal (`--btn-primary-bg`, hover included). Green is for status only,
+ *     so the old `color` prop (green Launch / orange Resume) is gone.
  *   - `size="xs"` option: 12px text / 500 weight / 4px 10px padding / 14px
  *     icon — the finer TaskCard button size per plan R3.
  *   - Terminal icon stays LEFT of the label (already the case).
- *   - Testids updated to encode color for b1 Playwright assertions:
- *       terminal-launch-solid-launch-green (new)
- *       terminal-launch-solid-resume-brown (new)
- *       terminal-launch-solid-launch / -resume (back-compat testid kept
- *         as the same element for existing tests).
+ *   - Testids: terminal-launch-solid-launch / -resume.
  *
  * Platform detection is browser-side: PowerShell on Windows, POSIX
  * elsewhere. Single button per platform — the cmd.exe variant from the
@@ -43,7 +37,6 @@ import type { CopyCommandForms, ExternalTask } from "../../lib/externalApi";
 import { useLaunchTask } from "../../hooks/useLaunchTask";
 
 export type TerminalLaunchVariant = "primary" | "compact" | "inline" | "solid";
-export type TerminalLaunchColor = "brown" | "green" | "orange";
 export type TerminalLaunchSize = "md" | "xs";
 
 interface Props {
@@ -59,12 +52,6 @@ interface Props {
    * iterate-2026-06-15). Ignored for `primary` (always labeled) / `inline`.
    */
   showLabel?: boolean;
-  /**
-   * Solid-variant color (iterate 3.7e-a R3). "brown" (default) = Resume /
-   * generic primary; "green" = Launch (Backlog-only per plan). Ignored for
-   * non-solid variants.
-   */
-  color?: TerminalLaunchColor;
   /**
    * Solid-variant size (iterate 3.7e-a R3). "md" (default) keeps the existing
    * 13px / 600 weight button. "xs" renders the finer TaskCard button — 12px
@@ -89,7 +76,6 @@ export function TerminalLaunchButton({
   platform,
   resume,
   showLabel = false,
-  color = "brown",
   size = "md",
   label,
 }: Props) {
@@ -181,7 +167,7 @@ export function TerminalLaunchButton({
           "text-[var(--color-muted)] transition-colors hover:bg-[var(--color-muted-bg)] hover:text-[var(--color-text)] disabled:opacity-50"
         }
         style={{ borderRadius: "var(--radius-button)" }}
-        title={copied ? "Copied!" : `${label} command`}
+        data-tooltip={copied ? "Copied!" : undefined}
         aria-label={`${label} command`}
         data-testid="terminal-launch-compact"
       >
@@ -198,34 +184,11 @@ export function TerminalLaunchButton({
     // always-visible). Self-describing: the label always includes the
     // mode, and a transient "Copied" state swaps in for 1.5s after click.
     //
-    // Iterate 3.7e-a R3:
-    //   color="brown"  → var(--color-primary) — Resume actions (default).
-    //   color="green"  → var(--color-success) — Launch actions in Backlog.
-    //   size="md"      → 13px / 600 weight / 3 × 5px padding (existing).
-    //   size="xs"      → 12px / 500 weight / 4 × 10px padding (finer
-    //                    TaskCard button per plan R3).
-    // The Terminal icon is always rendered LEFT of the label.
-    const effectiveLabel = label ?? (wantResume ? "Resume" : "Launch");
-    const isGreen = color === "green";
-    const isOrange = color === "orange";
+    // One colour for every solid action (design-check A6): the primary teal token, hover included.
+    const bgVar = "var(--btn-primary-bg)";
+    const hoverBg = "var(--btn-primary-bg-hover)";
     const isXs = size === "xs";
-    // iterate 3.7g: orange = Resume (fine warm terracotta, not alert), green
-    // = Launch (Backlog-only), brown = Terminal (default).
-    const bgVar = isGreen
-      ? "var(--color-success)"
-      : isOrange
-        ? "var(--color-resume)"
-        : "var(--color-primary)";
-    const hoverBg = isGreen
-      ? "#047857"
-      : isOrange
-        ? "var(--color-resume-hover)"
-        : "var(--color-primary-hover)";
-    const ringVar = isGreen
-      ? "var(--color-success)"
-      : isOrange
-        ? "var(--color-resume)"
-        : "var(--color-primary)";
+    const effectiveLabel = label ?? (wantResume ? "Resume" : "Launch");
     const iconSize = isXs ? 14 : 13;
     return (
       <button
@@ -248,7 +211,7 @@ export function TerminalLaunchButton({
           fontSize: isXs ? "12px" : "13px",
           fontWeight: isXs ? 500 : 600,
           // Custom CSS var used by Tailwind's focus-visible:ring classes.
-          ["--tw-ring-color" as string]: ringVar,
+          ["--tw-ring-color" as string]: bgVar,
         } as React.CSSProperties}
         onMouseEnter={(ev) => {
           ev.currentTarget.style.background = hoverBg;
@@ -256,10 +219,10 @@ export function TerminalLaunchButton({
         onMouseLeave={(ev) => {
           ev.currentTarget.style.background = bgVar;
         }}
-        title={copied ? "Copied!" : `Copy ${effectiveLabel} command`}
+        data-tooltip={copied ? "Copied!" : undefined}
         aria-label={`${effectiveLabel} command`}
         data-testid={`terminal-launch-solid-${wantResume ? "resume" : "launch"}`}
-        data-color={color}
+        data-tone="primary"
         data-size={size}
         data-label={effectiveLabel}
       >

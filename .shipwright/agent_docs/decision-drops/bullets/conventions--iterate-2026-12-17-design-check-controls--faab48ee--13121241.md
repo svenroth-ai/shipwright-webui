@@ -1,0 +1,1 @@
+- **iterate-2026-12-17-design-check-controls** (2026-12-17): Convention — Launch, Resume and Retry use the one primary teal (--btn-primary-bg and its hover); green is for status only; title-bar icon tools share TOOLBAR_ICON_BUTTON (common/toolbarStyles.ts): boxed, 36px, 44px on touch. → decision_log (ADR via Run-ID: iterate-2026-12-17-design-check-controls)
