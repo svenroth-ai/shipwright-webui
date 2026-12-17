@@ -1,13 +1,22 @@
-# Campaign units: promise-fixes (WebUI)
+# Campaign units: Bugfixing minor Fixes (WebUI)
 
-Repo: shipwright-webui. Campaign `promise-fixes`. Source of every unit: the
+Repo: shipwright-webui. Campaign slug `promise-fixes` (the slug and this file name stay, because cards
+and the campaign state refer to them; the title is "Bugfixing minor Fixes"). Source of every unit: the
 requirements audit and the test chain of 9 December 2026 on main:
 `.shipwright/planning/iterate/iterate-2026-12-09-webui-reqs/requirements-audit.md`
 and `.shipwright/planning/iterate/iterate-2026-12-09-webui-chain/test-chain.md`.
 Revised after the Opus plan review of 9 December 2026. Complexity floor for
 every unit: medium. Units run serially from fresh `origin/main` in the order of
-`depends_on`. W4 and W3b wait for Shipwright units S1a, S1b and S1c (tag-misfit,
-declared classes, reporting) to be merged and released to this repo.
+`depends_on`; no unit depends on another any more.
+
+## Scope change of 17 December 2026
+
+The operator cut the campaign to defect fixes and small usability fixes (W1, W2, W5, W6, W7, W8, W9).
+Dropped, not postponed: W3 (requirement text follows the behaviour), W4 (candidate tests get a requirement, a
+class or a listing) and W3b (split broad requirements). They are acceptance-criteria bookkeeping for the
+1.0 gates; Shipwright 2.0 rebuilds that part, so the Shipwright units S1a, S1b and S1c are no longer awaited.
+The questions W3 would have answered stay open in `requirements-audit.md`; nothing in this campaign changes
+requirement text except where a unit says so.
 
 ## Common
 
@@ -33,7 +42,7 @@ permission promise, in which case the code is fixed; where it is unclear
 whether a removal was deliberate, the unit checks the evidence (prototype, ADR,
 commit) first and says which way it went.
 
-- Text follows the code (W3): `about-to-run`, `clear-shortcut`, `terminal-lifetime`, `claude-in-terminal`, `campaign-readonly`, `org-writes`, `mail-retry`, `lane-visibility`, `diagnostics-content` (drop the profile folder and sample commands), `double-promote` (repeat returns the same task; no duplicate task is created, which the unit verifies), `settings-safety` (list the settings kept today; restate the two-tab promise only for stores where a test or the code proves it), `resume-on-live` (Resume on an active task is intended because no reliable way exists to tell whether the task is active).
+- Text follows the code (W3, dropped on 17 December 2026; kept here as the record of the decision): `about-to-run`, `clear-shortcut`, `terminal-lifetime`, `claude-in-terminal`, `campaign-readonly`, `org-writes`, `mail-retry`, `lane-visibility`, `diagnostics-content` (drop the profile folder and sample commands), `double-promote` (repeat returns the same task; no duplicate task is created, which the unit verifies), `settings-safety` (list the settings kept today; restate the two-tab promise only for stores where a test or the code proves it), `resume-on-live` (Resume on an active task is intended because no reliable way exists to tell whether the task is active).
 - Code is fixed (W1, W2, W7): `disabled-history`, `clear-history`, `snapshot-retention`, `countersign-gate`, `schema-version-upload` (refuse a newer format version), FR-01.19 (do not list gitignored files such as `.env` by default on remote access; the unit confirms today's behaviour first).
 - Evidence first, then restore or reword (W8): `inbox-dismiss`, `pr-pill`, `launch-cancel` (default for launch-cancel: cancel on task change).
 - Test rewrite (W9): `stale-e2e`.
@@ -95,72 +104,6 @@ all assistants). Do both before taking the decisions lock.
 - [ ] Given a proposal of an archived assistant, when a browser countersigns or rejects it, then it still works.
 - [ ] A malformed lead id is refused before the lock is taken.
 - [ ] A known assistant countersigns and rejects as before.
-
-## Unit W3: Requirement text follows today's behaviour
-
-Slug `text-realign`. depends_on: none. Spec-only.
-
-### Scope
-
-Reword exactly the questions listed under "Decisions" for W3. For `resume-on-live` state that Resume is offered on an
-active task, that the Resume button is replaced by Open terminal while an
-assistant work session runs (code: `ctaFor` in
-`client/src/components/external/mission/MissionTopRow.tsx:49-52`,
-`lib/workSession.ts:16`), and make the confirmation step a requirement. Nothing
-outside that list changes. No splits here.
-
-### Acceptance criteria
-
-- [ ] Every changed or new criterion has real Given/When/Then text and cites its evidence in the unit report.
-- [ ] Capability column and scenario paths stay consistent.
-- [ ] Nothing outside the W3 list is touched.
-
-## Unit W4: Candidate tests get a requirement, a class, or a listing
-
-Slug `test-binding`. depends_on: Shipwright S1a, S1b and S1c merged and released here, and W3 merged.
-
-### Scope
-
-Scope is the 26 candidate files (284 tests) of `test-chain.md`, not all 1665
-files. Read the test files themselves, not only titles. Each test ends with one
-of three outcomes: a requirement tag; a class from the Shipwright vocabulary
-whose rule the code accepts (exact catalog path); or "listed: dead product
-module" with a triage pointer (seven candidate files test modules no product
-code imports). Retag the nine weak `FR-01.38` tags in
-`client/src/components/external/NewIssueModal/ModalShell.test.tsx` with
-`tag-misfit`. Re-check the test-chain `B` verdicts of the retagged files and of
-a fixed-seed sample as in `test-chain.md` lines 24-25. Write the first baseline
-of the classed-test set. Remove no test unless Opus, GPT and GLM all say remove
-and the mechanical conditions hold.
-
-### Acceptance criteria
-
-- [ ] None of the 26 files has a test with none of the three outcomes.
-- [ ] The report lists the tests whose title and body disagreed, and what was done.
-- [ ] Report the new count of criteria asserted only by untagged tests (was 127); each one now has a claiming test or is listed with a reason.
-
-## Unit W3b: Split broad requirements
-
-Slug `split-broad`. depends_on: W1, W2, W3, W4.
-
-### Scope
-
-Candidates: FR-01.30, FR-01.71, FR-01.28, FR-01.38, FR-01.66. Precondition:
-check the state of pull requests 713 and 716 (and any other open one touching
-the same requirement); while one is open, do not split what it touches and list
-it under "Not done". The FR-Fold-Map maps a folded id to one surviving parent;
-a split goes the other way and ids are never retired. Rule: the old id stays
-live as the parent of one part, new ids for the split-off parts, and the
-matching test tags are re-pointed in the same change (using `tag-misfit` or a
-recorded move). Split only where `intent.md` capabilities and scenarios carry
-it cleanly; list every split not done.
-
-### Acceptance criteria
-
-- [ ] No test tag claims a criterion that moved away.
-- [ ] Every new id has a claiming test or is listed as uncovered.
-- [ ] The Mission view's id resolution still resolves the old id.
-- [ ] Capability column and scenario paths stay consistent.
 
 ## Unit W5: Flaky timing test
 
@@ -253,18 +196,15 @@ criterion until then.
 
 ## Related triage cards
 
-`trg-8de744d4` (enumerate, mint and re-tag WebUI ACs at AC level) overlaps W4 and W3b: before W4 starts, read the card and make sure neither unit mints or re-tags ACs the card owns; list any overlap under "Not done".
+`trg-8de744d4` (enumerate, mint and re-tag WebUI ACs at AC level) overlapped the dropped units W4 and W3b. No unit of this campaign mints or re-tags acceptance criteria, so there is nothing to coordinate.
 
 ## Review amendments (binding; they override the unit text where they differ)
 
 From the Opus and the external (GPT, GLM) plan review of 9 December 2026.
 
-- Spec lines 549-552 (FR-01.28): W1 owns every edit there; W3 does not touch them. W3 must also not edit what W7 or W8 own.
+- Spec lines 549-552 (FR-01.28): W1 owns every edit there.
 - W1 tests: observe the snapshot directory on disk (listing after the action), not the store API, so mocking cannot pass. Cover the transition enabled to disabled, then output, detach and restart, checking logs and snapshots; clear wins against a pending snapshot write; the report says whether history that exists before switching off may still replay. The ADR-088 partial reversal and the irreversibility of deleting old snapshots are stated in the decision record and listed under "Decisions" (veto path).
 - W2: the check applies to the lead recorded on the target proposal, not only to a body-supplied id; a body id that disagrees with the proposal's lead is refused; identity is the browser's claim (no authentication exists), and the decision record says so. Criteria are observable: refused requests leave the decision unchanged, also while the lock is held by another writer, and an unavailable assistant directory refuses.
-- W3: for `settings-safety`, `org-writes`, `diagnostics-content` and `double-promote` the report records the old promise, the new wording, the evidence and why; `double-promote` has a named acceptance check: promoting twice returns the same task id and persists one task.
-- W4: re-check the released vocabulary at start; if it differs from what the unit assumes, record "Not done" and stop. Each retag names the assertion that supports the destination criterion. The first classed-test baseline is written in the same unit but as its last step.
-- W3b: for each split compare criterion-level coverage before and after, record existing gaps and block losses; verify where existing Mission links land for each moved criterion; list a disposition for every candidate; zero splits is acceptable only with a reason per candidate.
 - W6: both tracked deletions (or the index removals) are stated; verify from a clean checkout without local copies; name a failure case the revised self-test must still catch (broken reviewer generation).
 - W7: "remote" means a request not from the loopback address (including proxied requests as the server classifies them today); the report states who can show ignored files; check direct read and download routes against FR-01.19 and say whether the requirement governs discovery only. If the audit is wrong and the default is already correct: evidence plus a passing characterization test, no behaviour change.
 - W8: if evidence is inconclusive or conflicting, default is restore.
