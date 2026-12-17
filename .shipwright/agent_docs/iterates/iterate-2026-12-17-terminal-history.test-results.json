@@ -109,18 +109,18 @@
     },
     "surface_verification": {
       "surface": "web",
-      "runner": "node client/e2e/isolated-stack.mjs --project=chromium e2e/flows/terminal-history-clear.spec.ts",
+      "runner": "npm.cmd --prefix client run test:e2e:chromium -- client/e2e/flows/terminal-history-clear.spec.ts",
       "exit_code": 0,
       "tests_run": 1,
       "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\terminal-history\\.shipwright\\runs\\iterate-2026-12-17-terminal-history\\surface_verification.log",
-      "timestamp": "2026-12-17T22:08:00.736Z",
+      "timestamp": "2026-12-17T22:27:13.920Z",
       "attempts": 1
     }
   },
   "source_state": {
     "run_id": "iterate-2026-12-17-terminal-history",
-    "commit": "5e0b3e2e0cb3569b2dc2407b6380e2cc372dcb87",
-    "dirty": false,
+    "commit": "e05369771ecd2cdc88e997995599e8eed892258a",
+    "dirty": true,
     "base": null,
     "release": null
   }
