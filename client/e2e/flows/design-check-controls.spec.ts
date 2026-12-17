@@ -259,10 +259,10 @@ for (const { w, h, touch } of A7_PROFILES) {
       board = await seedBoard(page, request, "A deliberately long project name that must not push the tools off the row");
       const pages = [
         { id: "board", url: "/" },
-        { id: "board-all-projects", url: "/", allProjects: true },
         { id: "triage", url: "/triage" },
         { id: "projects", url: "/projects" },
         { id: "shipslog", url: `/projects/${board.project.projectId}/log` },
+        { id: "board-all-projects", url: "/", allProjects: true },
       ];
       for (const entry of pages) {
         // "All projects": the fixture pins one project, so unpin it from the next load on
@@ -289,7 +289,7 @@ for (const { w, h, touch } of A7_PROFILES) {
             out.push({
               name: el.getAttribute("aria-label") ?? el.getAttribute("data-testid") ?? "?",
               w: Math.round(r.width), h: Math.round(r.height), cy: Math.round(r.top + r.height / 2),
-              border: cs.borderTopWidth + " " + cs.borderTopStyle,
+              border: cs.borderTopWidth + " " + cs.borderTopStyle + " " + cs.borderTopColor,
               bg,
             });
           });
@@ -299,10 +299,13 @@ for (const { w, h, touch } of A7_PROFILES) {
         expect(tools.out.length, `${label}: found icon tools`).toBeGreaterThanOrEqual(1);
         expect(tools.overflow, `${label}: title bar does not overflow`).toBeLessThanOrEqual(1);
         const size = touch ? 44 : 36;
+        let firstLined: string | undefined;
         for (const t of tools.out) {
-          // boxed: a border line, or (the back arrow) a filled tile
-          const boxed = /^[1-9]/.test(t.border) || t.bg !== "rgba(0, 0, 0, 0)";
-          expect(boxed, `${label}: ${t.name} is boxed (${t.border}, ${t.bg})`).toBe(true);
+          // boxed: a visible border line, or (the back arrow) a filled tile
+          const lined = /^[1-9]\S* solid (?!rgba\(0, 0, 0, 0\))/.test(t.border);
+          const filled = t.bg !== "rgba(0, 0, 0, 0)";
+          expect(lined || filled, `${label}: ${t.name} is boxed (${t.border}, ${t.bg})`).toBe(true);
+          if (lined) expect(t.border, `${label}: ${t.name} has the same border as the first tool`).toBe(firstLined ??= t.border);
           expect(t.h, `${label}: ${t.name} height`).toBe(size);
           expect(t.w, `${label}: ${t.name} width`).toBe(size);
         }
@@ -325,9 +328,14 @@ test.describe("A2 field group on a phone", { tag: ["@FR-01.38"] }, () => {
     await page.getByTestId("create-menu-item-new-iterate").tap();
     const input = page.getByTestId("new-issue-description-input");
     await expect(input).toBeVisible({ timeout: 35_000 });
-    const label = input.locator("xpath=ancestor::div[1]/label");
-    const word = (await label.locator("span").first().boundingBox())!;
-    const hint = (await label.locator("span").last().boundingBox())!;
+    // measure both in one frame: the sheet may still be settling
+    await page.waitForTimeout(800);
+    const { word, hint } = await input.evaluate((el) => {
+      const label = el.parentElement!.querySelector("label")!;
+      const spans = label.querySelectorAll("span");
+      const r = (n: Element) => { const b = n.getBoundingClientRect(); return { x: b.x, y: b.y, width: b.width, height: b.height }; };
+      return { word: r(spans[0]!), hint: r(spans[spans.length - 1]!) };
+    });
     expect(hint.y, "hint starts below the label word").toBeGreaterThanOrEqual(word.y + word.height - 1);
     expect(Math.abs(hint.x - word.x), "hint is left aligned with the label").toBeLessThanOrEqual(2);
     expect(hint.x + hint.width, "hint stays inside the dialog").toBeLessThanOrEqual(390);

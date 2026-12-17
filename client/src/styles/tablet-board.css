@@ -12,7 +12,7 @@
 .tablet-board-filter { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 8px; color: #fff; }
 .tablet-board-dots button span { width: 8px; height: 8px; border-radius: 999px; background: var(--taupe); border: 1px solid #fff; }
 .tablet-board-dots button[aria-current="true"] span { width: 20px; background: #fff; border-color: var(--taupe); }
-.tablet-board-filter { border: 1.5px solid var(--color-border); color: var(--color-text); }
-.tablet-board-filter[data-active] { border-color: var(--color-primary); }
+.tablet-board-filter { border: 1.5px solid var(--color-border); color: var(--color-muted); }
+.tablet-board-filter[data-active] { border-color: var(--color-primary); color: var(--color-primary); }
 .tablet-board-filter:active { background: rgba(255, 255, 255, .13); }
 .tablet-board-filter[data-active]::after { content: ''; position: absolute; width: 6px; height: 6px; border-radius: 50%; top: 10px; right: 10px; background: currentColor; }

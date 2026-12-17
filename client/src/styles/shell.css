@@ -187,10 +187,6 @@ html:not([data-width="compact"]) .page-head[data-fit="4"] .page-head-search { or
 .page-head[data-single-row] .page-head-tools--end > :not([data-testid="project-filter-dropdown"]) { flex-shrink: 0; }
 .page-head[data-single-row] .page-head-end { gap: 8px; }
 .page-head[data-single-row] .page-head-search { min-width: 192px; }
-/* bare icons only on the phone; a tablet keeps the boxed tool form (design-check A7) */
-html[data-width="compact"] .page-head[data-single-row] .page-head-search-toggle,
-html[data-width="compact"] .page-head[data-single-row] [data-testid="triage-legend-button"] { border-color: transparent; background: transparent; }
-html[data-width="compact"] .page-head[data-single-row] :is(.page-head-search-toggle, [data-testid="triage-legend-button"]):active { background: rgba(255, 255, 255, .13); }
 
 /* phone: one compact app bar */
 html[data-width="compact"] .page-head { min-height: 56px; }
