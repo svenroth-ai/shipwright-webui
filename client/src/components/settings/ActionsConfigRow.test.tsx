@@ -86,6 +86,7 @@ describe("ActionsConfigRow", () => {
     expect(badge.style.textTransform).not.toBe("uppercase");
   });
 
+  // @covers FR-01.27
   it("shows the Custom badge once the actions query resolves with fromUser", async () => {
     renderRow({ hideProjectHeader: true });
     await waitFor(() =>
