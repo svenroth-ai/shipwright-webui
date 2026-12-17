@@ -79,9 +79,10 @@ test("reviews one pending learning, handles withdrawn evidence and shows indepen
   await expect(edit.getByTestId("assistant-edit-save")).toBeEnabled();
 });
 
-for (const width of [390, 1440]) {
+for (const width of [390, 820, 1180, 1440]) {
   test.describe("Observation preferences and message access at " + width, { tag: ["@FR-01.73", "@FR-01.85"] }, () => {
-    test.use({ viewport: { width, height: 900 }, hasTouch: width === 390, isMobile: width === 390 });
+    const viewport = { width, height: width === 820 ? 1180 : width === 1180 ? 820 : 900 };
+    test.use({ viewport, hasTouch: width !== 1440, isMobile: width !== 1440 });
     test.beforeEach(async ({ page }) => {
       const profile = "**/api/org/leads/" + leadId;
       await page.route(profile + "/skill-overview", (route) => route.fulfill({ json: {
@@ -98,7 +99,13 @@ for (const width of [390, 1440]) {
     test("shows the proposed assignment and recipient before a decision", async ({ page }, info) => {
       writeFileSync(path.join(leadsRoot, LEADWRIGHT_STATE_FILE), leadwrightStateJson({ [leadId]: { name: "Product Owner", stage: "proposes" } }));
       const messageText = "Please draft a short launch announcement for Friday. Send me the draft before publishing.";
-      await page.route("**/api/org/assistant-items", (route) => route.fulfill({ json: { items: [{
+      let approvals = 0;
+      await page.route("**/api/org/items/assignment/approve", (route) => {
+        expect(route.request().method()).toBe("POST");
+        approvals++;
+        return route.fulfill({ json: { id: "assignment", kind: "message", state: "approved", result: "approved" } });
+      });
+      await page.route("**/api/org/assistant-items", (route) => route.fulfill({ json: { items: approvals ? [] : [{
         itemId: "assignment", rev: 1, kind: "message", assistantId: leadId, assistantName: "Product Owner",
         at, reason: null, outputName: null, sessionTaskId: "demo-task", messageText, messageToName: "Marketing Assistant",
         work: null, decidedBy: null, consentText: null, watcher: null,
@@ -118,7 +125,7 @@ for (const width of [390, 1440]) {
       const height = await scroll.evaluate((el) => window.innerHeight + el.scrollHeight - el.clientHeight);
       await page.setViewportSize({ width, height });
       await page.screenshot({ path: info.outputPath("access-full-" + width + ".png"), animations: "disabled" });
-      await page.setViewportSize({ width, height: 900 });
+      await page.setViewportSize(viewport);
       await opener.click();
       const dialog = page.getByTestId("inbox-assistant-item-detail-assignment");
       await expect(dialog.getByText(messageText)).toBeVisible();
@@ -142,7 +149,12 @@ for (const width of [390, 1440]) {
         await page.keyboard.press("Escape");
         await expect(dialog).toHaveCount(0);
         await expect(opener).toBeFocused();
+        await opener.click();
       }
+      expect(approvals).toBe(0);
+      await dialog.getByRole("button", { name: "Send message" }).click();
+      await expect(opener).toHaveCount(0);
+      expect(approvals).toBe(1);
     });
     test("keeps grant and observation separate", async ({ page }, info) => {
       const project = "C:/Demo/Marketing";
@@ -155,9 +167,18 @@ for (const width of [390, 1440]) {
         projects: [project], incomplete: false, claude: [{ project, sessionId, at }],
         codex: [{ project, threadId: sessionId, at, rollout: "sessions/demo.jsonl" }],
       } }));
-      await page.route(assistant + "/observation-scope", (route) => route.fulfill({ json: {
-        rev: 1, editable: true, sources: { claude: { mode: "none" }, codex: { mode: "projects", projects: [project] } },
-      } }));
+      let sources = { claude: { mode: "none" }, codex: { mode: "projects", projects: [project] } };
+      let revision = 1;
+      await page.route(assistant + "/observation-scope", (route) => {
+        if (route.request().method() === "POST") {
+          const change = route.request().postDataJSON();
+          expect(change.rev).toBe(revision);
+          sources = change.sources;
+          revision++;
+          return route.fulfill({ json: { saved: true } });
+        }
+        return route.fulfill({ json: { rev: revision, editable: true, sources } });
+      });
       let access = { rev: 1, enabled: false, recipients: [] as string[] };
       const people = [{ id: "marketing", name: "Marketing Assistant" }, { id: "dev", name: "Development Assistant" }];
       await page.route(assistant + "/communication", (route) => {
@@ -179,6 +200,12 @@ for (const width of [390, 1440]) {
       await scope.getByLabel("Follow the work").evaluate((el) => el.scrollIntoView({ block: "center" }));
       await page.screenshot({ path: info.outputPath("modes-screen-" + width + ".png"), animations: "disabled" });
       await scope.screenshot({ path: info.outputPath("modes-" + width + ".png"), animations: "disabled" });
+      await scope.getByText("Save observation access").click();
+      await scope.getByText("Manage observation access").click();
+      await expect(scope.getByLabel("Follow the work")).toBeChecked();
+      await expect(scope.getByLabel("Learn from me")).toBeChecked();
+      expect(sources).toMatchObject({ modes: { codex: { learnFromMe: true, followWork: true } } });
+      expect(access.enabled).toBe(false);
       await scope.getByText("Cancel").click();
       await messages.getByText("Manage communication").click();
       await messages.getByLabel("Allow messages").check();

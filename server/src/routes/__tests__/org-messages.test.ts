@@ -155,6 +155,14 @@ describe("GET /api/org/assistant-items — a held message item carries its text"
     ]);
   });
 
+  it("identifies the recipient when its name matches the sender's", async () => {
+    write({ assistants: { ...ASSISTANTS, planner: makeAssistant("planner", { name: "Content  WRITER" }) },
+      items: { "item-1": item() } });
+    const runCli = vi.fn(async () => ok(listReply({ m1: message({ state: "proposed" }) })));
+    const body = await (await itemsApp(runCli as never).request("/api/org/assistant-items")).json();
+    expect(body.items[0].messageToName).toBe("Content writer (writer)");
+  });
+
   // @covers FR-01.71
   it("disambiguates names and withholds missing or archived recipients from approval", async () => {
     write({ assistants: { ...ASSISTANTS, other: makeAssistant("other", { name: "Content Writer" }) },
