@@ -23,6 +23,7 @@ import { LeadAnswerPanel } from "./InboxCard.LeadQuestion";
 import { InboxResumeButton } from "./InboxResumeButton";
 import { InboxTerminalHonesty } from "./InboxHonesty";
 import type { InboxRowModel } from "./inboxRowModel";
+import type { AskDismiss } from "./useAskDismiss";
 
 interface Props {
   open: boolean;
@@ -32,9 +33,10 @@ interface Props {
   model: InboxRowModel;
   task: ExternalTask | undefined;
   projectName?: string;
+  askDismiss?: AskDismiss | null;
 }
 
-export function InboxDetailDialog({ open, onOpenChange, item, itemKey, model, task, projectName }: Props) {
+export function InboxDetailDialog({ open, onOpenChange, item, itemKey, model, task, projectName, askDismiss = null }: Props) {
   const navigate = useNavigate();
   const contextLine = task?.title ?? item.taskTitle;
   const title = model.title || model.chip.label;
@@ -119,6 +121,22 @@ export function InboxDetailDialog({ open, onOpenChange, item, itemKey, model, ta
             <ExternalLink size={14} aria-hidden="true" />
             Open task
           </button>
+          {askDismiss && (
+            <button
+              type="button"
+              className="ax-btn2"
+              data-testid={`inbox-dismiss-${itemKey}`}
+              disabled={askDismiss.dismissing}
+              onClick={() => void askDismiss.dismiss().then((done) => done && onOpenChange(false))}
+            >
+              Dismiss
+            </button>
+          )}
+          {askDismiss?.failed && (
+            <p role="alert" className="detail-muted" data-testid={`inbox-dismiss-error-${itemKey}`}>
+              Could not dismiss this question. Try again.
+            </p>
+          )}
         </div>
       )}
     </DetailFrame>

@@ -80,6 +80,14 @@ afterEach(() => {
 });
 
 describe("AssistantItemActions (WU 14D, AS-19)", () => {
+  // @covers FR-01.85
+  it("allows declining a message without granting permission to send to an unknown recipient", () => {
+    renderActions(item({ kind: "message", messageText: "Review the launch.", messageToName: null }));
+    expect(screen.getByTestId("acts-decline")).toBeEnabled();
+    expect(screen.getByTestId("acts-approve")).toBeDisabled();
+    expect(approve).not.toHaveBeenCalled();
+  });
+
   // @covers FR-01.71
   it.each(["dark", "light"] as const)("given a content plan waits, the %s tone shows Approve, Decline and Discuss, all enabled", (tone) => {
     renderActions(item(), tone);
@@ -233,9 +241,8 @@ describe("AssistantItemActions (WU 14D, AS-19)", () => {
   });
 
   // @covers FR-01.71
-  it("an item from no session cannot Discuss; a held message cannot be declined; a kind Leadwright does not decide offers neither verb", () => {
+  it("an item from no session cannot Discuss; a kind Leadwright does not decide offers neither verb", () => {
     expect(unavailableNote(item({ sessionTaskId: null }))).toContain("did not come from a session");
-    expect(unavailableNote(item({ kind: "message" }))).toContain("cannot be declined");
     expect(unavailableNote(item({ kind: "brake" }))).toContain("no Approve or Decline");
     renderActions(item({ kind: "brake", sessionTaskId: null }));
     expect((screen.getByTestId("acts-approve") as HTMLButtonElement).disabled).toBe(true);

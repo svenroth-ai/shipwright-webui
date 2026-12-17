@@ -218,7 +218,7 @@ for (const [width, height, touch] of sizes) {
       await expect(line.getByText("Personal working style")).toHaveCount(0);
       expect(writes).toEqual([]);
 
-      const open = page.getByRole("button", { name: "Explore skill improvements" });
+      const open = page.getByRole("button", { name: "Suggestions", exact: true });
       if (touch) {
         expect((await open.boundingBox())?.height).toBeGreaterThanOrEqual(44);
         await open.tap();

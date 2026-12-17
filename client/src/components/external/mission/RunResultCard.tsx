@@ -11,6 +11,7 @@ import { stripDuplicateSentence } from "../../../lib/missionActivityFeedText";
 import type { CommitArtifact } from "../../../lib/missionContextApi";
 import { MarkdownChunk } from "../BubbleTranscript/MarkdownChunk";
 import { ChevronRightIcon, CheckIcon, XIcon } from "./MissionFeedIcons";
+import { MissionPrStatus } from "./MissionPrStatus";
 import { mergeStateLabel, pillLabel } from "./MissionActivityFeedCardParts";
 
 function Pill({ status, label }: { status?: ActivityCard["status"]; label: string }) {
@@ -62,11 +63,15 @@ export function RunResultCard({
             {pr?.message ?? (deliveryText || resultRowTitle(delivery.artifact as string))}
             {pr?.message && deliveryText && <div className="mc-result-sub"><MarkdownChunk content={deliveryText} /></div>}
           </div>
-          {pr && pr.prNumber != null && (
-            /^https:\/\//.test(pr.prUrl ?? "")
-              ? <a className="m" href={pr.prUrl ?? undefined} target="_blank" rel="noopener noreferrer">#{pr.prNumber}</a>
-              : <span className="m">#{pr.prNumber}</span>
-          )}
+          {pr && pr.prNumber != null ? (
+            // The number and its live status stand in ONE narrow column, so the statement beside them keeps its width.
+            <span className="mc-pr-link">
+              {/^https:\/\//.test(pr.prUrl ?? "")
+                ? <a className="m" href={pr.prUrl ?? undefined} target="_blank" rel="noopener noreferrer">#{pr.prNumber}</a>
+                : <span className="m">#{pr.prNumber}</span>}
+              <MissionPrStatus prUrl={pr.prUrl} />
+            </span>
+          ) : null}
           <OpenButton artifact={delivery.artifact as string} onArtifactClick={onArtifactClick} />
         </div>
       )}

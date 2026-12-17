@@ -9,6 +9,9 @@ import { fixtureContext, longIterateFixture } from "../../../lib/missionActivity
 import type { CommitArtifact } from "../../../lib/missionContextApi";
 import type { ExternalTask } from "../../../lib/externalApi";
 
+// The live PR status pill has its own tests (MissionPrStatus.test.tsx); here no network and no QueryClient.
+vi.mock("../../../hooks/usePrStatus", () => ({ usePrStatus: () => ({ data: undefined }) }));
+
 const mutateAsync = vi.fn().mockResolvedValue({ commands: { posix: "claude --resume x", powershell: "claude --resume x" } });
 vi.mock("../../../hooks/useLaunchTask", () => ({
   useLaunchTask: () => ({ mutateAsync, isPending: false }),

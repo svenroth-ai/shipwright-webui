@@ -14,6 +14,7 @@ import type { ExternalTask, InboxItem } from "../../lib/externalApi";
 import { InboxDetailDialog } from "./InboxDetailDialog";
 import { InboxRow } from "./InboxRow";
 import { inboxRowModel } from "./inboxRowModel";
+import { useAskDismiss } from "./useAskDismiss";
 
 /** Stable React key / testid base for an inbox item, kind-aware. */
 export function inboxItemKey(item: InboxItem): string {
@@ -65,6 +66,7 @@ export function InboxCard({
   const itemKey = inboxItemKey(item);
   const { open, setOpen } = useDetailSelection(`s:${item.sessionUuid}:${itemKey}`);
   const model = useMemo(() => inboxRowModel(item), [item]);
+  const askDismiss = useAskDismiss(item);
 
   return (
     <>
@@ -76,6 +78,7 @@ export function InboxCard({
         task={task}
         selected={open}
         onOpen={() => setOpen(true)}
+        askDismiss={askDismiss}
       />
       {item.kind === "ask_tool" && (
         <span data-testid={`inbox-item-${item.toolUseId}`} style={{ display: "none" }} aria-hidden="true" />
@@ -89,6 +92,7 @@ export function InboxCard({
           model={model}
           task={task}
           projectName={projectName}
+          askDismiss={askDismiss}
         />
       )}
     </>

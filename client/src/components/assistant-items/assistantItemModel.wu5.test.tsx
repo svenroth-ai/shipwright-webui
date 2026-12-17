@@ -23,7 +23,7 @@ describe("what Approve executes", () => {
   // @covers FR-01.79
   it("each kind names its effect on the button", () => {
     expect(approveLabel(base)).toBe("Create task");
-    expect(approveLabel({ ...base, kind: "message" })).toBe("Deliver message");
+    expect(approveLabel({ ...base, kind: "message" })).toBe("Send message");
     expect(approveLabel({ ...base, kind: "output_approval" })).toBe("Approve output");
     expect(approveLabel({ ...base, kind: "assistant_approval" })).toBe("Approve output");
     expect(approveLabel(watcher())).toBe("Send answer");

@@ -20,6 +20,7 @@
  * session (`decidedBy: operator-turn:<turn>`, state approved or executing) with the turn text he said Go in.
  */
 
+import { communicationContacts } from "./communication-contacts.js";
 import type { Context, Hono } from "hono";
 
 import type { runLeadwrightCli } from "../core/leadwright-cli-client.js";
@@ -158,15 +159,19 @@ async function attachMessages(
   deps: AssistantItemsDeps,
   items: AssistantItemView[],
   refs: Map<string, string>,
-  assistants: Record<string, { name: string }>,
+  assistants: Record<string, { name: string; status?: string }>,
 ): Promise<void> {
   const cliReads = deps.cliReads ?? createCliReadLimiter();
   const senders = [...new Set(items.filter((i) => refs.has(i.itemId)).map((i) => i.assistantId))].filter((id) => LEAD_ID_RE.test(id)).slice(0, MESSAGE_SENDERS_MAX);
+  const contacts = new Map<string, Map<string, string>>();
   const bySender = new Map<string, Map<string, ReadMessage>>();
   // One after another: a poll holds one slot of the shared read limiter at a time, so it never starves the other CLI reads.
   for (const sender of senders) {
     const got = await readMessagesOf(c, { leadsRoot: deps.leadsRoot, leadwrightCheckoutRoot: deps.leadwrightCheckoutRoot, runCli: deps.runCli, cliReads, timeoutMs: MESSAGE_READ_TIMEOUT_MS }, sender);
-    if (got.ok) bySender.set(sender, got.messages);
+    if (got.ok) {
+      bySender.set(sender, got.messages);
+      contacts.set(sender, communicationContacts(assistants, sender));
+    }
   }
   for (const item of items) {
     const key = refs.get(item.itemId);
@@ -174,7 +179,7 @@ async function attachMessages(
     // The item names its sender; a message that is not from it is not shown for it (an open item is the hold; Leadwright refuses a decision once the message is no longer open).
     if (message === undefined || message.from !== item.assistantId) continue;
     item.messageText = message.text;
-    item.messageToName = Object.hasOwn(assistants, message.to) ? assistants[message.to].name : message.to;
+    item.messageToName = contacts.get(item.assistantId)?.get(message.to) ?? null;
   }
 }
 

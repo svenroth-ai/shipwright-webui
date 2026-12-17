@@ -105,6 +105,13 @@
           "type": "object",
           "additionalProperties": {}
         },
+        "codexObservationSessions": {},
+        "claudeObservationDisabledFor": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "wakeSessionMaxMs": {
           "type": "integer",
           "exclusiveMinimum": 0,
@@ -145,6 +152,9 @@
             "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/org-chart.ts) via superRefine/refine are NOT enforced by this generated mirror."
           },
           "default": []
+        },
+        "localOnly": {
+          "const": true
         },
         "lookbackWeeks": {
           "type": "integer",

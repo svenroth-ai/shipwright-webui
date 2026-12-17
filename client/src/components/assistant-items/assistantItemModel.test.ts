@@ -83,7 +83,7 @@ describe("watcher items", () => {
 });
 
 describe("a held message that was not read", () => {
-  const message = (messageText: unknown): AssistantItemView => ({ ...base, kind: "message", watcher: null, messageText: messageText as string | null });
+  const message = (messageText: unknown): AssistantItemView => ({ ...base, kind: "message", watcher: null, messageToName: "Marketing", messageText: messageText as string | null });
 
   // @covers FR-01.71
   it("keeps Approve off for null, a missing field, an empty string and any non-string (fail closed)", () => {

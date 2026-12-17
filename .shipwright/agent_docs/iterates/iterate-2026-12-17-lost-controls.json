@@ -1,0 +1,73 @@
+{
+  "run_id": "iterate-2026-12-17-lost-controls",
+  "date": "2026-12-17T20:45:34.990409Z",
+  "event_at": "2026-12-17T16:46:47.747587+00:00",
+  "type": "bug",
+  "complexity": "medium",
+  "prior_source": "default",
+  "branch": "iterate/lost-controls",
+  "spec": ".shipwright/planning/iterate/2026-12-17-lost-controls.md",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-17-lost-controls",
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": [
+    "async_concurrency"
+  ],
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "Inbox Dismiss is offered for ask_tool rows only (row menu, swipe sheet, details) and POSTs the tool-use id",
+        "disposition": "tested",
+        "evidence": "client/src/pages/inbox/InboxCard.dismiss.test.tsx: offers Dismiss in the row's action menu and sends the tool-use id PASSED; a text_question/terminal_prompt/phase_gate row offers no Dismiss PASSED"
+      },
+      {
+        "behavior": "A failed Dismiss keeps the details open, shows an error, sends one POST per click and still refreshes the list",
+        "disposition": "tested",
+        "evidence": "client/src/pages/inbox/InboxCard.dismiss.test.tsx: keeps the details open and says so when the request fails; refreshes the list also when the request fails PASSED"
+      },
+      {
+        "behavior": "Dismiss is reachable on desktop, tablet and phone",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/127-lost-controls.spec.ts: 6 tests (desktop details, hover zone, tablet row menu, phone sheet) PASSED"
+      },
+      {
+        "behavior": "Mission PR link shows live Open/Merged/Closed/Draft pill and nothing for unknown, error or invalid URL",
+        "disposition": "tested",
+        "evidence": "client/src/components/external/mission/MissionPrStatus.test.tsx incl. failed-refetch-removes-pill and pull/0 cases PASSED; e2e 127-lost-controls Mission PR pill desktop and phone PASSED"
+      },
+      {
+        "behavior": "A pending auto-launch is cancelled on task change, a launch whose request was in flight is dropped, a launch dispatched under the new task is kept",
+        "disposition": "tested",
+        "evidence": "client/src/contexts/LaunchCoordinatorContext.test.tsx: cancels on task change; stale dispatch from A after switch returns DROPPED_LAUNCH; keeps a launch the new task's effect dispatches PASSED"
+      },
+      {
+        "behavior": "Launch CTA skips flash and pty prewarm for a dropped launch",
+        "disposition": "tested",
+        "evidence": "client/src/components/external/TaskDetailHeader/LaunchCTA.test.tsx: does not flash 'Launching...' or prewarm a terminal when the person switched tasks before /launch answered PASSED"
+      }
+    ],
+    "counts": {
+      "testable": 6,
+      "tested": 6,
+      "untestable": 0,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "acs": 5,
+      "covered_acs": 5
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "runner": "bash /c/Users/SvenRoth/AppData/Local/Temp/claude/s/733734339914/scratchpad/run127.sh",
+    "exit_code": 0,
+    "tests_run": 6,
+    "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\lost-controls\\.shipwright\\runs\\iterate-2026-12-17-lost-controls\\surface_verification.log",
+    "timestamp": "2026-12-17T20:44:23.236Z",
+    "attempts": 1
+  }
+}
