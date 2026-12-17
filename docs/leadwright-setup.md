@@ -46,7 +46,7 @@ loading the current profile.
 
 ## Start with a new or existing skill
 
-Choose **Create a new skill** to describe one concrete job. Claude asks about decisions that affect the result. Try “Compare product promises with development decisions and draft a question about any contradiction.” Use synthetic examples and keep private details out. There is one shared draft per organisation. Reopen **Create a new skill** to continue after closing the wizard. **Start over** clears the conversation after confirmation. It keeps any saved skill.
+Choose **Create a new skill** to describe one concrete job. Claude asks about decisions that affect the result. Try “Compare product promises with development decisions and draft a question about any contradiction.” There is one shared draft per organisation. Reopen **Create a new skill** to continue after closing the wizard. **Start over** clears the conversation after confirmation. It keeps any saved skill.
 
 Each send uses a USD 0.50 estimate limit plus another USD 0.50 for the prompt review when a plan is ready. No assistant budget exists yet. Review the proposed capabilities and examples. Expand **Prompt review** for findings and suggested edits. Ask for revisions before saving. The report is advice and does not grant permissions or apply edits. **Save and check skill** saves a separate skill and runs the normal skill check. You can then finish assistant setup.
 

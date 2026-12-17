@@ -33,7 +33,7 @@ function failure(error: unknown) {
     if (error.code === "skill_creator_unavailable") return "Update Leadwright to create skills. You can still choose an existing skill.";
     if (error.status === 409) return "The draft changed or this name is taken. Reload and check before continuing.";
     if (error.status === 429) return "Another request is in progress. Check again shortly.";
-    if (error.status === 400 || error.status === 422) return "Check the skill and your message. Leave out personal information and private paths.";
+    if (error.status === 400 || error.status === 422) return "Check the selected skill and try rephrasing your message.";
   }
   return "We couldn’t confirm the latest draft. Check again before resending.";
 }
@@ -99,7 +99,7 @@ export function CreatorChat({ base, back, useSkill }: Props) {
         </form> : <p>Conversation limit reached. Save a reviewed draft or start over.</p>}
       </>}
       <p className="ac-note">{hasDraft ? (d.costUsd === null ? "Last cost unknown. " : "Last turn USD " + d.costUsd.toFixed(3) + ". ") : ""}
-        Saved for this organisation. Leave out private details.</p>
+        This conversation is saved for your organisation.</p>
     </>}
     {discard && d && <div>
       <p>Clear this conversation and draft? Saved skills stay available.</p>

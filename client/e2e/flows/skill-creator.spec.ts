@@ -77,6 +77,7 @@ for (const [width, height, touch] of sizes) {
       });
       expect(contrastRatio(border, background)).toBeGreaterThanOrEqual(3);
       const send = page.getByRole("button", { name: "Send to Claude" });
+      await expect(page.getByText("This conversation is saved for your organisation.")).toBeVisible();
       await shot("intro");
       await send.click();
       await expect(page.getByLabel("Your reply")).toBeVisible();
