@@ -202,12 +202,12 @@ describe("Leadwright discovery in Settings", () => {
   });
 
   // @covers FR-01.73
-  it("shows a host-only hint and no folder controls for a remote operator", async () => {
+  it("explains which connections can add folders and hides controls on an unsupported connection", async () => {
     server.use(http.get("/api/org/assistants/onboarding", () =>
       HttpResponse.json({ setup: "ready", findings: [], canSetup: false, projects: [] })));
     renderAt(390, "/settings/leadwright");
     fireEvent.click(await screen.findByRole("button", { name: "Add skill and project folders" }));
-    expect(await screen.findByText("Open Command Center on the host computer to add folders.")).toBeVisible();
+    expect(await screen.findByText(/Tailscale HTTPS address/)).toBeVisible();
     expect(screen.queryByRole("button", { name: "Add folders" })).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Additional local project folders")).not.toBeInTheDocument();
   });

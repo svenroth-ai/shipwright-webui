@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { ORG_CHART_QUERY_KEY } from "../../hooks/useOrgChart";
 import { useOrgChartPresence } from "../../hooks/useOrgChartPresence";
-import { setupFindingText, useOrgOnboardingStatus } from "../../hooks/useOrgOnboardingStatus";
+import { setupAccessHelp, setupFindingText, useOrgOnboardingStatus } from "../../hooks/useOrgOnboardingStatus";
 import type { OnboardingView } from "../../lib/assistantWizardApi";
 import { LeadwrightFolderAdditions } from "./LeadwrightFolderAdditions";
 import { settingsCardStyle } from "./settingsCardStyle";
@@ -15,12 +15,13 @@ function setupCopy(status: OnboardingView) {
   if (status.setup === "missing") return {
     title: "Organisation setup is needed",
     message: status.canSetup ? "Open Org to choose which folders to protect and which projects to offer."
-      : "Open Command Center on the host computer to finish setup.",
+      : setupAccessHelp,
     action: status.canSetup ? "Go to setup" : "Open Org",
   };
   const finding = status.findings[0] ?? "setup-unavailable";
   return {
-    title: finding === "install-missing" ? "Leadwright installation unavailable" : "Setup could not be confirmed",
+    title: finding === "install-missing" ? "Leadwright installation unavailable" :
+      finding === "setup-access-required" ? "Setup needs an operator connection" : "Setup could not be confirmed",
     message: setupFindingText(finding),
     action: "Open Org",
   };

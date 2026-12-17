@@ -1,10 +1,10 @@
 import type { Hono, MiddlewareHandler } from "hono";
+import { createSetupAccess } from "../core/setup-access.js";
 import { isAbsoluteFolder } from "./org-assistant-edit.js";
 import type { AssistantWizardRouteDeps } from "./org-assistant-wizard.js";
 import type { LeadwrightCliOutcome, runLeadwrightCli, runLeadwrightOperatorCli } from "../core/leadwright-cli-client.js";
 
 const BASE = "/api/org/assistants";
-const LOOPBACK = new Set(["127.0.0.1", "::1", "[::1]", "localhost"]);
 const ID = /^(?!you$)[a-z0-9][a-z0-9-]*$/;
 const UUID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const SETUP_STATUS_TIMEOUT_MS = 45_000;
@@ -63,25 +63,21 @@ export function mountOrgOnboarding(app: Hono, deps: AssistantWizardRouteDeps, ca
   const projects = () => deps.setupProjects?.() ?? [];
   const browserIntent: MiddlewareHandler = async (c, next) => c.req.header("x-shipwright-client") === "wizard"
     ? next() : c.json({ error: "client_header_required" }, 403);
-  app.get(BASE + "/onboarding", async (c) => {
-    const loopback = LOOPBACK.has(deps.honoHost) && deps.setupPort !== undefined;
-    return c.json({ ...setupView(await read(checkout, ["setup", "status"], { ...root, timeoutMs: SETUP_STATUS_TIMEOUT_MS })), canSetup: loopback,
-      projects: loopback ? projects().map(({ id, name }) => ({ id, name })) : [] });
+  const canSetup = deps.setupAccess ?? createSetupAccess({ host: deps.honoHost, port: deps.setupPort });
+  const accessRequired = "setup-access-required";
+  app.get(BASE + "/onboarding", browserIntent, async (c, next) => {
+    c.header("Cache-Control", "no-store");
+    if (!await canSetup(c)) return c.json({ setup: "blocked", findings: [accessRequired], canSetup: false, projects: [] });
+    await next();
+  }, deps.operatorGuard, async (c) => {
+    return c.json({ ...setupView(await read(checkout, ["setup", "status"], { ...root, timeoutMs: SETUP_STATUS_TIMEOUT_MS })), canSetup: true,
+      projects: projects().map(({ id, name }) => ({ id, name })) });
   });
-  const localSetup: MiddlewareHandler = async (c, next) => {
-    const port = deps.setupPort;
-    const origin = c.req.header("origin");
-    let own = false;
-    if (origin && port !== undefined && LOOPBACK.has(deps.honoHost)) {
-      try {
-        const url = new URL(origin);
-        own = LOOPBACK.has(url.hostname) && (url.port === "" ? url.protocol === "https:" ? 443 : 80 : Number(url.port)) === port;
-      } catch { /* Malformed origin. */ }
-    }
-    if (!own || c.req.header("sec-fetch-site") !== "same-origin") return c.json({ error: "local_setup_required" }, 403);
+  const requireSetupAccess: MiddlewareHandler = async (c, next) => {
+    if (!await canSetup(c)) return c.json({ error: accessRequired }, 403);
     await next();
   };
-  app.post(BASE + "/onboarding", cap, deps.operatorGuard, browserIntent, localSetup, async (c) => {
+  app.post(BASE + "/onboarding", cap, deps.operatorGuard, browserIntent, requireSetupAccess, async (c) => {
     const input = object(await c.req.json().catch(() => null));
     const readableProjects = input === null ? null : projectFolders(input, projects());
     if (!input || readableProjects === null || !strings(input.skillRoots, 32) || !strings(input.syncRoots, 32) ||
@@ -94,7 +90,7 @@ export function mountOrgOnboarding(app: Hono, deps: AssistantWizardRouteDeps, ca
     } } });
     return c.json(setupView(setup));
   });
-  app.post(BASE + "/onboarding/extend", cap, deps.operatorGuard, browserIntent, localSetup, async (c) => {
+  app.post(BASE + "/onboarding/extend", cap, deps.operatorGuard, browserIntent, requireSetupAccess, async (c) => {
     const input = object(await c.req.json().catch(() => null));
     const readableProjects = input === null ? null : projectFolders(input, projects());
     if (!input || Object.keys(input).some((key) => !["projectIds", "projectFolders", "skillRoots"].includes(key)) ||

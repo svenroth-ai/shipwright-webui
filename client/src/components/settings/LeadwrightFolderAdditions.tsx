@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { setupFindingText, useOrgOnboardingStatus } from "../../hooks/useOrgOnboardingStatus";
+import { setupAccessHelp, setupFindingText, useOrgOnboardingStatus } from "../../hooks/useOrgOnboardingStatus";
 import { ApiError } from "../../lib/externalApi";
 import { postOrgFolderAdditions } from "../../lib/assistantWizardApi";
 import { OrgProjectFolders } from "../org/OrgProjectFolders";
@@ -24,21 +24,24 @@ export function LeadwrightFolderAdditions() {
   const folders = pathLines(projectFolders);
   const additions = skillRoots.length + folders.length + projectIds.length > 0;
   const ready = !status.isError && status.data?.setup === "ready";
-  const local = ready && status.data?.canSetup === true;
+  const accessLost = save.error instanceof ApiError && save.error.code === "setup-access-required";
+  const accessRequired = accessLost || status.data?.findings.includes("setup-access-required") === true;
+  const canAdd = ready && status.data?.canSetup === true && !accessLost;
   const invalid = save.error instanceof ApiError && save.error.status === 400 && save.error.code === "invalid_setup";
-  const unknown = (save.isError && !invalid) || save.data?.findings.includes("setup-call-failed") === true;
+  const unknown = (save.isError && !invalid && !accessLost) || save.data?.findings.includes("setup-call-failed") === true;
   const busy = status.isFetching || save.isPending;
   return <div className="settings-surface">
     <form className="org-form" aria-label="Add skill and project folders" onSubmit={(event) => {
       event.preventDefault();
-      if (local && additions && !busy && !unknown) save.mutate({ skillRoots, projectIds, projectFolders: folders });
+      if (canAdd && additions && !busy && !unknown) save.mutate({ skillRoots, projectIds, projectFolders: folders });
     }}>
       {status.isPending ? <p role="status">Checking Leadwright setup…</p>
+        : accessRequired ? <p role="alert">{setupAccessHelp}</p>
         : status.isError || !ready ? <p role="alert">Leadwright setup could not be confirmed. Check the organisation setup before adding folders.</p>
-        : !local ? <p>Open Command Center on the host computer to add folders.</p>
+        : !canAdd ? <p>{setupAccessHelp}</p>
         : <>
           <label className="org-field" htmlFor="leadwright-add-skill-folders">Additional skill search folders</label>
-          <p className="org-meta" id="leadwright-add-skill-folders-note">Enter one full folder path per line, such as <code>C:/Skills</code>.
+          <p className="org-meta" id="leadwright-add-skill-folders-note">Enter one full path per line from the computer running Command Center, such as <code>C:/Skills</code>.
             Use the assistant’s Skill setting in Org to switch its one active skill. Adding folders keeps its current skill.</p>
           <textarea className="org-control" id="leadwright-add-skill-folders" aria-describedby="leadwright-add-skill-folders-note"
             value={skillFolders} onChange={(event) => setSkillFolders(event.target.value)} />
@@ -50,12 +53,12 @@ export function LeadwrightFolderAdditions() {
       {save.data?.setup === "blocked" && <ul role="alert" className="org-muted space-y-1">{save.data.findings.map((finding) =>
         <li key={finding}>{finding === "setup-input" ? "Use full local folder paths and keep each list within 32 entries." : setupFindingText(finding)}</li>)}</ul>}
       {invalid && <p role="alert">Use full local folder paths and keep each list within 32 entries.</p>}
-      {save.isError && !invalid && <p role="alert">The folder change could not be confirmed. Check setup before trying again.</p>}
+      {save.isError && !invalid && !accessLost && <p role="alert">The folder change could not be confirmed. Check setup before trying again.</p>}
       <div className="org-actions">
-        {(status.isError || !ready || unknown) && !status.isPending &&
+        {(!canAdd || unknown) && !status.isPending &&
           <button className="btn-outline btn-row-level" type="button" disabled={busy}
             onClick={() => { save.reset(); void status.refetch(); }}>Check again</button>}
-        {local && <button className="btn-primary" type="submit" disabled={!additions || busy || unknown}>Add folders</button>}
+        {canAdd && <button className="btn-primary" type="submit" disabled={!additions || busy || unknown}>Add folders</button>}
       </div>
     </form>
   </div>;

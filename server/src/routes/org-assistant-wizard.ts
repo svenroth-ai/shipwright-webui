@@ -113,6 +113,7 @@ export interface AssistantWizardRouteDeps {
   /** The operator-route guard (lib/operator-route-guard.ts) on the same policy as CORS. */
   operatorGuard: MiddlewareHandler;
   setupPort?: number;
+  setupAccess?: (c: Context) => Promise<boolean>;
   setupProjects?: () => readonly { id: string; name: string; path: string }[];
   readState?: (leadsRoot: string) => LeadwrightStateResult;
   runCli?: typeof runLeadwrightCli;
