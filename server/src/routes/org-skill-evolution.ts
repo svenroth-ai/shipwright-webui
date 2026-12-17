@@ -30,7 +30,7 @@ type Request = NonNullable<ReturnType<typeof requestOf>>;
 
 function versionOf(raw: unknown) {
   const v = object(raw);
-  if (!v || !token(v.token) || !text(v.title, 300) || !text(v.summary) || !line(v.line) || !hash(v.hash) ||
+  if (!v || (v.audit !== undefined && !text(v.audit, 6000)) || !token(v.token) || !text(v.title, 300) || !text(v.summary) || !line(v.line) || !hash(v.hash) ||
       !Array.isArray(v.changes) || v.changes.length > 16 || !Array.isArray(v.checks) || v.checks.length > 32 ||
       !v.checks.every((check) => text(check)) || !Array.isArray(v.examples) || v.examples.length > 16) return null;
   const changes = [];
@@ -49,7 +49,7 @@ function versionOf(raw: unknown) {
     if (!example || !text(example.input) || !text(example.expected)) return null;
     examples.push({ input: example.input, expected: example.expected });
   }
-  return { token: v.token, title: v.title, summary: v.summary, changes, checks: v.checks, examples, line: v.line, hash: v.hash };
+  return { audit: v.audit, token: v.token, title: v.title, summary: v.summary, changes, checks: v.checks, examples, line: v.line, hash: v.hash };
 }
 
 function evolutionOf(raw: unknown, request: Request, id: string) {
@@ -60,7 +60,9 @@ function evolutionOf(raw: unknown, request: Request, id: string) {
       (v.message !== undefined && !text(v.message))) return null;
   const draft = v.draft === undefined ? undefined : versionOf(v.draft);
   const current = v.current === undefined ? undefined : versionOf(v.current);
-  if (draft === null || current === null ||
+  if (request.action === "status" && draft && !draft.audit?.trim() && current)
+    return { skill: v.skill, affected: v.affected, current, message: "Prepare a new suggestion to review the older draft." };
+  if ((draft && !draft.audit?.trim()) || draft === null || current === null ||
       (request.action === "prepare" && draft && (draft.line !== request.line || draft.hash !== request.hash)) ||
       (request.action === "activate" && (draft || current?.token !== request.token)) ||
       (request.action === "rollback" && (draft || current))) return null;
@@ -81,8 +83,8 @@ export function registerSkillEvolutionRoute(app: Hono, deps: SkillWriteRouteDeps
     if (!request) return c.json({ error: "invalid_evolution" }, 400);
     const args = ["skill", "evolve", id];
     const execute = () => run(deps.leadwrightCheckoutRoot, args, {
-      leadsRoot: deps.leadsRoot, requiredCommandUsage: "skill evolve <id> --stdin",
-      timeoutMs: request.action === "status" ? 30_000 : 180_000, input: { evolution: request },
+      leadsRoot: deps.leadsRoot, requiredCommandUsage: request.action === "activate" || request.action === "prepare" ? "skill evolve <id> --stdin (audit required)" : "skill evolve <id> --stdin",
+      timeoutMs: request.action === "status" ? 30_000 : 255_000, input: { evolution: request },
     });
     const slot = request.action === "prepare"
       ? await prepares.run(JSON.stringify([id, request]), execute) : { ok: true as const, value: await execute() };

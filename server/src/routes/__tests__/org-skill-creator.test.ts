@@ -1,0 +1,56 @@
+import { Hono } from "hono";
+import { expect, it, vi } from "vitest";
+import type { LeadwrightCliOutcome, runLeadwrightOperatorCli } from "../../core/leadwright-cli-client.js";
+import { createOperatorRouteGuard } from "../../lib/operator-route-guard.js";
+import { resolveTrustedOrigins } from "../../lib/resolveTrustedOrigins.js";
+import { registerSkillCreatorRoute } from "../org-skill-creator.js";
+import { leadsRoot, write } from "./org-assistant.fixtures.js";
+
+
+const draft = { revision: 1, messages: [{ role: "assistant", text: "Which reports?" }], ready: false, costUsd: 0.1 };
+const plan = { name: "review", intent: "Review notes", capabilities: ["Compare"], scenarios: ["A change"], boundaries: [], instructions: "Read" };
+const success = (creator: unknown): LeadwrightCliOutcome => ({
+  kind: "ok", reply: { ok: true, command: "skill creator", contractVersion: 2, creator },
+});
+function fixture(...responses: LeadwrightCliOutcome[]) {
+  write();
+  const run = vi.fn<typeof runLeadwrightOperatorCli>();
+  for (const response of responses) run.mockResolvedValueOnce(response);
+  const app = new Hono();
+  registerSkillCreatorRoute(app, { leadsRoot, honoHost: "127.0.0.1", leadwrightCheckoutRoot: undefined,
+    operatorGuard: createOperatorRouteGuard({ policy: resolveTrustedOrigins({}), audit: () => {} }), runOperatorCli: run });
+  const post = (value: unknown, site = "same-origin") => app.request("/api/org/skill-creator", {
+    method: "POST", body: JSON.stringify(value),
+    headers: { origin: "http://localhost:5173", "sec-fetch-site": site, "content-type": "application/json" },
+  });
+  return { post, run };
+}
+
+
+// @covers FR-01.84
+it("restricts the draft to operator actions and hands only the question or exact revision to Leadwright", async () => {
+  const ready = { ...draft, plan, ready: true, audit: "Reviewed" };
+  const saved = { ...ready, ready: false, revision: 2, folder: "/skills/review" };
+  const { post, run } = fixture(success(ready), success(saved));
+  const turn = { action: "turn", message: "Help me review notes", revision: 0, base: "notes" };
+  expect((await post(turn, "cross-site")).status).toBe(403);
+  for (const bad of [null, {}, { action: "save", revision: 1, plan }, { ...turn, revision: -1 },
+    { ...turn, message: " " }, { action: "read", folder: "/tmp" }, { ...turn, tools: ["Read"] }])
+    expect((await post(bad)).status).toBe(400);
+  expect(run).not.toHaveBeenCalled();
+  const r = await post(turn);
+  expect(r.headers.get("cache-control")).toBe("no-store");
+  expect(await r.json()).toEqual(ready);
+  expect(run.mock.calls[0]?.[2]?.input).toEqual({ creator: turn });
+  expect(await (await post({ action: "save", revision: 1 })).json()).toEqual(saved);
+});
+
+// @covers FR-01.84
+it("rejects incomplete reports, malformed steps, stale writes and unverified saves", async () => {
+  const { post } = fixture(success({ ...draft, plan, ready: true }), success({ ...draft, plan: { ...plan, step: {} } }),
+    success(draft), success(draft), success(draft), success({ ...draft, revision: 2, messages: [] }));
+  for (const req of [{ action: "read" }, { action: "read" }, { action: "discard", revision: 1 }, { action: "save", revision: 0 }])
+    expect((await post(req)).status).toBe(502);
+  expect(await (await post({ action: "read" })).json()).toEqual(draft);
+  expect((await post({ action: "discard", revision: 1 })).status).toBe(200);
+});

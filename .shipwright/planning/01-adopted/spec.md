@@ -130,6 +130,7 @@ Functional Requirements are **capability-level** and grouped by feature area (th
 | FR-01.81 | PLT | CAP-07 | The operator edits an assistant's skill instructions | Should | On the assistant page the operator can edit the instructions of the assistant's skill as plain text and sees the learnings not folded yet beside it. A save is possible only after a change and a review of the differences; it goes through Leadwright, and every line the operator did not change stays exactly as it was. Afterwards the page shows Leadwright's warnings, the skill check result or why it did not run, and that nothing was committed. A file that changed in the meantime is not overwritten and the draft is kept; a refusal reads as a plain sentence. | interview | unit, e2e |
 | FR-01.82 | PLT | CAP-07 | Assistants start work sessions in listed projects | Should | An assistant that may act starts a work session in a project by itself; one that proposes starts it after the operator approved the shown command; one that watches starts nothing. A session starts only in a project the operator listed for that assistant, with the approved command word for word, once per request and within daily and running limits. The project work route refuses a configured cap when it cannot verify the model and usage at launch. It appears as an ordinary task, runs like a session the operator starts without any permission bypass, and ends when the task is marked Done. A triage item about a pull request is only worked on after the operator approved it in the Inbox. | interview | unit, e2e |
 | FR-01.83 | PLT | CAP-07 | Optional assistant skill improvements | Should | Keep a checked skill as it is during assistant setup or a skill switch. Show the source and confirmation of its intent. Preview optional skill improvements and assess visible personal learnings within the assistant’s budget. Apply or undo an available improvement only on explicit operator action, naming every affected assistant before a shared change. Leadwright owns the bounded output checks (FR-04.72). | code | (inferred) |
+| FR-01.84 | PLT | CAP-07 | Guided skill creation | Should | Create, review and explicitly save a separate reusable skill or use an existing skill unchanged. | interview | unit, integration |
 
 ## Scenario paths
 
@@ -147,7 +148,7 @@ text lives in `intent.md`; only the path is kept here.
 | SCN-07 | FR-01.59 |
 | SCN-08 | FR-01.33 |
 | SCN-09 | FR-01.45 |
-| SCN-10 | FR-01.73, FR-01.83 |
+| SCN-10 | FR-01.73, FR-01.83, FR-01.84 |
 | SCN-11 | FR-01.71, FR-01.81 |
 | SCN-12 | FR-01.78, FR-01.10, FR-01.28 |
 | SCN-13 | FR-01.71, FR-01.79 |
@@ -2165,6 +2166,13 @@ write surface; gated, path-guarded, and concurrency-safe.
   until explicitly opened. The affected assistants and the impact on other
   users remain visible. Applying and undoing require explicit confirmation.
   Versions remain accessible after marking the learning reviewed.
+
+### FR-01.84 Guided skill creation
+
+- (E) Given a new assistant, when the operator starts setup, then the first choice is new or existing. Existing skills can be checked without paid authoring. A variation uses a separate skill and requires a deliberate choice before continuing another conversation.
+- (E) Given an unfinished organisation draft, when the operator returns, then Leadwright restores the latest accepted turn. Only explicit sends request Claude. An interrupted or conflicting request requires a fresh read without a paid retry.
+- (E) Given a proposed skill, when reviewing it, then purpose, capabilities, situations and limits are legible. Instructions, any automated step, its examples and the prompt audit can be inspected. Only a reviewed revision may be saved. Continue through the normal skill check before creating the assistant.
+- (E) Given a learning-based change, when the backend lacks audit support, then no new proposal can be activated. Existing versions remain reversible. See Leadwright FR-04.74 and FR-04.76.
 
 ## Quality Requirements
 

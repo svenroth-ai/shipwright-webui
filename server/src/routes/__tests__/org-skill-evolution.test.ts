@@ -8,7 +8,7 @@ import { leadsRoot, write } from "./org-assistant.fixtures.js";
 
 const hash = "a".repeat(16);
 const token = "b".repeat(64);
-const version = { token, title: "Prepare clearer notes", summary: "Add a checklist.", line: 1, hash,
+const version = { audit: "Clear intent. No edits.", token, title: "Prepare clearer notes", summary: "Add a checklist.", line: 1, hash,
   changes: [{ path: "SKILL.md", before: "# Notes", after: "# Notes\n- Check the summary." }],
   checks: ["Skill check passed"], examples: [{ input: "Notes", expected: "Short summary" }] };
 const base = { skill: "planner", affected: ["planner"] };
@@ -40,7 +40,7 @@ it("forwards only action selectors, checks identity and preserves the version de
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual(index < 2 ? { ...base, draft: version } : index === 2 ? { ...base, current: version } : base);
     expect(run.mock.calls[index]?.slice(1)).toEqual([["skill", "evolve", "planner"], {
-      leadsRoot, requiredCommandUsage: "skill evolve <id> --stdin", timeoutMs: index === 1 ? 30_000 : 180_000,
+      leadsRoot, requiredCommandUsage: index === 0 || index === 2 ? "skill evolve <id> --stdin (audit required)" : "skill evolve <id> --stdin", timeoutMs: index === 1 ? 30_000 : 255_000,
       input: { evolution: request },
     }]);
   }
@@ -66,4 +66,15 @@ it("rejects rewritten target paths, different learning hashes and stale write re
   expect((await post({ action: "rollback", token })).status).toBe(502);
   const clarification = await post({ action: "prepare", line: 1, hash });
   expect(await clarification.json()).toEqual({ ...base, message: "Which summary is intended?" });
+});
+
+// @covers FR-01.84
+it("refuses a legacy draft without a prompt review while retaining rollback", async () => {
+  const old = { ...version, audit: undefined };
+  const { post } = fixture(success({ ...base, draft: old }), success({ ...base, current: old }), success({ ...base, current: old, draft: old }));
+  expect((await post({ action: "status" })).status).toBe(502);
+  expect((await post({ action: "status" })).status).toBe(200);
+  const mixed = await (await post({ action: "status" })).json();
+  expect(mixed.current.token).toBe(token);
+  expect(mixed.draft).toBeUndefined();
 });

@@ -2,8 +2,7 @@
  * Step 2 — which skill (WU 9A, AS-13). An assistant is one skill plus a few
  * settings: the skill of an existing assistant, or a skill folder given by
  * its absolute path inside Leadwright's skill roots (a skill no assistant has
- * yet). Writing a brand-new skill is out of scope for this campaign (brief 7):
- * the operator creates the folder first. The picker itself (`SkillPicker`)
+ * yet). The picker itself (`SkillPicker`)
  * is shared with the assistant page's skill Edit (WU 9B).
  */
 import { WizardStep } from "./WizardStep";
@@ -93,10 +92,12 @@ export function skillChoiceReady(choice: SkillChoice | null): boolean {
 
 export function SkillStep({
   answers,
+  onTailor,
   dispatch,
   assistants,
 }: {
   answers: AssistantWizardAnswers;
+  onTailor: (base: string) => void;
   dispatch: (a: AssistantWizardAction) => void;
   assistants: ExistingAssistant[];
 }) {
@@ -118,6 +119,8 @@ export function SkillStep({
     >
       {observer && <button type="button" className="btn-outline" onClick={() => dispatch({ t: "pickSkill", choice: { kind: "folder", folder: observer } })}>Use the installed Observer skill</button>}
       <SkillPicker choice={choice} onPick={(c) => dispatch({ t: "pickSkill", choice: c })} assistants={assistants} />
+      {canNext && choice && <button type="button" className="btn-outline mt-3"
+        onClick={() => onTailor(choice.kind === "assistant" ? choice.skill : choice.folder.trim())}>Tailor a copy with Claude</button>}
     </WizardStep>
   );
 }

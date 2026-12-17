@@ -30,6 +30,11 @@ function VersionDetails({ version }: { version: EvolutionVersion }) {
       <p>{version.summary}</p>
       <p className="skill-method">{usesCode ? "Code handles this step." : "Only the instructions change."}</p>
     </div>
+    {version.audit && <details>
+      <summary className="min-h-11 cursor-pointer content-center">Prompt review</summary>
+      <p className="skill-note">Review the findings before you decide. Creating another suggestion from the same learning takes this feedback into account.</p>
+      <pre className={mono}>{version.audit}</pre>
+    </details>}
     <details className="min-w-0">
       <summary className="min-h-11 cursor-pointer content-center font-medium">More details</summary>
       <div className="grid min-w-0 gap-2">
@@ -123,7 +128,7 @@ function SkillEvolutionDialog({ id, skill, learning, words, close }: {
     <div className="skill-review min-h-0 content-start overflow-y-auto [overflow-wrap:anywhere]" data-confirming={!!decision}>
       {preparing && <div className="grid gap-3">
         {words && <blockquote className="skill-outcome max-h-32 overflow-auto">{words}</blockquote>}
-        <p>Creating a suggestion costs up to USD 0.50 from this assistant’s budget.</p>
+        <p>The suggestion and prompt review each use up to USD 0.50 of this assistant’s budget (USD 1 total, estimated).</p>
         <p className="skill-note">A new suggestion replaces any earlier draft. Your skill stays the same until you approve the change.</p>
         <details>
           <summary className="min-h-11 cursor-pointer content-center font-medium">How does it work?</summary>
@@ -142,7 +147,7 @@ function SkillEvolutionDialog({ id, skill, learning, words, close }: {
       {view?.draft && <section className="grid min-w-0 gap-3" aria-label="Suggested change">
         <VersionDetails key={view.draft.token} version={view.draft} />
         {known(view.affected) && <p className="skill-audience">For <strong>{audience(view.affected)}</strong> and anyone else using this skill.</p>}
-        <div className="org-actions skill-footer justify-end">{closeButton}<button type="button" className="btn-primary" disabled={busy || !known(view.affected)}
+        <div className="org-actions skill-footer justify-end">{closeButton}<button type="button" className="btn-primary" disabled={busy || !view.draft.audit?.trim() || !known(view.affected)}
           onClick={() => confirm("activate", view.draft!, view.affected)}>Use this change</button></div>
       </section>}
       {view?.current && <details className="min-w-0" open={!view.draft}>

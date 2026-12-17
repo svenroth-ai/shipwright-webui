@@ -53,8 +53,7 @@ for (const [width, height, touch] of sizes) {
       });
       await page.goto("/org/new-lead");
       const next = page.getByTestId("assistant-wizard-next");
-      await page.getByTestId("assistant-wizard-purpose").fill("Write release notes");
-      await next.click();
+      await page.getByTestId("assistant-wizard-existing").click();
       await page.getByTestId("assistant-wizard-skill-folder-opt").click();
       await page.getByTestId("assistant-wizard-skill-folder").fill("C:/Skills/new-studio");
       await next.click();
