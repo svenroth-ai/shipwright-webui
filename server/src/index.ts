@@ -528,13 +528,13 @@ if (isMainModule) {
         );
       }
       await sweepOrphanSnapshotTmp({ dir: config.terminalScrollbackDir }).catch(() => {});
-      // Snapshots have their own retention (also while history is off): same TTL + active definition as the logs.
+      // Snapshots: own retention (also while history is off), same TTL + active definition as the logs; the boot pass runs after the PTY host re-adoption below.
       const sweepSnapshots = (): Promise<unknown> =>
         sweepExpiredSnapshots(snapshotStore, config.terminalScrollbackTtlDays, {
           isActive: (id) => computeActiveTaskIds().has(id),
           maxFilesPerPass: config.terminalSweepMaxFilesPerPass,
-        }).catch((err) => console.warn(JSON.stringify({ level: "warn", message: "snapshot sweep failed", error: String(err).slice(0, 200) })));
-      // (boot pass runs after the PTY host re-adoption below, so an adopted running terminal counts as live)
+        }).then((r) => { if (r.deleted || r.errors) console.log(JSON.stringify({ level: "info", message: "snapshot sweep", ...r })); })
+          .catch((err) => console.warn(JSON.stringify({ level: "warn", message: "snapshot sweep failed", error: String(err).slice(0, 200) })));
       // PR-review round 10 (iterate-2026-09-23) — bounded reclamation of any
       // orphaned Codextender auth-token temp file (see
       // codextender-auth-file-sweep.ts's own doc comment for why this gap

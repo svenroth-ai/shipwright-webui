@@ -66,9 +66,9 @@ test.describe("terminal history clear (FR-01.28)", () => {
       expect((await request.post(`/api/external/tasks/${encodeURIComponent(taskId)}/launch`, { data: { actionId: "new-task" } })).ok()).toBeTruthy();
       const replays = captureReplays(page);
       await openTerminal(page, taskId);
-      await page.waitForTimeout(3_000);
+      await expect.poll(() => xtermText(page), { timeout: 15_000 }).toMatch(/\S/); // the shell painted something
       const OLD = `OLDMARK${Date.now()}`;
-      await page.locator('[data-testid="embedded-terminal-canvas"]').click().catch(() => page.locator(".xterm").first().click());
+      await page.locator('[data-testid="embedded-terminal-canvas"]').click();
       await page.keyboard.type(`echo ${OLD}`, { delay: 30 });
       await page.keyboard.press("Enter");
       await expect.poll(() => xtermText(page), { timeout: 10_000 }).toContain(OLD);
@@ -87,8 +87,7 @@ test.describe("terminal history clear (FR-01.28)", () => {
       // Next attach: nothing from before the clear.
       await page.goto("/");
       await openTerminal(page, taskId);
-      await page.waitForTimeout(1_500);
-      expect(replays.length, "the attach restored a screen").toBeGreaterThan(0);
+      await expect.poll(() => replays.length, { timeout: 10_000, message: "the attach restored a screen" }).toBeGreaterThan(0);
       expect(replays.some((r) => r.includes(OLD)), "no replay carries anything from before the clear").toBe(false);
       // Not asserted past this point: after the attach the program's own screen may repaint into the live copy
       // (Windows ConPTY re-emits the visible screen of a running shell on redraw). The detach-does-not-write-back

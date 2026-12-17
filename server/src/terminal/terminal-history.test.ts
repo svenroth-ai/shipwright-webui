@@ -117,6 +117,21 @@ async function startServer(historyOn: boolean, taskState: "active" | "done" = "a
 const clearViaRoute = (rig: Rig, id = TASK): Promise<Response> =>
   Promise.resolve(rig.app.request(`/api/terminal/${id}/clear-scrollback`, { method: "POST", headers: { origin: "http://127.0.0.1" } }));
 
+/** Park the next snapshot read (the gap inside writeSnapshotPreservingLarger) until `release()`; `writes` counts snapshot writes that reach the store. */
+function parkNextRead(rig: Rig): { reached: Promise<void>; release: () => void; writes: () => number } {
+  let release = () => {};
+  const gate = new Promise<void>((r) => { release = r; });
+  let markReached = () => {};
+  const reached = new Promise<void>((r) => { markReached = r; });
+  let writes = 0;
+  const read = rig.snapshots.read.bind(rig.snapshots);
+  const write = rig.snapshots.write.bind(rig.snapshots);
+  let parked = false;
+  rig.snapshots.read = async (id: string) => { if (!parked) { parked = true; markReached(); await gate; } return read(id); };
+  rig.snapshots.write = async (id: string, payload: Parameters<typeof write>[1]) => { writes++; return write(id, payload); };
+  return { reached, release, writes: () => writes };
+}
+
 // @covers FR-01.28
 describe("history off writes nothing to disk", () => {
   it("output, detach and stop leave the directory without any snapshot or log; the running terminal still restores live", async () => {
@@ -198,6 +213,7 @@ describe("Clear history wipes the snapshot and the live screen", () => {
     expect((await clearViaRoute(rig)).status).toBe(204);
     expect(listing(dir), "disk is clean right after the clear").toEqual([]);
     const a = await rig.attach();
+    expect(a.replay, "a replay frame arrived").toBeDefined();
     expect(a.replay ?? "", "live attach shows nothing from before the clear").not.toContain(OLD);
     a.handlers.onClose?.({} as CloseEvent, a.ws as never); // detach -> flush
     await delay();
@@ -217,11 +233,14 @@ describe("Clear history wipes the snapshot and the live screen", () => {
     rig.mgr.spawn(TASK, { cwd, shell: "bash" });
     rig.spawn.last().__emit(`${OLD}\r\n`);
     await delay();
-    const flush = rig.mgr.flushMirrorSnapshot(TASK); // parked while it serializes the old screen
-    const cleared = clearViaRoute(rig);
-    await Promise.all([flush, cleared]);
+    const parked = parkNextRead(rig);
+    const flush = rig.mgr.flushMirrorSnapshot(TASK); // serialized the old screen, now parked before its write
+    await parked.reached;
+    expect((await clearViaRoute(rig)).status).toBe(204); // the clear runs to completion while the write is parked
+    parked.release();
+    await flush;
     await delay();
-    for (const f of snapshotFiles(dir)) expect(fsSync.readFileSync(path.join(dir, f), "utf8"), f).not.toContain(OLD);
+    expect(parked.writes(), "the fence stopped the parked write before it reached the store").toBe(0);
     expect(snapshotFiles(dir)).toEqual([]);
     await rig.mgr.kill(TASK);
   });
@@ -231,10 +250,14 @@ describe("Clear history wipes the snapshot and the live screen", () => {
     rig.mgr.spawn(TASK, { cwd, shell: "bash" });
     rig.spawn.last().__emit(`${OLD}\r\n`);
     await delay();
-    const stopping = rig.mgr.kill(TASK); // finalize serializes the old screen
-    const cleared = clearViaRoute(rig);
-    await Promise.all([stopping, cleared]);
+    const parked = parkNextRead(rig);
+    const stopping = rig.mgr.kill(TASK); // finalize serialized the old screen, now parked before its write
+    await parked.reached;
+    expect((await clearViaRoute(rig)).status).toBe(204);
+    parked.release();
+    await stopping;
     await delay();
+    expect(parked.writes(), "the fence stopped the exit write").toBe(0);
     expect(snapshotFiles(dir)).toEqual([]);
   });
 
