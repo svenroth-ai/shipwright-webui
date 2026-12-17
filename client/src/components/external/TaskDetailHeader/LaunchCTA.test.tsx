@@ -12,6 +12,7 @@ import { render, screen, waitFor, fireEvent, act } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 
+import { LaunchCoordinatorProvider } from "../../../contexts/LaunchCoordinatorContext";
 import { LaunchCTA } from "./LaunchCTA";
 import type { ExternalTask } from "../../../lib/externalApi";
 
@@ -129,6 +130,44 @@ describe("LaunchCTA — happy path", () => {
         fetchInner.mock.calls.some((c) => String(c[0]).includes("/spawn")),
       ).toBe(true);
     });
+  });
+});
+
+describe("LaunchCTA — a click whose request outlives the task (FR-01.10.AC04)", () => {
+  // @covers FR-01.10
+  it("does not flash 'Launching…' or prewarm a terminal when the person switched tasks before /launch answered", async () => {
+    let answerLaunch!: (r: Response) => void;
+    const fetchInner = vi.fn((url: string | URL | Request) => {
+      if (String(url).includes("/launch")) return new Promise<Response>((res) => (answerLaunch = res));
+      return Promise.resolve(new Response("{}", { status: 200 }));
+    });
+    globalThis.fetch = fetchInner as unknown as typeof fetch;
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    const ui = (scopeKey: string) => (
+      <MemoryRouter>
+        <QueryClientProvider client={qc}>
+          <LaunchCoordinatorProvider scopeKey={scopeKey}>
+            <LaunchCTA task={makeTask()} onError={() => {}} />
+          </LaunchCoordinatorProvider>
+        </QueryClientProvider>
+      </MemoryRouter>
+    );
+    const view = render(ui("task-A"));
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("cta-launch-in-terminal"));
+    });
+    view.rerender(ui("task-B")); // the same header instance survives the switch
+    await act(async () => {
+      answerLaunch(
+        new Response(
+          JSON.stringify({ task: makeTask(), commands: { powershell: "PS", cmd: "CMD", posix: "SH" } }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      );
+    });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.getByTestId("cta-launch-in-terminal").textContent).not.toContain("Launching");
+    expect(fetchInner.mock.calls.some((c) => String(c[0]).includes("/spawn"))).toBe(false);
   });
 });
 

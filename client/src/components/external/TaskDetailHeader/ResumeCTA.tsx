@@ -30,7 +30,7 @@ import { Terminal as TerminalIcon } from "lucide-react";
 import type { ExternalTask } from "../../../lib/externalApi";
 import { useLaunchTask } from "../../../hooks/useLaunchTask";
 import { describePrewarmFailure } from "../../../lib/prewarmIssue";
-import { useLaunchCoordinator } from "../../../contexts/LaunchCoordinatorContext";
+import { DROPPED_LAUNCH, useLaunchCoordinator } from "../../../contexts/LaunchCoordinatorContext";
 
 export interface ResumeCTAProps {
   task: ExternalTask;
@@ -92,7 +92,7 @@ export function ResumeCTA({ task, onError, iconOnly = false }: ResumeCTAProps) {
         taskId: task.taskId,
         resume: true,
       });
-      coord.dispatchAutoLaunch(commands, true);
+      if (coord.dispatchAutoLaunch(commands, true) === DROPPED_LAUNCH) return; // dropped: the person left this task
       flashCopied("Resuming…");
       void prewarmPty(task.taskId).then((issue) => {
         if (issue) onError(issue);

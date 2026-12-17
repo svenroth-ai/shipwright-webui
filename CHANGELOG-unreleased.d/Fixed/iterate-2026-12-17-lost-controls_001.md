@@ -1,0 +1,1 @@
+Inbox: a waiting question from Claude (AskUserQuestion) can be dismissed again, from the row's actions menu or swipe and from its details. Dismissing hides the question in the Inbox only; Claude keeps waiting in the terminal.

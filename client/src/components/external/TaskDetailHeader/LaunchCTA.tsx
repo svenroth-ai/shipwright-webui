@@ -26,7 +26,7 @@ import { Terminal as TerminalIcon } from "lucide-react";
 import type { ExternalTask } from "../../../lib/externalApi";
 import { useLaunchTask } from "../../../hooks/useLaunchTask";
 import { describePrewarmFailure } from "../../../lib/prewarmIssue";
-import { useLaunchCoordinator } from "../../../contexts/LaunchCoordinatorContext";
+import { DROPPED_LAUNCH, useLaunchCoordinator } from "../../../contexts/LaunchCoordinatorContext";
 
 export interface LaunchCTAProps {
   task: ExternalTask;
@@ -92,7 +92,8 @@ export function LaunchCTA({ task, onError }: LaunchCTAProps) {
         taskId: task.taskId,
         resume: false,
       });
-      coord.dispatchAutoLaunch(commands, false);
+      // DROPPED_LAUNCH = (the person left this task while the request ran): nothing launches, so nothing to flash or prewarm.
+      if (coord.dispatchAutoLaunch(commands, false) === DROPPED_LAUNCH) return;
       flashCopied("Launching…");
       void prewarmPty(task.taskId).then((issue) => {
         if (issue) onError(issue);

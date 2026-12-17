@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "## Findings\n\n- **Category: edge-case / Severity: medium**\n  **Finding:** The launch-cancel design deliberately keeps a launch dispatched in the same commit as the switch (\"a launch dispatched by a child effect in the same commit as the switch is NOT cleared\"). That creates a window the AC-3 wording doesn't pin down: the switch and the dispatch both come from effects, and their relative order within the commit depends on child position \u2014 a child effect for task A's launch can run *after* the parent's render-time scope check has already stamped `scopeKey = B`, keeping A's launch alive into B.\n  **Suggestion:** Add a test for the actual ordering (child-effect dispatch + parent scope change in one commit), not just \"rerender with scopeKey B.\" If the dispatch happens after the scope change lands in the same render pass, the stored scopeKey must be checked at dispatch time (or the launch must carry its taskId and be dropped when it mismatches), not only at next render. Name which behaviour AC-3 requires in that case.\n\n- **Category: risk / Severity: medium**\n  **Finding:** The scope reset is derive-state-in-render on a context provider. The mini-plan asserts StrictMode safety, but doesn't mention what happens if `scopeKey` is `undefined` on first render (page mounts, taskId not yet resolved) then becomes `\"A\"` \u2014 the stored-scope comparison could misfire and clear a launch dispatched during that undefined\u2192A transition, or the `scopeKey !== stored && stored != null` guard needs to be explicit.\n  **Suggestion:** State the guard: treat `undefined`/empty scopeKey as \"no reset\" and cover it with a test.\n\n- **Category: edge-case / Severity: low**\n  **Finding:** `usePrStatus` is instantiated independently in `MissionArtifactBody` and `RunResultCard` (and possibly per run-result row). The same PR URL can trigger several identical `GET /api/external/pr-status` calls; there's no mention of caching or dedup, and no abort on unmount for in-flight requests (stale setState after a task switch).\n  **Suggestion:** A tiny module-level in-flight/promise cache keyed by URL, or at minimum an abort/cleanup in the hook. One shared hook implementation is already planned \u2014 add the cache there rather than a new dependency.\n\n- **Category: dependency / Severity: low**\n  **Finding:** Dismiss relies on `dismissedToolUseIds` store field and the existing hook being in the shape the plan assumes (\"kept for exactly this kind\"). The plan also edits the stale test text in `InboxPage.test.tsx` \u2014 if that assertion currently *enforces* \"no dismiss,\" the new `InboxCard.dismiss.test.tsx` and this edit must land together or CI fails mid-branch.\n  **Suggestion:** Confirm the stale-assertion edit and the new behavior are in the same commit; verify the store field actually suppresses rows on the refresh path the hook uses.\n\n- **Category: edge-case / Severity: low**\n  **Finding:** Pill \"hidden when equal\" (live Merged vs recorded merged) is decided, but the reverse asymmetry isn't: live state differing from the recorded delivery state (e.g. recorded `pending merge`, live `open`) will show two pills with potentially conflicting colors. That's presumably intended, but AC-2 only enumerates the equal case.\n  **Suggestion:** One sentence in AC-2 or the test covering the differing-state case so reviewers/QA don't flag it as a bug.\n\n- **Category: approach / Severity: low**\n  **Finding:** The inbox-dismiss restore contradicts the signed-off prototype, resolved as a named judgement call with the B alternative (reword the spec) recorded in the PR body. That's the right process; the residual risk is that AC-1's terminal-prompt resurfacing (dismissed question returns without a Dismiss) reads as flaky UX to end users. This is already disclosed \u2014 nothing further required, but the PR-body yes/no for Sven should be prominent since this is the one item where the evidence pointed both ways.\n\n## Overall assessment\n\nA well-scoped, evidence-driven restore with unusually careful provenance work per item; the plan already incorporates its internal reviews. The main substantive gap is the launch-cancel ordering test (dispatch-vs-scope-change in one commit) and the undefined-scopeKey guard \u2014 both are small test additions, not design changes.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "1. **Category** approach \u00b7 **Severity** medium  \n   **Finding.** AC-2 requires the live status pill on both Mission surfaces, while the internal review says to hide it when live Merged matches the recorded delivery state. The common case of a merged PR on a completed run would fail the written criterion.  \n   **Suggestion.** Keep the live pill visible and give it a distinct accessible label. If suppression is intentional, update AC-2 and test the matching and conflicting states in `RunResultCard`.\n\n2. **Category** risk \u00b7 **Severity** medium  \n   **Finding.** The launch tests verify that the provider clears its pending state. The failure occurs at the terminal write, where an already-scheduled callback may still hold task A\u2019s launch. The timer cleanup and live-token check described in the internal review need to cover the write itself.  \n   **Suggestion.** Check the launch token and task scope immediately before the terminal write. Use a fake timer or deferred readiness signal to release A\u2019s callback after switching to B, then assert that A causes no write and B\u2019s launch still runs.\n\n3. **Category** edge-case \u00b7 **Severity** medium  \n   **Finding.** The details dialog closes on Dismiss, but the plan leaves the failed-POST behavior undefined. A user could see the dialog close while the question remains in the Inbox, with no indication that the action failed.  \n   **Suggestion.** Close the dialog after success, surface failures through the existing mutation feedback, and keep the action retryable. Verify that a failed request leaves the row available and that repeated activation while the request is pending sends only one POST.\n\n4. **Category** approach \u00b7 **Severity** low  \n   **Finding.** `useAskDismiss` is a single-use wrapper whose proposed responsibilities are checking the item kind and exposing the existing mutation\u2019s pending state.  \n   **Suggestion.** Call `useDismissInboxItem` unconditionally in `InboxCard` and pass the shared callback to the row and dialog only for `ask_tool` items.\n\nThe approach fits a focused iterate change and reuses the existing endpoints and UI patterns. Resolve the live-pill criterion and verify task-switch safety at the terminal write before shipping.  \nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "iterate",
+  "capture": {
+    "run_id": "iterate-2026-12-17-lost-controls",
+    "at": "2026-12-17T18:46:17.319301+00:00"
+  },
+  "verdicts": {
+    "glm": "approve",
+    "openai": "revise"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=revise"
+  }
+}
