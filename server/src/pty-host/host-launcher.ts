@@ -10,9 +10,9 @@ import { spawn as spawnChild } from "node:child_process";
 import net from "node:net";
 import { sep as nodePathSep } from "node:path";
 import lockfile from "proper-lockfile";
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import {
-  ensureEndpointDir, ensurePrivateRoot, hostEndpoint, hostPaths, hostVersionOf, installRuntime, readOrCreateToken,
+  ensureEndpointDir, ensurePrivateRoot, hostEndpoint, hostPaths, hostPidAlive, hostVersionOf, installRuntime, readOrCreateToken,
 } from "./host-runtime.js";
 import { HostLink, createHostSpawnFn } from "./host-client.js";
 import { adoptAll } from "./host-adopt.js";
@@ -101,18 +101,6 @@ export async function negotiateHost(endpoint: string, token: string, timeoutMs =
     if (!(last.helloRefused === true && (last.reason === "auth_failed" || last.reason === "protocol_mismatch"))) return last;
   }
   return last;
-}
-
-/** Is the process named in host.json alive? (secondary signal only: pids get reused) */
-export function hostPidAlive(infoFile: string): boolean {
-  try {
-    const pid = (JSON.parse(readFileSync(infoFile, "utf8")) as { pid?: unknown }).pid;
-    if (typeof pid !== "number") return false;
-    process.kill(pid, 0);
-    return true;
-  } catch (err) {
-    return (err as NodeJS.ErrnoException).code === "EPERM"; // alive but not ours
-  }
 }
 
 /**

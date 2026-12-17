@@ -74,8 +74,7 @@ export class HostLink {
     /** Keep the sessions in the host when this link goes away (otherwise the host ends them). */
     private readonly keep: boolean = false,
     private readonly onLate: (msg: string) => void = (m) => console.warn(m),
-    /** The protocol negotiated with this host (an older host keeps being served with its own version). */
-    private readonly protocol: number = HOST_PROTOCOL_VERSION,
+    private readonly protocol: number = HOST_PROTOCOL_VERSION, // negotiated with this host (an older host keeps its own version)
   ) {}
 
   /** True once the link failed or was closed; a dead link never comes back (a new HostLink is needed). */

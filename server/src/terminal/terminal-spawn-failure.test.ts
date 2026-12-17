@@ -74,7 +74,7 @@ function makeStore(cwd: string): SdkSessionsStore {
 function fakeUpgradeWebSocket(createEvents: (c: unknown) => unknown): MiddlewareHandler {
   return (async (c) => {
     try {
-      createEvents(c);
+      await createEvents(c); // real Hono awaits the factory too
       // Would-be successful upgrade.
       return c.body(null, 101);
     } catch (err) {

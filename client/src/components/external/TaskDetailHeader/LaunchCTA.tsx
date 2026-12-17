@@ -25,6 +25,7 @@ import { Terminal as TerminalIcon } from "lucide-react";
 
 import type { ExternalTask } from "../../../lib/externalApi";
 import { useLaunchTask } from "../../../hooks/useLaunchTask";
+import { describePrewarmFailure } from "../../../lib/prewarmIssue";
 import { useLaunchCoordinator } from "../../../contexts/LaunchCoordinatorContext";
 
 export interface LaunchCTAProps {
@@ -50,7 +51,7 @@ async function prewarmPty(taskId: string): Promise<string | null> {
     );
     if (res.ok) return null;
     const detail = await res.text().catch(() => "");
-    return `prewarm ${res.status}${detail ? `: ${detail.slice(0, 120)}` : ""}`;
+    return describePrewarmFailure(res.status, detail);
   } catch (err) {
     return err instanceof Error
       ? `prewarm network error: ${err.message}`

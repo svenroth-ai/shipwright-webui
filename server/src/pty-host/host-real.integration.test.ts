@@ -201,8 +201,9 @@ d("real PTY host (compiled, real node-pty, real shell)", () => {
       expect(adopted[0]!.info.key).toBe("task-adopt");
       let after = "";
       adopted[0]!.pty.onData((x: string) => { after += x; });
-      adopted[0]!.pty.write("echo AFTER-RESTART\r");
-      await until(() => after.includes("AFTER-RESTART"), 15_000);
+      // The expected text exists only once the shell COMPUTED it: the typed (echoed) command never contains it.
+      adopted[0]!.pty.write(process.platform === "win32" ? "echo AFTER-$(6*7)\r" : "echo AFTER-$((6*7))\r");
+      await until(() => after.includes("AFTER-42"), 15_000);
       adopted[0]!.pty.kill();
       h2.detach();
       await until(() => !alive(pid), 20_000);

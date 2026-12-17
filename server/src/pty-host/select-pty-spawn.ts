@@ -7,10 +7,8 @@
  * branch, also when hosting or keep mode has been switched off since.
  */
 import { HOST_SPAWN_FAILED_EXIT } from "./host-client.js";
-import {
-  connectOrStartHost, hostPidAlive, inspectHost, type HostHandle, type HostLauncherOptions,
-} from "./host-launcher.js";
-import { hostPaths } from "./host-runtime.js";
+import { connectOrStartHost, inspectHost, type HostHandle, type HostLauncherOptions } from "./host-launcher.js";
+import { hostPaths, hostPidAlive } from "./host-runtime.js";
 import { HostedKeysStore } from "./hosted-keys-store.js";
 import { StrandedGuard, type HostInspection } from "./stranded-guard.js";
 import { PtyStrandedError } from "../terminal/pty-create-gate.js";

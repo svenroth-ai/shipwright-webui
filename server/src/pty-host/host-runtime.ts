@@ -193,6 +193,28 @@ export function installRuntime(root: string, distDir: string): { entry: string; 
   return { entry, version };
 }
 
+/** The pid host.json names, or undefined when the file is missing or unreadable. */
+export function hostPidOf(infoFile: string): number | undefined {
+  try {
+    const pid = (JSON.parse(readFileSync(infoFile, "utf8")) as { pid?: unknown }).pid;
+    return typeof pid === "number" ? pid : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Is the process named in host.json alive? (a secondary signal only: pids get reused) */
+export function hostPidAlive(infoFile: string): boolean {
+  const pid = hostPidOf(infoFile);
+  if (pid === undefined) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code === "EPERM"; // alive but not ours
+  }
+}
+
 /** Runtime copies of earlier builds are left behind by every update; remove those untouched for a day. */
 export const RUNTIME_KEEP_MS = 24 * 3600 * 1000;
 
@@ -203,7 +225,9 @@ export const RUNTIME_KEEP_MS = 24 * 3600 * 1000;
 export function pruneOldRuntimes(root: string, currentVersion: string, now: number = Date.now()): string[] {
   const base = path.join(root, "runtime");
   const removed: string[] = [];
-  if (existsSync(path.join(root, "host.json"))) return removed; // a host is (or may be) running from one of them
+  const info = path.join(root, "host.json");
+  // A host is (or may be) running from one of them. A host that crashed leaves host.json behind: its dead pid no longer blocks pruning.
+  if (existsSync(info) && (hostPidOf(info) === undefined || hostPidAlive(info))) return removed; // unreadable: assume it runs
   let names: string[];
   try { names = readdirSync(base); } catch { return removed; }
   for (const name of names) {

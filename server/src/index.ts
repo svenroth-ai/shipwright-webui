@@ -892,6 +892,7 @@ if (isMainModule) {
       }
       // PTY host: take over the ptys the previous server left running (browser tabs reconnect and
       // repaint through the ordinary attach + redraw path). Runs after the assistant create gate is wired and before the first request; never fails the boot.
+      ptyManager.setSpawnPreflight((taskId) => ptyChoice.ensureTerminalAllowed(taskId));
       if (ptyChoice.hosted) {
         try {
           await ptyChoice.adoptSessions(ptyManager, (key) => sdkSessionsStore.get(key) !== undefined);
