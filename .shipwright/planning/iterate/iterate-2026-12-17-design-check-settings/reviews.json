@@ -1,0 +1,302 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-17-design-check-settings",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-17T03:00:13.258060+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-17T03:00:13.552760+00:00",
+      "disposition": "small change: no plan or architecture review below medium",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 2,
+      "findings": [
+        {
+          "severity": "low",
+          "category": null,
+          "file": "client/src/components/settings/ActionsConfigRow.tsx",
+          "line": null,
+          "finding": "StateBadge inline Bundled palette entry is overridden by settings-cards.css (!important); dead inline value. Optional cleanup.",
+          "suggestion": null,
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": null,
+          "file": "client/src/components/external/NewIssueModal/types.ts",
+          "line": null,
+          "finding": "ModePalette.textStrong and stripe are now only read by palette.test.ts; optional removal.",
+          "suggestion": null,
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-17T03:09:07.651245+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "104df056f05ba1864e5b1a4d141abe5895bd34cb",
+      "payload_sha256": "0a607add7fe3c0a83e031f1557c8fb52db32378a8133b9d0131a5e87ce9bf4c6",
+      "payload_reviewed_commit": "104df056f05ba1864e5b1a4d141abe5895bd34cb",
+      "superseded": [
+        {
+          "review_type": "code",
+          "status": "not_run",
+          "findings_count": 6,
+          "findings": [
+            {
+              "severity": "high",
+              "category": null,
+              "file": "client/src/styles/settings-cards.css",
+              "line": null,
+              "finding": "Disabled fields render white: base rule L60 specificity (0,6,1) beats :disabled rule L64 (0,5,1), both !important. Fix: raise L64 weight or add :enabled to L60.",
+              "suggestion": null,
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "medium",
+              "category": null,
+              "file": "client/src/test/settings-design-check.test.ts",
+              "line": null,
+              "finding": "Header cites e2e/flows/design-check-settings.spec.ts as proof of the cascade; B3 covered only by regexes on CSS source, which cannot see specificity. Add computed-style check in a real browser (border at least 3:1, white fill, different fill when disabled).",
+              "suggestion": null,
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "medium",
+              "category": null,
+              "file": "client/src/components/external/NewIssueModal/types.ts",
+              "line": null,
+              "finding": "Dead code after C2: ModePalette.textStrong and stripe unread; doc comments on L33-39 stale. Remove or fix comments.",
+              "suggestion": null,
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": null,
+              "file": "client/src/components/external/NewIssueModal/ModalShell.note.test.tsx",
+              "line": null,
+              "finding": "4.5:1 check uses hard-coded hex literals instead of reading tokens from weather-deck.css.",
+              "suggestion": null,
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": null,
+              "file": "client/src/components/settings/ActionsConfigRow.tsx",
+              "line": null,
+              "finding": "Inline bundled palette entry never renders (overridden with !important). Also project-dialogs.css L56 chip 13px on touch vs 12px in Settings.",
+              "suggestion": null,
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": null,
+              "file": "client/src/styles/settings-cards.css",
+              "line": null,
+              "finding": "L46 width:100% !important stretches short number fields (Codextender port, 100px) to card width; exclude [type=number] or drop the unused width.",
+              "suggestion": null,
+              "source": "code-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-17T03:09:07.282456+00:00",
+          "disposition": "closed by reason_code stage-2-rejected",
+          "recorded_by": "code-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": "{\"reviewed_commit\":\"4ff67b056e90872dc6807b4645bdae37e61b7657\",\"verdict\":\"reject\",\"review\":[{\"severity\":\"high\",\"file\":\"client/src/styles/settings-cards.css\",\"finding\":\"Disabled fields render white: base rule L60 specificity (0,6,1) beats :disabled rule L64 (0,5,1), both !important. Fix: raise L64 weight or add :enabled to L60.\"},{\"severity\":\"medium\",\"file\":\"client/src/test/settings-design-check.test.ts\",\"finding\":\"Header cites e2e/flows/design-check-settings.spec.ts as proof of the cascade; B3 covered only by regexes on CSS source, which cannot see specificity. Add computed-style check in a real browser (border at least 3:1, white fill, different fill when disabled).\"},{\"severity\":\"medium\",\"file\":\"client/src/components/external/NewIssueModal/types.ts\",\"finding\":\"Dead code after C2: ModePalette.textStrong and stripe unread; doc comments on L33-39 stale. Remove or fix comments.\"},{\"severity\":\"low\",\"file\":\"client/src/components/external/NewIssueModal/ModalShell.note.test.tsx\",\"finding\":\"4.5:1 check uses hard-coded hex literals instead of reading tokens from weather-deck.css.\"},{\"severity\":\"low\",\"file\":\"client/src/components/settings/ActionsConfigRow.tsx\",\"finding\":\"Inline bundled palette entry never renders (overridden with !important). Also project-dialogs.css L56 chip 13px on touch vs 12px in Settings.\"},{\"severity\":\"low\",\"file\":\"client/src/styles/settings-cards.css\",\"finding\":\"L46 width:100% !important stretches short number fields (Codextender port, 100px) to card width; exclude [type=number] or drop the unused width.\"}],\"misfit_verdicts\":[]}\n",
+          "model_tier": "opus",
+          "reason_code": "stage-2-rejected",
+          "verdict": "reject",
+          "reviewed_commit": "4ff67b056e90872dc6807b4645bdae37e61b7657",
+          "payload_sha256": "4547193b57c79eb67b2ea8295c8277834681c66a24e1e6098c95c1b8b2cfab6a",
+          "payload_reviewed_commit": "4ff67b056e90872dc6807b4645bdae37e61b7657",
+          "rejection_reply": "{\"reviewed_commit\":\"4ff67b056e90872dc6807b4645bdae37e61b7657\",\"verdict\":\"reject\",\"review\":[{\"severity\":\"high\",\"file\":\"client/src/styles/settings-cards.css\",\"finding\":\"Disabled fields render white: base rule L60 specificity (0,6,1) beats :disabled rule L64 (0,5,1), both !important. Fix: raise L64 weight or add :enabled to L60.\"},{\"severity\":\"medium\",\"file\":\"client/src/test/settings-design-check.test.ts\",\"finding\":\"Header cites e2e/flows/design-check-settings.spec.ts as proof of the cascade; B3 covered only by regexes on CSS source, which cannot see specificity. Add computed-style check in a real browser (border at least 3:1, white fill, different fill when disabled).\"},{\"severity\":\"medium\",\"file\":\"client/src/components/external/NewIssueModal/types.ts\",\"finding\":\"Dead code after C2: ModePalette.textStrong and stripe unread; doc comments on L33-39 stale. Remove or fix comments.\"},{\"severity\":\"low\",\"file\":\"client/src/components/external/NewIssueModal/ModalShell.note.test.tsx\",\"finding\":\"4.5:1 check uses hard-coded hex literals instead of reading tokens from weather-deck.css.\"},{\"severity\":\"low\",\"file\":\"client/src/components/settings/ActionsConfigRow.tsx\",\"finding\":\"Inline bundled palette entry never renders (overridden with !important). Also project-dialogs.css L56 chip 13px on touch vs 12px in Settings.\"},{\"severity\":\"low\",\"file\":\"client/src/styles/settings-cards.css\",\"finding\":\"L46 width:100% !important stretches short number fields (Codextender port, 100px) to card width; exclude [type=number] or drop the unused width.\"}],\"misfit_verdicts\":[]}\n"
+        }
+      ]
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 4,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "hidden coupling & blast radius",
+          "file": "client/src/styles/settings-cards.css",
+          "line": null,
+          "finding": "Claim under doubt: Every Settings card shows a hairline between its rows on wide screens. — Card gap is 0 !important; the second .settings-surface of Leadwright folder additions has a single child without border-top.",
+          "suggestion": "Add '.settings-card > .settings-surface + .settings-surface { border-top: 1px solid var(--color-border) }'.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary & contract",
+          "file": "client/src/styles/settings-cards.css",
+          "line": null,
+          "finding": "Claim under doubt: A control under its label keeps its help text below the control. — In a card under 400px the stacked inline row puts help above the select while plain Fields put it below.",
+          "suggestion": "Give [data-settings-help] order:3 inside the 400px container block.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary & contract",
+          "file": "client/src/styles/shell.css",
+          "line": null,
+          "finding": "Claim under doubt: The forced-colors fix makes both the active row and keyboard focus visible. — The active-row outline comes after :focus-visible at equal specificity, so focus looks almost the same as the current marker.",
+          "suggestion": "Mark the current row another way in forced colors (border-left) and keep the outline for focus only.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "hidden coupling & blast radius",
+          "file": "client/src/components/settings/ActionsConfigRow.tsx",
+          "line": null,
+          "finding": "Claim under doubt: The 390px phone keeps its look. — main gave the .actions-state chip font-weight 500 on touch; the rule was removed so inline 600 now shows on phone and tablet.",
+          "suggestion": "Confirm 600 is intended at every width (B2) or restore 500 on touch.",
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-17T03:21:12.380871+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "07d54fc926dcf59c93b36b3a9bf165ebbc08b247",
+      "payload_sha256": "5e00f16c993aa3a9dfe6fffcc5181f9f0224f8fa0084f3cd9a302a18e8d20f1f",
+      "payload_reviewed_commit": "07d54fc926dcf59c93b36b3a9bf165ebbc08b247"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 5,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "spec |",
+          "file": "client/src/styles/shell.css (diff of `.settings-side-nav ul` / rows)",
+          "line": null,
+          "finding": "AC 1 requires \"the navigation stays 240 pixels wide with no label cut\". This diff only restyles the active row, hover and focus; no width rule for `.settings-side-nav` and no text-overflow/ellipsis handling appears anywhere in the change, and no test covers the 240px or the \"no label cut\" part. If the width was already correct pre-existing code this is fine, but nothing in the diff or its tests confirms it — the B1 tests only assert colors on the active row.",
+          "suggestion": "Add (or point to) the explicit 240px rule and a source test for it, or note in the PR that it was already in place.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case |",
+          "file": "client/src/styles/settings-cards.css (~line 63, the `:disabled` rule)",
+          "line": null,
+          "finding": "The disabled-field rule sets `background-color: var(--color-muted-bg) !important`. If `--color-muted-bg` is not defined in the token set (weather-deck.css diff only adds `--field-line`), the declaration is invalid at computed-value time and the disabled field falls back to inheriting — the AC \"a disabled field stays distinguishable\" would silently fail. The Daily summary time select (`reminder-mail-summary-time`, disabled when format is \"changes only\") is the concrete production case.",
+          "suggestion": "Verify the token exists; if not, use an existing token (e.g. `var(--surface-form-sunken)` or a color-mix) and cover it in the design-check test.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test |",
+          "file": "client/src/test/settings-design-check.test.ts (whole file) and ModalShell.note.test.tsx (\"neutral note colours\")",
+          "line": null,
+          "finding": "Most assertions are regexes against the raw CSS text (`expect(css).toMatch(...)`, `expect(rule).toContain(\"background: var(--g100)\")`). They pin the exact authored formatting, so any benign reformat or token rename breaks the test while a real regression in the cascade (specificity, overridden rules) passes. They validate the source text, not the rendered behaviour the AC describes.",
+          "suggestion": "Keep them as cheap smoke guards if you must, but the file's own comment already concedes the cascade needs the e2e spec — make sure that e2e actually exists and covers active nav, field frames, and note contrast, since these unit tests cannot.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test |",
+          "file": "client/src/components/settings/ActionsConfigRow.test.tsx (new chip test)",
+          "line": null,
+          "finding": "expect(badge.style.textTransform).not.toBe(\"uppercase\")` passes trivially for any element that simply doesn't set the property — including one that is uppercased via CSS class. It only guards the inline style that this diff removed.",
+          "suggestion": "Assert the chip's computed/normal-case intent more robustly (e.g. check no class in the sheet applies `text-transform: uppercase` to `.actions-state`), or accept it as a regression pin on the inline style with a comment.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case |",
+          "file": "client/src/components/settings/ReminderMailFields.tsx (`Field` with `inline`)",
+          "line": null,
+          "finding": "On a wide screen, the help text for inline rows lands in grid row 2 under the label while the control spans rows 1–2 (`grid-row: 1 / span 2`). When a row has no help text, the control still spans two rows, leaving an empty second grid row — harmless with `align-items: center`, but if the row is the only child the `>  + ` hairline border of settings-pages.css now also applies to these divs at every width; verify no double hairline appears between a label-row and its control in the flat `Field` markup (they are siblings inside the surface).",
+          "suggestion": "Spot-check a Settings card in the browser e2e for unintended hairlines between the wrapper divs that are now direct children of `.settings-surface`/`.settings-rows`.  Nothing here is a correctness or security defect; the changes are additive styling with a couple of unverified token/spec gaps.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-17T03:11:15.904204+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] **Findings**\n\n- Category: spec | Severity: medium\n  File: client/src/styles/shell.css (diff of `.settings-side-nav ul` / rows)\n  Finding: AC 1 requires \"the navigation stays 240 pixels wide with no label cut\". This diff only restyles the active row, hover and focus; no width rule for `.settings-side-nav` and no text-overflow/ellipsis handling appears anywhere in the change, and no test covers the 240px or the \"no label cut\" part. If the width was already correct pre-existing code this is fine, but nothing in the diff or its tests confirms it — the B1 tests only assert colors on the active row.\n  Suggestion: Add (or point to) the explicit 240px rule and a source test for it, or note in the PR that it was already in place.\n\n- Category: edge-case | Severity: medium\n  File: client/src/styles/settings-cards.css (~line 63, the `:disabled` rule)\n  Finding: The disabled-field rule sets `background-color: var(--color-muted-bg) !important`. If `--color-muted-bg` is not defined in the token set (weather-deck.css diff only adds `--field-line`), the declaration is invalid at computed-value time and the disabled field falls back to inheriting — the AC \"a disabled field stays distinguishable\" would silently fail. The Daily summary time select (`reminder-mail-summary-time`, disabled when format is \"changes only\") is the concrete production case.\n  Suggestion: Verify the token exists; if not, use an existing token (e.g. `var(--surface-form-sunken)` or a color-mix) and cover it in the design-check test.\n\n- Category: test | Severity: low\n  File: client/src/test/settings-design-check.test.ts (whole file) and ModalShell.note.test.tsx (\"neutral note colours\")\n  Finding: Most assertions are regexes against the raw CSS text (`expect(css).toMatch(...)`, `expect(rule).toContain(\"background: var(--g100)\")`). They pin the exact authored formatting, so any benign reformat or token rename breaks the test while a real regression in the cascade (specificity, overridden rules) passes.  […truncated]\n\n[openai] - **Category** spec  \n  **Severity** medium  \n  `client/src/styles/settings-cards.css:37`  \n  **Finding** The container query stacks every short dropdown below its label whenever the card is at most 540px wide. An 820px tablet has at most 580px left after the 240px navigation, even before the gap and page padding. Once the card crosses the container threshold, compact values such as the daily summary time move below their labels even though they can fit on the right. The acceptance criterion requires short dropdowns on the right on tablets.  \n  **Suggestion** Keep short controls in a right-hand column and let labels and help text wrap. Handle longer option labels individually so the selected value remains fully visible.\n\n- **Category** test  \n  **Severity** medium  \n  `client/src/test/settings-design-check.test.ts:67`  \n  **Finding** The layout test checks for `720px` and `justify-content: center` in the CSS source. It would pass if the rendered navigation and card were off-center or the card exceeded 720px because of another rule. The tablet dropdown placement defect also passes the supplied tests.  \n  **Suggestion** Add browser assertions for the combined layout’s position, the navigation and card widths, and a short dropdown’s position relative to its label at tablet and desktop widths.\n\n**Ship-with-fixes.** Fix the tablet dropdown layout and verify it in a browser before shipping. This review was limited to the supplied diff because workspace commands were blocked.\n\nSHIPWRIGHT_VERDICT: revise",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-17T03:02:03.981274+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "4ff67b056e90872dc6807b4645bdae37e61b7657",
+      "payload_sha256": "dca059a25f86eb791f410fe589fcddc0e6febfc39c929ca36e8e14a3b659824a",
+      "payload_reviewed_commit": "4ff67b056e90872dc6807b4645bdae37e61b7657"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-17T03:00:13.855416+00:00",
+      "disposition": "small change: no plan or architecture review below medium",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-17T03:00:14.157242+00:00",
+      "disposition": "small change: no plan or architecture review below medium",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    }
+  }
+}
