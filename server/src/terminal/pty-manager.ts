@@ -562,7 +562,8 @@ export class PtyManager {
     this.entries.set(taskId, entry);
     if (opts.history) void mirror?.write(opts.history).catch(() => undefined); // before the subscription below: history first, live chunks after
 
-    let marked = opts.adopted === true; // an adopted pty continues the lifetime the log already marks
+    // An earlier lifetime is in the log: mark where this one starts (not at its first output, which may never come before a restart). An adopted pty continues the lifetime the log already marks.
+    if (!opts.adopted && this.scrollbackStore?.hasLogSync(taskId)) this.scrollbackStore.append(taskId, Buffer.from(LIFETIME_MARK));
     // Forward pty output to all subscribers + reset idle timer.
     pty.onData((data) => {
       this.touchIdle(entry);
@@ -572,7 +573,6 @@ export class PtyManager {
       // skip once torn down so a stuck shell can't re-create <taskId>.log.
       if (this.scrollbackStore && !entry.tornDown) {
         try {
-          if (!marked) { marked = true; if (this.scrollbackStore.hasLogSync(taskId)) this.scrollbackStore.append(taskId, Buffer.from(LIFETIME_MARK)); } // an earlier lifetime is in the log: an adopt replays only this one
           this.scrollbackStore.append(taskId, Buffer.from(data, "utf8"));
         } catch (err) {
           // eslint-disable-next-line no-console

@@ -127,6 +127,21 @@ describe("PtyManager.adopt - history replay", () => {
     expect(data).not.toContain("?1000h");
   });
 
+  it("a respawned pty that printed nothing yet still starts its own lifetime", async () => {
+    const spawnWith = (pty: FakePty) =>
+      new PtyManager({ spawn: () => pty, scrollbackStore: scrollback, headlessMirrorEnabled: true, snapshotStore: snapshot, idleTimeoutMs: 60_000 });
+    const first = fakePty();
+    spawnWith(first).spawn(TASK, { cwd: process.cwd(), shell: "bash" });
+    first.emit("\x1b[?1049h\x1b[?1000hold frame\r\n");
+    spawnWith(fakePty()).spawn(TASK, { cwd: process.cwd(), shell: "bash" }); // the shell is still starting: no output yet
+
+    const mgr = manager();
+    mgr.adopt(TASK, fakePty(), INFO);
+    const data = (await mgr.serializeMirrorIfLive(TASK))?.data ?? "";
+    expect(data).not.toContain("old frame");
+    expect(data).not.toContain("?1049h");
+  });
+
   it("replays a log written before the marker existed whole", async () => {
     scrollback.append(TASK, Buffer.from(lines(3), "utf8"));
     const mgr = manager();
