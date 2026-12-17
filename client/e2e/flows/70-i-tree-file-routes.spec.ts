@@ -55,6 +55,7 @@ test.describe("Flow I — Tree + file routes", () => {
     await cleanupProject(request, project);
   });
 
+  // @covers FR-01.02
   test("GET /tree returns the UAT 1 root with scratch-ignored flagged ignored", async ({
     request,
   }) => {

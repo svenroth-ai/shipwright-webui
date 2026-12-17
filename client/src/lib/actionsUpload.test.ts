@@ -1,4 +1,3 @@
-// @covers FR-01.27
 import { describe, it, expect } from "vitest";
 
 import { ApiError } from "./externalApi";

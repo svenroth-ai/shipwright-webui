@@ -14,19 +14,24 @@
  * per-user global file) is not read.
  */
 
-import { lstatSync, readFileSync } from "node:fs";
+import { closeSync, constants, fstatSync, openSync, readFileSync } from "node:fs";
 import path from "node:path";
 import ignoreModule, { type Ignore } from "ignore";
 
 const ignore = (ignoreModule as unknown as { default?: () => Ignore }).default ?? (ignoreModule as unknown as () => Ignore);
 
 function readIgnoreFile(file: string): string | null {
+  let fd: number | null = null;
   try {
-    // A regular file only: a named pipe or a device would block the read forever.
-    if (!lstatSync(file).isFile()) return null;
-    return readFileSync(file, "utf8");
+    // One open, then judge the OPEN handle (no check-then-open window): a named pipe
+    // would block a plain read forever, so open it non-blocking and without following links.
+    fd = openSync(file, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0) | (constants.O_NOFOLLOW ?? 0));
+    if (!fstatSync(fd).isFile()) return null;
+    return readFileSync(fd, "utf8");
   } catch {
     return null;
+  } finally {
+    if (fd !== null) closeSync(fd);
   }
 }
 
