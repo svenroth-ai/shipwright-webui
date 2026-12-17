@@ -18,6 +18,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ArtifactDescriptor } from "../../../lib/missionContextApi";
 import { frRowLabel } from "../../../lib/missionArtifacts";
 import { useArtifactDocument } from "../../../hooks/useMissionContext";
+import { MissionPrStatus } from "./MissionPrStatus";
 import { DocumentMarkdown } from "../SmartViewer/DocumentMarkdown";
 import { DecisionsDetail } from "./MissionDecisionsDetail";
 import { ReviewDetail, TestsDetail } from "./MissionSlice2Details";
@@ -241,10 +242,15 @@ function CommitDetail({
         <>
           <dt>Pull request</dt>
           <dd>
-            {/* External link — opened deliberately, never auto-navigated (§5.1). */}
-            <a href={detail.prUrl} target="_blank" rel="noreferrer noopener">
-              #{detail.prNumber}
-            </a>
+            {/* External link — opened deliberately, never auto-navigated (§5.1). Only an https URL becomes a link. */}
+            {detail.prUrl.startsWith("https://") ? (
+              <a href={detail.prUrl} target="_blank" rel="noreferrer noopener">
+                #{detail.prNumber}
+              </a>
+            ) : (
+              <span>#{detail.prNumber}</span>
+            )}
+            <MissionPrStatus prUrl={detail.prUrl} />
           </dd>
         </>
       ) : null}

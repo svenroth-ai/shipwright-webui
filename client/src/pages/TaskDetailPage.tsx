@@ -53,7 +53,7 @@ export default function TaskDetailPage() {
   // #17 — page-unmount cancels any in-flight pending launch).
   const { taskId } = useParams<{ taskId: string }>();
   return (
-    <LaunchCoordinatorProvider>
+    <LaunchCoordinatorProvider scopeKey={taskId}>
       {/* The editor outlives every layout switch of this page. */}
       <EditorHost scope={taskId}>
         <TaskDetailPageBody />
@@ -277,7 +277,8 @@ function TaskDetailPageBody() {
         readerCancelTimerRef.current = null;
       }
     };
-  }, []);
+    // Also on a task switch: task A's pending reader-cancel must not fire against task B's launch.
+  }, [taskId]);
 
   const terminalNotices = useTerminalNotices(taskId);
 

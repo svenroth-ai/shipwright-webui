@@ -308,8 +308,9 @@ describe("InboxPage project grouping (iterate 3 remediation v2 / S4)", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("does NOT render the Answer / Dismiss / best-effort UI", () => {
-    // v2 decision #2: answer POST + dismiss removed; best-effort pill gone.
+  it("does NOT render the Answer / best-effort UI", () => {
+    // v2 decision #2: answer POST removed; best-effort pill gone. (Its "dismiss removed" half was reversed by
+    // iterate-2026-12-17-lost-controls: a waiting AskUserQuestion can be dismissed again, see InboxCard.dismiss.test.tsx.)
     wireHooks({
       items: [ITEM_A],
       tasks: [TASK_A],
@@ -318,7 +319,6 @@ describe("InboxPage project grouping (iterate 3 remediation v2 / S4)", () => {
     renderPage();
 
     expect(screen.queryByTestId("answer-tu-A")).not.toBeInTheDocument();
-    expect(screen.queryByTestId("dismiss-tu-A")).not.toBeInTheDocument();
     expect(screen.queryByText(/best-effort/i)).not.toBeInTheDocument();
   });
 

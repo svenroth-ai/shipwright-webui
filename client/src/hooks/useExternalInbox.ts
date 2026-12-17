@@ -7,8 +7,7 @@ import {
 } from "../lib/externalApi";
 import { answerLeadQuestion } from "../lib/leadQuestionApi";
 import { dropDraft } from "../lib/useDraft";
-
-const KEY = ["external-inbox"] as const;
+import { INBOX_QUERY_KEY as KEY } from "./inboxQueryKey";
 
 export function useExternalInbox() {
   return useQuery<InboxItem[]>({

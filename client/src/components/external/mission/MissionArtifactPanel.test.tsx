@@ -31,6 +31,9 @@ vi.mock("../SmartViewer/DocumentMarkdown", () => ({
 
 import { MissionArtifactPanel } from "./MissionArtifactPanel";
 
+// The live PR status pill has its own tests (MissionPrStatus.test.tsx); here no network and no QueryClient.
+vi.mock("../../../hooks/usePrStatus", () => ({ usePrStatus: () => ({ data: undefined }) }));
+
 const SPEC: ArtifactDescriptor = {
   kind: "spec",
   label: "Spec",

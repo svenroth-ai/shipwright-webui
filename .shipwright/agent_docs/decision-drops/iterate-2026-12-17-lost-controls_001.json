@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-17-lost-controls",
+  "date": "2026-12-17",
+  "section": "Iterate - change: restore lost controls",
+  "title": "Restore three lost controls; Inbox Dismiss is a flagged judgement call",
+  "context": "Three promised controls were gone: Inbox dismiss, live PR status pill, cancel of a pending launch on task switch. Only the Inbox removal was deliberate (iterate 3.7d-b3, v2 decision #2), never recorded in an ADR.",
+  "decision": "Restore all three. Dismiss is offered for ask_tool rows only and hides the row; Claude keeps waiting. Pending launch cancels with reason task-change; PR pill is read live via usePrStatus.",
+  "consequences": "FR-01.04 AC08 and FR-01.10 AC04 reworded to the real surfaces. If Dismiss is judged wrong, drop the FR-01.04 AC01 clause and retire the unused dismiss route together.",
+  "rationale": "Conflicting evidence defaults to restore: spec AC01 still promises dismiss, server route and hook were kept, prototype offers it for lead questions.",
+  "rejected": "Reword FR-01.04 AC01 to read-only rows (option B), cheap to flip later.",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
+}

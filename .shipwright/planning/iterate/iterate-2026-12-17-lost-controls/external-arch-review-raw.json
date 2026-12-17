@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "1. **The question, answered in one sentence.** No new standing mechanism is being created \u2014 all three items restore behaviours onto existing machinery, and that is the right shape.\n\n2. **The smallest thing that would do.** Exactly what is proposed: no new routes, no new stores, no new services \u2014 the dismiss endpoint, pr-status route and launch coordinator already exist and are consumed as-is. The smallest correct version is Option A, scoped as written (dismiss only for `ask_tool`; pill only on the two Mission rows; cancel only on task change).\n\n3. **What it costs to keep.** Nothing beyond the three restored behaviours themselves and their tests. The one ongoing obligation is spec-text maintenance: FR-01.04/FR-01.10 now describe surfaces that must stay in sync if the Inbox or Mission layout changes again \u2014 but that obligation already existed; it is what let these controls get lost unnoticed.\n\n4. **What it forecloses.** None identified. Option B (reword the promises) would have been the foreclosure \u2014 it would have narrowed the spec to match drift. Choosing restore keeps future options open.\n\n5. **Findings.**\n\n- Category: proportionality\n- Severity: low\n- Finding: The only item where \"restore\" is a judgement call rather than evidenced is `inbox-dismiss` (the removal commit's test says \"dismiss removed\" and the endpoint was deliberately kept AUQ-only). If the dismiss proves noisy in practice, the fallback is deleting the spec clause and the dead route \u2014 a cheaper exit than building more mechanism, so the risk is bounded.\n- Suggestion: Note in the report that if the restored Dismiss is later judged wrong, the resolution is to remove FR-01.04's dismiss clause *and* retire the now-unused `POST /dismiss` route together, not to add anything.\n\nOtherwise: the dismiss uses an existing endpoint and existing row-action pattern; the pill uses an existing route and existing `.mc-pill` styles; the launch cancel is a one-line lifecycle fix in the existing coordinator. Option C (do nothing) leaves spec promises unmet with a documented cross-task command-injection bug. Approve.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "Choose option A and restore all three controls through existing machinery, with no new standing mechanism.\n\nThe smallest change is to expose the existing Dismiss action for waiting AskUserQuestion rows, show live PR status on the two Mission links through the existing endpoint, and clear the previous task\u2019s pending launch when the task changes.\n\nThe ongoing cost is keeping those UI bindings aligned with the existing endpoints and preserving task ownership of pending launches in the existing coordinator.\n\nWhat it forecloses \u2014 none identified.\n\nNo findings.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "architecture",
+  "capture": {
+    "run_id": "iterate-2026-12-17-lost-controls",
+    "at": "2026-12-17T18:46:48.416803+00:00"
+  },
+  "verdicts": {
+    "glm": "approve",
+    "openai": "approve"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=approve"
+  }
+}

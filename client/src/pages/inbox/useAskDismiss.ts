@@ -1,0 +1,34 @@
+/*
+ * useAskDismiss — "Dismiss" for a waiting AskUserQuestion row (FR-01.04, restored
+ * by iterate-2026-12-17-lost-controls). Dismissing HIDES the row only: the server
+ * remembers the tool-use id as dismissed (POST /api/external/inbox/:id/dismiss);
+ * the Claude session behind it is untouched and the task still shows that it
+ * waits. Only the `ask_tool` kind has such a route: a text question clears
+ * itself when answered (FR-01.04) and the other kinds are read-only hand-offs.
+ */
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+
+import { INBOX_QUERY_KEY } from "../../hooks/inboxQueryKey";
+import { dismissInboxItem, type InboxItem } from "../../lib/externalApi";
+
+export interface AskDismiss {
+  /** Resolves true once the server has hidden the question, false when the request failed (the row stays and can be retried). */
+  dismiss: () => Promise<boolean>;
+  dismissing: boolean;
+  failed: boolean;
+}
+
+export function useAskDismiss(item: InboxItem): AskDismiss | null {
+  const qc = useQueryClient();
+  const mutation = useMutation({
+    mutationFn: dismissInboxItem,
+    onSuccess: () => qc.invalidateQueries({ queryKey: INBOX_QUERY_KEY }),
+  });
+  if (item.kind !== "ask_tool") return null;
+  const toolUseId = item.toolUseId;
+  return {
+    dismiss: () => (mutation.isPending ? Promise.resolve(false) : mutation.mutateAsync(toolUseId).then(() => true, () => false)),
+    dismissing: mutation.isPending,
+    failed: mutation.isError,
+  };
+}

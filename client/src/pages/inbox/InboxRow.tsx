@@ -2,10 +2,10 @@
  * InboxRow — one session entry (a question or a notice) as an Inbox row
  * (FR-01.38; compact rows iterate-2026-11-22-w2-inbox-triage-look). Chip and
  * first line of the text; the copyable session id and the age. Actions: answer
- * in the terminal and open the task. The full text lives in the details the row
+ * in the terminal and open the task (a waiting AskUserQuestion adds Dismiss). The full text lives in the details the row
  * opens. The frame (hover zone, three dots, swipe) is the shared RowCard.
  */
-import { ExternalLink, Terminal } from "lucide-react";
+import { ExternalLink, Terminal, X } from "lucide-react";
 import { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 
@@ -17,6 +17,7 @@ import { buildTaskTerminalDeepLink } from "../../lib/taskDeepLink";
 import { InboxResumeButton } from "./InboxResumeButton";
 import { RowCard } from "../../components/common/RowCard";
 import type { InboxRowModel } from "./inboxRowModel";
+import type { AskDismiss } from "./useAskDismiss";
 
 interface Props {
   itemKey: string;
@@ -27,9 +28,11 @@ interface Props {
   task: ExternalTask | undefined;
   selected?: boolean;
   onOpen: () => void;
+  /** Only a waiting AskUserQuestion row can be dismissed. */
+  askDismiss?: AskDismiss | null;
 }
 
-export function InboxRow({ itemKey, rowId, sessionUuid, model, task, selected = false, onOpen }: Props) {
+export function InboxRow({ itemKey, rowId, sessionUuid, model, task, selected = false, onOpen, askDismiss = null }: Props) {
   const navigate = useNavigate();
   const timeAgo = useMemo<string | null>(() => {
     const stamp = task?.launchedAt ?? task?.createdAt;
@@ -44,6 +47,11 @@ export function InboxRow({ itemKey, rowId, sessionUuid, model, task, selected = 
     actions.push({ id: "open-task", label: "Open task", icon: <ExternalLink size={18} />, onSelect: () => navigate(`/tasks/${task.taskId}`) });
   }
 
+  // Last, in the menu and behind a swipe to the left: never in the hover zone, so the row's anatomy and its one primary action stay as decided.
+  if (askDismiss) {
+    actions.push({ id: "dismiss", label: "Dismiss", icon: <X size={18} />, tone: "dark", danger: true, disabled: askDismiss.dismissing, onSelect: () => void askDismiss.dismiss() });
+  }
+
   return (
     <RowCard
       idPrefix="inbox-row"
@@ -54,7 +62,7 @@ export function InboxRow({ itemKey, rowId, sessionUuid, model, task, selected = 
       onOpen={onOpen}
       menuLabel={`Actions for ${model.title}`}
       actions={actions}
-      leading={actions.slice(0, 1).map((a) => a.id)}
+      leading={actions.filter((a) => a.id !== "dismiss").slice(0, 1).map((a) => a.id)}
       zone={
         task && model.answeredInTerminal ? (
           <InboxResumeButton task={task} idKey={itemKey} />

@@ -8,9 +8,9 @@
  *   - dispatchAutoLaunch(commands, resume)   →  monotonic launchToken
  *   - consumeLaunch(token)                   →  EmbeddedTerminal calls
  *                                              this after sending bytes
- *   - cancelLaunch(reason)                   →  3 deterministic paths:
+ *   - cancelLaunch(reason)                   →  deterministic paths:
  *                                              role-not-writer, page-unmount,
- *                                              30s timeout
+ *                                              task-change, 30s timeout
  *
  * The pendingLaunch state carries the three-shell-form copy commands +
  * resume flag; EmbeddedTerminal picks the shellKind matching the WS
@@ -51,6 +51,7 @@ export interface PendingLaunch {
 export type CancelReason =
   | "role-not-writer"
   | "page-unmount"
+  | "task-change"
   | "timeout"
   | "user"
   | "consumed";
@@ -81,6 +82,15 @@ export function useLaunchCoordinator(): LaunchCoordinator {
 export interface LaunchCoordinatorProviderProps {
   children: ReactNode;
   /**
+   * What the pending launch belongs to (the task id). A task switch keeps the
+   * same route element, so this provider survives /tasks/A -> /tasks/B; when the
+   * key changes, a launch that has not run yet is cancelled ("task-change") so
+   * task A's command can never be typed into task B's terminal. Compared during
+   * render (not in an effect), so a launch the new task's own effect dispatches
+   * in the same commit is kept, and StrictMode's effect replays do not matter.
+   */
+  scopeKey?: string;
+  /**
    * Pending-launch lifetime ceiling. After this many ms, an unconsumed
    * pending entry is auto-cancelled with reason "timeout" and the CTA
    * re-enables. Default 30s — tuned to cover slow shell boots
@@ -91,16 +101,31 @@ export interface LaunchCoordinatorProviderProps {
 
 export function LaunchCoordinatorProvider({
   children,
+  scopeKey,
   pendingTimeoutMs = 30_000,
 }: LaunchCoordinatorProviderProps) {
   const [pendingLaunch, setPendingLaunch] = useState<PendingLaunch | null>(null);
   const [lastCancelReason, setLastCancelReason] = useState<CancelReason | null>(null);
   const tokenRef = useRef(0);
+  const pendingTokenRef = useRef<number | null>(null);
+  const [scope, setScope] = useState(scopeKey);
+  if (scope !== scopeKey) {
+    setScope(scopeKey);
+    // undefined -> id is the page resolving its task, not a switch.
+    if (pendingLaunch && scope !== undefined) {
+      setPendingLaunch(null);
+      setLastCancelReason("task-change");
+    }
+  }
+
+  // Mirror of the state for consumeLaunch's identity check (derived, so a discarded render cannot leave it wrong).
+  pendingTokenRef.current = pendingLaunch?.launchToken ?? null;
 
   const dispatchAutoLaunch = useCallback(
     (commands: CopyCommandForms, resume: boolean): number => {
       tokenRef.current += 1;
       const token = tokenRef.current;
+      pendingTokenRef.current = token;
       setPendingLaunch({
         launchToken: token,
         commands,
@@ -113,14 +138,15 @@ export function LaunchCoordinatorProvider({
   );
 
   const consumeLaunch = useCallback((token: number) => {
-    setPendingLaunch((prev) => {
-      if (!prev || prev.launchToken !== token) return prev;
-      return null;
-    });
+    // Only the live token counts: a late consume of a cancelled launch (task A) must not overwrite "task-change".
+    if (pendingTokenRef.current !== token) return;
+    pendingTokenRef.current = null;
+    setPendingLaunch(null);
     setLastCancelReason("consumed");
   }, []);
 
   const cancelLaunch = useCallback((reason: CancelReason) => {
+    pendingTokenRef.current = null;
     setPendingLaunch(null);
     setLastCancelReason(reason);
   }, []);
