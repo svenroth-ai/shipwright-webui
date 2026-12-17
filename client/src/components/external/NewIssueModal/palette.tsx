@@ -30,20 +30,14 @@ export const PALETTE: Record<Mode, ModePalette> = {
   "new-task": {
     bg: "var(--color-warning-bg, #FEF3C7)",
     text: "var(--color-warning-text, #92400E)",
-    textStrong: "#78350F",
-    stripe: "var(--color-warning, #D97706)",
   },
   "new-pipeline": {
     bg: "var(--color-purple-bg, #F3E8FF)",
     text: "var(--color-purple-text, #6B21A8)",
-    textStrong: "#4c1d95",
-    stripe: "var(--color-purple, #8B5CF6)",
   },
   "new-iterate": {
     bg: "var(--color-success-bg, #D1FAE5)",
     text: "var(--color-success-text, #065F46)",
-    textStrong: "#064e3b",
-    stripe: "var(--color-success, #059669)",
   },
   // v0.4.0 — Plain Claude (no skill, no pipeline). Slate palette
   // distinguishes it from the three Shipwright modes without competing
@@ -51,8 +45,6 @@ export const PALETTE: Record<Mode, ModePalette> = {
   "new-plain": {
     bg: "var(--surface-form-sunken, #e4dfda)",
     text: "var(--body, #44403c)",
-    textStrong: "#374151",
-    stripe: "var(--color-accent, #857568)",
   },
   // v0.4 — Generic / custom actions from `.shipwright-webui/actions.json`. Same slate
   // family as Plain Claude but slightly cooler so a custom action is
@@ -60,8 +52,6 @@ export const PALETTE: Record<Mode, ModePalette> = {
   generic: {
     bg: "var(--surface-form-sunken, #e4dfda)",
     text: "var(--body, #44403c)",
-    textStrong: "#1f2937",
-    stripe: "var(--color-primary, #6b5e56)",
   },
 };
 

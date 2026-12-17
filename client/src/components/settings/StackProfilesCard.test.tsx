@@ -46,6 +46,17 @@ describe("StackProfilesCard", () => {
     expect(screen.getByTestId("stack-profiles-warnings")).toHaveTextContent("user dir missing");
   });
 
+  // @covers FR-01.38
+  it("keeps a readable Start from choice and puts the naming hint after Create when no built-in profile exists", async () => {
+    mockFetch(() => report([entry("mine", "user")]));
+    renderCard();
+    const from = await screen.findByTestId("stack-profiles-from");
+    expect(from).toHaveTextContent("No built-in profiles available");
+    const create = screen.getByTestId("stack-profiles-create-btn");
+    const hint = screen.getByTestId("stack-profiles-name-hint");
+    expect(create.compareDocumentPosition(hint) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   // @covers FR-01.75
   it("says so plainly when the resolver isn't installed", async () => {
     mockFetch(() => ({ status: "engine-unavailable", reason: "The Shipwright profile resolver isn't installed.", repairCommand: "npx x" }));

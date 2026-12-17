@@ -18,8 +18,8 @@ const selectStyle = {
   fontSize: "14px",
   padding: "6px 8px",
   color: "var(--color-text)",
-  background: "var(--color-bg)",
-  border: "1px solid var(--color-border)",
+  background: "var(--color-surface)",
+  border: "1px solid var(--field-line)",
   borderRadius: "var(--radius-input, 6px)",
 };
 
@@ -57,6 +57,7 @@ export function CodexSettingsCardFields({
       onChange={(e) => changeIntegrationMode(e.target.value as IntegrationMode)}
       aria-label="Codex integration mode"
       data-testid="settings-codex-integration-mode-select"
+      className="settings-ctl"
       style={selectStyle}
     >
       <option value="light">Codex Light</option>
@@ -86,11 +87,10 @@ export function CodexSettingsCardFields({
   return (
     <>
       <div
-        className="flex flex-col gap-[6px]"
-        style={{ marginTop: "4px" }}
+        className="flex flex-col gap-[6px] settings-row--inline"
         data-testid="settings-codex-availability"
       >
-        <span className="font-medium" style={{ fontSize: "14px", color: "var(--color-text)" }}>
+        <span className="font-medium settings-label" style={{ fontSize: "14px", color: "var(--color-text)" }}>
           Which runtimes can a task use
         </span>
         <span style={{ fontSize: "13px", color: "var(--color-muted)" }} data-settings-help="settings-codex-availability-select">
@@ -104,6 +104,7 @@ export function CodexSettingsCardFields({
           onChange={(e) => changeAvailability(e.target.value as Availability)}
           aria-label="Which runtimes can a task use"
           data-testid="settings-codex-availability-select"
+          className="settings-ctl"
           style={selectStyle}
         >
           <option value="both">Both — choose per task</option>
@@ -113,14 +114,13 @@ export function CodexSettingsCardFields({
       </div>
 
       <div
-        className="flex flex-col gap-[6px]"
-        style={{ marginTop: "12px" }}
+        className="flex flex-col gap-[6px] settings-row--stack"
         data-testid="settings-codex-runtime-default"
       >
-        <span className="font-medium" style={{ fontSize: "14px", color: "var(--color-text)" }}>
+        <span className="font-medium settings-label" style={{ fontSize: "14px", color: "var(--color-text)" }}>
           Default runtime for new tasks
         </span>
-        <span style={{ fontSize: "13px", color: "var(--color-muted)" }}>
+        <span style={{ fontSize: "13px", color: "var(--color-muted)" }} data-settings-help="runtime-toggle">
           Seeds every new task's Claude/Codex toggle — including triage
           promote, which has no toggle of its own. A task keeps whatever
           runtime it was created with; changing this never affects existing
@@ -137,11 +137,10 @@ export function CodexSettingsCardFields({
       {availability !== "claude_only" && (
       <>
         <div
-          className="flex flex-col gap-[6px]"
-          style={{ marginTop: "12px" }}
+          className="flex flex-col gap-[6px] settings-row--inline"
           data-testid="settings-codex-integration-mode"
         >
-          <span className="font-medium" style={{ fontSize: "14px", color: "var(--color-text)" }}>
+          <span className="font-medium settings-label" style={{ fontSize: "14px", color: "var(--color-text)" }}>
             How a Codex task actually runs
           </span>
           <span style={{ fontSize: "13px", color: "var(--color-muted)" }} data-settings-help="settings-codex-integration-mode-select">
@@ -158,10 +157,9 @@ export function CodexSettingsCardFields({
         {integrationMode === "codextender" && (
           <label
             className="flex flex-col gap-[6px]"
-            style={{ marginTop: "12px" }}
             data-testid="settings-codextender-port"
           >
-            <span className="font-medium" style={{ fontSize: "14px", color: "var(--color-text)" }}>
+            <span className="font-medium settings-label" style={{ fontSize: "14px", color: "var(--color-text)" }}>
               Codextender proxy port
             </span>
             <span style={{ fontSize: "13px", color: "var(--color-muted)" }} data-settings-help="settings-codextender-port-input">

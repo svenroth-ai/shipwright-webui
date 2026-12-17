@@ -126,12 +126,11 @@ export function TerminalSettingsCard() {
       <div className="settings-surface">
 
         <label
-          className="flex flex-col gap-[6px]"
-          style={{ marginTop: "4px" }}
+          className="flex flex-col gap-[6px] settings-row--inline"
           data-testid="settings-terminal-appearance"
         >
           <span
-            className="font-medium"
+            className="font-medium settings-label"
             style={{ fontSize: "14px", color: "var(--color-text)" }}
           >
             Appearance
@@ -146,6 +145,7 @@ export function TerminalSettingsCard() {
             value={appearance}
             onChange={(e) => changeAppearance(e.target.value as AppearancePref)}
             data-testid="settings-terminal-appearance-select"
+            className="settings-ctl"
             style={{
               marginTop: "2px",
               alignSelf: "flex-start",
@@ -153,8 +153,8 @@ export function TerminalSettingsCard() {
               fontSize: "14px",
               padding: "6px 8px",
               color: "var(--color-text)",
-              background: "var(--color-bg)",
-              border: "1px solid var(--color-border)",
+              background: "var(--color-surface)",
+              border: "1px solid var(--field-line)",
               borderRadius: "var(--radius-input, 6px)",
             }}
           >
@@ -168,7 +168,6 @@ export function TerminalSettingsCard() {
 
         <div
           className="flex flex-col gap-[6px]"
-          style={{ marginTop: "12px" }}
           data-testid="settings-terminal-gpu"
         >
           {/* Wide: tick box, then its help. Phone: title, help, the switch below. */}

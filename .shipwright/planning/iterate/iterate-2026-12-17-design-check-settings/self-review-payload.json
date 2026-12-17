@@ -1,0 +1,9 @@
+{"items":[
+{"name":"Spec Compliance","verdict":"pass","note":"B1-B5 and C2 each have a unit and a real-browser test; 4 new ACs in FR-01.38."},
+{"name":"Test Coverage","verdict":"pass","note":"vitest fences, ModalShell note test, e2e design-check-settings at 4 widths."},
+{"name":"Security","verdict":"pass","note":"Styling only; no new input surface."},
+{"name":"Error Handling","verdict":"pass","note":"No new runtime paths; narrow-card layout falls back through a container query."},
+{"name":"Performance Basics","verdict":"pass","note":"CSS only, one container per card."},
+{"name":"Naming & Structure","verdict":"pass","note":"New settings-cards.css, files under 300 lines, shared row classes."},
+{"name":"Affected Boundaries","verdict":"pass","note":"Touch rules in touch-elements.css and switch.css checked at 390/820/1180/1440."},
+{"name":"Test Hygiene Probe","verdict":"pass","note":"Pinned old-look chip test changed because the requirement changed, assertion kept strict."}]}

@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "**Findings**\n\n- Category: spec | Severity: medium\n  File: client/src/styles/shell.css (diff of `.settings-side-nav ul` / rows)\n  Finding: AC 1 requires \"the navigation stays 240 pixels wide with no label cut\". This diff only restyles the active row, hover and focus; no width rule for `.settings-side-nav` and no text-overflow/ellipsis handling appears anywhere in the change, and no test covers the 240px or the \"no label cut\" part. If the width was already correct pre-existing code this is fine, but nothing in the diff or its tests confirms it \u2014 the B1 tests only assert colors on the active row.\n  Suggestion: Add (or point to) the explicit 240px rule and a source test for it, or note in the PR that it was already in place.\n\n- Category: edge-case | Severity: medium\n  File: client/src/styles/settings-cards.css (~line 63, the `:disabled` rule)\n  Finding: The disabled-field rule sets `background-color: var(--color-muted-bg) !important`. If `--color-muted-bg` is not defined in the token set (weather-deck.css diff only adds `--field-line`), the declaration is invalid at computed-value time and the disabled field falls back to inheriting \u2014 the AC \"a disabled field stays distinguishable\" would silently fail. The Daily summary time select (`reminder-mail-summary-time`, disabled when format is \"changes only\") is the concrete production case.\n  Suggestion: Verify the token exists; if not, use an existing token (e.g. `var(--surface-form-sunken)` or a color-mix) and cover it in the design-check test.\n\n- Category: test | Severity: low\n  File: client/src/test/settings-design-check.test.ts (whole file) and ModalShell.note.test.tsx (\"neutral note colours\")\n  Finding: Most assertions are regexes against the raw CSS text (`expect(css).toMatch(...)`, `expect(rule).toContain(\"background: var(--g100)\")`). They pin the exact authored formatting, so any benign reformat or token rename breaks the test while a real regression in the cascade (specificity, overridden rules) passes. They validate the source text, not the rendered behaviour the AC describes.\n  Suggestion: Keep them as cheap smoke guards if you must, but the file's own comment already concedes the cascade needs the e2e spec \u2014 make sure that e2e actually exists and covers active nav, field frames, and note contrast, since these unit tests cannot.\n\n- Category: test | Severity: low\n  File: client/src/components/settings/ActionsConfigRow.test.tsx (new chip test)\n  Finding: `expect(badge.style.textTransform).not.toBe(\"uppercase\")` passes trivially for any element that simply doesn't set the property \u2014 including one that is uppercased via CSS class. It only guards the inline style that this diff removed.\n  Suggestion: Assert the chip's computed/normal-case intent more robustly (e.g. check no class in the sheet applies `text-transform: uppercase` to `.actions-state`), or accept it as a regression pin on the inline style with a comment.\n\n- Category: edge-case | Severity: low\n  File: client/src/components/settings/ReminderMailFields.tsx (`Field` with `inline`)\n  Finding: On a wide screen, the help text for inline rows lands in grid row 2 under the label while the control spans rows 1\u20132 (`grid-row: 1 / span 2`). When a row has *no* help text, the control still spans two rows, leaving an empty second grid row \u2014 harmless with `align-items: center`, but if the row is the only child the `> * + *` hairline border of settings-pages.css now also applies to these divs at every width; verify no double hairline appears between a label-row and its control in the flat `Field` markup (they are siblings inside the surface).\n  Suggestion: Spot-check a Settings card in the browser e2e for unintended hairlines between the wrapper divs that are now direct children of `.settings-surface`/`.settings-rows`.\n\nNothing here is a correctness or security defect; the changes are additive styling with a couple of unverified token/spec gaps.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "- **Category** spec  \n  **Severity** medium  \n  `client/src/styles/settings-cards.css:37`  \n  **Finding** The container query stacks every short dropdown below its label whenever the card is at most 540px wide. An 820px tablet has at most 580px left after the 240px navigation, even before the gap and page padding. Once the card crosses the container threshold, compact values such as the daily summary time move below their labels even though they can fit on the right. The acceptance criterion requires short dropdowns on the right on tablets.  \n  **Suggestion** Keep short controls in a right-hand column and let labels and help text wrap. Handle longer option labels individually so the selected value remains fully visible.\n\n- **Category** test  \n  **Severity** medium  \n  `client/src/test/settings-design-check.test.ts:67`  \n  **Finding** The layout test checks for `720px` and `justify-content: center` in the CSS source. It would pass if the rendered navigation and card were off-center or the card exceeded 720px because of another rule. The tablet dropdown placement defect also passes the supplied tests.  \n  **Suggestion** Add browser assertions for the combined layout\u2019s position, the navigation and card widths, and a short dropdown\u2019s position relative to its label at tablet and desktop widths.\n\n**Ship-with-fixes.** Fix the tablet dropdown layout and verify it in a browser before shipping. This review was limited to the supplied diff because workspace commands were blocked.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "code",
+  "capture": {
+    "run_id": "iterate-2026-12-17-design-check-settings",
+    "at": "2026-12-17T03:09:24.725665+00:00"
+  },
+  "verdicts": {
+    "glm": "revise",
+    "openai": "revise"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=revise, openai=revise"
+  }
+}

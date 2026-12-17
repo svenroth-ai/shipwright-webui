@@ -92,7 +92,8 @@ describe("modeWidthClass", () => {
 });
 
 describe("PALETTE table", () => {
-  it("every Mode has a palette entry with bg/text/textStrong/stripe", () => {
+  // @covers FR-01.38
+  it("every Mode has a palette entry with bg/text", () => {
     for (const m of [
       "new-task",
       "new-pipeline",
@@ -103,8 +104,6 @@ describe("PALETTE table", () => {
       const p = PALETTE[m];
       expect(p.bg).toBeTruthy();
       expect(p.text).toBeTruthy();
-      expect(p.textStrong).toBeTruthy();
-      expect(p.stripe).toBeTruthy();
     }
   });
 });

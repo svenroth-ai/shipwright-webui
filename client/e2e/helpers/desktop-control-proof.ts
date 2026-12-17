@@ -215,7 +215,7 @@ export async function capture(page: Page, name: string, target: Locator) {
       id: el.getAttribute("data-testid") ?? el.id,
       tag: el.tagName, height: el.getBoundingClientRect().height, width: el.getBoundingClientRect().width,
       background: css.backgroundColor, selected: active ? getComputedStyle(active).backgroundColor : null,
-      selectedShadow: active ? getComputedStyle(active).boxShadow : null, dialogTrack: el.classList.contains("dialog-seg-track") && el.closest('[role="dialog"]') !== null,
+      selectedShadow: active ? getComputedStyle(active).boxShadow : null, dialogTrack: el.classList.contains("dialog-seg-track") && el.closest('[role="dialog"]') !== null, darkTrack: el.classList.contains("sw-seg--dark"),
       appearance: css.appearance, outline: `${css.outlineStyle} ${css.outlineColor}`, arrow: css.backgroundImage !== "none", spare, touch: matchMedia("(pointer: coarse)").matches,
     };
   }));
@@ -223,10 +223,13 @@ export async function capture(page: Page, name: string, target: Locator) {
   for (const row of rows) {
     const control = `${name}: ${row.id}`;
     if (row.selected !== null) {
-      // the dialog form fields (runtime, autonomy) carry the darker neutral track and an inset edge on the chosen segment (mobile-app-polish unit 3, sheet.css)
-      expect(row.background, `${control} track`).toBe(row.dialogTrack ? "rgb(214, 211, 209)" : "rgb(231, 229, 228)");
-      expect(row.selected, `${control} active segment`).toBe("rgb(255, 255, 255)");
-      if (row.dialogTrack) expect(row.selectedShadow, `${control} active segment edge`).toContain("inset");
+      // Approved look (design check A, sheet.css): the board view toggle on the photo is the dark translucent track with a charcoal chosen segment and no shadow;
+      // the dialog form fields (runtime, autonomy) carry the darker neutral track and the chosen white segment with the soft two-layer lift (no inset edge).
+      const track = row.darkTrack ? "rgba(0, 0, 0, 0.28)" : row.dialogTrack ? "rgb(214, 211, 209)" : "rgb(231, 229, 228)";
+      expect(row.background, `${control} track`).toBe(track);
+      expect(row.selected, `${control} active segment`).toBe(row.darkTrack ? "rgb(44, 48, 56)" : "rgb(255, 255, 255)");
+      if (row.darkTrack) expect(row.selectedShadow, `${control} active segment shadow`).toBe("none");
+      else if (row.dialogTrack) expect(row.selectedShadow, `${control} active segment lift`).toBe("rgba(28, 25, 23, 0.1) 0px 1px 2px 0px, rgba(28, 25, 23, 0.18) 0px 1px 4px 0px");
     } else if (row.tag === "INPUT") {
       expect(row.appearance, `${control} switch`).toBe("none");
       expect([row.width, row.height], `${control} switch track`).toEqual(row.touch ? [51, 31] : [36, 22]);

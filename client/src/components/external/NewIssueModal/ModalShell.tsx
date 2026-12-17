@@ -151,29 +151,16 @@ export function ModalShell({
           >
             {children}
 
-            {/* Helper-box — per-mode palette. */}
-            <div
-              className="flex items-start gap-2 rounded-[var(--radius-button,8px)] px-3 py-2.5 text-[12px] leading-[1.55]"
-              style={{
-                background: palette.bg,
-                color: palette.text,
-                borderLeft: `3px solid ${palette.stripe}`,
-              }}
-            >
+            {/* Helper-box — neutral in every mode (design check C2); the mode colour stays on the header icon. */}
+            <div className="new-issue-note" data-testid="new-issue-note">
               <div>
-                <strong
-                  className="font-semibold"
-                  style={{ color: palette.textStrong }}
-                >
+                <strong className="font-semibold">
                   Save to Backlog:
                 </strong>{" "}
                 task lands in the Backlog column as a draft — nothing
                 spawns.
                 <br />
-                <strong
-                  className="font-semibold"
-                  style={{ color: palette.textStrong }}
-                >
+                <strong className="font-semibold">
                   Launch:
                 </strong>{" "}
                 task moves to In&nbsp;Progress, TaskDetail opens, and the

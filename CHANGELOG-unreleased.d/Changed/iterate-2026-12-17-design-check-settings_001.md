@@ -1,0 +1,1 @@
+Settings pages follow the approved design: dark active navigation row, a 720 px card with a header row and hairline rows, switches and short drop-downs at the right, full-width text fields, visible field frames and white fields.

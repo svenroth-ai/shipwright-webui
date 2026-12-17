@@ -45,6 +45,27 @@ describe("ReminderMailCard", () => {
     expect(screen.getByTestId("reminder-mail-password-state")).toHaveTextContent("not set");
   });
 
+  // @covers FR-01.38
+  it("lets the summary time, the WebUI address and the check interval be changed", async () => {
+    server.use(http.get("/api/reminder-mail", () => HttpResponse.json(view())));
+    wrap(<ReminderMailCard />);
+    const time = (await screen.findByLabelText("Daily summary time")) as HTMLSelectElement;
+    await userEvent.selectOptions(screen.getByLabelText("What to send"), "summary");
+    await userEvent.selectOptions(time, "09:00");
+    expect(time).toHaveValue("09:00");
+    const address = screen.getByLabelText(/WebUI address/);
+    await userEvent.clear(address);
+    await userEvent.type(address, "http://example.test");
+    expect(address).toHaveValue("http://example.test");
+    const port = screen.getByLabelText("Port");
+    await userEvent.clear(port);
+    await userEvent.type(port, "2525x");
+    expect(port).toHaveValue("2525");
+    const interval = screen.getByLabelText("How often the server checks what is due");
+    await userEvent.selectOptions(interval, "15m");
+    expect(interval).toHaveValue("15m");
+  });
+
   it("shows the saved sender address and sends a changed one with the save", async () => {
     const bodies: Record<string, unknown>[] = [];
     server.use(

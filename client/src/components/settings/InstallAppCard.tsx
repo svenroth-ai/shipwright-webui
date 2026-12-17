@@ -5,6 +5,7 @@
  */
 import { InstallSteps } from "../common/InstallSteps";
 import { promptInstall, useInstallMode } from "../../lib/installApp";
+import { settingsCardStyle } from "./settingsCardStyle";
 
 export function InstallAppCard() {
   const mode = useInstallMode();
@@ -12,12 +13,7 @@ export function InstallAppCard() {
   return (
     <section
       className="settings-card flex flex-col gap-2"
-      style={{
-        background: "var(--color-surface)",
-        border: "1px solid var(--color-border)",
-        borderRadius: "var(--radius-md, 12px)",
-        padding: "20px",
-      }}
+      style={settingsCardStyle}
       data-testid="install-app-card"
     >
       <h2 className="font-semibold" style={{ fontSize: "15px", color: "var(--color-text)", margin: 0 }}>Install as app</h2>

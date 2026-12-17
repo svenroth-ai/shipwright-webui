@@ -5,18 +5,14 @@
  * per-project "Standalone" flag in the project's settings.
  */
 import { useStandaloneView, setStandaloneViewEnabled } from "../../lib/standaloneView";
+import { settingsCardStyle } from "./settingsCardStyle";
 
 export function StandaloneViewCard() {
   const enabled = useStandaloneView();
   return (
     <section
       className="settings-card flex flex-col gap-2"
-      style={{
-        background: "var(--color-surface)",
-        border: "1px solid var(--color-border)",
-        borderRadius: "var(--radius-md, 12px)",
-        padding: "20px",
-      }}
+      style={settingsCardStyle}
       data-testid="standalone-view-card"
     >
       <h2 className="font-semibold" style={{ fontSize: "15px", color: "var(--color-text)", margin: 0 }}>Standalone view</h2>

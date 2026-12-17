@@ -1,0 +1,352 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-17-design-check-settings",
+    "revision": "e8e289d570f94fab7e5332c915f39b5027803a1e78af4aec7a9f7350651cb701",
+    "screens": [
+      {
+        "id": "settings-reminder-mail",
+        "route": "/settings/reminder-mail",
+        "state": "reminder mail card with header row, rows, right-aligned switch and selects, full-width fields",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "cdafe2ef53c147eaf501d09beb94bf5177f9ba250d70c7851585806b1b345890",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "64a6055565f29c1170304857eec0cfab89f3312ddcbf9cbce93ed745b3573ed0",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "settings-task-states",
+        "route": "/settings/task-states",
+        "state": "task states card",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "3531dd0bbd062fa7d83e236262dd15bfef8aded84067b8537e5fa060b9e79a5e",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "f61d4bcbd85fbf4cdc6fa6d00fc0ebefea414e5a5072bff9cca0468aef26efb7",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "settings-terminal",
+        "route": "/settings/terminal",
+        "state": "terminal card with appearance select",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "f86312169980514086615233b78bb3ca3db101df108500131ab10b60cbc94a6d",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "29fb9ad6dedd25ed693b9bddd79e010dd7d14e89721b884f1672ff31c396f6cf",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "settings-standalone-view",
+        "route": "/settings/standalone-view",
+        "state": "standalone view card",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "3354968271cf524744868cabf7c7a7d449e44c7f76c1cc9d70cceba8feab6ead",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "15a5c717bce4ed9d95e145a993b074c1b67f755ef190b351ebdf3788221c51d3",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "settings-codex",
+        "route": "/settings/codex",
+        "state": "codex card with selects and runtime control",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "35d88da4f13b168f09af3349f94a07df04934181f0a6f35da247bb5a1128d94f",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "ec9cf31de4ad98e496f082eb2ff281602077033d78fce3e2e8392b3cad28178a",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "settings-stack-profiles",
+        "route": "/settings/stack-profiles",
+        "state": "stack profiles: boxed built-in profiles with Check at the right and the vertical Make your own form",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "13b75a2997f1440cabbc47f99e33fb0cf4a508566074caf509beabb1fbb342e3",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "0bce50260ece53b8e35925068c3514d8e4b38f5273321e26a85a2996f59e1a98",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "settings-actions",
+        "route": "/settings/actions",
+        "state": "configure actions card: four projects (Bundled, Custom, Malformed) with one long name",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "3e4936f5151d65bc02c3a107433d41fb60d993fd310a4b7c50656b4979938d7b",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "06c69d930f6aa89375002e4e219f516aab7e9fe6b3344a7fa9241dff9394b00a",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "settings-leadwright",
+        "route": "/settings/leadwright",
+        "state": "leadwright card",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "1cd75844348be76b71791c0466becd01571b96f1db8074ef562780496a7de41d",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "d1fd3dca070a06406c66e55169fb1679fa8abcc8045dfbc0ca8d3991155099fb",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "project-settings",
+        "route": "/projects",
+        "state": "project settings dialog of the malformed project: chip, Upload and Reset row",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "a8a7f0eba4f4d5c2939bca0ab557890fa0a8dee0afad4f1214ae84bd74e089d5",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "d4720a2d0ae7a015d1e6d9efcd1e91764b352dbd5eb31c05a43b09e0e44ad445",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "settings-stack-profiles-form",
+        "route": "/settings/stack-profiles",
+        "state": "stack profiles: the vertical Make your own form (Start from, New name, Save for, Create, hint) scrolled into view",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "56b6ad10ecdc228ada7e26978fae85f9abdd8c3a674581e2a7d6318080a4ffac",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "a81e05ea944fdad6f54dda003f2f29301477f52b9597f627de0cca4982c7aa20",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "new-task",
+        "route": "/",
+        "state": "New task dialog: Phase select with the same frame as the other fields, neutral note box (scrolled to the note)",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "8b09dfe43d705fbd1f6dc2ccdfeb88f89f9c329f90d867579ef45e15ecc6c9a7",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "bfee583fe9a8fb2dd176a9a69ae5eb9e428f48bf010ae242e2675effd90a2782",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "new-iterate",
+        "route": "/",
+        "state": "New iterate dialog: neutral note box (scrolled to the note)",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "84911cff3dd56a0b49845c77c1f19d907cd602e0a9393f7b5f3af36221673834",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "fae01fb038c0cf309dad1689a29d0fef7259054393349f6027293ec207671186",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "dca194ac1c244003786f8af7e9df879e779af49caea26327609576c15756e2fc",
+    "verdict": "approve",
+    "scope": "All 12 screens present at 1440 and 390, rendered in the right state, 0 console errors, compared with the prototype where one exists (Leadwright has none). Install as app is not in the bundle (headless capture never gets beforeinstallprompt); the real-browser shots show the same card pattern, accepted, not blocking. Non-blocking differences: Codex lacks the prototype stall-timeout field; dialog header and labels predate this change.",
+    "screens": {
+      "settings-reminder-mail": {
+        "desktop": {
+          "layout": "Side nav plus card match the prototype: header row, intro, switch on the right, full-width text fields, selects on the right, hint under the field. The What to send select shows its full label instead of the prototype's truncation. Fields are empty and toggles off because of fixture data, not the design. No clipping or overflow.",
+          "usability": "Labels and hints are legible on the white card. The switches and selects are on the right edge and easy to find. The form continues below the fold and the card scrolls inside the route. Nothing is cut off."
+        },
+        "phone": {
+          "layout": "Back-arrow title bar, section caption and one stacked card, as in 390-settings-mail. Selects are full width. One difference: the Sender hint sits above the field, while the prototype puts it below. The What to send label wraps to two lines instead of truncating. No horizontal overflow.",
+          "usability": "Text is readable. The switch sits right-aligned on its label row. Touch targets are full width. The bottom tab bar stays reachable and the content scrolls above it."
+        }
+      },
+      "settings-task-states": {
+        "desktop": {
+          "layout": "Matches settings-1: intro, locked fixed columns with chips and 'board column - fixed', editable rows with a colour dot, name field, colour select, up and down arrows and delete, then an Add state and Save footer. It has four custom rows where the prototype has two (fixture data). The disabled arrows at the ends are correctly greyed out.",
+          "usability": "Save is muted until something changes, which is the expected disabled state. Add state and Save sit together on the left of the footer, as in the prototype. All controls are visible with no clipping."
+        },
+        "phone": {
+          "layout": "Each custom state wraps to two lines: the name field on one line, then the colour select, arrows and delete. The fixed columns keep the chip and note on one line. No overflow. There is no phone prototype for this card. It follows the shared mobile card pattern of reminder mail.",
+          "usability": "Icon buttons are a usable size and the name fields are full width. Add state and Save are below the fold but reachable by scrolling above the tab bar."
+        }
+      },
+      "settings-terminal": {
+        "desktop": {
+          "layout": "Matches settings-2: an Appearance row with the select on the right, and a GPU row with its switch on the right. The select shows its full label 'Auto - match Claude Code' instead of the prototype's truncation. The help text is slightly larger than in the prototype. Not material.",
+          "usability": "Both controls are clearly placed on the right. The bolded 'Auto' and 'Applies the next time...' keep the key information readable. No clipping."
+        },
+        "phone": {
+          "layout": "Stacked: label, help text, then a full-width select. The GPU switch sits under its text. Same card pattern as the other phone settings pages. No overflow.",
+          "usability": "Text is legible and the controls are full width or easy to tap. The tab bar stays visible."
+        }
+      },
+      "settings-standalone-view": {
+        "desktop": {
+          "layout": "Matches settings-3: intro, toggle row with the switch on the right, then a divided footnote with the Triage and Ship's Log bullets and the browser-only note. The built version shows bullet dots where the prototype indents without dots. Not material.",
+          "usability": "The switch is clear and the explanatory text is readable at the small footnote size. No clipping."
+        },
+        "phone": {
+          "layout": "Single card with the intro, the toggle row with the switch on the right, and the bullet footnote wrapping cleanly. No overflow.",
+          "usability": "Readable. The switch is a usable size and nothing sits behind the tab bar."
+        }
+      },
+      "settings-codex": {
+        "desktop": {
+          "layout": "Same three-row structure as settings-4, with the Claude/Codex segmented control. The Codex Light limitation note sits inside the third row, where the prototype gives it its own row. The prototype also has a 'Codex stall timeout' number field, which the build does not have. That is a feature gap against the prototype, not a styling defect of this change.",
+          "usability": "The selects are right-aligned and fully labelled ('Both - choose per task'). The segmented control shows its selected state clearly. All text is legible."
+        },
+        "phone": {
+          "layout": "Each setting stacks as label, help text, full-width select. The segmented control is left-aligned. No overflow.",
+          "usability": "Controls are full width or easy to tap and the text wraps well. The last select is above the tab bar and reachable."
+        }
+      },
+      "settings-stack-profiles": {
+        "desktop": {
+          "layout": "Matches settings-5: intro with code paths, the 'Also show profiles of project' select, a notice line, then the Built-in heading and boxed profile rows with Check on the right. 'Your profiles' is missing because of the fixture (no user directory). The fixture's long descriptions make rows taller than in the prototype, but they wrap cleanly.",
+          "usability": "Each Check button is vertically centred and visible on every row. The select is the primary control and sits at the top. The notice line is readable. No clipping."
+        },
+        "phone": {
+          "layout": "Boxed rows keep Check on the right beside the wrapped description, as in the 820 prototype. The intro and select are full width. Long descriptions make the boxes tall but they do not overflow.",
+          "usability": "Check is a large tap target. A long row pushes its button below the fold, but it stays reachable by scrolling."
+        }
+      },
+      "settings-stack-profiles-form": {
+        "desktop": {
+          "layout": "Vertical 'Make your own' form below a divider: Start from, New name, Save for, then Create and the hint, matching the 820-settings-5 form. The fields are about 320px wide, as in the prototype. The side nav stays sticky.",
+          "usability": "Create is disabled (greyed) until a name is entered, which is expected. The hint under Create is legible. The whole form is visible."
+        },
+        "phone": {
+          "layout": "The form fields are full width under the profile list. Create sits on the left with the hint below. The card ends cleanly above the tab bar. No overflow.",
+          "usability": "Labels are legible. Create is visible and reachable, and disabled until a name is entered."
+        }
+      },
+      "settings-actions": {
+        "desktop": {
+          "layout": "Boxed project rows: name, status chip below the name (as in the 820 prototype; the 1440 prototype has it inline), and a truncated path. Upload .json and Reset to default sit on the right. The long name wraps to two lines without pushing the buttons. Paths end in an ellipsis.",
+          "usability": "Bundled/Custom/Malformed chips are colour-distinct. Reset is disabled for Bundled, correctly. Upload is always active. The buttons line up across the rows."
+        },
+        "phone": {
+          "layout": "Buttons move below the name, chip and path inside each box. The long name wraps over two lines. Paths are truncated with an ellipsis. No horizontal overflow.",
+          "usability": "Both buttons are a good tap size. Disabled Reset is distinguishable. Later rows are reachable by scrolling above the tab bar."
+        }
+      },
+      "settings-leadwright": {
+        "desktop": {
+          "layout": "There is no prototype. The card follows the shared pattern: header, a status row ('Organisation available' plus help text), and a footer with a filled Open Org button and an outlined secondary button. Consistent with the other cards. No clipping.",
+          "usability": "Open Org is the clear primary action, filled teal and on the left. The secondary action reads as secondary. Text is legible."
+        },
+        "phone": {
+          "layout": "There is no prototype. A single card with the status text and two stacked full-width buttons, the same pattern as the other phone pages. No overflow.",
+          "usability": "The primary button is prominent and full width, with the secondary button below. Both are easy to tap."
+        }
+      },
+      "project-settings": {
+        "desktop": {
+          "layout": "Modal: name, read-only directory (truncated with an ellipsis), colour swatches, a repo-data toggle box, and an Actions configuration box with the Malformed chip on the left and Upload and Reset on the right in one row. Cancel and Save are in the footer. Its row matches the Configure actions treatment. No clipping.",
+          "usability": "Save is the primary teal button in the bottom right. The Malformed chip is clear. Upload and Reset are aligned and readable."
+        },
+        "phone": {
+          "layout": "Bottom sheet. The swatches wrap to a second line. The chip sits above the Upload and Reset row. The footer holds full-width Cancel and Save. The path is truncated with an ellipsis. No horizontal overflow.",
+          "usability": "Save stays visible in the sticky footer. Controls are a good tap size. Text is legible."
+        }
+      },
+      "new-task": {
+        "desktop": {
+          "layout": "Scrolled to the note. The Phase select uses the same frame as Title and Description. The note box is neutral, matching the prototype's neutral note. The dialog keeps its existing icon header with subtitle, uppercase labels and Runtime row, unlike the prototype's plain header with Project and Autonomy. That predates this change and is outside its scope.",
+          "usability": "Launch and Save to Backlog stay in the sticky footer. Launch is muted until a title is entered. The note text is legible. The row cut off at the top is only an effect of the scroll."
+        },
+        "phone": {
+          "layout": "Sheet scrolled to the note. Phase and Description hints sit under their labels. The note box is neutral with a left rule, like 390-dlg-new-task. The top field is cut by the scroll, which is expected. No overflow.",
+          "usability": "The footer buttons are full width and always visible. Launch is muted until there is a title. The note is readable above the footer."
+        }
+      },
+      "new-iterate": {
+        "desktop": {
+          "layout": "Scrolled to the note. The neutral note box matches the prototype's neutral treatment. Title, Runtime, Autonomy and Description are framed consistently. The header style and uppercase labels differ from the prototype, as in New task, and predate this change.",
+          "usability": "The sticky footer keeps Launch and Save to Backlog reachable. The Guided explanation and the note are legible."
+        },
+        "phone": {
+          "layout": "Sheet scrolled to the note. Runtime and Autonomy are full-width segmented controls. The note box is neutral with a left rule, like 390-dlg-new-iterate. No horizontal overflow.",
+          "usability": "The footer buttons are full width and visible. The text is readable. The segmented controls are easy to tap."
+        }
+      }
+    }
+  }
+}

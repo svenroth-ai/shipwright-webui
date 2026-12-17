@@ -73,6 +73,26 @@ describe.each([820, 1440])("Settings side navigation at %i px", (width) => {
   });
 });
 
+describe("Settings page head and card structure on a wide screen", () => {
+  // @covers FR-01.38
+  it("the sub-line says what the page configures (B5)", async () => {
+    renderAt(1440, "/settings");
+    await screen.findByTestId("settings-side-nav");
+    expect(screen.getByTestId("settings-header")).toHaveTextContent("Preferences for this Command Center");
+    expect(screen.getByTestId("settings-header")).not.toHaveTextContent("your own Claude client");
+  });
+
+  // @covers FR-01.38
+  it("the cards sit in one 720px area beside the navigation, each card with its title as the first child (B2)", async () => {
+    renderAt(1440, "/settings");
+    const area = await screen.findByTestId("settings-card-area");
+    expect(area).toHaveClass("settings-card-area");
+    const card = await screen.findByTestId("settings-reminder-mail");
+    expect(card.firstElementChild?.tagName).toBe("H2");
+    expect(card.querySelector(".settings-surface")).not.toBeNull();
+  });
+});
+
 describe("Settings side navigation is wide-only", () => {
   // @covers FR-01.38
   it("a phone has no side navigation", async () => {

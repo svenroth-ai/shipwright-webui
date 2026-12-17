@@ -1,0 +1,85 @@
+{
+  "run_id": "iterate-2026-12-17-design-check-settings",
+  "date": "2026-12-17T05:04:48.305856Z",
+  "event_at": "2026-12-17T00:14:52.674129+00:00",
+  "type": "change",
+  "complexity": "small",
+  "branch": "iterate/design-check-settings",
+  "spec": "FR-01.38",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-17-design-check-settings",
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "B1 active Settings nav row is a dark fill with white text and icon, 240px nav, focus ring",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/design-check-settings.spec.ts (playwright, dark nav row and nav width at 820/1180/1440 passed)"
+      },
+      {
+        "behavior": "B2 card header row with hairline, setting rows with hairlines, switches and short selects at the right, text inputs full card width, card at most 720px centred with the nav",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/design-check-settings.spec.ts (playwright, card width and centring, switch and select right end, full-width inputs at 390/820/1180/1440 passed)"
+      },
+      {
+        "behavior": "B2 selects show their full value; long selects stack under the label in a narrow card, every inline row stacks under 400px",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/design-check-settings.spec.ts (playwright, whole value at four widths and label not squeezed at 667 and 744 passed)"
+      },
+      {
+        "behavior": "B2 Task states row: name fills the row, colour select and buttons at the right",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/design-check-settings.spec.ts (playwright, Task states row at four widths passed)"
+      },
+      {
+        "behavior": "B2 Configure actions chips read Bundled, Custom, Malformed in normal case at every width and in Project settings",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/design-check-settings.spec.ts (playwright, chips normal case at four widths and in Project settings passed)"
+      },
+      {
+        "behavior": "B3 field frames at least 3:1 (#8E847E) on white in Settings and Project settings at every width, mouse and touch",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/design-check-settings.spec.ts (playwright, frame ratio at four widths passed); client/src/test/settings-design-check.test.ts (token contrast)"
+      },
+      {
+        "behavior": "B4 phone and tablet fields filled white, a disabled field stays distinguishable",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/design-check-settings.spec.ts (playwright, white fill and disabled fill at four widths passed)"
+      },
+      {
+        "behavior": "B5 subtitle reads Preferences for this Command Center",
+        "disposition": "tested",
+        "evidence": "client/src/pages/SettingsPage.sidenav.test.tsx (subtitle test) and the e2e subtitle test"
+      },
+      {
+        "behavior": "C2 note box in the New dialogs is neutral grey with a grey left edge and dark text of at least 4.5:1 in every mode",
+        "disposition": "tested",
+        "evidence": "client/src/components/external/NewIssueModal/ModalShell.note.test.tsx (every mode and token contrast passed)"
+      },
+      {
+        "behavior": "Configure actions path and code chips read at 4.5:1 at every width",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/123-a11y-audit.spec.ts (axe on settings-actions at 820 and 1440 passed)"
+      }
+    ],
+    "counts": {
+      "testable": 10,
+      "tested": 10,
+      "untestable": 0,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "method": "every acceptance criterion of the four FR-01.38 additions plus the items B1-B5 and C2 of package-b.md",
+      "count": 10
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "runner": "node client/e2e/isolated-stack.mjs --project=chromium --project=mobile-chromium --reporter=list,json client/e2e/flows/04-settings.spec.ts client/e2e/flows/107-custom-stack-profiles.spec.ts client/e2e/flows/108-standalone-view.spec.ts client/e2e/flows/110-action-boolean-default-checked.spec.ts client/e2e/flows/112-touch-foundations.spec.ts client/e2e/flows/117-settings-diag-more.spec.ts client/e2e/flows/119-shared-elements.spec.ts client/e2e/flows/120-pwa.spec.ts client/e2e/flows/123-a11y-audit.spec.ts client/e2e/flows/124-a11y-keyboard.spec.ts client/e2e/flows/125-polish-chips-menus.spec.ts client/e2e/flows/126-tablet-header-and-pills.spec.ts client/e2e/flows/50-new-task-modal.spec.ts client/e2e/flows/70-b-dropdown-modes.spec.ts client/e2e/flows/80-tablet-responsive.spec.ts client/e2e/flows/81-project-actions-config.spec.ts client/e2e/flows/90-phone-responsive.spec.ts client/e2e/flows/90b-phone-new-task-touch-safety.spec.ts client/e2e/flows/93-terminal-renderer-toggle.spec.ts client/e2e/flows/design-check-controls.spec.ts client/e2e/flows/design-check-settings.spec.ts client/e2e/flows/inbox-reminders.spec.ts client/e2e/flows/mobile-app-dialog-contrast.spec.ts client/e2e/flows/mobile-app-pages-surfaces.spec.ts client/e2e/flows/reminder-mail-settings.spec.ts client/e2e/flows/runtime-toggle-codex.spec.ts client/e2e/flows/settings-leadwright.spec.ts client/e2e/flows/standalone-doors-and-settings.spec.ts client/e2e/flows/codextender-integration.spec.ts client/e2e/flows/model-tier-defaults.spec.ts client/e2e/flows/118-shipslog-projects.spec.ts client/e2e/flows/leadwright-setup-folders.spec.ts",
+    "exit_code": 0,
+    "tests_run": 347,
+    "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\design-check-settings\\.shipwright\\runs\\iterate-2026-12-17-design-check-settings\\surface_verification.log",
+    "timestamp": "2026-12-17T04:41:22.792Z",
+    "attempts": 1
+  }
+}

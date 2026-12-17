@@ -112,7 +112,7 @@ export default function SettingsPage() {
           sub-line (13px --muted) reads light on taupe via the .on-photo flip. */}
       <PageHead
         title={open ? open.label : "Settings"}
-        sub={phone ? undefined : "Configure preferences in your own Claude client."}
+        sub={phone ? undefined : "Preferences for this Command Center"}
         back={back}
         testId="settings-header"
       />
@@ -134,7 +134,7 @@ export default function SettingsPage() {
           style={{ paddingTop: "24px", paddingBottom: "24px" }}
         >
           {!phone && <SettingsSideNav sections={sections} activeId={active?.id} />}
-          <div className={phone ? "contents" : "flex min-w-0 flex-1 flex-col gap-4"} data-testid="settings-card-area">
+          <div className={phone ? "contents" : "settings-card-area"} data-testid="settings-card-area">
           {list && <SettingsPhoneList projects={projects} standaloneView={standaloneView} />}
           {mounted.map((s) => {
             const shown = s.id === active?.id;

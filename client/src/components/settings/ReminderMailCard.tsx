@@ -104,7 +104,7 @@ export function ReminderMailCard() {
     <section style={settingsCardStyle} className="settings-card flex flex-col gap-3" data-testid="settings-reminder-mail">
       <h2 style={titleStyle}>Reminder mail</h2>
       <div className="settings-surface">
-        <p className="settings-intro settings-intro--4" style={{ fontSize: "13px", color: "var(--color-muted)", margin: "4px 0 0" }}>
+        <p className="settings-intro" style={{ fontSize: "13px", color: "var(--color-muted)", margin: "4px 0 0" }}>
           Off by default. When on, the server mails you about due items. The alert in the Inbox works with or without it.
         </p>
         <ReminderEngineStatus />
@@ -137,7 +137,7 @@ const testButtonStyle = {
   fontSize: "13px",
   fontWeight: 600,
   color: "var(--color-text)",
-  background: "var(--color-bg)",
+  background: "var(--color-surface)",
   border: "1px solid var(--color-border)",
   borderRadius: "var(--r-btn, 8px)",
   cursor: "pointer",
