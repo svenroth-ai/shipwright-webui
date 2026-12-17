@@ -92,6 +92,7 @@ describe("modeWidthClass", () => {
 });
 
 describe("PALETTE table", () => {
+  // @covers FR-01.38
   it("every Mode has a palette entry with bg/text", () => {
     for (const m of [
       "new-task",

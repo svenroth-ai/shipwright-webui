@@ -2,7 +2,7 @@
   "capture": {
     "schema_version": 1,
     "run_id": "iterate-2026-12-17-design-check-settings",
-    "revision": "54bd2f822e44d5d7d8b886016a9e8ba0cf0c11928fc27d9b63506baa7160cb2f",
+    "revision": "e8e289d570f94fab7e5332c915f39b5027803a1e78af4aec7a9f7350651cb701",
     "screens": [
       {
         "id": "settings-reminder-mail",
@@ -12,7 +12,7 @@
         "shots": {
           "desktop": {
             "width": 1440,
-            "built": "08240806051d1c6884c30b01ddd40a878ac9d7211558f29387ea8b618683d4bd",
+            "built": "cdafe2ef53c147eaf501d09beb94bf5177f9ba250d70c7851585806b1b345890",
             "console_errors": 0
           },
           "phone": {
@@ -223,128 +223,128 @@
     ]
   },
   "review": {
-    "digest": "373cfa8f1bca476ae80884c318cae9919dbd2233c6418820c6f3e220fb9f473b",
+    "digest": "dca194ac1c244003786f8af7e9df879e779af49caea26327609576c15756e2fc",
     "verdict": "approve",
-    "scope": "Covers package B: all eight Settings sections, Stack profiles scrolled to its form, Project settings with the Malformed chip, and New task and New iterate scrolled to the note box, at 1440 and 390. All other built images are hash-identical to the previous bundle. The reminder-mail desktop hash changed, but the image is unchanged. Install as app is outside the bundle, but its separate real-browser shots match the other cards; this does not block.",
+    "scope": "All 12 screens present at 1440 and 390, rendered in the right state, 0 console errors, compared with the prototype where one exists (Leadwright has none). Install as app is not in the bundle (headless capture never gets beforeinstallprompt); the real-browser shots show the same card pattern, accepted, not blocking. Non-blocking differences: Codex lacks the prototype stall-timeout field; dialog header and labels predate this change.",
     "screens": {
       "settings-reminder-mail": {
         "desktop": {
-          "layout": "Card about 720 px wide, centred with the navigation. Title row with a hairline, then rows. Switches sit at the right, text fields run full width below their labels. No overflow. Matches the 1440 prototype. The prototype gives both selects the same width and cuts the value; the build sizes each to its content and shows the full value, as package B asks.",
-          "usability": "Dark active nav row. Field borders are clearly visible. The full select value 'Both: one mail per item and a daily summary' is shown. Labels are legible. The prototype has sample values and the switch on; the build shows the empty default. Neither difference matters."
+          "layout": "Side nav plus card match the prototype: header row, intro, switch on the right, full-width text fields, selects on the right, hint under the field. The What to send select shows its full label instead of the prototype's truncation. Fields are empty and toggles off because of fixture data, not the design. No clipping or overflow.",
+          "usability": "Labels and hints are legible on the white card. The switches and selects are on the right edge and easy to find. The form continues below the fold and the card scrolls inside the route. Nothing is cut off."
         },
         "phone": {
-          "layout": "Section label, white card, rows, white fields. Nothing is clipped horizontally; the rest is reached by scrolling. Matches the 390 prototype, except that the Sender hint sits above the field rather than below it. Minor.",
-          "usability": "The switch sits right of its label. Fields are white with a visible border. The select shows the full value on two lines, where the prototype truncates it and uses a chevron-right."
+          "layout": "Back-arrow title bar, section caption and one stacked card, as in 390-settings-mail. Selects are full width. One difference: the Sender hint sits above the field, while the prototype puts it below. The What to send label wraps to two lines instead of truncating. No horizontal overflow.",
+          "usability": "Text is readable. The switch sits right-aligned on its label row. Touch targets are full width. The bottom tab bar stays reachable and the content scrolls above it."
         }
       },
       "settings-task-states": {
         "desktop": {
-          "layout": "The name field fills the row, with the colour select, arrows and delete at the right. Fixed columns are shown as chips with a lock. Add state and Save sit at the bottom. Matches the prototype's rows; the icons are slightly smaller and 'session state' is bold. Minor.",
-          "usability": "Save is the standard 132 px primary button (narrower in the prototype), pale while there are no changes. Disabled arrows are visibly dimmed. Legible."
+          "layout": "Matches settings-1: intro, locked fixed columns with chips and 'board column - fixed', editable rows with a colour dot, name field, colour select, up and down arrows and delete, then an Add state and Save footer. It has four custom rows where the prototype has two (fixture data). The disabled arrows at the ends are correctly greyed out.",
+          "usability": "Save is muted until something changes, which is the expected disabled state. Add state and Save sit together on the left of the footer, as in the prototype. All controls are visible with no clipping."
         },
         "phone": {
-          "layout": "Name field on one line; colour select, arrows and delete on the next. No horizontal overflow. There is no 390 prototype for this section, and the structure is shared with desktop.",
-          "usability": "Touch targets are adequate. White fields with visible borders."
+          "layout": "Each custom state wraps to two lines: the name field on one line, then the colour select, arrows and delete. The fixed columns keep the chip and note on one line. No overflow. There is no phone prototype for this card. It follows the shared mobile card pattern of reminder mail.",
+          "usability": "Icon buttons are a usable size and the name fields are full width. Add state and Save are below the fold but reachable by scrolling above the tab bar."
         }
       },
       "settings-terminal": {
         "desktop": {
-          "layout": "Appearance row has the label, help and select at the right. The GPU row puts its switch top-right and its help across the full width. The prototype centres the switch and keeps the help beside it. Not material.",
-          "usability": "Full value 'Auto - match Claude Code' is visible, where the prototype cuts it. Legible."
+          "layout": "Matches settings-2: an Appearance row with the select on the right, and a GPU row with its switch on the right. The select shows its full label 'Auto - match Claude Code' instead of the prototype's truncation. The help text is slightly larger than in the prototype. Not material.",
+          "usability": "Both controls are clearly placed on the right. The bolded 'Auto' and 'Applies the next time...' keep the key information readable. No clipping."
         },
         "phone": {
-          "layout": "Stacked label, help and control inside a white card. No 390 prototype for this section.",
-          "usability": "The GPU switch sits below its help, left-aligned, while the Reminder mail switch sits right of its label. A small inconsistency; it does not block."
+          "layout": "Stacked: label, help text, then a full-width select. The GPU switch sits under its text. Same card pattern as the other phone settings pages. No overflow.",
+          "usability": "Text is legible and the controls are full width or easy to tap. The tab bar stays visible."
         }
       },
       "settings-standalone-view": {
         "desktop": {
-          "layout": "Intro, a switch row and an explanation below a hairline. Matches the prototype, except that the build shows bullets where the prototype only indents. Not material.",
-          "usability": "Legible; the switch is at the right end."
+          "layout": "Matches settings-3: intro, toggle row with the switch on the right, then a divided footnote with the Triage and Ship's Log bullets and the browser-only note. The built version shows bullet dots where the prototype indents without dots. Not material.",
+          "usability": "The switch is clear and the explanatory text is readable at the small footnote size. No clipping."
         },
         "phone": {
-          "layout": "Same structure in a white card; no overflow. No 390 prototype for this section.",
-          "usability": "The switch is reachable right of its label."
+          "layout": "Single card with the intro, the toggle row with the switch on the right, and the bullet footnote wrapping cleanly. No overflow.",
+          "usability": "Readable. The switch is a usable size and nothing sits behind the tab bar."
         }
       },
       "settings-codex": {
         "desktop": {
-          "layout": "Three rows: select at the right, a segmented control, and a select at the right. Matches the prototype. The Codex Light note sits inside its row here and in its own row in the prototype. The prototype's 'Codex stall timeout' field does not exist in the app code, so it is out of scope.",
-          "usability": "Full values shown. Legible."
+          "layout": "Same three-row structure as settings-4, with the Claude/Codex segmented control. The Codex Light limitation note sits inside the third row, where the prototype gives it its own row. The prototype also has a 'Codex stall timeout' number field, which the build does not have. That is a feature gap against the prototype, not a styling defect of this change.",
+          "usability": "The selects are right-aligned and fully labelled ('Both - choose per task'). The segmented control shows its selected state clearly. All text is legible."
         },
         "phone": {
-          "layout": "Stacked rows with full-width selects; no clipping. No 390 prototype for this section.",
-          "usability": "Segmented control and selects are reachable."
+          "layout": "Each setting stacks as label, help text, full-width select. The segmented control is left-aligned. No overflow.",
+          "usability": "Controls are full width or easy to tap and the text wraps well. The last select is above the tab bar and reachable."
         }
       },
       "settings-stack-profiles": {
         "desktop": {
-          "layout": "Intro, project select, built-in profiles in boxes with Check at the right, as in the prototype. The prototype's 'Your profiles' sample group is absent because this capture has no user profiles. Not material.",
-          "usability": "Check buttons are aligned. A muted line says the user profiles directory is missing. Legible."
+          "layout": "Matches settings-5: intro with code paths, the 'Also show profiles of project' select, a notice line, then the Built-in heading and boxed profile rows with Check on the right. 'Your profiles' is missing because of the fixture (no user directory). The fixture's long descriptions make rows taller than in the prototype, but they wrap cleanly.",
+          "usability": "Each Check button is vertically centred and visible on every row. The select is the primary control and sits at the top. The notice line is readable. No clipping."
         },
         "phone": {
-          "layout": "Boxed profiles with Check beside the text; no horizontal overflow. Consistent with the 820 prototype.",
-          "usability": "Check is a large touch target."
+          "layout": "Boxed rows keep Check on the right beside the wrapped description, as in the 820 prototype. The intro and select are full width. Long descriptions make the boxes tall but they do not overflow.",
+          "usability": "Check is a large tap target. A long row pushes its button below the fold, but it stays reachable by scrolling."
         }
       },
       "settings-stack-profiles-form": {
         "desktop": {
-          "layout": "Vertical form: Start from, New name, Save for, Create, then the hint. Same order and widths as the 820 prototype's form.",
-          "usability": "Create is disabled while the name is empty, and is visibly dimmed. It is smaller than in the prototype. Minor."
+          "layout": "Vertical 'Make your own' form below a divider: Start from, New name, Save for, then Create and the hint, matching the 820-settings-5 form. The fields are about 320px wide, as in the prototype. The side nav stays sticky.",
+          "usability": "Create is disabled (greyed) until a name is entered, which is expected. The hint under Create is legible. The whole form is visible."
         },
         "phone": {
-          "layout": "Full-width fields, reachable after scrolling. Matches the 820 prototype's structure.",
-          "usability": "Legible; the disabled Create is distinguishable."
+          "layout": "The form fields are full width under the profile list. Create sits on the left with the hint below. The card ends cleanly above the tab bar. No overflow.",
+          "usability": "Labels are legible. Create is visible and reachable, and disabled until a name is entered."
         }
       },
       "settings-actions": {
         "desktop": {
-          "layout": "Four project boxes. The long name wraps to two lines, with the chip below it and the path truncated with an ellipsis. Buttons sit at the right. The chip below the name matches the 820 prototype; the 1440 prototype puts it inline. Fine for long names.",
-          "usability": "Chips read Bundled, Custom and Malformed, not in capitals. Reset is visibly disabled for Bundled projects. The upload icon points up, the prototype's down. Not material."
+          "layout": "Boxed project rows: name, status chip below the name (as in the 820 prototype; the 1440 prototype has it inline), and a truncated path. Upload .json and Reset to default sit on the right. The long name wraps to two lines without pushing the buttons. Paths end in an ellipsis.",
+          "usability": "Bundled/Custom/Malformed chips are colour-distinct. Reset is disabled for Bundled, correctly. Upload is always active. The buttons line up across the rows."
         },
         "phone": {
-          "layout": "Buttons sit below the name, chip and path; the long name wraps; nothing overflows. No 390 prototype.",
-          "usability": "Buttons are large enough to tap."
+          "layout": "Buttons move below the name, chip and path inside each box. The long name wraps over two lines. Paths are truncated with an ellipsis. No horizontal overflow.",
+          "usability": "Both buttons are a good tap size. Disabled Reset is distinguishable. Later rows are reachable by scrolling above the tab bar."
         }
       },
       "settings-leadwright": {
         "desktop": {
-          "layout": "Title row, a status row, then Open Org and a secondary button, following the shared card pattern. No prototype.",
-          "usability": "The primary action is clear and visible."
+          "layout": "There is no prototype. The card follows the shared pattern: header, a status row ('Organisation available' plus help text), and a footer with a filled Open Org button and an outlined secondary button. Consistent with the other cards. No clipping.",
+          "usability": "Open Org is the clear primary action, filled teal and on the left. The secondary action reads as secondary. Text is legible."
         },
         "phone": {
-          "layout": "Full-width stacked buttons in a white card.",
-          "usability": "The primary action is full width and reachable."
+          "layout": "There is no prototype. A single card with the status text and two stacked full-width buttons, the same pattern as the other phone pages. No overflow.",
+          "usability": "The primary button is prominent and full width, with the secondary button below. Both are easy to tap."
         }
       },
       "project-settings": {
         "desktop": {
-          "layout": "Centred dialog: fields, colours, a data switch, then the actions box with the Malformed chip, Upload and Reset, matching Configure actions.",
-          "usability": "Save is the primary action, bottom right. The chip is not in capitals."
+          "layout": "Modal: name, read-only directory (truncated with an ellipsis), colour swatches, a repo-data toggle box, and an Actions configuration box with the Malformed chip on the left and Upload and Reset on the right in one row. Cancel and Save are in the footer. Its row matches the Configure actions treatment. No clipping.",
+          "usability": "Save is the primary teal button in the bottom right. The Malformed chip is clear. Upload and Reset are aligned and readable."
         },
         "phone": {
-          "layout": "Bottom sheet; the colours wrap to two lines; Cancel and Save are pinned at the bottom.",
-          "usability": "Save is reachable; no clipping."
+          "layout": "Bottom sheet. The swatches wrap to a second line. The chip sits above the Upload and Reset row. The footer holds full-width Cancel and Save. The path is truncated with an ellipsis. No horizontal overflow.",
+          "usability": "Save stays visible in the sticky footer. Controls are a good tap size. Text is legible."
         }
       },
       "new-task": {
         "desktop": {
-          "layout": "Scrolled to the note. The note box is a light neutral fill with a grey left edge and dark text, set off from the beige body, matching the prototype's neutral note. Phase select has the same frame as Title. The icon header, upper-case labels and Creating-in bar differ from the prototype; package B does not touch them.",
-          "usability": "Note text has high contrast. Launch is pale because the title is empty."
+          "layout": "Scrolled to the note. The Phase select uses the same frame as Title and Description. The note box is neutral, matching the prototype's neutral note. The dialog keeps its existing icon header with subtitle, uppercase labels and Runtime row, unlike the prototype's plain header with Project and Autonomy. That predates this change and is outside its scope.",
+          "usability": "Launch and Save to Backlog stay in the sticky footer. Launch is muted until a title is entered. The note text is legible. The row cut off at the top is only an effect of the scroll."
         },
         "phone": {
-          "layout": "Note box is fully visible above the pinned footer and matches the 390 prototype.",
-          "usability": "Legible; Save to Backlog and Launch are reachable."
+          "layout": "Sheet scrolled to the note. Phase and Description hints sit under their labels. The note box is neutral with a left rule, like 390-dlg-new-task. The top field is cut by the scroll, which is expected. No overflow.",
+          "usability": "The footer buttons are full width and always visible. Launch is muted until there is a title. The note is readable above the footer."
         }
       },
       "new-iterate": {
         "desktop": {
-          "layout": "The note box is fully visible with a neutral fill and grey edge, matching the prototype. Runtime, upper-case labels and the header differ from the prototype; these are out of scope.",
-          "usability": "Legible; the footer actions are visible."
+          "layout": "Scrolled to the note. The neutral note box matches the prototype's neutral treatment. Title, Runtime, Autonomy and Description are framed consistently. The header style and uppercase labels differ from the prototype, as in New task, and predate this change.",
+          "usability": "The sticky footer keeps Launch and Save to Backlog reachable. The Guided explanation and the note are legible."
         },
         "phone": {
-          "layout": "The note box is visible and matches the 390 prototype. There is an extra empty gap above Description. Minor.",
-          "usability": "Legible; actions are reachable."
+          "layout": "Sheet scrolled to the note. Runtime and Autonomy are full-width segmented controls. The note box is neutral with a left rule, like 390-dlg-new-iterate. No horizontal overflow.",
+          "usability": "The footer buttons are full width and visible. The text is readable. The segmented controls are easy to tap."
         }
       }
     }
