@@ -92,10 +92,11 @@ def _accounted_for(rel: str) -> bool:
 
 
 def _assert_generation_set(docs: frozenset[str]) -> None:
-    """The size/identity pin plus the accounting of every entry."""
-    assert docs == _EXPECTED_AGENT_DOCS, sorted(docs)
-    for rel in docs:
+    """Accounting of every entry first, then the identity pin against the literal."""
+    for rel in sorted(docs):
         assert _accounted_for(rel), f"{rel} is in the set but is neither tracked nor ignored by the repo"
+    assert docs == _EXPECTED_AGENT_DOCS, f"generation set drifted: {sorted(docs)}"
+
 
 def _section(path: str, body: str = "@@ -1 +1 @@\n-old\n+new\n") -> str:
     return f"diff --git a/{path} b/{path}\nindex 111..222 100644\n--- a/{path}\n+++ b/{path}\n{body}"
@@ -165,8 +166,9 @@ class TestIsGeneratedPath:
             assert not _accounted_for(dead), dead
 
     def test_dropping_a_view_from_the_set_breaks_generation(self):
-        """A reviewer generation that lost one of the three names, or gained a
-        misspelt one, is rejected by the very assertion the real set passes."""
+        """A reviewer generation that lost one of the three names is rejected by
+        the identity pin; one that gained a misspelt name is rejected by the
+        accounting, each with its own message. The real set passes both."""
         full = G._GENERATED_AGENT_DOCS
         _assert_generation_set(full)  # the real set passes
         lost = frozenset(full - {".shipwright/agent_docs/triage_inbox.md"})
@@ -174,9 +176,10 @@ class TestIsGeneratedPath:
             (full - {".shipwright/agent_docs/triage_inbox.md"})
             | {".shipwright/agent_docs/triage_inbx.md"}
         )
-        for broken in (lost, misspelt):
-            with pytest.raises(AssertionError):
-                _assert_generation_set(broken)
+        with pytest.raises(AssertionError, match="generation set drifted"):
+            _assert_generation_set(lost)
+        with pytest.raises(AssertionError, match="neither tracked nor ignored"):
+            _assert_generation_set(misspelt)
         assert L.is_generated_path(".shipwright/agent_docs/triage_inbox.md")
 
     def test_changelog_drops_prefix(self):
