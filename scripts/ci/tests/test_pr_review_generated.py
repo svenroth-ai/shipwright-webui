@@ -142,6 +142,15 @@ class TestIsGeneratedPath:
         """
         _assert_generation_set(G._GENERATED_AGENT_DOCS)
 
+    def test_the_two_local_views_stay_ignored_by_an_exact_root_rule(self):
+        """Decision 6c-6, pinned directly: the root `.gitignore` keeps ignoring
+        both local views, so a re-added negation (the old "tracked on purpose"
+        workaround) or a rule weakened to a glob turns this red. The general
+        accounting above could not see that, because a tracked file passes it."""
+        for name in ("session_handoff.md", "triage_inbox.md"):
+            rel = f".shipwright/agent_docs/{name}"
+            assert _ignored_by_root_rule(rel), f"{rel} is no longer ignored by an exact root rule"
+
     def test_a_dead_entry_is_not_accounted_for(self):
         """The failure case the relaxed check must still catch: a reviewer
         generation set whose entry points at nothing (an upstream rename, a typo).
