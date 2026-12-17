@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -119,11 +120,25 @@ describe("host-runtime", () => {
     const root = tmp();
     const old = path.join(root, "runtime", "old");
     fs.mkdirSync(old, { recursive: true });
-    fs.writeFileSync(path.join(root, "host.json"), "{}");
+    fs.writeFileSync(path.join(root, "host.json"), JSON.stringify({ pid: process.pid }));
     const aged = new Date(Date.now() - RUNTIME_KEEP_MS - 60_000);
     fs.utimesSync(old, aged, aged);
     expect(pruneOldRuntimes(root, "current")).toEqual([]);
     expect(fs.existsSync(old)).toBe(true);
+    fs.writeFileSync(path.join(root, "host.json"), "{}"); // unreadable: assume it runs
+    expect(pruneOldRuntimes(root, "current")).toEqual([]);
+  });
+
+  // @covers FR-01.28
+  it("a crashed host's leftover host.json (its pid is dead) no longer blocks pruning", () => {
+    const root = tmp();
+    const old = path.join(root, "runtime", "old");
+    fs.mkdirSync(old, { recursive: true });
+    const dead = spawnSync(process.execPath, ["-e", "process.stdout.write(String(process.pid))"], { encoding: "utf8" }).stdout;
+    fs.writeFileSync(path.join(root, "host.json"), JSON.stringify({ pid: Number(dead) }));
+    const aged = new Date(Date.now() - RUNTIME_KEEP_MS - 60_000);
+    fs.utimesSync(old, aged, aged);
+    expect(pruneOldRuntimes(root, "current")).toEqual(["old"]);
   });
 
   it("installRuntime prunes stale copies of earlier builds", () => {

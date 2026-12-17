@@ -94,5 +94,5 @@ opus-plan-reviewer (opus, late review after the build): **approve**; the built c
 - M2 adopt skipped the shell create gate (rule 17): FIXED. `PtyManager.adopt` asks the same gate as spawn; boot adoption now runs
   after the assistant gate is wired, just before the server listens.
 - Control frames (write/resize/kill) now need ownership: a detached session must be attached first (FIXED, tests updated).
-- Pruning only runs when a new host is started and never while `host.json` exists (a crashed host's leftover file pauses it
+- Pruning only runs when a new host is started and never while a live host's `host.json` exists (a crashed host's leftover file no longer blocks it since iterate-2026-12-17; before that it paused it
   until a host exits cleanly); boot waits up to about 11 s in the worst case for a silent host (list 5 s + attach 5 s + retry). Known limits.

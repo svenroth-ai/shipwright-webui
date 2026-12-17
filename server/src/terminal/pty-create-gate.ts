@@ -24,3 +24,12 @@ export class PtyCreateRefusedError extends Error {
     this.reason = reason;
   }
 }
+
+/** A terminal of this task may still be running in the PTY host: starting a second one beside it is refused (DO-NOT #5). */
+export class PtyStrandedError extends Error {
+  readonly code = "terminal_still_running";
+  constructor(readonly taskId: string) {
+    super("The earlier terminal of this task may still be running in the terminal host. Wait until it has ended, or restart the server so it can be picked up again; a second terminal is not started beside it.");
+    this.name = "PtyStrandedError";
+  }
+}

@@ -58,6 +58,7 @@ import { hashOf } from "../assistant-answer/answer-text.js";
 import { promptAdmission, awaitModelProof, budgetReceiptPath, checkModelProof, launchBudgetOf, sameLaunchBudget } from "./model-proof.js";
 import { dispatchInitialPrompt } from "./initial-prompt.js";
 import { startCallerOf } from "./start-auth.js";
+import { PtyStrandedError } from "../../terminal/pty-create-gate.js";
 
 export const START_ROUTE = "/api/external/tasks/:id/start-in-terminal";
 
@@ -68,7 +69,7 @@ export interface StartStore extends RunStore {
 
 export interface StartRouteDeps {
   store: StartStore;
-  ptyManager: Pick<PtyManager, "get" | "spawn"> & Partial<Pick<PtyManager, "stoppingSince" | "kill" | "write" | "peekTerminalText">>;
+  ptyManager: Pick<PtyManager, "get" | "spawn"> & Partial<Pick<PtyManager, "stoppingSince" | "kill" | "write" | "peekTerminalText" | "preflight">>;
   auth: MiddlewareHandler;
   leadsRoot: string;
   leadwrightCheckoutRoot: string | undefined;
@@ -263,6 +264,10 @@ export function createStartRouter(deps: StartRouteDeps): Hono {
         return c.json({ error: "launch_spec_refused" }, 409);
       }
       // Start once across WebUI servers: the row says "started" under the lock before the process exists.
+      try { await deps.ptyManager.preflight?.(taskId); } catch (err) { // a terminal of this task may still run in the PTY host
+        if (err instanceof PtyStrandedError) return c.json({ error: err.code, detail: err.message }, 409);
+        throw err;
+      }
       let claim: Awaited<ReturnType<typeof claimStartSlot>>;
       try {
         claim = await claimStartSlot(deps.store, taskId, plan.assistant, { mode, from: slot, pendingInitialPrompt: sendInitial }, now());
@@ -312,6 +317,7 @@ export function createStartRouter(deps: StartRouteDeps): Hono {
         const came = deps.ptyManager.get(taskId);
         if (came !== undefined) SPAWNED_RUNS.set(came, claim.record.runId);
         else await releaseStartSlot(deps.store, taskId, claim.record.runId, claim.prior).catch((e: unknown) => console.warn(`[assistant-start] task ${taskId}: failed start not taken back: ${(e as Error).message}`));
+        if (err instanceof PtyStrandedError) return c.json({ error: err.code, detail: err.message }, 409);
         if (err instanceof PtySpawnFailedError && err.isLikelyCwdError) {
           console.warn(`[assistant-start] ${err.message}`);
           return c.json({ error: "task_cwd_unusable" }, 409);

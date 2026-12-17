@@ -1,0 +1,474 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-17-pty-host-stranded-sessions",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-17T06:28:13.421519+00:00",
+      "disposition": "closed by reason_code independent-review-follows",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "independent-review-follows"
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 7,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "approach",
+          "file": null,
+          "line": null,
+          "finding": "The `protocol_mismatch` vs `auth_failed` distinction is the crux of AC-1, but a v3 host never sends `protocol_mismatch` — it sends `auth_failed` for both wrong token and mismatch. The plan says \"a v3 host therefore stays fully usable,\" but the retry logic can't distinguish a v3 host refusing due to a bad token from one refusing due to protocol. Retrying with a lower protocol on a genuine token failure is wasted work, and worse, if a token is actually wrong, the probe will cycle through all supported versions before concluding the host is unusable, multiplying boot latency (relevant to the ~11 s worst case).",
+          "suggestion": "Either keep the retry cheap (a single re-probe with protocol 3, no further fallback), or have the v4 server detect a v3 host by its `hello` version before auth (the server knows what the host offered), making the retry deterministic. The latter is cleaner and avoids the ambiguity entirely.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "The stranded-set refusal turns a previously-working path into a hard failure. Today, a resume with a broken host falls back to in-process ptys and works. After this change, keep-mode users get a refusal until the session ends — a behavior regression for the common case where the host crashed and the task's old pty is genuinely dead but the host answered a list before the task's pty was registered, or the list timed out. The \"confirmed gone\" definition requires a successful list; a list timeout leaves the key stranded even if the pty died milliseconds ago.",
+          "suggestion": "Make the refusal message explicitly actionable (name the session, state when it ends, offer the host pid so a user can decide), and confirm AC-4 covers the \"list timed out, pty actually dead\" case — either via adopt-on-demand retrying the list, or by documenting that the refusal is transient and cleared once any successful list arrives.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "The `host.json` pid-alive probe conflates \"host process alive\" with \"host process is the right host.\" A stale `host.json` whose pid was recycled by an unrelated process makes the code believe a live host holds the sessions, stranding keys indefinitely. The plan fixes pruning to check pid liveness but doesn't address pid reuse for the stranded-set decision.",
+          "suggestion": "Cross-check pid identity (process start time, or the host's token in `host.json` vs a fresh probe) before treating \"pid alive\" as \"sessions alive.\" At minimum, bound how long a key stays stranded on pid-alive-only evidence.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "hosted-keys.json` is only updated on real exit — but if the server crashes (not the host), the host's sessions end via orphan TTL while the file still lists them. On reboot, keys whose sessions already TTL'd out are stranded until the next successful list confirms them gone. The \"host answered a list without it\" path handles this, but only after the host is reachable.",
+          "suggestion": "Ensure the boot path performs the confirm-gone list before declaring keys stranded, and that a boot with an unreachable host plus a stale file doesn't strand keys longer than one successful reconnect.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "security",
+          "file": null,
+          "line": null,
+          "finding": "Design item 5 notes the token was \"assembled in the shell\" in a test — carried fix, good. But the new `hosted-keys.json` and the pid-probe reading `host.json` expand the set of files whose corruption/tampering influences spawn decisions. A tampered `hosted-keys.json` (extra keys) would refuse spawns for tasks never hosted — a DoS on the user's own machine, low stakes but annoying.",
+          "suggestion": "Treat an unparseable or clearly corrupt file as empty (log it), rather than failing boot.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "\"The link now keeps such a late attach instead of only logging it\" is a behavior change to the attach path that could accumulate stale attach state if no consumer ever asks for that key. Interaction with adopt-on-demand needs a test where the late attach arrives after the task terminal was already created in-process (the fallback raced ahead).",
+          "suggestion": "Pin a test for the race: late attach arrives after an in-process spawn already happened for the same key — the late attach must not create a duplicate or win over the live in-process pty.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "dependency",
+          "file": null,
+          "line": null,
+          "finding": "AC-1 requires a v3 host fixture for integration tests. The plan doesn't state whether one exists or must be built; if the v3 host is only reconstructable from the current code's history, the test doubles as a regression on the frozen handshake, which is good — but it should be a real spawned host, not a mock, or AC-1 is only half-proven.",
+          "suggestion": "Confirm the test plan spawns a genuine v3 host process (even a minimal scripted one).  Overall assessment: The approach is sound and well-scoped — protocol negotiation, a persisted hosted-keys ledger, and adopt-on-demand are the right three pieces, and the DO-NOT #5 inversion is correctly diagnosed. The main revisions needed are disambiguating protocol-mismatch from token-failure in v3 hosts, hardening the pid-alive probe against reuse, and making sure the new refusal path degrades gracefully when confirmation (the list) itself is unavailable.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-17T06:12:17.317323+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Review: PTY host — stranded kept sessions\n\n**Findings**\n\n- **Category: approach — Severity: medium**\n  **Finding:** The `protocol_mismatch` vs `auth_failed` distinction is the crux of AC-1, but a v3 host never sends `protocol_mismatch` — it sends `auth_failed` for both wrong token *and* mismatch. The plan says \"a v3 host therefore stays fully usable,\" but the retry logic can't distinguish a v3 host refusing due to a bad token from one refusing due to protocol. Retrying with a lower protocol on a genuine token failure is wasted work, and worse, if a token is actually wrong, the probe will cycle through all supported versions before concluding the host is unusable, multiplying boot latency (relevant to the ~11 s worst case).\n  **Suggestion:** Either keep the retry cheap (a single re-probe with protocol 3, no further fallback), or have the v4 server detect a v3 host by its `hello` version *before* auth (the server knows what the host offered), making the retry deterministic. The latter is cleaner and avoids the ambiguity entirely.\n\n- **Category: risk — Severity: medium**\n  **Finding:** The stranded-set refusal turns a previously-working path into a hard failure. Today, a resume with a broken host falls back to in-process ptys and works. After this change, keep-mode users get a refusal until the session ends — a behavior regression for the common case where the host crashed and the task's old pty is genuinely dead but the host answered a list *before* the task's pty was registered, or the list timed out. The \"confirmed gone\" definition requires a *successful* list; a list timeout leaves the key stranded even if the pty died milliseconds ago.\n  **Suggestion:** Make the refusal message explicitly actionable (name the session, state when it ends, offer the host pid so a user can decide), and confirm AC-4 covers the \"list timed out, pty actually dead\" case — either via adopt-on-demand retrying the list, or by documenting that the refusal is transient and cle […truncated]\n\n[openai] 1. **Risk · High**  \n   **Finding** — A hosted PTY can start before its key is durably recorded. If the server crashes or the spawn reply is lost in that window, the next boot can fall back to an in-process PTY for the same task. A file lock alone leaves this window open.  \n   **Suggestion** — Durably reserve the key before sending the host spawn request. Retain it on an ambiguous outcome and clear it on a definitive rejection or after confirming the session is gone. Test a lost spawn reply followed by restart with an unreachable host.\n\n2. **Dependency · High**  \n   **Finding** — On the first upgrade, live sessions from older hosts have no `hosted-keys.json` entries. If the host is already unreachable, the new guard has no keys to protect. Protocol compatibility helps only once the server can reach the host.  \n   **Suggestion** — Define a first-upgrade path. Seed the file from a complete authenticated inventory when available. When a preexisting host is alive and no trusted inventory exists, refuse task PTY fallback until the inventory is recovered or that host is confirmed dead. Test this with an existing session and no keys file.\n\n3. **Edge-case · Medium**  \n   **Finding** — WebSocket open, prewarm, and paste-image can race to adopt or create a terminal for the same task. A late attach can also arrive while a retry is in progress, leaving two callers trying to register the same hosted session.  \n   **Suggestion** — Serialize adoption and terminal creation per task through the shared manager path. Associate late replies and exit events with the specific session so stale events cannot overwrite or clear newer state. Test concurrent opens with an attach reply arriving after the timeout.\n\n4. **Risk · Medium**  \n   **Finding** — Boot reconciliation alone leaves a stranded key blocked after its session exits while the server is running, especially if the link missed the exit event. Conversely, a list from a replacement host cannot establish that the origina […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 3,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/pty-host/select-pty-spawn.ts",
+          "line": 970,
+          "finding": "After a lost link a hosted key is not in the guard until the first spawn attempt strands it, so the first open after the drop is refused even if the host is gone; the second open frees it. Fails closed.",
+          "suggestion": "Non-blocking: strand the key in ensureTerminalAllowed when the link is dead and hostedKeys holds it.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/pty-host/host-core.ts",
+          "line": 359,
+          "finding": "Every kill arms a 15 s timer that clears killRequested and nothing cancels an earlier one, so a second kill within 15 s can lose part of its grace.",
+          "suggestion": "Non-blocking: keep the timer on the session and clear it before re-arming.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "server/src/pty-host/select-pty-spawn.stranded.test.ts",
+          "line": 154,
+          "finding": "read().keys ?? [] passes silently when the file is missing or corrupt.",
+          "suggestion": "Assert the sibling form toEqual({state:'ok', keys:new Set()}).",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-17T06:45:36.011434+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "e91d5d8a61b0826ff40e2ebec7b54babf063cffd",
+      "reviewer_notes": "Round 1 HIGH is fixed and covered by a test that fails without the fix. DO-NOT #5 and #6 hold. The accepted items are not blockers.",
+      "payload_sha256": "d76085dc04722e218160bd9f37a259d69c921b269cee64485920717ddb289aa9",
+      "payload_reviewed_commit": "e91d5d8a61b0826ff40e2ebec7b54babf063cffd",
+      "superseded": [
+        {
+          "review_type": "code",
+          "status": "not_run",
+          "findings_count": 7,
+          "findings": [
+            {
+              "severity": "high",
+              "category": "correctness",
+              "file": "server/src/pty-host/select-pty-spawn.ts",
+              "line": 62,
+              "finding": "Once the host link is lost in keep mode, a key later confirmed gone is still refused until the server restarts: the release dep skips the work whenever hostedKeys.has(k) is true, so hostedKeys and the file entry are never cleared and the next spawn strands the key again. Breaks AC-4. Fails closed (DO-NOT #5 holds). No test covers link lost then host confirmed gone.",
+              "suggestion": "Drop the key from hostedKeys when the link is dead and the key is confirmed gone; add a stranded test: lose link, inspect gone, ensureTerminalAllowed, spawn goes through, file no longer holds the key.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "medium",
+              "category": "architecture",
+              "file": "server/src/pty-host/host-core.ts",
+              "line": 1,
+              "finding": "host-core.ts is 359 lines, over the 300 limit, with no bloat baseline entry; it was about 344 before the diff and grows by about 15.",
+              "suggestion": "Move handshake handling into its own module, or add a baseline entry with a deferred-plan reference.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "server/src/external/assistant-start/start-route.ts",
+              "line": 325,
+              "finding": "If the key becomes stranded between preflight and spawn, the guarded spawn throws PtyStrandedError and the route answers 500 pty_spawn_failed instead of 409. The preflight 409 body uses message while terminal routes use detail.",
+              "suggestion": "Map PtyStrandedError in the spawn catch to the same 409 and use detail in both.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "server/src/pty-host/select-pty-spawn.ts",
+              "line": 78,
+              "finding": "The wildcard is set whenever the hosted-keys file is missing/corrupt and the host.json pid is alive, even when connectOrStartHost then reaches the host. With keep off, every keyed terminal is refused until the first ensureAllowed clears it; if inspect exceeds the 2.5 s budget every open is refused.",
+              "suggestion": "After a successful connect settle the inventory at boot in every mode, or set the wildcard only after the connect failed.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "server/src/pty-host/hosted-keys-store.ts",
+              "line": 90,
+              "finding": "A persistent write failure retries every 500 ms forever with a log line each time; the retry timer is unref'd and nothing flushes at shutdown, so a pending reserve is lost on exit; each reserve locks and writes synchronously on the spawn path.",
+              "suggestion": "Log first failure and recovery only, back off, and do a synchronous final flush at shutdown when a retry is pending.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "readability",
+              "file": "server/src/terminal/pty-manager.ts",
+              "line": 356,
+              "finding": "Two field declarations are squeezed onto one line to keep the file at its baseline count of 1366 lines.",
+              "suggestion": "One declaration per line and offset the line count with a real reduction.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "readability",
+              "file": "server/src/pty-host/select-pty-spawn.test.ts",
+              "line": 20,
+              "finding": "setup() creates a mkdtempSync data dir per call and never removes it.",
+              "suggestion": "Collect and rmSync in afterEach.",
+              "source": "code-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-17T06:44:10.890945+00:00",
+          "disposition": "closed by reason_code stage-2-rejected",
+          "recorded_by": "code-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": "{\"section\":\"iterate-2026-12-17-pty-host-stranded-sessions\",\"verdict\":\"REJECT\",\"reviewed_commit\":\"185699c41a8f418f83cbf0584e401199e093718b\",\"review\":[\n{\"severity\":\"high\",\"category\":\"correctness\",\"file\":\"server/src/pty-host/select-pty-spawn.ts\",\"line\":62,\"finding\":\"Once the host link is lost in keep mode, a key later confirmed gone is still refused until the server restarts: the release dep skips the work whenever hostedKeys.has(k) is true, so hostedKeys and the file entry are never cleared and the next spawn strands the key again. Breaks AC-4. Fails closed (DO-NOT #5 holds). No test covers link lost then host confirmed gone.\",\"suggestion\":\"Drop the key from hostedKeys when the link is dead and the key is confirmed gone; add a stranded test: lose link, inspect gone, ensureTerminalAllowed, spawn goes through, file no longer holds the key.\"},\n{\"severity\":\"medium\",\"category\":\"architecture\",\"file\":\"server/src/pty-host/host-core.ts\",\"line\":1,\"finding\":\"host-core.ts is 359 lines, over the 300 limit, with no bloat baseline entry; it was about 344 before the diff and grows by about 15.\",\"suggestion\":\"Move handshake handling into its own module, or add a baseline entry with a deferred-plan reference.\"},\n{\"severity\":\"low\",\"category\":\"correctness\",\"file\":\"server/src/external/assistant-start/start-route.ts\",\"line\":325,\"finding\":\"If the key becomes stranded between preflight and spawn, the guarded spawn throws PtyStrandedError and the route answers 500 pty_spawn_failed instead of 409. The preflight 409 body uses message while terminal routes use detail.\",\"suggestion\":\"Map PtyStrandedError in the spawn catch to the same 409 and use detail in both.\"},\n{\"severity\":\"low\",\"category\":\"correctness\",\"file\":\"server/src/pty-host/select-pty-spawn.ts\",\"line\":78,\"finding\":\"The wildcard is set whenever the hosted-keys file is missing/corrupt and the host.json pid is alive, even when connectOrStartHost then reaches the host. With keep off, every keyed terminal is refused until the first ensureAllowed clears it; if inspect exceeds the 2.5 s budget every open is refused.\",\"suggestion\":\"After a successful connect settle the inventory at boot in every mode, or set the wildcard only after the connect failed.\"},\n{\"severity\":\"low\",\"category\":\"correctness\",\"file\":\"server/src/pty-host/hosted-keys-store.ts\",\"line\":90,\"finding\":\"A persistent write failure retries every 500 ms forever with a log line each time; the retry timer is unref'd and nothing flushes at shutdown, so a pending reserve is lost on exit; each reserve locks and writes synchronously on the spawn path.\",\"suggestion\":\"Log first failure and recovery only, back off, and do a synchronous final flush at shutdown when a retry is pending.\"},\n{\"severity\":\"low\",\"category\":\"readability\",\"file\":\"server/src/terminal/pty-manager.ts\",\"line\":356,\"finding\":\"Two field declarations are squeezed onto one line to keep the file at its baseline count of 1366 lines.\",\"suggestion\":\"One declaration per line and offset the line count with a real reduction.\"},\n{\"severity\":\"low\",\"category\":\"readability\",\"file\":\"server/src/pty-host/select-pty-spawn.test.ts\",\"line\":20,\"finding\":\"setup() creates a mkdtempSync data dir per call and never removes it.\",\"suggestion\":\"Collect and rmSync in afterEach.\"}],\n\"notes\":\"DO-NOT #5, #6, #17 hold. inspectHost's keep=false link cannot end a session. negotiateHost and the async WS factory are correct.\"}\n",
+          "model_tier": "opus",
+          "reason_code": "stage-2-rejected",
+          "verdict": "reject",
+          "reviewed_commit": "185699c41a8f418f83cbf0584e401199e093718b",
+          "payload_sha256": "e115a150cae60a6264482fa7301da78fc23be427defd3ebec901f71b1c4638b0",
+          "payload_reviewed_commit": "185699c41a8f418f83cbf0584e401199e093718b",
+          "rejection_reply": "{\"section\":\"iterate-2026-12-17-pty-host-stranded-sessions\",\"verdict\":\"REJECT\",\"reviewed_commit\":\"185699c41a8f418f83cbf0584e401199e093718b\",\"review\":[\n{\"severity\":\"high\",\"category\":\"correctness\",\"file\":\"server/src/pty-host/select-pty-spawn.ts\",\"line\":62,\"finding\":\"Once the host link is lost in keep mode, a key later confirmed gone is still refused until the server restarts: the release dep skips the work whenever hostedKeys.has(k) is true, so hostedKeys and the file entry are never cleared and the next spawn strands the key again. Breaks AC-4. Fails closed (DO-NOT #5 holds). No test covers link lost then host confirmed gone.\",\"suggestion\":\"Drop the key from hostedKeys when the link is dead and the key is confirmed gone; add a stranded test: lose link, inspect gone, ensureTerminalAllowed, spawn goes through, file no longer holds the key.\"},\n{\"severity\":\"medium\",\"category\":\"architecture\",\"file\":\"server/src/pty-host/host-core.ts\",\"line\":1,\"finding\":\"host-core.ts is 359 lines, over the 300 limit, with no bloat baseline entry; it was about 344 before the diff and grows by about 15.\",\"suggestion\":\"Move handshake handling into its own module, or add a baseline entry with a deferred-plan reference.\"},\n{\"severity\":\"low\",\"category\":\"correctness\",\"file\":\"server/src/external/assistant-start/start-route.ts\",\"line\":325,\"finding\":\"If the key becomes stranded between preflight and spawn, the guarded spawn throws PtyStrandedError and the route answers 500 pty_spawn_failed instead of 409. The preflight 409 body uses message while terminal routes use detail.\",\"suggestion\":\"Map PtyStrandedError in the spawn catch to the same 409 and use detail in both.\"},\n{\"severity\":\"low\",\"category\":\"correctness\",\"file\":\"server/src/pty-host/select-pty-spawn.ts\",\"line\":78,\"finding\":\"The wildcard is set whenever the hosted-keys file is missing/corrupt and the host.json pid is alive, even when connectOrStartHost then reaches the host. With keep off, every keyed terminal is refused until the first ensureAllowed clears it; if inspect exceeds the 2.5 s budget every open is refused.\",\"suggestion\":\"After a successful connect settle the inventory at boot in every mode, or set the wildcard only after the connect failed.\"},\n{\"severity\":\"low\",\"category\":\"correctness\",\"file\":\"server/src/pty-host/hosted-keys-store.ts\",\"line\":90,\"finding\":\"A persistent write failure retries every 500 ms forever with a log line each time; the retry timer is unref'd and nothing flushes at shutdown, so a pending reserve is lost on exit; each reserve locks and writes synchronously on the spawn path.\",\"suggestion\":\"Log first failure and recovery only, back off, and do a synchronous final flush at shutdown when a retry is pending.\"},\n{\"severity\":\"low\",\"category\":\"readability\",\"file\":\"server/src/terminal/pty-manager.ts\",\"line\":356,\"finding\":\"Two field declarations are squeezed onto one line to keep the file at its baseline count of 1366 lines.\",\"suggestion\":\"One declaration per line and offset the line count with a real reduction.\"},\n{\"severity\":\"low\",\"category\":\"readability\",\"file\":\"server/src/pty-host/select-pty-spawn.test.ts\",\"line\":20,\"finding\":\"setup() creates a mkdtempSync data dir per call and never removes it.\",\"suggestion\":\"Collect and rmSync in afterEach.\"}],\n\"notes\":\"DO-NOT #5, #6, #17 hold. inspectHost's keep=false link cannot end a session. negotiateHost and the async WS factory are correct.\"}\n"
+        }
+      ]
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 5,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "concurrency & ordering",
+          "file": "server/src/pty-host/stranded-guard.ts:74-84",
+          "line": null,
+          "finding": "Claim under doubt: a key is only freed once it is confirmed gone — StrandedGuard.resolve() takes the host list at t0, then after the await frees every key in this.keys NOW that is missing from the t0 list. A key stranded during the await is judged against a list that predates it, released, and then spawns in-process beside the live detached session.",
+          "suggestion": "Copy the stranded keys before calling inspect() and only release keys stranded before the snapshot; test it.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "boundary & contract",
+          "file": "host-launcher.ts:112-116",
+          "line": null,
+          "finding": "Claim under doubt: gone is authoritative; inspectHost never creates a token — The endpoint is derived from the token file. A deleted token returns gone; a truncated token makes readOrCreateToken rewrite it; a tmp-cleaned POSIX socket gives ENOENT while the host lives. clearGone then frees every stranded key.",
+          "suggestion": "Downgrade gone to unresolved when the token is missing or short; read the token read-only.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "reversibility / fail-closed",
+          "file": "stranded-guard.ts:75, host-runtime.ts",
+          "line": null,
+          "finding": "Claim under doubt: unresolved is never treated as gone — hostPidAlive returns false when host.json is unreadable, while pruneOldRuntimes treats unreadable as running; an unresolved probe with an unreadable host.json releases every stranded key.",
+          "suggestion": "Treat an unreadable host.json as alive.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "hidden coupling & blast radius",
+          "file": "hosted-keys-store.ts:58-96",
+          "line": null,
+          "finding": "Claim under doubt: hosted-keys.json is a safe multi-writer mirror — Each flush writes the whole in-memory set, so with two servers on one data dir the last writer wins; reserve() never fails the spawn when the write fails, so write-ahead is best effort.",
+          "suggestion": "Merge a delta under the lock, one file per server, or document one server per data dir.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "reversibility",
+          "file": "select-pty-spawn.ts:68-77",
+          "line": null,
+          "finding": "Claim under doubt: a refused key is never refused forever — If manager.adopt returns null after adoptOne, the proxy stays registered on the link and later adoptOne answers refused, so the key stays refused for the server lifetime.",
+          "suggestion": "Release the attach when manager.adopt returns null.",
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-17T06:53:43.300534+00:00",
+      "disposition": "Addressed in the next commit: high (key set snapshotted before inspect, new guard tests), gone-from-token (missing or short token is now unresolved), unreadable host.json (counts as running). Documented, not changed: last-writer-wins across servers (one server per data dir) and the failed-adopt attach (low); both listed in architecture.md.",
+      "recorded_by": "doubt-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "e91d5d8a61b0826ff40e2ebec7b54babf063cffd",
+      "payload_sha256": "47dfadf52ae981ca340da9042d7b7929a84068292d5aa7ee5f23051ecc17a5de",
+      "payload_reviewed_commit": "e91d5d8a61b0826ff40e2ebec7b54babf063cffd"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "test / spec",
+          "file": "entire diff (no `.test.ts` files present)",
+          "line": null,
+          "finding": "The spec mandates tests for essentially every acceptance criterion: AC-1 must run against a genuine host process rewritten to v3 wire behaviour (reconciliation item 9, \"not a mock, not a copy of old sources\"), AC-2's handshake must be \"pinned by a test\" (`host-protocol-compat.test.ts` is referenced in a comment in `protocol.ts` but not added), AC-3/4/5 each need a behavioral test, and AC-6 requires \"each with a test\" for the carried fixes (killRequested grace, prune pid check, weak assertion in `host-real.integration.test.ts`). The diff contains zero tests. Nothing in the diff prevents a broken implementation from shipping.",
+          "suggestion": "Add the pinned handshake test, the real v3-host process test for AC-1, and tests for the hosted-keys store, stranded guard, and the carried fixes before this is reviewable against its acceptance criteria.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "server/src/pty-host/select-pty-spawn.ts (spawn catch block, `if (keep && opts.key && !hostedKeys.has(opts.key)) store.release(opts.key);`)",
+          "line": null,
+          "finding": "When `h.spawn` throws, the key reserved write-ahead is released. But a throw from the host spawn can happen after the spawn frame was written (socket write error / link death mid-call), in which case the session may be live in the host. Releasing the reservation re-opens exactly the DO-NOT #5 window the write-ahead exists to close: the subsequent in-process fallback spawns a second terminal beside a possibly-live hosted session.",
+          "suggestion": "On a spawn throw, don't release — check `h.isDead()`; if the link is dead, `guard.strand([opts.key])` (keep the reservation) instead of releasing. Only release when the link is provably alive and the refusal is confirmed (e.g. `key_busy` before any frame was sent).",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "server/src/pty-host/select-pty-spawn.ts (`adoptSessions`: `if (!keep) return [];` placed before `manager = m;`)",
+          "line": null,
+          "finding": "manager` is only assigned inside the keep branch of `adoptSessions`, so in hosted-but-not-keep mode `manager` stays `null` forever and the guard's `adopt` callback always returns `false`. A key left in the file by a previous keep run whose session the host still holds can then never be resolved by adoption — it stays stranded (or blocks the terminal) until the host's 6 h TTL ends it, even though reconciliation item 6 says the on-demand adopt re-attaches regardless. The guard file read is deliberately mode-independent (reconciliation item 1); the adopt path should be too.",
+          "suggestion": "Set `manager = m` before the `!keep` early return (or pass the manager in at construction), so `ensureAllowed` can adopt a stranded session even when this server runs with keep off.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": "server/src/terminal/routes.ts (`upgradeWebSocket(async (c) => { … })`)",
+          "line": null,
+          "finding": "The WS upgrade factory is now async. The pre-existing, explicitly pinned validation-timing contract says a throw must happen synchronously before the factory returns, or the client only sees a closed already-upgraded socket. With an async factory, a rejection (including the new `origin_not_allowed`/`task_not_found` throws, which are now inside the async body) is a rejected Promise delivered to the adapter, not a synchronous throw — whether Hono's `upgradeWebSocket` rejects the HTTP Upgrade for an async factory depends entirely on the adapter version, and the diff rewrites the contract comment to assert it works without evidence. If it doesn't, every WS rejection silently degrades to an upgraded-then-closed socket.",
+          "suggestion": "Verify the adapter awaits the factory and rejects the Upgrade on rejection (add a test that an origin-refused or stranded upgrade produces an HTTP error, not a closed 101). If it doesn't, do the preflight outside the factory (e.g. in a middleware before `upgradeWebSocket`) so the factory stays synchronous.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "server/src/pty-host/stranded-guard.ts (`resolve`: `if (r.status === \"unresolved\" && !this.d.pidAlive()) { this.clearGone(); … }`)",
+          "line": null,
+          "finding": "An unresolved host is declared \"gone\" whenever `host.json` is missing or unreadable (`hostPidAlive` returns false when the file is absent). A live host whose `host.json` was lost, deleted by cleanup, or written by a differently-packaged build would then be treated as confirmed gone, un-stranding every key and allowing a second Claude beside live sessions — the exact DO-NOT #5 failure this change exists to prevent. Spec item 4 says the endpoint is authoritative and the pid is only a secondary signal; using \"no pid record\" as confirmation of gone inverts that.",
+          "suggestion": "Only treat `unresolved` as gone when a pid is recorded and that pid is confirmed dead; missing/unreadable `host.json` should remain unresolved (refuse).",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "spec",
+          "file": "server/src/external/assistant-work/session-start.ts (`refuse(\"start_failed\", (err as Error).message)`)",
+          "line": null,
+          "finding": "Reconciliation item 7 says the assistant-work refusal is a plain `start_failed` whose \"contract carries no message\", yet the diff passes the stranded message into `refuse`. If `refuse` includes the message in the response, the error contract for Leadwright changes shape (and leaks internal PTY-host wording). Minor, but it contradicts the stated contract.",
+          "suggestion": "Pass no message (or confirm `refuse` discards it) so the published contract is untouched.",
+          "source": "external-review"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-17T06:50:10.049197+00:00",
+      "disposition": "Both legs revise. Fixed: first open after a link loss now checks the host at once; the adopt table is set in every mode. Rest accepted by design (spec items 2-6: in-memory source of truth with retry, pid fallback for an unresolved host, mode-independent boot probe deferred, WS refusal text carried by prewarm) or reviewer did not receive the test diff (only source was sent).",
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Findings\n\n- Category: test / spec — Severity: high\n  File: entire diff (no `*.test.ts` files present)\n  Finding: The spec mandates tests for essentially every acceptance criterion: AC-1 must run against a genuine host process rewritten to v3 wire behaviour (reconciliation item 9, \"not a mock, not a copy of old sources\"), AC-2's handshake must be \"pinned by a test\" (`host-protocol-compat.test.ts` is referenced in a comment in `protocol.ts` but not added), AC-3/4/5 each need a behavioral test, and AC-6 requires \"each with a test\" for the carried fixes (killRequested grace, prune pid check, weak assertion in `host-real.integration.test.ts`). The diff contains zero tests. Nothing in the diff prevents a broken implementation from shipping.\n  Suggestion: Add the pinned handshake test, the real v3-host process test for AC-1, and tests for the hosted-keys store, stranded guard, and the carried fixes before this is reviewable against its acceptance criteria.\n\n- Category: bug — Severity: medium\n  File: server/src/pty-host/select-pty-spawn.ts (spawn catch block, `if (keep && opts.key && !hostedKeys.has(opts.key)) store.release(opts.key);`)\n  Finding: When `h.spawn` throws, the key reserved write-ahead is released. But a throw from the host spawn can happen after the spawn frame was written (socket write error / link death mid-call), in which case the session may be live in the host. Releasing the reservation re-opens exactly the DO-NOT #5 window the write-ahead exists to close: the subsequent in-process fallback spawns a second terminal beside a possibly-live hosted session.\n  Suggestion: On a spawn throw, don't release — check `h.isDead()`; if the link is dead, `guard.strand([opts.key])` (keep the reservation) instead of releasing. Only release when the link is provably alive and the refusal is confirmed (e.g. `key_busy` before any frame was sent).\n\n- Category: bug — Severity: medium\n  File: server/src/pty-host/select-pty-spawn.ts (`adoptSessions`: `if (!keep) […truncated]\n\n[openai] - **Category** spec · **Severity** high · `server/src/pty-host/select-pty-spawn.ts:136`  \n  **Finding** The write-ahead reservation can fail silently. If the file lock is held or the write fails, `reserve()` schedules a retry and returns. The spawn frame goes out immediately. If the server dies before the retry, a previously valid file can omit the live key, allowing a second terminal on restart.  \n  **Suggestion** Require a successful file commit before sending a keyed keep-mode spawn. Retry lock contention through the serialized writer and refuse the spawn if the reservation cannot be committed.\n\n- **Category** spec · **Severity** high · `server/src/pty-host/stranded-guard.ts:74`  \n  **Finding** An unresolved endpoint probe clears the guard when the PID check returns false. A live host can time out while `host.json` is missing, unreadable, or stale. The next spawn can then start a second terminal. `inspectHost()` also reports `gone` when the token file is missing, without establishing that the endpoint is gone.  \n  **Suggestion** Preserve the guard on timeouts and missing or unreadable endpoint metadata. Clear it only after a definitive endpoint failure or an authenticated inventory that excludes the key.\n\n- **Category** spec · **Severity** high · `server/src/pty-host/select-pty-spawn.ts:76`  \n  **Finding** Boot reconciliation depends on a PID check when the file is missing or corrupt, and the only authenticated inventory reconciliation runs after keep-mode adoption. After a keep run with no usable inventory, switching keep mode off can therefore leave the guard empty while a live host still holds a task, for example if `host.json` is missing. Also, when a wildcard check later obtains a list, it updates only the guard, so keep mode can retain a valid file that omits those discovered keys.  \n  **Suggestion** Inspect the endpoint at boot independently of the keep setting, reconcile every keyed session from an authenticated list, and persist that invento […truncated]",
+      "verdicts": {
+        "openai": "revise",
+        "glm": "revise"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-17T06:37:57.775356+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "185699c41a8f418f83cbf0584e401199e093718b",
+      "payload_sha256": "3b6f5bc85be2caba66b4716db8e437fe1f2a111310d5a04921d302152e6812b4",
+      "payload_reviewed_commit": "185699c41a8f418f83cbf0584e401199e093718b",
+      "superseded": [
+        {
+          "review_type": "spec",
+          "status": "not_run",
+          "findings_count": 5,
+          "findings": [
+            {
+              "severity": null,
+              "category": "missing",
+              "file": "server/src/external/assistant-work/session-start.ts:109 (spawn without preflight; not in the diff at all)",
+              "line": null,
+              "finding": "Only one of the two assistant claude start routes is gated. start-in-terminal awaits ptyManager.preflight, but POST /api/external/assistant-work (session-start.ts) calls ptyManager.spawn with no preflight, and its ptyManager dependency type does not include preflight. On a first upgrade, when the keys file is missing or unreadable and the host pid is alive, the guard refuses every task (wildcard). A brand-new assistant-work card gets no session from this route; the synchronous refuse() turns the start down as start_failed, not 409 terminal_still_running. The wildcard stays until some other route runs ensureAllowed and narrows it. — spec: .shipwright/planning/iterate/2026-12-17-pty-host-stranded-sessions.md:L55 (reconciliation 6: the gate is 'awaited before every creation path: WS upgrade, prewarm, paste-image, and the two assistant claude start routes') + L56 (reconciliation 7: 409 terminal_still_running on 'the claude start routes')",
+              "suggestion": ".shipwright/planning/iterate/2026-12-17-pty-host-stranded-sessions.md:L55 (reconciliation 6: the gate is 'awaited before every creation path: WS upgrade, prewarm, paste-image, and the two assistant claude start routes') + L56 (reconciliation 7: 409 terminal_still_running on 'the claude start routes')",
+              "source": "spec-reviewer"
+            },
+            {
+              "severity": null,
+              "category": "unfaithful",
+              "file": "server/src/terminal/routes.ts:354-370",
+              "line": null,
+              "finding": "paste-image awaits the preflight, but the surrounding bare catch {} swallows PtyStrandedError (meta = undefined). The route then answers 200 with ptyWritten=false, never 409 terminal_still_running. terminal-stranded.test.ts covers prewarm and WS upgrade only. No test covers paste-image or the start-in-terminal 409. — spec: .shipwright/planning/iterate/2026-12-17-pty-host-stranded-sessions.md:L56 (reconciliation 7)",
+              "suggestion": ".shipwright/planning/iterate/2026-12-17-pty-host-stranded-sessions.md:L56 (reconciliation 7)",
+              "source": "spec-reviewer"
+            },
+            {
+              "severity": null,
+              "category": "unfaithful",
+              "file": "server/src/pty-host/host-launcher.ts:110-121 (inspectHost) and server/src/pty-host/stranded-guard.ts:60-73 (resolve)",
+              "line": null,
+              "finding": "Nothing enforces a budget. ensureAllowed -> inspectHost can take up to 1.5 s per protocol in negotiateHost (2 versions), then up to 5 s for the list, then up to 5 s for adoptOne: roughly 10-15 s in the worst case on a terminal-open path. The WS upgrade factory awaits all of it. — spec: .shipwright/planning/iterate/2026-12-17-pty-host-stranded-sessions.md:L55 (reconciliation 6: on-demand gate 'budget about 2 s')",
+              "suggestion": ".shipwright/planning/iterate/2026-12-17-pty-host-stranded-sessions.md:L55 (reconciliation 6: on-demand gate 'budget about 2 s')",
+              "source": "spec-reviewer"
+            },
+            {
+              "severity": null,
+              "category": "missing",
+              "file": "server/src/index.ts:115",
+              "line": null,
+              "finding": "Not changing the predicate is in line with the spec. But no test pins isKnownTask = sdkSessionsStore.get(key) !== undefined to the same store the terminal routes use. The only adoptSessions tests pass literal lambdas, so they never check the index.ts wiring. — spec: .shipwright/planning/iterate/2026-12-17-pty-host-stranded-sessions.md:L24 (design 6: boot task predicate 'pinned by a restart test')",
+              "suggestion": ".shipwright/planning/iterate/2026-12-17-pty-host-stranded-sessions.md:L24 (design 6: boot task predicate 'pinned by a restart test')",
+              "source": "spec-reviewer"
+            },
+            {
+              "severity": null,
+              "category": "missing",
+              "file": ".shipwright/planning/iterate/2026-12-16-pty-host-readopt-on-boot.md:97",
+              "line": null,
+              "finding": "The diff contains no spec or doc change. The pruning text the code fix makes wrong is still in place: 2026-12-16-pty-host-readopt-on-boot.md:L97 'a crashed host's leftover file pauses it until a host exits cleanly'. The architecture.md L390 entry does not mention the own-session exemption, protocol_mismatch, the hosted-keys file or the stranded refusal. — spec: .shipwright/planning/iterate/2026-12-17-pty-host-stranded-sessions.md:L23 (design 5: 'spec wording (own-session key_busy exemption, pruning); document the boot wait')",
+              "suggestion": ".shipwright/planning/iterate/2026-12-17-pty-host-stranded-sessions.md:L23 (design 5: 'spec wording (own-session key_busy exemption, pruning); document the boot wait')",
+              "source": "spec-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-17T06:37:52.147811+00:00",
+          "disposition": "closed by reason_code stage-1-rejected",
+          "recorded_by": "spec-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": "{\n  \"stage\": \"spec-compliance\",\n  \"verdict\": \"REJECT\",\n  \"spec_citations\": [\n    {\n      \"spec_ref\": \".shipwright/planning/iterate/2026-12-17-pty-host-stranded-sessions.md:L55 (reconciliation 6: the gate is 'awaited before every creation path: WS upgrade, prewarm, paste-image, and the two assistant claude start routes') + L56 (reconciliation 7: 409 terminal_still_running on 'the claude start routes')\",\n      \"divergence\": \"Only one of the two assistant claude start routes is gated. start-in-terminal awaits ptyManager.preflight, but POST /api/external/assistant-work (session-start.ts) calls ptyManager.spawn with no preflight, and its ptyManager dependency type does not include preflight. On a first upgrade, when the keys file is missing or unreadable and the host pid is alive, the guard refuses every task (wildcard). A brand-new assistant-work card gets no session from this route; the synchronous refuse() turns the start down as start_failed, not 409 terminal_still_running. The wildcard stays until some other route runs ensureAllowed and narrows it.\",\n      \"diff_location\": \"server/src/external/assistant-work/session-start.ts:109 (spawn without preflight; not in the diff at all)\",\n      \"kind\": \"missing\"\n    },\n    {\n      \"spec_ref\": \".shipwright/planning/iterate/2026-12-17-pty-host-stranded-sessions.md:L56 (reconciliation 7)\",\n      \"divergence\": \"paste-image awaits the preflight, but the surrounding bare catch {} swallows PtyStrandedError (meta = undefined). The route then answers 200 with ptyWritten=false, never 409 terminal_still_running. terminal-stranded.test.ts covers prewarm and WS upgrade only. No test covers paste-image or the start-in-terminal 409.\",\n      \"diff_location\": \"server/src/terminal/routes.ts:354-370\",\n      \"kind\": \"unfaithful\"\n    },\n    {\n      \"spec_ref\": \".shipwright/planning/iterate/2026-12-17-pty-host-stranded-sessions.md:L55 (reconciliation 6: on-demand gate 'budget about 2 s')\",\n      \"divergence\": \"Nothing enforces a budget. ensureAllowed -> inspectHost can take up to 1.5 s per protocol in negotiateHost (2 versions), then up to 5 s for the list, then up to 5 s for adoptOne: roughly 10-15 s in the worst case on a terminal-open path. The WS upgrade factory awaits all of it.\",\n      \"diff_location\": \"server/src/pty-host/host-launcher.ts:110-121 (inspectHost) and server/src/pty-host/stranded-guard.ts:60-73 (resolve)\",\n      \"kind\": \"unfaithful\"\n    },\n    {\n      \"spec_ref\": \".shipwright/planning/iterate/2026-12-17-pty-host-stranded-sessions.md:L24 (design 6: boot task predicate 'pinned by a restart test')\",\n      \"divergence\": \"Not changing the predicate is in line with the spec. But no test pins isKnownTask = sdkSessionsStore.get(key) !== undefined to the same store the terminal routes use. The only adoptSessions tests pass literal lambdas, so they never check the index.ts wiring.\",\n      \"diff_location\": \"server/src/index.ts:115\",\n      \"kind\": \"missing\"\n    },\n    {\n      \"spec_ref\": \".shipwright/planning/iterate/2026-12-17-pty-host-stranded-sessions.md:L23 (design 5: 'spec wording (own-session key_busy exemption, pruning); document the boot wait')\",\n      \"divergence\": \"The diff contains no spec or doc change. The pruning text the code fix makes wrong is still in place: 2026-12-16-pty-host-readopt-on-boot.md:L97 'a crashed host's leftover file pauses it until a host exits cleanly'. The architecture.md L390 entry does not mention the own-session exemption, protocol_mismatch, the hosted-keys file or the stranded refusal.\",\n      \"diff_location\": \".shipwright/planning/iterate/2026-12-16-pty-host-readopt-on-boot.md:97\",\n      \"kind\": \"missing\"\n    }\n  ],\n  \"summary\": \"REJECT: 5 divergences. The core is built and tested. Missing: the assistant-work route has no gate; paste-image and start-in-terminal do not get the 409 mapping or tests; the ~2 s on-demand budget is not enforced; there is no restart test for the boot predicate; the item-5 doc wording is absent.\",\n  \"reviewed_commit\": \"a8 […truncated]",
+          "model_tier": "opus",
+          "reason_code": "stage-1-rejected",
+          "verdict": "reject",
+          "reviewed_commit": "a825bd5f3e1cf8e372b91c29e1b805d0e97ddec1",
+          "payload_sha256": "b327239262c1b86c6f99676d248a953c8f319c9e5432f11e98d197c964f1f6be",
+          "payload_reviewed_commit": "a825bd5f3e1cf8e372b91c29e1b805d0e97ddec1",
+          "rejection_reply": "{\n  \"stage\": \"spec-compliance\",\n  \"verdict\": \"REJECT\",\n  \"spec_citations\": [\n    {\n      \"spec_ref\": \".shipwright/planning/iterate/2026-12-17-pty-host-stranded-sessions.md:L55 (reconciliation 6: the gate is 'awaited before every creation path: WS upgrade, prewarm, paste-image, and the two assistant claude start routes') + L56 (reconciliation 7: 409 terminal_still_running on 'the claude start routes')\",\n      \"divergence\": \"Only one of the two assistant claude start routes is gated. start-in-terminal awaits ptyManager.preflight, but POST /api/external/assistant-work (session-start.ts) calls ptyManager.spawn with no preflight, and its ptyManager dependency type does not include preflight. On a first upgrade, when the keys file is missing or unreadable and the host pid is alive, the guard refuses every task (wildcard). A brand-new assistant-work card gets no session from this route; the synchronous refuse() turns the start down as start_failed, not 409 terminal_still_running. The wildcard stays until some other route runs ensureAllowed and narrows it.\",\n      \"diff_location\": \"server/src/external/assistant-work/session-start.ts:109 (spawn without preflight; not in the diff at all)\",\n      \"kind\": \"missing\"\n    },\n    {\n      \"spec_ref\": \".shipwright/planning/iterate/2026-12-17-pty-host-stranded-sessions.md:L56 (reconciliation 7)\",\n      \"divergence\": \"paste-image awaits the preflight, but the surrounding bare catch {} swallows PtyStrandedError (meta = undefined). The route then answers 200 with ptyWritten=false, never 409 terminal_still_running. terminal-stranded.test.ts covers prewarm and WS upgrade only. No test covers paste-image or the start-in-terminal 409.\",\n      \"diff_location\": \"server/src/terminal/routes.ts:354-370\",\n      \"kind\": \"unfaithful\"\n    },\n    {\n      \"spec_ref\": \".shipwright/planning/iterate/2026-12-17-pty-host-stranded-sessions.md:L55 (reconciliation 6: on-demand gate 'budget about 2 s')\",\n      \"divergence\": \"Nothing enforces a budget. ensureAllowed -> inspectHost can take up to 1.5 s per protocol in negotiateHost (2 versions), then up to 5 s for the list, then up to 5 s for adoptOne: roughly 10-15 s in the worst case on a terminal-open path. The WS upgrade factory awaits all of it.\",\n      \"diff_location\": \"server/src/pty-host/host-launcher.ts:110-121 (inspectHost) and server/src/pty-host/stranded-guard.ts:60-73 (resolve)\",\n      \"kind\": \"unfaithful\"\n    },\n    {\n      \"spec_ref\": \".shipwright/planning/iterate/2026-12-17-pty-host-stranded-sessions.md:L24 (design 6: boot task predicate 'pinned by a restart test')\",\n      \"divergence\": \"Not changing the predicate is in line with the spec. But no test pins isKnownTask = sdkSessionsStore.get(key) !== undefined to the same store the terminal routes use. The only adoptSessions tests pass literal lambdas, so they never check the index.ts wiring.\",\n      \"diff_location\": \"server/src/index.ts:115\",\n      \"kind\": \"missing\"\n    },\n    {\n      \"spec_ref\": \".shipwright/planning/iterate/2026-12-17-pty-host-stranded-sessions.md:L23 (design 5: 'spec wording (own-session key_busy exemption, pruning); document the boot wait')\",\n      \"divergence\": \"The diff contains no spec or doc change. The pruning text the code fix makes wrong is still in place: 2026-12-16-pty-host-readopt-on-boot.md:L97 'a crashed host's leftover file pauses it until a host exits cleanly'. The architecture.md L390 entry does not mention the own-session exemption, protocol_mismatch, the hosted-keys file or the stranded refusal.\",\n      \"diff_location\": \".shipwright/planning/iterate/2026-12-16-pty-host-readopt-on-boot.md:97\",\n      \"kind\": \"missing\"\n    }\n  ],\n  \"summary\": \"REJECT: 5 divergences. The core is built and tested. Missing: the assistant-work route has no gate; paste-image and start-in-terminal do not get the 409 mapping or tests; the ~2 s on-demand budget is not enforced; there is no restart test for the boot predicate; the item-5 doc wording is absent.\",\n  \"reviewed_commit\": \"a825bd5f3e1cf8e372b91c29e1b805d0e97ddec1\"\n}"
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-17T06:12:13.767119+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-17T06:55:52.561099+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

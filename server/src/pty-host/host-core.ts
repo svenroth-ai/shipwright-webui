@@ -16,6 +16,7 @@ import { randomBytes } from "node:crypto";
 import { isClaudeProgram, isWhitelistedShell } from "../terminal/shell-kind.js";
 import {
   HOST_PROTOCOL_VERSION,
+  SUPPORTED_PROTOCOLS,
   validateClientFrame,
   type ClientFrame,
   type HostFrame,
@@ -86,6 +87,9 @@ const defaultIsDirectory = (p: string): boolean => {
   }
 };
 
+/** A kill the child survived must not block a respawn of its key forever. */
+const KILL_REQUEST_GRACE_MS = 15_000;
+
 /** How long an ownerless session whose kill was sent twice may stay in the table without an exit event. */
 const FORGET_GRACE_MS = 5_000;
 
@@ -93,7 +97,7 @@ export class PtyHostCore {
   private readonly sessions = new Map<string, Session>();
   private readonly authed = new Set<HostConn>();
   /** hello seen, auth not yet: the nonces and the policy of the connection. */
-  private readonly pending = new Map<HostConn, { cn: string; hn: string; keep: boolean }>();
+  private readonly pending = new Map<HostConn, { cn: string; hn: string; keep: boolean; protocol: number }>();
   /** Connections whose sessions outlive them (hello keep=true). Everyone else's end with the connection. */
   private readonly keepers = new Set<HostConn>();
   private readonly conns = new Set<HostConn>();
@@ -155,13 +159,19 @@ export class PtyHostCore {
       return;
     }
     if (frame.t === "hello") {
-      if (frame.protocol !== HOST_PROTOCOL_VERSION || this.authed.has(conn)) {
+      if (this.authed.has(conn)) {
         conn.send({ t: "error", code: "auth_failed", message: "hello rejected" });
         conn.close();
         return;
       }
+      if (!SUPPORTED_PROTOCOLS.includes(frame.protocol)) {
+        // Distinct from a wrong token (that is `auth_failed`, after the challenge): the client may retry with an older protocol.
+        conn.send({ t: "error", code: "protocol_mismatch", message: "unsupported protocol", hostProtocol: HOST_PROTOCOL_VERSION });
+        conn.close();
+        return;
+      }
       const hn = randomBytes(16).toString("hex");
-      this.pending.set(conn, { cn: frame.nonce, hn, keep: frame.keep === true });
+      this.pending.set(conn, { cn: frame.nonce, hn, keep: frame.keep === true, protocol: frame.protocol });
       conn.send({ t: "challenge", nonce: hn, proof: hostProof(this.opts.token, frame.nonce) });
       return;
     }
@@ -175,7 +185,7 @@ export class PtyHostCore {
       }
       this.authed.add(conn);
       if (p.keep) this.keepers.add(conn);
-      conn.send({ t: "ready", protocol: HOST_PROTOCOL_VERSION, hostVersion: this.opts.hostVersion, sessions: this.sessions.size });
+      conn.send({ t: "ready", protocol: p.protocol, hostVersion: this.opts.hostVersion, sessions: this.sessions.size });
       return;
     }
     if (!this.authed.has(conn)) {
@@ -211,7 +221,12 @@ export class PtyHostCore {
         s.pty.resize(frame.cols, frame.rows);
         s.info.cols = frame.cols;
         s.info.rows = frame.rows;
-      } else if (frame.t === "kill") { s.pty.kill(frame.signal); s.killRequested = true; } // flag only once the kill went through
+      } else if (frame.t === "kill") {
+        s.pty.kill(frame.signal);
+        s.killRequested = true; // flag only once the kill went through
+        const t = setTimeout(() => { s.killRequested = false; }, KILL_REQUEST_GRACE_MS); // a child that survives must not pin its key
+        t.unref?.();
+      }
       else if (frame.t === "pause") this.setPaused(s, true);
       else if (frame.t === "resume") this.setPaused(s, false);
     } catch (err) {

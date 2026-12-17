@@ -8,8 +8,20 @@
 
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-/** Bumped on any incompatible frame change. A host of another version is never reused for NEW sessions. */
-export const HOST_PROTOCOL_VERSION = 3;
+/**
+ * The protocol this build speaks. 4 differs from 3 ONLY in how a host answers a hello it cannot serve
+ * (`protocol_mismatch` instead of `auth_failed`); every frame is the same.
+ */
+export const HOST_PROTOCOL_VERSION = 4;
+
+/**
+ * Every protocol a host serves and a server may speak, newest first. A host answers a hello with the
+ * version the client offered, so a server of the previous build still works against a newer host and a new
+ * server keeps using an older host (its running sessions are never stranded by an update).
+ * RULE: a frame change must keep every listed version working, or drop the old one from this list on purpose.
+ * The handshake (`hello`, `challenge`, `auth`, `ready`) is frozen: pinned by host-protocol-compat.test.ts.
+ */
+export const SUPPORTED_PROTOCOLS: readonly number[] = [4, 3];
 
 /** A frame longer than this is a protocol violation (a pty chunk is far below it). */
 export const MAX_FRAME_BYTES = 4 * 1024 * 1024;
@@ -63,7 +75,7 @@ export type HostFrame =
   | { t: "spawned"; id: string; pid: number }
   | { t: "data"; id: string; data: string }
   | { t: "exit"; id: string; exitCode: number; signal?: number }
-  | { t: "error"; id?: string; code: string; message: string }
+  | { t: "error"; id?: string; code: string; message: string; hostProtocol?: number }
   | { t: "attached"; info: SessionInfo }
   | { t: "sessions"; items: SessionInfo[] };
 

@@ -1,0 +1,1 @@
+{"v":1,"id":"evt-60767bd944924c9c","ts":"2026-12-17T07:19:23.357992+00:00","type":"grade_snapshot","session":"d8e4dd1e-4a33-4dd2-948f-49ac43140fe6","grade":"A","score":98.4,"dirty":true,"lineage":"branch","branch":"iterate/pty-host-stranded-sessions","base":"286563922aed920163ac9debc37521534f9a3490","run":"_branch-iterate-pty-host-stranded-sessions"}

@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-17-pty-host-stranded-sessions",
+  "date": "2026-12-17",
+  "section": "Iterate - feature: PTY host sessions are never doubled after an update",
+  "title": "A terminal that may still run in the PTY host refuses a second terminal; hosts of an older protocol stay usable",
+  "context": "After a server update the new server could not talk to the kept host (protocol bump) or could not reach it. Resume then started a normal terminal beside the still-running one, so two Claude processes shared one session until the 6 h timeout.",
+  "decision": "Protocol 4 differs from 3 only in answering an unsupported hello with protocol_mismatch; both sides speak every version in SUPPORTED_PROTOCOLS. Hosted task keys are saved in hosted-keys.json before each keyed spawn. A StrandedGuard refuses a second terminal for a key that may still run (409 terminal_still_running) on every creation path and takes a held session over when its task is opened. A key is freed only by a refused endpoint with a readable token, a dead host pid, or a list without it.",
+  "consequences": "An update no longer strands kept sessions and a stranded task gets a clear refusal instead of a second Claude. Known limits: one server per data dir, assistant claude sessions are never adopted, the assistant-work route answers a plain start_failed, boot can wait about 11 s for a silent host, rolling back to a protocol 3 server works only for the hello. Keep stays opt-in.",
+  "rationale": "A version-tolerant handshake removes the usual trigger, and the persisted key list plus the guard close the remaining cases while keeping DO-NOT #5 enforced before any spawn.",
+  "rejected": "An end-terminal button (operator decision); killing old sessions at boot (defeats keep mode); a wildcard refusal without the key file (a smaller variant the internal architecture review called enough for a trial, kept as a judgement call).",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
+}

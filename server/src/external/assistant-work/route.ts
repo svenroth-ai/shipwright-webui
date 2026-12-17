@@ -41,7 +41,7 @@ export type WorkStore = Pick<SdkSessionsStore, "create" | "patch" | "delete" | "
 
 export interface WorkRouteDeps extends ProjectCheckDeps {
   store: WorkStore;
-  ptyManager: Pick<PtyManager, "get" | "spawn" | "kill">;
+  ptyManager: Pick<PtyManager, "get" | "spawn" | "kill"> & Partial<Pick<PtyManager, "preflight">>;
   verifyToken: (presented: string) => DaemonTokenCheck;
   claudeExecutable: () => ClaudeExecutable;
   ledger: Ledger;

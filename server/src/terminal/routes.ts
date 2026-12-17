@@ -45,6 +45,7 @@ import type {
   ShellKind,
 } from "./pty-manager.js";
 import { PtySpawnFailedError, quotePathForShell } from "./pty-manager.js";
+import { PtyStrandedError } from "./pty-create-gate.js";
 import {
   appendGitignoreLine,
   ImagePasteError,
@@ -205,6 +206,7 @@ export function createTerminalRoutes(deps: TerminalRoutesDeps) {
       if (!trustedCwd) return c.json({ error: "task_cwd_unresolvable" }, 404);
 
       try {
+        await ptyManager.preflight(taskId);
         // ptyManager.spawn() is the in-house pty API; `shell` is a whitelisted
         // shell binary NAME (ADR-067 basename-allowlist + loopback Origin gate),
         // NOT child_process({shell:true}). Semgrep false positive.
@@ -230,6 +232,7 @@ export function createTerminalRoutes(deps: TerminalRoutesDeps) {
         // iterate-2026-07-15 — a spawn failure is NOT a whitelist rejection: a
         // vanished cwd (267/ENOENT/ENOTDIR) → 409 task_cwd_unusable; anything
         // else (EMFILE/EPERM) → neutral 500 pty_spawn_failed.
+        if (err instanceof PtyStrandedError) return c.json({ error: err.code, detail: err.message }, 409);
         if (err instanceof PtySpawnFailedError) {
           return err.isLikelyCwdError
             ? c.json({ error: "task_cwd_unusable", detail: err.message }, 409)
@@ -348,6 +351,7 @@ export function createTerminalRoutes(deps: TerminalRoutesDeps) {
         let meta = ptyManager.get(taskId);
         if (!meta) {
           try {
+            await ptyManager.preflight(taskId);
             // ptyManager.spawn(): `shell` is a whitelisted binary NAME (ADR-067),
             // not child_process({shell:true}). Semgrep false positive.
             // nosemgrep: javascript.lang.security.audit.spawn-shell-true.spawn-shell-true
@@ -359,10 +363,9 @@ export function createTerminalRoutes(deps: TerminalRoutesDeps) {
                   ? { SHIPWRIGHT_SESSION_ID: task.sessionUuid }
                   : undefined,
             });
-          } catch {
-            // Spawn failure is non-fatal here — the file save still
-            // succeeds; the response will report ptyWritten=false.
-            meta = undefined;
+          } catch (e) {
+            if (e instanceof PtyStrandedError) throw e; // 409 below: a terminal of this task may still run
+            meta = undefined; // other spawn failures are non-fatal: the file save succeeds, ptyWritten=false
           }
         }
         const result = await savePastedImage({
@@ -388,6 +391,7 @@ export function createTerminalRoutes(deps: TerminalRoutesDeps) {
           deleted: result.prune.deleted,
         });
       } catch (err) {
+        if (err instanceof PtyStrandedError) return c.json({ error: err.code, detail: err.message }, 409);
         if (err instanceof ImagePasteError) {
           const status = err.code === "image_too_large" ? 413 : 400;
           return c.json({ error: err.code, detail: err.message }, status);
@@ -458,30 +462,24 @@ export function createTerminalRoutes(deps: TerminalRoutesDeps) {
 
     // --- GET /api/terminal/:taskId/ws — authoritative lifecycle entry ----
     //
-    // VALIDATION TIMING contract (external plan review HIGH #1,
-    // 2026-05-27): every reject-the-upgrade check below MUST throw
-    // synchronously inside the `upgradeWebSocket((c) => …)` factory
-    // BEFORE `buildWsHandlers` returns its handler object. A throw
-    // here rejects the HTTP Upgrade; a throw inside `onOpen` only
-    // closes an already-upgraded socket — silently from the client's
-    // perspective. Do NOT move any of these checks into the
-    // ws-upgrade-handler.ts body.
+    // VALIDATION TIMING contract (external plan review HIGH #1, 2026-05-27): every
+    // reject-the-upgrade check below MUST throw inside the `upgradeWebSocket(async (c) => …)`
+    // factory (the only await is the PTY-host preflight) BEFORE `buildWsHandlers` returns: a throw
+    // here rejects the HTTP Upgrade, one inside `onOpen` only closes an already-upgraded socket.
+    // Do NOT move these checks into the ws-upgrade-handler.ts body.
     app.get(
       "/api/terminal/:taskId/ws",
-      upgradeWebSocket((c) => {
+      upgradeWebSocket(async (c) => {
         const taskId = c.req.param("taskId");
         if (!taskId) throw new Error("missing_task_id");
         const origin = c.req.header("origin") ?? null;
         if (!allowedOrigins(origin)) {
-          // Refuse via upgrade rejection: throw so onError handles it,
-          // and the client sees the WS connection close immediately.
-          throw new Error("origin_not_allowed");
+          throw new Error("origin_not_allowed"); // upgrade rejection: the client sees the socket close at once
         }
         const task = store.get(taskId);
         if (!task) throw new Error("task_not_found");
         const trustedCwd = resolveTrustedCwd(task.cwd);
         if (!trustedCwd) throw new Error("task_cwd_unresolvable");
-
         const ctx: ValidatedWsUpgradeContext = {
           taskId,
           task,
@@ -495,6 +493,8 @@ export function createTerminalRoutes(deps: TerminalRoutesDeps) {
           scrollbackDirHint,
           resolveShell,
         };
+        // A terminal of this task may still run in the PTY host: take it over or refuse the upgrade.
+        await ptyManager.preflight(taskId).catch((err: unknown) => { throw err instanceof PtyStrandedError ? new Error(err.code) : err; });
         // iterate-2026-07-15 — `buildWsHandlers` calls `ptyManager.spawn()`
         // synchronously; if the cwd validated above but CreateProcess can't use
         // it (removed / delete-pending), it throws PtySpawnFailedError. Reject

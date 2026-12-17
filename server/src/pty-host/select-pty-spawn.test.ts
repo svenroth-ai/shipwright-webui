@@ -1,25 +1,33 @@
-import { describe, expect, it, vi } from "vitest";
+import { mkdtempSync, rmSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PtyHandleApi, PtySpawnFn } from "../terminal/pty-manager.js";
-import { selectPtySpawn, type HostHandle } from "./host-launcher.js";
+import { selectPtySpawn } from "./select-pty-spawn.js";
+import type { HostHandle } from "./host-launcher.js";
+import type { HostInspection } from "./stranded-guard.js";
 
 const fakeHandle = (tag: string): PtyHandleApi =>
   Object.assign({ onData: () => ({ dispose() {} }), onExit: () => ({ dispose() {} }), write() {}, resize() {}, kill() {} }, { tag }) as PtyHandleApi;
 
-function setup(over: { connect?: () => Promise<HostHandle>; enabled?: boolean; keepSessions?: boolean } = {}) {
+function setup(over: { connect?: () => Promise<HostHandle>; enabled?: boolean; keepSessions?: boolean; inspect?: () => Promise<HostInspection> } = {}) {
   const inProc: PtySpawnFn = vi.fn(() => fakeHandle("in-process"));
   const hostSpawn: PtySpawnFn = vi.fn(() => fakeHandle("hosted"));
   let dead = false;
   const detach = vi.fn();
-  const handle: HostHandle = { spawn: hostSpawn, isDead: () => dead, detach };
+  const handle: HostHandle = { spawn: hostSpawn, isDead: () => dead, detach, adoptDetached: async () => [], listSessions: async () => [], adoptOne: async () => "refused" };
   const connectHost = vi.fn(over.connect ?? (async () => handle));
   const log = vi.fn();
   const choice = selectPtySpawn({
-    enabled: over.enabled ?? true, keepSessions: over.keepSessions, dataDir: "x", distDir: "y", log,
-    inProcess: async () => inProc, connectHost,
+    enabled: over.enabled ?? true, keepSessions: over.keepSessions, dataDir: tmp(), distDir: "y", log,
+    inProcess: async () => inProc, connectHost, inspectHost: over.inspect,
   });
   return { choice, inProc, hostSpawn, connectHost, log, detach, kill: () => { dead = true; } };
 }
 const opts = { cwd: "." };
+const made: string[] = [];
+function tmp(): string { const d = mkdtempSync(path.join(os.tmpdir(), "sel-pty-")); made.push(d); return d; }
+afterEach(() => { for (const d of made.splice(0)) rmSync(d, { recursive: true, force: true }); });
 
 // @covers FR-01.28
 describe("selectPtySpawn", () => {
@@ -108,21 +116,24 @@ describe("selectPtySpawn", () => {
     c.spawn("pwsh", [], { cwd: ".", key: "task-a" });
     expect(t.hostSpawn).toHaveBeenCalledTimes(1);
     t.kill(); // link lost
-    expect(() => c.spawn("pwsh", [], { cwd: ".", key: "task-a" })).toThrow(/still be running in the pty host/);
+    expect(() => c.spawn("pwsh", [], { cwd: ".", key: "task-a" })).toThrow(/may still be running in the terminal host/);
     expect(t.inProc).not.toHaveBeenCalled();
     c.spawn("pwsh", [], { cwd: ".", key: "task-b" });
     expect(t.inProc).toHaveBeenCalledTimes(1);
   });
 
+  // A refused spawn may be key_busy, so the task is guarded until the host's own list shows no session of it; after that the fallback runs.
   it("keep mode: a spawn the host refused (exit -1 on a live link) does not block the in-process fallback later", async () => {
     let exitCb: (e: { exitCode: number }) => void = () => {};
-    const t = setup({ keepSessions: true });
+    const t = setup({ keepSessions: true, inspect: async () => ({ status: "alive", sessions: [] }) });
     (t.hostSpawn as unknown as { mockImplementation(f: () => PtyHandleApi): void }).mockImplementation(() =>
       ({ onData: () => ({ dispose() {} }), onExit: (cb: typeof exitCb) => { exitCb = cb; return { dispose() {} }; }, write() {}, resize() {}, kill() {} }) as PtyHandleApi);
     const c = await t.choice;
     c.spawn("pwsh", [], { cwd: ".", key: "task-r" });
     exitCb({ exitCode: -1 }); // refused by the host, link still alive
     t.kill();
+    expect(() => c.spawn("pwsh", [], { cwd: ".", key: "task-r" })).toThrow(/may still be running/); // might be key_busy
+    await c.ensureTerminalAllowed("task-r"); // the host holds nothing for it
     expect(() => c.spawn("pwsh", [], { cwd: ".", key: "task-r" })).not.toThrow();
     expect(t.inProc).toHaveBeenCalledTimes(1);
   });
@@ -137,7 +148,7 @@ describe("selectPtySpawn", () => {
     c.spawn("pwsh", [], { cwd: ".", key: "task-k" }); // B (A was killed in between)
     exits[0]!({ exitCode: 0 }); // A's late natural exit
     t.kill();
-    expect(() => c.spawn("pwsh", [], { cwd: ".", key: "task-k" })).toThrow(/still be running in the pty host/);
+    expect(() => c.spawn("pwsh", [], { cwd: ".", key: "task-k" })).toThrow(/may still be running in the terminal host/);
     expect(t.inProc).not.toHaveBeenCalled();
   });
 
@@ -151,7 +162,7 @@ describe("selectPtySpawn", () => {
     c.spawn("pwsh", [], { cwd: ".", key: "task-b" }); // B, refused with key_busy
     exits[1]!({ exitCode: -1 });
     t.kill();
-    expect(() => c.spawn("pwsh", [], { cwd: ".", key: "task-b" })).toThrow(/still be running in the pty host/);
+    expect(() => c.spawn("pwsh", [], { cwd: ".", key: "task-b" })).toThrow(/may still be running in the terminal host/);
   });
 
   it("without keep mode nothing is adopted", async () => {

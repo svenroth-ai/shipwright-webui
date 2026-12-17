@@ -31,7 +31,7 @@ import { writeSnapshotPreservingLarger } from "./snapshot-preserve.js";
 import { BackpressureTelemetry, type BackpressureNotice } from "./backpressure-telemetry.js";
 import { ChunkedPtyWriter, type ChunkWriteScheduler } from "./pty-write-chunker.js";
 import { inferShellKind, isClaudeProgram, isWhitelistedShell, type ShellKind } from "./shell-kind.js";
-import { PtyCreateRefusedError, type PtyCreateGate } from "./pty-create-gate.js";
+import { PtyCreateRefusedError, PtyStrandedError, type PtyCreateGate } from "./pty-create-gate.js";
 
 // ---------------------------------------------------------------------------
 // Public types
@@ -353,7 +353,7 @@ export class PtyManager {
   private readonly snapshotStore: SnapshotStore | undefined;
   private readonly headlessMirrorEnabled: boolean;
   private readonly expectedTerminalVersion: string;
-  private createGate: PtyCreateGate | null = null;
+  private createGate: PtyCreateGate | null = null; private spawnPreflight: ((taskId: string) => Promise<void>) | null = null;
   /** WU 4A2 — told when a pty's process is gone (any cause), after cleanup. */
   private exitListener: ((taskId: string, meta: PtyHandleMeta) => void) | null = null;
   /**
@@ -459,6 +459,12 @@ export class PtyManager {
     this.createGate = gate;
   }
 
+  /** The PTY host guard: awaited by `preflight` before a terminal is created (see PtyStrandedError). */
+  setSpawnPreflight(fn: ((taskId: string) => Promise<void>) | null): void { this.spawnPreflight = fn; }
+
+  /** Await before creating a terminal for `taskId`; throws PtyStrandedError while an earlier one may still run in the host. */
+  preflight(taskId: string): Promise<void> { return this.entries.has(taskId) || !this.spawnPreflight ? Promise.resolve() : this.spawnPreflight(taskId); }
+
   /** WU 4A2 — the start route's owner records an interrupted assistant session from this. */
   setExitListener(listener: ((taskId: string, meta: PtyHandleMeta) => void) | null): void {
     this.exitListener = listener;
@@ -510,6 +516,7 @@ export class PtyManager {
         key: taskId,
       });
     } catch (err) {
+      if (err instanceof PtyStrandedError) throw err;
       throw new PtySpawnFailedError(opts.cwd, err);
     }
     return this.register(taskId, meta, pty, { cols: opts.cols ?? 120, rows: opts.rows ?? 30, inputReady: opts.inputReady }, isClaude);

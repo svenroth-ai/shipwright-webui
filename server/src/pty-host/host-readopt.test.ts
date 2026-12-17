@@ -1,3 +1,4 @@
+import { mkdtempSync } from "node:fs";
 /*
  * Re-adoption: a session that outlived its server is found by key, taken over by the next
  * server through the real HostLink + PtyHostCore, and works like a freshly spawned pty.
@@ -10,7 +11,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { HostLink, createHostSpawnFn } from "./host-client.js";
 import { PtyHostCore, type HostConn, type HostPty, type HostSpawnImpl } from "./host-core.js";
 import { HOST_PROTOCOL_VERSION, LineSplitter, clientMac, encodeFrame, tryParse, type HostFrame } from "./protocol.js";
-import { adoptAll, selectPtySpawn, type HostHandle } from "./host-launcher.js";
+import { adoptAll } from "./host-adopt.js";
+import { selectPtySpawn } from "./select-pty-spawn.js";
+import type { HostHandle } from "./host-launcher.js";
 import { PtyManager, type PtyHandleApi } from "../terminal/pty-manager.js";
 
 const TOKEN = "r".repeat(48);
@@ -231,10 +234,10 @@ describe("PTY host re-adoption", () => {
       ({ onData: () => ({ dispose() {} }), onExit: () => ({ dispose() {} }), write() {}, resize() {}, kill: vi.fn() }) as never;
     const gone = mk();
     const handle: HostHandle = {
-      spawn: () => mk(), isDead: () => false, detach: () => {},
+      spawn: () => mk(), isDead: () => false, detach: () => {}, listSessions: async () => [], adoptOne: async () => "refused",
       adoptDetached: async () => [{ info: { id: "x", pid: 1, kind: "shell", program: "pwsh", cwd: "/ok", cols: 80, rows: 24, key: "deleted-task" }, pty: gone }],
     };
-    const choice = await selectPtySpawn({ enabled: true, keepSessions: true, dataDir: "x", distDir: "y", log: () => {}, inProcess: async () => () => mk(), connectHost: async () => handle });
+    const choice = await selectPtySpawn({ enabled: true, keepSessions: true, dataDir: mkdtempSync(path.join(os.tmpdir(), "readopt-")), distDir: "y", log: () => {}, inProcess: async () => () => mk(), connectHost: async () => handle });
     const mgr = new PtyManager({ spawn: () => mk() });
     expect(await choice.adoptSessions(mgr, () => false)).toEqual([]);
     expect(gone.kill).toHaveBeenCalled();
@@ -273,15 +276,15 @@ describe("PTY host re-adoption", () => {
     const a = mk(); const dup = mk();
     const info = (key: string) => ({ id: key, pid: 1, kind: "shell" as const, program: "pwsh", cwd: "/ok", cols: 80, rows: 24, key });
     const handle: HostHandle = {
-      spawn: () => mk(), isDead: () => false, detach: () => {},
+      spawn: () => mk(), isDead: () => false, detach: () => {}, listSessions: async () => [], adoptOne: async () => "refused",
       adoptDetached: async () => [{ info: info("t1"), pty: a }, { info: info("t1"), pty: dup }],
     };
-    const choice = await selectPtySpawn({ enabled: true, keepSessions: true, dataDir: "x", distDir: "y", log: () => {}, inProcess: async () => () => mk(), connectHost: async () => handle });
+    const choice = await selectPtySpawn({ enabled: true, keepSessions: true, dataDir: mkdtempSync(path.join(os.tmpdir(), "readopt-")), distDir: "y", log: () => {}, inProcess: async () => () => mk(), connectHost: async () => handle });
     const mgr = new PtyManager({ spawn: () => mk() });
     expect(await choice.adoptSessions(mgr)).toEqual(["t1"]);
     expect(dup.kill).toHaveBeenCalled();
     expect(a.kill).not.toHaveBeenCalled();
-    const off = await selectPtySpawn({ enabled: false, dataDir: "x", distDir: "y", inProcess: async () => () => mk() });
+    const off = await selectPtySpawn({ enabled: false, dataDir: mkdtempSync(path.join(os.tmpdir(), "readopt-")), distDir: "y", inProcess: async () => () => mk() });
     expect(await off.adoptSessions(mgr)).toEqual([]);
   });
 });
