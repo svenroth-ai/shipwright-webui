@@ -1,0 +1,127 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-17-terminal-history",
+    "date": "2026-12-17",
+    "unit": {
+      "status": "passed",
+      "passed": 599,
+      "skipped": 0,
+      "total": 599
+    },
+    "integration": {
+      "status": "not_run"
+    },
+    "pgtap": {
+      "status": "not_run"
+    },
+    "e2e": {
+      "status": "passed",
+      "passed": 1,
+      "skipped": 0,
+      "total": 1
+    },
+    "design_fidelity": {
+      "status": "not_run"
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "history off: output, detach and stop write no snapshot or log, the running terminal still restores live",
+          "disposition": "tested",
+          "evidence": "server/src/terminal/terminal-history.test.ts 'history off writes nothing to disk' (passed in vitest evidence)"
+        },
+        {
+          "behavior": "enabled -> disabled -> restart: the old snapshot stays byte-identical, is not replayed, new output adds nothing, retention sweeps it",
+          "disposition": "tested",
+          "evidence": "server/src/terminal/terminal-history.test.ts 'transition enabled -> disabled -> restart' (passed)"
+        },
+        {
+          "behavior": "history off with no directory: clear answers 204 and neither clear nor attach creates the directory",
+          "disposition": "tested",
+          "evidence": "server/src/terminal/terminal-history.test.ts 'history off and no directory at all' (passed)"
+        },
+        {
+          "behavior": "history off: clear still removes a snapshot left from before the switch",
+          "disposition": "tested",
+          "evidence": "server/src/terminal/terminal-history.test.ts 'history off: clear still removes a snapshot left from before the switch' (passed)"
+        },
+        {
+          "behavior": "clear on a terminal that is not running deletes log and snapshot; the next attach replays nothing",
+          "disposition": "tested",
+          "evidence": "server/src/terminal/terminal-history.test.ts 'Clear history wipes the snapshot and the live screen' not-running case (passed)"
+        },
+        {
+          "behavior": "clear on a running terminal: next attach shows nothing from before, a later detach does not write the old screen back, new output is kept",
+          "disposition": "tested",
+          "evidence": "server/src/terminal/terminal-history.test.ts 'terminal running: next attach shows nothing from before the clear' (passed)"
+        },
+        {
+          "behavior": "clear wins against a detach flush parked before its write (parked-read gate, store write count 0)",
+          "disposition": "tested",
+          "evidence": "server/src/terminal/terminal-history.test.ts 'clear wins against a snapshot write already in flight' (passed; fails red with the fence disabled)"
+        },
+        {
+          "behavior": "clear wins against the exit finalize of a stopping terminal",
+          "disposition": "tested",
+          "evidence": "server/src/terminal/terminal-history.test.ts 'clear wins against the exit snapshot' (passed; fails red with the fence disabled)"
+        },
+        {
+          "behavior": "a failing log clear still wipes the snapshot and answers 500; an invalid task id answers 400 and touches nothing",
+          "disposition": "tested",
+          "evidence": "server/src/terminal/terminal-history.test.ts failing log clear and invalid task id cases (passed)"
+        },
+        {
+          "behavior": "mirror clear keeps mouse and bracketed-paste modes, wipes both buffers on the alternate screen, keeps post-clear output",
+          "disposition": "tested",
+          "evidence": "server/src/terminal/terminal-history-mirror.test.ts all cases (passed)"
+        },
+        {
+          "behavior": "retention sweep deletes old snapshots of inactive tasks with history on and off; young, active and running ones stay; oldest first and bounded",
+          "disposition": "tested",
+          "evidence": "server/src/terminal/snapshot-sweep.test.ts 'snapshot retention sweep' cases (passed)"
+        },
+        {
+          "behavior": "sweep re-checks age and activity inside the per-task queue; a fresh output log keeps the snapshot",
+          "disposition": "tested",
+          "evidence": "server/src/terminal/snapshot-sweep.test.ts re-check and fresh-log cases (passed)"
+        },
+        {
+          "behavior": "real browser: Clear on a running terminal, the next attach's replay frames carry nothing from before the clear",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/terminal-history-clear.spec.ts 'running terminal: Clear wipes the old screen for the next attach' (playwright passed, surface web)"
+        }
+      ],
+      "counts": {
+        "testable": 13,
+        "tested": 13,
+        "untestable": 0,
+        "untested_testable": 0
+      },
+      "enumeration_basis": {
+        "acs": 3,
+        "covered_acs": 3
+      }
+    },
+    "surface_verification": {
+      "surface": "web",
+      "runner": "node client/e2e/isolated-stack.mjs --project=chromium e2e/flows/terminal-history-clear.spec.ts",
+      "exit_code": 0,
+      "tests_run": 1,
+      "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\terminal-history\\.shipwright\\runs\\iterate-2026-12-17-terminal-history\\surface_verification.log",
+      "timestamp": "2026-12-17T22:08:00.736Z",
+      "attempts": 1
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-17-terminal-history",
+    "commit": "5e0b3e2e0cb3569b2dc2407b6380e2cc372dcb87",
+    "dirty": false,
+    "base": null,
+    "release": null
+  }
+}
