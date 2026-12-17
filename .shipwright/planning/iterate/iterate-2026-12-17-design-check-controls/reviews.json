@@ -34,25 +34,25 @@
       "findings": [
         {
           "severity": "low",
-          "category": "readability",
-          "file": "client/src/components/external/TerminalLaunchButton.tsx",
-          "line": 170,
-          "finding": "Non-blocking. The data-tooltip Copied! on the compact and solid variants almost never shows, because a click sets pressed in IconTooltipLayer. The visible Copied label at lg and up is the real feedback.",
-          "suggestion": "Optional: drop the Copied! data-tooltip. Do not hold the merge for it.",
+          "category": "correctness",
+          "file": "client/e2e/flows/design-check-controls.spec.ts",
+          "line": 306,
+          "finding": "The filled-tile exception is wider than the spec: filled = t.bg !== rgba(0, 0, 0, 0) accepts any title-bar tool with a background. Non-blocking: every tool is bordered today and a bordered tool must match the first one.",
+          "suggestion": "Use the filled branch only for the back arrow.",
           "source": "code-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-17T00:34:22.007613+00:00",
+      "completed_at": "2026-12-17T01:36:41.761698+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": "structured",
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "917bc2e81055c0f630589064d22bfac6d63e77c6",
-      "payload_sha256": "26cf788c410278702a0d75abd2a044dc808b052c4108ac9fc1424adf70f3b700",
-      "payload_reviewed_commit": "917bc2e81055c0f630589064d22bfac6d63e77c6",
+      "reviewed_commit": "07e85651f36a9d008e869bd91e627804870737d2",
+      "payload_sha256": "7c8feb46167f0c5b7b72ebd898c7f132b7f644155b99516b61bb2687d9c85185",
+      "payload_reviewed_commit": "07e85651f36a9d008e869bd91e627804870737d2",
       "superseded": [
         {
           "review_type": "code",
@@ -145,6 +145,60 @@
           "reviewed_commit": "137ad3d471cd7637e47d715e457978df748e9894",
           "payload_sha256": "d4a7e05d6ca935fd5e6c760bfe23c1f6f7769abd18315a30f079f93ad1106497",
           "payload_reviewed_commit": "137ad3d471cd7637e47d715e457978df748e9894",
+          "misfit_verdicts": [
+            {
+              "kind": "verdict",
+              "scope": "client/e2e/flows/117-board-desk.spec.ts::keeps the Commit column and the green Launch::FR-01.38",
+              "reason_code": "accept"
+            },
+            {
+              "kind": "verdict",
+              "scope": "client/src/components/external/TaskList.test.tsx::shows the green, labelled Launch of a card and keeps the Commit column from tablet width::FR-01.38",
+              "reason_code": "accept"
+            },
+            {
+              "kind": "verdict",
+              "scope": "client/src/components/shipslog/LogEntryRows.touch.test.tsx::keeps the raw state word for a mouse::FR-01.38",
+              "reason_code": "accept"
+            },
+            {
+              "kind": "verdict",
+              "scope": "client/src/lib/sessionStateLabel.test.ts::keeps the raw state word for a mouse::FR-01.38",
+              "reason_code": "accept"
+            },
+            {
+              "kind": "verdict",
+              "scope": "client/src/lib/sessionStateLabel.test.ts::reads as plain words on touch::FR-01.38",
+              "reason_code": "accept"
+            }
+          ]
+        },
+        {
+          "review_type": "code",
+          "status": "completed",
+          "findings_count": 1,
+          "findings": [
+            {
+              "severity": "low",
+              "category": "readability",
+              "file": "client/src/components/external/TerminalLaunchButton.tsx",
+              "line": 170,
+              "finding": "Non-blocking. The data-tooltip Copied! on the compact and solid variants almost never shows, because a click sets pressed in IconTooltipLayer. The visible Copied label at lg and up is the real feedback.",
+              "suggestion": "Optional: drop the Copied! data-tooltip. Do not hold the merge for it.",
+              "source": "code-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-17T00:34:22.007613+00:00",
+          "disposition": null,
+          "recorded_by": "code-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": null,
+          "model_tier": "opus",
+          "verdict": "pass",
+          "reviewed_commit": "917bc2e81055c0f630589064d22bfac6d63e77c6",
+          "payload_sha256": "26cf788c410278702a0d75abd2a044dc808b052c4108ac9fc1424adf70f3b700",
+          "payload_reviewed_commit": "917bc2e81055c0f630589064d22bfac6d63e77c6",
           "misfit_verdicts": [
             {
               "kind": "verdict",
