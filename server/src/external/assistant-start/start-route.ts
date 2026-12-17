@@ -265,7 +265,7 @@ export function createStartRouter(deps: StartRouteDeps): Hono {
       }
       // Start once across WebUI servers: the row says "started" under the lock before the process exists.
       try { await deps.ptyManager.preflight?.(taskId); } catch (err) { // a terminal of this task may still run in the PTY host
-        if (err instanceof PtyStrandedError) return c.json({ error: err.code, message: err.message }, 409);
+        if (err instanceof PtyStrandedError) return c.json({ error: err.code, detail: err.message }, 409);
         throw err;
       }
       let claim: Awaited<ReturnType<typeof claimStartSlot>>;
@@ -317,6 +317,7 @@ export function createStartRouter(deps: StartRouteDeps): Hono {
         const came = deps.ptyManager.get(taskId);
         if (came !== undefined) SPAWNED_RUNS.set(came, claim.record.runId);
         else await releaseStartSlot(deps.store, taskId, claim.record.runId, claim.prior).catch((e: unknown) => console.warn(`[assistant-start] task ${taskId}: failed start not taken back: ${(e as Error).message}`));
+        if (err instanceof PtyStrandedError) return c.json({ error: err.code, detail: err.message }, 409);
         if (err instanceof PtySpawnFailedError && err.isLikelyCwdError) {
           console.warn(`[assistant-start] ${err.message}`);
           return c.json({ error: "task_cwd_unusable" }, 409);

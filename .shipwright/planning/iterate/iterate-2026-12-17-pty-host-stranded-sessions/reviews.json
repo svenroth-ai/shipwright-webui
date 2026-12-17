@@ -97,15 +97,86 @@
     },
     "code": {
       "review_type": "code",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "not_run",
+      "findings_count": 7,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "correctness",
+          "file": "server/src/pty-host/select-pty-spawn.ts",
+          "line": 62,
+          "finding": "Once the host link is lost in keep mode, a key later confirmed gone is still refused until the server restarts: the release dep skips the work whenever hostedKeys.has(k) is true, so hostedKeys and the file entry are never cleared and the next spawn strands the key again. Breaks AC-4. Fails closed (DO-NOT #5 holds). No test covers link lost then host confirmed gone.",
+          "suggestion": "Drop the key from hostedKeys when the link is dead and the key is confirmed gone; add a stranded test: lose link, inspect gone, ensureTerminalAllowed, spawn goes through, file no longer holds the key.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "architecture",
+          "file": "server/src/pty-host/host-core.ts",
+          "line": 1,
+          "finding": "host-core.ts is 359 lines, over the 300 limit, with no bloat baseline entry; it was about 344 before the diff and grows by about 15.",
+          "suggestion": "Move handshake handling into its own module, or add a baseline entry with a deferred-plan reference.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/external/assistant-start/start-route.ts",
+          "line": 325,
+          "finding": "If the key becomes stranded between preflight and spawn, the guarded spawn throws PtyStrandedError and the route answers 500 pty_spawn_failed instead of 409. The preflight 409 body uses message while terminal routes use detail.",
+          "suggestion": "Map PtyStrandedError in the spawn catch to the same 409 and use detail in both.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/pty-host/select-pty-spawn.ts",
+          "line": 78,
+          "finding": "The wildcard is set whenever the hosted-keys file is missing/corrupt and the host.json pid is alive, even when connectOrStartHost then reaches the host. With keep off, every keyed terminal is refused until the first ensureAllowed clears it; if inspect exceeds the 2.5 s budget every open is refused.",
+          "suggestion": "After a successful connect settle the inventory at boot in every mode, or set the wildcard only after the connect failed.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/pty-host/hosted-keys-store.ts",
+          "line": 90,
+          "finding": "A persistent write failure retries every 500 ms forever with a log line each time; the retry timer is unref'd and nothing flushes at shutdown, so a pending reserve is lost on exit; each reserve locks and writes synchronously on the spawn path.",
+          "suggestion": "Log first failure and recovery only, back off, and do a synchronous final flush at shutdown when a retry is pending.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "server/src/terminal/pty-manager.ts",
+          "line": 356,
+          "finding": "Two field declarations are squeezed onto one line to keep the file at its baseline count of 1366 lines.",
+          "suggestion": "One declaration per line and offset the line count with a real reduction.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "server/src/pty-host/select-pty-spawn.test.ts",
+          "line": 20,
+          "finding": "setup() creates a mkdtempSync data dir per call and never removes it.",
+          "suggestion": "Collect and rmSync in afterEach.",
+          "source": "code-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
-      "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "completed_at": "2026-12-17T06:44:10.890945+00:00",
+      "disposition": "closed by reason_code stage-2-rejected",
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": "{\"section\":\"iterate-2026-12-17-pty-host-stranded-sessions\",\"verdict\":\"REJECT\",\"reviewed_commit\":\"185699c41a8f418f83cbf0584e401199e093718b\",\"review\":[\n{\"severity\":\"high\",\"category\":\"correctness\",\"file\":\"server/src/pty-host/select-pty-spawn.ts\",\"line\":62,\"finding\":\"Once the host link is lost in keep mode, a key later confirmed gone is still refused until the server restarts: the release dep skips the work whenever hostedKeys.has(k) is true, so hostedKeys and the file entry are never cleared and the next spawn strands the key again. Breaks AC-4. Fails closed (DO-NOT #5 holds). No test covers link lost then host confirmed gone.\",\"suggestion\":\"Drop the key from hostedKeys when the link is dead and the key is confirmed gone; add a stranded test: lose link, inspect gone, ensureTerminalAllowed, spawn goes through, file no longer holds the key.\"},\n{\"severity\":\"medium\",\"category\":\"architecture\",\"file\":\"server/src/pty-host/host-core.ts\",\"line\":1,\"finding\":\"host-core.ts is 359 lines, over the 300 limit, with no bloat baseline entry; it was about 344 before the diff and grows by about 15.\",\"suggestion\":\"Move handshake handling into its own module, or add a baseline entry with a deferred-plan reference.\"},\n{\"severity\":\"low\",\"category\":\"correctness\",\"file\":\"server/src/external/assistant-start/start-route.ts\",\"line\":325,\"finding\":\"If the key becomes stranded between preflight and spawn, the guarded spawn throws PtyStrandedError and the route answers 500 pty_spawn_failed instead of 409. The preflight 409 body uses message while terminal routes use detail.\",\"suggestion\":\"Map PtyStrandedError in the spawn catch to the same 409 and use detail in both.\"},\n{\"severity\":\"low\",\"category\":\"correctness\",\"file\":\"server/src/pty-host/select-pty-spawn.ts\",\"line\":78,\"finding\":\"The wildcard is set whenever the hosted-keys file is missing/corrupt and the host.json pid is alive, even when connectOrStartHost then reaches the host. With keep off, every keyed terminal is refused until the first ensureAllowed clears it; if inspect exceeds the 2.5 s budget every open is refused.\",\"suggestion\":\"After a successful connect settle the inventory at boot in every mode, or set the wildcard only after the connect failed.\"},\n{\"severity\":\"low\",\"category\":\"correctness\",\"file\":\"server/src/pty-host/hosted-keys-store.ts\",\"line\":90,\"finding\":\"A persistent write failure retries every 500 ms forever with a log line each time; the retry timer is unref'd and nothing flushes at shutdown, so a pending reserve is lost on exit; each reserve locks and writes synchronously on the spawn path.\",\"suggestion\":\"Log first failure and recovery only, back off, and do a synchronous final flush at shutdown when a retry is pending.\"},\n{\"severity\":\"low\",\"category\":\"readability\",\"file\":\"server/src/terminal/pty-manager.ts\",\"line\":356,\"finding\":\"Two field declarations are squeezed onto one line to keep the file at its baseline count of 1366 lines.\",\"suggestion\":\"One declaration per line and offset the line count with a real reduction.\"},\n{\"severity\":\"low\",\"category\":\"readability\",\"file\":\"server/src/pty-host/select-pty-spawn.test.ts\",\"line\":20,\"finding\":\"setup() creates a mkdtempSync data dir per call and never removes it.\",\"suggestion\":\"Collect and rmSync in afterEach.\"}],\n\"notes\":\"DO-NOT #5, #6, #17 hold. inspectHost's keep=false link cannot end a session. negotiateHost and the async WS factory are correct.\"}\n",
+      "model_tier": "opus",
+      "reason_code": "stage-2-rejected",
+      "verdict": "reject",
+      "reviewed_commit": "185699c41a8f418f83cbf0584e401199e093718b",
+      "payload_sha256": "e115a150cae60a6264482fa7301da78fc23be427defd3ebec901f71b1c4638b0",
+      "payload_reviewed_commit": "185699c41a8f418f83cbf0584e401199e093718b",
+      "rejection_reply": "{\"section\":\"iterate-2026-12-17-pty-host-stranded-sessions\",\"verdict\":\"REJECT\",\"reviewed_commit\":\"185699c41a8f418f83cbf0584e401199e093718b\",\"review\":[\n{\"severity\":\"high\",\"category\":\"correctness\",\"file\":\"server/src/pty-host/select-pty-spawn.ts\",\"line\":62,\"finding\":\"Once the host link is lost in keep mode, a key later confirmed gone is still refused until the server restarts: the release dep skips the work whenever hostedKeys.has(k) is true, so hostedKeys and the file entry are never cleared and the next spawn strands the key again. Breaks AC-4. Fails closed (DO-NOT #5 holds). No test covers link lost then host confirmed gone.\",\"suggestion\":\"Drop the key from hostedKeys when the link is dead and the key is confirmed gone; add a stranded test: lose link, inspect gone, ensureTerminalAllowed, spawn goes through, file no longer holds the key.\"},\n{\"severity\":\"medium\",\"category\":\"architecture\",\"file\":\"server/src/pty-host/host-core.ts\",\"line\":1,\"finding\":\"host-core.ts is 359 lines, over the 300 limit, with no bloat baseline entry; it was about 344 before the diff and grows by about 15.\",\"suggestion\":\"Move handshake handling into its own module, or add a baseline entry with a deferred-plan reference.\"},\n{\"severity\":\"low\",\"category\":\"correctness\",\"file\":\"server/src/external/assistant-start/start-route.ts\",\"line\":325,\"finding\":\"If the key becomes stranded between preflight and spawn, the guarded spawn throws PtyStrandedError and the route answers 500 pty_spawn_failed instead of 409. The preflight 409 body uses message while terminal routes use detail.\",\"suggestion\":\"Map PtyStrandedError in the spawn catch to the same 409 and use detail in both.\"},\n{\"severity\":\"low\",\"category\":\"correctness\",\"file\":\"server/src/pty-host/select-pty-spawn.ts\",\"line\":78,\"finding\":\"The wildcard is set whenever the hosted-keys file is missing/corrupt and the host.json pid is alive, even when connectOrStartHost then reaches the host. With keep off, every keyed terminal is refused until the first ensureAllowed clears it; if inspect exceeds the 2.5 s budget every open is refused.\",\"suggestion\":\"After a successful connect settle the inventory at boot in every mode, or set the wildcard only after the connect failed.\"},\n{\"severity\":\"low\",\"category\":\"correctness\",\"file\":\"server/src/pty-host/hosted-keys-store.ts\",\"line\":90,\"finding\":\"A persistent write failure retries every 500 ms forever with a log line each time; the retry timer is unref'd and nothing flushes at shutdown, so a pending reserve is lost on exit; each reserve locks and writes synchronously on the spawn path.\",\"suggestion\":\"Log first failure and recovery only, back off, and do a synchronous final flush at shutdown when a retry is pending.\"},\n{\"severity\":\"low\",\"category\":\"readability\",\"file\":\"server/src/terminal/pty-manager.ts\",\"line\":356,\"finding\":\"Two field declarations are squeezed onto one line to keep the file at its baseline count of 1366 lines.\",\"suggestion\":\"One declaration per line and offset the line count with a real reduction.\"},\n{\"severity\":\"low\",\"category\":\"readability\",\"file\":\"server/src/pty-host/select-pty-spawn.test.ts\",\"line\":20,\"finding\":\"setup() creates a mkdtempSync data dir per call and never removes it.\",\"suggestion\":\"Collect and rmSync in afterEach.\"}],\n\"notes\":\"DO-NOT #5, #6, #17 hold. inspectHost's keep=false link cannot end a session. negotiateHost and the async WS factory are correct.\"}\n"
     },
     "doubt": {
       "review_type": "doubt",
@@ -133,15 +204,87 @@
     },
     "spec": {
       "review_type": "spec",
-      "status": "pending",
+      "status": "completed",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-17T06:37:57.775356+00:00",
       "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "185699c41a8f418f83cbf0584e401199e093718b",
+      "payload_sha256": "3b6f5bc85be2caba66b4716db8e437fe1f2a111310d5a04921d302152e6812b4",
+      "payload_reviewed_commit": "185699c41a8f418f83cbf0584e401199e093718b",
+      "superseded": [
+        {
+          "review_type": "spec",
+          "status": "not_run",
+          "findings_count": 5,
+          "findings": [
+            {
+              "severity": null,
+              "category": "missing",
+              "file": "server/src/external/assistant-work/session-start.ts:109 (spawn without preflight; not in the diff at all)",
+              "line": null,
+              "finding": "Only one of the two assistant claude start routes is gated. start-in-terminal awaits ptyManager.preflight, but POST /api/external/assistant-work (session-start.ts) calls ptyManager.spawn with no preflight, and its ptyManager dependency type does not include preflight. On a first upgrade, when the keys file is missing or unreadable and the host pid is alive, the guard refuses every task (wildcard). A brand-new assistant-work card gets no session from this route; the synchronous refuse() turns the start down as start_failed, not 409 terminal_still_running. The wildcard stays until some other route runs ensureAllowed and narrows it. — spec: .shipwright/planning/iterate/2026-12-17-pty-host-stranded-sessions.md:L55 (reconciliation 6: the gate is 'awaited before every creation path: WS upgrade, prewarm, paste-image, and the two assistant claude start routes') + L56 (reconciliation 7: 409 terminal_still_running on 'the claude start routes')",
+              "suggestion": ".shipwright/planning/iterate/2026-12-17-pty-host-stranded-sessions.md:L55 (reconciliation 6: the gate is 'awaited before every creation path: WS upgrade, prewarm, paste-image, and the two assistant claude start routes') + L56 (reconciliation 7: 409 terminal_still_running on 'the claude start routes')",
+              "source": "spec-reviewer"
+            },
+            {
+              "severity": null,
+              "category": "unfaithful",
+              "file": "server/src/terminal/routes.ts:354-370",
+              "line": null,
+              "finding": "paste-image awaits the preflight, but the surrounding bare catch {} swallows PtyStrandedError (meta = undefined). The route then answers 200 with ptyWritten=false, never 409 terminal_still_running. terminal-stranded.test.ts covers prewarm and WS upgrade only. No test covers paste-image or the start-in-terminal 409. — spec: .shipwright/planning/iterate/2026-12-17-pty-host-stranded-sessions.md:L56 (reconciliation 7)",
+              "suggestion": ".shipwright/planning/iterate/2026-12-17-pty-host-stranded-sessions.md:L56 (reconciliation 7)",
+              "source": "spec-reviewer"
+            },
+            {
+              "severity": null,
+              "category": "unfaithful",
+              "file": "server/src/pty-host/host-launcher.ts:110-121 (inspectHost) and server/src/pty-host/stranded-guard.ts:60-73 (resolve)",
+              "line": null,
+              "finding": "Nothing enforces a budget. ensureAllowed -> inspectHost can take up to 1.5 s per protocol in negotiateHost (2 versions), then up to 5 s for the list, then up to 5 s for adoptOne: roughly 10-15 s in the worst case on a terminal-open path. The WS upgrade factory awaits all of it. — spec: .shipwright/planning/iterate/2026-12-17-pty-host-stranded-sessions.md:L55 (reconciliation 6: on-demand gate 'budget about 2 s')",
+              "suggestion": ".shipwright/planning/iterate/2026-12-17-pty-host-stranded-sessions.md:L55 (reconciliation 6: on-demand gate 'budget about 2 s')",
+              "source": "spec-reviewer"
+            },
+            {
+              "severity": null,
+              "category": "missing",
+              "file": "server/src/index.ts:115",
+              "line": null,
+              "finding": "Not changing the predicate is in line with the spec. But no test pins isKnownTask = sdkSessionsStore.get(key) !== undefined to the same store the terminal routes use. The only adoptSessions tests pass literal lambdas, so they never check the index.ts wiring. — spec: .shipwright/planning/iterate/2026-12-17-pty-host-stranded-sessions.md:L24 (design 6: boot task predicate 'pinned by a restart test')",
+              "suggestion": ".shipwright/planning/iterate/2026-12-17-pty-host-stranded-sessions.md:L24 (design 6: boot task predicate 'pinned by a restart test')",
+              "source": "spec-reviewer"
+            },
+            {
+              "severity": null,
+              "category": "missing",
+              "file": ".shipwright/planning/iterate/2026-12-16-pty-host-readopt-on-boot.md:97",
+              "line": null,
+              "finding": "The diff contains no spec or doc change. The pruning text the code fix makes wrong is still in place: 2026-12-16-pty-host-readopt-on-boot.md:L97 'a crashed host's leftover file pauses it until a host exits cleanly'. The architecture.md L390 entry does not mention the own-session exemption, protocol_mismatch, the hosted-keys file or the stranded refusal. — spec: .shipwright/planning/iterate/2026-12-17-pty-host-stranded-sessions.md:L23 (design 5: 'spec wording (own-session key_busy exemption, pruning); document the boot wait')",
+              "suggestion": ".shipwright/planning/iterate/2026-12-17-pty-host-stranded-sessions.md:L23 (design 5: 'spec wording (own-session key_busy exemption, pruning); document the boot wait')",
+              "source": "spec-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-17T06:37:52.147811+00:00",
+          "disposition": "closed by reason_code stage-1-rejected",
+          "recorded_by": "spec-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": "{\n  \"stage\": \"spec-compliance\",\n  \"verdict\": \"REJECT\",\n  \"spec_citations\": [\n    {\n      \"spec_ref\": \".shipwright/planning/iterate/2026-12-17-pty-host-stranded-sessions.md:L55 (reconciliation 6: the gate is 'awaited before every creation path: WS upgrade, prewarm, paste-image, and the two assistant claude start routes') + L56 (reconciliation 7: 409 terminal_still_running on 'the claude start routes')\",\n      \"divergence\": \"Only one of the two assistant claude start routes is gated. start-in-terminal awaits ptyManager.preflight, but POST /api/external/assistant-work (session-start.ts) calls ptyManager.spawn with no preflight, and its ptyManager dependency type does not include preflight. On a first upgrade, when the keys file is missing or unreadable and the host pid is alive, the guard refuses every task (wildcard). A brand-new assistant-work card gets no session from this route; the synchronous refuse() turns the start down as start_failed, not 409 terminal_still_running. The wildcard stays until some other route runs ensureAllowed and narrows it.\",\n      \"diff_location\": \"server/src/external/assistant-work/session-start.ts:109 (spawn without preflight; not in the diff at all)\",\n      \"kind\": \"missing\"\n    },\n    {\n      \"spec_ref\": \".shipwright/planning/iterate/2026-12-17-pty-host-stranded-sessions.md:L56 (reconciliation 7)\",\n      \"divergence\": \"paste-image awaits the preflight, but the surrounding bare catch {} swallows PtyStrandedError (meta = undefined). The route then answers 200 with ptyWritten=false, never 409 terminal_still_running. terminal-stranded.test.ts covers prewarm and WS upgrade only. No test covers paste-image or the start-in-terminal 409.\",\n      \"diff_location\": \"server/src/terminal/routes.ts:354-370\",\n      \"kind\": \"unfaithful\"\n    },\n    {\n      \"spec_ref\": \".shipwright/planning/iterate/2026-12-17-pty-host-stranded-sessions.md:L55 (reconciliation 6: on-demand gate 'budget about 2 s')\",\n      \"divergence\": \"Nothing enforces a budget. ensureAllowed -> inspectHost can take up to 1.5 s per protocol in negotiateHost (2 versions), then up to 5 s for the list, then up to 5 s for adoptOne: roughly 10-15 s in the worst case on a terminal-open path. The WS upgrade factory awaits all of it.\",\n      \"diff_location\": \"server/src/pty-host/host-launcher.ts:110-121 (inspectHost) and server/src/pty-host/stranded-guard.ts:60-73 (resolve)\",\n      \"kind\": \"unfaithful\"\n    },\n    {\n      \"spec_ref\": \".shipwright/planning/iterate/2026-12-17-pty-host-stranded-sessions.md:L24 (design 6: boot task predicate 'pinned by a restart test')\",\n      \"divergence\": \"Not changing the predicate is in line with the spec. But no test pins isKnownTask = sdkSessionsStore.get(key) !== undefined to the same store the terminal routes use. The only adoptSessions tests pass literal lambdas, so they never check the index.ts wiring.\",\n      \"diff_location\": \"server/src/index.ts:115\",\n      \"kind\": \"missing\"\n    },\n    {\n      \"spec_ref\": \".shipwright/planning/iterate/2026-12-17-pty-host-stranded-sessions.md:L23 (design 5: 'spec wording (own-session key_busy exemption, pruning); document the boot wait')\",\n      \"divergence\": \"The diff contains no spec or doc change. The pruning text the code fix makes wrong is still in place: 2026-12-16-pty-host-readopt-on-boot.md:L97 'a crashed host's leftover file pauses it until a host exits cleanly'. The architecture.md L390 entry does not mention the own-session exemption, protocol_mismatch, the hosted-keys file or the stranded refusal.\",\n      \"diff_location\": \".shipwright/planning/iterate/2026-12-16-pty-host-readopt-on-boot.md:97\",\n      \"kind\": \"missing\"\n    }\n  ],\n  \"summary\": \"REJECT: 5 divergences. The core is built and tested. Missing: the assistant-work route has no gate; paste-image and start-in-terminal do not get the 409 mapping or tests; the ~2 s on-demand budget is not enforced; there is no restart test for the boot predicate; the item-5 doc wording is absent.\",\n  \"reviewed_commit\": \"a8 […truncated]",
+          "model_tier": "opus",
+          "reason_code": "stage-1-rejected",
+          "verdict": "reject",
+          "reviewed_commit": "a825bd5f3e1cf8e372b91c29e1b805d0e97ddec1",
+          "payload_sha256": "b327239262c1b86c6f99676d248a953c8f319c9e5432f11e98d197c964f1f6be",
+          "payload_reviewed_commit": "a825bd5f3e1cf8e372b91c29e1b805d0e97ddec1",
+          "rejection_reply": "{\n  \"stage\": \"spec-compliance\",\n  \"verdict\": \"REJECT\",\n  \"spec_citations\": [\n    {\n      \"spec_ref\": \".shipwright/planning/iterate/2026-12-17-pty-host-stranded-sessions.md:L55 (reconciliation 6: the gate is 'awaited before every creation path: WS upgrade, prewarm, paste-image, and the two assistant claude start routes') + L56 (reconciliation 7: 409 terminal_still_running on 'the claude start routes')\",\n      \"divergence\": \"Only one of the two assistant claude start routes is gated. start-in-terminal awaits ptyManager.preflight, but POST /api/external/assistant-work (session-start.ts) calls ptyManager.spawn with no preflight, and its ptyManager dependency type does not include preflight. On a first upgrade, when the keys file is missing or unreadable and the host pid is alive, the guard refuses every task (wildcard). A brand-new assistant-work card gets no session from this route; the synchronous refuse() turns the start down as start_failed, not 409 terminal_still_running. The wildcard stays until some other route runs ensureAllowed and narrows it.\",\n      \"diff_location\": \"server/src/external/assistant-work/session-start.ts:109 (spawn without preflight; not in the diff at all)\",\n      \"kind\": \"missing\"\n    },\n    {\n      \"spec_ref\": \".shipwright/planning/iterate/2026-12-17-pty-host-stranded-sessions.md:L56 (reconciliation 7)\",\n      \"divergence\": \"paste-image awaits the preflight, but the surrounding bare catch {} swallows PtyStrandedError (meta = undefined). The route then answers 200 with ptyWritten=false, never 409 terminal_still_running. terminal-stranded.test.ts covers prewarm and WS upgrade only. No test covers paste-image or the start-in-terminal 409.\",\n      \"diff_location\": \"server/src/terminal/routes.ts:354-370\",\n      \"kind\": \"unfaithful\"\n    },\n    {\n      \"spec_ref\": \".shipwright/planning/iterate/2026-12-17-pty-host-stranded-sessions.md:L55 (reconciliation 6: on-demand gate 'budget about 2 s')\",\n      \"divergence\": \"Nothing enforces a budget. ensureAllowed -> inspectHost can take up to 1.5 s per protocol in negotiateHost (2 versions), then up to 5 s for the list, then up to 5 s for adoptOne: roughly 10-15 s in the worst case on a terminal-open path. The WS upgrade factory awaits all of it.\",\n      \"diff_location\": \"server/src/pty-host/host-launcher.ts:110-121 (inspectHost) and server/src/pty-host/stranded-guard.ts:60-73 (resolve)\",\n      \"kind\": \"unfaithful\"\n    },\n    {\n      \"spec_ref\": \".shipwright/planning/iterate/2026-12-17-pty-host-stranded-sessions.md:L24 (design 6: boot task predicate 'pinned by a restart test')\",\n      \"divergence\": \"Not changing the predicate is in line with the spec. But no test pins isKnownTask = sdkSessionsStore.get(key) !== undefined to the same store the terminal routes use. The only adoptSessions tests pass literal lambdas, so they never check the index.ts wiring.\",\n      \"diff_location\": \"server/src/index.ts:115\",\n      \"kind\": \"missing\"\n    },\n    {\n      \"spec_ref\": \".shipwright/planning/iterate/2026-12-17-pty-host-stranded-sessions.md:L23 (design 5: 'spec wording (own-session key_busy exemption, pruning); document the boot wait')\",\n      \"divergence\": \"The diff contains no spec or doc change. The pruning text the code fix makes wrong is still in place: 2026-12-16-pty-host-readopt-on-boot.md:L97 'a crashed host's leftover file pauses it until a host exits cleanly'. The architecture.md L390 entry does not mention the own-session exemption, protocol_mismatch, the hosted-keys file or the stranded refusal.\",\n      \"diff_location\": \".shipwright/planning/iterate/2026-12-16-pty-host-readopt-on-boot.md:97\",\n      \"kind\": \"missing\"\n    }\n  ],\n  \"summary\": \"REJECT: 5 divergences. The core is built and tested. Missing: the assistant-work route has no gate; paste-image and start-in-terminal do not get the 409 mapping or tests; the ~2 s on-demand budget is not enforced; there is no restart test for the boot predicate; the item-5 doc wording is absent.\",\n  \"reviewed_commit\": \"a825bd5f3e1cf8e372b91c29e1b805d0e97ddec1\"\n}"
+        }
+      ]
     },
     "plan_internal": {
       "review_type": "plan_internal",

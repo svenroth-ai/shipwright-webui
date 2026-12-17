@@ -58,7 +58,12 @@ export async function selectPtySpawn(o: HostLauncherOptions & {
   const guard = new StrandedGuard({
     inspect: o.inspectHost ?? (() => inspectHost(o.dataDir)),
     pidAlive: () => hostPidAlive(paths.infoFile),
-    release: (k) => { if (!hostedKeys.has(k)) store.release(k); },
+    release: (k) => {
+      // A key this server still holds on a LIVE link stays; with the link gone, "confirmed gone" must free it for good.
+      if (hostedKeys.has(k) && !host?.isDead()) return;
+      hostedKeys.delete(k);
+      store.release(k);
+    },
     adopt: async (key, sessions) => {
       const info = sessions.find((s) => s.key === key && s.kind !== "claude");
       if (!info || !host || host.isDead() || !manager) return false;

@@ -1,7 +1,7 @@
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PtyHandleApi, PtySpawnFn } from "../terminal/pty-manager.js";
 import { selectPtySpawn } from "./select-pty-spawn.js";
 import type { HostHandle } from "./host-launcher.js";
@@ -19,12 +19,15 @@ function setup(over: { connect?: () => Promise<HostHandle>; enabled?: boolean; k
   const connectHost = vi.fn(over.connect ?? (async () => handle));
   const log = vi.fn();
   const choice = selectPtySpawn({
-    enabled: over.enabled ?? true, keepSessions: over.keepSessions, dataDir: mkdtempSync(path.join(os.tmpdir(), "sel-pty-")), distDir: "y", log,
+    enabled: over.enabled ?? true, keepSessions: over.keepSessions, dataDir: tmp(), distDir: "y", log,
     inProcess: async () => inProc, connectHost, inspectHost: over.inspect,
   });
   return { choice, inProc, hostSpawn, connectHost, log, detach, kill: () => { dead = true; } };
 }
 const opts = { cwd: "." };
+const made: string[] = [];
+function tmp(): string { const d = mkdtempSync(path.join(os.tmpdir(), "sel-pty-")); made.push(d); return d; }
+afterEach(() => { for (const d of made.splice(0)) rmSync(d, { recursive: true, force: true }); });
 
 // @covers FR-01.28
 describe("selectPtySpawn", () => {

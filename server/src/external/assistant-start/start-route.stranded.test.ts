@@ -17,7 +17,7 @@ describe("start-in-terminal: a stranded task", () => {
     const h = harnessFor(fx, { preflight: async () => { throw new PtyStrandedError(TASK_ID); } });
     const res = await h.post({ "x-leadwright-daemon-token": TOKEN });
     expect(res.status).toBe(409);
-    expect(await res.json()).toMatchObject({ error: "terminal_still_running", message: expect.stringContaining("may still be running") });
+    expect(await res.json()).toMatchObject({ error: "terminal_still_running", detail: expect.stringContaining("may still be running") });
     expect(h.spawn).not.toHaveBeenCalled();
   });
 

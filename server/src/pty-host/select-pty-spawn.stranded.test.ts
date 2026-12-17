@@ -149,4 +149,21 @@ describe("selectPtySpawn: the stranded guard", () => {
     await expect(c.ensureTerminalAllowed("task-2")).rejects.toBeInstanceOf(PtyStrandedError);
     expect(kills).toEqual([]);
   });
+
+  it("link lost, then the host is confirmed gone: the key is freed for good and a terminal starts in-process", async () => {
+    const dir = dataDir();
+    let dead = false;
+    const exits: Array<(e: { exitCode: number }) => void> = [];
+    const h = host({ isDead: () => dead, spawn: () => handle(exits) });
+    const { choice, inProc } = build(dir, { keep: true, connect: async () => h, inspect: async () => ({ status: "gone" }) as HostInspection });
+    const spawn = (await choice).spawn;
+    spawn("sh", [], { cwd: ".", key: "task-1" });
+    dead = true;
+    exits[0]!({ exitCode: -1 }); // the link dropped: the session may live on in the host
+    expect(() => spawn("sh", [], { cwd: ".", key: "task-1" })).toThrow(PtyStrandedError);
+    await (await choice).ensureTerminalAllowed("task-1"); // the host endpoint refuses: gone
+    expect(() => spawn("sh", [], { cwd: ".", key: "task-1" })).not.toThrow();
+    expect(inProc).toHaveBeenCalledTimes(1);
+    expect(new HostedKeysStore(path.join(dir, "pty-host"), () => {}).read().keys ?? []).not.toContain("task-1");
+  });
 });
