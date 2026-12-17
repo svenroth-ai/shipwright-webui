@@ -522,14 +522,12 @@ export class PtyManager {
     const isClaude = i.kind === "claude";
     if (this.entries.has(taskId) || (isClaude ? !isClaudeProgram(i.program) : !isWhitelistedShell(i.program) || this.createGate?.(taskId))) return null; // same create gate as spawn (rule 17)
     const meta: PtyHandleMeta = { taskId, cwd: i.cwd, shell: i.program, shellKind: inferShellKind(i.program) };
-    const m = this.register(taskId, meta, pty, { cols: i.cols, rows: i.rows, inputReady: undefined }, true); // outlived a server: never "fresh" (ptyReused guard, DO-NOT #5)
-    // The previous server's mirror died with it; its persisted output is the only history left. Read synchronously so no live chunk can interleave (or be logged and replayed twice).
-    const history = this.scrollbackStore?.readSync(taskId);
-    if (history) void this.entries.get(taskId)?.mirror?.write(history);
+    // The previous server's mirror died with it; its persisted output is the only history left. Read BEFORE register() subscribes (the host handle flushes buffered output into onData synchronously, and register() logs it).
+    const m = this.register(taskId, meta, pty, { cols: i.cols, rows: i.rows, inputReady: undefined, history: this.scrollbackStore?.readSync(taskId) }, true); // outlived a server: never "fresh" (ptyReused guard, DO-NOT #5)
     return this.entries.has(taskId) ? m : null; // it may already have exited (replayed exit)
   }
 
-  private register(taskId: string, meta: PtyHandleMeta, pty: PtyHandleApi, opts: { cols: number; rows: number; inputReady: PtySpawnOpts["inputReady"] }, launched: boolean): PtyHandleMeta {
+  private register(taskId: string, meta: PtyHandleMeta, pty: PtyHandleApi, opts: { cols: number; rows: number; inputReady: PtySpawnOpts["inputReady"]; history?: string }, launched: boolean): PtyHandleMeta {
     // ADR-088: optional headless mirror — lifetime co-extensive with the
     // entry (disposed in cleanup()); dims match the pty-spawn defaults.
     const mirror = this.headlessMirrorEnabled || opts.inputReady !== undefined
@@ -561,6 +559,7 @@ export class PtyManager {
       lastInputAt: null,
     };
     this.entries.set(taskId, entry);
+    if (opts.history) void mirror?.write(opts.history).catch(() => undefined); // before the subscription below: history first, live chunks after
 
     // Forward pty output to all subscribers + reset idle timer.
     pty.onData((data) => {

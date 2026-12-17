@@ -598,6 +598,7 @@ export class ScrollbackStore {
   /**
    * Synchronous twin of read() for the one caller that must not interleave with a live append: a pty re-adopted
    * from the PTY host seeds its mirror with this before any live chunk. Same realpath guard; "" on any failure.
+   * Blocking is acceptable because the cost is bounded by maxBytesPerTask.
    */
   readSync(taskId: string): string {
     try {

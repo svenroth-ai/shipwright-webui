@@ -90,6 +90,22 @@ describe("PtyManager.adopt - history replay", () => {
     expect(data.indexOf("live after adopt")).toBeGreaterThan(data.indexOf("history line 3"));
   });
 
+  it("shows output the host buffered before the adopt once, after the history (HostLink flushes it inside onData)", async () => {
+    scrollback.append(TASK, Buffer.from(lines(3), "utf8"));
+    const mgr = manager();
+    // Like HostLink.handleFor: the early chunks go to the callback synchronously when it subscribes.
+    const early = ["early one\r\n", "early two\r\n"];
+    const pty = fakePty();
+    const subscribe = pty.onData.bind(pty);
+    pty.onData = (cb) => { const d = subscribe(cb); for (const c of early) cb(c); return d; };
+    mgr.adopt(TASK, pty, INFO);
+
+    const data = (await mgr.serializeMirrorIfLive(TASK))?.data ?? "";
+    for (const text of ["early one", "early two", "history line 3"]) expect(data.split(text).length - 1).toBe(1);
+    expect(data.indexOf("early one")).toBeGreaterThan(data.indexOf("history line 3"));
+    expect(data.indexOf("early two")).toBeGreaterThan(data.indexOf("early one"));
+  });
+
   it("adopts without history when there is no scrollback log", async () => {
     const mgr = manager();
     expect(mgr.adopt(TASK, fakePty(), INFO)).not.toBeNull();
