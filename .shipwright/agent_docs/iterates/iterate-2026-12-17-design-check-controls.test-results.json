@@ -1,0 +1,112 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-17-design-check-controls",
+    "date": "2026-12-17",
+    "unit": {
+      "status": "passed",
+      "passed": 6366,
+      "skipped": 0,
+      "total": 6366
+    },
+    "integration": {
+      "status": "not_run"
+    },
+    "pgtap": {
+      "status": "not_run"
+    },
+    "e2e": {
+      "status": "passed",
+      "passed": 179,
+      "skipped": 0,
+      "total": 179
+    },
+    "design_fidelity": {
+      "status": "not_run"
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "A1 dialog segmented control: no outline on the chosen segment, darker track kept",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/mobile-app-dialog-contrast.spec.ts (playwright, all five profiles passed)"
+        },
+        {
+          "behavior": "A2 Autonomy fills the field like Runtime, two equal segments, help below, switching does not move fields below, label clears segment edge",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/mobile-app-dialog-contrast.spec.ts (playwright, equal height and edge clearance at 390/820/1180/1440 passed)"
+        },
+        {
+          "behavior": "A3 file tree footer is one label left and the switch right, no saved-per-project note",
+          "disposition": "tested",
+          "evidence": "client/src/components/external/FolderTree.test.tsx::FolderTree \ufffd show-ignored toggle (iterate v0.8.2 AC-6) the footer is one label plus the switch, with no 'saved per project' note PASSED"
+        },
+        {
+          "behavior": "A4 Board/List dark switch with 4px inset, 28px segment in a 36px track, 44px touch target",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/board-toolbar-equal-height.spec.ts (playwright chromium + mobile-chromium passed)"
+        },
+        {
+          "behavior": "A5 shared tooltip: hover delay, focus at once, Escape, never on touch, no reopen over open menu, scroll elsewhere keeps it, hidden-label controls covered",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/design-check-controls.spec.ts (playwright, A5 audit on six pages passed)"
+        },
+        {
+          "behavior": "A6 Launch, Resume and Retry share the primary teal incl. hover",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/design-check-controls.spec.ts (playwright, Launch is the primary teal, hover included passed)"
+        },
+        {
+          "behavior": "A7 title-bar tools boxed with the same border and height",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/design-check-controls.spec.ts (playwright, title-bar tools are boxed passed)"
+        },
+        {
+          "behavior": "C1 Ship's Log session chips show the board words, never raw ids",
+          "disposition": "tested",
+          "evidence": "client/src/lib/sessionStateLabel.test.ts::sessionStateLabel the badge words are the ones the board shows PASSED"
+        },
+        {
+          "behavior": "C3 Jump to opens the palette, focus returns on close, hidden in the rail",
+          "disposition": "tested",
+          "evidence": "client/src/components/sidebar/SidebarNav.jump.test.tsx::SidebarNav \"Jump to\" (design-check C3) is hidden in the collapsed rail PASSED"
+        },
+        {
+          "behavior": "One-colour fence: no green or resume token in Launch surfaces",
+          "disposition": "tested",
+          "evidence": "client/src/test/launch-one-colour.test.ts::Launch / Resume / Retry share the primary teal the lane strip and lane body primary buttons use the primary tone PASSED"
+        }
+      ],
+      "counts": {
+        "testable": 10,
+        "tested": 10,
+        "untestable": 0,
+        "untested_testable": 0
+      },
+      "enumeration_basis": {
+        "acs": 10,
+        "covered_acs": 10
+      }
+    },
+    "surface_verification": {
+      "surface": "web",
+      "runner": "node client/e2e/isolated-stack.mjs --project=chromium --project=mobile-chromium  client/e2e/flows/113-mobile-shell.spec.ts client/e2e/flows/116-board-phone-forms.spec.ts client/e2e/flows/116-board-phone-wider.spec.ts client/e2e/flows/116-board-phone.spec.ts client/e2e/flows/116b-board-touch-sizes.spec.ts client/e2e/flows/117-board-desk-lanes.spec.ts client/e2e/flows/117-board-desk.spec.ts client/e2e/flows/117-task-detail-app.spec.ts client/e2e/flows/118-shipslog-projects.spec.ts client/e2e/flows/124-a11y-keyboard.spec.ts client/e2e/flows/124-compact-density-rows.spec.ts client/e2e/flows/125b-launch-failure-layout.spec.ts client/e2e/flows/43-launch-button-variants.spec.ts client/e2e/flows/98-sidebar-collapse-persist.spec.ts client/e2e/flows/98-single-session-board.spec.ts client/e2e/flows/A16-ships-log.spec.ts client/e2e/flows/command-palette-keyboard.spec.ts client/e2e/flows/board-task-state-search-tags.spec.ts client/e2e/flows/board-toolbar-equal-height.spec.ts client/e2e/flows/mobile-app-dialog-contrast.spec.ts client/e2e/flows/mobile-triage-spacing-filters.spec.ts client/e2e/flows/plain-session-runtime.spec.ts client/e2e/flows/V5-flat-file-tree-context-menu.spec.ts client/e2e/flows/75-launch-matrix-and-session-persistence.spec.ts client/e2e/flows/board-dnd-status-decouple.spec.ts client/e2e/flows/design-check-controls.spec.ts",
+      "exit_code": 0,
+      "tests_run": 179,
+      "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\design-check-controls\\.shipwright\\runs\\iterate-2026-12-17-design-check-controls\\surface_verification.log",
+      "timestamp": "2026-12-17T00:10:11.482Z",
+      "attempts": 1
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-17-design-check-controls",
+    "commit": "a4a3f460a328c811295d00dcdb359caffa61fdd9",
+    "dirty": false,
+    "base": null,
+    "release": null
+  }
+}
