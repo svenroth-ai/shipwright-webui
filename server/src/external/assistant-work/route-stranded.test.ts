@@ -20,7 +20,8 @@ describe("POST /api/external/assistant-work: PTY host guard", () => {
     const h = await harness(fx);
     (h.ptyManager as { preflight?: () => Promise<void> }).preflight = async () => { throw new PtyStrandedError("any"); };
     const res = await h.post(arrange(fx));
-    expect(res.status).not.toBe(200);
+    expect(res.status).toBe(500); // the published contract: start_failed, no new error name
+    expect(JSON.stringify(res.json)).toContain("start_failed");
     expect(h.spawn).not.toHaveBeenCalled();
     expect(h.store.list()).toHaveLength(0);
   });

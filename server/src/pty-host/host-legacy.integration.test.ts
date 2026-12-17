@@ -88,6 +88,14 @@ d("a running host of the previous protocol", () => {
       adopted[0]!.pty.onData((x: string) => { out += x; });
       adopted[0]!.pty.write(process.platform === "win32" ? "echo V3-$(6*7)\r" : "echo V3-$((6*7))\r");
       await until(() => out.includes("V3-42"), 15_000);
+      // a NEW session on the legacy host through the new link (AC: the host is used, not only read)
+      const fresh = h2.spawn(shell, [], { cwd: os.homedir(), key: "task-v3-new" });
+      let freshOut = "";
+      fresh.onData((x: string) => { freshOut += x; });
+      await sleep(2000);
+      fresh.write(process.platform === "win32" ? "echo NEW-$(6*7)\r" : "echo NEW-$((6*7))\r");
+      await until(() => freshOut.includes("NEW-42"), 15_000);
+      fresh.kill();
       adopted[0]!.pty.kill();
       h2.detach();
       await until(() => !alive(pid), 20_000);
