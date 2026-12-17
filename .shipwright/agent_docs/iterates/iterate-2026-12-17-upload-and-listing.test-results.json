@@ -119,17 +119,17 @@
     },
     "surface_verification": {
       "surface": "web",
-      "runner": "node client/e2e/isolated-stack.mjs --project=chromium --reporter=json e2e/flows/70-i-tree-file-routes.spec.ts",
+      "runner": "node client/e2e/isolated-stack.mjs --project=chromium --reporter=json client/e2e/flows/70-i-tree-file-routes.spec.ts",
       "exit_code": 0,
       "tests_run": 6,
       "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\upload-and-listing\\.shipwright\\runs\\iterate-2026-12-17-upload-and-listing\\surface_verification.log",
-      "timestamp": "2026-12-17T16:45:49.722Z",
+      "timestamp": "2026-12-17T17:04:23.814Z",
       "attempts": 1
     }
   },
   "source_state": {
     "run_id": "iterate-2026-12-17-upload-and-listing",
-    "commit": "b3154a0d00e8d745d7191c387627e2e6d3a1b144",
+    "commit": "a3bbeaf1b971729916e7065ba6768558548b528f",
     "dirty": false,
     "base": null,
     "release": null
