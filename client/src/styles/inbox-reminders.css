@@ -86,6 +86,16 @@
 .inbox-banner.is-warn { --edge: #f79009; }
 .inbox-banner.is-error { --edge: #f97066; }
 .inbox-banner.is-ok { --edge: #17b26a; }
+.inbox-banner.is-assistant {
+  --edge: currentColor;
+  border-left-width: 1px;
+  border-left-color: rgba(255, 255, 255, 0.09);
+}
+html[data-width="compact"] .inbox-banner.is-assistant {
+  --edge: #292524;
+  --tint: #fff;
+  --line: #d6d3d1;
+}
 .inbox-banner-body {
   min-width: 0;
   flex: 1;

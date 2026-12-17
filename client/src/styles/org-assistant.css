@@ -5,10 +5,13 @@
  */
 .assistant-columns { container-type: inline-size; }
 .assistant-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; }
-.assistant-col { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
-html[data-width="compact"] :is(.assistant-grid, .assistant-col) { gap: 16px; }
+.assistant-col { container-type: inline-size; display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+/* Keep both forms mounted through rotation. Job and settings lead the phone layout. */
+html[data-width="compact"] .assistant-grid { gap: 16px; }
+html[data-width="compact"] .assistant-col { display: contents; }
+html[data-width="compact"] .assistant-col > :first-child { order: -1; }
 @container (min-width: 56rem) {
-  .assistant-grid { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+  .assistant-grid { grid-template-columns: minmax(0, 1.35fr) minmax(25rem, 1fr); }
 }
 
 /* Padding and hairlines come from the Settings page's rows (`.settings-rows`); this only aligns label, value and Edit. */
@@ -24,10 +27,38 @@ html[data-input="touch"] .assistant-skill-link { min-height: 44px; min-width: 44
 .assistant-line { padding: 12px 16px; list-style: none; overflow-wrap: anywhere; }
 html[data-width="compact"] .assistant-job-main { flex-basis: 100%; }
 
-@media (min-width: 1024px) {
+@container (min-width: 46rem) {
   .assistant-skill-overview[data-has-overview="true"] {
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
     align-items: start;
     column-gap: 32px;
   }
 }
+
+@container (max-width: 29rem) {
+  .assistant-setting { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; }
+  .assistant-setting-value { grid-column: 1; grid-row: 2; }
+  .assistant-setting > button { grid-column: 2; grid-row: 1 / span 2; }
+}
+.assistant-wait-row.rowc { color: #1c1917; background: white; }
+.assistant-wait-row.rowc .rowc-card { background: white; border-color: transparent; box-shadow: none; }
+.assistant-wait-row .rowc-title { font-weight: 600; }
+.assistant-wait-row .rowc-message { color: #44403c; font-size: 14px; line-height: 21px; border: 0; padding: 0; }
+.assistant-wait-row :is(.rowc-who, .rowc-excerpt, .rowc-age, .row-more) { color: #57534e; }
+.assistant-wait-row.rowc .row-more:is(:hover, :focus-visible, [aria-expanded="true"]) { background: #f5f5f4; color: #1c1917; }
+
+.assistant-wait-row :is(.inbox-row-title, .row-more, .rowc-who):focus-visible { outline-color: #44403c; }
+
+/* Match the profile's edit controls, without changing buttons in dialogs or the Inbox. */
+.assistant-grid :is(.ax-btn2, .btn-outline.btn-row-level) {
+  min-height: var(--btn-h, 36px);
+  height: auto;
+  padding-inline: 12px;
+  border-color: var(--surface-form-line, #8e847e);
+  border-radius: var(--radius-button);
+  font-size: 13px;
+  font-weight: 500;
+  gap: 5px;
+}
+.assistant-grid .btn-outline.btn-row-level:enabled:hover { background: var(--surface-form-sunken-strong, #d9d3cc); }
+html[data-input="touch"] .assistant-grid :is(.ax-btn2, .btn-outline.btn-row-level) { min-height: 44px; }

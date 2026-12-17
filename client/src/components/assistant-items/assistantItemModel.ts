@@ -12,7 +12,7 @@
  *                  kind is refused.
  *   item decline — output_approval (rejects the output), assistant_approval
  *                  (declines; the output stays proposed), card_proposal
- *                  (closed, no card); a message is refused.
+ *                  (closed, no card); declining a message closes it without delivery.
  *   watcher_answer (origin/main d97a9577, unit 12): approve closes the item approved and the watcher's next tick sends
  *                  its kept answer through the WU 11 route, which answers only for a watcher in stage `acts`; decline
  *                  closes it, nothing is ever sent. A notice item (Leadwright could not send; no structured flag, the
@@ -26,10 +26,8 @@ import { cliErrorText } from "../../lib/assistantApi";
 import type { AssistantItemView } from "../../lib/itemsApi";
 
 const APPROVE_KINDS = new Set(["output_approval", "assistant_approval", "message", "card_proposal", "watcher_answer", "task_proposal"]);
-const DECLINE_KINDS = new Set(["output_approval", "assistant_approval", "card_proposal", "watcher_answer", "task_proposal"]);
-
 /** A held message is approved only when its text was read: fail closed on anything that is not a non-empty string (a missing field under a client/server version mismatch must not give a blind Approve). */
-export const messageUnreadable = (item: AssistantItemView): boolean => item.kind === "message" && (typeof item.messageText !== "string" || item.messageText === "");
+export const messageUnreadable = (item: AssistantItemView): boolean => item.kind === "message" && (typeof item.messageText !== "string" || !item.messageText.trim() || typeof item.messageToName !== "string" || !item.messageToName.trim());
 /**
  * A watcher answer whose full text the server could not verify against Leadwright's recorded sha256 (WU 5): Approve is
  * held rather than sending a text the operator never saw in full. An older Leadwright (no recorded length) is not held:
@@ -43,7 +41,7 @@ export const answerUnverified = (item: AssistantItemView): boolean => {
 export const isWorkProposal = (item: AssistantItemView): boolean => item.work === "startable" || item.work === "mismatch";
 export const showsReason = (item: AssistantItemView): boolean => item.reason !== null && !isWorkProposal(item);
 export const canApprove = (item: AssistantItemView): boolean => APPROVE_KINDS.has(item.kind) && !messageUnreadable(item) && !answerUnverified(item) && item.work !== "mismatch";
-export const canDecline = (item: AssistantItemView): boolean => DECLINE_KINDS.has(item.kind);
+export const canDecline = (item: AssistantItemView): boolean => APPROVE_KINDS.has(item.kind);
 export const canDiscuss = (item: AssistantItemView): boolean => item.sessionTaskId !== null;
 
 /**
@@ -79,7 +77,7 @@ export function approveLabel(item: AssistantItemView): string {
     case "task_proposal":
       return isWorkProposal(item) ? "Start session" : "Create task";
     case "message":
-      return "Deliver message";
+      return "Send message";
     case "output_approval":
     case "assistant_approval":
       return "Approve output";
@@ -96,10 +94,9 @@ export function unavailableNote(item: AssistantItemView): string | null {
   const watcher = watcherNote(item);
   if (watcher !== null) parts.push(watcher);
   if (answerUnverified(item)) parts.push("the full text of this answer could not be checked against the hash Leadwright recorded, so Approve is held rather than sending an answer you have not seen in full; it is read again on the next refresh");
-  if (messageUnreadable(item)) parts.push("the message text could not be read, so Approve is held rather than approving it blind; it is read again on the next refresh; when several assistants wait, decide the older items first");
+  if (messageUnreadable(item)) parts.push("the message or recipient could not be read. Check again after refreshing");
   if (item.work === "mismatch") parts.push("the command of this proposal could not be checked against what would start, so Approve is held");
   if (!APPROVE_KINDS.has(item.kind)) parts.push("Leadwright takes no Approve or Decline for this kind of item yet");
-  else if (!canDecline(item)) parts.push("a held message cannot be declined: it waits until you approve it");
   if (!canDiscuss(item)) parts.push("it did not come from a session, so Discuss has none to open");
   if (parts.length === 0) return null;
   const text = parts.join("; ");
@@ -212,7 +209,7 @@ export function itemSentence(item: AssistantItemView, { above = false }: { above
     case "watcher_answer":
       return "proposes an answer to a session it watches.";
     case "message":
-      return `wants to send a message to ${item.messageToName ?? "another assistant"} and waits for your OK.`;
+      return `wants to send a message to ${item.messageToName ?? "another assistant"}.`;
     case "brake":
       return "hit a loop brake and waits for you.";
     case "interrupted":

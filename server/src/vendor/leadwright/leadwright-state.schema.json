@@ -411,6 +411,44 @@
                       "additionalProperties": false
                     }
                   ]
+                },
+                "modes": {
+                  "type": "object",
+                  "properties": {
+                    "claude": {
+                      "type": "object",
+                      "properties": {
+                        "learnFromMe": {
+                          "type": "boolean"
+                        },
+                        "followWork": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "learnFromMe",
+                        "followWork"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "codex": {
+                      "type": "object",
+                      "properties": {
+                        "learnFromMe": {
+                          "type": "boolean"
+                        },
+                        "followWork": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "learnFromMe",
+                        "followWork"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -418,6 +456,58 @@
                 "codex"
               ],
               "additionalProperties": false
+            },
+            "communication": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                },
+                "recipients": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+                  },
+                  "maxItems": 32,
+                  "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/leadwright-state-schema.ts, or a schema it imports) via superRefine/refine are NOT enforced by this generated mirror."
+                }
+              },
+              "required": [
+                "enabled",
+                "recipients"
+              ],
+              "additionalProperties": false
+            },
+            "communicationBindings": {
+              "type": "object",
+              "properties": {
+                "epoch": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "grants": {
+                  "type": "object",
+                  "patternProperties": {
+                    "^(?!you$)[a-z0-9][a-z0-9-]*$": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "epoch",
+                "grants"
+              ],
+              "additionalProperties": false,
+              "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/leadwright-state-schema.ts, or a schema it imports) via superRefine/refine are NOT enforced by this generated mirror."
             },
             "writeRoots": {
               "type": "array",
@@ -900,6 +990,44 @@
                       "additionalProperties": false
                     }
                   ]
+                },
+                "modes": {
+                  "type": "object",
+                  "properties": {
+                    "claude": {
+                      "type": "object",
+                      "properties": {
+                        "learnFromMe": {
+                          "type": "boolean"
+                        },
+                        "followWork": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "learnFromMe",
+                        "followWork"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "codex": {
+                      "type": "object",
+                      "properties": {
+                        "learnFromMe": {
+                          "type": "boolean"
+                        },
+                        "followWork": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "learnFromMe",
+                        "followWork"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -907,6 +1035,58 @@
                 "codex"
               ],
               "additionalProperties": false
+            },
+            "communication": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                },
+                "recipients": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+                  },
+                  "maxItems": 32,
+                  "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/leadwright-state-schema.ts, or a schema it imports) via superRefine/refine are NOT enforced by this generated mirror."
+                }
+              },
+              "required": [
+                "enabled",
+                "recipients"
+              ],
+              "additionalProperties": false
+            },
+            "communicationBindings": {
+              "type": "object",
+              "properties": {
+                "epoch": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "grants": {
+                  "type": "object",
+                  "patternProperties": {
+                    "^(?!you$)[a-z0-9][a-z0-9-]*$": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "epoch",
+                "grants"
+              ],
+              "additionalProperties": false,
+              "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/leadwright-state-schema.ts, or a schema it imports) via superRefine/refine are NOT enforced by this generated mirror."
             },
             "writeRoots": {
               "type": "array",
@@ -1292,6 +1472,50 @@
           "type": "string",
           "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$",
           "description": "the message this one answers (a key of messages)"
+        },
+        "permission": {
+          "type": "object",
+          "properties": {
+            "owner": {
+              "type": "string",
+              "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+            },
+            "target": {
+              "type": "string",
+              "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+            },
+            "grantId": {
+              "type": "string"
+            },
+            "senderEpoch": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "recipientEpoch": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "owner",
+            "target",
+            "grantId",
+            "senderEpoch",
+            "recipientEpoch"
+          ],
+          "additionalProperties": false
         },
         "text": {
           "type": "string",

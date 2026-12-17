@@ -161,3 +161,41 @@ previous version if it is still available.
 Claude reviews the chosen learning, skill instructions and relevant skill
 files. Only use material appropriate for model review. Generating a
 suggestion is separate from reviewing a learning or enabling an output check.
+
+## Observe work and review messages
+
+Open an assistant and choose **Manage observation access**. For each client,
+select individual sessions or a project. Choose either or both options.
+
+* **Learn from me** uses your instructions and corrections. This is the
+  default for existing observation sources.
+* **Follow the work** tracks what the agent reports. An agent's report
+  can inform a review even when you say nothing. It does not establish a
+  personal preference.
+
+### Choose who can talk to whom
+
+On the assistant page, open **Communication > Manage communication**.
+With **Allow messages** on, select who this assistant may contact first and save.
+The selection applies across sessions. By default no one is selected. An
+assistant can receive messages from authorised senders and, if its stage
+allows, reply. To stop incoming and outgoing messages, turn the switch off
+and save. Turning it back on keeps your contacts. Review any old pending
+requests again as new proposals before sending them.
+
+A recipient can reply once to each message in that conversation. Starting a separate conversation
+in the opposite direction requires its own permission. Each assistant still
+follows its own stage and access rules.
+
+* **Watches** observes without sending or replying.
+* **Proposes** shows you the recipient and message. Approve the exact proposal
+  in the assistant conversation or in the Inbox. If you change the assignment,
+  review the new proposal before it goes out.
+* **Acts** sends within the selected permissions. Long exchanges can still
+  require your review.
+
+Open **Waiting for you** on the assistant page to review a pending message.
+Check the recipient and wording before choosing **Send message**. Choose
+**Decline** to stop it or **Discuss** to return to the conversation when
+available. See sent and received messages under **Doing now**. Observing a project
+or session does not give permission to send messages.

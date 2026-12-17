@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { useState, type ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { AssistantCommunication } from "./AssistantCommunication";
 import { AssistantObservationScope } from "./AssistantObservationScope";
 import { OrgDaemonControls } from "./OrgDaemonControls";
 import { INITIAL_STATE } from "../wizard/AssistantWizard/assistantWizardState";
@@ -19,6 +20,37 @@ const session = "12345678-1234-4123-8123-123456789abc";
 afterEach(() => vi.unstubAllGlobals());
 
 describe("organisation controls", () => {
+  // @covers FR-01.85
+  it("does not present an older Leadwright installation as replies only", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => reply({ error: "command_unsupported" }, 501)));
+    show(<AssistantCommunication id="planner" stage="proposes" />);
+    expect(await screen.findByText(/Update Leadwright/)).toBeVisible();
+    expect(screen.queryByText("Replies only")).toBeNull();
+    expect(screen.queryByText("Manage communication")).toBeNull();
+  });
+
+  // @covers FR-01.85
+  it("keeps communication paused on Watches and reloads the saved selection on a stale write", async () => {
+    const writes: unknown[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === "POST") {
+        writes.push(JSON.parse(String(init.body)));
+        return reply({ error: "change_refused" }, 409);
+      }
+      return reply({ rev: 3, enabled: true, recipients: [], people: [{ id: "marketing", name: "Marketing" }] });
+    }));
+    show(<AssistantCommunication id="planner" stage="watches" />);
+    fireEvent.click(await screen.findByText("Manage communication"));
+    expect(screen.getByText(/While watching/)).toBeVisible();
+    fireEvent.click(screen.getByLabelText("Marketing"));
+    fireEvent.click(screen.getByText("Save"));
+    await screen.findByRole("alert");
+    expect(writes).toEqual([{ rev: 3, enabled: true, recipients: ["marketing"] }]);
+    fireEvent.click(screen.getByText("Reload"));
+    await screen.findByText("Watching only");
+    expect(writes).toHaveLength(1);
+  });
+
   it("shows the setup step once and saves the selected folders and projects @FR-01.73", async () => { // @covers FR-01.73
     const fetch = vi.fn(async (_url, init) => init?.method === "POST"
       ? reply({ setup: "blocked", findings: ["setup-folders"] })
@@ -163,9 +195,20 @@ describe("organisation controls", () => {
     fireEvent.click(within(screen.getByRole("group", { name: "Codex" })).getByRole("button", { name: "Show full session IDs" }));
     expect([...document.querySelectorAll("code")].some((node) => node.textContent === session)).toBe(true);
     fireEvent.click(screen.getByRole("checkbox", { name: new RegExp(`Registered Alpha.*${session}`) }));
+    const learn = screen.getByRole("checkbox", { name: "Learn from me" });
+    const work = screen.getByRole("checkbox", { name: "Follow the work" });
+    expect(learn).toBeChecked();
+    expect(work).not.toBeChecked();
+    fireEvent.click(work);
+    expect(learn).toBeChecked();
+    expect(work).toBeChecked();
+    fireEvent.click(learn);
+    fireEvent.click(work);
+    expect(screen.getByRole("button", { name: "Save observation access" })).toBeDisabled();
+    fireEvent.click(work);
     fireEvent.click(screen.getByRole("button", { name: "Save observation access" }));
     await screen.findByRole("button", { name: "Manage observation access" });
     const write = fetch.mock.calls.find(([, init]) => init?.method === "POST");
-    expect(JSON.parse(write?.[1]?.body ?? "")).toMatchObject({ rev: 2, sources: { claude: { mode: "none" }, codex: { sessions: [{ threadId: session }] } } });
+    expect(JSON.parse(write?.[1]?.body ?? "")).toMatchObject({ rev: 2, sources: { modes: { codex: { learnFromMe: false, followWork: true } }, claude: { mode: "none" }, codex: { sessions: [{ threadId: session }] } } });
   });
 });

@@ -40,7 +40,7 @@ function mount(respond: (request: ImprovementRequest) => Response, learning = fa
 }
 
 const button = (name: string) => screen.getByRole("button", { name });
-const open = () => fireEvent.click(button("Explore skill improvements"));
+const open = () => fireEvent.click(button("Suggestions"));
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();

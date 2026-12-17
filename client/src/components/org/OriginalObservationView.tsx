@@ -27,6 +27,7 @@ export function OriginalObservationView({ entry, quote }: { entry: ProposedDecis
 
   const open = evidence.state !== "closed";
   const observation = evidence.state === "visible" ? evidence.observation : null;
+  const outcome = observation?.provenance === "work-outcome";
   return (
     <section className="grid min-w-0 gap-3" aria-label="Original observation">
       <div className="org-actions">
@@ -45,9 +46,9 @@ export function OriginalObservationView({ entry, quote }: { entry: ProposedDecis
       {observation !== null && (
         <div className="grid min-w-0 gap-3">
           <div>
-            <h3 className="font-medium">Original operator text · {observation.source === "codex" ? "Codex" : "Claude"}</h3>
+            <h3 className="font-medium">{outcome ? "Original assistant result" : "Original operator text"} · {observation.source === "codex" ? "Codex" : "Claude"}</h3>
             <blockquote className="m-0 break-words whitespace-pre-wrap">{observation.text}</blockquote>
-            {observation.truncated && <p>Operator text was shortened.</p>}
+            {observation.truncated && <p>{outcome ? "Assistant result" : "Operator text"} was shortened.</p>}
             {observation.project && <p>Project {observation.project}</p>}
           </div>
           {typeof observation.context === "string" && (

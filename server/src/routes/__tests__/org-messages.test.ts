@@ -155,6 +155,24 @@ describe("GET /api/org/assistant-items — a held message item carries its text"
     ]);
   });
 
+  it("identifies the recipient when its name matches the sender's", async () => {
+    write({ assistants: { ...ASSISTANTS, planner: makeAssistant("planner", { name: "Content  WRITER" }) },
+      items: { "item-1": item() } });
+    const runCli = vi.fn(async () => ok(listReply({ m1: message({ state: "proposed" }) })));
+    const body = await (await itemsApp(runCli as never).request("/api/org/assistant-items")).json();
+    expect(body.items[0].messageToName).toBe("Content writer (writer)");
+  });
+
+  // @covers FR-01.71
+  it("disambiguates names and withholds missing or archived recipients from approval", async () => {
+    write({ assistants: { ...ASSISTANTS, other: makeAssistant("other", { name: "Content Writer" }) },
+      items: { "item-1": item(), "item-2": item({ ref: "m2" }), "item-3": item({ ref: "m3" }) } });
+    const runCli = vi.fn(async () => ok(listReply({ m1: message({ state: "proposed" }),
+      m2: message({ state: "proposed", to: "old" }), m3: message({ state: "proposed", to: "missing" }) })));
+    const body = await (await itemsApp(runCli as never).request("/api/org/assistant-items")).json();
+    expect(body.items.map((i: { messageToName: string | null }) => i.messageToName)).toEqual(["Content writer (writer)", null, null]);
+  });
+
   // @covers FR-01.71
   it("a message that cannot be read, is gone or is not from the item's assistant leaves the item listed with no text (the client holds Approve)", async () => {
     write({ items: { "item-1": item(), "item-2": item({ ref: "m2" }), "item-3": item({ ref: "m3" }) } });

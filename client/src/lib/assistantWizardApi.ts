@@ -76,7 +76,9 @@ export type DaemonView = NonNullable<AssistantCreatedView["daemon"]>;
 export type ClaudeObservation = { sessionId: string; project: string };
 export type CodexObservation = { threadId: string; rollout: string; project: string };
 export type SourceChoice<T> = { mode: "none" } | { mode: "projects"; projects: string[] } | { mode: "sessions"; sessions: T[] };
+export type ObservationMode = { learnFromMe: boolean; followWork: boolean };
 export interface ObservationSources {
+  modes?: Partial<Record<"claude" | "codex", ObservationMode>>;
   claude: SourceChoice<ClaudeObservation>;
   codex: SourceChoice<CodexObservation>;
 }
@@ -198,6 +200,21 @@ export async function fetchObservationCatalog(session?: string, assistant?: stri
   if (session !== undefined) query.set("session", session);
   if (assistant !== undefined) query.set("assistant", assistant);
   return json(await call(`${BASE}/observation-sources${query.size ? `?${query}` : ""}`));
+}
+
+export type CommunicationAccess = {
+  rev: number;
+  enabled: boolean;
+  recipients: string[];
+  people: { id: string; name: string }[];
+};
+export async function fetchCommunication(id: string): Promise<CommunicationAccess | null> {
+  const response = await call(`${BASE}/${encodeURIComponent(id)}/communication`);
+  if (response.status === 501) return null;
+  return json<CommunicationAccess>(response);
+}
+export async function saveCommunication(id: string, change: Omit<CommunicationAccess, "people">): Promise<{ saved: true }> {
+  return json(await call(`${BASE}/${encodeURIComponent(id)}/communication`, postJson(change)));
 }
 
 export async function fetchObservationScope(id: string): Promise<{ rev: number; sources: ObservationSources | null; editable: boolean }> {

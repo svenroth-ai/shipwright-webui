@@ -131,6 +131,7 @@ Functional Requirements are **capability-level** and grouped by feature area (th
 | FR-01.82 | PLT | CAP-07 | Assistants start work sessions in listed projects | Should | An assistant that may act starts a work session in a project by itself; one that proposes starts it after the operator approved the shown command; one that watches starts nothing. A session starts only in a project the operator listed for that assistant, with the approved command word for word, once per request and within daily and running limits. The project work route refuses a configured cap when it cannot verify the model and usage at launch. It appears as an ordinary task, runs like a session the operator starts without any permission bypass, and ends when the task is marked Done. A triage item about a pull request is only worked on after the operator approved it in the Inbox. | interview | unit, e2e |
 | FR-01.83 | PLT | CAP-07 | Optional assistant skill improvements | Should | Keep a checked skill as it is during assistant setup or a skill switch. Show the source and confirmation of its intent. Preview optional skill improvements and assess visible personal learnings within the assistant’s budget. Apply or undo an available improvement only on explicit operator action, naming every affected assistant before a shared change. Leadwright owns the bounded output checks (FR-04.72). | code | (inferred) |
 | FR-01.84 | PLT | CAP-07 | Guided skill creation | Should | Create, review and explicitly save a separate reusable skill or use an existing skill unchanged. | interview | unit, integration |
+| FR-01.85 | PLT | CAP-07 | Observe work and contact other assistants | Must | Separate human input from agent reports. Grant communication by assistant and enforce autonomy at delivery. | interview | unit, integration |
 
 ## Scenario paths
 
@@ -148,7 +149,7 @@ text lives in `intent.md`; only the path is kept here.
 | SCN-07 | FR-01.59 |
 | SCN-08 | FR-01.33 |
 | SCN-09 | FR-01.45 |
-| SCN-10 | FR-01.73, FR-01.83, FR-01.84 |
+| SCN-10 | FR-01.73, FR-01.83, FR-01.84, FR-01.85 |
 | SCN-11 | FR-01.71, FR-01.81 |
 | SCN-12 | FR-01.78, FR-01.10, FR-01.28 |
 | SCN-13 | FR-01.71, FR-01.79 |
@@ -2181,6 +2182,14 @@ write surface; gated, path-guarded, and concurrency-safe.
 - (E) Given an unfinished organisation draft, when the operator returns, then Leadwright restores the latest accepted turn. Only explicit sends request Claude. An interrupted or conflicting request requires a fresh read without a paid retry.
 - (E) Given a proposed skill, when reviewing it, then purpose, capabilities, situations and limits are legible. Instructions, any automated step, its examples and the prompt audit can be inspected. Only a reviewed revision may be saved. Continue through the normal skill check before creating the assistant.
 - (E) Given a learning-based change, when the backend lacks audit support, then no new proposal can be activated. Existing versions remain reversible. See Leadwright FR-04.74 and FR-04.76.
+
+### FR-01.85 Observe work and contact other assistants
+- (E) Given a wide assistant profile, when reviewing a pending message, then a centred dialog shows the sender, recipient and assignment without moving the profile columns. The main column groups work and decisions, the other groups settings and permissions. Phones retain a single column and a bottom sheet.
+- (E) Given observation sources on an assistant profile, when details are collapsed, then each source still shows its status. Expanding reveals counts and scan times.
+- (E) Given a Claude Code or Codex source, when selecting observation in the wizard or assistant settings, then Learn from me and Follow the work can be selected separately or together. Existing choices default to learning from the user. Work outcomes never establish operator preferences.
+- (E) Given an assistant, when the operator enables messaging, then only named recipients can be contacted first, independently of observation and sessions. An empty selection allows replies only, subject to stage. Switching off stops sending and receiving while retaining the selection. Older installations without these permissions show an update notice.
+- (E) Given a permitted conversation, when a message arrives, then only its recipient may reply once without a reverse grant. A new conversation in reverse needs its own grant. Revocation blocks pending delivery.
+- (E) Given a permitted recipient, when sending or replying, then Watches cannot send, Proposes needs one approval tied to the recipient and exact message in conversation or Inbox, and Acts may send within current grants and conversation limits. A message never elevates the recipient.
 
 ## Quality Requirements
 

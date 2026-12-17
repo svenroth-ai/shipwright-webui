@@ -65,6 +65,8 @@ test("reviews one pending learning, handles withdrawn evidence and shows indepen
   const sources = page.getByTestId("assistant-observation-sources");
   await expect(sources.getByText("Scan completed")).toBeVisible();
   await expect(sources.getByText("Access withdrawn")).toBeVisible();
+  await expect(sources.getByText("Last attempt")).toHaveCount(0);
+  await sources.getByRole("button", { name: "Show details" }).click();
   await expect(sources.getByText("0", { exact: true })).toBeVisible();
 
   await page.getByTestId("assistant-edit-budget").click();
@@ -76,3 +78,149 @@ test("reviews one pending learning, handles withdrawn evidence and shows indepen
   await edit.getByTestId("assistant-wizard-budget").fill("0");
   await expect(edit.getByTestId("assistant-edit-save")).toBeEnabled();
 });
+
+for (const width of [390, 820, 1180, 1440]) {
+  test.describe("Observation preferences and message access at " + width, { tag: ["@FR-01.73", "@FR-01.85"] }, () => {
+    const viewport = { width, height: width === 820 ? 1180 : width === 1180 ? 820 : 900 };
+    test.use({ viewport, hasTouch: width !== 1440, isMobile: width !== 1440 });
+    test.beforeEach(async ({ page }) => {
+      const profile = "**/api/org/leads/" + leadId;
+      await page.route(profile + "/skill-overview", (route) => route.fulfill({ json: {
+        skill: leadId, baseline: "present", capabilitiesExcerpt: false,
+        intent: { purpose: "Keep marketing and development aligned for the next release.", source: "written", confirmed: true,
+          capabilities: [{ id: "CAP-1", text: "Track launch decisions and flag unresolved questions." },
+            { id: "CAP-2", text: "Prepare assignments for the marketing team." }], scenarios: [], nonGoals: [] },
+      } }));
+      await page.route(profile + "/messages", (route) => route.fulfill({ json: { messages: [] } }));
+      await page.route(profile + "/learnings/list", (route) => route.fulfill({ json: {
+        lines: [], unfolded: 0, listHash: "0".repeat(64), remind: false,
+      } }));
+    });
+    test("shows the proposed assignment and recipient before a decision", async ({ page }, info) => {
+      writeFileSync(path.join(leadsRoot, LEADWRIGHT_STATE_FILE), leadwrightStateJson({ [leadId]: { name: "Product Owner", stage: "proposes" } }));
+      const messageText = "Please draft a short launch announcement for Friday. Send me the draft before publishing.";
+      let approvals = 0;
+      await page.route("**/api/org/items/assignment/approve", (route) => {
+        expect(route.request().method()).toBe("POST");
+        approvals++;
+        return route.fulfill({ json: { id: "assignment", kind: "message", state: "approved", result: "approved" } });
+      });
+      await page.route("**/api/org/assistant-items", (route) => route.fulfill({ json: { items: approvals ? [] : [{
+        itemId: "assignment", rev: 1, kind: "message", assistantId: leadId, assistantName: "Product Owner",
+        at, reason: null, outputName: null, sessionTaskId: "demo-task", messageText, messageToName: "Marketing Assistant",
+        work: null, decidedBy: null, consentText: null, watcher: null,
+      }] } }));
+      await page.route("**/api/org/assistants/" + leadId + "/communication", (route) => route.fulfill({ json: {
+        rev: 1, enabled: true, recipients: ["marketing"], people: [{ id: "marketing", name: "Marketing Assistant" }],
+      } }));
+      await page.goto("/org/assistants/" + leadId);
+      const opener = page.getByTestId("inbox-assistant-item-title-assignment");
+      await expect(opener).toBeVisible();
+      await expect(page.getByText("Can contact: Marketing Assistant")).toBeVisible();
+      await expect(page.getByText("Confirmed intent")).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      const scroll = page.locator(".inbox-scroll.org-ground");
+      expect(await scroll.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+      await page.screenshot({ path: info.outputPath("access-overview-" + width + ".png"), animations: "disabled" });
+      const height = await scroll.evaluate((el) => window.innerHeight + el.scrollHeight - el.clientHeight);
+      await page.setViewportSize({ width, height });
+      await page.screenshot({ path: info.outputPath("access-full-" + width + ".png"), animations: "disabled" });
+      await page.setViewportSize(viewport);
+      await opener.click();
+      const dialog = page.getByTestId("inbox-assistant-item-detail-assignment");
+      await expect(dialog.getByText(messageText)).toBeVisible();
+      await expect(dialog.getByText(/Marketing Assistant/).first()).toBeVisible();
+      await expect(dialog.getByRole("button", { name: "Send message" })).toBeEnabled();
+      await expect(dialog.getByRole("button", { name: "Decline…" })).toBeEnabled();
+      const title = await dialog.getByRole("heading", { name: "Send to Marketing Assistant?" }).boundingBox();
+      const quote = await dialog.getByText(messageText).boundingBox();
+      expect(title?.x).toBe(quote?.x);
+      if (width === 1440) {
+        const box = (await dialog.boundingBox())!;
+        expect(Math.abs(box.x + box.width / 2 - width / 2)).toBeLessThan(2);
+        expect(box.width).toBeLessThanOrEqual(520);
+        const send = (await dialog.getByRole("button", { name: "Send message" }).boundingBox())!;
+        expect(send.x).toBe(title?.x);
+        expect(box.y + box.height - send.y - send.height).toBeGreaterThanOrEqual(12);
+        await expect(page.getByTestId("assistant-detail-panel")).toBeEmpty();
+      }
+      await page.screenshot({ path: info.outputPath("decision-" + width + ".png"), animations: "disabled" });
+      if (width === 1440) {
+        await page.keyboard.press("Escape");
+        await expect(dialog).toHaveCount(0);
+        await expect(opener).toBeFocused();
+        await opener.click();
+      }
+      expect(approvals).toBe(0);
+      await dialog.getByRole("button", { name: "Send message" }).click();
+      await expect(opener).toHaveCount(0);
+      expect(approvals).toBe(1);
+    });
+    test("keeps grant and observation separate", async ({ page }, info) => {
+      const project = "C:/Demo/Marketing";
+      const sessionId = "12345678-1234-4123-8123-123456789abc";
+      const base = "**/api/org/assistants/";
+      const assistant = base + leadId;
+      const acts = width === 1440;
+      writeFileSync(path.join(leadsRoot, LEADWRIGHT_STATE_FILE), leadwrightStateJson({ [leadId]: { name: "Product Owner", stage: acts ? "acts" : "proposes" } }));
+      await page.route(base + "observation-sources**", (route) => route.fulfill({ json: {
+        projects: [project], incomplete: false, claude: [{ project, sessionId, at }],
+        codex: [{ project, threadId: sessionId, at, rollout: "sessions/demo.jsonl" }],
+      } }));
+      let sources = { claude: { mode: "none" }, codex: { mode: "projects", projects: [project] } };
+      let revision = 1;
+      await page.route(assistant + "/observation-scope", (route) => {
+        if (route.request().method() === "POST") {
+          const change = route.request().postDataJSON();
+          expect(change.rev).toBe(revision);
+          sources = change.sources;
+          revision++;
+          return route.fulfill({ json: { saved: true } });
+        }
+        return route.fulfill({ json: { rev: revision, editable: true, sources } });
+      });
+      let access = { rev: 1, enabled: false, recipients: [] as string[] };
+      const people = [{ id: "marketing", name: "Marketing Assistant" }, { id: "dev", name: "Development Assistant" }];
+      await page.route(assistant + "/communication", (route) => {
+        if (route.request().method() === "POST") {
+          const change = route.request().postDataJSON();
+          expect(change.rev).toBe(access.rev);
+          access = { ...change, rev: access.rev + 1 };
+          return route.fulfill({ json: { saved: true } });
+        }
+        return route.fulfill({ json: { ...access, people } });
+      });
+      await page.goto("/org/assistants/" + leadId);
+      const scope = page.getByTestId("assistant-observation-access");
+      const messages = page.getByTestId("assistant-communication");
+      await scope.getByText("Manage observation access").click();
+      await expect(scope.getByLabel("Learn from me")).toBeChecked();
+      await scope.getByLabel("Follow the work").check();
+      await expect(scope.getByLabel("Learn from me")).toBeChecked();
+      await scope.getByLabel("Follow the work").evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await page.screenshot({ path: info.outputPath("modes-screen-" + width + ".png"), animations: "disabled" });
+      await scope.screenshot({ path: info.outputPath("modes-" + width + ".png"), animations: "disabled" });
+      await scope.getByText("Save observation access").click();
+      await scope.getByText("Manage observation access").click();
+      await expect(scope.getByLabel("Follow the work")).toBeChecked();
+      await expect(scope.getByLabel("Learn from me")).toBeChecked();
+      expect(sources).toMatchObject({ modes: { codex: { learnFromMe: true, followWork: true } } });
+      expect(access.enabled).toBe(false);
+      await scope.getByText("Cancel").click();
+      await messages.getByText("Manage communication").click();
+      await messages.getByLabel("Allow messages").check();
+      await messages.getByLabel("Marketing Assistant").check();
+      await messages.getByText("Marketing Assistant").evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await page.screenshot({ path: info.outputPath("communication-" + width + ".png"), animations: "disabled" });
+      await messages.getByRole("button", { name: "Save" }).click();
+      await expect(messages.getByText("Manage communication")).toBeVisible();
+      expect(access).toEqual({ rev: 2, enabled: true, recipients: ["marketing"] });
+      await messages.screenshot({ path: info.outputPath("saved-" + width + ".png"), animations: "disabled" });
+      await messages.getByText("Manage communication").click();
+      await messages.getByLabel("Allow messages").uncheck();
+      await messages.getByRole("button", { name: "Save" }).click();
+      await expect(messages.getByText("Manage communication")).toBeVisible();
+      expect(access).toEqual({ rev: 3, enabled: false, recipients: ["marketing"] });
+    });
+  });
+}

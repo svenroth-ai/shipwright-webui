@@ -50,8 +50,9 @@ export function AssistantJob({ view }: { view: AssistantPageView }) {
           <AssistantSkillMd key={view.id} assistantId={view.id} skill={view.skill} />
         </div>
         <AssistantSkillOverview key={JSON.stringify([view.id, view.skill])} id={view.id} skill={view.skill} />
-        <div className="org-row"><SkillEvolutionButton key={view.skill} id={view.id} skill={view.skill} /></div>
-        <SkillImprovements key={view.skill} id={view.id} initiallyOpen={params.get("skill") === "improve"} />
+        <SkillImprovements key={view.skill} id={view.id} initiallyOpen={params.get("skill") === "improve"}>
+          <SkillEvolutionButton id={view.id} skill={view.skill} />
+        </SkillImprovements>
       </div>
       {editOpen && <AssistantSkillEdit view={view} onClose={() => setEditOpen(false)} />}
       {skillOpen && (

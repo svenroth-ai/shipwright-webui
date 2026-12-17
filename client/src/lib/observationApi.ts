@@ -3,6 +3,7 @@ import { ORG_API } from "./orgApi";
 import type { ProposedDecisionEntry } from "./orgDecisionsApi";
 
 export interface OriginalObservation {
+  provenance?: "work-outcome";
   text: string;
   source?: "claude" | "codex";
   context?: string;

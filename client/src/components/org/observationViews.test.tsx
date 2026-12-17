@@ -10,6 +10,17 @@ const entry = { leadId: "planner", timestamp: "2026-12-15T10:01:00.000Z", block:
 afterEach(() => vi.unstubAllGlobals());
 
 describe("original observation", () => {
+  it("distinguishes an assistant result from the operator's own words", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ available: true, observation: {
+      text: "Generated summary", source: "claude", provenance: "work-outcome", truncated: true,
+    } })));
+    render(<OriginalObservationView entry={entry} quote={null} />);
+    fireEvent.click(screen.getByRole("button", { name: "Check original" }));
+    expect(await screen.findByText("Original assistant result · Claude")).toBeVisible();
+    expect(screen.getByText("Assistant result was shortened.")).toBeVisible();
+    expect(screen.queryByText(/operator/i)).toBeNull();
+  });
+
   it("clears the displayed original on recheck and keeps recorded quotes and assistant context distinct", async () => {
     let revoked: (value: Response) => void = () => {};
     const fetch = vi.fn()
@@ -78,6 +89,9 @@ describe("observation source status", () => {
     const claude = (await screen.findByRole("heading", { name: "Claude" })).parentElement!;
     const codex = screen.getByRole("heading", { name: "Codex" }).parentElement!;
     expect(within(claude).getByText("Intake paused at capacity")).toBeVisible();
+    expect(within(claude).queryByText("Pending")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Show details", expanded: false }));
+    expect(screen.getByRole("button", { name: "Hide details", expanded: true })).toBeVisible();
     expect(within(claude).getByText("0")).toBeVisible();
     expect(within(codex).getByText("Could not read source")).toBeVisible();
     expect(within(codex).queryByText("0")).toBeNull();

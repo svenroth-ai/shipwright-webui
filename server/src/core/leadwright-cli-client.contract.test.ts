@@ -37,6 +37,11 @@ describe("Leadwright CLI contract — pinned (WU B2)", () => {
     expect(contract.contractVersion).toBe(LEADWRIGHT_CLI_CONTRACT_VERSION);
   });
 
+  // @covers FR-01.85
+  it("advertises the operator command for assistant communication", () => {
+    expect(contract.commands["state update <id> --group communication --if-match <rev> --stdin"]).toContain("operator only");
+  });
+
   // @covers FR-01.70
   it("the vendored secrets contract's version is the one the operator-secret reader follows", () => {
     const secrets = JSON.parse(readFileSync(path.join(path.dirname(VENDORED), "secrets-contract.json"), "utf8")) as { contractVersion: number };

@@ -73,18 +73,18 @@ export function AssistantWaiting({ id }: { id: string }) {
       <SheetNote testId="assistant-waiting-none">Nothing waits for you.</SheetNote>
     ) : null;
   return (
-    <Sheet title="Waiting for you" caption="same actions as in the Inbox" testId="assistant-waiting" bare>
+    <Sheet title="Waiting for you" testId="assistant-waiting" bare>
       {note !== null ? (
         <div className="org-card org-rows">{note}</div>
       ) : (
         <div className="flex flex-col gap-2" role="list">
           {mine.map((item) => (
-            <AssistantItemRow key={item.itemId} item={item} selected={item.itemId === openId} onOpen={() => setOpenId(item.itemId)} />
+            <AssistantItemRow profile key={item.itemId} item={item} selected={item.itemId === openId} onOpen={() => setOpenId(item.itemId)} />
           ))}
         </div>
       )}
       {/* A sibling of the rows: a portaled dialog bubbles React events up the tree, and a row's click would reopen it. */}
-      {note === null && open !== undefined && <AssistantItemDialog item={open} onClose={() => setOpenId(null)} />}
+      {note === null && open !== undefined && <AssistantItemDialog profile item={open} onClose={() => setOpenId(null)} />}
     </Sheet>
   );
 }

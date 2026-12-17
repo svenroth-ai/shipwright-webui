@@ -157,10 +157,10 @@ describe("Inbox message items (WU 7, AS-17)", () => {
     renderInbox();
     const row = await screen.findByTestId("inbox-assistant-item-item-m");
     expect(row.getAttribute("data-kind")).toBe("message");
-    expect(row.textContent).toContain("wants to send a message to Content writer and waits for your OK.");
+    expect(row.textContent).toContain("wants to send a message to Content writer.");
     expect(within(row).getByTestId("inbox-assistant-item-message-item-m").textContent).toBe("Can we publish like this?");
     const names = within(row).getAllByRole("button").map((b) => b.textContent?.trim());
-    expect(names).toEqual(expect.arrayContaining(["Deliver message", "Decline…", "Discuss"]));
+    expect(names).toEqual(expect.arrayContaining(["Send message", "Decline…", "Discuss"]));
     fireEvent.click(within(row).getByTestId("inbox-assistant-item-actions-item-m-approve"));
     await waitFor(() => expect(approve).toHaveBeenCalledWith("item-m", 1));
   });

@@ -30,7 +30,8 @@ import { WatcherItemLines, watcherQuestionId } from "./WatcherItemLines";
  */
 export type AssistantRowPlacement = { kind: "group" } | { kind: "pair"; describedBy: string } | { kind: "plain" };
 
-export function AssistantItemRow({ item, onOpen, selected = false, placement = { kind: "group" } }: { item: AssistantItemView; onOpen: () => void; selected?: boolean; placement?: AssistantRowPlacement }) {
+export function AssistantItemRow({ profile = false, item, onOpen, selected = false, placement = { kind: "group" } }: { profile?: boolean; item: AssistantItemView; onOpen: () => void; selected?: boolean; placement?: AssistantRowPlacement }) {
+  const tone = profile ? "light" : "dark";
   const key = item.itemId;
   const pair = placement.kind === "pair";
   const describedBy = pair ? placement.describedBy : (watcherQuestionId(item) ?? undefined);
@@ -68,7 +69,7 @@ export function AssistantItemRow({ item, onOpen, selected = false, placement = {
         idPrefix="inbox-row"
         rowKey={key}
         testId={`inbox-assistant-item-${key}`}
-        className={`inbox-row is-ax${pair ? " ax-pair" : ""}`}
+        className={`inbox-row is-ax${profile ? " assistant-wait-row" : ""}${pair ? " ax-pair" : ""}`}
         dataAttrs={{ "data-kind": item.kind, "data-placement": placement.kind }}
         describedBy={describedBy}
         selected={selected}
@@ -76,7 +77,7 @@ export function AssistantItemRow({ item, onOpen, selected = false, placement = {
         menuLabel={`Actions for ${itemTitle(item)}`}
         actions={actions}
         leading={["approve"]}
-        zone={<AssistantItemActions item={item} tone="dark" testIdBase={actionsBase} decision={decision} noteId={noteId} onDeclineOpenChange={setZoneDecline} />}
+        zone={<AssistantItemActions item={item} tone={tone} testIdBase={actionsBase} decision={decision} noteId={noteId} onDeclineOpenChange={setZoneDecline} />}
         main={
           <>
             {pair && (
@@ -85,22 +86,23 @@ export function AssistantItemRow({ item, onOpen, selected = false, placement = {
               </span>
             )}
             <div className="rowc-head">
-              <span className="inbox-chip is-assistant">{itemChip(item)}</span>
+              {!profile && <span className="inbox-chip is-assistant">{itemChip(item)}</span>}
               <h3 className="rowc-title">
                 <button type="button" onClick={onOpen} aria-describedby={describedBy} data-nav-item data-testid={`inbox-assistant-item-title-${key}`} className="inbox-row-title">
-                  <span className="inbox-row-clamp">{itemTitle(item)}</span>
+                  <span className="inbox-row-clamp">{profile && item.kind === "message" && item.messageToName
+                    ? `Send to ${item.messageToName}?` : itemTitle(item)}</span>
                 </button>
               </h3>
             </div>
-            <p className="rowc-excerpt">
+            {(!profile || item.kind !== "message" || !item.messageToName || showsReason(item)) && <p className="rowc-excerpt">
               <Link to={`/org/assistants/${encodeURIComponent(item.assistantId)}`} className="rowc-who" data-testid={`inbox-assistant-item-open-${key}`}>
                 {item.assistantName}
               </Link>{" "}
               {itemSentence(item, { above: pair })}
               {showsReason(item) && item.watcher == null && <span> {item.reason?.slice(0, 300)}</span>}
-            </p>
-            <WatcherItemLines item={item} tone="dark" testIdBase={`inbox-assistant-item-${key}`} question={!pair} />
-            <ConsentLine item={item} tone="dark" testIdBase={`inbox-assistant-item-${key}`} />
+            </p>}
+            <WatcherItemLines item={item} tone={tone} testIdBase={`inbox-assistant-item-${key}`} question={!pair} />
+            <ConsentLine item={item} tone={tone} testIdBase={`inbox-assistant-item-${key}`} />
             {item.messageText !== null && (
               <p className="rowc-message" data-testid={`inbox-assistant-item-message-${key}`}>
                 {item.messageText}
@@ -113,7 +115,7 @@ export function AssistantItemRow({ item, onOpen, selected = false, placement = {
             {formatRelativeTime(item.at)}
           </span>
         }
-        foot={hasActions(item) ? <ItemDecisionNotes item={item} decision={decision} tone="dark" testIdBase={actionsBase} noteId={noteId} hideError={declineOpen || zoneDecline || selected} /> : null}
+        foot={hasActions(item) ? <ItemDecisionNotes item={item} decision={decision} tone={tone} testIdBase={actionsBase} noteId={noteId} hideError={declineOpen || zoneDecline || selected} /> : null}
       />
       <DeclineDialog item={item} decision={decision} testIdBase={`inbox-row-decline-${key}`} open={declineOpen} onOpenChange={setDeclineOpen} />
     </>
