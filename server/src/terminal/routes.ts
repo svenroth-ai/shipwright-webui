@@ -363,10 +363,9 @@ export function createTerminalRoutes(deps: TerminalRoutesDeps) {
                   ? { SHIPWRIGHT_SESSION_ID: task.sessionUuid }
                   : undefined,
             });
-          } catch {
-            // Spawn failure is non-fatal here — the file save still
-            // succeeds; the response will report ptyWritten=false.
-            meta = undefined;
+          } catch (e) {
+            if (e instanceof PtyStrandedError) throw e; // 409 below: a terminal of this task may still run
+            meta = undefined; // other spawn failures are non-fatal: the file save succeeds, ptyWritten=false
           }
         }
         const result = await savePastedImage({
@@ -392,6 +391,7 @@ export function createTerminalRoutes(deps: TerminalRoutesDeps) {
           deleted: result.prune.deleted,
         });
       } catch (err) {
+        if (err instanceof PtyStrandedError) return c.json({ error: err.code, detail: err.message }, 409);
         if (err instanceof ImagePasteError) {
           const status = err.code === "image_too_large" ? 413 : 400;
           return c.json({ error: err.code, detail: err.message }, status);

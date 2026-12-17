@@ -83,4 +83,17 @@ describe("a stranded task gets no second terminal", () => {
     expect(preflight).not.toHaveBeenCalled();
     m.killAll();
   });
+
+  it("paste-image: 409 terminal_still_running instead of a silent ptyWritten=false", async () => {
+    const spawn = vi.fn(neverSpawn);
+    const png = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0));
+    const form = new FormData();
+    form.set("image", new File([png], "p.png", { type: "image/png" }));
+    const res = await app(spawn, stranded).request(`/api/terminal/${TASK_ID}/paste-image`, {
+      method: "POST", body: form, headers: { origin: "http://127.0.0.1", "content-length": String(png.length + 300) },
+    });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ error: "terminal_still_running" });
+    expect(spawn).not.toHaveBeenCalled();
+  });
 });

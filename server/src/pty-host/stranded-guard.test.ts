@@ -75,4 +75,17 @@ describe("StrandedGuard", () => {
     await Promise.all([g.ensureAllowed("task-1"), g.ensureAllowed("task-1")]);
     expect(inspect).toHaveBeenCalledTimes(1);
   });
+
+  it("a host check slower than the budget leaves the key refused and nothing is killed", async () => {
+    vi.useFakeTimers();
+    try {
+      const g = new StrandedGuard({ inspect: () => new Promise<HostInspection>(() => {}), pidAlive: () => true });
+      g.strand(["task-1"]);
+      const out = expect(g.ensureAllowed("task-1", 2500)).rejects.toBeInstanceOf(PtyStrandedError);
+      await vi.advanceTimersByTimeAsync(2600);
+      await out;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

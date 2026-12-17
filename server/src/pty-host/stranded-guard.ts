@@ -24,6 +24,9 @@ export interface StrandedGuardDeps {
   log?: (m: string) => void;
 }
 
+/** How long a terminal open waits for the host check; a slower answer counts as "unresolved" (still refused, never killed). */
+export const ENSURE_BUDGET_MS = 2500;
+
 export class StrandedGuard {
   private readonly keys = new Set<string>();
   /** Unknown inventory (no or unreadable keys file, host alive but unreachable): every key is refused. */
@@ -54,14 +57,16 @@ export class StrandedGuard {
   }
 
   /** Await before creating a terminal for `key` (no pty exists for it). Throws PtyStrandedError while it may still run. */
-  async ensureAllowed(key: string): Promise<void> {
+  async ensureAllowed(key: string, budgetMs = ENSURE_BUDGET_MS): Promise<void> {
     if (!this.isStranded(key)) return;
     let p = this.inflight.get(key);
     if (!p) {
-      p = this.resolve(key).finally(() => this.inflight.delete(key));
+      p = this.resolve(key).catch((e: unknown) => this.d.log?.(`[pty-host] stranded check failed: ${(e as Error).message}`)).finally(() => this.inflight.delete(key));
       this.inflight.set(key, p);
     }
-    await p;
+    let timer: NodeJS.Timeout | undefined;
+    await Promise.race([p, new Promise<void>((r) => { timer = setTimeout(r, budgetMs); timer.unref?.(); })]);
+    clearTimeout(timer);
     if (this.isStranded(key)) throw new PtyStrandedError(key);
   }
 

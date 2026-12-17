@@ -97,6 +97,13 @@ export async function startSession(deps: WorkRouteDeps, { body, folder, projectI
       return refuse("start_failed", `not recorded: ${(err as Error).message}`);
     }
 
+    try {
+      await deps.ptyManager.preflight?.(taskId); // the PTY host may hold an unknown inventory: resolve it before the spawn
+    } catch (err) {
+      await takeBack();
+      return refuse("start_failed", (err as Error).message);
+    }
+
     // No await from here to the spawn: nothing can close the card, take the terminal or change the approval in between.
     const card: ExternalTask | undefined = deps.store.get(taskId);
     let refused: Outcome | null =

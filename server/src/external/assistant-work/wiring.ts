@@ -28,7 +28,7 @@ import { workClaudeRuns } from "./session-view.js";
 
 export interface AssistantWorkWiringDeps {
   store: WorkStore;
-  ptyManager: Pick<PtyManager, "get" | "spawn" | "kill">;
+  ptyManager: Pick<PtyManager, "get" | "spawn" | "kill"> & Partial<Pick<PtyManager, "preflight">>;
   dataDir: string;
   leadsRoot: string;
   /** The registered projects; without them nothing is ever started. */
