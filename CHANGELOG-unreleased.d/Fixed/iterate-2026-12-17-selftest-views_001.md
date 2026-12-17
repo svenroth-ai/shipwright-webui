@@ -1,0 +1,1 @@
+The reviewer self-test no longer requires the two local agent-doc views (session hand-off and triage inbox) to exist in the repository; a broken generation set still fails it, and the two views are now untracked and ignored like decision 6c-6 says.
