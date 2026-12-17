@@ -1,6 +1,6 @@
 {
   "run_id": "iterate-2026-12-17-design-check-controls",
-  "date": "2026-12-17T00:31:20.606979Z",
+  "date": "2026-12-17T01:48:08.852982Z",
   "event_at": "2026-12-17T00:14:52.674129+00:00",
   "type": "change",
   "complexity": "small",
@@ -110,11 +110,11 @@
   },
   "surface_verification": {
     "surface": "web",
-    "runner": "node client/e2e/isolated-stack.mjs --project=chromium --project=mobile-chromium client/e2e/flows/113-mobile-shell.spec.ts client/e2e/flows/116-board-phone-forms.spec.ts client/e2e/flows/116-board-phone-wider.spec.ts client/e2e/flows/116-board-phone.spec.ts client/e2e/flows/116b-board-touch-sizes.spec.ts client/e2e/flows/117-board-desk-lanes.spec.ts client/e2e/flows/117-board-desk.spec.ts client/e2e/flows/117-task-detail-app.spec.ts client/e2e/flows/118-shipslog-projects.spec.ts client/e2e/flows/124-a11y-keyboard.spec.ts client/e2e/flows/124-compact-density-rows.spec.ts client/e2e/flows/125b-launch-failure-layout.spec.ts client/e2e/flows/43-launch-button-variants.spec.ts client/e2e/flows/98-sidebar-collapse-persist.spec.ts client/e2e/flows/98-single-session-board.spec.ts client/e2e/flows/A16-ships-log.spec.ts client/e2e/flows/command-palette-keyboard.spec.ts client/e2e/flows/board-task-state-search-tags.spec.ts client/e2e/flows/board-toolbar-equal-height.spec.ts client/e2e/flows/mobile-app-dialog-contrast.spec.ts client/e2e/flows/mobile-triage-spacing-filters.spec.ts client/e2e/flows/plain-session-runtime.spec.ts client/e2e/flows/V5-flat-file-tree-context-menu.spec.ts client/e2e/flows/75-launch-matrix-and-session-persistence.spec.ts client/e2e/flows/board-dnd-status-decouple.spec.ts client/e2e/flows/design-check-controls.spec.ts",
+    "runner": "node client/e2e/isolated-stack.mjs --project=chromium --project=mobile-chromium client/e2e/flows/113-mobile-shell.spec.ts client/e2e/flows/116-board-phone-forms.spec.ts client/e2e/flows/116-board-phone-wider.spec.ts client/e2e/flows/116-board-phone.spec.ts client/e2e/flows/116b-board-touch-sizes.spec.ts client/e2e/flows/117-board-desk-lanes.spec.ts client/e2e/flows/117-board-desk.spec.ts client/e2e/flows/117-task-detail-app.spec.ts client/e2e/flows/118-shipslog-projects.spec.ts client/e2e/flows/119-shared-elements.spec.ts client/e2e/flows/119-triage-devices.spec.ts client/e2e/flows/124-a11y-keyboard.spec.ts client/e2e/flows/124-compact-density-rows.spec.ts client/e2e/flows/125b-launch-failure-layout.spec.ts client/e2e/flows/43-launch-button-variants.spec.ts client/e2e/flows/75-launch-matrix-and-session-persistence.spec.ts client/e2e/flows/98-sidebar-collapse-persist.spec.ts client/e2e/flows/98-single-session-board.spec.ts client/e2e/flows/A16-ships-log.spec.ts client/e2e/flows/V5-flat-file-tree-context-menu.spec.ts client/e2e/flows/board-dnd-status-decouple.spec.ts client/e2e/flows/board-task-state-search-tags.spec.ts client/e2e/flows/board-toolbar-equal-height.spec.ts client/e2e/flows/command-palette-keyboard.spec.ts client/e2e/flows/design-check-controls.spec.ts client/e2e/flows/mobile-app-dialog-contrast.spec.ts client/e2e/flows/mobile-app-tablet-head-tight.spec.ts client/e2e/flows/mobile-app-tablet-head.spec.ts client/e2e/flows/mobile-triage-spacing-filters.spec.ts client/e2e/flows/plain-session-runtime.spec.ts",
     "exit_code": 0,
-    "tests_run": 179,
+    "tests_run": 222,
     "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\design-check-controls\\.shipwright\\runs\\iterate-2026-12-17-design-check-controls\\surface_verification.log",
-    "timestamp": "2026-12-17T00:29:30.335Z",
+    "timestamp": "2026-12-17T01:46:33.191Z",
     "attempts": 1
   }
 }
