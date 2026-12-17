@@ -120,7 +120,7 @@ export function registerActionsUpload(
     // deliberate act, so the read-side fail-soft does not apply: only a missing
     // version (legacy files) or an integer from 1 up to the known max is stored.
     const declared: unknown = parsed.schemaVersion;
-    if (declared !== undefined && declared !== null) {
+    if (declared !== undefined) {
       const supported =
         typeof declared === "number" && Number.isInteger(declared) && declared >= 1 && declared <= ACTIONS_SCHEMA_VERSION;
       if (!supported) {

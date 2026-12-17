@@ -103,7 +103,7 @@ describe("POST /api/projects/:id/actions-upload: schemaVersion", () => {
 
   // @covers FR-01.27
   it("refuses a malformed schemaVersion (string, fraction, zero, negative, overflow, boolean) as invalid_schema_version", async () => {
-    for (const raw of ['"2"', "1.5", "0", "-1", "1e309", "true"]) {
+    for (const raw of ['null', '"2"', "1.5", "0", "-1", "1e309", "true"]) {
       const r = await post(JSON.stringify(validPayload()).replace('"schemaVersion":1', `"schemaVersion":${raw}`));
       expect(r.status, raw).toBe(400);
       expect(((await r.json()) as { error: string }).error, raw).toBe("invalid_schema_version");
