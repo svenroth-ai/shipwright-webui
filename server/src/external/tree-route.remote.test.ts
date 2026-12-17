@@ -45,7 +45,10 @@ describe("GET /tree: gitignored entries and remote callers (FR-01.19)", () => {
     app = new Hono();
     app.route("/", createTreeRouter({ getProjectById: (id) => (id === "p" ? { id: "p", name: "p", path: dir } : undefined) }));
   });
-  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+  afterEach(() => {
+    __setOwnAddressesForTests(null);
+    rmSync(dir, { recursive: true, force: true });
+  });
 
   const names = async (r: Response) => ((await r.json()) as Entries).entries.map((e) => e.name);
 
@@ -97,7 +100,12 @@ describe("GET /tree: gitignored entries and remote callers (FR-01.19)", () => {
 
   // @covers FR-01.02
   it("a local browser behind the dev proxy (X-Forwarded-For names a loopback hop) stays local; a LAN hop is remote", async () => {
+    // exactly what the Vite dev proxy (http-proxy xfwd) sends for a browser on this machine
+    const vite = { "x-forwarded-for": "::1", "x-forwarded-port": "5173", "x-forwarded-proto": "http", "x-forwarded-host": "localhost:5173" };
+    expect(await names(await app.request(url(), { headers: vite }, LOCAL))).toContain(".env");
     expect(await names(await app.request(url(), { headers: { "x-forwarded-for": "::1" } }, LOCAL))).toContain(".env");
+    // forwarded host/proto/port alone (no address to judge) is proxy evidence: remote
+    expect(await names(await app.request(url(), { headers: { "x-forwarded-host": "example.org" } }, LOCAL))).not.toContain(".env");
     expect(await names(await app.request(url(), { headers: { "x-forwarded-for": "127.0.0.1, 192.168.1.9" } }, LOCAL))).not.toContain(".env");
     expect(await names(await app.request(url(), { headers: { forwarded: "for=192.168.1.9;proto=http" } }, LOCAL))).not.toContain(".env");
     expect(await names(await app.request(url(), { headers: { forwarded: "garbage" } }, LOCAL))).not.toContain(".env");
@@ -150,6 +158,14 @@ describe("GET /tree: gitignored entries and remote callers (FR-01.19)", () => {
     // local callers and the explicit option still see them, flagged only by the root rules
     expect(await names(await app.request(url("?path=config&includeIgnored=1"), {}, TAILNET))).toContain("local-credentials.json");
     expect(await names(await app.request(url("?path=config"), {}, LOCAL))).toContain("local-credentials.json");
+  });
+
+  // @covers FR-01.02
+  it("a Windows-style alias of an ignored folder (trailing dot) cannot list its children", async () => {
+    if (process.platform !== "win32") return; // the alias spelling only resolves on win32
+    const r = await app.request(url("?path=secrets."), {}, TAILNET);
+    const body = (await r.json()) as Entries & { error?: string };
+    expect(body.entries ?? []).toEqual([]); // either refused outright or listed empty, never the children
   });
 
   // @covers FR-01.02

@@ -60,7 +60,7 @@ describe("FolderTree: remote-served app, ignored entries off until asked for", (
   });
 
   // @covers FR-01.02
-  it("switching it off again stops sending the option and hides the rows", async () => {
+  it("switching it off again hides the rows without another request", async () => {
     localStorage.setItem("webui.tree.hideIgnored.p", "false");
     const f = remoteServer();
     globalThis.fetch = f as unknown as typeof fetch;
@@ -72,27 +72,61 @@ describe("FolderTree: remote-served app, ignored entries off until asked for", (
       fireEvent.click(screen.getByTestId("folder-tree-show-ignored-toggle"));
     });
     await waitFor(() => expect(screen.queryByTestId("folder-tree-row-.env")).toBeNull());
-    expect(String(f.mock.calls.at(-1)![0])).not.toContain("includeIgnored");
+    expect(f).toHaveBeenCalledTimes(1); // a pure client-side filter when nothing was left out
+    expect((screen.getByTestId("folder-tree-show-ignored-toggle") as HTMLInputElement).checked).toBe(false);
   });
 
   // @covers FR-01.02
-  it("a stale answer that arrives after the toggle flipped back is dropped", async () => {
-    let releaseOpted: (r: Response) => void = () => {};
-    const omitted = () => new Response(JSON.stringify({ entries: ALL.filter((e) => !e.ignored), ignoredOmitted: true }), { status: 200 });
-    const f = vi.fn((url: string | URL | Request) => {
-      const include = new URL(String(url), "http://x").searchParams.get("includeIgnored") === "1";
-      if (include) return new Promise<Response>((res) => (releaseOpted = res));
-      return Promise.resolve(omitted());
+  it("a toggle that cannot change anything (local caller, nothing left out) does not reload or collapse the tree", async () => {
+    localStorage.setItem("webui.tree.hideIgnored.p", "true");
+    const f = vi.fn(async () => new Response(JSON.stringify({ entries: ALL }), { status: 200 }));
+    globalThis.fetch = f as unknown as typeof fetch;
+    render(<FolderTree projectId="p" selectedPath={null} onSelect={() => {}} />);
+    await waitFor(() => screen.getByTestId("folder-tree-row-src"));
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("folder-tree-show-ignored-toggle"));
+    });
+    await waitFor(() => screen.getByTestId("folder-tree-row-.env"));
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+
+  // @covers FR-01.02
+  it("the toggle reads off when a deeper level left entries out even though the root did not", async () => {
+    const f = vi.fn(async (url: string | URL | Request) => {
+      const q = new URL(String(url), "http://x").searchParams;
+      const sub = q.get("path") === "src";
+      const body = sub
+        ? { entries: [{ name: "a.ts", kind: "file", ignored: false }], ignoredOmitted: true }
+        : { entries: [{ name: "src", kind: "dir", ignored: false }] };
+      return new Response(JSON.stringify(body), { status: 200 });
     });
     globalThis.fetch = f as unknown as typeof fetch;
     render(<FolderTree projectId="p" selectedPath={null} onSelect={() => {}} />);
     await waitFor(() => screen.getByTestId("folder-tree-row-src"));
-    const toggle = screen.getByTestId("folder-tree-show-ignored-toggle");
-    await act(async () => { fireEvent.click(toggle); }); // on: request A (explicit) stays pending
-    await act(async () => { fireEvent.click(toggle); }); // off again: request B (plain) resolves
-    await waitFor(() => screen.getByTestId("folder-tree-row-src"));
-    await act(async () => { releaseOpted(new Response(JSON.stringify({ entries: ALL }), { status: 200 })); });
-    expect(screen.queryByTestId("folder-tree-row-.env")).toBeNull(); // stale A did not overwrite B
+    expect((screen.getByTestId("folder-tree-show-ignored-toggle") as HTMLInputElement).checked).toBe(true);
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("folder-tree-row-src"));
+    });
+    await waitFor(() => screen.getByTestId("folder-tree-row-src/a.ts"));
     expect((screen.getByTestId("folder-tree-show-ignored-toggle") as HTMLInputElement).checked).toBe(false);
+  });
+
+  // @covers FR-01.02
+  it("a tree answer for the previous project that arrives after switching projects is dropped", async () => {
+    let releaseOld: (r: Response) => void = () => {};
+    const f = vi.fn((url: string | URL | Request) => {
+      if (String(url).includes("/projects/old/")) return new Promise<Response>((res) => (releaseOld = res));
+      return Promise.resolve(new Response(JSON.stringify({ entries: [{ name: "fresh", kind: "file", ignored: false }] }), { status: 200 }));
+    });
+    globalThis.fetch = f as unknown as typeof fetch;
+    const { rerender } = render(<FolderTree projectId="old" selectedPath={null} onSelect={() => {}} />);
+    await waitFor(() => expect(f).toHaveBeenCalledTimes(1));
+    rerender(<FolderTree projectId="new" selectedPath={null} onSelect={() => {}} />);
+    await waitFor(() => screen.getByTestId("folder-tree-row-fresh"));
+    await act(async () => {
+      releaseOld(new Response(JSON.stringify({ entries: [{ name: "stale", kind: "file", ignored: false }] }), { status: 200 }));
+    });
+    expect(screen.queryByTestId("folder-tree-row-stale")).toBeNull();
+    expect(screen.getByTestId("folder-tree-row-fresh")).toBeTruthy();
   });
 });

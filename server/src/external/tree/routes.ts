@@ -21,12 +21,13 @@
 
 import { Hono } from "hono";
 import { readdir } from "node:fs/promises";
+import { realpathSync } from "node:fs";
 import { relative } from "node:path";
 
 import { pathGuard, realPathGuard } from "../../core/path-guard.js";
 import { loadIgnore } from "../../core/gitignore-cache.js";
 import { isRemoteRequest } from "../../core/request-locality.js";
-import { ignoredBelowRoot } from "../../core/nested-ignore.js";
+import { ignoredBelowRoot, nestedIgnoreMatcher } from "../../core/nested-ignore.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
 
 export interface TreeRouterDeps {
@@ -75,7 +76,18 @@ export function createTreeRouter(deps: TreeRouterDeps): Hono {
     // package documents that.
     // Derived from the guarded absolute path, not the raw query: `./x`, `a/../x`
     // and a trailing slash all name the same directory for ignore lookups.
-    const subPrefix = relative(project.path, guard.absolute).replace(/\\/g, "/").replace(/\/+$/, "");
+    // On win32 `secrets.` and `SECRE~1` open the same directory; use the on-disk spelling.
+    const subPrefix = (() => {
+      let abs = guard.absolute;
+      let root: string = project.path!;
+      try {
+        abs = realpathSync.native(abs);
+        root = realpathSync.native(root);
+      } catch {
+        /* fall back to the guarded string path; readdir below reports a missing directory */
+      }
+      return relative(root, abs).replace(/\\/g, "/").replace(/\/+$/, "");
+    })();
 
     let entries;
     try {
@@ -127,11 +139,12 @@ export function createTreeRouter(deps: TreeRouterDeps): Hono {
     // A remote default also withholds what a nested .gitignore or
     // .git/info/exclude ignores (core/nested-ignore.ts) and environment files
     // that no ignore file covers (a project without any).
-    const out = withholdIgnored
+    const nested = withholdIgnored ? nestedIgnoreMatcher(project.path, subPrefix ? subPrefix.split("/") : []) : null;
+    const out = nested
       ? all.filter((e) => {
           if (e.ignored || isSecretLikeName(e)) return false;
-          const rel = subPrefix ? `${subPrefix}/${e.name}` : e.name;
-          return !ignoredBelowRoot(project.path!, rel, e.kind === "dir");
+          const parts = subPrefix ? [...subPrefix.split("/"), e.name] : [e.name];
+          return !nested(parts, e.kind === "dir");
         })
       : all;
 

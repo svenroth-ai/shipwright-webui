@@ -57,13 +57,27 @@ export function FolderTree({ projectId, selectedPath, onSelect, projectRoot = nu
   const [menu, setMenu] = useState<TreeMenuTarget | null>(null);
   const { toast, copy } = useCopyToast();
 
-  // explicitShow is a dependency: switching "Show ignored entries" on must
-  // refetch, because a remote-served app left them out of the first answer.
-  // `generation` drops a response that was requested before the reset (a root
-  // request still in flight when the toggle flipped would otherwise overwrite
-  // the fresh cache with the stale, ignored-free answer).
+  // `generation` drops a response that was requested before a reset (a request
+  // still in flight when the toggle flipped would otherwise overwrite the
+  // fresh cache with a stale answer).
+  const cacheStarted = useRef(false);
   const generation = useRef(0);
+  // FR-01.19: has ANY loaded level been answered without the ignored entries?
+  const anyOmitted = useMemo(() => Object.values(cache).some((st) => st?.ignoredOmitted === true), [cache]);
+  const omittedRef = useRef(false);
+  omittedRef.current = anyOmitted;
+  const prevExplicit = useRef(explicitShow);
+  const prevProject = useRef(projectId);
   useEffect(() => {
+    const projectChanged = prevProject.current !== projectId;
+    const showSwitchedOn = !prevExplicit.current && explicitShow;
+    prevProject.current = projectId;
+    prevExplicit.current = explicitShow;
+    // Switching "Show ignored entries" ON reloads only when a server answer left
+    // entries out (a remote-served app); otherwise the cache is already complete
+    // and the switch stays a pure client-side filter, as it was before.
+    if (!projectChanged && !(showSwitchedOn && omittedRef.current) && cacheStarted.current) return;
+    cacheStarted.current = true;
     generation.current += 1;
     setCache({});
     setFocusedPath(null);
@@ -130,7 +144,7 @@ export function FolderTree({ projectId, selectedPath, onSelect, projectRoot = nu
 
   const rootState = cache[ROOT];
   // FR-01.19: the server left ignored entries out (remote caller, no explicit option).
-  const ignoredOmitted = rootState?.ignoredOmitted === true;
+  const ignoredOmitted = anyOmitted;
 
   const visibleRows = useMemo(() => {
     const rows: TreeRow[] = [];

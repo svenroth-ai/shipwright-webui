@@ -17,8 +17,9 @@
  *     names any hop that is not loopback/own, or cannot be parsed (a local
  *     browser behind the Vite dev proxy, which sets X-Forwarded-For to its
  *     own peer, stays local);
- *   - any other proxy marker is present (Via, X-Forwarded-Host/Proto/Port/Server,
- *     CF-Connecting-IP, True-Client-IP, Tailscale-User-Login).
+ *   - any other proxy marker is present (Via, CF-Connecting-IP, True-Client-IP,
+ *     Tailscale-User-Login), or X-Forwarded-Host/Proto/Port/Server with no
+ *     address header beside them to say who the caller is.
  * A loopback reverse proxy that adds NO header cannot be told apart from a
  * local caller: it must set one, or the app must not be bound behind it.
  *
@@ -33,12 +34,10 @@ import type { Context } from "hono";
 import { getConnInfo } from "@hono/node-server/conninfo";
 
 const ADDRESS_HEADERS = ["x-forwarded-for", "x-real-ip"] as const;
+/** Proxy evidence that names no address; decisive only when no address header says who the caller is. */
+const WEAK_MARKER_HEADERS = ["x-forwarded-host", "x-forwarded-proto", "x-forwarded-port", "x-forwarded-server"] as const;
 const MARKER_HEADERS = [
   "via",
-  "x-forwarded-host",
-  "x-forwarded-proto",
-  "x-forwarded-port",
-  "x-forwarded-server",
   "cf-connecting-ip",
   "true-client-ip",
   "tailscale-user-login",
@@ -57,21 +56,23 @@ export function isLoopbackAddress(address: string | undefined): boolean {
   return a === "::1" || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(a);
 }
 
-/** Addresses of this machine's own interfaces; replaceable in tests. */
-let ownAddresses: () => Set<string> = () => {
+function readOwnAddresses(): Set<string> {
   const out = new Set<string>();
   for (const list of Object.values(networkInterfaces())) {
     for (const i of list ?? []) out.add(normalize(i.address.split("%")[0]));
   }
   return out;
-};
-export function __setOwnAddressesForTests(fn: (() => Set<string>) | null): void {
-  ownAddresses = fn ?? (() => new Set<string>());
 }
 
-function isLocalAddress(address: string | undefined): boolean {
+/** Addresses of this machine's own interfaces; replaceable in tests (null restores the real lookup). */
+let ownAddresses: () => Set<string> = readOwnAddresses;
+export function __setOwnAddressesForTests(fn: (() => Set<string>) | null): void {
+  ownAddresses = fn ?? readOwnAddresses;
+}
+
+function isLocalAddress(address: string | undefined, own: Set<string>): boolean {
   if (!address) return false;
-  return isLoopbackAddress(address) || ownAddresses().has(normalize(address.split("%")[0]));
+  return isLoopbackAddress(address) || own.has(normalize(address.split("%")[0]));
 }
 
 function peerAddress(c: Context): string | undefined {
@@ -94,17 +95,23 @@ function forwardedHops(value: string): string[] | null {
 }
 
 export function isRemoteRequest(c: Context): boolean {
-  if (!isLocalAddress(peerAddress(c))) return true;
+  const own = ownAddresses(); // once per request, not once per address checked
+  if (!isLocalAddress(peerAddress(c), own)) return true;
+  let addressHeader = false;
   for (const h of ADDRESS_HEADERS) {
     const v = c.req.header(h);
     if (v === undefined) continue;
-    const hops = v.split(",").map((x) => x.trim());
-    if (hops.some((x) => !isLocalAddress(x))) return true;
+    addressHeader = true;
+    if (v.split(",").some((x) => !isLocalAddress(x.trim(), own))) return true;
   }
   const fwd = c.req.header("forwarded");
   if (fwd !== undefined) {
+    addressHeader = true;
     const hops = forwardedHops(fwd);
-    if (hops === null || hops.some((x) => !isLocalAddress(x))) return true;
+    if (hops === null || hops.some((x) => !isLocalAddress(x, own))) return true;
   }
-  return MARKER_HEADERS.some((h) => c.req.header(h) !== undefined);
+  if (MARKER_HEADERS.some((h) => c.req.header(h) !== undefined)) return true;
+  // The Vite dev proxy sends X-Forwarded-For (a local hop) together with -Host/-Proto/-Port:
+  // with an address header that says "local", those carry no further evidence.
+  return !addressHeader && WEAK_MARKER_HEADERS.some((h) => c.req.header(h) !== undefined);
 }

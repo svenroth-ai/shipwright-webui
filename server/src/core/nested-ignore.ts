@@ -28,26 +28,52 @@ function readIgnoreFile(file: string): string | null {
   }
 }
 
+interface Layer {
+  /** the directory this rule file lives in, as path parts below the project root */
+  base: string[];
+  ig: Ignore;
+}
+
+function compile(rules: string | null): Ignore | null {
+  if (rules === null) return null;
+  try {
+    return ignore().add(rules);
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Is `entryRel` (POSIX, relative to `projectRoot`, no leading `./`) ignored by a
- * `.gitignore` in one of its ancestor directories below the root, or by
- * `.git/info/exclude`? `isDir` adds the trailing slash directory rules need.
+ * Matcher for ENTRIES of the directory `dirParts` (POSIX parts below the
+ * project root): reads `.git/info/exclude` and every `.gitignore` from the first
+ * level below the root down to `dirParts` itself, once, and compiles each once.
+ * `isIgnored(entryParts, isDir)` takes the entry's full parts below the root.
  */
+export function nestedIgnoreMatcher(projectRoot: string, dirParts: string[]): (entryParts: string[], isDir: boolean) => boolean {
+  const layers: Layer[] = [];
+  const exclude = compile(readIgnoreFile(path.join(projectRoot, ".git", "info", "exclude")));
+  if (exclude) layers.push({ base: [], ig: exclude });
+  for (let i = 1; i <= dirParts.length; i++) {
+    const base = dirParts.slice(0, i);
+    const ig = compile(readIgnoreFile(path.join(projectRoot, ...base, ".gitignore")));
+    if (ig) layers.push({ base, ig });
+  }
+  return (entryParts, isDir) => {
+    for (const { base, ig } of layers) {
+      const rel = entryParts.slice(base.length).join("/");
+      if (rel === "") continue;
+      try {
+        if (ig.ignores(isDir ? `${rel}/` : rel)) return true;
+      } catch {
+        /* a rel the library refuses cannot be matched */
+      }
+    }
+    return false;
+  };
+}
+
+/** Is `entryRel` (POSIX, below the root) itself ignored by a nested rule file or `.git/info/exclude`? */
 export function ignoredBelowRoot(projectRoot: string, entryRel: string, isDir: boolean): boolean {
   const parts = entryRel.split("/").filter(Boolean);
-  const test = (rules: string | null, rel: string): boolean => {
-    if (rules === null) return false;
-    try {
-      return ignore().add(rules).ignores(isDir ? `${rel}/` : rel);
-    } catch {
-      return false; // a rel the library refuses cannot be matched
-    }
-  };
-  if (test(readIgnoreFile(path.join(projectRoot, ".git", "info", "exclude")), parts.join("/"))) return true;
-  // ancestors strictly below the root: parts[0..i) for i = 1 .. parts.length-1
-  for (let i = 1; i < parts.length; i++) {
-    const dir = path.join(projectRoot, ...parts.slice(0, i));
-    if (test(readIgnoreFile(path.join(dir, ".gitignore")), parts.slice(i).join("/"))) return true;
-  }
-  return false;
+  return nestedIgnoreMatcher(projectRoot, parts.slice(0, -1))(parts, isDir);
 }
