@@ -72,6 +72,19 @@ describe("snapshot retention sweep", () => {
     expect(snapshotFiles(dir)).toEqual([`${ids.oldIdle}.snapshot`]);
   });
 
+  it("an old snapshot whose output log is fresh (task just stopped, exit write skipped) is kept; with an old log it goes", async () => {
+    await seed(ids.oldIdle, 3);
+    await seed(ids.young, 3);
+    await fs.writeFile(path.join(dir, `${ids.oldIdle}.log`), "recent output"); // fresh mtime
+    const old = new Date(Date.now() - 3 * DAY);
+    await fs.writeFile(path.join(dir, `${ids.young}.log`), "old output");
+    await fs.utimes(path.join(dir, `${ids.young}.log`), old, old);
+    const rig = await startServer(true);
+    const res = await sweepExpiredSnapshots(rig.snapshots, 1, { isActive: () => false });
+    expect(res.deleted).toBe(1);
+    expect(snapshotFiles(dir)).toEqual([`${ids.oldIdle}.snapshot`]);
+  });
+
   it("respects maxFilesPerPass and a missing directory", async () => {
     await seed(ids.oldIdle, 5);
     await seed(ids.young, 4);
