@@ -1,0 +1,182 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-17-selftest-views",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-17T14:17:40.715399+00:00",
+      "disposition": "closed by reason_code independent-review-follows",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "independent-review-follows"
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 8,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "The test will use `git check-ignore`, which reads the working tree's `.gitignore`, not the committed one. AC-2 says \"ignored by the committed `.gitignore`\" — a dirty local `.gitignore` (or running the test outside a git checkout, e.g. a source tarball) changes the result. Also, `git check-ignore` returns exit code 1 for \"not ignored,\" which the test must handle as a distinct outcome from a git failure (exit 128), or a missing git binary will be silently interpreted as \"not ignored.\"",
+          "suggestion": "Run check-ignore via `git -C <repo_root>` and treat exit code 128/missing-git as skip or fail-with-clear-message, not as \"not ignored.\" If the committed-vs-worktree distinction matters, verify against `git show HEAD:.gitignore` or document that worktree state is the intended input.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "Removing the two files from the index while existing clones keep them on disk (untracked) is fine, but any other consumer that assumed the files were tracked (setup tooling, other campaign units, scripts that `git show` them) would break. The spec declares these out of scope but doesn't state it verified no other reference exists.",
+          "suggestion": "A quick grep across the repos for `session_handoff.md` / `triage_inbox.md` to confirm nothing else pins them; note the result in the evidence directory.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "The mini-plan pins line numbers (131–132, 137–140) in `.gitignore`. If a concurrent change edits the managed block, removal by line range could delete the wrong lines.",
+          "suggestion": "Remove the negation block by matching its comment text (\"Tracked on purpose\"), not by line numbers.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "approach",
+          "file": null,
+          "line": null,
+          "finding": "\"In tree OR ignored\" accounting could be satisfied by a name that's merely ignored but the generator stopped producing it (drift: a renamed output that's coincidentally covered by a broad ignore pattern). The dropped-name size pin partially covers this, but the accounting test alone can't distinguish \"generated and ignored\" from \"never generated.\"",
+          "suggestion": "Consider asserting the files exist on disk after running the generation step in the test (generation is what produces them), keeping the in-tree/ignored check purely about tracking hygiene. If generation isn't run in CI, this is acceptable as-is — just note it.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "dependency",
+          "file": null,
+          "line": null,
+          "finding": "CI's \"Reviewer Selftest\" job presumably runs in a fresh clone. The spec should confirm the job environment actually runs the generation step before the accounting test, or the new test only checks ignore-state, never exercising generation.",
+          "suggestion": "Verify the self-test job's command sequence; if generation isn't part of it, ensure AC-3's \"broken generation is caught\" claim matches what CI actually executes.  The approach itself — untrack the two views, drop the stale negation, replace the existence pin with tracking-hygiene accounting plus drift tests in both directions — is sound and honestly reasoned. The findings above are refinements, chiefly around `git check-ignore` semantics and generation-vs-tracking conflation.  SHIPWRIGHT_VERDICT: approve",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "approach ·",
+          "file": null,
+          "line": null,
+          "finding": "git check-ignore --no-index` can succeed because of `.git/info/exclude`, a global excludes file, or another ignore rule. Its exit status alone cannot establish that the committed managed block covers the two local views.",
+          "suggestion": "Use `git check-ignore --verbose --no-index` and verify that each absent view matches its expected rule in the repository-root `.gitignore`. Check that `.gitignore` is clean against `HEAD` in the verification worktree so the result reflects the committed file.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case ·",
+          "file": null,
+          "line": null,
+          "finding": "A misspelling mutation exercises path accounting, but it does not show that dropping a name triggers both the size pin and the membership check. Membership derived from the generation set would let the missing entry disappear from the check itself.",
+          "suggestion": "Compare the generation set with an independent expectation containing all three specified paths. Verify a deletion mutation against both assertions, and retain the explicit existence check for `build_dashboard.md`.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "risk ·",
+          "file": null,
+          "line": null,
+          "finding": "The tests-first sequence expects the new assertion to pass while the stale negations still override the managed ignore rules. That expectation conflicts with the planned assertion.",
+          "suggestion": "Capture the old failure with both views absent, then remove the negations before expecting the new check to pass. Run the full suite from the clean committed worktree as planned.  The three-file-scope change is sound for the vendored self-test. Tighten the ignore-rule provenance and explicitly verify the dropped-name case before merging.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-17T14:17:40.508304+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] ## Findings\n\n- **Category: edge-case — Severity: medium**\n  **Finding:** The test will use `git check-ignore`, which reads the *working tree's* `.gitignore`, not the committed one. AC-2 says \"ignored by the committed `.gitignore`\" — a dirty local `.gitignore` (or running the test outside a git checkout, e.g. a source tarball) changes the result. Also, `git check-ignore` returns exit code 1 for \"not ignored,\" which the test must handle as a distinct outcome from a git failure (exit 128), or a missing git binary will be silently interpreted as \"not ignored.\"\n  **Suggestion:** Run check-ignore via `git -C <repo_root>` and treat exit code 128/missing-git as skip or fail-with-clear-message, not as \"not ignored.\" If the committed-vs-worktree distinction matters, verify against `git show HEAD:.gitignore` or document that worktree state is the intended input.\n\n- **Category: risk — Severity: low**\n  **Finding:** Removing the two files from the index while existing clones keep them on disk (untracked) is fine, but any *other* consumer that assumed the files were tracked (setup tooling, other campaign units, scripts that `git show` them) would break. The spec declares these out of scope but doesn't state it verified no other reference exists.\n  **Suggestion:** A quick grep across the repos for `session_handoff.md` / `triage_inbox.md` to confirm nothing else pins them; note the result in the evidence directory.\n\n- **Category: edge-case — Severity: low**\n  **Finding:** The mini-plan pins line numbers (131–132, 137–140) in `.gitignore`. If a concurrent change edits the managed block, removal by line range could delete the wrong lines.\n  **Suggestion:** Remove the negation block by matching its comment text (\"Tracked on purpose\"), not by line numbers.\n\n- **Category: approach — Severity: low**\n  **Finding:** \"In tree OR ignored\" accounting could be satisfied by a name that's merely ignored but the generator stopped producing it (drift: a renamed output that's coinciden […truncated]\n\n[openai] 1. **Category:** approach · **Severity:** medium  \n   **Finding:** `git check-ignore --no-index` can succeed because of `.git/info/exclude`, a global excludes file, or another ignore rule. Its exit status alone cannot establish that the committed managed block covers the two local views.  \n   **Suggestion:** Use `git check-ignore --verbose --no-index` and verify that each absent view matches its expected rule in the repository-root `.gitignore`. Check that `.gitignore` is clean against `HEAD` in the verification worktree so the result reflects the committed file.\n\n2. **Category:** edge-case · **Severity:** medium  \n   **Finding:** A misspelling mutation exercises path accounting, but it does not show that dropping a name triggers both the size pin and the membership check. Membership derived from the generation set would let the missing entry disappear from the check itself.  \n   **Suggestion:** Compare the generation set with an independent expectation containing all three specified paths. Verify a deletion mutation against both assertions, and retain the explicit existence check for `build_dashboard.md`.\n\n3. **Category:** risk · **Severity:** low  \n   **Finding:** The tests-first sequence expects the new assertion to pass while the stale negations still override the managed ignore rules. That expectation conflicts with the planned assertion.  \n   **Suggestion:** Capture the old failure with both views absent, then remove the negations before expecting the new check to pass. Run the full suite from the clean committed worktree as planned.\n\nThe three-file-scope change is sound for the vendored self-test. Tighten the ignore-rule provenance and explicitly verify the dropped-name case before merging.\n\nSHIPWRIGHT_VERDICT: revise",
+      "verdicts": {
+        "glm": "approve",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-17T14:17:40.060795+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-17T14:17:40.263181+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}
