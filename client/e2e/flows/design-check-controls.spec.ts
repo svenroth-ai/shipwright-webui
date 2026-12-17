@@ -259,12 +259,16 @@ for (const { w, h, touch } of A7_PROFILES) {
       board = await seedBoard(page, request, "A deliberately long project name that must not push the tools off the row");
       const pages = [
         { id: "board", url: "/" },
+        { id: "board-all-projects", url: "/", allProjects: true },
         { id: "triage", url: "/triage" },
         { id: "projects", url: "/projects" },
         { id: "shipslog", url: `/projects/${board.project.projectId}/log` },
       ];
       for (const entry of pages) {
+        // "All projects": the fixture pins one project, so unpin it from the next load on
+        if ("allProjects" in entry) await page.addInitScript(() => localStorage.removeItem("webui.activeProjectId"));
         await page.goto(entry.url);
+        if ("allProjects" in entry) await expect(page.getByTestId("plain-cascade-trigger")).toBeVisible({ timeout: 35_000 });
         await expect(page.locator(".page-head").first()).toBeVisible({ timeout: 35_000 });
         await page.waitForTimeout(800);
         const tools = await page.evaluate(() => {

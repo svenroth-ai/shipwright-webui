@@ -20,6 +20,7 @@ import {
   type ProjectCascadeProps,
 } from "./ProjectCreateCascade";
 import { menuLayer } from "../../lib/menuLayer";
+import { TOOLBAR_ICON_BUTTON } from "../common/toolbarStyles";
 
 /** Plain Claude project picker for All-Projects mode (single `new-plain`). */
 export function ProjectPlainPicker({
@@ -36,9 +37,8 @@ export function ProjectPlainPicker({
           type="button"
           disabled={disabled}
           data-testid="plain-cascade-trigger"
-          title="Plain Claude — choose a project"
           aria-label="Plain Claude — choose a project"
-          className="inline-flex h-[38px] w-[38px] items-center justify-center rounded-[var(--radius-button)] pointer-coarse:h-11 pointer-coarse:w-11 text-[var(--color-muted)] transition-colors hover:bg-[var(--color-muted-bg)] hover:text-[var(--color-text)] disabled:cursor-not-allowed disabled:opacity-60"
+          className={TOOLBAR_ICON_BUTTON}
         >
           <Terminal size={16} strokeWidth={1.7} />
         </button>
