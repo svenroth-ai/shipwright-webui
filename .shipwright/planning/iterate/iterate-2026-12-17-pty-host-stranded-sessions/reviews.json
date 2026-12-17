@@ -228,15 +228,66 @@
     },
     "doubt": {
       "review_type": "doubt",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "completed",
+      "findings_count": 5,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "concurrency & ordering",
+          "file": "server/src/pty-host/stranded-guard.ts:74-84",
+          "line": null,
+          "finding": "Claim under doubt: a key is only freed once it is confirmed gone — StrandedGuard.resolve() takes the host list at t0, then after the await frees every key in this.keys NOW that is missing from the t0 list. A key stranded during the await is judged against a list that predates it, released, and then spawns in-process beside the live detached session.",
+          "suggestion": "Copy the stranded keys before calling inspect() and only release keys stranded before the snapshot; test it.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "boundary & contract",
+          "file": "host-launcher.ts:112-116",
+          "line": null,
+          "finding": "Claim under doubt: gone is authoritative; inspectHost never creates a token — The endpoint is derived from the token file. A deleted token returns gone; a truncated token makes readOrCreateToken rewrite it; a tmp-cleaned POSIX socket gives ENOENT while the host lives. clearGone then frees every stranded key.",
+          "suggestion": "Downgrade gone to unresolved when the token is missing or short; read the token read-only.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "reversibility / fail-closed",
+          "file": "stranded-guard.ts:75, host-runtime.ts",
+          "line": null,
+          "finding": "Claim under doubt: unresolved is never treated as gone — hostPidAlive returns false when host.json is unreadable, while pruneOldRuntimes treats unreadable as running; an unresolved probe with an unreadable host.json releases every stranded key.",
+          "suggestion": "Treat an unreadable host.json as alive.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "hidden coupling & blast radius",
+          "file": "hosted-keys-store.ts:58-96",
+          "line": null,
+          "finding": "Claim under doubt: hosted-keys.json is a safe multi-writer mirror — Each flush writes the whole in-memory set, so with two servers on one data dir the last writer wins; reserve() never fails the spawn when the write fails, so write-ahead is best effort.",
+          "suggestion": "Merge a delta under the lock, one file per server, or document one server per data dir.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "reversibility",
+          "file": "select-pty-spawn.ts:68-77",
+          "line": null,
+          "finding": "Claim under doubt: a refused key is never refused forever — If manager.adopt returns null after adoptOne, the proxy stays registered on the link and later adoptOne answers refused, so the key stays refused for the server lifetime.",
+          "suggestion": "Release the attach when manager.adopt returns null.",
+          "source": "doubt-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
-      "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "completed_at": "2026-12-17T06:53:43.300534+00:00",
+      "disposition": "Addressed in the next commit: high (key set snapshotted before inspect, new guard tests), gone-from-token (missing or short token is now unresolved), unreadable host.json (counts as running). Documented, not changed: last-writer-wins across servers (one server per data dir) and the failed-adopt attach (low); both listed in architecture.md.",
+      "recorded_by": "doubt-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "e91d5d8a61b0826ff40e2ebec7b54babf063cffd",
+      "payload_sha256": "47dfadf52ae981ca340da9042d7b7929a84068292d5aa7ee5f23051ecc17a5de",
+      "payload_reviewed_commit": "e91d5d8a61b0826ff40e2ebec7b54babf063cffd"
     },
     "external_code": {
       "review_type": "external_code",
