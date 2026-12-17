@@ -6,7 +6,7 @@ import * as Popover from "@radix-ui/react-popover";
 import { CircleHelp } from "lucide-react";
 
 import { SeverityLegend } from "./TriageSeverityNumber";
-import { TOOLBAR_ICON_BUTTON } from "./triageMenuStyles";
+import { TOOLBAR_ICON_BUTTON } from "../common/toolbarStyles";
 
 export function TriageLegendButton() {
   return (

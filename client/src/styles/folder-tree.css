@@ -41,7 +41,9 @@
 .ft-foot {
   display: flex; align-items: center; gap: 10px; margin: 6px 8px 0; padding: 10px 0 0;
   border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); user-select: none;
+  justify-content: space-between; white-space: nowrap; /* one line: label left, switch right, never wrapped */
 }
+.ft-foot > input.sw-switch { order: 2; margin-left: auto; flex-shrink: 0; }
 
 .ft-toast {
   position: absolute; left: 50%; bottom: 52px; transform: translateX(-50%);

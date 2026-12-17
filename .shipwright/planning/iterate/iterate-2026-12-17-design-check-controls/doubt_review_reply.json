@@ -1,0 +1,26 @@
+{
+  "stage": "doubt",
+  "gating": "advisory-must-address",
+  "trigger": "shared document-level event listeners (global input handling across every control)",
+  "reviewed_commit": "71da414fea27d4cda34b9449fe7bec25563f3767",
+  "verdict": "pass",
+  "doubts": [
+    {
+      "severity": "low",
+      "lens": "concurrency & ordering",
+      "claim_under_doubt": "Enter or Space only suppresses the tooltip of the control it acted on",
+      "disproof_attempt": "onKey runs for every Enter or Space keydown in the document, including typing in a text field or the terminal, and always sets pressed.current = current.current. Scenario: you click a button (pointerdown sets pressed = button and hides the tooltip), keep the pointer on it, then type a space in an input. pressed becomes null because no tooltip is shown. The next pointerover from a child of the same button (the svg icon) finds current.current === null and shows the tooltip again over the control you just pressed. The control is not marked aria-expanded, so nothing else blocks it. The same handler also lets a stray Space typed into the terminal cancel a pending hover tooltip.",
+      "file": "client/src/components/common/IconTooltip.tsx:80-86",
+      "what_would_resolve_it": "Act only when a tooltip is showing or when the key target is the control itself: `if (!current.current && !(e.target instanceof Element && resolveTooltipTarget(e.target))) return;`, or set pressed only when current.current is non-null. Rebuttal is also acceptable: the result is cosmetic (a correct tooltip showing again over the control), with no wrong text and no focus or key side effects."
+    },
+    {
+      "severity": "low",
+      "lens": "boundary & contract",
+      "claim_under_doubt": "visibleText detects every label a stylesheet hides",
+      "disproof_attempt": "It only checks display:none. A label hidden with visibility:hidden, width:0/overflow:hidden, or a visually-hidden class other than `.sr-only` still counts as visible text, so the icon-only control gets no tooltip. This fails safe: the tooltip is missing, never wrong. The current narrow-width helpers (`.fit-label`, `hidden lg:inline`) use display:none, and the E2E test checks that by asserting `isVisible()` false before it hovers, so a different hiding mechanism would make the test fail instead of passing silently.",
+      "file": "client/src/lib/iconTooltip.ts:20-27",
+      "what_would_resolve_it": "No change needed if the convention 'responsive labels hide with display:none' is recorded (a conventions.md line). Otherwise also check `visibility === 'hidden'`."
+    }
+  ],
+  "summary": "Tried to disprove both round-1 fixes along concurrency/ordering (global keydown, pressed/current interplay, Radix menu triggers, rename-on-activate), boundary/contract (computed style semantics, display:contents, jsdom vs real browser) and blast radius (cost of getComputedStyle per hover, terminal typing). Both fixes hold. Two low doubts remain, both cosmetic and failing safe: the Enter/Space handler is document-wide and can clear a pointer-press suppression, and only display:none counts as hidden. Fix them or rebut them in writing; neither blocks commit."
+}

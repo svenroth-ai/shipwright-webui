@@ -78,6 +78,24 @@ for (const [width, height, touch] of profiles) {
             const glyph = choice.locator('svg');
             await expect(glyph).toBeVisible();
             expect((await glyph.boundingBox())?.width).toBeGreaterThanOrEqual(12);
+            // switching the value does not move whatever sits below (design-check A2), and the label clears the segment edge
+            const field = dialog.getByTestId('autonomy-toggle');
+            const guidedChoice = dialog.getByRole('radio', { name: 'Guided', exact: true });
+            await activate(guidedChoice);
+            const heightGuided = (await field.boundingBox())!.height;
+            await activate(choice);
+            const heightAutonomous = (await field.boundingBox())!.height;
+            expect(Math.abs(heightGuided - heightAutonomous), 'Autonomy field keeps its height when the value switches').toBeLessThanOrEqual(0.5);
+            const segBox = (await choice.boundingBox())!;
+            const labelBox = await choice.evaluate((el) => {
+              const range = document.createRange();
+              range.selectNodeContents(el);
+              const r = range.getBoundingClientRect();
+              return { left: r.left, right: r.right };
+            });
+            expect(labelBox.left - segBox.x, 'label clears the left segment edge').toBeGreaterThanOrEqual(8);
+            expect(segBox.x + segBox.width - labelBox.right, 'label clears the right segment edge').toBeGreaterThanOrEqual(8);
+            await activate(guidedChoice);
           }
           const strip = dialog.getByTestId('project-context-strip');
           await expect(strip).toHaveCSS('background-color', 'rgb(214, 211, 209)');
@@ -88,7 +106,16 @@ for (const [width, height, touch] of profiles) {
             const selected = group.getByRole('radio', { checked: true });
             await expect(selected).toHaveCSS('background-color', 'rgb(255, 255, 255)');
             await expect(selected).toHaveCSS('color', 'rgb(28, 25, 23)');
-            await expect(selected).toHaveCSS('box-shadow', 'rgb(68, 64, 60) 0px 0px 0px 1px inset');
+            // no outline around the chosen segment: the normal soft shadow, white fill and bolder text carry it (design-check A1)
+            await expect(selected).toHaveCSS('box-shadow', 'rgba(28, 25, 23, 0.1) 0px 1px 2px 0px, rgba(28, 25, 23, 0.18) 0px 1px 4px 0px');
+            await expect(selected).toHaveCSS('font-weight', '600');
+            const segs = await group.getByRole('radio').all();
+            const gb = (await group.boundingBox())!;
+            const first = (await segs[0]!.boundingBox())!;
+            const second = (await segs[1]!.boundingBox())!;
+            // two equal segments filling the whole field (Runtime and Autonomy alike), at every width
+            expect(Math.abs(first.width - second.width)).toBeLessThanOrEqual(1);
+            expect(first.width + second.width + 12).toBeGreaterThanOrEqual(gb.width - 2);
             const track = await group.evaluate(el => getComputedStyle(el).backgroundColor);
             const fill = await selected.evaluate(el => getComputedStyle(el).backgroundColor);
             const text = await selected.evaluate(el => getComputedStyle(el).color);
@@ -97,8 +124,6 @@ for (const [width, height, touch] of profiles) {
             expect(ratio(text, fill)).toBeGreaterThanOrEqual(4.5);
             expect(ratio(quietText, track)).toBeGreaterThanOrEqual(4.5);
             expect(ratio(...stripPaint)).toBeGreaterThanOrEqual(4.5);
-            const edge = await selected.evaluate(el => getComputedStyle(el).boxShadow.match(/rgb\([^)]+\)/)![0]);
-            for (const adjacent of [track, fill]) expect(ratio(edge, adjacent)).toBeGreaterThanOrEqual(3);
             for (const segment of await group.getByRole('radio').all()) {
               const box = (await segment.boundingBox())!;
               expect(box.height).toBeGreaterThanOrEqual(touch ? 44 : 32);

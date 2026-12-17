@@ -15,5 +15,5 @@ const options = [
 ] as const;
 
 export function ViewToggle({ value, onChange }: Props) {
-  return <SegmentedControl<TaskBoardView> options={options} value={value} onChange={onChange} label="Task view" testId="view-toggle-root" className="board-view-switch" />;
+  return <SegmentedControl<TaskBoardView> options={options} value={value} onChange={onChange} label="Task view" testId="view-toggle-root" tone="dark" className="board-view-switch" />;
 }

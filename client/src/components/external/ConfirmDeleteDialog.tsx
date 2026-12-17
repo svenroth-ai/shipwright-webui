@@ -40,7 +40,7 @@ export function ConfirmDeleteDialog({ open, onOpenChange, task, onConfirm }: Pro
       {mayBeRunning(task) ? (
         <>
           is currently{" "}
-          {touch ? sessionStateLabel(task.state, true) : <span className="font-mono text-xs">{task.state}</span>}. The CLI may
+          {sessionStateLabel(task.state)}. The CLI may
           still be running in your terminal — webui stops tracking it, the terminal session
           continues.
         </>

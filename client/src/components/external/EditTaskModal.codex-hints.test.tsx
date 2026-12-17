@@ -8,7 +8,7 @@
  * field so both the Autonomy toggle and Description hint render.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import { EditTaskModal } from "./EditTaskModal";
@@ -87,16 +87,18 @@ describe("EditTaskModal — Codex Light §3.5 runtime-aware hint copy", () => {
     expect(screen.getByText(/the first prompt Codex sees/)).toBeInTheDocument();
   });
 
+  // @covers FR-01.38
   it("Autonomy hint shows the default Claude/AskUser copy for a Claude-runtime task", () => {
     renderModal(baseTask({ runtime: "claude" }));
-    expect(screen.getByText(/Claude pauses at every AskUser/)).toBeInTheDocument();
+    expect(within(screen.getByTestId("autonomy-hint")).getByText(/Claude pauses at every AskUser/)).toBeInTheDocument();
   });
 
+  // @covers FR-01.38
   it("Autonomy hint shows Codex-accurate copy for a Codex-runtime task", () => {
     renderModal(baseTask({ runtime: "codex" }));
     expect(
-      screen.getByText(/Codex asks before it acts or when it needs your input/),
+      within(screen.getByTestId("autonomy-hint")).getByText(/Codex asks before it acts or when it needs your input/),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/Claude pauses at every AskUser/)).not.toBeInTheDocument();
+    expect(within(screen.getByTestId("autonomy-hint")).queryByText(/Claude pauses at every AskUser/)).not.toBeInTheDocument();
   });
 });

@@ -264,10 +264,10 @@ test.describe("board on a phone", { tag: ["@FR-01.38"] }, () => {
 test.describe("board list on an upright tablet", { tag: ["@FR-01.38"] }, () => {
   test.use({ viewport: TABLET, hasTouch: true, isMobile: true });
 
-  test("keeps the Commit column and the green Launch", async ({ page }) => {
+  test("keeps the Commit column and the teal Launch", async ({ page }) => {
     await open(page, "/?view=list");
     await expect(page.getByTestId("task-list-header-commit")).toBeVisible();
-    await expect(page.getByTestId("terminal-launch-solid-launch").first()).toHaveAttribute("data-color", "green");
+    await expect(page.getByTestId("terminal-launch-solid-launch").first()).toHaveCSS("background-color", "rgb(14, 122, 107)");
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     expect(await measure(page, "smallTargets(44)")).toEqual([]);
   });

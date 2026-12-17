@@ -150,10 +150,10 @@ test.describe("Flow 98 — single-session board representation (W3)", () => {
     // Phase checklist shows the real phase_tasks.
     await expect(page.getByTestId("single-session-phase-ptk-aaaa")).toBeVisible();
     await expect(page.getByTestId("single-session-phase-ptk-bbbb")).toBeVisible();
-    // The ONE Launch/Resume CTA uses the action green, like the closed strip.
+    // The ONE Launch/Resume CTA uses the primary teal (design-check A6), like the closed strip.
     const launch = page.getByTestId(`master-run-launch-${RUN_ID}`);
     await expect(launch).toHaveText("Launch");
-    await expect(launch).toHaveCSS("background-color", "rgb(6, 118, 71)");
+    await expect(launch).toHaveCSS("background-color", "rgb(14, 122, 107)");
 
     // The multi-session MasterTaskCard + its per-phase Continue must NOT appear.
     await expect(page.getByTestId(`master-task-card-${RUN_ID}`)).toHaveCount(0);

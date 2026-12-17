@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-17-design-check-controls",
+  "date": "2026-12-17",
+  "section": "Iterate - change: design-check controls",
+  "title": "One shared tooltip layer and one primary colour for launch actions",
+  "context": "The design check found icon-only buttons without hover text and Launch in a different green than Resume.",
+  "decision": "A document-level IconTooltipLayer names every icon-only button from its accessible name; Launch, Resume and Retry all use the primary teal token.",
+  "consequences": "New icon-only buttons need no wiring; green is for status only; tests that pinned the green Launch assert the teal.",
+  "rationale": "One layer cannot drift from the accessible name and does not touch Radix triggers or focus; one colour was the owner's request.",
+  "rejected": "A Radix Tooltip wrapper per button (forty edits, easy to forget); the native title (no keyboard focus, double bubble).",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-17-design-check-controls-icon-tooltip.md",
+  "kind": "decision",
+  "supersedes_none": true
+}

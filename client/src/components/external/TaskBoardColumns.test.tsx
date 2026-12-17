@@ -78,7 +78,7 @@ describe("TaskBoardColumns — grouping", () => {
 
     // AC-5 — Status ↔ Resume decoupled: the CTA keys off `state`, not column.
     // A live (active) task parked in Done STILL offers Resume; a never-launched
-    // draft pulled into In Progress STILL offers the green Launch.
+    // draft pulled into In Progress STILL offers the Launch.
     expect(done.getByTestId("task-card-resume-liveInDone")).toBeTruthy();
     expect(inProg.getByTestId("task-card-launch-draftInProg")).toBeTruthy();
   });

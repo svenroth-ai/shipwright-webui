@@ -33,7 +33,7 @@
  * Iterate 3.7d-b1 / 3.7e-b1 (2026-04-22) — always-visible `size="xs"` solid
  * action buttons (no hover-gate); footer = timestamp LEFT, actions RIGHT
  * (flex-wrap); `…` menu always visible; commit marker inline-left. CTA matrix
- * (also documented at the render site): Backlog/never-launched → GREEN Launch
+ * (also documented at the render site): Backlog/never-launched → Launch
  * only; In Progress (active/idle) + backlogged-already-run → Resume only;
  * Done → none. 3 px project-color left strip from `getProjectColor`
  * (synthesized projects get a hash-derived color).
@@ -89,7 +89,7 @@ export function TaskCard({ task, dragHandle }: Props) {
   // awaiting_external_start — both live in the "column-draft" bucket
   // visually. Launch is the only primary action for that set; Resume
   // only makes sense once a task has actually been launched.
-  // iterate 3.7f (Sven UAT 2026-04-22): only `draft` gets the green Launch
+  // iterate 3.7f (Sven UAT 2026-04-22): only `draft` gets the Launch
   // button. `awaiting_external_start` + `active` previously got a brown
   // Terminal button — REMOVED in v0.8.6 AC-4. The card body itself is
   // the click target for opening the task detail page (which lands on

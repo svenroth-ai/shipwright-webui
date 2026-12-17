@@ -1,0 +1,6 @@
+{"reviewed_commit": "90865809467962e92dd98c1ae8fe2b1c1bd90492", "verdict": "pass", "review": [], "misfit_verdicts": [
+{"entry": "client/e2e/flows/117-board-desk.spec.ts::keeps the Commit column and the green Launch::FR-01.38", "verdict": "accept", "reason": "Renamed test checks the same things with the teal colour."},
+{"entry": "client/src/components/external/TaskList.test.tsx::shows the green, labelled Launch of a card and keeps the Commit column from tablet width::FR-01.38", "verdict": "accept", "reason": "Renamed test asserts data-tone=primary, the Launch label and the Commit column."},
+{"entry": "client/src/components/shipslog/LogEntryRows.touch.test.tsx::keeps the raw state word for a mouse::FR-01.38", "verdict": "accept", "reason": "The mouse test now expects the readable words."},
+{"entry": "client/src/lib/sessionStateLabel.test.ts::keeps the raw state word for a mouse::FR-01.38", "verdict": "accept", "reason": "Replaced by the width-free plain-words test."},
+{"entry": "client/src/lib/sessionStateLabel.test.ts::reads as plain words on touch::FR-01.38", "verdict": "accept", "reason": "Covered by the width-free badge words test."}]}

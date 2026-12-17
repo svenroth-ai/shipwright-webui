@@ -715,7 +715,7 @@ describe("TaskDetailHeader — Move to Backlog (FR-01.01)", () => { // @covers F
 // moved back to Backlog after a launch) must offer Resume, not a fresh
 // Launch — `claude --session-id` against an already-used session is
 // rejected with "Session ID already in use". A never-launched draft
-// keeps the green Launch.
+// keeps the Launch.
 describe("TaskDetailHeader — draft CTA respects prior run (AC-6)", () => {
   it("a never-launched draft → Launch CTA (regression fence)", () => {
     renderHeader(makeTask({ state: "draft" }));

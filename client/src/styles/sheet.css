@@ -136,13 +136,9 @@ html[data-input] [role="dialog"] .sw-seg-item:focus-visible {
 .sw-seg--dark { --sw-seg-focus: #5ED6C1; background: rgba(0, 0, 0, .28); }
 .sw-seg--dark .sw-seg-item { color: rgba(255, 255, 255, .68); }
 .sw-seg--dark .sw-seg-item[aria-checked="true"] { background: #2C3038; color: #fff; box-shadow: none; }
-/* Dialog-only neutral track. The inset edge carries selection independently of the white fill. */
+/* Dialog-only neutral track: --g200 would vanish on the beige dialog body. The chosen segment keeps the normal white fill and soft shadow, no outline. */
 [role="dialog"] .sw-seg.dialog-seg-track { background: var(--g300); }
-[role="dialog"] .autonomy-field > .dialog-seg-track { flex-shrink: 0; }
 [role="dialog"] .dialog-seg-track .sw-seg-item > svg { flex-shrink: 0; }
-[role="dialog"] .sw-seg.dialog-seg-track .sw-seg-item[aria-checked="true"] {
-  box-shadow: inset 0 0 0 1px var(--g700);
-}
 /* the chosen segment stays visible when the system forces its own colours */
 @media (forced-colors: active) {
   [role="dialog"] .sw-seg.dialog-seg-track .sw-seg-item[aria-checked="true"] { box-shadow: none; }
@@ -183,8 +179,10 @@ html[data-input] [role="dialog"] .sw-seg-item:focus-visible {
 /* a dialog opened by a tap focuses its close button on its own: no ring until a key is pressed */
 html[data-input="touch"]:not([data-modality="keyboard"]) [role="dialog"] :is(.sw-sheet-close, [aria-label="Close"]):focus-visible { outline: none; }
 
-.autonomy-field { display: flex; align-items: flex-start; gap: 12px; }
-@media (width < 600px) { .autonomy-field { flex-direction: column; } }
+/* Autonomy takes the full field width like Runtime (two equal segments), help text below, at every width. */
+.autonomy-field { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+.autonomy-field > .sw-seg { display: flex; }
+.autonomy-field > .sw-seg > .sw-seg-item { flex: 1 1 0; min-width: 0; }
 
 /* the landmark the dropdown menus are portalled into (lib/menuLayer.ts): nothing to show while no menu is open */
 #menu-layer:empty { display: none; }

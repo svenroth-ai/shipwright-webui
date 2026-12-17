@@ -247,7 +247,7 @@ test.describe("Spec 75 — Backlog path: actionId persisted on create, recovered
       );
       expect(persisted.phase).toBe("design");
 
-      // Simulate the TaskCard green Launch: only `{resume: false}` body.
+      // Simulate the TaskCard Launch: only `{resume: false}` body.
       const res = await launchTask(request, taskId, { resume: false });
       expect(res.commands.powershell).toContain("/shipwright-design");
       expect(res.commands.posix).toContain("/shipwright-design");

@@ -6,6 +6,7 @@ import { DiagnosticsBanner } from '../components/common/DiagnosticsBanner';
 import { OfflineBanner } from '../components/common/OfflineBanner';
 import { RouteFallback } from '../components/common/RouteFallback';
 import { SceneBackdrop } from '../components/common/SceneBackdrop';
+import { IconTooltipLayer } from '../components/common/IconTooltip';
 import { ToastRegion } from '../components/common/ToastRegion';
 import { CommandCenter } from '../components/command/CommandCenter';
 import { useExternalInbox } from '../hooks/useExternalInbox';
@@ -104,6 +105,7 @@ export function MainLayout() {
       </main>
     </div>
     <ToastRegion />
+    <IconTooltipLayer />
     </>
   );
 }

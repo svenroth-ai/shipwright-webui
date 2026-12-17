@@ -7,7 +7,7 @@
  *   - AC-4: the move persists (server boardColumn) and survives a reload
  *     + the ~2 s board poll (no snap-back).
  *   - AC-5: Status ↔ Resume are decoupled — the dragged card's `state`
- *     stays `draft` (never launched), so it still shows the green Launch
+ *     stays `draft` (never launched), so it still shows the Launch
  *     CTA even though it now lives in the In-Progress column.
  *
  * Targets the live stack (127.0.0.1:3847 backend + vite). Cleans up after
@@ -229,7 +229,7 @@ test.describe("Board DnD — status decoupled from session state", () => {
       expect((await reopenResp).ok()).toBeTruthy();
 
       // Lands in In Progress, UNLOCKED — the action row + a CTA now render
-      // (never-launched → green Launch). The reported bug: it stayed "locked".
+      // (never-launched → Launch). The reported bug: it stayed "locked".
       await expect(page.getByTestId("column-in-progress")).toContainText(title, {
         timeout: 6_000,
       });

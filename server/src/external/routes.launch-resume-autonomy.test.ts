@@ -141,7 +141,7 @@ describe("POST /launch — persisted task autonomy carried into the command", ()
     expect(first.status).toBe(200);
     expect(first.commands.posix).toContain("--autonomous");
 
-    // Every later click — the green Launch CTA on a re-launch, or Resume —
+    // Every later click — the primary Launch CTA on a re-launch, or Resume —
     // goes through useLaunchTask, which sends ONLY `{ resume }`. Pre-fix
     // this silently dropped back to guided.
     const second = await postLaunch(task.taskId, { resume: true });

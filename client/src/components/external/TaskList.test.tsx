@@ -70,10 +70,10 @@ describe("TaskList — title column width (iterate tablet-view-polish AC-4)", ()
 
 // @covers FR-01.38
 describe("TaskList — the row's Launch is the card's button", () => {
-  it("shows the green, labelled Launch of a card and keeps the Commit column from tablet width", () => {
+  it("shows the primary-teal, labelled Launch of a card and keeps the Commit column from tablet width", () => {
     renderList([baseTask({ taskId: "t-launch", state: "draft" })]);
     const btn = screen.getByTestId("terminal-launch-solid-launch");
-    expect(btn).toHaveAttribute("data-color", "green");
+    expect(btn).toHaveAttribute("data-tone", "primary");
     expect(btn).toHaveTextContent("Launch");
     expect(screen.getByTestId("task-list-header-commit").className).toContain("md:table-cell");
   });

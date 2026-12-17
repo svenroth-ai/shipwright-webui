@@ -6,6 +6,7 @@
  */
 
 import { Rows2, Rows3 } from "lucide-react";
+import { TOOLBAR_ICON_BUTTON } from "../common/toolbarStyles";
 import { useDensity } from "../../hooks/useDensity";
 
 interface Props {
@@ -20,17 +21,9 @@ export function DensityToggle({ className }: Props) {
     <button
       type="button"
       onClick={toggleDensity}
-      className={
-        "inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-button,8px)] " +
-        // pointer-coarse:min-h-[44px] — touch-target floor (height only; see
-        // ViewToggle.tsx for the width-exemption rationale this shares).
-        "pointer-coarse:min-h-[44px] " +
-        "text-[var(--color-muted)] hover:bg-[var(--color-muted-bg)] hover:text-[var(--color-text)] " +
-        (className ?? "")
-      }
+      className={TOOLBAR_ICON_BUTTON + (className ? " " + className : "")}
       aria-pressed={compact}
       aria-label={label}
-      title={label}
       data-testid="density-toggle"
     >
       {compact ? (

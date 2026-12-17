@@ -113,7 +113,6 @@ export function SortRow({
           type="button"
           onClick={() => onChange({ ...level, direction: desc ? "asc" : "desc" })}
           aria-label={`Direction: ${desc ? "descending" : "ascending"}`}
-          title={desc ? "Descending" : "Ascending"}
           data-testid={`${testId}-dir`}
           className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-button)] border-[1.5px] border-[var(--color-border)] text-[var(--color-text)] hover:border-[var(--color-primary)]"
         >

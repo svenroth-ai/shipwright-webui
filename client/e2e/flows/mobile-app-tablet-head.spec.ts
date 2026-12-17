@@ -63,16 +63,17 @@ test.describe('820 touch', { tag: ['@FR-01.38'] }, () => {
         };
         const closed = await sampleTabletHeader(head);
         await expectRightAligned();
-        if (route.label !== 'log') {
-          const tools = [head.getByRole('button', { name: 'View and filters' }), head.getByTestId(`${route.search}-toggle`)];
-          if (route.label === 'triage') tools.push(head.getByTestId('triage-legend-button'));
-          for (const tool of tools) {
-            await expect(tool).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-            expect(await tool.evaluate((el) => {
-              const style = getComputedStyle(el);
-              return parseFloat(style.borderTopWidth) === 0 || style.borderTopColor === 'rgba(0, 0, 0, 0)';
-            }), 'plain toolbar tools have no visible border').toBe(true);
-          }
+        // design-check A7: every icon tool of the tablet title bar wears the one boxed form
+        const tools = route.label === 'log'
+          ? [head.getByTestId(`${route.search}-toggle`)]
+          : [head.getByRole('button', { name: 'View and filters' }), head.getByTestId(`${route.search}-toggle`)];
+        if (route.label === 'triage') tools.push(head.getByTestId('triage-legend-button'));
+        for (const tool of tools) {
+          expect(await tool.evaluate((el) => {
+            const style = getComputedStyle(el);
+            return parseFloat(style.borderTopWidth) > 0 && style.borderTopColor !== 'rgba(0, 0, 0, 0)';
+          }), 'icon tools of the tablet title bar are boxed').toBe(true);
+          expect((await tool.boundingBox())!.height, 'touch size').toBe(44);
         }
         await record(page, `820-${route.label}`);
         const open = await sampleTabletHeader(head, () => searchToggle.tap());

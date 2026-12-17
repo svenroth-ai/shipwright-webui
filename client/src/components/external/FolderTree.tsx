@@ -207,7 +207,6 @@ export function FolderTree({ projectId, selectedPath, onSelect, projectRoot = nu
           type="button"
           onClick={refreshTree}
           className="ft-refresh inline-flex h-6 w-6 items-center justify-center rounded-[6px] text-[var(--color-muted,#6b7280)] transition hover:bg-[var(--color-muted-bg,#ede8e1)] hover:text-[var(--color-text,#1a1a1a)] pointer-coarse:h-11 pointer-coarse:w-11"
-          title="Refresh tree"
           aria-label="Refresh tree"
           data-testid="folder-tree-refresh"
         >
@@ -263,9 +262,6 @@ export function FolderTree({ projectId, selectedPath, onSelect, projectRoot = nu
           data-testid="folder-tree-show-ignored-toggle"
         />
         <span className="cursor-pointer">Show ignored entries</span>
-        <span className="ft-foot-hint ml-auto text-[12px] italic opacity-70" data-testid="folder-tree-saved-hint">
-          saved per project
-        </span>
       </label>
       <div role="status" aria-live="polite" className={toast ? "ft-toast" : "sr-only"} data-testid="folder-tree-toast">
         {toast}

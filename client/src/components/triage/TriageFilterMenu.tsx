@@ -71,6 +71,7 @@ export function TriageFilterMenu({ view, facets, parkedCount }: TriageFilterMenu
           aria-label="Filter"
           data-testid="triage-filter-menu-trigger"
           data-active={active > 0 || undefined}
+          data-tooltip={active > 0 ? `Filter: ${active} active` : undefined}
           className={TOOLBAR_ICON_BUTTON}
         >
           <Filter size={15} />
