@@ -44,7 +44,8 @@ export function setup(over: Partial<AssistantWizardRouteDeps> = {}) {
     request: (url: string, init: RequestInit = {}) => {
       const headers = new Headers(init.headers);
       if (!headers.has(WIZARD_CLIENT_HEADER)) headers.set(WIZARD_CLIENT_HEADER, "wizard");
-      return router.request(url, { ...init, headers });
+      if (!headers.has("host")) headers.set("host", "localhost:5173");
+      return router.request(url, { ...init, headers }, { incoming: { socket: { remoteAddress: "127.0.0.1" } } });
     },
   };
   return { app, router, runCli, runOperatorCli, checkContract };

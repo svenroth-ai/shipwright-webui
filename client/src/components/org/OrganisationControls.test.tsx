@@ -61,7 +61,7 @@ describe("organisation controls", () => {
     expect(screen.queryByText(/install leadwright/i)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Set up Leadwright" })).toBeDisabled();
     fireEvent.click(screen.getByRole("radio", { name: "Protect cloud folders" }));
-    const sync = screen.getByRole("textbox", { name: "Cloud folders on this computer" });
+    const sync = screen.getByRole("textbox", { name: "Cloud folders on the host" });
     expect(sync).toBeRequired();
     expect(screen.getByRole("textbox", { name: /Additional skill folders/ })).not.toBeRequired();
     expect(screen.queryByRole("textbox", { name: /Approved synced project/ })).not.toBeInTheDocument();

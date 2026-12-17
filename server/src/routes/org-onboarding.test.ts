@@ -107,7 +107,7 @@ describe("organisation onboarding and daemon control", () => {
       .mockResolvedValueOnce(ok({ setup: "ready", findings: [] }));
     const input = { projectIds: [], skillRoots: [], syncRoots: ["C:/sync"] };
     expect(await (await app.request(base + "/onboarding", post(input))).json()).toEqual({ setup: "blocked", findings: ["setup-call-failed"] });
-    expect(await (await app.request(base + "/onboarding")).json()).toMatchObject({ setup: "ready", findings: [] });
+    expect(await (await app.request(base + "/onboarding", browserRead)).json()).toMatchObject({ setup: "ready", findings: [] });
     expect(runCli).toHaveBeenLastCalledWith("C:/lw", ["setup", "status"], expect.objectContaining({ timeoutMs: 45_000 }));
   });
 
@@ -139,18 +139,18 @@ describe("organisation onboarding and daemon control", () => {
   });
 
   // @covers FR-01.73
-  it("offers setup only on the local listener and shows missing installation without project paths", async () => {
+  it("reveals setup findings and project choices only on an authorized connection", async () => {
     const configured = setup({ setupPort: 5173, setupProjects: () => [{ id: "sample", name: "Sample", path: "C:/sample" }] });
     configured.runCli.mockResolvedValueOnce(ok({ setup: "missing", findings: ["daemon-config", "unsafe detail"], observerSkill: "C:/observer" }));
-    expect(await (await configured.app.request(base + "/onboarding")).json()).toEqual({
+    expect(await (await configured.app.request(base + "/onboarding", browserRead)).json()).toEqual({
       setup: "missing", findings: ["daemon-config"], observerSkill: "C:/observer", canSetup: true, projects: [{ id: "sample", name: "Sample" }],
     });
     const remote = setup({ honoHost: "100.64.0.1", setupPort: 5173 });
-    remote.runCli.mockResolvedValueOnce({ kind: "not_configured" });
-    expect(await (await remote.app.request(base + "/onboarding")).json()).toEqual({
-      setup: "blocked", findings: ["install-missing"], canSetup: false, projects: [],
+    expect(await (await remote.app.request(base + "/onboarding", browserRead)).json()).toEqual({
+      setup: "blocked", findings: ["setup-access-required"], canSetup: false, projects: [],
     });
     expect((await remote.app.request(base + "/onboarding", post({}))).status).toBe(403);
+    expect(remote.runCli).not.toHaveBeenCalled();
   });
 
   // @covers FR-01.73

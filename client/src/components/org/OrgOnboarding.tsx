@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ORG_ONBOARDING_QUERY_KEY, setupFindingText, useOrgOnboardingStatus } from "../../hooks/useOrgOnboardingStatus";
+import { ORG_ONBOARDING_QUERY_KEY, setupAccessHelp, setupFindingText, useOrgOnboardingStatus } from "../../hooks/useOrgOnboardingStatus";
 import { ApiError } from "../../lib/externalApi";
 import { postOrgOnboarding } from "../../lib/assistantWizardApi";
 import { PrincipalEditorButton } from "./PrincipalEditor";
@@ -24,11 +24,13 @@ export function OrgOnboarding() {
   if (status.isPending) return <p className="org-note" data-testid="org-page-not-installed" role="status">Checking Leadwright setup…</p>;
   if (status.data?.setup === "ready") return <Sheet title="Leadwright" testId="org-first-assistant-panel"><FirstAssistantLink /><div className="org-row"><PrincipalEditorButton afterSetup /></div></Sheet>;
   const setup = status.isError ? undefined : status.data;
-  const findings = save.data?.setup === "blocked" ? save.data.findings : setup?.findings ?? ["setup-unavailable"];
+  const findings = setup?.findings ?? ["setup-unavailable"];
+  const saveFindings = save.data?.setup === "blocked" ? save.data.findings : [];
   const invalid = save.error instanceof ApiError && save.error.status === 400 && save.error.code === "invalid_setup";
-  const outcomeUnknown = (save.isError && !invalid) || save.data?.findings.includes("setup-call-failed") === true;
-  const setupAllowed = setup?.setup === "missing" && setup.canSetup;
-  const needsSkill = findings.includes("observer-skill-missing");
+  const accessLost = save.error instanceof ApiError && save.error.code === "setup-access-required";
+  const outcomeUnknown = (save.isError && !invalid && !accessLost) || save.data?.findings.includes("setup-call-failed") === true;
+  const setupAllowed = setup?.setup === "missing" && setup.canSetup && !accessLost;
+  const needsSkill = findings.includes("observer-skill-missing") || saveFindings.includes("observer-skill-missing");
   const busy = save.isPending || status.isFetching;
   return (
     <Sheet title="Set up Leadwright" testId="org-page-not-installed">
@@ -38,28 +40,26 @@ export function OrgOnboarding() {
           save.mutate({ projectIds, ...(lines(projectFolders).length > 0 ? { projectFolders: lines(projectFolders) } : {}), skillRoots: lines(skills), syncRoots: folderMode === "local" ? [] : lines(sync), ...(folderMode === "local" ? { localOnly: true } : {}) });
         }
       }}>
-      {findings.length > 0 && <ul className="org-muted space-y-1">{findings.map((finding) => <li key={finding}>{setupFindingText(finding)}</li>)}</ul>}
-      {invalid && <p role="alert">Use full local project folder paths and keep the project list within 32 entries.</p>}
-      {save.isError && !invalid && <p role="alert">Setup could not be confirmed. Check again before retrying.</p>}
-      {save.isPending && <p className="org-muted" role="status">Checking the host and securing local credentials. This can take up to two minutes.</p>}
-      {setup?.setup === "missing" && !setup.canSetup && <p>Open this page in a browser on the Command Center computer to finish local setup.</p>}
+      {findings.length > 0 && !accessLost && <ul className="org-muted space-y-1">{findings.map((finding) => <li key={finding}>{setupFindingText(finding)}</li>)}</ul>}
+      {setup?.setup === "missing" && !setup.canSetup && <p>{setupAccessHelp}</p>}
       {setupAllowed && (
         <>
+          <p className="org-muted">Enter folder paths from the computer running Command Center.</p>
           <fieldset className="org-fieldset">
             <legend>Cloud folder protection</legend>
-            <p className="org-muted">Protect the top-level folders that OneDrive, Dropbox or another app syncs on this computer. You grant individual folder access when you set up each assistant.</p>
+            <p className="org-muted">Protect the top-level folders that OneDrive, Dropbox or another app syncs on the host computer. You grant individual folder access when you set up each assistant.</p>
             <label className="org-choice">
               <input type="radio" name="org-folder-mode" checked={folderMode === "protected"} onChange={() => setFolderMode("protected")} />
               <span>Protect cloud folders</span>
             </label>
             <label className="org-choice">
               <input type="radio" name="org-folder-mode" checked={folderMode === "local"} onChange={() => setFolderMode("local")} />
-              <span>Local only. This computer has no synced folders for Leadwright to protect.</span>
+              <span>Local only. The host has no synced folders to protect.</span>
             </label>
           </fieldset>
           {folderMode === "protected" && (
           <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
-            <label className="org-field" htmlFor="org-setup-sync">Cloud folders on this computer</label>
+            <label className="org-field" htmlFor="org-setup-sync">Cloud folders on the host</label>
             <OrgSetupHelp topic="cloud folders">
               <p>Use the top-level folder where your cloud app puts synced files. This helps Leadwright recognise folders that require separate approval. Listing a folder grants no access.</p>
               <p className="mt-1">Examples, if present:</p>
@@ -83,6 +83,11 @@ export function OrgOnboarding() {
             folders={projectFolders} setFolders={setProjectFolders} />
         </>
       )}
+      {invalid && <p role="alert">Use full project paths on the host and keep the project list within 32 entries.</p>}
+      {saveFindings.length > 0 && <ul className="org-muted space-y-1" role="alert">{saveFindings.map((finding) => <li key={finding}>{setupFindingText(finding)}</li>)}</ul>}
+      {accessLost && <p role="alert">{setupAccessHelp}</p>}
+      {save.isError && !invalid && !accessLost && <p role="alert">Setup could not be confirmed. Check again before retrying.</p>}
+      {save.isPending && <p className="org-muted" role="status">Checking the host and securing local credentials. This can take up to two minutes.</p>}
       <div className="org-actions">
         <button className="btn-outline btn-row-level" type="button" disabled={busy}
           onClick={() => { save.reset(); void status.refetch(); }}>Check again</button>

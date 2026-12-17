@@ -2,10 +2,32 @@
 
 [Command Center user guide](guide.md)
 
-Open **Settings > Leadwright > Go to setup** on the computer running Command
-Center, using its local loopback address. These setup changes are for the local
-operator. When the organisation is ready, **Open Org** takes you to its chart or
-to **Create the first assistant**.
+Open **Settings > Leadwright > Go to setup** from the Command Center host or
+from that host's Tailscale HTTPS address. When the organisation is ready,
+**Open Org** takes you to its chart or to **Create the first assistant**.
+
+For remote setup, sign in to Tailscale on your device with the account that owns
+the untagged Command Center host. Use the private [Tailscale Serve HTTPS address](https://tailscale.com/docs/features/tailscale-serve)
+already configured for Command Center. Command Center must trust that browser
+origin and its backend must listen on loopback. Public Funnel, shared devices
+signed in as a different user, tagged clients without an identity, direct
+network bindings, and other reverse proxies cannot authorize setup. If setup
+is unavailable on your connection, open Command Center directly on the host
+and use **Check again**.
+
+Every folder you enter is an absolute path on the Command Center host, even
+when you use a phone or another computer. The browser does not upload or browse
+folders on your device through these fields.
+
+The Command Center's embedded terminal and ordinary pages use the existing
+HTTPS connection. Opening an external terminal, following a path on the host,
+or opening a separate project Preview still depends on the host or that
+project's own network configuration. Serve for Command Center does not publish
+development servers on other ports. The remote file tree hides Git-ignored
+entries by default; its existing explicit opt-in still applies. Keep tailnet
+access to Command Center limited to trusted operators. The owner check covers
+Leadwright setup and folder additions; other routes retain their existing
+access rules.
 
 Standard production deployment prepares Leadwright from verified Git snapshots
 when the official Leadwright and Shipwright Skill Check checkouts are beside
@@ -26,7 +48,7 @@ for host prerequisites and configuration.
 | **Projects eligible for observation** | Choose registered projects, enter existing local project folders such as `C:/Projects/Studio`, or use both. A manual path works without registering the project in Command Center. This list makes projects eligible. You still grant folder and observation access to each assistant separately. |
 
 To extend the lists later, open **Settings > Leadwright > Add skill and project
-folders** from the same local address. Enter **Additional skill search folders**
+folders** over either of the same connections. Enter **Additional skill search folders**
 or choose registered and manually entered project folders. Each assistant uses
 one active skill. Switch it in the assistant's **Skill** setting in Org. If
 Leadwright is running, restart it from Org to load the added folders.

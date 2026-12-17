@@ -608,7 +608,7 @@ other change.
 
 ### 6.11 Leadwright setup and daily use
 
-Open **Settings > Leadwright** on the host. The [Leadwright setup and field guide](leadwright-setup.md)
+Open **Settings > Leadwright** on the host or over its private Tailscale HTTPS address. The [Leadwright setup and field guide](leadwright-setup.md)
 explains initial setup, assistant permissions, budgets and reviewing observations.
 
 ---

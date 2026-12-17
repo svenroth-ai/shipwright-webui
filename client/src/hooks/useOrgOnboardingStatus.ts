@@ -4,10 +4,13 @@ import { fetchOrgOnboarding } from "../lib/assistantWizardApi";
 export const ORG_ONBOARDING_QUERY_KEY = ["org-onboarding"] as const;
 
 export function useOrgOnboardingStatus(enabled = true) {
-  return useQuery({ queryKey: ORG_ONBOARDING_QUERY_KEY, queryFn: fetchOrgOnboarding, retry: false, enabled });
+  return useQuery({ queryKey: ORG_ONBOARDING_QUERY_KEY, queryFn: fetchOrgOnboarding, staleTime: 0, retry: false, enabled });
 }
 
+export const setupAccessHelp = "Open Command Center on the host computer, or use its Tailscale HTTPS address while signed in to Tailscale with the account that owns the host.";
+
 const help: Record<string, string> = {
+  "setup-access-required": setupAccessHelp,
   "daemon-config": "Leadwright needs its local organisation configuration.",
   "setup-input": "Choose Local only or enter the full paths of the cloud folders to protect.",
   "setup-access": "Leadwright could not confirm cloud folder protection. Check local setup on the host.",

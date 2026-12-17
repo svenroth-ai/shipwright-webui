@@ -12,23 +12,25 @@ for (const { width, height, touch } of sizes) {
   test.describe("Leadwright folders " + width, { tag: ["@FR-01.73"] }, () => {
     test.use({ hasTouch: touch, isMobile: width === 390, viewport: { width, height } });
 
-    test("registers an unlisted project and later adds folders with local operator intent", async ({ page }, info) => {
+    test("registers host project folders and adds more only on an operator connection", async ({ page }, info) => {
       await page.emulateMedia({ reducedMotion: "reduce" });
       let ready = false;
       let local = true;
-      let response: "invalid" | "uncertain" | "ready" = "ready";
+      let response: "invalid" | "uncertain" | "refused" | "ready" = "ready";
       const writes: { path: string; body: unknown }[] = [];
       await page.route("**/api/org/**", async (route) => {
         const { pathname } = new URL(route.request().url());
         const method = route.request().method();
         if (pathname.endsWith("/org-chart")) return route.fulfill({ status: 404, json: { error: "leadwright_absent" } });
         if (pathname.endsWith("/onboarding") && method === "GET") return route.fulfill({
-          json: { setup: ready ? "ready" : "missing", findings: [], canSetup: local,
+          json: { setup: local ? (ready ? "ready" : "missing") : "blocked",
+            findings: local ? [] : ["setup-access-required"], canSetup: local,
             projects: local ? [{ id: "known", name: "Registered Studio" }] : [] },
         });
         if (pathname.endsWith("/onboarding") || pathname.endsWith("/onboarding/extend")) {
           expect(route.request().headers()["x-shipwright-client"]).toBe("wizard");
           writes.push({ path: pathname, body: route.request().postDataJSON() });
+          if (response === "refused") return route.fulfill({ status: 403, json: { error: "setup-access-required" } });
           if (pathname.endsWith("/extend") && response === "invalid") {
             return route.fulfill({ status: 400, json: { error: "invalid_setup" } });
           }
@@ -43,7 +45,13 @@ for (const { width, height, touch } of sizes) {
         return route.fallback();
       });
 
+      local = false;
       await page.goto("/org");
+      await expect(page.getByText(/Tailscale HTTPS address/)).toBeVisible();
+      await expect(page.getByRole("radio", { name: /^Local only/ })).toHaveCount(0);
+      await page.screenshot({ path: info.outputPath("setup-connection-required.png"), fullPage: true, animations: "disabled" });
+      local = true;
+      await page.getByRole("button", { name: "Check again" }).click();
       await page.getByRole("radio", { name: /^Local only/ }).check();
       await page.getByRole("checkbox", { name: "Registered Studio" }).check();
       const additionalProjects = page.getByLabel("Additional local project folders");
@@ -109,12 +117,17 @@ for (const { width, height, touch } of sizes) {
       expect(writes).toHaveLength(touch ? 2 : 4);
       await page.screenshot({ path: info.outputPath("saved.png"), fullPage: true, animations: "disabled" });
 
-      local = false;
-      await page.goto("/settings/leadwright");
-      await open.click();
-      await expect(form).toContainText("on the host computer");
+      await skillRoots.fill("C:/Skills/Next");
+      response = "refused";
+      await add.click();
+      await expect(form.getByRole("alert")).toContainText("Tailscale HTTPS address");
       await expect(add).toHaveCount(0);
-      expect(writes).toHaveLength(touch ? 2 : 4);
+      await page.screenshot({ path: info.outputPath("add-connection-required.png"), fullPage: true, animations: "disabled" });
+      response = "ready";
+      await form.getByRole("button", { name: "Check again" }).click();
+      await expect(skillRoots).toHaveValue("C:/Skills/Next");
+      await expect(add).toBeEnabled();
+      expect(writes).toHaveLength(touch ? 3 : 5);
     });
   });
 }

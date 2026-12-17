@@ -18,6 +18,7 @@ import type { PtyManager } from "./terminal/pty-manager.js";
 import type { ServerConfig } from "./config.js";
 import type { CreateExternalRoutesArgs } from "./external/create-external-routes-args.js";
 import type { CodexTaskObserver } from "./core/codex-task-observer.js";
+import { createSetupAccess } from "./core/setup-access.js";
 import type { TrustedOriginPolicy } from "./lib/resolveTrustedOrigins.js";
 import { wireAssistantStart, type AssistantStartWiring } from "./external/assistant-start/wiring.js";
 import { fileOperatorRouteAudit } from "./lib/operator-route-guard.js";
@@ -140,7 +141,7 @@ export function buildExternalRoutesArgs(deps: ExternalRoutesWiringDeps): CreateE
     assistantStart: trustedOriginPolicy ? wireOperatorRoutes(deps, trustedOriginPolicy, skillCheckLedger) : undefined,
   };
   // WU 9A: the new-assistant wizard; its operator calls sit behind the start route's guard (and so its audit sink).
-  if (args.assistantStart) args.assistantWizard = wireAssistantWizard(deps, args.assistantStart, skillCheckLedger);
+  if (args.assistantStart && trustedOriginPolicy) args.assistantWizard = wireAssistantWizard(deps, args.assistantStart, trustedOriginPolicy, skillCheckLedger);
   return args;
 }
 
@@ -212,7 +213,7 @@ function wireOperatorRoutes(deps: ExternalRoutesWiringDeps, policy: TrustedOrigi
   return start;
 }
 
-function wireAssistantWizard(deps: ExternalRoutesWiringDeps, start: AssistantStartWiring, skillCheckLedger: SkillCheckLedger) {
+function wireAssistantWizard(deps: ExternalRoutesWiringDeps, start: AssistantStartWiring, policy: TrustedOriginPolicy, skillCheckLedger: SkillCheckLedger) {
   const { config, honoHost } = deps;
   return createAssistantWizardRouter({
     honoHost,
@@ -221,6 +222,7 @@ function wireAssistantWizard(deps: ExternalRoutesWiringDeps, start: AssistantSta
     sdkSessionsPath: path.join(config.registryDir, "sdk-sessions.json"),
     operatorGuard: start.operatorRouteGuard,
     setupPort: config.port,
+    setupAccess: createSetupAccess({ host: honoHost, port: config.port, originAllowed: policy.isAllowed }),
     setupProjects: () => deps.projectManager.getAll().filter((project) => !project.synthesized),
     skillCheckLedger,
   });
