@@ -72,7 +72,7 @@ export function TaskStatesCard() {
     >
       <h2 className="font-semibold" style={{ fontSize: "15px", color: "var(--color-text)", margin: 0 }}>Task states</h2>
       <div className="settings-surface">
-          <p className="settings-intro settings-intro--0 text-sm text-[var(--color-muted)]" data-settings-help="task-state-add">
+          <p className="settings-intro text-sm text-[var(--color-muted)]" data-settings-help="task-state-add">
             Your own words for where a task stands (e.g. Paused, Under review). Set per task in its
             Edit dialog or card menu and filter the board by them. Not to be confused with the
             <strong> session state</strong> (Active, Idle, …), which the app derives from Claude.

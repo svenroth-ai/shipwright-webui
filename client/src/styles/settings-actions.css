@@ -29,6 +29,7 @@
 .actions-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .actions-btn:not(:disabled):hover { background: var(--g100); }
 @media (pointer: coarse) { .actions-btn { height: 44px; font-size: 15px; } }
+html[data-input="touch"] .actions-btn { height: 44px; font-size: 15px; }
 .settings-upload-icon { flex: none; }
 
 /* status chip: Custom blue, Malformed red, Bundled grey - normal case at every width */
@@ -38,7 +39,7 @@
 }
 .actions-state[data-state="custom"] { background: #dcefff; color: #0b4f8a; border-color: #a9d1f5; }
 .actions-state[data-state="malformed"] { background: #fde2e2; color: #9b1c1c; border-color: #f2b4b4; }
-.actions-state[data-state="bundled"] { background: var(--g200) !important; color: var(--g700) !important; border-color: var(--g300); }
+.actions-state[data-state="bundled"] { background: var(--g200); color: var(--g700); border-color: var(--g300); }
 
 /* a narrow row: the buttons go below the name/chip/path (or below the chip in Project settings) */
 @container actions-row (max-width: 429px) {

@@ -7,8 +7,8 @@
 html[data-width="compact"] .phone-gutter { padding-left: 16px; padding-right: 16px; }
 
 /* ── Settings cards ────────────────────────────────────────────────────────
-   Wide: the two wrappers vanish and the card lays out as before. Phone: the
-   title is a caption above the card and each setting is a row with a hairline. */
+   A card is a header row over one hairline row per setting at every width; on a phone the
+   title is a caption above the card. Only a bare note wrapper vanishes (display: contents). */
 .settings-surface, .settings-note { display: contents; }
 @media (pointer: coarse) {
   .settings-seg > .sw-seg { display: flex; width: 100%; max-width: 420px; }
@@ -21,7 +21,7 @@ html[data-width="compact"] .settings-seg > .sw-seg { max-width: none; }
   .settings-card .ts-foot > button { min-height: 44px; padding-inline: 16px !important; font-weight: 600 !important; }
   .settings-card :is(.settings-actions, .ts-foot) > button { height: 44px; }
   .settings-card .ts-row-buttons > button { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
-  .settings-card .settings-profile > strong { font-size: 16px; }
+  .settings-card .settings-profile-text > strong { font-size: 16px; }
   .diag-chip { border: 1px solid color-mix(in srgb, currentColor 35%, transparent); }
   .more-band { margin-bottom: 12px; }
 }

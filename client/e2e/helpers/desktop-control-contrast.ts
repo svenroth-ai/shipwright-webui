@@ -18,9 +18,9 @@ export async function expectControlContrast(target: Locator, kind: "segment" | "
       });
       return ch[0]! * 0.2126 + ch[1]! * 0.7152 + ch[2]! * 0.0722;
     };
-    const luminances = (color: string, from: Element): number[] => {
+    const luminances = (color: string, owner: Element): number[] => {
       const layers = [rgbaOf(color)];
-      for (let n: Element | null = from.parentElement; n && layers[layers.length - 1]![3] !== 255; n = n.parentElement) layers.push(rgbaOf(getComputedStyle(n).backgroundColor));
+      for (let n: Element | null = owner.parentElement; n && layers[layers.length - 1]![3] !== 255; n = n.parentElement) layers.push(rgbaOf(getComputedStyle(n).backgroundColor));
       const bases = layers[layers.length - 1]![3] === 255 ? [[0, 0, 0, 255]] : [[0, 0, 0, 255], [255, 255, 255, 255]];
       return bases.map((base) => lumOf(layers.slice().reverse().reduce((under, over) => {
         const a = over[3]! / 255;
@@ -49,10 +49,12 @@ export async function expectControlContrast(target: Locator, kind: "segment" | "
     const css = getComputedStyle(el);
     if (kind === "switch" && (parseFloat(css.borderTopWidth) === 0 || css.borderTopStyle === "none")) return 1;
     const fg = luminance(kind === "segment" ? css.outlineColor : css.borderTopColor);
-    const backgrounds = kind === "segment"
-      ? [css.backgroundColor, getComputedStyle(el.closest('[role="radiogroup"]')!).backgroundColor]
-      : [css.getPropertyValue("--color-surface").trim()];
-    return Math.min(...backgrounds.flatMap((color) => luminances(color, el).map((bg) => (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05))));
+    // each colour is laid over what is behind ITS OWN element, so one translucent layer counts exactly once
+    const group = el.closest('[role="radiogroup"]');
+    const backgrounds: Array<[string, Element]> = kind === "segment"
+      ? [[css.backgroundColor, el], [getComputedStyle(group!).backgroundColor, group!]]
+      : [[css.getPropertyValue("--color-surface").trim(), el]];
+    return Math.min(...backgrounds.flatMap(([color, owner]) => luminances(color, owner).map((bg) => (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05))));
   }, kind);
   expect(contrast, `${kind} boundary contrast`).toBeGreaterThanOrEqual(3);
 }

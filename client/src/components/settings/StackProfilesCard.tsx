@@ -70,7 +70,7 @@ export function StackProfilesCard({ projects }: { projects: Array<{ id: string; 
     border: "1px solid var(--field-line)", borderRadius: "var(--radius-input, 6px)",
   } as const;
 
-  // Phone: the naming rule stands above the fields it explains.
+  // The naming rule stands below the form at every width.
   const nameHint = (
     <span style={muted} data-testid="stack-profiles-name-hint">
       {NAME_HINT}

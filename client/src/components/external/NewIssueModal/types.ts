@@ -34,10 +34,6 @@ export interface ModePalette {
   bg: string;
   /** fg for the icon glyph */
   text: string;
-  /** unused by the dialog now; kept for the palette contract */
-  textStrong: string;
-  /** unused by the dialog now; kept for the palette contract */
-  stripe: string;
 }
 
 /**
