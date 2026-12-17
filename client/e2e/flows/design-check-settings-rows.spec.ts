@@ -23,7 +23,7 @@ for (const { w, h, touch } of SIZES) {
 
     test(`Configure actions: nothing overlaps, equal buttons, icon, chip colours (${w})`, async ({ page, request }) => {
       const names = ["Harbor API", "Atlas Web, the quarterly archive inventory and year-end records reconciliation project", "Beacon Mobile"];
-      const projects = [];
+      const projects: Awaited<ReturnType<typeof seedProject>>[] = [];
       for (const name of names) projects.push(await seedProject(request, { name }));
       try {
         await page.route(/\/api\/external\/projects\/([^/]+)\/actions$/, async (route) => {
