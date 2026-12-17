@@ -62,7 +62,7 @@ export class HostLink {
   private proven = false;
   private readonly queue: ClientFrame[] = [];
   private readonly proxies = new Map<string, Proxy>();
-  private listWaiters: Array<(items: SessionInfo[]) => void> = [];
+  private listWaiters: Array<(items: SessionInfo[] | null) => void> = [];
   private readonly attachWaiters = new Map<string, (info: SessionInfo | null, why?: "refused" | "timeout") => void>();
 
   constructor(
@@ -74,6 +74,8 @@ export class HostLink {
     /** Keep the sessions in the host when this link goes away (otherwise the host ends them). */
     private readonly keep: boolean = false,
     private readonly onLate: (msg: string) => void = (m) => console.warn(m),
+    /** The protocol negotiated with this host (an older host keeps being served with its own version). */
+    private readonly protocol: number = HOST_PROTOCOL_VERSION,
   ) {}
 
   /** True once the link failed or was closed; a dead link never comes back (a new HostLink is needed). */
@@ -95,7 +97,7 @@ export class HostLink {
     socket.on("close", () => this.lost("host connection closed"));
     socket.on("connect", () => {
       socket.write(encodeFrame({
-        t: "hello", protocol: HOST_PROTOCOL_VERSION, nonce: this.nonce, ...(this.keep ? { keep: true } : {}),
+        t: "hello", protocol: this.protocol, nonce: this.nonce, ...(this.keep ? { keep: true } : {}),
       }));
     });
     this.handshakeTimer = setTimeout(() => {
@@ -115,11 +117,16 @@ export class HostLink {
   }
 
   /** The sessions the host holds (including detached ones). Resolves to [] when the link is down or silent. */
-  listSessions(): Promise<SessionInfo[]> {
-    if (this.dead) return Promise.resolve([]);
+  async listSessions(): Promise<SessionInfo[]> {
+    return (await this.requestList()) ?? [];
+  }
+
+  /** Like `listSessions`, but null when the host did not answer (an empty answer then means "holds nothing"). */
+  requestList(): Promise<SessionInfo[] | null> {
+    if (this.dead) return Promise.resolve(null);
     return new Promise((resolve) => {
-      const timer = setTimeout(() => done([]), REQUEST_TIMEOUT_MS);
-      const done = (items: SessionInfo[]): void => {
+      const timer = setTimeout(() => done(null), REQUEST_TIMEOUT_MS);
+      const done = (items: SessionInfo[] | null): void => {
         clearTimeout(timer);
         this.listWaiters = this.listWaiters.filter((w) => w !== done);
         resolve(items);
@@ -213,6 +220,7 @@ export class HostLink {
       // Any other frame before a verified challenge (a bare `ready` from an endpoint squatter, say) is a violation.
       this.lost("host skipped the proof");
     } else if (f.t === "ready") {
+      if (f.protocol !== this.protocol) return this.lost("host answered with another protocol version");
       this.ready = true;
       if (this.handshakeTimer) clearTimeout(this.handshakeTimer);
       for (const q of this.queue.splice(0)) this.socket?.write(encodeFrame(q));
@@ -244,6 +252,7 @@ export class HostLink {
         this.finish(f.id, { exitCode: HOST_SPAWN_FAILED_EXIT });
       }
       else if (f.code === "auth_failed") this.lost("host rejected the token");
+      else if (f.code === "protocol_mismatch") this.lost("host does not speak this protocol version");
     }
   }
 
@@ -262,7 +271,7 @@ export class HostLink {
     if (this.handshakeTimer) clearTimeout(this.handshakeTimer);
     this.queue.length = 0; // queued keystrokes of a dead link must not stay in memory
     this.socket?.destroy();
-    for (const w of this.listWaiters.splice(0)) w([]);
+    for (const w of this.listWaiters.splice(0)) w(null);
     for (const w of [...this.attachWaiters.values()]) w(null, "timeout");
     for (const id of this.proxies.keys()) this.finish(id, { exitCode: HOST_SPAWN_FAILED_EXIT });
     this.onLinkLost(reason);

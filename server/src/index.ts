@@ -26,7 +26,7 @@ import { dirname as pathDirname } from "node:path";
 import { fileURLToPath as toFilePath } from "node:url";
 
 import { getConfig } from "./config.js";
-import { selectPtySpawn } from "./pty-host/host-launcher.js";
+import { selectPtySpawn } from "./pty-host/select-pty-spawn.js";
 import { formatBindError } from "./lib/bind-errors.js";
 import { resolveHonoHost } from "./lib/resolveHonoHost.js";
 import { resolveTrustedOrigins } from "./lib/resolveTrustedOrigins.js";

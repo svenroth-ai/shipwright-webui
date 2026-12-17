@@ -1,0 +1,171 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-17-pty-host-stranded-sessions",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 7,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "approach",
+          "file": null,
+          "line": null,
+          "finding": "The `protocol_mismatch` vs `auth_failed` distinction is the crux of AC-1, but a v3 host never sends `protocol_mismatch` — it sends `auth_failed` for both wrong token and mismatch. The plan says \"a v3 host therefore stays fully usable,\" but the retry logic can't distinguish a v3 host refusing due to a bad token from one refusing due to protocol. Retrying with a lower protocol on a genuine token failure is wasted work, and worse, if a token is actually wrong, the probe will cycle through all supported versions before concluding the host is unusable, multiplying boot latency (relevant to the ~11 s worst case).",
+          "suggestion": "Either keep the retry cheap (a single re-probe with protocol 3, no further fallback), or have the v4 server detect a v3 host by its `hello` version before auth (the server knows what the host offered), making the retry deterministic. The latter is cleaner and avoids the ambiguity entirely.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "The stranded-set refusal turns a previously-working path into a hard failure. Today, a resume with a broken host falls back to in-process ptys and works. After this change, keep-mode users get a refusal until the session ends — a behavior regression for the common case where the host crashed and the task's old pty is genuinely dead but the host answered a list before the task's pty was registered, or the list timed out. The \"confirmed gone\" definition requires a successful list; a list timeout leaves the key stranded even if the pty died milliseconds ago.",
+          "suggestion": "Make the refusal message explicitly actionable (name the session, state when it ends, offer the host pid so a user can decide), and confirm AC-4 covers the \"list timed out, pty actually dead\" case — either via adopt-on-demand retrying the list, or by documenting that the refusal is transient and cleared once any successful list arrives.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "The `host.json` pid-alive probe conflates \"host process alive\" with \"host process is the right host.\" A stale `host.json` whose pid was recycled by an unrelated process makes the code believe a live host holds the sessions, stranding keys indefinitely. The plan fixes pruning to check pid liveness but doesn't address pid reuse for the stranded-set decision.",
+          "suggestion": "Cross-check pid identity (process start time, or the host's token in `host.json` vs a fresh probe) before treating \"pid alive\" as \"sessions alive.\" At minimum, bound how long a key stays stranded on pid-alive-only evidence.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "hosted-keys.json` is only updated on real exit — but if the server crashes (not the host), the host's sessions end via orphan TTL while the file still lists them. On reboot, keys whose sessions already TTL'd out are stranded until the next successful list confirms them gone. The \"host answered a list without it\" path handles this, but only after the host is reachable.",
+          "suggestion": "Ensure the boot path performs the confirm-gone list before declaring keys stranded, and that a boot with an unreachable host plus a stale file doesn't strand keys longer than one successful reconnect.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "security",
+          "file": null,
+          "line": null,
+          "finding": "Design item 5 notes the token was \"assembled in the shell\" in a test — carried fix, good. But the new `hosted-keys.json` and the pid-probe reading `host.json` expand the set of files whose corruption/tampering influences spawn decisions. A tampered `hosted-keys.json` (extra keys) would refuse spawns for tasks never hosted — a DoS on the user's own machine, low stakes but annoying.",
+          "suggestion": "Treat an unparseable or clearly corrupt file as empty (log it), rather than failing boot.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "\"The link now keeps such a late attach instead of only logging it\" is a behavior change to the attach path that could accumulate stale attach state if no consumer ever asks for that key. Interaction with adopt-on-demand needs a test where the late attach arrives after the task terminal was already created in-process (the fallback raced ahead).",
+          "suggestion": "Pin a test for the race: late attach arrives after an in-process spawn already happened for the same key — the late attach must not create a duplicate or win over the live in-process pty.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "dependency",
+          "file": null,
+          "line": null,
+          "finding": "AC-1 requires a v3 host fixture for integration tests. The plan doesn't state whether one exists or must be built; if the v3 host is only reconstructable from the current code's history, the test doubles as a regression on the frozen handshake, which is good — but it should be a real spawned host, not a mock, or AC-1 is only half-proven.",
+          "suggestion": "Confirm the test plan spawns a genuine v3 host process (even a minimal scripted one).  Overall assessment: The approach is sound and well-scoped — protocol negotiation, a persisted hosted-keys ledger, and adopt-on-demand are the right three pieces, and the DO-NOT #5 inversion is correctly diagnosed. The main revisions needed are disambiguating protocol-mismatch from token-failure in v3 hosts, hardening the pid-alive probe against reuse, and making sure the new refusal path degrades gracefully when confirmation (the list) itself is unavailable.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-17T06:12:17.317323+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Review: PTY host — stranded kept sessions\n\n**Findings**\n\n- **Category: approach — Severity: medium**\n  **Finding:** The `protocol_mismatch` vs `auth_failed` distinction is the crux of AC-1, but a v3 host never sends `protocol_mismatch` — it sends `auth_failed` for both wrong token *and* mismatch. The plan says \"a v3 host therefore stays fully usable,\" but the retry logic can't distinguish a v3 host refusing due to a bad token from one refusing due to protocol. Retrying with a lower protocol on a genuine token failure is wasted work, and worse, if a token is actually wrong, the probe will cycle through all supported versions before concluding the host is unusable, multiplying boot latency (relevant to the ~11 s worst case).\n  **Suggestion:** Either keep the retry cheap (a single re-probe with protocol 3, no further fallback), or have the v4 server detect a v3 host by its `hello` version *before* auth (the server knows what the host offered), making the retry deterministic. The latter is cleaner and avoids the ambiguity entirely.\n\n- **Category: risk — Severity: medium**\n  **Finding:** The stranded-set refusal turns a previously-working path into a hard failure. Today, a resume with a broken host falls back to in-process ptys and works. After this change, keep-mode users get a refusal until the session ends — a behavior regression for the common case where the host crashed and the task's old pty is genuinely dead but the host answered a list *before* the task's pty was registered, or the list timed out. The \"confirmed gone\" definition requires a *successful* list; a list timeout leaves the key stranded even if the pty died milliseconds ago.\n  **Suggestion:** Make the refusal message explicitly actionable (name the session, state when it ends, offer the host pid so a user can decide), and confirm AC-4 covers the \"list timed out, pty actually dead\" case — either via adopt-on-demand retrying the list, or by documenting that the refusal is transient and cle […truncated]\n\n[openai] 1. **Risk · High**  \n   **Finding** — A hosted PTY can start before its key is durably recorded. If the server crashes or the spawn reply is lost in that window, the next boot can fall back to an in-process PTY for the same task. A file lock alone leaves this window open.  \n   **Suggestion** — Durably reserve the key before sending the host spawn request. Retain it on an ambiguous outcome and clear it on a definitive rejection or after confirming the session is gone. Test a lost spawn reply followed by restart with an unreachable host.\n\n2. **Dependency · High**  \n   **Finding** — On the first upgrade, live sessions from older hosts have no `hosted-keys.json` entries. If the host is already unreachable, the new guard has no keys to protect. Protocol compatibility helps only once the server can reach the host.  \n   **Suggestion** — Define a first-upgrade path. Seed the file from a complete authenticated inventory when available. When a preexisting host is alive and no trusted inventory exists, refuse task PTY fallback until the inventory is recovered or that host is confirmed dead. Test this with an existing session and no keys file.\n\n3. **Edge-case · Medium**  \n   **Finding** — WebSocket open, prewarm, and paste-image can race to adopt or create a terminal for the same task. A late attach can also arrive while a retry is in progress, leaving two callers trying to register the same hosted session.  \n   **Suggestion** — Serialize adoption and terminal creation per task through the shared manager path. Associate late replies and exit events with the specific session so stale events cannot overwrite or clear newer state. Test concurrent opens with an attach reply arriving after the timeout.\n\n4. **Risk · Medium**  \n   **Finding** — Boot reconciliation alone leaves a stranded key blocked after its session exits while the server is running, especially if the link missed the exit event. Conversely, a list from a replacement host cannot establish that the origina […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-17T06:12:13.767119+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    }
+  }
+}

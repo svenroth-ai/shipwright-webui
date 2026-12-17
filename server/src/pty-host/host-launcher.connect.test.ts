@@ -5,7 +5,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { HOST_FILES, ensureEndpointDir, hostEndpoint, hostPaths, readOrCreateToken } from "./host-runtime.js";
 import { connectOrStartHost } from "./host-launcher.js";
-import { LineSplitter, encodeFrame, hostProof, tryParse, type HostFrame } from "./protocol.js";
+import { HOST_PROTOCOL_VERSION, LineSplitter, encodeFrame, hostProof, tryParse, type HostFrame } from "./protocol.js";
 
 const dirs: string[] = [];
 const servers: net.Server[] = [];
@@ -42,16 +42,16 @@ if (${JSON.stringify(mode)} === "exit") process.exit(0);
 const mac = (k, m) => createHmac("sha256", k).update(m).digest("hex");
 const server = net.createServer((s) => {
   s.setEncoding("utf8");
-  let buf = "", cn = "";
+  let buf = "", cn = "", proto = 0;
   const hn = randomBytes(16).toString("hex");
   s.on("data", (c) => {
     buf += c;
     let i;
     while ((i = buf.indexOf("\n")) >= 0) {
       const f = JSON.parse(buf.slice(0, i)); buf = buf.slice(i + 1);
-      if (f.t === "hello") { cn = f.nonce; s.write(JSON.stringify({ t: "challenge", nonce: hn, proof: mac(env.SHIPWRIGHT_PTY_HOST_TOKEN, "host:" + cn) }) + "\n"); }
+      if (f.t === "hello") { cn = f.nonce; proto = f.protocol; s.write(JSON.stringify({ t: "challenge", nonce: hn, proof: mac(env.SHIPWRIGHT_PTY_HOST_TOKEN, "host:" + cn) }) + "\n"); }
       else if (f.t === "auth" && f.mac === mac(env.SHIPWRIGHT_PTY_HOST_TOKEN, "client:" + cn + ":" + hn)) {
-        s.write(JSON.stringify({ t: "ready", protocol: 2, hostVersion: env.SHIPWRIGHT_PTY_HOST_VERSION, sessions: 0 }) + "\n");
+        s.write(JSON.stringify({ t: "ready", protocol: proto, hostVersion: env.SHIPWRIGHT_PTY_HOST_VERSION, sessions: 0 }) + "\n");
       }
     }
   });
@@ -93,7 +93,7 @@ describe("connectOrStartHost", () => {
         for (const line of sp.push(c)) {
           const f = tryParse(line) as { t: string; nonce?: string } | undefined;
           if (f?.t === "hello") { cn = String(f.nonce); s.write(encodeFrame({ t: "challenge", nonce: hn, proof: hostProof(token, cn) } as HostFrame)); }
-          else if (f?.t === "auth") s.write(encodeFrame({ t: "ready", protocol: 2, hostVersion: "older-build", sessions: 3 } as HostFrame));
+          else if (f?.t === "auth") s.write(encodeFrame({ t: "ready", protocol: HOST_PROTOCOL_VERSION, hostVersion: "older-build", sessions: 3 } as HostFrame));
         }
       });
       s.on("error", () => {});

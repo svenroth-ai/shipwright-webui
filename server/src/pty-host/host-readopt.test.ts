@@ -10,7 +10,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { HostLink, createHostSpawnFn } from "./host-client.js";
 import { PtyHostCore, type HostConn, type HostPty, type HostSpawnImpl } from "./host-core.js";
 import { HOST_PROTOCOL_VERSION, LineSplitter, clientMac, encodeFrame, tryParse, type HostFrame } from "./protocol.js";
-import { adoptAll, selectPtySpawn, type HostHandle } from "./host-launcher.js";
+import { adoptAll } from "./host-adopt.js";
+import { selectPtySpawn } from "./select-pty-spawn.js";
+import type { HostHandle } from "./host-launcher.js";
 import { PtyManager, type PtyHandleApi } from "../terminal/pty-manager.js";
 
 const TOKEN = "r".repeat(48);
@@ -231,7 +233,7 @@ describe("PTY host re-adoption", () => {
       ({ onData: () => ({ dispose() {} }), onExit: () => ({ dispose() {} }), write() {}, resize() {}, kill: vi.fn() }) as never;
     const gone = mk();
     const handle: HostHandle = {
-      spawn: () => mk(), isDead: () => false, detach: () => {},
+      spawn: () => mk(), isDead: () => false, detach: () => {}, listSessions: async () => [], adoptOne: async () => "refused",
       adoptDetached: async () => [{ info: { id: "x", pid: 1, kind: "shell", program: "pwsh", cwd: "/ok", cols: 80, rows: 24, key: "deleted-task" }, pty: gone }],
     };
     const choice = await selectPtySpawn({ enabled: true, keepSessions: true, dataDir: "x", distDir: "y", log: () => {}, inProcess: async () => () => mk(), connectHost: async () => handle });
@@ -273,7 +275,7 @@ describe("PTY host re-adoption", () => {
     const a = mk(); const dup = mk();
     const info = (key: string) => ({ id: key, pid: 1, kind: "shell" as const, program: "pwsh", cwd: "/ok", cols: 80, rows: 24, key });
     const handle: HostHandle = {
-      spawn: () => mk(), isDead: () => false, detach: () => {},
+      spawn: () => mk(), isDead: () => false, detach: () => {}, listSessions: async () => [], adoptOne: async () => "refused",
       adoptDetached: async () => [{ info: info("t1"), pty: a }, { info: info("t1"), pty: dup }],
     };
     const choice = await selectPtySpawn({ enabled: true, keepSessions: true, dataDir: "x", distDir: "y", log: () => {}, inProcess: async () => () => mk(), connectHost: async () => handle });
