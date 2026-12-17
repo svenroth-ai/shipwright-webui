@@ -1,0 +1,75 @@
+/*
+ * snapshot-sweep.ts - retention for `<taskId>.snapshot` files (FR-01.28, iterate-2026-12-17-terminal-history).
+ *
+ * The scrollback sweep only knows `.log` / `.log.1`, so snapshots used to live forever. This sweep deletes a
+ * snapshot whose file is older than the retention period when its task is not active and has no running
+ * terminal. It runs also while history is off (a snapshot from before the switch must not outlive retention).
+ * Deleting an old snapshot is irreversible by design. Active-ness is evaluated again INSIDE the store's
+ * per-task queue, so a task that became active (or a write that refreshed the file) after the listing wins.
+ */
+
+import * as fsAsync from "node:fs/promises";
+import * as path from "node:path";
+import type { SnapshotStore } from "./snapshot-store.js";
+
+const SNAPSHOT_FILE = /^([0-9a-fA-F-]{36})\.snapshot$/;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export interface SnapshotSweepOpts {
+  /** True for a task that is active or has a running terminal. Called again right before each delete. */
+  isActive: (taskId: string) => boolean;
+  maxFilesPerPass?: number;
+  now?: () => number;
+}
+
+export interface SnapshotSweepResult {
+  deleted: number;
+  remaining: number;
+  errors: number;
+}
+
+export async function sweepExpiredSnapshots(
+  store: SnapshotStore,
+  ttlDays: number,
+  opts: SnapshotSweepOpts,
+): Promise<SnapshotSweepResult> {
+  const result: SnapshotSweepResult = { deleted: 0, remaining: 0, errors: 0 };
+  const cutoffMs = (opts.now ?? Date.now)() - ttlDays * DAY_MS;
+  const maxFiles = opts.maxFilesPerPass ?? 100;
+  let names: string[];
+  try {
+    names = await fsAsync.readdir(store.dir);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return result;
+    throw err;
+  }
+  const expired: Array<{ taskId: string; mtimeMs: number }> = [];
+  for (const name of names) {
+    const m = SNAPSHOT_FILE.exec(name);
+    if (!m) continue;
+    try {
+      const { mtimeMs } = await fsAsync.stat(path.join(store.dir, name));
+      if (mtimeMs < cutoffMs && !opts.isActive(m[1])) expired.push({ taskId: m[1], mtimeMs }); // isActive only for expired ones (it is not free)
+    } catch {
+      result.errors++;
+    }
+  }
+  expired.sort((a, b) => a.mtimeMs - b.mtimeMs); // oldest first
+  for (const { taskId } of expired) {
+    if (result.deleted >= maxFiles) {
+      result.remaining++;
+      continue;
+    }
+    try {
+      const gone = await store.deleteIf(taskId, async () => {
+        if (opts.isActive(taskId)) return false;
+        const { mtimeMs } = await fsAsync.stat(path.join(store.dir, `${taskId}.snapshot`));
+        return mtimeMs < cutoffMs;
+      });
+      if (gone) result.deleted++;
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== "ENOENT") result.errors++;
+    }
+  }
+  return result;
+}

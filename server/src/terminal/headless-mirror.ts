@@ -355,6 +355,9 @@ export class HeadlessMirror {
     return { cols: this.cols, rows: this.rows };
   }
 
+  /** True while the alternate screen is active (a history clear must keep it). */
+  get isAlternateScreen(): boolean { return this.term.buffer.active.type === "alternate"; }
+
   /**
    * Decoded text of the visible viewport (the bottom page) — scrollback
    * excluded, ANSI already interpreted into cells. Reads rows
@@ -362,11 +365,8 @@ export class HeadlessMirror {
    * buffer regardless of scroll state. Trailing whitespace per line is
    * trimmed.
    *
-   * iterate-2026-05-18-inbox-terminal-prompts: consumed by
-   * `PtyManager.peekTerminalText()` so the inbox can detect a *waiting*
-   * `AskUserQuestion` picker — the picker is on-screen, never in the
-   * JSONL. Best-effort: returns "" on a disposed mirror or any
-   * buffer-read error (never throws — it sits behind an inbox poll).
+   * Consumed by `PtyManager.peekTerminalText()` (inbox: a waiting picker is on-screen, never in the JSONL).
+   * Best-effort: "" on a disposed mirror or any buffer-read error (never throws).
    */
   getVisibleText(): string {
     if (this.disposed) return "";

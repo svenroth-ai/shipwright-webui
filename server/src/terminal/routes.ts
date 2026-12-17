@@ -54,6 +54,7 @@ import {
 } from "./image-paste.js";
 import type { ScrollbackStore } from "./scrollback-store.js";
 import type { SnapshotStore } from "./snapshot-store.js";
+import { clearTerminalHistory, diskReplayStore } from "./terminal-history.js";
 import {
   buildWsHandlers,
   type ValidatedWsUpgradeContext,
@@ -256,30 +257,22 @@ export function createTerminalRoutes(deps: TerminalRoutesDeps) {
     });
 
     // --- POST /api/terminal/:taskId/clear-scrollback (ADR-068-A1) --------
-    // Loud destructive: deletes <taskId>.log + <taskId>.log.1. Throws on
-    // failure (5xx) so the UI surfaces an inline error. Independent of
-    // /close — the user can clear history while the pty stays alive
-    // (the next pty.onData will re-create the file).
+    // Loud destructive: deletes <taskId>.log + .log.1 AND the screen snapshot, and resets the live screen copy
+    // of a running terminal (terminal-history.ts: clear wins over a pending snapshot write). Throws on failure
+    // (5xx) so the UI surfaces an inline error. Independent of /close - the pty may stay alive.
     app.post("/api/terminal/:taskId/clear-scrollback", async (c) => {
       const taskId = c.req.param("taskId");
       if (!taskId) return c.json({ error: "missing_task_id" }, 400);
-      if (!scrollbackStore) {
-        // No store wired (test config) — treat as no-op success.
-        return c.body(null, 204);
-      }
       try {
-        await scrollbackStore.clear(taskId);
+        await clearTerminalHistory({ ptyManager, scrollbackStore, snapshotStore }, taskId);
         return c.body(null, 204);
       } catch (err) {
         const detail = String((err as Error).message);
-        // ScrollbackStoreError("invalid_task_id") → 400; everything else
-        // (path-guard escape, EACCES, …) → 500.
+        // invalid_task_id -> 400; path-guard escape (either store) -> 403; everything else (EACCES, ...) -> 500.
         const code = (err as { code?: string }).code;
-        if (code === "invalid_task_id") {
-          return c.json({ error: "invalid_task_id", detail }, 400);
-        }
-        if (code === "scrollback_path_outside_dir") {
-          return c.json({ error: "scrollback_path_outside_dir", detail }, 403);
+        if (code === "invalid_task_id") return c.json({ error: "invalid_task_id", detail }, 400);
+        if (code === "scrollback_path_outside_dir" || code === "snapshot_path_outside_dir") {
+          return c.json({ error: code, detail }, 403);
         }
         return c.json({ error: "clear_failed", detail }, 500);
       }
@@ -487,7 +480,7 @@ export function createTerminalRoutes(deps: TerminalRoutesDeps) {
           ptyManager,
           store,
           scrollbackStore,
-          snapshotStore,
+          snapshotStore: diskReplayStore(scrollbackStore, snapshotStore), // none while history is off
           expectedTerminalVersion,
           retentionDays,
           scrollbackDirHint,

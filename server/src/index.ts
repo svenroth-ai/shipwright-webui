@@ -79,6 +79,7 @@ import { ScrollbackStore } from "./terminal/scrollback-store.js";
 import { SnapshotStore } from "./terminal/snapshot-store.js";
 import { runBootWipe } from "./terminal/boot-wipe.js";
 import { sweepOrphanSnapshotTmp } from "./terminal/snapshot-tmp-sweep.js";
+import { sweepExpiredSnapshots } from "./terminal/snapshot-sweep.js";
 import {
   sweepOrphanCodextenderAuthFiles,
   DEFAULT_CODEXTENDER_AUTH_TMP_MAX_AGE_MS,
@@ -392,7 +393,9 @@ if (isMainModule) {
       // logs and disables mirror.
       const snapshotStore = new SnapshotStore(config.terminalScrollbackDir);
       let snapshotStoreReady = false;
-      if (headlessMirrorEnabledEffective) {
+      if (headlessMirrorEnabledEffective && scrollbackStore.disabled) {
+        snapshotStoreReady = true; // history off: live restore only, the directory is never created (terminal-history.ts)
+      } else if (headlessMirrorEnabledEffective) {
         try {
           await snapshotStore.init();
           snapshotStoreReady = true;
@@ -525,6 +528,13 @@ if (isMainModule) {
         );
       }
       await sweepOrphanSnapshotTmp({ dir: config.terminalScrollbackDir }).catch(() => {});
+      // Snapshots have their own retention (also while history is off): same TTL + active definition as the logs.
+      const sweepSnapshots = (): Promise<unknown> =>
+        sweepExpiredSnapshots(snapshotStore, config.terminalScrollbackTtlDays, {
+          isActive: (id) => computeActiveTaskIds().has(id),
+          maxFilesPerPass: config.terminalSweepMaxFilesPerPass,
+        }).catch((err) => console.warn(JSON.stringify({ level: "warn", message: "snapshot sweep failed", error: String(err).slice(0, 200) })));
+      // (boot pass runs after the PTY host re-adoption below, so an adopted running terminal counts as live)
       // PR-review round 10 (iterate-2026-09-23) — bounded reclamation of any
       // orphaned Codextender auth-token temp file (see
       // codextender-auth-file-sweep.ts's own doc comment for why this gap
@@ -555,6 +565,7 @@ if (isMainModule) {
             );
           });
         void sweepOrphanSnapshotTmp({ dir: config.terminalScrollbackDir }).catch(() => {});
+        void sweepSnapshots();
       }, 24 * 60 * 60 * 1000);
       dailySweepTimer.unref();
 
@@ -900,6 +911,7 @@ if (isMainModule) {
           console.warn(`[pty-host] re-adoption failed: ${(err as Error).message}`);
         }
       }
+      await sweepSnapshots();
 
       const server = serve(
         { fetch: app.fetch, port: config.port, hostname: honoHost },
