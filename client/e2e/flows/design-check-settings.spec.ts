@@ -35,7 +35,7 @@ async function fieldStyle(page: Page, selector: string) {
 }
 
 for (const { w, h, touch } of SIZES) {
-  test.describe(`Settings design check at ${w}`, () => {
+  test.describe(`Settings design check at ${w}`, { tag: ["@FR-01.38"] }, () => {
     test.use({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch && w < 600 });
 
     test(`field frames reach 3:1 and fields are white (${w})`, async ({ page }) => {

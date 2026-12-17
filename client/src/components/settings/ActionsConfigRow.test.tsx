@@ -77,7 +77,6 @@ describe("ActionsConfigRow", () => {
     expect(screen.getByTestId("actions-config-reset-p1")).toBeInTheDocument();
   });
 
-  // @covers FR-01.27
   // @covers FR-01.38
   it("the status chip is normal case at every width, not uppercase (B2)", async () => {
     renderRow({});
