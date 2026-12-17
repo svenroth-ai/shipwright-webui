@@ -122,7 +122,8 @@ describe("selectPtySpawn", () => {
     expect(t.inProc).toHaveBeenCalledTimes(1);
   });
 
-  it("keep mode: a spawn the host refused (exit -1 on a live link) blocks the task only until the host's own list shows no session of it", async () => {
+  // A refused spawn may be key_busy, so the task is guarded until the host's own list shows no session of it; after that the fallback runs.
+  it("keep mode: a spawn the host refused (exit -1 on a live link) does not block the in-process fallback later", async () => {
     let exitCb: (e: { exitCode: number }) => void = () => {};
     const t = setup({ keepSessions: true, inspect: async () => ({ status: "alive", sessions: [] }) });
     (t.hostSpawn as unknown as { mockImplementation(f: () => PtyHandleApi): void }).mockImplementation(() =>

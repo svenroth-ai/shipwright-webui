@@ -1,10 +1,10 @@
 {
   "status": "completed",
-  "timestamp": "2026-12-17T06:50:10.054389+00:00",
-  "provider": null,
-  "findings_count": 6,
+  "timestamp": "2026-12-17T00:02:46.725683+00:00",
+  "provider": "openrouter",
+  "findings_count": 5,
   "self_review_fallback_ran": false,
-  "reason": "Both legs revise. Fixed: first open after a link loss now checks the host at once; the adopt table is set in every mode. Rest accepted by design (spec items 2-6: in-memory source of truth with retry, pid fallback for an unresolved host, mode-independent boot probe deferred, WS refusal text carried by prewarm) or reviewer did not receive the test diff (only source was sent). \u2014 only some provider legs could be itemized \u2014 the count (6) may understate what was found",
+  "reason": "only some provider legs could be itemized \u2014 the count (5) may understate what was found",
   "review_mode": "code",
   "marker_schema": 4,
   "verdicts": {
