@@ -6,21 +6,11 @@
  * StringDecoder so multi-byte UTF-8 split across the rotation boundary
  * round-trips cleanly.
  *
- * Iterate C (ADR-087, 2026-05-12): the chunked-replay path that used
- * to consume `read()` (via the now-deleted `readForReplay()` accessor)
- * is RETIRED. Cell-state snapshots (snapshot-store + @xterm/headless
- * mirror, ADR-088/089) are the sole replay primitive. This module
- * remains for two surviving consumers:
- *   - `bytes()` — surfaced in the WS `ready` envelope `scrollbackBytes`
- *     field so the privacy-disclosure footer can render.
- *   - `clear()` / `clearBestEffort()` — user-clear button + DELETE
- *     cascade still wipe the disk file even though it has no replay
- *     consumer (privacy contract).
- *
- * The sanitizer + replay-time PowerShell-boilerplate collapse (formerly
- * ADR-069 / ADR-077 compensations) are GONE. Disk content is now raw
- * pty bytes; consumers reading via `read()` get those bytes verbatim.
- * No production code path currently calls `read()` post-Iterate-C.
+ * Iterate C (ADR-087): the chunked-replay path is RETIRED; cell-state snapshots (ADR-088/089) are the sole replay
+ * primitive. Disk content is raw pty bytes (the ADR-069 sanitizer is gone). Surviving consumers:
+ *   - `bytes()` - the WS `ready` envelope `scrollbackBytes` field (privacy-disclosure footer).
+ *   - `clear()` / `clearBestEffort()` - user-clear button + DELETE cascade (privacy contract).
+ *   - `readSync()` - seeds the mirror of a pty re-adopted from the PTY host (iterate-2026-12-17).
  *
  * Architecture invariants (frozen by external review v3→v7 + Round 4):
  *   - append() uses fs.appendFileSync (one syscall sequence per call —
@@ -614,6 +604,15 @@ export class ScrollbackStore {
       };
       return this.assemble(inDir(`${taskId}.log.1`), inDir(`${taskId}.log`));
     } catch { return ""; }
+  }
+
+  /** Whether an earlier pty already logged output for this task. Sync, once per lifetime, before its first chunk is appended. */
+  hasLogSync(taskId: string): boolean {
+    try {
+      this.validateTaskId(taskId);
+      const dir = this.resolvedDir ?? this.dir;
+      return [`${taskId}.log`, `${taskId}.log.1`].some((n) => fsSync.existsSync(path.join(dir, n)));
+    } catch { return false; }
   }
 
   /** Archive then live as raw bytes (the ADR-069 sanitizer is retired); StringDecoder keeps a codepoint split at the rotation boundary whole; tailed to maxBytesPerTask. */

@@ -106,6 +106,46 @@ describe("PtyManager.adopt - history replay", () => {
     expect(data.indexOf("early two")).toBeGreaterThan(data.indexOf("early one"));
   });
 
+  it("replays only the current lifetime: a full-screen mode an earlier, killed pty left behind is not carried over", async () => {
+    const spawnWith = (pty: FakePty) =>
+      new PtyManager({ spawn: () => pty, scrollbackStore: scrollback, headlessMirrorEnabled: true, snapshotStore: snapshot, idleTimeoutMs: 60_000 });
+    // Lifetime 1 dies inside a full-screen program (alt screen + mouse tracking): the server is gone, no clean exit.
+    const first = fakePty();
+    spawnWith(first).spawn(TASK, { cwd: process.cwd(), shell: "bash" });
+    first.emit("\x1b[?1049h\x1b[?1000h\x1b[?1006hold frame\r\n");
+    // Lifetime 2 is a plain shell that printed one line; then the server restarts and adopts it.
+    const second = fakePty();
+    spawnWith(second).spawn(TASK, { cwd: process.cwd(), shell: "bash" });
+    second.emit("plain line one\r\n");
+
+    const mgr = manager();
+    mgr.adopt(TASK, fakePty(), INFO);
+    const data = (await mgr.serializeMirrorIfLive(TASK))?.data ?? "";
+    expect(data).toContain("plain line one");
+    expect(data).not.toContain("old frame");
+    expect(data).not.toContain("?1049h");
+    expect(data).not.toContain("?1000h");
+  });
+
+  it("replays a log written before the marker existed whole", async () => {
+    scrollback.append(TASK, Buffer.from(lines(3), "utf8"));
+    const mgr = manager();
+    mgr.adopt(TASK, fakePty(), INFO);
+    expect((await mgr.serializeMirrorIfLive(TASK))?.data ?? "").toContain("history line 1");
+  });
+
+  it("does not swallow live output when the log ends inside an escape sequence", async () => {
+    scrollback.append(TASK, Buffer.from("line before\r\n\x1b]0;half a tit", "utf8")); // cut inside an OSC title
+    const mgr = manager();
+    const pty = fakePty();
+    mgr.adopt(TASK, pty, INFO);
+    pty.emit("visible after\r\n");
+
+    const data = (await mgr.serializeMirrorIfLive(TASK))?.data ?? "";
+    expect(data).toContain("line before");
+    expect(data).toContain("visible after");
+  });
+
   it("adopts without history when there is no scrollback log", async () => {
     const mgr = manager();
     expect(mgr.adopt(TASK, fakePty(), INFO)).not.toBeNull();

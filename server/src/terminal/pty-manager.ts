@@ -32,6 +32,7 @@ import { BackpressureTelemetry, type BackpressureNotice } from "./backpressure-t
 import { ChunkedPtyWriter, type ChunkWriteScheduler } from "./pty-write-chunker.js";
 import { inferShellKind, isClaudeProgram, isWhitelistedShell, type ShellKind } from "./shell-kind.js";
 import { PtyCreateRefusedError, PtyStrandedError, type PtyCreateGate } from "./pty-create-gate.js";
+import { LIFETIME_MARK, currentLifetime } from "./pty-lifetime.js";
 
 // ---------------------------------------------------------------------------
 // Public types
@@ -523,11 +524,11 @@ export class PtyManager {
     if (this.entries.has(taskId) || (isClaude ? !isClaudeProgram(i.program) : !isWhitelistedShell(i.program) || this.createGate?.(taskId))) return null; // same create gate as spawn (rule 17)
     const meta: PtyHandleMeta = { taskId, cwd: i.cwd, shell: i.program, shellKind: inferShellKind(i.program) };
     // The previous server's mirror died with it; its persisted output is the only history left. Read BEFORE register() subscribes (the host handle flushes buffered output into onData synchronously, and register() logs it).
-    const m = this.register(taskId, meta, pty, { cols: i.cols, rows: i.rows, inputReady: undefined, history: this.scrollbackStore?.readSync(taskId) }, true); // outlived a server: never "fresh" (ptyReused guard, DO-NOT #5)
+    const m = this.register(taskId, meta, pty, { cols: i.cols, rows: i.rows, inputReady: undefined, adopted: true, history: currentLifetime(this.scrollbackStore?.readSync(taskId)) }, true); // outlived a server: never "fresh" (ptyReused guard, DO-NOT #5)
     return this.entries.has(taskId) ? m : null; // it may already have exited (replayed exit)
   }
 
-  private register(taskId: string, meta: PtyHandleMeta, pty: PtyHandleApi, opts: { cols: number; rows: number; inputReady: PtySpawnOpts["inputReady"]; history?: string }, launched: boolean): PtyHandleMeta {
+  private register(taskId: string, meta: PtyHandleMeta, pty: PtyHandleApi, opts: { cols: number; rows: number; inputReady: PtySpawnOpts["inputReady"]; adopted?: boolean; history?: string }, launched: boolean): PtyHandleMeta {
     // ADR-088: optional headless mirror — lifetime co-extensive with the
     // entry (disposed in cleanup()); dims match the pty-spawn defaults.
     const mirror = this.headlessMirrorEnabled || opts.inputReady !== undefined
@@ -561,6 +562,7 @@ export class PtyManager {
     this.entries.set(taskId, entry);
     if (opts.history) void mirror?.write(opts.history).catch(() => undefined); // before the subscription below: history first, live chunks after
 
+    let marked = opts.adopted === true; // an adopted pty continues the lifetime the log already marks
     // Forward pty output to all subscribers + reset idle timer.
     pty.onData((data) => {
       this.touchIdle(entry);
@@ -570,6 +572,7 @@ export class PtyManager {
       // skip once torn down so a stuck shell can't re-create <taskId>.log.
       if (this.scrollbackStore && !entry.tornDown) {
         try {
+          if (!marked) { marked = true; if (this.scrollbackStore.hasLogSync(taskId)) this.scrollbackStore.append(taskId, Buffer.from(LIFETIME_MARK)); } // an earlier lifetime is in the log: an adopt replays only this one
           this.scrollbackStore.append(taskId, Buffer.from(data, "utf8"));
         } catch (err) {
           // eslint-disable-next-line no-console
@@ -578,14 +581,9 @@ export class PtyManager {
           );
         }
       }
-      // ADR-088: shadow-write to the headless mirror. The mirror's
-      // write() returns a Promise that resolves after the parser
-      // callback fires; we kick it off but DO NOT await — the
-      // broadcast must stay synchronous so the WS write loop is not
-      // serialized behind xterm.js's parser. The promise resolves on
-      // the next microtask and any throw is swallowed by `.catch`.
-      // Architecture invariant #3 (await before serialize) is held by
-      // serializeStable() at snapshot time — not by every chunk write.
+      // ADR-088: shadow-write to the headless mirror. Not awaited: the broadcast must stay synchronous so the WS write
+      // loop is not serialized behind xterm.js's parser; a throw is swallowed by `.catch`. Invariant #3 (await before
+      // serialize) is held by serializeStable() at snapshot time, not by every chunk write.
       if (entry.mirror) {
         entry.mirror.write(data).catch((err) => {
           // eslint-disable-next-line no-console
