@@ -186,3 +186,12 @@ html[data-input="touch"]:not([data-modality="keyboard"]) [role="dialog"] :is(.sw
 
 /* the landmark the dropdown menus are portalled into (lib/menuLayer.ts): nothing to show while no menu is open */
 #menu-layer:empty { display: none; }
+
+/* The note that explains "Save to Backlog" / "Launch" in every New dialog: neutral grey, as the prototype's .nif__note.
+   The fill alone barely shows on the beige desktop body, so a hairline frames it. Dark text: 12.5:1 on the fill. */
+.new-issue-note {
+  display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px;
+  background: var(--g100); color: var(--g800);
+  border: 1px solid var(--g300); border-left: 3px solid var(--g500); border-radius: var(--radius-button, 8px);
+  font-size: 12px; line-height: 1.55;
+}

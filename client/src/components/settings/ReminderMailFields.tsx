@@ -19,18 +19,18 @@ const control = {
   fontSize: "14px",
   padding: "6px 8px",
   color: "var(--color-text)",
-  background: "var(--color-bg)",
-  border: "1px solid var(--color-border)",
+  background: "var(--color-surface)",
+  border: "1px solid var(--field-line)",
   borderRadius: "var(--radius-input, 6px)",
-  maxWidth: "420px",
 } as const;
 const help = { fontSize: "12px", color: "var(--color-muted)" } as const;
 
-function Field({ label, htmlFor, helpText, children }: { label: string; htmlFor: string; helpText?: ReactNode; children: ReactNode }) {
+/** `inline`: a short control (a select) sits at the right end of the row on a wide screen (settings-cards.css). */
+function Field({ label, htmlFor, helpText, inline = false, children }: { label: string; htmlFor: string; helpText?: ReactNode; inline?: boolean; children: ReactNode }) {
   // Beside the label on a wide screen the field comes first; on a phone it follows its help text.
   const phone = useWidthClass() === "compact";
   const parts = [
-    <div key="control" className="flex flex-col gap-1">
+    <div key="control" className={`flex flex-col gap-1${inline ? " settings-ctl" : ""}`}>
       {children}
     </div>,
     helpText ? (
@@ -40,8 +40,8 @@ function Field({ label, htmlFor, helpText, children }: { label: string; htmlFor:
     ) : null,
   ];
   return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={htmlFor} className="font-medium" style={{ fontSize: "14px", color: "var(--color-text)" }}>
+    <div className={`flex flex-col gap-1${inline ? " settings-row--inline" : ""}`}>
+      <label htmlFor={htmlFor} className="font-medium settings-label" style={{ fontSize: "14px", color: "var(--color-text)" }}>
         {label}
       </label>
       {phone ? parts.reverse() : parts}
@@ -93,15 +93,15 @@ export function ReminderMailFields({
       >
         <input id="reminder-mail-sender" type="email" autoComplete="off" value={form.sender} onChange={(e) => set("sender", e.target.value)} style={control} />
       </Field>
-      <Field label="What to send" htmlFor="reminder-mail-format">
-        <div className="w-full max-w-[420px]">
+      <Field inline label="What to send" htmlFor="reminder-mail-format">
+        <div>
           <WrappedSelect fill id="reminder-mail-format" value={form.format} selectedLabel={MAIL_FORMAT_LABELS[form.format]} onChange={(e) => set("format", e.target.value as MailFormat)} style={control}>
             {Object.entries(MAIL_FORMAT_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </WrappedSelect>
         </div>
       </Field>
-      <Field label="Daily summary time" htmlFor="reminder-mail-summary-time" helpText={'Only used when "daily summary" or "both" is chosen. The summary goes out at the first check after this time.'}>
-        <select id="reminder-mail-summary-time" value={form.summaryTime} disabled={!usesSummary} onChange={(e) => set("summaryTime", e.target.value)} style={{ ...control, maxWidth: "260px" }}>
+      <Field inline label="Daily summary time" htmlFor="reminder-mail-summary-time" helpText={'Only used when "daily summary" or "both" is chosen. The summary goes out at the first check after this time.'}>
+        <select id="reminder-mail-summary-time" value={form.summaryTime} disabled={!usesSummary} onChange={(e) => set("summaryTime", e.target.value)} style={control}>
           {times.map((t) => (
             <option key={t} value={t}>
               {t}
@@ -123,7 +123,7 @@ export function ReminderMailFields({
         <input id="reminder-mail-host" autoComplete="off" value={form.smtpHost} onChange={(e) => set("smtpHost", e.target.value)} style={control} />
       </Field>
       <Field label="Port" htmlFor="reminder-mail-port">
-        <input id="reminder-mail-port" inputMode="numeric" value={String(form.smtpPort)} onChange={(e) => set("smtpPort", Number(e.target.value.replace(/\D/g, "")) || 0)} style={{ ...control, maxWidth: "120px" }} />
+        <input id="reminder-mail-port" inputMode="numeric" value={String(form.smtpPort)} onChange={(e) => set("smtpPort", Number(e.target.value.replace(/\D/g, "")) || 0)} style={control} />
       </Field>
       <Field label="User name" htmlFor="reminder-mail-user">
         <input id="reminder-mail-user" autoComplete="off" value={form.smtpUser} onChange={(e) => set("smtpUser", e.target.value)} style={control} />
@@ -158,8 +158,8 @@ export function ReminderMailFields({
           {passwordSet ? "Password: set" : "Password: not set"}
         </span>
       </Field>
-      <Field label="How often the server checks what is due" htmlFor="reminder-mail-interval">
-        <select id="reminder-mail-interval" value={form.checkInterval} onChange={(e) => set("checkInterval", e.target.value as CheckInterval)} style={{ ...control, maxWidth: "260px" }}>
+      <Field inline label="How often the server checks what is due" htmlFor="reminder-mail-interval">
+        <select id="reminder-mail-interval" value={form.checkInterval} onChange={(e) => set("checkInterval", e.target.value as CheckInterval)} style={control}>
           <option value="15m">every 15 minutes</option>
           <option value="1h">every hour</option>
           <option value="daily">once a day, at the summary time</option>

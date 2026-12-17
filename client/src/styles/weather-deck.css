@@ -98,6 +98,9 @@
   --surface-form-sunken: #E4DFDA;
   --surface-form-sunken-strong: #D9D3CC;
   --surface-form-line: #8E847E;
+  /* The frame of a text field or drop-down in Settings and Project settings: 3.65:1 on white at every width and input type.
+     Unlike --surface-form-line, a touch dialog does not lighten it. */
+  --field-line: #8E847E;
   --surface-form-divider: #C3B8AE;
   /* semantic */
   --ok: #067647; --ok-tint: #ECFDF3; --ok-line: #ABEFC6; --ok-solid: #17B26A;

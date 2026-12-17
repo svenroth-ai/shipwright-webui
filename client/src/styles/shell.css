@@ -240,7 +240,7 @@ html[data-width="compact"] .page-title:has(.sl-title) { max-width: 100%; }
 /* `.card` only resets the on-photo tokens (it carries no surface), so the nav draws its own,
    the same solid surface the cards beside it use (settingsCardStyle). */
 .settings-side-nav ul {
-  overflow: hidden; padding: 4px; margin: 0; list-style: none;
+  padding: 8px; margin: 0; list-style: none;
   background: var(--color-surface); border: 1px solid var(--color-border);
   border-radius: var(--radius-card); box-shadow: var(--shadow-sm);
 }
@@ -248,9 +248,12 @@ html[data-width="compact"] .page-title:has(.sl-title) { max-width: 100%; }
   display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 8px 12px;
   border-radius: 8px; color: var(--body); font-size: 14px; font-weight: 500; text-decoration: none;
 }
-.settings-side-row:hover { background: var(--inset); }
-.settings-side-row[aria-current="page"] { background: var(--inset); font-weight: 700; box-shadow: inset 3px 0 0 var(--color-primary); }
-.settings-side-row:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+.settings-side-row svg { flex: none; color: var(--muted); }
+.settings-side-row:hover { background: var(--g100); }
+/* the active row is the dark fill of the prototype (FR-01.38); the ring sits outside it so it shows on the dark row too */
+.settings-side-row[aria-current="page"] { background: var(--g900); color: #fff; font-weight: 600; }
+.settings-side-row[aria-current="page"] svg { color: #fff; }
+.settings-side-row:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 @media (pointer: coarse) { .settings-side-row { min-height: 44px; } }
 
 /* "Jump to" in the expanded sidebar: a field-like button that opens the command palette (prototype .nav__jump) */

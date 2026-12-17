@@ -24,15 +24,10 @@ html[data-width="compact"] .settings-seg > .sw-seg { max-width: none; }
   .settings-card .ts-row-buttons > button { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
   .settings-card .settings-profile > strong { font-size: 16px; }
   .settings-card [data-testid^="actions-config-row-"] { border: 1px solid var(--g300) !important; }
-  .settings-card .actions-state { text-transform: none !important; letter-spacing: 0 !important; font-weight: 500 !important; }
-  .settings-card .actions-state[data-state="bundled"] { background: var(--g200) !important; color: var(--g700) !important; }
   .diag-chip { border: 1px solid color-mix(in srgb, currentColor 35%, transparent); }
   .more-band { margin-bottom: 12px; }
 }
 html[data-width="compact"] .settings-action-row :is(label, button) { font-size: 14px !important; }
-/* negative margins undo the gap of the card's inline flex column; they go when those styles move to classes */
-html:not([data-width="compact"]) .settings-intro--4 { margin-top: -8px !important; }
-html:not([data-width="compact"]) .settings-intro--0 { margin-top: -12px !important; }
 
 /* ── Task states: light rows with hairlines inside the card (20px padding) ── */
 .ts-list { display: flex; flex-direction: column; margin: 0 -20px; }
@@ -79,32 +74,28 @@ html[data-width="compact"] .settings-create { flex-direction: column; align-item
 html[data-width="compact"] .settings-action-row { flex-direction: column; align-items: stretch; }
 
 html[data-width="compact"] .settings-card { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; gap: 8px; }
-html[data-width="compact"] .settings-surface {
-  display: flex;
-  flex-direction: column;
-  padding: 0;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-}
-html[data-width="compact"] .settings-surface .settings-rows,
-html[data-width="compact"] .settings-surface .settings-note { display: flex; flex-direction: column; gap: 0; }
+html[data-width="compact"] .settings-surface { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-card); }
+/* The rows are one structure at every width (the wide card draws the box around them, settings-cards.css). */
+.settings-surface { display: flex; flex-direction: column; padding: 0; --settings-pad: 20px; }
+html[data-width="compact"] .settings-surface { --settings-pad: 16px; }
+.settings-surface .settings-rows,
+.settings-surface .settings-note { display: flex; flex-direction: column; gap: 0; }
 /* `.org-card.settings-rows`: the same hairline rows on the assistant page's Settings box, at every width. */
-html[data-width="compact"] :is(.settings-surface:not(.settings-surface--plain), .settings-rows) > *,
-.org-card.settings-rows > * { margin: 0 !important; padding: 12px 16px; }
-html[data-width="compact"] .settings-surface > .settings-rows { padding: 0; }
-html[data-width="compact"] :is(.settings-surface:not(.settings-surface--plain), .settings-rows) > * + *,
+:is(.settings-surface:not(.settings-surface--plain), .settings-rows) > *,
+.org-card.settings-rows > * { margin: 0 !important; padding: 12px var(--settings-pad, 16px); }
+.settings-surface > .settings-rows { padding: 0; }
+:is(.settings-surface:not(.settings-surface--plain), .settings-rows) > * + *,
 .org-card.settings-rows > * + * { border-top: 1px solid var(--color-border); }
 /* On the Org pages the hairline is the one of the neighbouring boxes (.org-rows). */
 .org-card.settings-rows > * + * { border-top-color: #e7e5e4; }
-html[data-width="compact"] .settings-surface > .settings-intro + * { border-top: 0; }
-html[data-width="compact"] .settings-surface > .settings-note { gap: 8px; }
-html[data-width="compact"] .settings-note > * { margin: 0; }
-html[data-width="compact"] .settings-surface--plain { gap: 12px; padding: 12px 16px 16px; }
-html[data-width="compact"] .settings-surface--plain > [data-testid="stack-profiles-create"] { margin-inline: -16px; padding-inline: 16px; }
-html[data-width="compact"] .settings-surface > .ts-list { margin: 0 !important; padding: 0; }
-html[data-width="compact"] .settings-surface > .ts-foot { margin: 0 !important; padding: 12px 16px; }
-html[data-width="compact"] .settings-surface .ts-row { padding-inline: 16px; }
+.settings-surface > .settings-intro + * { border-top: 0; }
+.settings-surface > .settings-note { gap: 8px; }
+.settings-note > * { margin: 0; }
+.settings-surface--plain { gap: 12px; padding: 12px var(--settings-pad) 16px; }
+.settings-surface--plain > [data-testid="stack-profiles-create"] { margin-inline: calc(var(--settings-pad) * -1); padding-inline: var(--settings-pad); }
+.settings-surface > .ts-list { margin: 0 !important; padding: 0; }
+.settings-surface > .ts-foot { margin: 0 !important; padding: 12px var(--settings-pad); }
+.settings-surface .ts-row { padding-inline: var(--settings-pad); }
 html[data-width="compact"] .settings-surface .ts-row-buttons svg { width: 18px; height: 18px; }
 
 /* phone type and fields: label 16, help 13, every field the card's full width */

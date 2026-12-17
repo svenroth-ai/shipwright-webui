@@ -68,8 +68,8 @@ export function StackProfilesCard({ projects }: { projects: Array<{ id: string; 
 
   const muted = { fontSize: "13px", color: "var(--color-muted)" } as const;
   const field = {
-    fontSize: "14px", padding: "6px 8px", color: "var(--color-text)", background: "var(--color-bg)",
-    border: "1px solid var(--color-border)", borderRadius: "var(--radius-input, 6px)",
+    fontSize: "14px", padding: "6px 8px", color: "var(--color-text)", background: "var(--color-surface)",
+    border: "1px solid var(--field-line)", borderRadius: "var(--radius-input, 6px)",
   } as const;
 
   // Phone: the naming rule stands above the fields it explains.

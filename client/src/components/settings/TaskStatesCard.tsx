@@ -15,6 +15,7 @@ import { useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, Lock, Plus, Trash2 } from "lucide-react";
 
 import { useSaveTaskStates, useTaskStates } from "../../hooks/useTaskStates";
+import { settingsCardStyle } from "./settingsCardStyle";
 import {
   MAX_CUSTOM_TASK_STATES,
   MAX_TASK_STATE_LABEL,
@@ -27,7 +28,7 @@ import {
 type Row = { id: string; label: string; color: TaskStateColor };
 
 const inputCls =
-  "rounded-[var(--radius-button,8px)] border border-[var(--color-border)] bg-white px-2 py-1 text-sm text-[var(--color-text)]";
+  "rounded-[var(--radius-button,8px)] border border-[var(--field-line)] bg-white px-2 py-1 text-sm text-[var(--color-text)]";
 
 export function TaskStatesCard() {
   const { data: list, isLoading, isError } = useTaskStates();
@@ -66,12 +67,7 @@ export function TaskStatesCard() {
   return (
     <section
       className="settings-card flex flex-col gap-3"
-      style={{
-        background: "var(--color-surface)",
-        border: "1px solid var(--color-border)",
-        borderRadius: "var(--radius-md, 12px)",
-        padding: "20px",
-      }}
+      style={settingsCardStyle}
       data-testid="task-states-card"
     >
       <h2 className="font-semibold" style={{ fontSize: "15px", color: "var(--color-text)", margin: 0 }}>Task states</h2>
@@ -103,7 +99,7 @@ export function TaskStatesCard() {
                 aria-hidden
               />
               <input
-                className={`${inputCls} w-[200px]`}
+                className={inputCls}
                 value={r.label}
                 maxLength={MAX_TASK_STATE_LABEL}
                 aria-label={`Name of task state ${i + 1}`}

@@ -37,6 +37,7 @@
 @import "./styles/scrollbars.css";     /* thin translucent scrollbars (FR-01.38) */
 @import "./styles/shell.css";          /* phone tab bar, header fit, shell focus ring (FR-01.38) */
 @import "./styles/settings-pages.css"; /* Settings, Diagnostics and More, incl. their phone layout (FR-01.38) */
+@import "./styles/settings-cards.css"; /* Settings cards on a tablet and desktop: header row, inline controls, field frames (FR-01.38) */
 @import "./styles/switch.css";         /* on/off tick boxes drawn as switches on touch */
 @import "./styles/select.css";         /* drop-down chevron on touch */
 @import "./styles/icon-tooltip.css";   /* hover / focus tooltip of icon-only controls (design-check A5) */

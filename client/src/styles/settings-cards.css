@@ -1,0 +1,84 @@
+/* ============================================================================
+   SETTINGS CARDS on a tablet and desktop (FR-01.38, design check package B).
+   The rows themselves are one structure at every width (settings-pages.css);
+   this file adds what a wide screen does around and inside them: the card
+   draws the box, the title is its own header row, switches and short selects
+   sit at the right end of their row. A phone keeps its own look (compact
+   rules in settings-pages.css).
+   ============================================================================ */
+
+/* navigation and card sit centred together; the card is at most 720px wide */
+html:not([data-width="compact"]) .settings-cards { justify-content: center; }
+.settings-card-area { display: flex; flex-direction: column; flex: 0 1 720px; min-width: 0; gap: 16px; }
+
+html:not([data-width="compact"]) .settings-card { container: settings-card / inline-size; padding: 0 !important; gap: 0 !important; overflow: hidden; }
+html:not([data-width="compact"]) .settings-card > h2 {
+  margin: 0 !important; padding: 16px 20px; border-bottom: 1px solid var(--color-border);
+  font-size: 16px !important; line-height: 24px; font-weight: 600; color: var(--color-text);
+}
+html:not([data-width="compact"]) .settings-card > .settings-actions { padding: 12px 20px; border-top: 1px solid var(--color-border); }
+html:not([data-width="compact"]) .settings-surface--plain { padding-block: 16px 20px; }
+/* an intro under the title reads as text, not as a setting */
+html:not([data-width="compact"]) .settings-surface:not(.settings-surface--plain) > .settings-intro { padding-block: 16px 12px; line-height: 20px; }
+
+/* a setting whose control is short (a switch, a select): label and help left, control at the right end */
+html:not([data-width="compact"]) .settings-row--inline {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 24px; align-items: center;
+}
+html:not([data-width="compact"]) .settings-row--inline > .settings-label { grid-column: 1; grid-row: 1; }
+html:not([data-width="compact"]) .settings-row--inline > [data-settings-help] { grid-column: 1; margin-top: 2px; }
+html:not([data-width="compact"]) .settings-row--inline > .settings-ctl { grid-column: 2; grid-row: 1 / span 2; justify-self: end; }
+html:not([data-width="compact"]) .settings-row--inline select { width: auto !important; max-width: 100%; }
+/* a touch screen already puts the switch at the right end (switch.css) */
+@media not (pointer: coarse) {
+  html:not([data-width="compact"]) .settings-surface .sw-switch-row:has(> input.sw-switch) { flex-direction: row-reverse; justify-content: space-between; }
+}
+/* a card too narrow to hold both (a tablet beside the navigation): the control goes under the text, full width, so its value shows whole */
+@container settings-card (max-width: 540px) {
+  html:not([data-width="compact"]) .settings-row--inline { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+  html:not([data-width="compact"]) .settings-row--inline > .settings-ctl { order: 2; justify-self: stretch; }
+  html:not([data-width="compact"]) .settings-row--inline select, html:not([data-width="compact"]) .settings-row--inline .sw-select-wrap { width: 100% !important; }
+}
+/* a control that sits under its label keeps the help below the control, as in the prototype */
+html:not([data-width="compact"]) .settings-row--stack > [data-settings-help] { order: 2; }
+
+/* text fields use the full width of the card */
+html:not([data-width="compact"]) .settings-surface :where(input:not([type="checkbox"]):not([type="file"])) {
+  width: 100% !important; max-width: none !important; align-self: stretch !important;
+}
+html:not([data-width="compact"]) .settings-create :where(input) { width: auto !important; }
+
+/* Task states: the name fills the row, the colour select and the buttons stay at the right */
+html:not([data-width="compact"]) .settings-surface .ts-row { flex-wrap: nowrap; }
+html:not([data-width="compact"]) .settings-surface .ts-row input { flex: 1 1 0; width: auto !important; min-width: 0; }
+html:not([data-width="compact"]) .settings-surface .ts-row select { flex: none; }
+html:not([data-width="compact"]) .ts-row-buttons { margin-left: 0; gap: 4px; }
+
+/* ── field frames (B3) and fill (B4) ───────────────────────────────────────
+   --field-line (#8E847E) is the frame the New dialogs use on a desktop: 3.65:1 on the white field. The fill is the
+   surface, never the page ground; a disabled field stays distinguishable. */
+.settings-card :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]), select, textarea):not(:focus, [aria-invalid="true"]) {
+  border-color: var(--field-line) !important;
+  background-color: var(--color-surface) !important;
+}
+.settings-card :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea):disabled {
+  background-color: var(--color-muted-bg) !important;
+  color: var(--color-muted);
+}
+html[data-input="touch"] :is(.settings-card, .ps-form) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select, textarea):not(:focus, [aria-invalid="true"], .border-0, .border-none, .border-transparent, .xterm *, .page-head *) {
+  border-color: var(--field-line) !important;
+}
+.ps-input:not(:focus):not([aria-invalid="true"]),
+html[data-input="touch"] .ps-input:not(:focus):not([aria-invalid="true"]) { border-color: var(--field-line) !important; }
+
+/* narrow card, after the Task states rules above so it wins at equal specificity */
+@container settings-card (max-width: 540px) {
+  /* Task states: the name keeps its own line, the colour select and the buttons share the next one */
+  html:not([data-width="compact"]) .settings-surface .ts-row { flex-wrap: wrap; }
+  html:not([data-width="compact"]) .settings-surface .ts-row input { flex: 1 1 calc(100% - 28px); }
+  html:not([data-width="compact"]) .settings-surface .ts-row select { flex: 1 1 0; }
+  html:not([data-width="compact"]) .ts-row-buttons { margin-left: auto; }
+}
+
+/* The Bundled chip is the neutral grey at every width, in Settings and in Project settings. */
+.actions-state[data-state="bundled"] { background: var(--g200) !important; color: var(--g700) !important; }

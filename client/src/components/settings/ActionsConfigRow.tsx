@@ -279,9 +279,7 @@ function StateBadge({
       data-testid={testId} className="actions-state" data-state={state}
       style={{
         fontSize: "12px",
-        fontWeight: 700,
-        textTransform: "uppercase",
-        letterSpacing: "0.04em",
+        fontWeight: 600,
         padding: "2px 8px",
         borderRadius: "9999px",
         background: c.bg,

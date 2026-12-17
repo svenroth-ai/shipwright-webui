@@ -78,6 +78,15 @@ describe("ActionsConfigRow", () => {
   });
 
   // @covers FR-01.27
+  // @covers FR-01.38
+  it("the status chip is normal case at every width, not uppercase (B2)", async () => {
+    renderRow({});
+    await screen.findByTestId("actions-config-row-p1");
+    const badge = screen.getByTestId("actions-config-state-p1");
+    expect(badge).toHaveTextContent(/^(Bundled|Custom|Malformed)$/);
+    expect(badge.style.textTransform).not.toBe("uppercase");
+  });
+
   it("shows the Custom badge once the actions query resolves with fromUser", async () => {
     renderRow({ hideProjectHeader: true });
     await waitFor(() =>
