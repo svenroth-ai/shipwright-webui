@@ -53,7 +53,7 @@
   .ps-body [data-testid^="project-settings-color-"] { width: 44px !important; height: 44px !important; }
   .ps-migrate { min-height: 44px; width: 100%; font-size: 16px; }
   .ps-foot > button { font-size: 16px; }
-  .ps-body [data-testid="project-settings-actions"] :is(button, label, .actions-state) { font-size: 13px !important; }
+  .ps-body [data-testid="project-settings-actions"] :is(button, label) { font-size: 13px !important; }
 }
 
 [class*="form-sheet"] > .ps-form .ps-body { padding: 4px 20px 20px; }

@@ -30,13 +30,13 @@ export type SubmitAction = "save" | "launch";
 
 /** Per-mode palette token set. See `palette.ts` for the bundled values. */
 export interface ModePalette {
-  /** bg for 34x34 icon tile + helper box body */
+  /** bg for the 34x34 icon tile (the helper note is neutral, see `.new-issue-note`) */
   bg: string;
-  /** fg for the icon glyph + helper text */
+  /** fg for the icon glyph */
   text: string;
-  /** strong/label color in the helper body */
+  /** unused by the dialog now; kept for the palette contract */
   textStrong: string;
-  /** stripe color for helper box left border + command-preview left stripe */
+  /** unused by the dialog now; kept for the palette contract */
   stripe: string;
 }
 

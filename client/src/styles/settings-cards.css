@@ -43,7 +43,7 @@ html:not([data-width="compact"]) .settings-row--inline select { width: auto !imp
 html:not([data-width="compact"]) .settings-row--stack > [data-settings-help] { order: 2; }
 
 /* text fields use the full width of the card */
-html:not([data-width="compact"]) .settings-surface :where(input:not([type="checkbox"]):not([type="file"])) {
+html:not([data-width="compact"]) .settings-surface :where(input:not([type="checkbox"]):not([type="file"]):not([type="number"])) {
   width: 100% !important; max-width: none !important; align-self: stretch !important;
 }
 html:not([data-width="compact"]) .settings-create :where(input) { width: auto !important; }
@@ -57,13 +57,14 @@ html:not([data-width="compact"]) .ts-row-buttons { margin-left: 0; gap: 4px; }
 /* ── field frames (B3) and fill (B4) ───────────────────────────────────────
    --field-line (#8E847E) is the frame the New dialogs use on a desktop: 3.65:1 on the white field. The fill is the
    surface, never the page ground; a disabled field stays distinguishable. */
-.settings-card :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]), select, textarea):not(:focus, [aria-invalid="true"]) {
+.settings-card :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]), select, textarea):not(:focus, [aria-invalid="true"], :disabled) {
   border-color: var(--field-line) !important;
   background-color: var(--color-surface) !important;
 }
 .settings-card :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea):disabled {
   background-color: var(--color-muted-bg) !important;
-  color: var(--color-muted);
+  color: var(--color-muted) !important;
+  border-color: var(--g300) !important;
 }
 html[data-input="touch"] :is(.settings-card, .ps-form) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select, textarea):not(:focus, [aria-invalid="true"], .border-0, .border-none, .border-transparent, .xterm *, .page-head *) {
   border-color: var(--field-line) !important;

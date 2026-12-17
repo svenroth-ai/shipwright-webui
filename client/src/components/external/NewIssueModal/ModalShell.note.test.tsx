@@ -49,9 +49,10 @@ describe("neutral note colours", () => {
   it("a grey fill, a grey left edge and dark text with at least 4.5:1", () => {
     expect(rule).toContain("background: var(--g100)");
     expect(rule).toMatch(/border-left: 3px solid var\(--g500\)/);
-    // --g800 (#292524) on --g100 (#F5F5F4) and on the beige form ground (#EDEAE7)
-    expect(contrast("#292524", "#F5F5F4")).toBeGreaterThanOrEqual(4.5);
-    expect(contrast("#292524", "#EDEAE7")).toBeGreaterThanOrEqual(4.5);
+    const deck = readFileSync(path.resolve(__dirname, "../../../styles/weather-deck.css"), "utf8");
+    const token = (name: string) => new RegExp(name + ":\\s*(#[0-9A-Fa-f]{6})").exec(deck)?.[1] ?? "";
+    expect(contrast(token("--g800"), token("--g100"))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(token("--g800"), token("--surface-form"))).toBeGreaterThanOrEqual(4.5);
     expect(rule).toContain("color: var(--g800)");
   });
   // @covers FR-01.38

@@ -153,6 +153,17 @@ for (const { w, h, touch } of SIZES) {
       }
     });
 
+    test(`a disabled field is filled differently from an enabled one (${w})`, async ({ page }) => {
+      await page.goto("/settings/terminal");
+      const select = page.getByTestId("settings-terminal-appearance-select");
+      await expect(select).toBeVisible();
+      const enabled = await select.evaluate((el) => getComputedStyle(el).backgroundColor);
+      await select.evaluate((el) => { (el as HTMLSelectElement).disabled = true; });
+      const disabled = await select.evaluate((el) => getComputedStyle(el).backgroundColor);
+      expect(enabled).toBe("rgb(255, 255, 255)");
+      expect(disabled).not.toBe(enabled);
+    });
+
     test(`status chips read in normal case (${w})`, async ({ page, request }) => {
       const project = await seedProject(request, { name: "Chips demo" });
       try {
