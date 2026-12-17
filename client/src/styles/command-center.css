@@ -34,8 +34,9 @@
   flex-direction: column;
   overflow: hidden;
   border-radius: var(--r-card, 12px);
-  /* the four A03 glass tokens — the load-bearing AC2 recipe */
-  background: var(--glass-light);
+  /* the four A03 glass tokens — the load-bearing AC2 recipe. The flat white wash above the gradient lifts its
+     lowest stop (.6) to ~.84: on a black scene the bare token read as translucent gray with dark ink. */
+  background: linear-gradient(rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.6)), var(--glass-light);
   -webkit-backdrop-filter: var(--glass-filter);
   backdrop-filter: var(--glass-filter);
   border: 1px solid var(--glass-light-line);

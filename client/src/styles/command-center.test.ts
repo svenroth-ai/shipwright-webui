@@ -26,6 +26,17 @@ describe("command-center.css — the palette is GLASS (AC2)", () => {
     expect(palette).toContain("var(--sh-photo)");
   });
 
+  // @covers FR-01.38
+  it(".cmd-palette lays an opaque-enough white wash over the glass, so a black ground does not show through", () => {
+    // --glass-light dips to .6 alpha mid-gradient; on a black scene that read as translucent gray with dark ink.
+    const palette = css.slice(css.indexOf(".cmd-palette {"), css.indexOf("@supports"));
+    const wash = palette.match(/background:\s*linear-gradient\(rgba\(255,\s*255,\s*255,\s*([\d.]+)\),\s*rgba\(255,\s*255,\s*255,\s*\1\)\),\s*var\(--glass-light\)/);
+    expect(wash, "the palette background must stack a flat white wash above var(--glass-light)").not.toBeNull();
+    const alpha = Number(wash![1]);
+    // the wash over the gradient's lowest stop (.6): 1 - (1 - a) * (1 - .6) must reach 0.8
+    expect(1 - (1 - alpha) * (1 - 0.6)).toBeGreaterThanOrEqual(0.8);
+  });
+
   it("uses backdrop-filter (the frosted glass, not a flat tint)", () => {
     expect(css).toContain("backdrop-filter: var(--glass-filter)");
   });
