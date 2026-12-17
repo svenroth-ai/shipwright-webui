@@ -2,7 +2,7 @@
   "capture": {
     "schema_version": 1,
     "run_id": "iterate-2026-12-17-pty-host-adopted-history",
-    "revision": "eaa5d853cef4cc0c415b19eb146db44568f06b03cf811ce3613513695970cf1a",
+    "revision": "22aa2a4e6c0f4788e452d79f77b77e2bc7c1565ae67d1f641b469c8ce3227d27",
     "screens": [
       {
         "id": "jump-palette",
@@ -17,7 +17,7 @@
           },
           "phone": {
             "width": 390,
-            "built": "e87144c4b55b3f3b4d431e4c8262d3eb3c139858dbe5f4b540db054e86354663",
+            "built": "d6a3888537312168493a0fcce5a34080f861b25de14919fa444eb90464e6b2f1",
             "console_errors": 0
           }
         }
@@ -48,7 +48,7 @@
         "shots": {
           "desktop": {
             "width": 1440,
-            "built": "be49dbf29afd3af10ba50e5d9a92580f87382a0ede071b812248ab1b84cf47e8",
+            "built": "3f9742e5598909443844ce59e87b2605b8403812905151a506240d2e81ab3df9",
             "console_errors": 0
           },
           "phone": {
@@ -61,9 +61,9 @@
     ]
   },
   "review": {
-    "digest": "be3399e28931d20c92aaab9ef6a83731fdbf88d00d879a4f0a906cb90405e125",
+    "digest": "4385095ce2afc441271569bc2f57cee99b47ce134b4d23d977ada256dcf4a951",
     "verdict": "approve",
-    "scope": "Two visible changes: white wash on .cmd-palette and scrollbar-gutter: stable on the Settings route body; the pty changes are server-side with no screen. Bundle covers both at 1440 and 390: palette open, a short (Terminal) and a tall (Reminder mail) Settings section, per both FR-01.38 ACs. No mockup; ACs are the reference. Caveats: shortcuts sheet not shot (same rule); photo ground, not black; capture hides scrollbars, E2E proves gutter.",
+    "scope": "Two visible changes: white wash on .cmd-palette and scrollbar-gutter: stable on the Settings route body; the pty changes are server-side with no screen. New bundle covers both at 1440 and 390: palette open, a short (Terminal) and a tall (Reminder mail) Settings section, per both FR-01.38 ACs. No mockup. Caveats: shortcuts sheet not shot (same rule); photo ground, not black; capture hides scrollbars, E2E proves gutter.",
     "screens": {
       "jump-palette": {
         "desktop": {
