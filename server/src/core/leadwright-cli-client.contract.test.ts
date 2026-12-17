@@ -98,6 +98,22 @@ describe("Leadwright CLI contract — pinned (WU B2)", () => {
     for (const args of calls) expect(replyCommands).toContain(expectedCommand(args));
   });
 
+  // @covers FR-01.85
+  it.each([
+    ["session message-list --stdin", ["session", "message-list"]],
+    ["session message-review <id> --stdin", ["session", "message-review", "proposal"]],
+    ["session message-connect <assistant> --stdin", ["session", "message-connect", "planner"]],
+    ["session message-automation <assistant> --stdin", ["session", "message-automation", "planner"]],
+    ["setup message-hooks --stdin", ["setup", "message-hooks"]],
+  ] as const)("recognizes the actual success envelope for %s", (usage, args) => {
+    expect(Object.keys(contract.commands)).toContain(usage);
+    const name = expectedCommand([...args]);
+    expect(name).toBe(args.slice(0, 2).join(" "));
+    expect(contract.reply.anyOf).toContainEqual(expect.objectContaining({
+      properties: expect.objectContaining({ command: expect.objectContaining({ const: name }) }),
+    }));
+  });
+
   const checkout = process.env.SHIPWRIGHT_LEADWRIGHT_CHECKOUT;
   const checkoutContract = checkout ? path.join(checkout, "schemas", "leadwright-cli-contract.json") : undefined;
   it.skipIf(!checkoutContract || !existsSync(checkoutContract))(

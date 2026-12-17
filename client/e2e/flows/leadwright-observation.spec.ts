@@ -108,6 +108,7 @@ for (const width of [390, 1440]) {
       await reviewMessages.click();
       const dialog = page.getByRole("dialog", { name: "Session messages" });
       await expect(dialog.getByText("What the agent reported")).toBeVisible();
+      await page.screenshot({ path: info.outputPath("review-" + width + ".png"), animations: "disabled" });
       await dialog.getByRole("button", { name: "Edit" }).click();
       await dialog.getByRole("textbox").fill("Please update the launch plan for Friday.");
       await page.screenshot({ path: info.outputPath("edit-" + width + ".png"), animations: "disabled" });
@@ -121,6 +122,7 @@ for (const width of [390, 1440]) {
       await dialog.getByText("Queue message").click();
       await expect(dialog.getByText(/Queued · Not sent/)).toBeVisible();
       await expect(dialog.getByText("Queue message")).toHaveCount(0);
+      await page.screenshot({ path: info.outputPath("queued-" + width + ".png"), animations: "disabled" });
       await dialog.getByText("Cancel message").click();
       await expect(dialog).toHaveCount(0);
       expect(rejected).toBe(true);
@@ -192,6 +194,8 @@ for (const width of [390, 1440]) {
       await expect(messages.getByText("Receipt confirmed")).toBeVisible();
       await expect(messages.getByText("Handed off · Receipt unconfirmed")).toBeVisible();
       await expect(messages.getByText("Leadwright will not send this again.")).toBeVisible();
+      await messages.getByText("Handed off · Receipt unconfirmed").evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await page.screenshot({ path: info.outputPath("history-" + width + ".png"), animations: "disabled" });
       await past.click();
       const allow = messages.getByRole("button", { name: "Allow session" });
       const picker = messages.getByRole("combobox", { name: "Destination session" });
@@ -225,6 +229,8 @@ for (const width of [390, 1440]) {
         await automate.click();
         await messages.getByText("Delivery settings · Automatic").click();
         await expect(messages.getByText("Up to 1 per day without your review.")).toBeVisible();
+        await messages.getByText("Require my review").evaluate((el) => el.scrollIntoView({ block: "center" }));
+        await page.screenshot({ path: info.outputPath("automatic-" + width + ".png"), animations: "disabled" });
         await messages.getByText("Require my review").click();
         await messages.getByText("Delivery settings", { exact: true }).click();
         await expect(automate).toBeVisible();
