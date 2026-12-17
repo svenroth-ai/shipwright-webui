@@ -231,3 +231,101 @@ test.describe("A6 one colour, A7 boxed tools, A3 footer, C3 Jump to", { tag: ["@
     await expect(page.getByTestId("sidebar-jump-to")).toHaveCount(0);
   });
 });
+
+/**
+ * A7 on all four pages, three widths: every icon-only tool in the title bar has the same box,
+ * border and height (44 px on touch, 36 px on a mouse), sits on one row, and the bar does not overflow.
+ */
+const A7_PROFILES = [
+  { w: 820, h: 1180, touch: true },
+  { w: 1180, h: 820, touch: true },
+  { w: 1440, h: 900, touch: false },
+] as const;
+for (const { w, h, touch } of A7_PROFILES) {
+  test.describe(`A7 boxed title-bar tools at ${w}`, { tag: ["@FR-01.38"] }, () => {
+    test.use({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch });
+    let board: BoardFixture | undefined;
+    let triage: Awaited<ReturnType<typeof seedTriageDevices>> = [];
+    test.afterEach(async ({ request }) => {
+      await cleanupBoard(request, board);
+      board = undefined;
+      for (const p of triage) await cleanupProject(request, p);
+      triage = [];
+    });
+
+    test("Board, Triage, Projects and Ship's Log share one tool box", async ({ page, request }) => {
+      test.setTimeout(120_000);
+      triage = await seedTriageDevices(request);
+      board = await seedBoard(page, request, "A deliberately long project name that must not push the tools off the row");
+      const pages = [
+        { id: "board", url: "/" },
+        { id: "triage", url: "/triage" },
+        { id: "projects", url: "/projects" },
+        { id: "shipslog", url: `/projects/${board.project.projectId}/log` },
+      ];
+      for (const entry of pages) {
+        await page.goto(entry.url);
+        await expect(page.locator(".page-head").first()).toBeVisible({ timeout: 35_000 });
+        await page.waitForTimeout(800);
+        const tools = await page.evaluate(() => {
+          const head = document.querySelector<HTMLElement>(".page-head")!;
+          const words = (node: Node): string => {
+            if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? "";
+            if (!(node instanceof HTMLElement)) return "";
+            if (node.classList.contains("sr-only") || node.getAttribute("aria-hidden") === "true") return "";
+            if (getComputedStyle(node).display === "none") return "";
+            return Array.from(node.childNodes).map(words).join("");
+          };
+          const out: { name: string; w: number; h: number; cy: number; border: string; bg: string }[] = [];
+          head.querySelectorAll<HTMLElement>("button, a[href]").forEach((el) => {
+            const r = el.getBoundingClientRect();
+            const cs = getComputedStyle(el);
+            if (r.width < 4 || cs.visibility === "hidden" || cs.display === "none" || words(el).trim() !== "" || el.closest("[data-testid='view-toggle-root'], .btn-primary-split, .btn-primary")) return;
+            const bg = cs.backgroundColor;
+            out.push({
+              name: el.getAttribute("aria-label") ?? el.getAttribute("data-testid") ?? "?",
+              w: Math.round(r.width), h: Math.round(r.height), cy: Math.round(r.top + r.height / 2),
+              border: cs.borderTopWidth + " " + cs.borderTopStyle,
+              bg,
+            });
+          });
+          return { out, overflow: head.scrollWidth - head.clientWidth };
+        });
+        const label = `${entry.id} at ${w}`;
+        expect(tools.out.length, `${label}: found icon tools`).toBeGreaterThanOrEqual(1);
+        expect(tools.overflow, `${label}: title bar does not overflow`).toBeLessThanOrEqual(1);
+        const size = touch ? 44 : 36;
+        for (const t of tools.out) {
+          // boxed: a border line, or (the back arrow) a filled tile
+          const boxed = /^[1-9]/.test(t.border) || t.bg !== "rgba(0, 0, 0, 0)";
+          expect(boxed, `${label}: ${t.name} is boxed (${t.border}, ${t.bg})`).toBe(true);
+          expect(t.h, `${label}: ${t.name} height`).toBe(size);
+          expect(t.w, `${label}: ${t.name} width`).toBe(size);
+        }
+        const ys = tools.out.map((t) => t.cy);
+        expect(Math.max(...ys) - Math.min(...ys), `${label}: tools sit on one row`).toBeLessThanOrEqual(3);
+      }
+    });
+  });
+}
+
+test.describe("A2 field group on a phone", { tag: ["@FR-01.38"] }, () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  let board: BoardFixture | undefined;
+  test.afterEach(async ({ request }) => { await cleanupBoard(request, board); board = undefined; });
+
+  test("the Description hint sits on its own line below its label", async ({ page, request }) => {
+    board = await seedBoard(page, request, "Phone hint");
+    await page.goto("/");
+    await page.getByTestId("create-menu-caret").tap();
+    await page.getByTestId("create-menu-item-new-iterate").tap();
+    const input = page.getByTestId("new-issue-description-input");
+    await expect(input).toBeVisible({ timeout: 35_000 });
+    const label = input.locator("xpath=ancestor::div[1]/label");
+    const word = (await label.locator("span").first().boundingBox())!;
+    const hint = (await label.locator("span").last().boundingBox())!;
+    expect(hint.y, "hint starts below the label word").toBeGreaterThanOrEqual(word.y + word.height - 1);
+    expect(Math.abs(hint.x - word.x), "hint is left aligned with the label").toBeLessThanOrEqual(2);
+    expect(hint.x + hint.width, "hint stays inside the dialog").toBeLessThanOrEqual(390);
+  });
+});

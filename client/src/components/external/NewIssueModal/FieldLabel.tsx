@@ -22,13 +22,13 @@ interface FieldLabelProps {
 export function FieldLabel({ label, required, hint, children }: FieldLabelProps) {
   return (
     <div className="flex flex-col gap-1.5">
-      <label className="sw-field-label flex items-center gap-1 text-[12px] font-semibold uppercase tracking-wide text-[var(--body,#44403c)]">
+      <label className="sw-field-label flex flex-wrap items-center gap-x-1 text-[12px] font-semibold uppercase tracking-wide text-[var(--body,#44403c)]">
         <span>{label}</span>
         {required && (
           <span className="text-[var(--color-error,#DC2626)]">*</span>
         )}
         {hint && (
-          <span className="ml-auto text-[12px] font-medium normal-case tracking-normal text-[var(--body,#44403c)]">
+          <span className="ml-auto text-[12px] font-medium max-[599px]:ml-0 max-[599px]:basis-full normal-case tracking-normal text-[var(--body,#44403c)]">
             {hint}
           </span>
         )}
