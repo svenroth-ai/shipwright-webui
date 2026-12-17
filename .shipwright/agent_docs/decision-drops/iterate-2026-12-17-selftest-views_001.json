@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-17-selftest-views",
+  "date": "2026-12-17",
+  "section": "Iterate - change: reviewer selftest follows decision 6c-6",
+  "title": "The reviewer self-test no longer pins the two local views",
+  "context": "scripts/ci/tests/test_pr_review_generated.py required session_handoff.md and triage_inbox.md to exist in the repo, and a .gitignore negation kept them tracked for that one test. Decision 6c-6 says a project does not commit those views, and worktree setup stages their removal.",
+  "decision": "The test now requires each of the three generated agent docs to be tracked or ignored by an exact root .gitignore rule, pins the set against an independent literal, and pins the two views as ignored. The negation is removed and both files are removed from the index.",
+  "consequences": "A clean checkout has neither view and Reviewer Selftest passes. A broken generation set (lost or misspelt name) still fails. The local test copy diverges from the vendored canonical test, noted in its docstring.",
+  "rationale": "The negation existed only to keep the test green, so test and negation were one stale workaround; removing only one would leave setup untracking fighting a re-tracking rule.",
+  "rejected": "Keeping the files tracked; relaxing the test to a size check only (drops dead-entry detection).",
+  "commit": "",
+  "architecture_impact": "none",
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
+}

@@ -102,3 +102,4 @@ _Regenerate:_ `uv run {shared_root}/scripts/tools/rebuild_adr_index.py --project
 - [Installable app: a precache-only service worker with a kill switch](iterate-2026-12-09-11-pwa-installable-app-service-worker.md)
 - [Shared surfaces for responsive pages and sheets](iterate-2026-12-12-3-pages-sheets-states-surfaces.md)
 - [One shared tooltip layer and one primary colour for launch actions](iterate-2026-12-17-design-check-controls-icon-tooltip.md)
+- [Settings pages share one card structure and visible field frames](iterate-2026-12-17-design-check-settings-settings-cards.md)

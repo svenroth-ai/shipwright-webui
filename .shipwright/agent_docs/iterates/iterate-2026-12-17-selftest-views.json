@@ -1,0 +1,71 @@
+{
+  "run_id": "iterate-2026-12-17-selftest-views",
+  "date": "2026-12-17T14:37:07.369173Z",
+  "event_at": "2026-12-17T07:19:23.357992+00:00",
+  "type": "change",
+  "complexity": "medium",
+  "prior_source": "history",
+  "branch": "iterate/selftest-views",
+  "spec": ".shipwright/planning/iterate/2026-12-17-selftest-views.md",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-17-selftest-views",
+  "declared_removals": [
+    {
+      "path": ".shipwright/agent_docs/session_handoff.md",
+      "reason": "Decision 6c-6: projects do not commit this local view"
+    },
+    {
+      "path": ".shipwright/agent_docs/triage_inbox.md",
+      "reason": "Decision 6c-6: projects do not commit this local view"
+    }
+  ],
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": [],
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "The three generated agent docs are each accounted for (tracked or ignored by an exact root .gitignore rule) and equal the independent expected set, in a tree without the two local views",
+        "disposition": "tested",
+        "evidence": "test_pr_review_generated.py::TestIsGeneratedPath::test_the_regenerated_agent_doc_set_is_exactly_three_and_each_is_accounted_for PASSED"
+      },
+      {
+        "behavior": "A dead or misspelt entry is not accounted for",
+        "disposition": "tested",
+        "evidence": "test_pr_review_generated.py::TestIsGeneratedPath::test_a_dead_entry_is_not_accounted_for PASSED"
+      },
+      {
+        "behavior": "A generation set that lost a name or gained a misspelt one is rejected, each by its own guard",
+        "disposition": "tested",
+        "evidence": "test_pr_review_generated.py::TestIsGeneratedPath::test_dropping_a_view_from_the_set_breaks_generation PASSED"
+      },
+      {
+        "behavior": "The two local views stay ignored by an exact root .gitignore rule (a re-added negation turns it red)",
+        "disposition": "tested",
+        "evidence": "test_pr_review_generated.py::TestIsGeneratedPath::test_the_two_local_views_stay_ignored_by_an_exact_root_rule PASSED"
+      }
+    ],
+    "counts": {
+      "testable": 4,
+      "tested": 4,
+      "untestable": 0,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "acs": 4,
+      "covered_acs": 4
+    }
+  },
+  "surface_verification": {
+    "surface": "cli",
+    "runner": "uv run --with pytest --with pyyaml python -m pytest scripts/ci/tests -q",
+    "exit_code": 0,
+    "tests_run": 825,
+    "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\selftest-views\\.shipwright\\runs\\iterate-2026-12-17-selftest-views\\surface_verification.log",
+    "timestamp": "2026-12-17T14:34:29.858Z",
+    "attempts": 1
+  }
+}
