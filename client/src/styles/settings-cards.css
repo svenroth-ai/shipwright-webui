@@ -11,7 +11,7 @@
 html:not([data-width="compact"]) .settings-cards { justify-content: center; }
 .settings-card-area { display: flex; flex-direction: column; flex: 0 1 720px; min-width: 0; gap: 16px; }
 
-html:not([data-width="compact"]) .settings-card { container: settings-card / inline-size; padding: 0 !important; gap: 0 !important; overflow: hidden; }
+html:not([data-width="compact"]) .settings-card { container: settings-card / inline-size; padding: 0 !important; gap: 0 !important; }
 html:not([data-width="compact"]) .settings-card > h2 {
   margin: 0 !important; padding: 16px 20px; border-bottom: 1px solid var(--color-border);
   font-size: 16px !important; line-height: 24px; font-weight: 600; color: var(--color-text);
@@ -34,6 +34,12 @@ html:not([data-width="compact"]) .settings-row--inline select { width: auto !imp
   html:not([data-width="compact"]) .settings-surface .sw-switch-row:has(> input.sw-switch) { flex-direction: row-reverse; justify-content: space-between; }
 }
 /* a card too narrow to hold a LONG select beside its label (a tablet beside the navigation): it goes under the text, full width, so its value shows whole; short selects stay at the right */
+/* a card too narrow even for a short select beside its label (a medium window with the navigation): every inline row stacks */
+@container settings-card (max-width: 400px) {
+  html:not([data-width="compact"]) .settings-row--inline { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+  html:not([data-width="compact"]) .settings-row--inline > .settings-ctl { order: 2; justify-self: stretch; }
+  html:not([data-width="compact"]) .settings-row--inline select, html:not([data-width="compact"]) .settings-row--inline .sw-select-wrap { width: 100% !important; min-width: 0 !important; }
+}
 @container settings-card (max-width: 540px) {
   html:not([data-width="compact"]) .settings-row--long { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
   html:not([data-width="compact"]) .settings-row--long > .settings-ctl { order: 2; justify-self: stretch; }
@@ -69,8 +75,8 @@ html:not([data-width="compact"]) .ts-row-buttons { margin-left: 0; gap: 4px; }
 html[data-input="touch"] :is(.settings-card, .ps-form) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select, textarea):not(:focus, [aria-invalid="true"], .border-0, .border-none, .border-transparent, .xterm *, .page-head *) {
   border-color: var(--field-line) !important;
 }
-.ps-input:not(:focus):not([aria-invalid="true"]),
-html[data-input="touch"] .ps-input:not(:focus):not([aria-invalid="true"]) { border-color: var(--field-line) !important; }
+.ps-input:not(.ps-path):not(:focus):not([aria-invalid="true"]),
+html[data-input="touch"] .ps-input:not(.ps-path):not(:focus):not([aria-invalid="true"]) { border-color: var(--field-line) !important; }
 
 /* narrow card, after the Task states rules above so it wins at equal specificity */
 @container settings-card (max-width: 540px) {

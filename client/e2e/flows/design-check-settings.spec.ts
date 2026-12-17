@@ -185,3 +185,23 @@ for (const { w, h, touch } of SIZES) {
     });
   });
 }
+
+for (const w of [667, 744]) {
+  test.describe(`Settings on a medium window (${w})`, { tag: ["@FR-01.38"] }, () => {
+    test.use({ viewport: { width: w, height: 900 } });
+    for (const [path, id] of [["terminal", "settings-terminal-appearance-select"], ["reminder-mail", "reminder-mail-summary-time"]] as const) {
+      test(`${path}: the label is not squeezed and the control stays inside the card (${w})`, async ({ page }) => {
+        await page.goto(`/settings/${path}`);
+        const ctl = id.startsWith("settings-") ? page.getByTestId(id) : page.locator(`#${id}`);
+        await expect(ctl).toBeVisible();
+        const card = (await ctl.locator("xpath=ancestor::*[contains(@class,'settings-card')][1]").boundingBox())!;
+        const c = (await ctl.boundingBox())!;
+        expect(c.x).toBeGreaterThanOrEqual(card.x);
+        expect(c.x + c.width).toBeLessThanOrEqual(card.x + card.width + 1);
+        const label = (await ctl.locator("xpath=ancestor::*[contains(@class,'settings-row--inline')][1]//*[contains(@class,'settings-label')][1]").boundingBox())!;
+        // beside the label it leaves the label at least 120px; otherwise it sits below the label
+        expect(label.width >= 120 || c.y >= label.y + label.height - 1).toBe(true);
+      });
+    }
+  });
+}
