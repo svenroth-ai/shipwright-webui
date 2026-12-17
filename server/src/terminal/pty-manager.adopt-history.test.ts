@@ -64,6 +64,7 @@ describe("PtyManager.adopt - history replay", () => {
 
   const lines = (n: number) => Array.from({ length: n }, (_, i) => `history line ${i + 1}\r\n`).join("");
 
+  // @covers FR-01.28
   it("replays the previous server's output into the live mirror", async () => {
     scrollback.append(TASK, Buffer.from(lines(40), "utf8")); // far more than the 10 visible rows
     const mgr = manager();
@@ -74,6 +75,7 @@ describe("PtyManager.adopt - history replay", () => {
     expect(snap?.data).toContain("history line 40");
   });
 
+  // @covers FR-01.28
   it("shows live output that arrives right after the adopt once, after the history", async () => {
     scrollback.append(TASK, Buffer.from(lines(3), "utf8"));
     const mgr = manager();
@@ -90,6 +92,7 @@ describe("PtyManager.adopt - history replay", () => {
     expect(data.indexOf("live after adopt")).toBeGreaterThan(data.indexOf("history line 3"));
   });
 
+  // @covers FR-01.28
   it("shows output the host buffered before the adopt once, after the history (HostLink flushes it inside onData)", async () => {
     scrollback.append(TASK, Buffer.from(lines(3), "utf8"));
     const mgr = manager();
@@ -106,6 +109,7 @@ describe("PtyManager.adopt - history replay", () => {
     expect(data.indexOf("early two")).toBeGreaterThan(data.indexOf("early one"));
   });
 
+  // @covers FR-01.28
   it("replays only the current lifetime: a full-screen mode an earlier, killed pty left behind is not carried over", async () => {
     const spawnWith = (pty: FakePty) =>
       new PtyManager({ spawn: () => pty, scrollbackStore: scrollback, headlessMirrorEnabled: true, snapshotStore: snapshot, idleTimeoutMs: 60_000 });
@@ -127,6 +131,7 @@ describe("PtyManager.adopt - history replay", () => {
     expect(data).not.toContain("?1000h");
   });
 
+  // @covers FR-01.28
   it("a respawned pty that printed nothing yet still starts its own lifetime", async () => {
     const spawnWith = (pty: FakePty) =>
       new PtyManager({ spawn: () => pty, scrollbackStore: scrollback, headlessMirrorEnabled: true, snapshotStore: snapshot, idleTimeoutMs: 60_000 });
@@ -142,6 +147,7 @@ describe("PtyManager.adopt - history replay", () => {
     expect(data).not.toContain("?1049h");
   });
 
+  // @covers FR-01.28
   it("replays a log written before the marker existed whole", async () => {
     scrollback.append(TASK, Buffer.from(lines(3), "utf8"));
     const mgr = manager();
@@ -149,6 +155,7 @@ describe("PtyManager.adopt - history replay", () => {
     expect((await mgr.serializeMirrorIfLive(TASK))?.data ?? "").toContain("history line 1");
   });
 
+  // @covers FR-01.28
   it("does not swallow live output when the log ends inside an escape sequence", async () => {
     scrollback.append(TASK, Buffer.from("line before\r\n\x1b]0;half a tit", "utf8")); // cut inside an OSC title
     const mgr = manager();
@@ -161,6 +168,7 @@ describe("PtyManager.adopt - history replay", () => {
     expect(data).toContain("visible after");
   });
 
+  // @covers FR-01.28
   it("adopts without history when there is no scrollback log", async () => {
     const mgr = manager();
     expect(mgr.adopt(TASK, fakePty(), INFO)).not.toBeNull();
@@ -168,6 +176,7 @@ describe("PtyManager.adopt - history replay", () => {
     expect(snap).not.toBeNull(); // an empty grid, as before - never a failure
   });
 
+  // @covers FR-01.28
   it("does not seed a freshly spawned pty (only adopt replays the log)", async () => {
     scrollback.append(TASK, Buffer.from(lines(3), "utf8"));
     const mgr = new PtyManager({
