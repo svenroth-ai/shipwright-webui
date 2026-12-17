@@ -184,17 +184,17 @@
     },
     "surface_verification": {
       "surface": "web",
-      "runner": "node client/e2e/isolated-stack.mjs --project=chromium --reporter=list,json e2e/flows/fix-pty-reused-prewarm-race-smoke.spec.ts e2e/flows/v0-9-6-live-pty-replay.spec.ts e2e/flows/78-reattach-under-pty-load.spec.ts",
+      "runner": "npm.cmd --prefix client run test:e2e:chromium -- --reporter=list,json e2e/flows/fix-pty-reused-prewarm-race-smoke.spec.ts e2e/flows/v0-9-6-live-pty-replay.spec.ts e2e/flows/78-reattach-under-pty-load.spec.ts",
       "exit_code": 0,
       "tests_run": 3,
       "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\pty-host-stranded-sessions\\.shipwright\\runs\\iterate-2026-12-17-pty-host-stranded-sessions\\surface_verification.log",
-      "timestamp": "2026-12-17T07:43:01.763Z",
+      "timestamp": "2026-12-17T08:00:27.755Z",
       "attempts": 1
     }
   },
   "source_state": {
     "run_id": "iterate-2026-12-17-pty-host-stranded-sessions",
-    "commit": "660f2c7021e8a7af794d692676f6093fb37756b3",
+    "commit": "c37519fbf42b2a0319f327681132ca14786b4462",
     "dirty": false,
     "base": null,
     "release": null
