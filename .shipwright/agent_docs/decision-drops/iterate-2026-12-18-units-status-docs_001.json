@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-18-units-status-docs",
+  "date": "2026-12-18",
+  "section": "Iterate - change: promise-fixes units file outcome",
+  "title": "Record the outcome of the promise-fixes units in the units file",
+  "context": "The campaign units file still described W6 as open and told readers to restore two removed views from origin/main.",
+  "decision": "Add an Outcome of 18 December 2026 section, state that W6 (#770) is merged so no restore is needed, and mark W5 as resolved by #735.",
+  "consequences": "The units file matches main; no code, requirement or test changes.",
+  "rationale": "",
+  "rejected": "",
+  "commit": "",
+  "architecture_impact": "none",
+  "spec_ref": "",
+  "kind": "finished-work",
+  "supersedes_none": true
+}
