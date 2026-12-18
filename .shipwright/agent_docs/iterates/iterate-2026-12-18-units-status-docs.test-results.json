@@ -1,0 +1,39 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-18-units-status-docs",
+    "date": "2026-12-18",
+    "unit": {
+      "status": "passed",
+      "passed": 6441,
+      "skipped": 0,
+      "total": 6441
+    },
+    "integration": {
+      "status": "not_run"
+    },
+    "pgtap": {
+      "status": "not_run"
+    },
+    "e2e": {
+      "status": "not_run"
+    },
+    "design_fidelity": {
+      "status": "not_run"
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "n/a",
+      "reason_code": "trivial-auto"
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-18-units-status-docs",
+    "commit": "2b345f9d29b8dbf483506ff3674f69323c2a8c78",
+    "dirty": false,
+    "base": null,
+    "release": null
+  }
+}

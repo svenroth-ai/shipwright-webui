@@ -1,0 +1,21 @@
+{
+  "run_id": "iterate-2026-12-18-units-status-docs",
+  "date": "2026-12-18T05:53:59.987947Z",
+  "event_at": "2026-12-17T22:13:19.309940+00:00",
+  "type": "change",
+  "complexity": "trivial",
+  "prior_source": "keyword",
+  "branch": "iterate/units-status-docs",
+  "spec": null,
+  "tests_passed": true,
+  "adr": "iterate-2026-12-18-units-status-docs",
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": [],
+  "test_completeness": {
+    "status": "n/a",
+    "reason_code": "trivial-auto"
+  }
+}

@@ -1,0 +1,10 @@
+{"items": [
+{"name": "Spec Compliance", "verdict": "pass", "note": "Three edits requested: new Outcome section after the 17 December section, Common clause replaced, W5 status line added. All present, nothing else changed (diff is 15 insertions, 3 deletions)."},
+{"name": "Error Handling", "verdict": "n/a", "note": "Markdown file only, no code."},
+{"name": "Security Basics", "verdict": "pass", "note": "No secrets or user input; only PR numbers and repo paths."},
+{"name": "Test Quality", "verdict": "n/a", "note": "Docs only, no behaviour to test. PR numbers verified via gh pr view (all MERGED); cited paths verified to exist on the base."},
+{"name": "Performance Basics", "verdict": "n/a", "note": "No code."},
+{"name": "Naming & Structure", "verdict": "pass", "note": "Matches the surrounding headings and bullet style; no dashes in added text."},
+{"name": "Affected Boundaries", "verdict": "n/a", "note": "No serialized format touched."},
+{"name": "Test Hygiene Probe", "verdict": "n/a", "note": "No test files changed."}
+]}

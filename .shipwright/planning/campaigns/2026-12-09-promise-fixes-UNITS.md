@@ -18,6 +18,17 @@ class or a listing) and W3b (split broad requirements). They are acceptance-crit
 The questions W3 would have answered stay open in `requirements-audit.md`; nothing in this campaign changes
 requirement text except where a unit says so.
 
+## Outcome of 18 December 2026
+
+- W6 merged as #770: the reviewer self-test now requires each of the three generated agent docs to be tracked or ignored by an exact root `.gitignore` rule.
+- W5 resolved earlier by #735, no new change: the failure was an `afterEach` hook timeout in `server/src/core/triage-origin-async.test.ts`, not the `ticks > 0` assertion; 50 of 50 runs green under load, and six named mutations each fail the target test.
+- W7 merged as #772.
+- W8 merged as #773.
+- W1 merged as #775: ADR `.shipwright/planning/adr/iterate-2026-12-17-terminal-history-snapshot-promises.md`, a partial reversal of ADR-088.
+- W2 already resolved on main, not rebuilt: the ownership check runs inside the decisions lock (`countersign-core.ts` and `reject-core.ts`), with tests in `server/src/routes/__tests__/org-proposal-owner.test.ts`.
+- W9 already resolved on main by #715, not rebuilt: `client/e2e/flows/triage-restyle.spec.ts` asserts tinted rows.
+- W3, W4 and W3b dropped.
+
 ## Common
 
 Re-read every cited path before relying on it (line numbers in the audit are
@@ -28,9 +39,8 @@ correction, stop and report it under "Not done". A change that weakens or drops
 a promise needs a decision in the section "Decisions"; without one
 the item stays unchanged and is reported. Worktree setup stages the
 removal of `.shipwright/agent_docs/session_handoff.md` and `triage_inbox.md`
-(decision 6c-6: the project does not commit these views); until W6 is merged,
-restore both from origin/main before pushing, because the reviewer self-test
-pins them.
+(decision 6c-6: the project does not commit these views); W6 (#770) is merged,
+so the two views stay removed and no restore is needed.
 
 ## Decisions
 
@@ -111,6 +121,8 @@ all assistants). Do both before taking the decisions lock.
 Slug `flaky-triage-origin`. depends_on: none.
 
 ### Scope
+
+Status: resolved by #735, see Outcome of 18 December 2026.
 
 `server/src/core/triage-origin-async.test.ts` (four tests). The main-branch CI
 failed at commit 1d687ef7 on 9 December 2026; neither audit file records it, so
