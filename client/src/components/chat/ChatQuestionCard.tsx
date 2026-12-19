@@ -28,24 +28,25 @@ export function answerOf(multi: boolean, pick: Pick): string | null {
 }
 
 export function ChatQuestionCard({ item, ready, onAnswer }: Props) {
-  const [picks, setPicks] = useState<Record<string, Pick>>({});
-  const get = (q: string): Pick => picks[q] ?? { chosen: [], other: "" };
-  const set = (q: string, next: Pick): void => setPicks((p) => ({ ...p, [q]: next }));
+  // State by POSITION: two questions may carry the same text; only the wire answers are keyed by the text.
+  const [picks, setPicks] = useState<Record<number, Pick>>({});
+  const get = (i: number): Pick => picks[i] ?? { chosen: [], other: "" };
+  const set = (i: number, next: Pick): void => setPicks((p) => ({ ...p, [i]: next }));
   const answers: Record<string, string> = {};
   let complete = item.questions.length > 0;
-  for (const q of item.questions) {
-    const a = answerOf(q.multiSelect === true, get(q.question));
+  for (const [i, q] of item.questions.entries()) {
+    const a = answerOf(q.multiSelect === true, get(i));
     if (a === null) complete = false;
     else answers[q.question] = a;
   }
   return (
     <div className="chat-card chat-question" role="group" aria-label="Claude asks" data-testid="chat-question-card">
       <div className="chat-eyebrow">Claude asks</div>
-      {item.questions.map((q) => {
+      {item.questions.map((q, qi) => {
         const multi = q.multiSelect === true;
-        const pick = get(q.question);
+        const pick = get(qi);
         return (
-          <fieldset key={q.question} className="chat-q">
+          <fieldset key={qi} className="chat-q">
             {q.header && <div className="chat-eyebrow">{q.header}</div>}
             <legend className="chat-q-text">{q.question}</legend>
             <div className="chat-opts">
@@ -60,7 +61,7 @@ export function ChatQuestionCard({ item, ready, onAnswer }: Props) {
                     className="chat-opt"
                     data-chosen={on ? "" : undefined}
                     data-testid="chat-question-option"
-                    onClick={() => set(q.question, { ...pick, chosen: multi ? (on ? pick.chosen.filter((l) => l !== o.label) : [...pick.chosen, o.label]) : [o.label] })}
+                    onClick={() => set(qi, { ...pick, chosen: multi ? (on ? pick.chosen.filter((l) => l !== o.label) : [...pick.chosen, o.label]) : [o.label] })}
                   >
                     <span className="chat-opt-mark" data-multi={multi ? "" : undefined} aria-hidden="true">{on && <Check size={12} />}</span>
                     <span><span className="chat-opt-label">{o.label}</span>{o.description && <span className="chat-opt-desc">{o.description}</span>}</span>
@@ -74,7 +75,7 @@ export function ChatQuestionCard({ item, ready, onAnswer }: Props) {
               placeholder="Other..."
               aria-label={`Other answer for: ${q.question}`}
               value={pick.other}
-              onChange={(e) => set(q.question, { ...pick, other: e.target.value })}
+              onChange={(e) => set(qi, { ...pick, other: e.target.value })}
               data-testid="chat-question-other"
             />
           </fieldset>

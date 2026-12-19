@@ -22,13 +22,15 @@ vi.mock("../components/external/SmartViewer/EditorHost", () => ({ EditorHost: ({
 vi.mock("../components/terminal/EmbeddedTerminal", () => {
   const Mock = forwardRef<{ focus: () => void }, { taskId: string }>(function EmbeddedTerminalMock(_p, ref) {
     useImperativeHandle(ref, () => ({ focus: () => undefined }), []);
-    return <div data-testid="embedded-terminal-mock" />;
+    const pending = useLaunchCoordinator().pendingLaunch; // what the real terminal's injection effect reads
+    return <div data-testid="embedded-terminal-mock" data-pending-launch={pending?.commands.posix ?? ""} />;
   });
   return { EmbeddedTerminal: Mock };
 });
 vi.mock("../components/chat/ChatPane", () => ({ ChatPane: () => <div data-testid="chat-pane" /> }));
 
 import TaskDetailPage from "./TaskDetailPage";
+import { useLaunchCoordinator } from "../contexts/LaunchCoordinatorContext";
 import { useExternalTask } from "../hooks/useExternalTasks";
 import { useTaskTranscript } from "../hooks/useTaskTranscript";
 import { useSettings } from "../hooks/useSettings";
@@ -139,3 +141,68 @@ describe("TaskDetailPage centre pane by task view", () => {
     expect(screen.queryByTestId("embedded-terminal-mock")).toBeNull();
   });
 });
+
+describe("failed settings with a pending auto-launch (E-9, R-4)", () => {
+  beforeEach(() => {
+    setTask();
+    (useTaskTranscript as unknown as ReturnType<typeof vi.fn>).mockReturnValue({ content: "", status: "ok" });
+    sessionStorage.clear();
+  });
+  afterEach(() => vi.clearAllMocks());
+
+  // @covers FR-01.86
+  it("the terminal mounts and the pending launch reaches it", async () => {
+    sessionStorage.setItem("webui:pending-auto-launch:t-123", JSON.stringify({ commands: { powershell: "a", cmd: "b", posix: "run-this" }, resume: false, ts: Date.now() }));
+    setSettings({ data: undefined, isError: true, isLoading: false });
+    renderPage();
+    const terminal = await screen.findByTestId("embedded-terminal-mock");
+    await waitFor(() => expect(terminal).toHaveAttribute("data-pending-launch", "run-this"));
+    expect(sessionStorage.getItem("webui:pending-auto-launch:t-123")).toBeNull();
+    expect(screen.queryByTestId("chat-pane")).toBeNull();
+  });
+});
+
+describe("the reload notice, both directions (E-10, R-8)", () => {
+  beforeEach(() => {
+    setTask();
+    (useTaskTranscript as unknown as ReturnType<typeof vi.fn>).mockReturnValue({ content: "", status: "ok" });
+    sessionStorage.clear();
+  });
+  afterEach(() => vi.clearAllMocks());
+
+  // @covers FR-01.86
+  it("a page that mounted the terminal and then sees chat asks for a reload and keeps the terminal", async () => {
+    setSettings({ data: { taskView: "terminal" }, isError: false, isLoading: false });
+    const view = renderPage();
+    await screen.findByTestId("embedded-terminal-mock");
+    expect(screen.queryByTestId("task-view-reload-notice")).toBeNull();
+    setSettings({ data: { taskView: "chat" }, isError: false, isLoading: false });
+    await act(async () => { view.rerender(tree()); });
+    expect(screen.getByTestId("task-view-reload-notice")).toHaveTextContent("Reload the page");
+    expect(screen.getByTestId("embedded-terminal-mock")).toBeInTheDocument();
+  });
+
+  // @covers FR-01.86
+  it("a page that mounted the chat and then sees terminal asks for a reload and keeps the chat", async () => {
+    setSettings({ data: { taskView: "chat" }, isError: false, isLoading: false });
+    const view = renderPage();
+    await screen.findByTestId("chat-pane");
+    setSettings({ data: { taskView: "terminal" }, isError: false, isLoading: false });
+    await act(async () => { view.rerender(tree()); });
+    expect(screen.getByTestId("task-view-reload-notice")).toBeInTheDocument();
+    expect(screen.getByTestId("chat-pane")).toBeInTheDocument();
+  });
+
+  // @covers FR-01.86
+  it.each([
+    ["absent", {}],
+    ["terminal", { taskView: "terminal" }],
+  ])("an unchanged default page (%s) shows no notice and no chat element", async (_n, data) => {
+    setSettings({ data, isError: false, isLoading: false });
+    const { container } = renderPage();
+    await screen.findByTestId("embedded-terminal-mock");
+    expect(screen.queryByTestId("task-view-reload-notice")).toBeNull();
+    expect(container.querySelector('[data-testid^="chat-"]')).toBeNull();
+  });
+});
+

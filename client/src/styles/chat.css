@@ -34,7 +34,7 @@
 /* ── activity: one muted line per group ── */
 .chat-group { margin: 0 0 14px; min-width: 0; }
 .chat-act-line { display: inline-flex; align-items: center; gap: 8px; min-height: 28px; max-width: 100%; padding: 0; background: none; border: 0; text-align: left; font-size: 14px; color: var(--muted); }
-.chat-act-text { overflow-wrap: anywhere; }
+.chat-act-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* one line, cut with an ellipsis; the full text stays in the DOM as the accessible name */
 .chat-group[data-failed] .chat-act-text { color: var(--err); }
 .chat-act-fail { color: var(--err); font-size: 12px; }
 .chat-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--muted); flex-shrink: 0; }

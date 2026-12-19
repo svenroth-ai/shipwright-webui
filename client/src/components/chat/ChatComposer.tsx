@@ -31,7 +31,7 @@ interface Props {
   onSend: () => void;
   onStop: () => void;
   onCancelStart: () => void;
-  onModel: (model: string) => void;
+  onModel: (model: string | null) => void;
   onMode: (mode: ChatMode) => void;
   speechEnv?: SpeechEnv;
 }

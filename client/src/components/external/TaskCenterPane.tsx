@@ -47,10 +47,15 @@ export function TaskCenterPane({ task, phone, active, terminalRef, onReadyChange
           <ViewerToggle /><FocusModeToggle />
         </div>
       )}
+      {settingChanged && (
+        <div className="shrink-0 border-b border-[var(--line)] bg-[var(--inset)] px-3 py-2 text-[12px] text-[var(--ink)]" role="status" data-testid="task-view-reload-notice">
+          The task view setting changed. Reload the page to apply it.
+        </div>
+      )}
       {view === "chat" ? (
         <div id="task-center-panel-chat" className="relative min-h-0 flex-1" data-testid="task-detail-chat">
           <Suspense fallback={<div className="p-4 text-xs text-[var(--color-muted,#6b7280)]">Loading chat…</div>}>
-            <ChatPane taskId={task.taskId} taskState={task.state} active={active} settingChanged={settingChanged} onUnsupported={fallBackToTerminal} />
+            <ChatPane taskId={task.taskId} taskState={task.state} active={active} onUnsupported={fallBackToTerminal} />
           </Suspense>
         </div>
       ) : view === "terminal" ? (

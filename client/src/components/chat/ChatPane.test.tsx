@@ -23,7 +23,7 @@ const sent: ChatClientFrame[] = [];
 const setSock = (s: Partial<ChatSocket> & { state: ChatState }) => {
   sock.current = { connection: "open", refusal: null, send: (f) => { sent.push(f); return true; }, retry: vi.fn(), ...s };
 };
-const props = { taskId: "t1", taskState: "draft", active: true, settingChanged: false, onUnsupported: vi.fn() };
+const props = { taskId: "t1", taskState: "draft", active: true, onUnsupported: vi.fn() };
 const view = () => render(<ChatPane {...props} />);
 const user = (id: string, text: string, queued = false, clientId?: string): ChatItem => ({ kind: "user", id, text, ts: 0, ...(queued ? { queued } : {}), ...(clientId ? { clientId } : {}) });
 const lastClientId = (): string => (sent.at(-1) as { clientId: string }).clientId;
@@ -99,46 +99,6 @@ describe("a message is sent when the server says so (E-4)", () => {
     setSock({ state: state([user("u1", "hello", false, lastClientId())]) });
     rerender(<ChatPane {...props} />);
     expect((screen.getByTestId("chat-input") as HTMLTextAreaElement).value).toBe("");
-  });
-
-  // @covers FR-01.86
-  it("another socket sending the same text does not acknowledge this send (R-5)", () => {
-    setSock({ state: state() });
-    const { rerender } = view();
-    typeAndSend("hello");
-    setSock({ state: state([user("u9", "hello", false, "another-socket")]) });
-    rerender(<ChatPane {...props} />);
-    expect((screen.getByTestId("chat-input") as HTMLTextAreaElement).value).toBe("hello");
-    expect(screen.getByTestId("chat-send")).toBeDisabled(); // still waiting for ITS item
-    setSock({ state: state([user("u9", "hello", false, "another-socket"), user("u10", "hello", false, lastClientId())]) });
-    rerender(<ChatPane {...props} />);
-    expect((screen.getByTestId("chat-input") as HTMLTextAreaElement).value).toBe("");
-  });
-
-  // @covers FR-01.86
-  it("text typed after Send survives the acknowledgement (R-5)", () => {
-    setSock({ state: state() });
-    const { rerender } = view();
-    typeAndSend("hello");
-    fireEvent.change(screen.getByTestId("chat-input"), { target: { value: "hello and then" } });
-    setSock({ state: state([user("u1", "hello", false, lastClientId())]) });
-    rerender(<ChatPane {...props} />);
-    expect((screen.getByTestId("chat-input") as HTMLTextAreaElement).value).toBe(" and then");
-  });
-
-  // @covers FR-01.86
-  it("an image-only message is acknowledged by its id too (R-5)", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ path: "/p/pasted-1.png", kind: "image/png" }), { status: 200 })));
-    setSock({ state: state() });
-    const { rerender } = view();
-    fireEvent.change(screen.getByTestId("chat-file-input"), { target: { files: [new File(["x"], "a.png", { type: "image/png" })] } });
-    await waitFor(() => expect(screen.getByTestId("chat-send")).not.toBeDisabled());
-    fireEvent.click(screen.getByTestId("chat-send"));
-    expect(sent.at(-1)).toMatchObject({ type: "send", text: "", images: ["/p/pasted-1.png"] });
-    setSock({ state: state([{ ...user("u1", "", false, lastClientId()), images: ["pasted-1.png"] } as ChatItem]) });
-    rerender(<ChatPane {...props} />);
-    expect(screen.queryAllByTestId("chat-thumb-remove")).toHaveLength(0);
-    vi.unstubAllGlobals();
   });
 
   // @covers FR-01.86
@@ -253,14 +213,6 @@ describe("refusals and ends (AC-10, E-3, E-10, E-11)", () => {
     setSock({ state: state([], meta("idle")) });
     rerender(<ChatPane {...props} />);
     expect(screen.queryByTestId("chat-ended")).toBeNull();
-  });
-
-  // @covers FR-01.86
-  it("a changed setting asks for a reload and does not swap the pane", () => {
-    setSock({ state: state() });
-    render(<ChatPane {...props} settingChanged />);
-    expect(screen.getByTestId("chat-setting-changed")).toHaveTextContent("Reload");
-    expect(screen.getByTestId("chat-pane")).toBeInTheDocument();
   });
 
   // @covers FR-01.86

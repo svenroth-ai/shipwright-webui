@@ -61,7 +61,7 @@ export function ChatActivity({ items, live }: Props) {
     <div className="chat-group" data-testid="chat-activity" data-live={info.running ? "" : undefined} data-failed={info.failed ? "" : undefined}>
       <button type="button" className="chat-act-line" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
         <span className="chat-dot chat-act-dot" aria-hidden="true" />
-        <span className="chat-act-text">{info.headline}</span>
+        <span className="chat-act-text" title={info.headline}>{info.headline}</span>
         <ChevronRight size={14} className="chat-chev" aria-hidden="true" />
       </button>
       {open && <ul className="chat-steps">{items.map((i) => <Step key={i.id} item={i} />)}</ul>}

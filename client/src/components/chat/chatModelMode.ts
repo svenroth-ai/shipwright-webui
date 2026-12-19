@@ -22,6 +22,11 @@ export function modeShort(mode: ChatMode | null): string {
   return MODE_OPTIONS.find((o) => o.value === (mode ?? "default"))?.short ?? "Ask";
 }
 
+/** A process exists from the first init until the chat ends; only then a model cannot be dropped (E-17). */
+export function hasLiveProcess(meta: { status: string; sessionId: string | null } | null): boolean {
+  return meta !== null && meta.status !== "ended" && meta.sessionId !== null;
+}
+
 export interface ModelOption { value: string | null; label: string }
 
 /** `null` is Default: no model argument. The others are sent as aliases. */

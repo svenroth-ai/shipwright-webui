@@ -2,6 +2,9 @@
  * The three request cards and the activity line (FR-01.86: AC-2, AC-3, AC-4).
  */
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 
 import type { ChatItem } from "../../types/chatWire";
@@ -147,5 +150,20 @@ describe("ChatActivity (AC-2)", () => {
     render(<ChatActivity items={[{ kind: "tool", id: "x", name: "Bash", input: { command: "ls" }, status: "running" }]} live />);
     expect(screen.getByTestId("chat-activity")).toHaveAttribute("data-live");
     expect(screen.getByText("Running ls...")).toBeInTheDocument();
+  });
+});
+
+describe("a long headline is cut by CSS on one line, the full text stays the name (R-9)", () => {
+  // @covers FR-01.86
+  it("the headline carries the whole text and chat.css cuts it with an ellipsis", () => {
+    const long = "Allowed: " + "Wrote ".repeat(30);
+    render(<ChatActivity items={[{ kind: "permission", id: "p", toolName: "Bash", input: { command: long }, state: "allowed" }, { kind: "tool", id: "t", name: "Read", input: { file_path: "a.ts" }, status: "done" }]} live={false} />);
+    const text = screen.getByTestId("chat-activity").querySelector(".chat-act-text")!;
+    expect(text.textContent).toContain("Read 1 file");
+    expect(text.getAttribute("title")).toBe(text.textContent);
+    const css = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../../styles/chat.css"), "utf8");
+    const rule = css.split("\n").find((l) => l.startsWith(".chat-act-text {"))!;
+    expect(rule).toContain("text-overflow: ellipsis");
+    expect(rule).toContain("white-space: nowrap");
   });
 });

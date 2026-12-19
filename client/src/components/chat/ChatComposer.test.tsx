@@ -12,7 +12,7 @@ import type { RecognitionCtor } from "./useChatSpeech";
 
 const meta = (status: ChatMeta["status"] = "idle", over: Partial<ChatMeta> = {}): ChatMeta => ({ taskId: "t", status, model: null, mode: null, sessionId: null, unknownLines: 0, ...over });
 
-interface Handlers { onSend: () => void; onStop: () => void; onCancelStart: () => void; onModel: (m: string) => void; onMode: (m: "default" | "acceptEdits" | "auto" | "plan") => void }
+interface Handlers { onSend: () => void; onStop: () => void; onCancelStart: () => void; onModel: (m: string | null) => void; onMode: (m: "default" | "acceptEdits" | "auto" | "plan") => void }
 function Harness({ status = "idle", ready = true, sending = false, handlers, speech, initial = "", model = null }: { status?: ChatMeta["status"]; ready?: boolean; sending?: boolean; handlers: Handlers; speech?: { ctor: RecognitionCtor | undefined; secure: boolean }; initial?: string; model?: string | null }) {
   const previews = new ImagePreviews();
   const draft = useChatDraft("t1", previews);

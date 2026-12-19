@@ -90,7 +90,8 @@ export function decisionLine(item: Of<"permission"> | Of<"question"> | Of<"plan"
 export function groupInfo(items: ChatItem[], liveTurn: boolean): GroupInfo {
   let failed = false;
   let current: string | null = null;
-  const counts = new Map<Category | "think" | "decision", number>();
+  const counts = new Map<Category | "think", number>();
+  const decided: string[] = []; // each decided request is named in the headline, in the order it happened
   for (const i of items) {
     if (i.kind === "tool") {
       if (i.status === "error") failed = true;
@@ -101,7 +102,7 @@ export function groupInfo(items: ChatItem[], liveTurn: boolean): GroupInfo {
       if (!i.done && current === null) current = "Thinking";
       counts.set("think", 1);
     } else if (i.kind === "permission" || i.kind === "question" || i.kind === "plan") {
-      counts.set("decision", (counts.get("decision") ?? 0) + 1);
+      if (i.state !== "pending") decided.push(decisionLine(i));
     }
   }
   if (current !== null && liveTurn) return { headline: `${current}...`, running: true, failed };
@@ -115,8 +116,7 @@ export function groupInfo(items: ChatItem[], liveTurn: boolean): GroupInfo {
     parts.push(c === "plan" ? "updated the task list" : PLURAL[c][n === 1 ? 0 : 1].replace("{n}", String(n)));
   }
   if (counts.has("think") && parts.length === 0) parts.push("thought it through");
-  const decisions = counts.get("decision") ?? 0;
-  if (decisions > 0) parts.push(decisions === 1 ? "1 decision" : `${decisions} decisions`);
-  const text = capital(parts.join(", ")) || "Activity";
+  const tools = capital(parts.join(", "));
+  const text = [...(tools !== "" ? [tools] : []), ...decided].join(" \u00b7 ") || "Activity"; // tools stay summarised, decisions are named
   return { headline: failed ? `${text} (a step failed)` : text, running: false, failed };
 }

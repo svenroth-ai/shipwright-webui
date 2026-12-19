@@ -147,3 +147,51 @@ describe("useChatSocket", () => {
     expect(result.current.state.items.map((i) => i.id)).toEqual(["u1", "u2"]);
   });
 });
+
+describe("a page the server will not open a chat for (R-14)", () => {
+  // @covers FR-01.86
+  it("after three failed connects with a probe that names no refusal the schedule stops with a plain message and Try again", async () => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({}), { status: 404 }));
+    FakeWebSocket.nextMode = "fail";
+    const { result } = renderHook(() => useChatSocket("t1"));
+    for (let i = 0; i < 10; i++) { await flush(); await advance(5_000); }
+    expect(result.current.connection).toBe("refused");
+    expect(result.current.refusal?.text).toBe("This address is not allowed to open a chat. Open the Command Center from its own address.");
+    expect(FakeWebSocket.instances).toHaveLength(3);
+    await advance(120_000);
+    expect(FakeWebSocket.instances).toHaveLength(3); // stopped
+    FakeWebSocket.nextMode = "open";
+    await act(async () => { result.current.retry(); });
+    await flush();
+    expect(result.current.connection).toBe("open");
+  });
+
+  // @covers FR-01.86
+  it("a server that does not answer at all keeps reconnecting: that is a different problem", async () => {
+    fetchMock.mockRejectedValue(new Error("offline"));
+    FakeWebSocket.nextMode = "fail";
+    const { result } = renderHook(() => useChatSocket("t1"));
+    for (let i = 0; i < 10; i++) { await flush(); await advance(5_000); }
+    expect(result.current.connection).toBe("disconnected");
+    expect(FakeWebSocket.instances.length).toBeGreaterThan(3);
+  });
+
+  // @covers FR-01.86
+  it("a connect that opened resets the count", async () => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({}), { status: 404 }));
+    FakeWebSocket.nextMode = "fail";
+    const { result } = renderHook(() => useChatSocket("t1"));
+    for (let i = 0; i < 20 && fetchMock.mock.calls.length < 2; i++) { await flush(); await advance(100); }
+    await flush();
+    expect(fetchMock.mock.calls.length).toBe(2); // two unexplained failures so far
+    FakeWebSocket.nextMode = "open";
+    for (let i = 0; i < 20 && result.current.connection !== "open"; i++) { await flush(); await advance(2_000); }
+    expect(result.current.connection).toBe("open");
+    FakeWebSocket.nextMode = "fail";
+    await act(async () => { FakeWebSocket.last.__close(); });
+    for (let i = 0; i < 40 && fetchMock.mock.calls.length < 3; i++) { await flush(); await advance(300); }
+    await flush();
+    expect(fetchMock.mock.calls.length).toBe(3);
+    expect(result.current.connection).not.toBe("refused"); // 2 + 1 failures would be the limit, but the open connect in between reset the count
+  });
+});

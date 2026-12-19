@@ -8,19 +8,21 @@ import { Check, ChevronDown } from "lucide-react";
 
 import { menuLayer } from "../../lib/menuLayer";
 import type { ChatMeta, ChatMode } from "../../types/chatWire";
-import { MODE_OPTIONS, MODEL_OPTIONS, modeLabel, modeShort, modelChecked, modelLabel, modelShort } from "./chatModelMode";
+import { MODE_OPTIONS, MODEL_OPTIONS, hasLiveProcess, modeLabel, modeShort, modelChecked, modelLabel, modelShort } from "./chatModelMode";
 
 interface Props {
   meta: ChatMeta | null;
   /** Both are disabled: a turn runs, the chat is starting, or the snapshot is not there yet. */
   disabled: boolean;
-  onModel: (model: string) => void;
+  /** `null` = back to the default model (only before a process exists). */
+  onModel: (model: string | null) => void;
   onMode: (mode: ChatMode) => void;
 }
 
 export function ChatChips({ meta, disabled, onModel, onMode }: Props) {
   const model = meta?.model ?? null;
   const mode = meta?.mode ?? null;
+  const live = hasLiveProcess(meta);
   return (
     <>
       <DropdownMenu.Root modal={false}>
@@ -32,8 +34,9 @@ export function ChatChips({ meta, disabled, onModel, onMode }: Props) {
         <DropdownMenu.Portal container={menuLayer()}>
           <DropdownMenu.Content className="chat-menu" side="top" align="start" sideOffset={6} data-testid="chat-menu-model">
             {MODEL_OPTIONS.map((o) => (
-              <DropdownMenu.Item key={o.label} className="chat-menu-item" disabled={o.value === null && model !== null && model !== ""} onSelect={() => { if (o.value !== null) onModel(o.value); }} data-testid="chat-menu-model-item">
-                <span className="chat-menu-check">{modelChecked(model, o) && <Check size={14} aria-hidden="true" />}</span>{o.label}
+              <DropdownMenu.Item key={o.label} className="chat-menu-item" disabled={o.value === null && live} onSelect={() => onModel(o.value)} data-testid="chat-menu-model-item">
+                <span className="chat-menu-check">{modelChecked(model, o) && <Check size={14} aria-hidden="true" />}</span>
+                <span><span className="chat-menu-label">{o.label}</span>{o.value === null && live && <span className="chat-menu-hint">Only before Claude has started</span>}</span>
               </DropdownMenu.Item>
             ))}
           </DropdownMenu.Content>

@@ -1,5 +1,5 @@
 /*
- * ChatPane — the chat of one task, in the place of the terminal (FR-01.86, AC-1..AC-10, E-4, E-5, E-8, E-10, E-11).
+ * ChatPane — the chat of one task, in the place of the terminal (FR-01.86, AC-1..AC-10, E-4, E-5, E-8, E-11).
  *
  * It decides nothing about mounting (components/external/TaskCenterPane.tsx does): socket, feed and
  * dock (notices, the one pending permission, the message field). The message is sent when the
@@ -9,6 +9,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { ChatClientFrame } from "../../types/chatWire";
+import { ChatMarkdownContext } from "../external/MarkdownText";
 import { ChatComposer } from "./ChatComposer";
 import { ChatFeed } from "./ChatFeed";
 import { ChatNotice } from "./ChatNotice";
@@ -24,8 +25,6 @@ export interface ChatPaneProps {
   taskState: string;
   /** The pane is visible (another tab of the page may hide it). */
   active: boolean;
-  /** The task-view setting changed while the page was open (E-10). */
-  settingChanged: boolean;
   /** The engine refuses this task by design (codex, assistant): the page falls back to the terminal (E-11). */
   onUnsupported: () => void;
 }
@@ -47,7 +46,20 @@ async function stopTerminal(taskId: string): Promise<boolean> {
   }
 }
 
-export function ChatPane({ taskId, taskState, active, settingChanged, onUnsupported }: ChatPaneProps) {
+/**
+ * The chat Markdown context is provided ONCE here (R-1): everything Claude wrote that renders as Markdown below this
+ * point (replies, plans) gets the chat treatment (remote images become links, code blocks get the copy button), so
+ * no chat child can forget it. Permission texts, question texts and notices are plain text and never reach Markdown.
+ */
+export function ChatPane(props: ChatPaneProps) {
+  return (
+    <ChatMarkdownContext.Provider value={true}>
+      <ChatPaneBody {...props} />
+    </ChatMarkdownContext.Provider>
+  );
+}
+
+function ChatPaneBody({ taskId, taskState, active, onUnsupported }: ChatPaneProps) {
   const sock = useChatSocket(taskId);
   const { state } = sock;
   const previews = useImagePreviews();
@@ -140,7 +152,6 @@ export function ChatPane({ taskId, taskState, active, settingChanged, onUnsuppor
         onPlan={(id, decision) => act({ type: "plan", id, decision })}
       />
       <div className="chat-dock" data-testid="chat-dock">
-        {settingChanged && <ChatNotice level="warn" testId="chat-setting-changed">The task view setting changed. Reload the page to apply it.</ChatNotice>}
         {!connected && <ChatNotice level="warn" testId="chat-disconnected">Connection lost. Trying to reconnect. Messages cannot be sent until the chat is back.</ChatNotice>}
         {closedTask && <ChatNotice testId="chat-task-done">{errorText("task_done")}</ChatNotice>}
         {endedNote && <ChatNotice testId="chat-ended" onDismiss={() => setEndedNote(null)}>{endedNote}</ChatNotice>}

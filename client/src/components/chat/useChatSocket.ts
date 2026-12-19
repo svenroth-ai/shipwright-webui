@@ -21,6 +21,9 @@ import type { ChatClientFrame, ChatServerFrame } from "../../types/chatWire";
 import { applyFrames, INITIAL_CHAT_STATE, socketOpened, type ChatState } from "./chatReducer";
 import { parseUpgradeRefusal, type UpgradeRefusal } from "./chatRefusalText";
 
+const UNEXPLAINED_LIMIT = 3;
+export const ADDRESS_TEXT = "This address is not allowed to open a chat. Open the Command Center from its own address.";
+
 export type ChatConnection = "connecting" | "open" | "disconnected" | "refused";
 
 type Action = { t: "frames"; frames: ChatServerFrame[] } | { t: "opened" };
@@ -54,6 +57,7 @@ export function useChatSocket(taskId: string): ChatSocket {
     let attempt = 0;
     let timer: ReturnType<typeof setTimeout> | null = null;
     let refused = false;
+    let unexplained = 0; // connects in a row that never opened while the server answered a plain GET without naming a refusal
     let queue: ChatServerFrame[] = [];
     let flushTimer: ReturnType<typeof setTimeout> | null = null;
     let rafId: number | null = null;
@@ -104,6 +108,14 @@ export function useChatSocket(taskId: string): ChatSocket {
           setConnection("refused");
           return;
         }
+        // The server is up and answers the route, yet the handshake never opens (a page opened from an address the
+        // server does not accept gets 403 at the upgrade only): after three in a row say so instead of "reconnecting" for ever (R-14).
+        if (res.status < 500 && ++unexplained >= UNEXPLAINED_LIMIT) {
+          refused = true;
+          setRefusal({ code: "address_not_allowed", text: ADDRESS_TEXT, final: false });
+          setConnection("refused");
+          return;
+        }
       } catch {
         /* no answer: transient */
       }
@@ -125,6 +137,7 @@ export function useChatSocket(taskId: string): ChatSocket {
         if (socketRef.current !== ws || cancelled) return;
         opened = true;
         attempt = 0;
+        unexplained = 0;
         watchdog.clear();
         flush();
         dispatch({ t: "opened" });
@@ -160,6 +173,7 @@ export function useChatSocket(taskId: string): ChatSocket {
     retryRef.current = () => {
       if (cancelled) return;
       attempt = 0;
+      unexplained = 0;
       refused = false;
       setRefusal(null);
       setConnection("connecting");

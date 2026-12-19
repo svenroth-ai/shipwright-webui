@@ -8,7 +8,7 @@
  */
 import { memo, useEffect, useRef, useState } from "react";
 
-import { ChatMarkdownContext, MarkdownText } from "../external/MarkdownText";
+import { MarkdownText } from "../external/MarkdownText";
 
 export const STREAM_RENDER_MS = 200;
 
@@ -35,10 +35,8 @@ export function withoutMermaid(text: string): string {
 export const ChatText = memo(function ChatText({ text, done }: { text: string; done: boolean }) {
   const shown = useThrottledText(text, done);
   return (
-    <ChatMarkdownContext.Provider value={true}>
-      <div className="chat-text" data-testid="chat-text" data-streaming={done ? undefined : ""}>
-        <MarkdownText text={done ? shown : withoutMermaid(shown)} />
-      </div>
-    </ChatMarkdownContext.Provider>
+    <div className="chat-text" data-testid="chat-text" data-streaming={done ? undefined : ""}>
+      <MarkdownText text={done ? shown : withoutMermaid(shown)} />
+    </div>
   );
 });

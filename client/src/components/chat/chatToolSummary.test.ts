@@ -52,7 +52,7 @@ describe("groupInfo", () => {
 
   // @covers FR-01.86
   it("a decided request counts as a decision, thinking alone reads as thought", () => {
-    expect(groupInfo([{ kind: "permission", id: "p", toolName: "Write", input: {}, state: "allowed" }, tool("Read", { file_path: "a" })], false).headline).toBe("Read 1 file, 1 decision");
+    expect(groupInfo([{ kind: "permission", id: "p", toolName: "Write", input: { file_path: "hello.txt" }, state: "allowed" }, tool("Read", { file_path: "a" })], false).headline).toBe("Read 1 file \u00b7 Allowed: Wrote hello.txt");
     expect(groupInfo([{ kind: "thinking", id: "t", text: "", done: true }], false).headline).toBe("Thought it through");
     expect(groupInfo([{ kind: "thinking", id: "t", text: "", done: false }], true).headline).toBe("Thinking...");
   });
@@ -80,5 +80,20 @@ describe("groupInfo with exactly one item states that item", () => {
   // @covers FR-01.86
   it("two items keep the summary", () => {
     expect(groupInfo([tool("Read", { file_path: "a" }), tool("Read", { file_path: "b" })], false).headline).toBe("Read 2 files");
+  });
+});
+
+describe("a group with several items names its decisions (R-9)", () => {
+  const perm = (state: "allowed" | "denied", file: string): ChatItem => ({ kind: "permission", id: `p-${file}`, toolName: "Write", input: { file_path: file }, state });
+  const ask: ChatItem = { kind: "question", id: "q", questions: [], state: "answered", answers: { "Which colour?": "Green" } };
+  // @covers FR-01.86
+  it.each<[string, ChatItem[], string]>([
+    ["one edit and one allowed permission", [tool("Edit", { file_path: "a.ts" }), perm("allowed", "hello.txt")], "Edited 1 file \u00b7 Allowed: Wrote hello.txt"],
+    ["an answered question after reads", [tool("Read", { file_path: "a" }), tool("Read", { file_path: "b" }), ask], "Read 2 files \u00b7 Answered: Which colour? Green"],
+    ["two decisions and no tool", [perm("allowed", "a.txt"), perm("denied", "b.txt")], "Allowed: Wrote a.txt \u00b7 Denied: Wrote b.txt"],
+    ["a plan decision with a failed command", [tool("Bash", { command: "x" }, "error"), { kind: "plan", id: "pl", plan: "x", input: {}, state: "approved" }], "Ran 1 command \u00b7 Plan approved (a step failed)"],
+    ["a still pending request is left out", [tool("Read", { file_path: "a" }), { kind: "permission", id: "pp", toolName: "Write", input: {}, state: "pending" }], "Read 1 file"],
+  ])("%s", (_n, items, want) => {
+    expect(groupInfo(items, false).headline).toBe(want);
   });
 });
