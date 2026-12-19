@@ -117,10 +117,10 @@ export function LaunchCTA({ task, onError }: LaunchCTAProps) {
       onClick={() => void handleLaunch()}
       disabled={notTerminal || launchMut.isPending || coord.pendingLaunch !== null}
       title={asChat ? CHAT_LAUNCH_REASON : undefined}
-      className="sw-btn inline-flex min-h-11 items-center gap-1.5 rounded-[var(--radius-button,8px)] px-2.5 py-1 text-[12px] font-semibold text-white shadow-sm transition disabled:opacity-60 md:min-h-0 md:gap-2 md:px-4 md:py-1.5 md:text-[13px]"
+      className="sw-btn inline-flex min-h-11 items-center gap-1.5 rounded-[var(--radius-button,8px)] px-2.5 py-1 text-[12px] font-semibold text-white shadow-sm transition disabled:opacity-50 disabled:cursor-not-allowed disabled:saturate-50 md:min-h-0 md:gap-2 md:px-4 md:py-1.5 md:text-[13px]"
       style={{ background: "var(--btn-primary-bg)" }}
       onMouseEnter={(ev) => {
-        ev.currentTarget.style.background = "var(--btn-primary-bg-hover)";
+        if (!ev.currentTarget.disabled) ev.currentTarget.style.background = "var(--btn-primary-bg-hover)";
       }}
       onMouseLeave={(ev) => {
         ev.currentTarget.style.background = "var(--btn-primary-bg)";

@@ -13,6 +13,7 @@
  * gate + auto-launch, so this iterate keeps the default and does NOT re-point it.
  */
 
+import { useTaskViewContext } from "../../../contexts/TaskViewContext";
 import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import { BookOpen } from "lucide-react";
@@ -30,9 +31,10 @@ export type MissionTab = "mission" | "files";
 /** Until A15/A16 build the Ship's Log, its link resolves to the projects surface. */
 export const SHIPS_LOG_ROUTE = "/projects";
 
-const TABS: SegmentOption<MissionTab>[] = [
+/** The second option names what the centre pane is: "Files & Chat" only once the view is decided as chat (the default page never shows it, not even while the setting loads). */
+const tabsFor = (chat: boolean): SegmentOption<MissionTab>[] => [
   { value: "mission", label: "Mission", testId: "mission-tab-mission" },
-  { value: "files", label: "Files & Terminal", testId: "mission-tab-files" },
+  { value: "files", label: chat ? "Files & Chat" : "Files & Terminal", testId: "mission-tab-files" },
 ];
 
 interface Props {
@@ -53,6 +55,7 @@ interface Props {
 export function MissionTabRow({ value, onChange, onHidden, taskId, task }: Props) {
   const context = useMissionContext(taskId);
   const standaloneView = useStandaloneView();
+  const TABS = tabsFor(useTaskViewContext().view === "chat");
   // In the phone layout "Watched by" and the project are in the Info view.
   const { phone, tablet } = useTaskDetailLayout();
 

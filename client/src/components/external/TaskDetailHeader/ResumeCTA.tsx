@@ -122,8 +122,8 @@ export function ResumeCTA({ task, onError, iconOnly = false }: ResumeCTAProps) {
       title={asChat ? CHAT_LAUNCH_REASON : undefined}
       className={
         iconOnly
-          ? "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--radius-button,8px)] bg-[var(--btn-primary-bg)] text-white shadow-sm transition hover:bg-[var(--btn-primary-bg-hover)] disabled:opacity-60"
-          : "sw-btn inline-flex min-h-11 items-center gap-1.5 rounded-[var(--radius-button,8px)] bg-[var(--btn-primary-bg)] px-2.5 py-1 text-[12px] font-semibold text-white shadow-sm transition hover:bg-[var(--btn-primary-bg-hover)] disabled:opacity-60 md:min-h-0 md:gap-2 md:px-4 md:py-1.5 md:text-[13px]"
+          ? "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--radius-button,8px)] bg-[var(--btn-primary-bg)] text-white shadow-sm transition hover:bg-[var(--btn-primary-bg-hover)] disabled:opacity-50 disabled:cursor-not-allowed disabled:saturate-50"
+          : "sw-btn inline-flex min-h-11 items-center gap-1.5 rounded-[var(--radius-button,8px)] bg-[var(--btn-primary-bg)] px-2.5 py-1 text-[12px] font-semibold text-white shadow-sm transition hover:bg-[var(--btn-primary-bg-hover)] disabled:opacity-50 disabled:cursor-not-allowed disabled:saturate-50 md:min-h-0 md:gap-2 md:px-4 md:py-1.5 md:text-[13px]"
       }
       data-testid="cta-copy-resume-command"
       data-tone="primary"

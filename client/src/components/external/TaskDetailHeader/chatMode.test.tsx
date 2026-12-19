@@ -44,6 +44,17 @@ describe("Launch and Resume in chat mode (E-12)", () => {
   it.each([
     ["Launch", "cta-launch-in-terminal", <LaunchCTA key="l" task={task} onError={() => undefined} />],
     ["Resume", "cta-copy-resume-command", <ResumeCTA key="r" task={task} onError={() => undefined} />],
+  ])("%s carries the visible disabled look in chat view (V-2)", (_n, id, ui) => {
+    wrap("chat", ui);
+    const cls = screen.getByTestId(id).className;
+    expect(cls).toContain("disabled:opacity-50");
+    expect(cls).toContain("disabled:cursor-not-allowed");
+  });
+
+  // @covers FR-01.86
+  it.each([
+    ["Launch", "cta-launch-in-terminal", <LaunchCTA key="l" task={task} onError={() => undefined} />],
+    ["Resume", "cta-copy-resume-command", <ResumeCTA key="r" task={task} onError={() => undefined} />],
   ])("%s is disabled while the view is still being decided, with no chat reason (C-5)", (_n, id, ui) => {
     const fetchSpy = vi.fn(async () => new Response("{}", { status: 200 }));
     globalThis.fetch = fetchSpy as unknown as typeof fetch;
