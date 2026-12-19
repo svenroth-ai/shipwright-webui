@@ -53,8 +53,8 @@ describe.skipIf(!liveTestsRequested())("LIVE: the claude CLI keeps the stream-js
     recorded.set(name, child.lines.slice(from));
   };
   /** The engine's REAL argv (E-21): what the live test proves is what the server spawns. */
-  const spawnChild = (uuid: string, title: string): LiveChild =>
-    new LiveChild(exe, buildChatArgv({ task: { sessionUuid: uuid, cwd: work, title, pluginDirs: [] }, sessionExists: false, mode: "default", model: "haiku", extraAddDirs: [work] }), work, toSpawnEnv(buildChatEnv()));
+  const spawnChild = (uuid: string, title: string, pluginDirs: string[] = []): LiveChild =>
+    new LiveChild(exe, buildChatArgv({ task: { sessionUuid: uuid, cwd: work, title, pluginDirs }, sessionExists: false, mode: "default", model: "haiku", extraAddDirs: [work] }), work, toSpawnEnv(buildChatEnv()));
   /** Answers every permission request this test does not expect with a deny, so nothing unplanned ever runs. */
   const denyUnexpected: RequestHandler = (r) => {
     requests.push(r);
@@ -83,7 +83,12 @@ describe.skipIf(!liveTestsRequested())("LIVE: the claude CLI keeps the stream-js
         writeFileSync(path.join(dir, `${name}.stream.txt`), `${clean.join("\n")}\n`);
       }
     }
-    if (work !== "") rmSync(work, { recursive: true, force: true });
+    // Best effort: on Windows the killed child can still hold the folder for a moment.
+    try {
+      if (work !== "") rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+    } catch {
+      /* the OS temp cleaner removes it later */
+    }
   });
 
   it("step 1: every fixed flag of E-1 is accepted and turn 1 answers with init, text and result", async () => { // @covers FR-01.86
@@ -227,6 +232,28 @@ describe.skipIf(!liveTestsRequested())("LIVE: the claude CLI keeps the stream-js
       expect(resultOf(events).subtype).toBe("success");
       expect(assistantText(events), "the command's own instruction was followed").toMatch(/PONGCMD/);
       record("slash-command", slash, 0);
+    } finally {
+      slash.kill();
+    }
+  }, TURN_MS + 10_000);
+
+  it("step 10b: a plugin-namespaced command with an argument and a one-line brief in one message is executed as a command", async () => { // @covers FR-01.86
+    // A throwaway plugin (the production mechanism: --plugin-dir) in the empty temp folder. The command only
+    // asks for a fixed marker word, so nothing outside the folder can be touched.
+    const plugin = path.join(work, "ctplug");
+    mkdirSync(path.join(plugin, ".claude-plugin"), { recursive: true });
+    mkdirSync(path.join(plugin, "commands"), { recursive: true });
+    writeFileSync(path.join(plugin, ".claude-plugin", "plugin.json"), JSON.stringify({ name: "ctplug", description: "chat contract test plugin", version: "0.0.1" }));
+    writeFileSync(path.join(plugin, "commands", "mark.md"), "---\ndescription: chat contract marker\nargument-hint: <flag> <brief>\n---\nReply with exactly the single word NAMESPACEDCMD followed by the arguments you received: $ARGUMENTS. No tools.\n");
+    const slash = spawnChild(randomUUID(), "chat contract namespaced", [plugin]);
+    try {
+      const events = await slash.turn("namespaced slash command", encodeUserMessage("/ctplug:mark --auto Fix the widget label in one line"), denyUnexpected, undefined, TURN_MS);
+      expect(resultOf(events).subtype).toBe("success");
+      const text = assistantText(events);
+      expect(text, "the command's own instruction was followed").toMatch(/NAMESPACEDCMD/);
+      expect(text, "the argument and the brief reached the command").toMatch(/--auto/);
+      expect(text).toMatch(/widget label/);
+      record("slash-command-namespaced", slash, 0);
     } finally {
       slash.kill();
     }

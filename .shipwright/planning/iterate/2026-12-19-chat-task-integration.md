@@ -137,3 +137,11 @@ External, two models (GLM and OpenAI), both **approve** option A. GLM: fold the 
 - both stale-view directions (OpenAI; fixed: E-3)
 - access guard (OpenAI; fixed: E-10)
 - do not rebuild a custom action from metadata (OpenAI; fixed: E-4)
+
+## Live contract result (E-13)
+
+- **Date / CLI:** 19 December 2026, Claude Code 2.1.353, model haiku, permission mode `default` with every permission request denied by the test, empty temporary folder.
+- **Test:** `server/src/chat/chat-cli-contract.live.test.ts`, step 10b, run with the live config (`vitest.live.config.ts`, gate `SHIPWRIGHT_WEBUI_LIVE_CLAUDE_TESTS=1`), twice (second run together with step 10); both green.
+- **Sent as one user message:** `/ctplug:mark --auto Fix the widget label in one line`. `ctplug` is a throwaway plugin the test writes into the temp folder and loads with `--plugin-dir` (the production mechanism). Its command `mark` has `$ARGUMENTS` and a body that asks for the marker word `NAMESPACEDCMD` followed by the arguments. No installed command was used: the installed Shipwright commands start work (dev servers, builds) and cannot be called harmless.
+- **What came back:** `NAMESPACEDCMD --auto Fix the widget label in one line`. The marker word exists only in the command body, and the flag and the brief arrived as arguments, so the message was executed as a command, not answered as plain text. Result subtype `success`.
+- **Verdict:** a plugin-namespaced slash command with an argument and a one-line brief in the same first message is executed as a command. The build continues.
