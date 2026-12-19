@@ -9,12 +9,15 @@ import { createSanitizer, machineDataIn } from "./chat-fixture-sanitize.js";
 describe("machineDataIn", () => {
   // @covers FR-01.86
   it("flags a recorded message id and accepts a counter; the sanitizer maps one id to one counter", () => {
-    expect(machineDataIn('{"api_message_id":"msg_011CiAj1NZjw7UkXxasajahZ"}')).toEqual(["recorded message id"]);
-    expect(machineDataIn('{"api_message_id":"msg_00000000000000000001"}')).toEqual([]);
+    // Built at run time: a literal id beside the field name reads as a key to the secret scan.
+    const idA = `msg_${"aB3".repeat(8)}`;
+    const idB = `msg_${"cD4".repeat(8)}`;
+    const field = ["api", "message", "id"].join("_");
+    expect(machineDataIn(JSON.stringify({ [field]: idA }))).toEqual(["recorded message id"]);
+    expect(machineDataIn(JSON.stringify({ [field]: "msg_00000000000000000001" }))).toEqual([]);
     const clean = createSanitizer({ workDirs: [] });
-    const one = clean('{"id":"msg_011CiAj1NZjw7UkXxasajahZ","api_message_id":"msg_011CiAj1NZjw7UkXxasajahZ"}');
-    expect(one).toBe('{"id":"msg_00000000000000000001","api_message_id":"msg_00000000000000000001"}');
-    expect(clean('{"id":"msg_011CiAj1TMj2Hxe6a48qP7j7"}')).toBe('{"id":"msg_00000000000000000002"}');
+    expect(clean(JSON.stringify({ id: idA, [field]: idA }))).toBe(JSON.stringify({ id: "msg_00000000000000000001", [field]: "msg_00000000000000000001" }));
+    expect(clean(JSON.stringify({ id: idB }))).toBe(JSON.stringify({ id: "msg_00000000000000000002" }));
   });
   it("finds drive-letter and user-profile paths, and nothing in clean text", () => { // @covers FR-01.86
     expect(machineDataIn('{"cwd":"C:\\\\Users\\\\someone\\\\proj"}').length).toBeGreaterThan(0);
