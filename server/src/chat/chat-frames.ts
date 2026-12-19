@@ -15,8 +15,6 @@ export interface FrameContext {
   hasProcess(): boolean;
   /** End the chat of this task (reason `stopped`): kills the child, or cancels a start in flight. */
   end(): void;
-  /** The socket this frame came in on has closed (checked after an awaited start, D-1). */
-  socketClosed?(): boolean;
 }
 
 export async function handleClientFrame(ctx: FrameContext, frame: ChatClientFrame): Promise<void> {
@@ -29,7 +27,6 @@ export async function handleClientFrame(ctx: FrameContext, frame: ChatClientFram
       // A client id this session already accepted: the same send arriving twice (a retry after a lost acknowledgement) is dropped (D-1).
       if (frame.clientId && session.hasAccepted(frame.clientId)) return;
       await ctx.ensureProcess();
-      if (ctx.socketClosed?.()) return; // the sender left while the start ran: the page will say so and the user sends again
       if (frame.clientId && session.hasAccepted(frame.clientId)) return; // an identical send got in while this one waited for the start
       ctx.write(session.addUserMessage(frame.text, images, frame.clientId));
       return;

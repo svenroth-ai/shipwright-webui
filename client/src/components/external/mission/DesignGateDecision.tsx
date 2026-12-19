@@ -120,6 +120,11 @@ export function DesignGateDecision({ task, onRequestChanges, savedRound }: Props
             <Check size={15} aria-hidden="true" />
             {sent ? "Resuming — terminal opening" : "Approve — start building"}
           </button>
+          {view === "chat" && (
+            <span className="text-[12px] text-[var(--color-muted,#6b7280)]" data-testid="design-gate-chat-note">
+              This task runs as a chat. Approve by writing in the chat.
+            </span>
+          )}
           <button
             type="button"
             className="mc-gate-btn mc-gate-btn-outline"

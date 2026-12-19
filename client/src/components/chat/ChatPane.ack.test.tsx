@@ -227,3 +227,51 @@ describe("a message the server refuses before it can read the id (D-2)", () => {
     expect(screen.getByTestId("chat-send")).not.toBeDisabled();
   });
 });
+
+describe("late acceptance is reconciled (F-1, F-2)", () => {
+  // @covers FR-01.86
+  it("unconfirmed send, status starting, then the user item with its id arrives: the hold lifts and the draft is cleared", () => {
+    setSock({ state: state() });
+    const { rerender } = view();
+    typeAndSend("hello");
+    const id = lastClientId();
+    setSock({ connection: "disconnected", state: state() });
+    rerender(<ChatPane {...props} />);
+    setSock({ state: state([], {}, "starting") });
+    rerender(<ChatPane {...props} />);
+    expect(screen.getByTestId("chat-send")).toBeDisabled();
+    setSock({ state: state([user("u1", "hello", id)], {}, "running") });
+    rerender(<ChatPane {...props} />);
+    expect((screen.getByTestId("chat-input") as HTMLTextAreaElement).value).toBe("");
+    expect(screen.queryByTestId("chat-problem")).toBeNull();
+    fireEvent.change(screen.getByTestId("chat-input"), { target: { value: "next" } });
+    expect(screen.getByTestId("chat-send")).not.toBeDisabled();
+  });
+
+  // @covers FR-01.86
+  it("a parse error without an id frees Send at once but keeps the id: a later user item with it consumes the draft", () => {
+    setSock({ state: state() });
+    const { rerender } = view();
+    typeAndSend("hello");
+    const id = lastClientId();
+    setSock({ state: state([], { lastError: { code: "invalid_frame", message: "x", nonce: 1 } }) });
+    rerender(<ChatPane {...props} />);
+    expect(screen.getByTestId("chat-send")).not.toBeDisabled();
+    setSock({ state: state([user("u1", "hello", id)]) });
+    rerender(<ChatPane {...props} />);
+    expect((screen.getByTestId("chat-input") as HTMLTextAreaElement).value).toBe("");
+  });
+
+  // @covers FR-01.86
+  it("after a parse error an unchanged re-send reuses the same id", () => {
+    setSock({ state: state() });
+    const { rerender } = view();
+    typeAndSend("hello");
+    const id = lastClientId();
+    setSock({ state: state([], { lastError: { code: "invalid_frame", message: "x", nonce: 1 } }) });
+    rerender(<ChatPane {...props} />);
+    fireEvent.click(screen.getByTestId("chat-send"));
+    expect(lastClientId()).toBe(id);
+  });
+});
+

@@ -45,6 +45,21 @@ describe("LaunchFailureRecovery", () => {
   });
 
   // @covers FR-01.86
+  it("locked in chat mode the Retry label stays Retry and a visible note says why (F-3, F-4)", () => {
+    fetchSpy();
+    wrap("chat", <LaunchFailureRecovery task={task("launch_failed")} />);
+    expect(screen.getByTestId("task-detail-failure-t1-retry")).toHaveTextContent(/^Retry$/);
+    expect(screen.getByTestId("task-detail-failure-t1-locked-note")).toHaveTextContent("This task runs as a chat");
+  });
+
+  // @covers FR-01.86
+  it("in terminal mode there is no locked note", () => {
+    fetchSpy();
+    wrap("terminal", <LaunchFailureRecovery task={task("launch_failed")} />);
+    expect(screen.queryByTestId("task-detail-failure-t1-locked-note")).toBeNull();
+  });
+
+  // @covers FR-01.86
   it("while the view is still being decided they are disabled without the chat reason", () => {
     fetchSpy();
     wrap("pending", <LaunchFailureRecovery task={task("launch_failed")} />);
@@ -71,6 +86,7 @@ describe("DesignGateDecision Approve", () => {
     const approve = screen.getByTestId("design-gate-approve") as HTMLButtonElement;
     expect(approve.disabled).toBe(true);
     expect(approve.title).toBe("This task runs as a chat");
+    expect(screen.getByTestId("design-gate-chat-note")).toHaveTextContent("Approve by writing in the chat");
     fireEvent.click(approve);
     expect(screen.queryByTestId("design-gate-approve-confirm")).toBeNull();
     expect(spy).not.toHaveBeenCalled();
@@ -83,6 +99,7 @@ describe("DesignGateDecision Approve", () => {
     const approve = screen.getByTestId("design-gate-approve") as HTMLButtonElement;
     expect(approve.disabled).toBe(false);
     expect(approve.title).toBe("");
+    expect(screen.queryByTestId("design-gate-chat-note")).toBeNull();
     fireEvent.click(approve);
     fireEvent.click(screen.getByTestId("design-gate-approve-confirm"));
     await vi.waitFor(() => expect(spy).toHaveBeenCalled());

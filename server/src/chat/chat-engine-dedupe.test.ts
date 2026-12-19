@@ -17,8 +17,8 @@ const fakeSocket = () => {
 const userLines = (child: { sent: Record<string, unknown>[] }) => child.sent.filter((m) => m.type === "user");
 
 describe("a send is written once (D-1)", () => {
-  // @covers FR-01.86
-  it("socket A closes during the start, socket B sends the same message: exactly one user line and one user item", async () => {
+  // A sends with an id and closes during a delayed start; the message the user really sent is still delivered (F-1).
+  async function leaveDuringStart(resend: boolean) {
     const h = harness();
     const mgr = new ChatManager(h.deps);
     let release!: () => void;
@@ -29,15 +29,33 @@ describe("a send is written once (D-1)", () => {
     eventsA.onOpen?.({} as never, a.ws);
     eventsA.onMessage?.({ data: JSON.stringify({ type: "send", text: "M", clientId: "c-one" }) } as never, a.ws);
     await tick();
-    eventsA.onClose?.({} as never, a.ws); // A leaves while the start is under way
+    eventsA.onClose?.({} as never, a.ws);
     const b = fakeSocket();
     const eventsB = chatWsEvents(mgr, "t1");
     eventsB.onOpen?.({} as never, b.ws);
-    eventsB.onMessage?.({ data: JSON.stringify({ type: "send", text: "M" }) } as never, b.ws); // no id: only the closed check can protect
+    if (resend) eventsB.onMessage?.({ data: JSON.stringify({ type: "send", text: "M", clientId: "c-one" }) } as never, b.ws);
     await tick();
     release();
     await tick(80);
+    return { h, mgr, b, eventsB };
+  }
+
+  // @covers FR-01.86
+  it("A closes during the start and B only attaches: one user line, B gets the user item with the id, the status leaves starting", async () => {
+    const { h, mgr, b, eventsB } = await leaveDuringStart(false);
     expect(h.children).toHaveLength(1);
+    expect(userLines(h.children[0]!)).toHaveLength(1);
+    const item = b.sent.find((f) => f.type === "item_added" && (f.item as { kind: string }).kind === "user") as { item: { clientId?: string } } | undefined;
+    expect(item?.item.clientId).toBe("c-one");
+    h.children[0]!.line({ type: "system", subtype: "init", model: "m", permissionMode: "default", session_id: "00000000-0000-4000-8000-0000000000aa" });
+    await tick();
+    expect(mgr.sessionOf("t1")!.meta().status).not.toBe("starting");
+    eventsB.onClose?.({} as never, b.ws);
+  });
+
+  // @covers FR-01.86
+  it("A closes during the start and B re-sends under the same id: still exactly one user line and one user item", async () => {
+    const { h, mgr, b, eventsB } = await leaveDuringStart(true);
     expect(userLines(h.children[0]!)).toHaveLength(1);
     const items = (mgr.sessionOf("t1")!.snapshot() as unknown as { items: { kind: string }[] }).items;
     expect(items.filter((i) => i.kind === "user")).toHaveLength(1);

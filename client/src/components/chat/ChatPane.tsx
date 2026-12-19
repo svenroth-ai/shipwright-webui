@@ -113,7 +113,10 @@ function ChatPaneBody({ taskId, taskState, active, onUnsupported }: ChatPaneProp
     if (QUIET.has(err.code)) return;
     // Only the refusal of THIS send ends it; an error from a card action or another tab's send leaves it pending (C-1).
     if (err.clientId !== undefined && err.clientId === pending?.clientId) setPending(null); // the send failed: the draft is still there
-    if (err.clientId === undefined && SEND_PARSE_ERRORS.has(err.code)) setPending(null); // refused before the id could be read (D-2)
+    if (err.clientId === undefined && SEND_PARSE_ERRORS.has(err.code) && pending) { // refused before the id could be read (D-2): the id is kept, a late acceptance is still reconciled (F-2)
+      setUnconfirmed(pending);
+      setPending(null);
+    }
     if (err.clientId !== undefined && err.clientId === unconfirmed?.clientId) setUnconfirmed(null);
     setProblem({ text: errorText(err.code), stopTerminal: err.code === "terminal_session_running" });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs per error frame (nonce); pending / unconfirmed are read as they are then

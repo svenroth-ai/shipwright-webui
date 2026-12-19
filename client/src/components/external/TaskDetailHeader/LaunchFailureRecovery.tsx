@@ -61,6 +61,7 @@ export function LaunchFailureRecovery({
       busy={busy}
       locked={notTerminal}
       lockedTitle={view === "chat" ? CHAT_LAUNCH_REASON : undefined}
+      lockedNote={view === "chat" ? "This task runs as a chat. Write in the chat to continue." : undefined}
       actions={{
         // launch_failed: Retry re-runs the funnel (fresh only if the session-id
         // was never consumed; else Resume the existing session).
