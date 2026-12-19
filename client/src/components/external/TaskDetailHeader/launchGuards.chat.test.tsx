@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 
 import { LaunchCoordinatorProvider } from "../../../contexts/LaunchCoordinatorContext";
@@ -45,6 +45,19 @@ describe("LaunchFailureRecovery", () => {
     expect(buttons[0]).toHaveTextContent(/^Start again$/);
     expect(buttons[0].disabled).toBe(false);
     expect(screen.queryByTestId("task-detail-failure-t1-locked-note")).toBeNull();
+  });
+
+  // @covers FR-01.86
+  it("after a successful 'Start again' the failure notice is gone because the answer carries the moved-on task (AC-5)", async () => {
+    const answerTask = { ...task("launch_failed"), state: "awaiting_external_start" };
+    globalThis.fetch = vi.fn(async () => new Response(JSON.stringify({ target: "chat", task: answerTask, started: true }), { status: 200 })) as unknown as typeof fetch;
+    function Live() {
+      const { data } = useQuery({ queryKey: ["external-task", "t1"], queryFn: async () => task("launch_failed"), initialData: task("launch_failed"), staleTime: Infinity });
+      return <LaunchFailureRecovery task={data!} />;
+    }
+    wrap("chat", <Live />);
+    fireEvent.click(actionButtons()[0]);
+    await vi.waitFor(() => expect(screen.queryByTestId("task-detail-failure-t1")).toBeNull());
   });
 
   // @covers FR-01.86

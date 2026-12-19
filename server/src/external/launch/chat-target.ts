@@ -9,6 +9,10 @@
  * task is one the chat runs, no terminal exists, the launch is not a dry run and
  * not claim-authorized, and the resolved launch can be reproduced as a chat start.
  */
+import { launchMarkPatch } from "./launch-mark.js";
+import { loadActionsForProjectRecord } from "../../core/project-actions-loader.js";
+import { templateIsChatReproducible } from "../../core/action-start-text.js";
+import type { ExternalRouteProjectView } from "../_shared/helpers.js";
 import type { ExternalTask, SdkSessionsStore } from "../../core/sdk-sessions-store.js";
 import { chatLaunchFacts, startChatFromServer, type ChatLaunchFacts } from "../../chat/chat-registry.js";
 import type { ServerStartResult } from "../../chat/chat-server-start.js";
@@ -29,6 +33,22 @@ export async function chatIsCandidate(port: LaunchChatPort, task: ExternalTask, 
   if (dryRun) return false;
   const facts = await port.facts(task);
   return facts !== null && facts.chatSelected && !facts.ineligible && !facts.terminalBusy;
+}
+
+/**
+ * The terminal prewarm has no request body, so it can only know the task's STORED action: when that action's template is not the shape
+ * the chat reproduces, a launch of the task goes to the terminal and the prewarm is allowed. A launch intent that arrives only with the
+ * request (campaign, master run, phase task) cannot be known here; for those the prewarm of a chat-selected task stays refused.
+ */
+export async function chatRefusesPrewarm(
+  port: LaunchChatPort,
+  task: ExternalTask,
+  getProjectById: ((id: string) => ExternalRouteProjectView | undefined) | undefined,
+): Promise<boolean> {
+  if (!(await chatIsCandidate(port, task, false))) return false;
+  const project = task.actionId ? getProjectById?.(task.projectId) : undefined;
+  const template = project ? loadActionsForProjectRecord(project).actions.actions.find((a) => a.id === task.actionId)?.command_template : undefined;
+  return !(template && !templateIsChatReproducible(template));
 }
 
 type Resolved = Extract<LaunchBranchResult, { commands: unknown }>;
@@ -59,10 +79,14 @@ export async function runChatLaunch(args: {
   }
   // The engine's launched mark owns `state` and `launchedAt`; the branch's other fields (action, phase, run, ...) are written here.
   const { state: _state, launchedAt: _launchedAt, ...rest } = args.taskUpdate;
+  // A failed launch that now runs in the chat leaves its failure state the way a terminal retry does; the watcher then moves it on once the transcript appears.
+  const priorState = store.get(task.taskId)?.state;
+  const recovered = started && (priorState === "launch_failed" || priorState === "jsonl_missing") ? launchMarkPatch() : {};
+  const write = { ...rest, ...recovered };
   let warning: string | undefined;
   try {
-    if (Object.keys(rest).length > 0) {
-      store.patch(task.taskId, rest);
+    if (Object.keys(write).length > 0) {
+      store.patch(task.taskId, write);
       await store.persist();
     }
   } catch (err) {

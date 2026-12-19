@@ -23,8 +23,13 @@ export function taskUsesChat(taskView: string | undefined, task: EligibilityFiel
 /** What the empty chat of a task says. A never-started task that has a start command waits for Start (FR-01.86 unit 3, E-16). */
 export const START_WAITING_HINT = "Press Start to begin this task, or write a message.";
 
-export function emptyChatHint(task: Pick<ExternalTask, "state" | "launchedAt" | "firstJsonlObservedAt" | "actionId" | "description">): string | undefined {
+/** Said when pressing Start would send nothing (a plain task, or a Start that already answered "nothing to send"). */
+export const NEUTRAL_EMPTY_HINT = "Write a message to begin.";
+
+/** `nothingSent`: a Start already answered started:false for this page, so the hint must not invite another press. */
+export function emptyChatHint(task: Pick<ExternalTask, "state" | "launchedAt" | "firstJsonlObservedAt" | "actionId">, nothingSent = false): string | undefined {
   const neverStarted = task.state === "draft" && !task.launchedAt && !task.firstJsonlObservedAt;
-  const hasStartCommand = Boolean(task.description?.trim()) || (task.actionId !== undefined && task.actionId !== "new-plain");
-  return neverStarted && hasStartCommand ? START_WAITING_HINT : undefined;
+  if (!neverStarted) return nothingSent ? NEUTRAL_EMPTY_HINT : undefined;
+  const hasStartCommand = task.actionId !== undefined && task.actionId !== "new-plain" && !nothingSent;
+  return hasStartCommand ? START_WAITING_HINT : NEUTRAL_EMPTY_HINT;
 }

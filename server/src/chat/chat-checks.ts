@@ -9,7 +9,7 @@ import type { ExternalTask } from "../core/sdk-sessions-store.js";
 import { PtyStrandedError } from "../terminal/pty-create-gate.js";
 import { verdictOf, type CliChoice } from "./chat-cli.js";
 import type { ChatDeps } from "./chat-deps.js";
-import { ChatRefusal } from "./chat-types.js";
+import { ChatRefusal, isChatMode } from "./chat-types.js";
 
 /** E-7: a session JSONL touched this recently by someone else may be live in the user's own terminal. */
 export const SESSION_BUSY_MS = 30_000;
@@ -87,5 +87,5 @@ export async function checkStart(deps: ChatDeps, taskId: string, lastOwn: Sessio
   const verdict = verdictOf(cli);
   if (verdict.kind === "unsupported") throw new ChatRefusal("chat_cli_unsupported", verdict.reason);
   const defaultMode = await deps.chatDefaultMode?.().catch(() => undefined);
-  return { task, cwd, cli, sessionExists: found !== null, unverifiedCli: verdict.kind === "unverified" ? verdict.raw : null, ...(defaultMode ? { defaultMode } : {}) };
+  return { task, cwd, cli, sessionExists: found !== null, unverifiedCli: verdict.kind === "unverified" ? verdict.raw : null, ...(isChatMode(defaultMode) ? { defaultMode } : {}) } // E-12: a hand-edited settings file never reaches the argv unchecked;
 }

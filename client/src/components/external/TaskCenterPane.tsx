@@ -34,7 +34,7 @@ interface Props {
 }
 
 export function TaskCenterPane({ task, phone, active, terminalRef, onReadyChange, fileLinks }: Props) {
-  const { view, settingChanged, fallBackToTerminal } = useTaskViewContext();
+  const { view, settingChanged, fallBackToTerminal, nothingSent } = useTaskViewContext();
   const notices = useTerminalNotices(task.taskId);
   const [terminalMeta, setTerminalMeta] = useState<{ replayOnly: boolean | null; scrollbackBytes: number | null; retentionDays: number | null; scrollbackDir: string | null }>({
     replayOnly: null, scrollbackBytes: null, retentionDays: null, scrollbackDir: null,
@@ -56,7 +56,7 @@ export function TaskCenterPane({ task, phone, active, terminalRef, onReadyChange
       {view === "chat" ? (
         <div id="task-center-panel-chat" className="relative min-h-0 flex-1" data-testid="task-detail-chat">
           <Suspense fallback={<div className="p-4 text-xs text-[var(--color-muted,#6b7280)]">Loading chat…</div>}>
-            <ChatPane taskId={task.taskId} taskState={task.state} active={active} onUnsupported={fallBackToTerminal} onOpenInTerminal={fallBackToTerminal} emptyHint={emptyChatHint(task)} />
+            <ChatPane taskId={task.taskId} taskState={task.state} active={active} onUnsupported={fallBackToTerminal} onOpenInTerminal={fallBackToTerminal} emptyHint={emptyChatHint(task, nothingSent)} />
           </Suspense>
         </div>
       ) : view === "terminal" ? (

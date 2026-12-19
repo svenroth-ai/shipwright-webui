@@ -28,10 +28,12 @@ export function useTaskView(task: ExternalTask | undefined, showWorkspaceFn?: ()
   // The server started a chat although this page decided the terminal: the setting changed behind its back (E-3).
   const [staleFor, setStaleFor] = useState<string | null>(null);
   const requestReload = useCallback(() => setStaleFor(taskId ?? null), [taskId]);
+  const [nothingSentFor, setNothingSentFor] = useState<string | null>(null);
+  const markNothingSent = useCallback(() => setNothingSentFor(taskId ?? null), [taskId]);
   const noop = useCallback(() => undefined, []);
   const showWorkspace = showWorkspaceFn ?? noop;
-  if (!current) return { view: "pending", settingChanged: false, fallBackToTerminal, showWorkspace, requestReload };
+  if (!current) return { view: "pending", settingChanged: false, fallBackToTerminal, showWorkspace, requestReload, markNothingSent };
   const now = settings.isError ? current.setting : settings.data?.taskView;
   const changed = settings.data !== undefined && now !== current.setting && (now === "chat") !== (current.setting === "chat");
-  return { view: current.view, settingChanged: changed || staleFor === taskId, fallBackToTerminal, showWorkspace, requestReload };
+  return { view: current.view, settingChanged: changed || staleFor === taskId, fallBackToTerminal, showWorkspace, requestReload, nothingSent: nothingSentFor === taskId, markNothingSent };
 }

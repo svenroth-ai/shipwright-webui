@@ -12,6 +12,7 @@ import { installChatRuntime } from "../chat/chat-registry.js";
 import type { ExternalTask, SdkSessionsStore } from "../core/sdk-sessions-store.js";
 import { PtyManager, type PtySpawnFn } from "./pty-manager.js";
 import { createTerminalRoutes } from "./routes.js";
+import { clearActionsCache } from "../core/project-actions-loader.js";
 
 const ID = "task-a";
 let cwd = "";
@@ -21,16 +22,24 @@ afterEach(() => {
   cwd = "";
 });
 
-function build(spawned: string[]): Hono {
+function build(spawned: string[], template?: string): Hono {
   cwd = fs.mkdtempSync(path.join(os.tmpdir(), "prewarm-chat-"));
-  const task = { taskId: ID, sessionUuid: "00000000-0000-4000-8000-000000000001", cwd, pluginDirs: [], state: "draft", title: "t", projectId: "p" } as unknown as ExternalTask;
+  if (template) {
+    fs.mkdirSync(path.join(cwd, ".shipwright-webui"), { recursive: true });
+    fs.writeFileSync(path.join(cwd, ".shipwright-webui", "actions.json"), JSON.stringify({
+      schemaVersion: 1, defaults: { autonomy: "guided" }, phases: [{ id: "p", label: "P" }], preview: { enabled: false },
+      actions: [{ id: "custom", label: "Custom", kind: "external_launch", slash_command: "/x-tool", command_template: template, modal_fields: ["title", "description"] }],
+    }));
+    clearActionsCache();
+  }
+  const task = { taskId: ID, sessionUuid: "00000000-0000-4000-8000-000000000001", cwd, pluginDirs: [], state: "draft", title: "t", projectId: "p", ...(template ? { actionId: "custom" } : {}) } as unknown as ExternalTask;
   const store = { get: (id: string) => (id === ID ? task : undefined), patch: () => {}, persist: async () => {} } as unknown as SdkSessionsStore;
   const spawn: PtySpawnFn = () => {
     spawned.push("pty");
     throw new Error("spawn stub: stop here");
   };
   const app = new Hono();
-  createTerminalRoutes({ store, ptyManager: new PtyManager({ spawn, watchdogEnabled: false }), upgradeWebSocket: (() => async () => undefined) as never, allowedOrigins: () => true, resolveShell: () => "bash" })(app);
+  createTerminalRoutes({ store, ptyManager: new PtyManager({ spawn, watchdogEnabled: false }), upgradeWebSocket: (() => async () => undefined) as never, allowedOrigins: () => true, resolveShell: () => "bash", getProjectById: (id) => (id === "p" ? { id: "p", name: "P", path: cwd } : undefined) })(app);
   return app;
 }
 const facts = (over: Partial<{ chatSelected: boolean; ineligible: boolean; terminalBusy: boolean }>) => ({ chatSelected: true, ineligible: false, terminalBusy: false, ...over });
@@ -58,5 +67,23 @@ describe("the prewarm route and the chat target (E-11)", () => {
       expect(spawned).toEqual(["pty"]);
       fs.rmSync(cwd, { recursive: true, force: true });
     }
+  });
+
+  it("a stored action whose template the chat cannot reproduce launches in the terminal, so the prewarm is allowed; a reproducible one is refused", async () => {
+    const custom = "{cd.prefix}claude --session-id {task.uuid} --name {task.session_name} {plugin.dirs} --model haiku {task.initial_prompt}";
+    const reproducible = "{cd.prefix}claude --session-id {task.uuid} --name {task.session_name} {plugin.dirs} {task.initial_prompt}";
+    const a: string[] = [];
+    const appA = build(a, custom);
+    install(facts({}));
+    const resA = await appA.request(`/api/terminal/${ID}/spawn`, { method: "POST" });
+    expect(((await resA.json()) as { error?: string }).error).not.toBe("chat_target");
+    expect(a).toEqual(["pty"]);
+    fs.rmSync(cwd, { recursive: true, force: true });
+    const b: string[] = [];
+    const appB = build(b, reproducible);
+    install(facts({}));
+    const resB = await appB.request(`/api/terminal/${ID}/spawn`, { method: "POST" });
+    expect(resB.status).toBe(409);
+    expect(b).toEqual([]);
   });
 });

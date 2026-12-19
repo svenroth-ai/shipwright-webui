@@ -22,7 +22,7 @@ export type LaunchRoute = "terminal" | "chat" | "reload";
  * Follows the server's answer. Terminal while the page shows chat: fall back to the terminal and dispatch as
  * before. Chat while the page shows the terminal: nothing to dispatch, the page asks for a reload.
  */
-export function routeLaunchResult(result: LaunchResult, view: Pick<TaskViewValue, "view" | "fallBackToTerminal" | "showWorkspace" | "requestReload">): LaunchRoute {
+export function routeLaunchResult(result: LaunchResult, view: Pick<TaskViewValue, "view" | "fallBackToTerminal" | "showWorkspace" | "requestReload"> & Partial<Pick<TaskViewValue, "markNothingSent">>): LaunchRoute {
   if (result.target !== "chat") { // an answer without `target` is a terminal answer (older server, test stub)
     if (view.view === "chat") view.fallBackToTerminal();
     return "terminal";
@@ -31,6 +31,7 @@ export function routeLaunchResult(result: LaunchResult, view: Pick<TaskViewValue
     view.requestReload();
     return "reload";
   }
+  if (result.started === false) view.markNothingSent?.();
   view.showWorkspace();
   return "chat";
 }

@@ -122,4 +122,34 @@ describe("the mode of a server-started chat (E-12)", () => {
     await new ChatManager(c.deps).startFromServer("t1", TEXT);
     expect(modeOf(c.calls)).toBe("default");
   });
+
+  it("a stored skip-all value or garbage never reaches the argv: the chat starts in default (security)", async () => {
+    for (const stored of ["bypassPermissions", "garbage", "--dangerously-skip-permissions", ""]) {
+      const h = harness();
+      h.deps.chatDefaultMode = async () => stored;
+      await new ChatManager(h.deps).startFromServer("t1", TEXT);
+      expect(modeOf(h.calls)).toBe("default");
+      expect(h.calls[0]!.argv).not.toContain("bypassPermissions");
+    }
+  });
+});
+
+// @covers FR-01.86
+describe("a start text whose write fails stays retryable (review item 4)", () => {
+  it("the first write fails, the retry delivers the text exactly once", async () => {
+    const h = harness();
+    const mgr = new ChatManager(h.deps);
+    mgr.attach("t1", () => undefined);
+    const original = h.deps.spawn;
+    let first = true;
+    h.deps.spawn = ((...a: Parameters<typeof original>) => {
+      const child = original(...a);
+      if (first) { first = false; child.stdin.destroy(); }
+      return child;
+    }) as typeof original;
+    await expect(mgr.startFromServer("t1", TEXT)).rejects.toMatchObject({ code: "process_ended" });
+    expect(mgr.sessionOf("t1")?.hasUserMessage ?? false).toBe(false);
+    expect(await mgr.startFromServer("t1", TEXT)).toEqual({ started: true });
+    expect(userTexts(h)).toEqual([TEXT]);
+  });
 });

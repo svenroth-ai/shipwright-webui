@@ -31,7 +31,7 @@ export function useSettingsSummaries(
   const actions = useQueries({ queries: real.map((p) => actionsQueryOptions(p.id)) });
 
   const out: Partial<Record<SettingsSectionId, string>> = {
-    terminal: `${APPEARANCE[getAppearancePref()]} · GPU ${isGpuAccelerationEnabled() ? "on" : "off"}${settings?.taskView === "chat" ? " · Chat" : ""}`,
+    terminal: `${APPEARANCE[getAppearancePref()]} · GPU ${isGpuAccelerationEnabled() ? "on" : "off"}${settings ? ` · Opens as ${settings.taskView === "chat" ? "Chat" : "Terminal"}` : ""}`,
     leadwright: "Setup and organisation",
     "install-app": "Add Shipwright to your Home Screen",
     "standalone-view": standaloneView ? "On: Triage and Ship's Log hidden" : "Off",

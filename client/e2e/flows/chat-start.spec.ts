@@ -161,6 +161,7 @@ test.describe("starting a task in the chat", () => {
       await page.getByTestId("cta-start-task").click();
       await expect(page.getByTestId("chat-input")).toBeEnabled({ timeout: 15_000 });
       await expect(page.getByTestId("chat-user")).toHaveCount(0);
+      await expect(page.getByTestId("chat-empty")).toContainText("Write a message to begin."); // no more "Press Start" after an empty start
       const again = await request.post(`/api/external/tasks/${taskId}/launch`, { data: {} });
       expect(await again.json()).toMatchObject({ target: "chat", started: false });
     });

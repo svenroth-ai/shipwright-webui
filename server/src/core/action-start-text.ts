@@ -22,8 +22,13 @@ export interface ChatStartInfo {
 
 const TEMPLATE_SHAPE = /^\{cd\.prefix\}claude --session-id \{task\.uuid\} --name \{task\.session_name\} \{plugin\.dirs\} ?(\{task\.initial_prompt\}|\{task\.description\?\})$/;
 
+const shapeOf = (template: string): RegExpExecArray | null => TEMPLATE_SHAPE.exec(template.trim().replace(/\s+/g, " "));
+
+/** True when the template is the one shape the chat reproduces (the one predicate the launch route and the terminal prewarm share). */
+export const templateIsChatReproducible = (template: string): boolean => shapeOf(template) !== null;
+
 export function chatStartOfTemplate(template: string, ctx: SubstitutionContext): ChatStartInfo {
-  const shape = TEMPLATE_SHAPE.exec(template.trim().replace(/\s+/g, " "));
+  const shape = shapeOf(template);
   if (!shape) return { reproducible: false };
   if (shape[1] === "{task.initial_prompt}") return { reproducible: true, text: initialPromptText(ctx) };
   const text = flattenDescription(ctx.task.description);

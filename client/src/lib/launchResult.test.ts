@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { commandsOf, launchErrorText, launchRefusalCode, routeLaunchResult, type LaunchResult } from "./launchResult";
-import { emptyChatHint, START_WAITING_HINT } from "./taskViewMode";
+import { emptyChatHint, NEUTRAL_EMPTY_HINT, START_WAITING_HINT } from "./taskViewMode";
 
 const terminal = { target: "terminal", task: {}, commands: { powershell: "a", cmd: "b", posix: "c" } } as unknown as LaunchResult;
 const chat = { target: "chat", task: {}, started: true } as unknown as LaunchResult;
@@ -52,12 +52,26 @@ describe("launch refusals in words", () => {
 
 describe("emptyChatHint (E-16)", () => {
   // @covers FR-01.86
-  it("hints at Start only for a never-started task that has a start command", () => {
-    const fresh = { state: "draft", launchedAt: undefined, firstJsonlObservedAt: undefined, actionId: "a", description: undefined } as never;
-    expect(emptyChatHint(fresh)).toBe(START_WAITING_HINT);
-    expect(emptyChatHint({ state: "draft", description: "do it" } as never)).toBe(START_WAITING_HINT);
-    expect(emptyChatHint({ state: "draft", actionId: "new-plain" } as never)).toBeUndefined();
+  it("invites Start only for a never-started task whose action carries a start command; otherwise the neutral line", () => {
+    expect(emptyChatHint({ state: "draft", actionId: "new-iterate" } as never)).toBe(START_WAITING_HINT);
+    expect(emptyChatHint({ state: "draft", actionId: "new-plain" } as never)).toBe(NEUTRAL_EMPTY_HINT);
+    expect(emptyChatHint({ state: "draft" } as never)).toBe(NEUTRAL_EMPTY_HINT); // no action: the server sends nothing
+    expect(emptyChatHint({ state: "draft", description: "do it" } as never)).toBe(NEUTRAL_EMPTY_HINT);
     expect(emptyChatHint({ state: "active", actionId: "a" } as never)).toBeUndefined();
     expect(emptyChatHint({ state: "draft", launchedAt: "x", actionId: "a" } as never)).toBeUndefined();
+  });
+
+  // @covers FR-01.86
+  it("after a Start that sent nothing the empty chat no longer says Press Start", () => {
+    expect(emptyChatHint({ state: "draft", actionId: "new-iterate" } as never, true)).toBe(NEUTRAL_EMPTY_HINT);
+  });
+
+  // @covers FR-01.86
+  it("a chat answer with started false marks nothing sent; started true does not", () => {
+    const v = { ...view("chat"), markNothingSent: vi.fn() };
+    routeLaunchResult({ target: "chat", task: {}, started: false } as unknown as LaunchResult, v);
+    expect(v.markNothingSent).toHaveBeenCalledTimes(1);
+    routeLaunchResult(chat, v);
+    expect(v.markNothingSent).toHaveBeenCalledTimes(1);
   });
 });

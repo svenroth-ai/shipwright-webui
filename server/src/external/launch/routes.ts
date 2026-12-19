@@ -20,6 +20,7 @@
  */
 
 import { Hono } from "hono";
+import type { ContentfulStatusCode } from "hono/utils/http-status";
 
 import { SdkSessionsStore, type ExternalTask } from "../../core/sdk-sessions-store.js";
 import type { RunConfigReadResult } from "../../core/run-config-reader.js";
@@ -109,6 +110,8 @@ export function createLaunchRouter(deps: LaunchRouterDeps): Hono {
     if (assistantRefusal !== null && !(chatCandidate && assistantRefusal === "chat_session_running")) {
       return c.json({ error: assistantRefusal }, 409);
     }
+    // E-2: a refusal ignored for the chat applies again when the launch does not end up in the chat (an early error included).
+    const failLaunch = (error: unknown, status: ContentfulStatusCode) => (assistantRefusal !== null ? c.json({ error: assistantRefusal }, 409) : c.json(error as object, status));
 
     const bodyClaimToken =
       typeof body.claimToken === "string" ? body.claimToken : undefined;
@@ -137,7 +140,7 @@ export function createLaunchRouter(deps: LaunchRouterDeps): Hono {
     // Parse + apply once-set-always-used (v0.4.1 fallback contract).
     const parseResult = parseLaunchBody(body, task);
     if ("error" in parseResult) {
-      return c.json(parseResult.error, parseResult.status);
+      return failLaunch(parseResult.error, parseResult.status);
     }
     const parsed = parseResult;
 
@@ -147,7 +150,7 @@ export function createLaunchRouter(deps: LaunchRouterDeps): Hono {
     // ./mixed-intents-guard.ts.
     const mixedIntents = checkMixedLaunchIntents(body, parsed);
     if (mixedIntents) {
-      return c.json(mixedIntents.error, mixedIntents.status);
+      return failLaunch(mixedIntents.error, mixedIntents.status);
     }
 
     const branchResult = await dispatchLaunchBranches({
@@ -161,7 +164,7 @@ export function createLaunchRouter(deps: LaunchRouterDeps): Hono {
     });
     // A branch that produced an error envelope terminates the handler.
     if ("error" in branchResult) {
-      return c.json(branchResult.error, branchResult.status);
+      return failLaunch(branchResult.error, branchResult.status);
     }
     let { commands, taskUpdate } = branchResult;
     // Fail-open notice from the single-sub-iterate branch (see _helpers.ts).
@@ -188,7 +191,7 @@ export function createLaunchRouter(deps: LaunchRouterDeps): Hono {
       claimAuthorized,
     });
     if ("error" in runtimeResult) {
-      return c.json(runtimeResult.error, runtimeResult.status);
+      return failLaunch(runtimeResult.error, runtimeResult.status);
     }
     ({ commands, taskUpdate } = runtimeResult);
 
@@ -205,7 +208,7 @@ export function createLaunchRouter(deps: LaunchRouterDeps): Hono {
     // silently downgraded to an unrestricted command that looks armed
     // because the caller held a claim.
     if (claimAuthorized && !commandsCarryPermissionPerimeter(commands)) {
-      return c.json(
+      return failLaunch(
         {
           error: "claim_launch_permission_perimeter_missing",
           detail:

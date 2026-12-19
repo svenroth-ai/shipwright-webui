@@ -213,6 +213,31 @@ describe("launch route: the target is one rule on the server (E-1, E-2, E-3)", (
   });
 
   // @covers FR-01.86
+  it("a live chat and a launch that fails validation before it can pick a target answers chat_session_running, not the validation error (E-2)", async () => {
+    const r = await rig({ launchRefusal: () => "chat_session_running" });
+    const t = mk(r);
+    for (const body of [{ actionId: "no-such-action", description: "x" }, { phaseTaskRef: { phaseTaskId: "abcdef012345" } }, { parameters: ["x"] }]) {
+      const res = await post(r, t.taskId, body);
+      expect(res.status).toBe(409);
+      expect(((await res.json()) as Answer).error).toBe("chat_session_running");
+    }
+    expect(r.starts).toEqual([]);
+  });
+
+  // @covers FR-01.86
+  it("Resume on an idle task with target chat answers target chat, started false, and the task stays idle (E-7)", async () => {
+    const r = await rig();
+    r.port.startImpl = async () => ({ started: false });
+    const t = mk(r);
+    r.store.patch(t.taskId, { state: "idle", firstJsonlObservedAt: new Date().toISOString() } as Partial<ExternalTask>);
+    const res = await post(r, t.taskId, { resume: true });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ target: "chat", started: false });
+    expect(r.store.get(t.taskId)!.state).toBe("idle");
+    expect(r.starts).toEqual([{ taskId: t.taskId, text: undefined }]);
+  });
+
+  // @covers FR-01.86
   it("the assistant refusals stay for a chat launch", async () => {
     const r = await rig({ launchRefusal: () => "assistant_task_uses_start_route" });
     const t = mk(r);
@@ -248,6 +273,28 @@ describe("launch route: refusals, errors and the access guard (E-7 to E-10)", ()
     expect(res.target).toBe("chat");
     expect(res.started).toBe(false);
     expect(r.store.get(t.taskId)!.state).toBe("draft");
+  });
+
+  // @covers FR-01.86
+  it("a failed launch (launch_failed, jsonl_missing) that now runs in the chat leaves the failure state; one that did not start stays (AC-5)", async () => {
+    for (const failed of ["launch_failed", "jsonl_missing"] as const) {
+      const r = await rig();
+      const t = mk(r);
+      r.store.patch(t.taskId, { state: failed });
+      const ok = (await (await post(r, t.taskId, { actionId: "new-iterate", description: "Do it" })).json()) as Answer;
+      expect(ok.started).toBe(true);
+      const row = r.store.get(t.taskId)!;
+      expect(row.state).toBe("awaiting_external_start");
+      expect(row.launchedAt).toBeDefined();
+      expect(ok.task!.state).toBe("awaiting_external_start");
+
+      const r2 = await rig();
+      r2.port.startImpl = async () => ({ started: false });
+      const t2 = mk(r2);
+      r2.store.patch(t2.taskId, { state: failed });
+      await post(r2, t2.taskId, {});
+      expect(r2.store.get(t2.taskId)!.state).toBe(failed);
+    }
   });
 
   // @covers FR-01.86

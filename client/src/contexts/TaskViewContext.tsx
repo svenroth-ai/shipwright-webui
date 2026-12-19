@@ -16,6 +16,9 @@ export interface TaskViewValue {
   showWorkspace: () => void;
   /** The server answered chat while this page shows the terminal: the reload notice appears, nothing is dispatched (E-3). */
   requestReload: () => void;
+  /** A Start answered "nothing to send" for this page: the empty chat must not keep inviting a press (E-16). Optional so stubs need not set it. */
+  nothingSent?: boolean;
+  markNothingSent?: () => void;
 }
 
 const DEFAULT: TaskViewValue = { view: "terminal", settingChanged: false, fallBackToTerminal: () => undefined, showWorkspace: () => undefined, requestReload: () => undefined };
