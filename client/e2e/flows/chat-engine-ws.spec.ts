@@ -113,10 +113,11 @@ test.describe("chat engine over WebSocket", () => {
       // AC-8: while the chat runs, the terminal prewarm is refused and no shell is created.
       const prewarm = await request.post(`/api/terminal/${taskId}/spawn`);
       expect(prewarm.status()).toBe(409);
-      expect((await prewarm.json()).error).toBe("chat_session_running");
+      expect((await prewarm.json()).error).toBe("chat_target"); // FR-01.86 unit 3 (E-11): the answer names the target, the running chat is not a refusal for it
+      // E-2: a launch of a task whose chat already runs is no refusal either: nothing is started a second time.
       const launch = await request.post(`/api/external/tasks/${taskId}/launch`, { data: {} });
-      expect(launch.status()).toBe(409);
-      expect((await launch.json()).error).toBe("chat_session_running");
+      expect(launch.status()).toBe(200);
+      expect(await launch.json()).toMatchObject({ target: "chat", started: false });
 
       // AC-4: permission pending, allow with the original input.
       await send(page, "a", { type: "send", text: "write" });
