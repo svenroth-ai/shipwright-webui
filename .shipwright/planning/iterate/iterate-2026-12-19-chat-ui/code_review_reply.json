@@ -1,0 +1,6 @@
+{
+  "section": "iterate-2026-12-19-chat-ui",
+  "reviewed_commit": "1f3a0e574d0cbff626a989763fe1f32cdd7e01e7",
+  "review": [],
+  "notes": "Reviewed the corrected pin. The padded id in the previous message was ignored. I checked that the branch ref iterate/chat-ui (.git/refs/heads/iterate/chat-ui) points at 1f3a0e574d0cbff626a989763fe1f32cdd7e01e7, so the files read are that commit. The hover finding is closed: ResumeCTA.tsx lines 125 and 126 now use `enabled:hover:bg-[var(--btn-primary-bg-hover)]` in both class variants, so a disabled Resume no longer darkens under the mouse. chatMode.test.tsx line 52 asserts there is no plain `hover:bg-` class on the disabled buttons. My second point (the header Launch and Resume buttons give their chat reason only as a tooltip, so a touch user sees no reason) is left open on purpose and recorded as a deviation, because the next unit replaces both buttons in chat view. That is acceptable for a disabled control that has a short life. Architecture rules check: .shipwright/agent_docs/conventions.md has no shipwright:architecture-rules block, so no declared rules were checked. I did not run the tests (no shell). No external LLM review was run (no API access)."
+}

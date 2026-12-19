@@ -52,8 +52,10 @@ export async function checkStart(deps: ChatDeps, taskId: string, lastOwn: Sessio
   const refusal = upgradeRefusal(deps, taskId);
   if (refusal) throw refusal;
   if ((await deps.taskView().catch(() => undefined)) !== "chat") throw new ChatRefusal("chat_disabled", "chat is switched off in the settings");
-  const task = deps.getTask(taskId) as ExternalTask;
+  // Like the launch route: the in-memory row can be stale, so a claim another process wrote to disk is read fresh (D-3).
+  const task = ((await deps.refreshTask?.(taskId).catch(() => undefined)) ?? deps.getTask(taskId)) as ExternalTask;
   const cwd = realCwdOf(task) as string;
+  if (task.claimToken) throw new ChatRefusal("assistant_task", "this task is claimed by an assistant; it starts only through its own route");
   if (task.runtime === "codex") throw new ChatRefusal("codex_task", "chat does not run Codex tasks yet");
   if (deps.classifyAssistant(task).kind !== "not_assistant") throw new ChatRefusal("assistant_task", "an assistant's task starts only through its own start route");
   if (task.state === "done") throw new ChatRefusal("task_done", "a closed task has no chat; reopen it first");

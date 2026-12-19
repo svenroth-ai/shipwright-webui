@@ -18,6 +18,7 @@ import { OwnExitLedger } from "./chat-own-exit.js";
 import type { ChatDeps } from "./chat-deps.js";
 import { parseCliLine } from "./chat-protocol.js";
 import { ChatProcess } from "./chat-process.js";
+import { IdleReaper, killEntry } from "./chat-reaper.js";
 import { ChatSession, type FrameListener } from "./chat-session.js";
 import { ChatRefusal, type ChatEndReason, type ChatMode, type ChatClientFrame } from "./chat-types.js";
 import { handleClientFrame } from "./chat-frames.js";
@@ -32,6 +33,9 @@ interface Entry {
   lastActivity: number;
   /** Set by `endTask` while a start is still awaiting: the start must not spawn (a closed task gets no child). */
   cancelled: boolean;
+  /** Kills sent to the child of this entry (E-7: at most KILL_ATTEMPTS, then a notice). */
+  kills: number;
+  killNoticed: boolean;
   /** Called when the entry is dropped from the registry: the socket bound to it closes and reconnects. */
   onDiscard: Set<() => void>;
 }
@@ -42,10 +46,11 @@ export class ChatManager {
   private readonly entries = new Map<string, Entry>();
   /** This server's own chat child of a task: the JSONL as it stood at its exit (E-7); outlives the entry. */
   private readonly ownExit: OwnExitLedger;
-  private reaper: ReturnType<typeof setInterval> | null = null;
+  private readonly reaper: IdleReaper;
 
   constructor(private readonly deps: ChatDeps) {
     this.ownExit = new OwnExitLedger(deps);
+    this.reaper = new IdleReaper(() => this.entries.values(), () => deps.now(), deps.idleMs, killEntry, (id) => this.endTask(id, "idle_timeout"));
   }
 
   /** True from the start of a chat start until the child has exited (E-6). */
@@ -95,7 +100,7 @@ export class ChatManager {
   private entry(taskId: string): Entry {
     let e = this.entries.get(taskId);
     if (!e) {
-      e = { taskId, session: new ChatSession(taskId, this.deps.now), proc: null, starting: null, discardOnExit: false, lastActivity: this.deps.now(), cancelled: false, onDiscard: new Set() };
+      e = { taskId, session: new ChatSession(taskId, this.deps.now), proc: null, starting: null, discardOnExit: false, lastActivity: this.deps.now(), cancelled: false, kills: 0, killNoticed: false, onDiscard: new Set() };
       this.entries.set(taskId, e);
     }
     return e;
@@ -162,9 +167,13 @@ export class ChatManager {
     const priorReason = e.session.meta().endedReason;
     let plan: StartPlan;
     try {
-      e.session.revive(); // an ended session is `starting` from here to the first init, so stop / end cover a resume too
-      e.session.setStatus("starting");
+      // From here to the first init the chat is `starting`, so stop / end cover a resume too: exactly ONE status frame
+      // (an ended session leaves `ended` straight into `starting`; any other goes `idle` -> `starting`).
+      if (wasEnded) e.session.revive("starting");
+      else e.session.setStatus("starting");
       plan = await checkStart(this.deps, e.taskId, await this.ownExit.fingerprint(e.taskId));
+      // The setting is read once more directly before the spawn: it may have been switched off while the checks awaited (AC-13).
+      if ((await this.deps.taskView().catch(() => undefined)) !== "chat") throw new ChatRefusal("chat_disabled", "chat is switched off in the settings");
       this.launch(e, plan);
     } catch (err) {
       if (!e.proc || e.proc.hasExited) {
@@ -182,9 +191,9 @@ export class ChatManager {
         e.session.addNotice(`The task could not be marked as launched (${String((err as Error).message ?? err).slice(0, 120)}); the chat continues.`, "warn");
       }
       if (plan.unverifiedCli) e.session.addNotice(`Claude Code ${plan.unverifiedCli} has not been verified for chat; some things may not work.`, "warn");
-      this.ensureReaper();
+      this.reaper.ensure();
     } catch (err) {
-      e.proc?.kill();
+      this.kill(e);
       e.session.end("spawn_failed", "The chat could not finish starting.");
       throw new ChatRefusal("spawn_failed", String((err as Error).message ?? err).slice(0, 200));
     }
@@ -214,6 +223,8 @@ export class ChatManager {
       throw new ChatRefusal("spawn_failed", String((err as Error).message ?? err).slice(0, 200));
     }
     e.proc = proc;
+    e.kills = 0; // the cap is per child
+    e.killNoticed = false;
   }
 
   private onLine(e: Entry, line: string): void {
@@ -221,7 +232,7 @@ export class ChatManager {
     const signal = e.session.feed(parseCliLine(line));
     if (signal) {
       e.session.end(signal.fatal, signal.detail);
-      e.proc?.kill();
+      this.kill(e);
     }
   }
 
@@ -234,7 +245,7 @@ export class ChatManager {
 
   private onFault(e: Entry, err: Error): void {
     e.session.end("process_ended", `The connection to the Claude process broke (${String(err.message).slice(0, 120)}).`);
-    e.proc?.kill();
+    this.kill(e);
   }
 
   /** End the chat of a task: tell its clients why, kill the process tree (E-12). Safe when there is none. */
@@ -244,39 +255,23 @@ export class ChatManager {
     e.session.end(reason, endText(reason));
     e.discardOnExit = true;
     this.closeSockets(e); // clients reconnect for a fresh snapshot instead of staying on a dying session
-    if (e.proc && !e.proc.hasExited) e.proc.kill();
+    if (e.proc && !e.proc.hasExited) this.kill(e);
     else if (e.starting) e.cancelled = true; // the entry stays until the start has settled; no child is spawned
     else this.discard(e);
   }
 
+  private kill(e: Entry): void { killEntry(e); }
+
   killAll(): void {
     this.endAll("server_shutdown");
-    if (this.reaper) clearInterval(this.reaper);
-    this.reaper = null;
+    this.reaper.stop();
   }
 
-  /**
-   * E-11: a chat with no attached client and no activity (no CLI output, no client frame) for the idle limit is
-   * ended, even with a request pending or a turn flagged running (nobody can answer, and a hung child must not
-   * live for ever). With a client attached nothing is reaped.
-   */
-  sweepIdle(): void {
-    const now = this.deps.now();
-    for (const e of Array.from(this.entries.values())) {
-      const live = e.proc !== null && !e.proc.hasExited;
-      if (live && e.discardOnExit) e.proc?.kill(); // an earlier kill had no effect: try again
-      if (live && e.session.listenerCount === 0 && now - e.lastActivity >= this.deps.idleMs) this.endTask(e.taskId, "idle_timeout");
-    }
-  }
+  /** E-11 (see chat-reaper.ts); public so tests and the timer drive one sweep. */
+  sweepIdle(): void { this.reaper.sweep(); }
 
   /** Setting switched away from chat: every live chat ends (E-12). */
   endAll(reason: ChatEndReason): void {
     for (const id of Array.from(this.entries.keys())) this.endTask(id, reason);
-  }
-
-  private ensureReaper(): void {
-    if (this.reaper) return;
-    this.reaper = setInterval(() => this.sweepIdle(), Math.min(60_000, Math.max(1_000, Math.floor(this.deps.idleMs / 4))));
-    (this.reaper as { unref?: () => void }).unref?.();
   }
 }

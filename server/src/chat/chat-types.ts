@@ -28,7 +28,7 @@ export interface ChatQuestion {
 }
 
 export type ChatItem =
-  | { kind: "user"; id: string; text: string; ts: number; images?: string[]; queued?: boolean; truncated?: boolean }
+  | { kind: "user"; id: string; text: string; ts: number; images?: string[]; queued?: boolean; truncated?: boolean; clientId?: string }
   | { kind: "assistant_text"; id: string; text: string; done: boolean; truncated?: boolean }
   | { kind: "thinking"; id: string; text: string; done: boolean; truncated?: boolean }
   | { kind: "tool"; id: string; name: string; input: Record<string, unknown>; status: "running" | "done" | "error"; result?: string; truncated?: boolean }
@@ -77,18 +77,25 @@ export type ChatServerFrame =
   | { type: "item_updated"; seq: number; id: string; kind: ChatItemKind; appendText?: string; patch?: Partial<ChatItem> }
   | { type: "status"; seq: number; meta: ChatMeta }
   | { type: "turn_end"; seq: number; ok: boolean; subtype: string; usage: ChatUsage; costUsd: number | null; durationMs: number | null }
-  | { type: "error"; code: ChatErrorCode; message: string };
+  | { type: "error"; code: ChatErrorCode; message: string; clientId?: string }
+  /** Answer to a client `ping`: liveness only, no sequence number (E-1). */
+  | { type: "pong" };
 
 /** Client -> server frames. */
 export type ChatClientFrame =
-  | { type: "send"; text: string; images?: string[] }
+  | { type: "send"; text: string; images?: string[]; clientId?: string }
   | { type: "permission"; id: string; decision: "allow" | "deny"; message?: string; remember?: boolean }
   | { type: "answer"; id: string; answers: Record<string, string> }
   | { type: "plan"; id: string; decision: "approve" | "keep_planning" }
   | { type: "stop" }
   | { type: "end" }
   | { type: "set_mode"; mode: string }
-  | { type: "set_model"; model: string };
+  | { type: "set_model"; model: string | null }
+  /** App-level liveness probe, answered with `pong` beside the frame chain (E-1). */
+  | { type: "ping" };
+
+/** The largest inbound frame the server reads (bytes, UTF-8). The page refuses to send a bigger one. */
+export const CHAT_INBOUND_FRAME_BYTES = 256 * 1024;
 
 /** The codes an `error` frame (or an upgrade refusal, or a paste refusal) can carry. */
 export const CHAT_ERROR_CODES = [

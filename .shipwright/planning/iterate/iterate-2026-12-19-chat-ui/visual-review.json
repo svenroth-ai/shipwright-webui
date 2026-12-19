@@ -1,0 +1,184 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-19-chat-ui",
+    "revision": "f9f643586dd03f302d7c47ce7da40ee95700d19c5310d535b28c2b74feb7c47e",
+    "screens": [
+      {
+        "id": "chat-empty",
+        "route": "/tasks/0040ef3e-9f08-43aa-964c-8c10ae66838b",
+        "state": "task shown as chat before the first message: empty chat, composer, and on the desktop the header Launch button disabled",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "e8fd6af0e4f4a0db74ab6470e33aae89253f81b38fc7c1bf30bd8166e9745e62",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "e09c1534a729387815d103ee4d7284e0ab5a77ba9979786fccbaca91ad9db45a",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "chat-conversation",
+        "route": "/tasks/47187dfd-6f9b-41e8-89d5-8bd20ec6573e",
+        "state": "a reply with a code block and its copy button",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "7f976dc2da8d1ab3556cb06dd41f58348cdfda8bc7c22d9d6b09884aa5716de1",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "8477e6cdcef8e262f2ac7ccb663ad0db63c525ba2d73e8e150f2673c5d3b9e8c",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "chat-permission",
+        "route": "/tasks/0053382b-3b7b-473a-8ad8-c0dc8f3d1d80",
+        "state": "a pending permission card above the composer",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "0765d4f5954532266b15c30f151def2c71c9a70eee3e4b5a7b290d13d5b1fed3",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "d189c3754fcf7612b100e3ab0e7fb76278c03851ad23371ca352452360564f6e",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "chat-activity",
+        "route": "/tasks/a43adf63-2bea-49e7-9831-1830ef7a118a",
+        "state": "after an allowed permission and an answered question: muted activity lines with the decisions named",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "19c8974eca47a79fe111a6604effb36c585247c5db940ed5f01c7f35c3c03496",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "2c1e5cd9e91ec0a8ee9d982ce2374c270e802f8e2bba3ca69212689fc3477a41",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "chat-question",
+        "route": "/tasks/39563a22-e7ee-42fa-b927-4fdeab0c86c6",
+        "state": "a pending question card with options and a free-text field",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "937c5b8cd186794d6dbde0feadfd843acddc6021d3f0e2aba4a01a1c8e7e2eac",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "b8af9927bfd0155287548a3992790f5d9ff6d3b15e8bf26b5bfd69d6cd7b4503",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "chat-plan",
+        "route": "/tasks/d9ed1a3c-4726-4abc-8a32-fe55bb0b1235",
+        "state": "a pending plan card with approve and keep planning",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "bacc8b7f77d82fb13b86530db255aa0032e0536b690e462df278ba4581cf64af",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "74b66c57945ddbddb4ed97759c583ac7edc37d4cbdae3fc2e907dd6d719aaa33",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "ddfa2650d2b9555d54940fbf7360509735c8a9961835fba644ef382378075e69",
+    "verdict": "approve",
+    "scope": "6 screens cover the pane, labels, cards, activity, code copy, disabled Launch. Refusal pane (AC-10) inspected from the two supplementary screenshots (kept out of the bundle by 403 console errors): on desktop and phone a centred 'Chat is not available', a plain reason, a 44 px Try again, no composer, no overflow. Minor copy: the parenthetical repeats the reason. Disabled Resume not captured; it is class-only and tested. Not blocking. No design: judged by spec notes.",
+    "screens": {
+      "chat-empty": {
+        "desktop": {
+          "layout": "Chat column sits between Files and Info. Tab reads Files & Chat. The empty hint is centred. The composer is pinned at the bottom with send at the right and plus, mic, Default and Ask before edits below, as the spec notes require. Nothing is clipped.",
+          "usability": "Message field and send are clear and reachable. Header Launch shows a muted disabled look and stays legible, which meets E-12."
+        },
+        "phone": {
+          "layout": "Chat tab is active and labelled Chat. The composer fills the width with no horizontal overflow. Mode label is shortened to Ask.",
+          "usability": "Plus, mic, model and mode are about 44 px targets. Send is at the right. Launch shows disabled."
+        }
+      },
+      "chat-conversation": {
+        "desktop": {
+          "layout": "The user bubble is the only bubble, on the right. Claude's text is plain and full width, matching the quiet-feed note. The code block has a header row with ts and Copy. Nothing overflows. Header shows no Launch in Awaiting launch state, which is existing header logic outside the diff.",
+          "usability": "Copy is visible and labelled (AC-11). Code text is legible on dark."
+        },
+        "phone": {
+          "layout": "The exchange appears twice, which is a capture artefact. The code line is cut at the right edge inside the block. chat.css gives the pre overflow auto, so it scrolls inside the block and the page does not.",
+          "usability": "Copy stays reachable. Text is legible. The model chip is shortened with an ellipsis."
+        }
+      },
+      "chat-permission": {
+        "desktop": {
+          "layout": "Exactly one permission card sits directly above the composer (AC-3). The preview is wrapped in an inset box. Deny, Allow and Allow and accept edits for this session are shown. Claude is working... appears in the feed.",
+          "usability": "Allow is the primary filled button. Stop shows while the turn runs. Model and mode are greyed and disabled during the turn (AC-6)."
+        },
+        "phone": {
+          "layout": "The card spans the width above the composer. Buttons are about 44 px. Nothing overflows.",
+          "usability": "Deny and Allow are easy to hit. Stop and send are both reachable, as E-14 requires."
+        }
+      },
+      "chat-activity": {
+        "desktop": {
+          "layout": "Muted one-line activity rows, each with a chevron, sit between the bubbles and the plain replies: Edited 1 file \u00b7 Allowed: Wrote hello.txt, Answered: Which colour? Red. This matches AC-2 to AC-4.",
+          "usability": "Lines are legible and muted with enough contrast. The chevron signals they expand."
+        },
+        "phone": {
+          "layout": "Repeated exchange is a capture artefact. Lines fit at 390 px. The feed scrolls inside the pane above the composer.",
+          "usability": "Legible. Composer is reachable."
+        }
+      },
+      "chat-question": {
+        "desktop": {
+          "layout": "The Claude asks card shows a heading, Which colour?, radio options Red and Green with descriptions, an Other... free-text field and Send answer, as AC-4 requires. It sits in the centred column.",
+          "usability": "Send answer is visibly disabled until a choice is made. Options are large click targets."
+        },
+        "phone": {
+          "layout": "The card is full width. Options and buttons are at least 44 px. Nothing overflows. A second ask and working line below are the capture artefact.",
+          "usability": "Reachable and legible."
+        }
+      },
+      "chat-plan": {
+        "desktop": {
+          "layout": "The Claude has a plan card shows the plan list with Keep planning and Approve side by side (AC-4).",
+          "usability": "Approve is the filled primary button. Both are reachable."
+        },
+        "phone": {
+          "layout": "The card is full width with two 44 px buttons. Nothing overflows.",
+          "usability": "Clear and reachable."
+        }
+      }
+    }
+  }
+}

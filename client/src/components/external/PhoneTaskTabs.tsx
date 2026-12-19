@@ -9,6 +9,7 @@ import { useEffect } from "react";
 import { SegmentedControl, type Segment } from "../common/SegmentedControl";
 import { useMissionContext } from "../../hooks/useMissionContext";
 import type { PhoneTaskTab } from "../../hooks/useTaskDetailTabs";
+import { useTaskViewContext } from "../../contexts/TaskViewContext";
 import { TerminalExpandButton } from "./TerminalExpandButton";
 
 const TABS: Segment<PhoneTaskTab>[] = [
@@ -28,6 +29,7 @@ interface Props {
 
 export function PhoneTaskTabs({ taskId, value, onChange, onHidden }: Props) {
   // Same rule as MissionTabRow: hide Mission only on an explicit "no".
+  const chat = useTaskViewContext().view === "chat";
   const hideMission = useMissionContext(taskId).data?.missionTabVisible === false;
   useEffect(() => {
     if (hideMission && value === "mission") onHidden();
@@ -36,7 +38,7 @@ export function PhoneTaskTabs({ taskId, value, onChange, onHidden }: Props) {
   return (
     <div className="task-phone-tabs" data-testid="phone-task-tabs">
       <SegmentedControl
-        options={hideMission ? TABS.filter((t) => t.value !== "mission") : TABS}
+        options={(hideMission ? TABS.filter((t) => t.value !== "mission") : TABS).map((t) => (chat && t.value === "terminal" ? { ...t, label: "Chat" } : t))}
         value={value}
         onChange={onChange}
         label="Task views"

@@ -18,7 +18,9 @@ import { useLaunchTask } from "../../../hooks/useLaunchTask";
 import { useLaunchCoordinator } from "../../../contexts/LaunchCoordinatorContext";
 import { hasLaunchedBefore } from "../../../lib/taskLifecycle";
 import { resolveLaunchFailure, watchedJsonlPath } from "../../../lib/launchFailure";
+import { useTaskViewContext } from "../../../contexts/TaskViewContext";
 import { LaunchFailureNotice } from "../LaunchFailureNotice";
+import { CHAT_LAUNCH_REASON } from "./LaunchCTA";
 
 export function LaunchFailureRecovery({
   task,
@@ -29,12 +31,14 @@ export function LaunchFailureRecovery({
 }) {
   const launchMut = useLaunchTask();
   const coord = useLaunchCoordinator();
+  const view = useTaskViewContext().view;
+  const notTerminal = view !== "terminal"; // a chat (or a view still being decided) has no terminal to receive a launch (E-12)
   const failure = resolveLaunchFailure({ source: "task", state: task.state });
 
   const recover = useCallback(
     async (resume: boolean) => {
       onError?.(null);
-      if (launchMut.isPending || coord.pendingLaunch) return;
+      if (notTerminal || launchMut.isPending || coord.pendingLaunch) return;
       try {
         const { commands } = await launchMut.mutateAsync({ taskId: task.taskId, resume });
         coord.dispatchAutoLaunch(commands, resume);
@@ -42,7 +46,7 @@ export function LaunchFailureRecovery({
         onError?.(err instanceof Error ? err.message : String(err));
       }
     },
-    [launchMut, coord, task.taskId, onError],
+    [launchMut, coord, task.taskId, onError, notTerminal],
   );
 
   if (!failure) return null;
@@ -55,6 +59,9 @@ export function LaunchFailureRecovery({
       failure={failure}
       path={task.state === "jsonl_missing" ? watchedJsonlPath(task.sessionUuid) : undefined}
       busy={busy}
+      locked={notTerminal}
+      lockedTitle={view === "chat" ? CHAT_LAUNCH_REASON : undefined}
+      lockedNote={view === "chat" ? "This task runs as a chat. Write in the chat to continue." : undefined}
       actions={{
         // launch_failed: Retry re-runs the funnel (fresh only if the session-id
         // was never consumed; else Resume the existing session).

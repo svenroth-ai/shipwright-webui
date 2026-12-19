@@ -24,8 +24,11 @@ export async function handleClientFrame(ctx: FrameContext, frame: ChatClientFram
       const images = frame.images ?? [];
       if (frame.text.trim() === "" && images.length === 0) throw new ChatRefusal("invalid_frame", "an empty message");
       if (!images.every((p) => ctx.imageOk(p))) throw new ChatRefusal("image_not_allowed");
+      // A client id this session already accepted: the same send arriving twice (a retry after a lost acknowledgement) is dropped (D-1).
+      if (frame.clientId && session.hasAccepted(frame.clientId)) return;
       await ctx.ensureProcess();
-      ctx.write(session.addUserMessage(frame.text, images));
+      if (frame.clientId && session.hasAccepted(frame.clientId)) return; // an identical send got in while this one waited for the start
+      ctx.write(session.addUserMessage(frame.text, images, frame.clientId));
       return;
     }
     case "permission":
@@ -37,6 +40,8 @@ export async function handleClientFrame(ctx: FrameContext, frame: ChatClientFram
     case "plan":
       ctx.write(session.decidePlan(frame.id, frame.decision === "approve"));
       return;
+    case "ping":
+      return; // answered by the socket, never reaches the session
     case "end":
       ctx.end(); // allowed in every state, `starting` included
       return;
@@ -52,15 +57,20 @@ export async function handleClientFrame(ctx: FrameContext, frame: ChatClientFram
       return;
     case "set_mode":
       ChatSession.checkMode(frame.mode); // before every state check: bypassPermissions never reaches the CLI
-      if (!ctx.hasProcess()) throw new ChatRefusal("not_running");
+      if (session.meta().status === "starting") throw new ChatRefusal("turn_running", "the mode changes between turns");
+      if (!ctx.hasProcess()) { session.storeStartValue("mode", frame.mode); return; } // no process yet: the value is the start's (AC-13)
       if (session.isRunning) throw new ChatRefusal("turn_running", "the mode changes between turns");
       ctx.write(session.setMode(frame.mode));
       return;
-    case "set_model":
-      ChatSession.checkModel(frame.model);
-      if (!ctx.hasProcess()) throw new ChatRefusal("not_running");
+    case "set_model": {
+      const model = frame.model;
+      if (model !== null) ChatSession.checkModel(model);
+      if (session.meta().status === "starting") throw new ChatRefusal("turn_running", "the model changes between turns");
+      if (!ctx.hasProcess()) { session.storeStartValue("model", model); return; }
+      if (model === null) throw new ChatRefusal("invalid_model", "the default model can only be chosen before Claude has started"); // a live process cannot drop its model
       if (session.isRunning) throw new ChatRefusal("turn_running", "the model changes between turns");
-      ctx.write(session.setModel(frame.model));
+      ctx.write(session.setModel(model));
       return;
+    }
   }
 }

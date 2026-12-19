@@ -48,6 +48,9 @@ const REQUIRED_TOKENS = [
   'preview-session-manager',
   'path-guard',
   'gitignore-cache',
+  // FR-01.86 chat screen
+  'ChatPane',
+  'TaskCenterPane',
   // Iterate 4 (ADR-067) — embedded terminal
   'EmbeddedTerminal',
   'useTerminalSocket',

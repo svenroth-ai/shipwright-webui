@@ -59,6 +59,7 @@ export function wireChat(w: ChatWiringDeps): ChatManager {
   const centralRootFor = (t: { projectId?: string; cwd?: string }) => centralRootForTask(t, () => w.projectManager.getAll());
   const deps: ChatDeps = {
     getTask: (id) => w.store.get(id),
+    refreshTask: (id) => w.store.refreshRowFromDisk(id), // like the launch route: a claim written by the daemon must be seen
     // E-3: like the launch route, so a later terminal Launch resumes this session instead of re-creating it.
     markLaunched: (id) => markTaskLaunched(w.store, id), // a persist failure rejects; the manager turns it into a warning notice
     pty: { has: (id) => w.ptyManager.get(id) !== undefined, stoppingSince: (id) => w.ptyManager.stoppingSince(id), preflight: (id) => w.ptyManager.preflight(id) },

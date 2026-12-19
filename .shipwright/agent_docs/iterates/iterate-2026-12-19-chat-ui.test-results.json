@@ -1,0 +1,153 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-19-chat-ui",
+    "date": "2026-12-19",
+    "unit": {
+      "status": "passed",
+      "passed": 7498,
+      "skipped": 54,
+      "total": 7552
+    },
+    "integration": {
+      "status": "not_run"
+    },
+    "pgtap": {
+      "status": "not_run"
+    },
+    "e2e": {
+      "status": "passed",
+      "passed": 14,
+      "skipped": 0,
+      "total": 14
+    },
+    "design_fidelity": {
+      "status": "not_run"
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "AC-1 chat view mounts the chat in the terminal's place and creates no terminal",
+          "disposition": "tested",
+          "evidence": "client/src/pages/TaskDetailPage.chat.test.tsx, client/e2e/flows/chat-pane.spec.ts (PASSED)"
+        },
+        {
+          "behavior": "AC-2 setting absent or terminal, Codex task or claimed task shows the terminal and no chat element",
+          "disposition": "tested",
+          "evidence": "client/src/pages/TaskDetailPage.chat.test.tsx, client/e2e/flows/35-no-chat-panel.spec.ts (PASSED)"
+        },
+        {
+          "behavior": "AC-3 user bubble, streamed plain reply, one muted activity line that opens into steps and marks a failed step",
+          "disposition": "tested",
+          "evidence": "client/src/components/chat/ChatPane.test.tsx, chatToolSummary.test.ts, chatReducer.test.ts, client/e2e/flows/chat-pane.spec.ts (PASSED)"
+        },
+        {
+          "behavior": "AC-4 one permission card above the field, decided outcome as a muted line",
+          "disposition": "tested",
+          "evidence": "client/src/components/chat/ChatCards.test.tsx, chatToolSummary.test.ts, client/e2e/flows/chat-pane.spec.ts (PASSED)"
+        },
+        {
+          "behavior": "AC-5 question and plan cards; typed answer replaces a pick on single choice",
+          "disposition": "tested",
+          "evidence": "client/src/components/chat/ChatQuestionCard.test.tsx, ChatCards.test.tsx, client/e2e/flows/chat-pane.spec.ts (PASSED)"
+        },
+        {
+          "behavior": "AC-6 stop ends the turn; a message during a running turn is sent and marked as waiting",
+          "disposition": "tested",
+          "evidence": "client/src/components/chat/ChatComposer.test.tsx, ChatPane.test.tsx, client/e2e/flows/chat-pane.spec.ts (PASSED)"
+        },
+        {
+          "behavior": "AC-7 model and permission mode before the first message and between turns; no mode that skips all checks",
+          "disposition": "tested",
+          "evidence": "client/src/components/chat/ChatChips.test.tsx, chatModelMode.test.ts, server/src/chat/chat-engine-ui.test.ts, client/e2e/flows/chat-pane.spec.ts (PASSED)"
+        },
+        {
+          "behavior": "AC-8 image by plus button or paste reaches Claude; a refusal is shown in words",
+          "disposition": "tested",
+          "evidence": "client/src/components/chat/useChatDraft.test.tsx, chatImages.test.ts, client/e2e/flows/chat-pane.spec.ts (PASSED)"
+        },
+        {
+          "behavior": "AC-9 dictation writes into the field, no button without recognition, dismissible blocked notice",
+          "disposition": "tested",
+          "evidence": "client/src/components/chat/useChatSpeech.test.tsx, ChatComposer.test.tsx (PASSED)"
+        },
+        {
+          "behavior": "AC-10 reload and reconnect show the conversation with pending requests; notice while the connection is lost",
+          "disposition": "tested",
+          "evidence": "client/src/components/chat/useChatSocket.test.tsx, ChatPane.ack.test.tsx, client/e2e/flows/chat-pane.spec.ts (PASSED)"
+        },
+        {
+          "behavior": "AC-11 a chat that cannot start states the reason in words",
+          "disposition": "tested",
+          "evidence": "client/src/components/chat/chatRefusalText.test.ts, useChatSocket.test.tsx, client/e2e/flows/chat-pane.spec.ts (PASSED)"
+        },
+        {
+          "behavior": "AC-12 code block copy button in the chat; formatted text elsewhere unchanged",
+          "disposition": "tested",
+          "evidence": "client/src/components/external/MarkdownText.chat.test.tsx, client/e2e/flows/chat-pane.spec.ts (PASSED)"
+        },
+        {
+          "behavior": "AC-13 no horizontal scrolling and large controls on a phone; centred column on a wide screen",
+          "disposition": "tested",
+          "evidence": "client/src/components/chat/ChatPane.test.tsx, client/e2e/flows/chat-pane.spec.ts (PASSED)"
+        },
+        {
+          "behavior": "E-24 the header stop entry ends a live chat, also without a terminal",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-terminal-entry.test.ts, client/e2e/flows/chat-pane.spec.ts (PASSED)"
+        },
+        {
+          "behavior": "A message is written to Claude once: repeated id dropped, socket closed during the start, lost acknowledgement reconciled",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-engine-dedupe.test.ts, client/src/components/chat/ChatPane.ack.test.tsx (PASSED)"
+        },
+        {
+          "behavior": "Launch entry points are inert for a chat task (header buttons, launch-failure recovery, design gate)",
+          "disposition": "tested",
+          "evidence": "client/src/components/external/TaskDetailHeader/chatMode.test.tsx, launchGuards.chat.test.tsx, client/e2e/flows/chat-pane.spec.ts (PASSED)"
+        },
+        {
+          "behavior": "Wire types: the page's mirror equals the server's, and recorded frames replay to the same conversation",
+          "disposition": "tested",
+          "evidence": "server/src/test/chat-types-mirror.test.ts, server/src/chat/chat-frames-record.test.ts, client/src/components/chat/chatReducer.test.ts (PASSED)"
+        },
+        {
+          "behavior": "Integration: page, socket, engine and stand-in CLI compose in a real browser on desktop and phone",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/chat-pane.spec.ts, client/e2e/flows/chat-engine-ws.spec.ts (PASSED)",
+          "category": "integration"
+        }
+      ],
+      "counts": {
+        "testable": 18,
+        "tested": 18,
+        "untestable": 0,
+        "untested_testable": 0
+      },
+      "enumeration_basis": {
+        "acs": 13,
+        "covered_acs": 13
+      }
+    },
+    "surface_verification": {
+      "surface": "web",
+      "runner": "npm.cmd --prefix client run test:e2e:chromium -- e2e/flows/chat-pane.spec.ts e2e/flows/chat-engine-ws.spec.ts e2e/flows/35-no-chat-panel.spec.ts",
+      "exit_code": 0,
+      "tests_run": 14,
+      "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\chat-ui\\.shipwright\\runs\\iterate-2026-12-19-chat-ui\\surface_verification.log",
+      "timestamp": "2026-12-19T16:08:51.808Z",
+      "attempts": 1
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-19-chat-ui",
+    "commit": "c059b0c628674530e1a6dd15155913bfcd3ca8df",
+    "dirty": false,
+    "base": null,
+    "release": null
+  }
+}

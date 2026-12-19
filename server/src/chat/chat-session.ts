@@ -23,6 +23,9 @@ type Without<T, K extends string> = T extends unknown ? Omit<T, K> : never;
 type FrameBody = Without<Exclude<ChatServerFrame, { type: "error" }>, "seq">;
 type Kind<K extends ChatItem["kind"]> = Extract<ChatItem, { kind: K }>;
 
+/** How many accepted client ids a session remembers. */
+const ACCEPTED_IDS = 200;
+
 export class ChatSession {
   readonly items: ChatItem[] = [];
   private readonly byId = new Map<string, ChatItem>();
@@ -30,6 +33,8 @@ export class ChatSession {
   private readonly reducer = new CliEventReducer(this);
   /** Control requests we sent and still await an answer for: request id -> what they change. */
   private readonly controls = new Map<string, "model" | "mode" | "interrupt">();
+  /** Client ids of the sends this session accepted (the last ACCEPTED_IDS): a send with a known id is a duplicate (D-1). */
+  private readonly acceptedIds = new Set<string>();
   private seq = 0;
   private readonly budget = new SessionBudget();
   private diagnosticItems = 0;
@@ -170,11 +175,17 @@ export class ChatSession {
   }
 
   // ---- the user's side: each returns the stdin line the manager writes ----------------------------
-  addUserMessage(text: string, imagePaths: string[] = []): string {
+  hasAccepted(clientId: string): boolean { return this.acceptedIds.has(clientId); }
+
+  addUserMessage(text: string, imagePaths: string[] = [], clientId?: string): string {
     this.assertLive();
+    if (clientId) {
+      this.acceptedIds.add(clientId);
+      if (this.acceptedIds.size > ACCEPTED_IDS) this.acceptedIds.delete(this.acceptedIds.values().next().value as string); // oldest first
+    }
     const clean = text.trim();
     const names = imagePaths.map((p) => p.replace(/^.*[\\/]/, ""));
-    this.add({ kind: "user", id: `u-${randomUUID()}`, text: clean, ts: this.now(), ...(names.length > 0 ? { images: names } : {}), ...(this.status === "running" ? { queued: true } : {}) });
+    this.add({ kind: "user", id: `u-${randomUUID()}`, text: clean, ts: this.now(), ...(names.length > 0 ? { images: names } : {}), ...(clientId ? { clientId } : {}), ...(this.status === "running" ? { queued: true } : {}) });
     const attach = imagePaths.map((p) => `[Attached image: ${p}]`).join("\n");
     return encodeUserMessage(attach === "" ? clean : `${clean}${clean === "" ? "" : "\n\n"}${attach}`);
   }
@@ -209,7 +220,7 @@ export class ChatSession {
 
   static checkModel(model: string): string {
     const clean = model.trim();
-    if (clean === "" || clean.length > 100 || !/^[A-Za-z0-9._:\-[\]]+$/.test(clean)) throw new ChatRefusal("invalid_model");
+    if (clean === "" || clean.startsWith("-") || clean.length > 100 || !/^[A-Za-z0-9._:\-[\]]+$/.test(clean)) throw new ChatRefusal("invalid_model");
     return clean;
   }
 
@@ -229,10 +240,21 @@ export class ChatSession {
     return encodeSetModel(id, clean);
   }
 
-  /** After an end: the same conversation, ready for a new process (resume). Items stay; controls and pending state do not. */
-  revive(): void {
+  /**
+   * Before a process exists: remember the mode / model the next start uses (AC-13) and tell the attached tabs (E-6).
+   * While a start is under way the value would be lost, so it is refused like a change during a turn.
+   */
+  storeStartValue(kind: "mode" | "model", raw: string | null): void {
+    if (this.status === "starting") throw new ChatRefusal("turn_running", `the ${kind} changes between turns`);
+    if (kind === "mode") this.mode = ChatSession.checkMode(raw ?? "");
+    else this.model = raw === null ? null : ChatSession.checkModel(raw); // null clears the stored start model: the process starts without a model argument (E-17)
+    this.emit({ type: "status", meta: this.meta() });
+  }
+
+  /** After an end: the same conversation, ready for a new process (resume). Items stay; controls and pending state do not. `next` lets a start go straight to `starting` (one status frame, AC-13). */
+  revive(next: "idle" | "starting" = "idle"): void {
     if (this.status !== "ended") return;
-    this.status = "idle";
+    this.status = next;
     this.endedReason = undefined;
     this.controls.clear();
     this.emit({ type: "status", meta: this.meta() });

@@ -3,8 +3,6 @@
  * and mirrors the front tab's path back for the tree highlight. Regression guards: no chat composer (DO-NOT #3) and
  * no webui-side `claude --resume` (DO-NOT #5). */
 import {
-  Suspense,
-  lazy,
   useCallback,
   useEffect,
   useRef,
@@ -16,8 +14,9 @@ import { useExternalTask } from "../hooks/useExternalTasks";
 import { useTaskTranscript } from "../hooks/useTaskTranscript";
 import { TaskDetailHeader } from "../components/external/TaskDetailHeader";
 import { TaskDetailThreePane } from "../components/external/TaskDetailThreePane";
-import { FocusModeToggle } from "../components/external/FocusModeToggle";
-import { ViewerToggle } from "../components/external/ViewerToggle";
+import { TaskCenterPane } from "../components/external/TaskCenterPane";
+import { TaskViewContext } from "../contexts/TaskViewContext";
+import { useTaskView } from "../hooks/useTaskView";
 import { FilesCard, ViewCard } from "../components/external/FilesTerminalSides";
 import { useTerminalFileOpen } from "../hooks/useTerminalFileOpen";
 import type { ViewerTarget } from "../lib/viewerTarget";
@@ -29,20 +28,10 @@ import { parseMissionIntent, parseTerminalFocusIntent } from "../lib/taskDeepLin
 import { useTerminalFocusHotkey } from "../hooks/useTerminalFocusHotkey";
 import { useTaskDetailLayout } from "../hooks/useTaskDetailLayout";
 import { useTaskDetailTabs } from "../hooks/useTaskDetailTabs";
-import { useTerminalNotices } from "../components/external/TerminalNotices";
 import { PhoneTaskTabs } from "../components/external/PhoneTaskTabs";
 import type { RightSegment } from "../components/external/compactPane";
 
-// Lazy-load the xterm bundle so the ~120 KB gz only ships when a TaskDetail
-// actually opens (external review F6).
-const EmbeddedTerminal = lazy(() =>
-  import("../components/terminal/EmbeddedTerminal").then((m) => ({
-    default: m.EmbeddedTerminal,
-  })),
-);
-
 import type { EmbeddedTerminalHandle } from "../components/terminal/EmbeddedTerminal";
-import { PrivacyDisclosureFooter } from "../components/external/TerminalPrivacyFooter";
 import { MissionBody } from "../components/external/mission/MissionBody";
 import { MissionTabRow } from "../components/external/mission/MissionTabRow";
 import { EditorHost } from "../components/external/SmartViewer/EditorHost";
@@ -66,6 +55,7 @@ function TaskDetailPageBody() {
   const location = useLocation();
   const navigate = useNavigate();
   const { data: task, error } = useExternalTask(taskId);
+  const taskView = useTaskView(task); // decided once per mount and task (FR-01.86, E-9, E-10)
   const transcript = useTaskTranscript(taskId ?? null);
   const [activePath, setActivePath] = useState<string | null>(null);
   const [viewerRequest, setViewerRequest] = useState<{ target: ViewerTarget; nonce: number } | null>(null);
@@ -83,21 +73,6 @@ function TaskDetailPageBody() {
   const [missionKeptFor, setMissionKeptFor] = useState<string | null>(null);
   if ((phone || tablet) && missionShown && taskId && missionKeptFor !== taskId) setMissionKeptFor(taskId);
   const mountMission = missionShown || ((phone || tablet) && missionKeptFor === taskId);
-  // Iterate v0.8.2 AC-7/8/9 — terminal ready-envelope metadata surfaced
-  // by EmbeddedTerminal via onTerminalMeta. Drives the conditional
-  // disclosure footer (AC-8) + retention copy interpolation (AC-9).
-  const [terminalMeta, setTerminalMeta] = useState<{
-    replayOnly: boolean | null;
-    scrollbackBytes: number | null;
-    retentionDays: number | null;
-    scrollbackDir: string | null;
-  }>({
-    replayOnly: null,
-    scrollbackBytes: null,
-    retentionDays: null,
-    scrollbackDir: null,
-  });
-
   // ADR-068-A1: when a pendingLaunch is dispatched (by TaskDetailHeader's
   // CTA), flip to the Terminal tab + mark a focus pending. The
   // EmbeddedTerminal then consumes pendingLaunch via context, awaits
@@ -190,6 +165,7 @@ function TaskDetailPageBody() {
   useEffect(() => {
     if (!taskId) return;
     if (typeof window === "undefined") return;
+    if (taskView.view === "pending") return; // the entry survives until the terminal is there (FR-01.86, E-9)
     const key = `webui:pending-auto-launch:${taskId}`;
     let raw: string | null;
     try {
@@ -210,7 +186,7 @@ function TaskDetailPageBody() {
         window.sessionStorage.removeItem(key);
         return;
       }
-      if (parsed.commands) {
+      if (parsed.commands && taskView.view === "terminal") { // a chat starts no terminal: the entry is dropped (E-12)
         coord.dispatchAutoLaunch(parsed.commands, parsed.resume === true);
       }
     } catch {
@@ -225,7 +201,7 @@ function TaskDetailPageBody() {
     // Run once on mount per taskId; the coord dispatch + EmbeddedTerminal
     // effect handles the rest.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [taskId]);
+  }, [taskId, taskView.view]);
   // Drives the readiness handshake: when the terminal reports ready=true
   // and a focus is pending, focus xterm. Single retry on next ready
   // transition keeps it simple — no busy loop. Reader-role tabs cancel
@@ -280,8 +256,6 @@ function TaskDetailPageBody() {
     // Also on a task switch: task A's pending reader-cancel must not fire against task B's launch.
   }, [taskId]);
 
-  const terminalNotices = useTerminalNotices(taskId);
-
   // A21 (FR-01.65): `t` focuses the terminal + enters focus mode; Esc leaves.
   // Fence-guarded — inert while the terminal itself has focus (bytes reach the
   // pty). Focus mode is the EXISTING A18 maximize toggle (no parallel hide path).
@@ -327,6 +301,7 @@ function TaskDetailPageBody() {
   }
 
   return (
+    <TaskViewContext.Provider value={taskView}>
     <div
       className="flex h-full min-h-0 flex-col"
       data-testid="task-detail-page"
@@ -366,66 +341,14 @@ function TaskDetailPageBody() {
           visible={tabs.workspaceShown}
           left={<FilesCard task={task} selectedPath={activePath} onSelect={handleSelect} />}
           center={
-            <section
-              className="ft-card ft-term flex h-full min-h-0 flex-col"
-              data-testid="task-detail-center"
-            >
-              {/* Terminal is the sole center-pane surface (iterate-2026-08-13-
-                  mission-mobile-visual retired the Transcript sub-tab — Mission's
-                  activity feed now covers that ground). The greyed .ft-head band
-                  stays for FocusModeToggle; role="tab" is deliberately NOT kept
-                  as a decorative one-item tablist. */}
-              {!phone && <div
-                className="ft-head text-[12px]"
-                data-testid="task-detail-center-header"
-              >
-                {/* Maximize terminal (A18): collapses both side cards via the
-                    existing useThreePaneLayout collapse→resize path. */}
-                <span className="ft-title">Terminal</span>
-                <ViewerToggle /><FocusModeToggle />
-              </div>}
-              <div
-                id="task-center-panel-terminal"
-                className="relative min-h-0 flex-1"
-                data-testid="task-detail-terminal"
-              >
-                <Suspense
-                  fallback={
-                    <div className="p-4 text-xs text-[var(--color-muted,#6b7280)]">
-                      Loading terminal…
-                    </div>
-                  }
-                >
-                  {taskId ? (
-                    <EmbeddedTerminal
-                      ref={terminalRef}
-                      taskId={taskId}
-                      taskState={task.state}
-                      active={terminalActive}
-                      layoutRevision={phone ? "compact" : "desktop"}
-                      onReadyChange={handleTerminalReady}
-                      onGitignoreSuggestion={terminalNotices.onGitignoreSuggestion}
-                      onPasteImageError={terminalNotices.onPasteImageError}
-                      onTerminalMeta={setTerminalMeta}
-                      fileLinks={terminalFileLinks}
-                    />
-                  ) : null}
-                </Suspense>
-                {terminalNotices.notices}
-                {/* ADR-068-A1 AC-15 + iterate v0.8.2 AC-8/AC-9: privacy
-                    disclosure (compact, dismissible). Renders only when
-                    the server reports scrollbackBytes > 0 for this task
-                    (AC-8). Retention copy interpolates the actual TTL +
-                    resolved scrollback dir from the ready envelope (AC-9).
-                    "Clear history" affordance still routes through the
-                    "..." menu. */}
-                <PrivacyDisclosureFooter
-                  scrollbackBytes={terminalMeta.scrollbackBytes}
-                  retentionDays={terminalMeta.retentionDays}
-                  scrollbackDir={terminalMeta.scrollbackDir}
-                />
-              </div>
-            </section>
+            <TaskCenterPane
+              task={task}
+              phone={phone}
+              active={terminalActive}
+              terminalRef={terminalRef}
+              onReadyChange={handleTerminalReady}
+              fileLinks={terminalFileLinks}
+            />
           }
           right={
             <ViewCard
@@ -444,5 +367,6 @@ function TaskDetailPageBody() {
         />
       </div>
     </div>
+    </TaskViewContext.Provider>
   );
 }

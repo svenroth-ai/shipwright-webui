@@ -3,6 +3,8 @@
  * A session is a long-lived child process and a stream the browser reads, so
  * nothing in it may grow without a bound.
  */
+import { CHAT_INBOUND_FRAME_BYTES } from "./chat-types.js";
+
 export const CHAT_LIMITS = {
   /** One tool-result body per item. */
   toolResultBytes: 64 * 1024,
@@ -13,7 +15,7 @@ export const CHAT_LIMITS = {
   /** The stderr ring kept for the "process ended" notice. */
   stderrBytes: 16 * 1024,
   /** One inbound WebSocket frame, checked before it is parsed. */
-  inboundFrameBytes: 256 * 1024,
+  inboundFrameBytes: CHAT_INBOUND_FRAME_BYTES,
   /**
    * A client whose send buffer stays over this is closed. A snapshot carries the WHOLE retained conversation
    * (at most `sessionBudgetBytes`, larger once JSON-escaped), so this is three times the budget: attaching to a

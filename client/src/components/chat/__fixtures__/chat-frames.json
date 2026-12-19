@@ -1,0 +1,703 @@
+{
+ "frames": [
+  {
+   "type": "snapshot",
+   "seq": 0,
+   "meta": {
+    "taskId": "t1",
+    "status": "idle",
+    "model": null,
+    "mode": null,
+    "sessionId": 0,
+    "unknownLines": 0
+   },
+   "items": []
+  },
+  {
+   "type": "status",
+   "meta": {
+    "taskId": "t1",
+    "status": "starting",
+    "model": null,
+    "mode": null,
+    "sessionId": 0,
+    "unknownLines": 0
+   },
+   "seq": 1
+  },
+  {
+   "type": "item_added",
+   "item": {
+    "kind": "user",
+    "id": "u-1",
+    "text": "hello",
+    "ts": 0
+   },
+   "seq": 2
+  },
+  {
+   "type": "status",
+   "meta": {
+    "taskId": "t1",
+    "status": "starting",
+    "model": "claude-fake-1",
+    "mode": "default",
+    "sessionId": 0,
+    "unknownLines": 0
+   },
+   "seq": 3
+  },
+  {
+   "type": "status",
+   "meta": {
+    "taskId": "t1",
+    "status": "running",
+    "model": "claude-fake-1",
+    "mode": "default",
+    "sessionId": 0,
+    "unknownLines": 0
+   },
+   "seq": 4
+  },
+  {
+   "type": "item_added",
+   "item": {
+    "kind": "assistant_text",
+    "id": "msg_0001:0",
+    "text": "",
+    "done": false
+   },
+   "seq": 5
+  },
+  {
+   "type": "item_updated",
+   "id": "msg_0001:0",
+   "kind": "assistant_text",
+   "appendText": "Hello fr",
+   "seq": 6
+  },
+  {
+   "type": "item_updated",
+   "id": "msg_0001:0",
+   "kind": "assistant_text",
+   "appendText": "om the s",
+   "seq": 7
+  },
+  {
+   "type": "item_updated",
+   "id": "msg_0001:0",
+   "kind": "assistant_text",
+   "appendText": "tand-in",
+   "seq": 8
+  },
+  {
+   "type": "item_updated",
+   "id": "msg_0001:0",
+   "kind": "assistant_text",
+   "patch": {
+    "done": true
+   },
+   "seq": 9
+  },
+  {
+   "type": "item_updated",
+   "id": "msg_0001:0",
+   "kind": "assistant_text",
+   "patch": {
+    "done": true
+   },
+   "seq": 10
+  },
+  {
+   "type": "turn_end",
+   "ok": true,
+   "subtype": "success",
+   "usage": {
+    "inputTokens": 10,
+    "outputTokens": 5,
+    "cacheReadTokens": 0,
+    "cacheCreationTokens": 0
+   },
+   "costUsd": 0.001,
+   "durationMs": 0,
+   "seq": 11
+  },
+  {
+   "type": "status",
+   "meta": {
+    "taskId": "t1",
+    "status": "idle",
+    "model": "claude-fake-1",
+    "mode": "default",
+    "sessionId": 0,
+    "unknownLines": 0
+   },
+   "seq": 12
+  },
+  {
+   "type": "item_added",
+   "item": {
+    "kind": "user",
+    "id": "u-2",
+    "text": "write",
+    "ts": 0
+   },
+   "seq": 13
+  },
+  {
+   "type": "status",
+   "meta": {
+    "taskId": "t1",
+    "status": "idle",
+    "model": "claude-fake-1",
+    "mode": "default",
+    "sessionId": 0,
+    "unknownLines": 0
+   },
+   "seq": 14
+  },
+  {
+   "type": "status",
+   "meta": {
+    "taskId": "t1",
+    "status": "running",
+    "model": "claude-fake-1",
+    "mode": "default",
+    "sessionId": 0,
+    "unknownLines": 0
+   },
+   "seq": 15
+  },
+  {
+   "type": "item_added",
+   "item": {
+    "kind": "permission",
+    "id": "req:req_0003",
+    "toolName": "Write",
+    "input": {
+     "file_path": "hello.txt",
+     "content": "hi"
+    },
+    "state": "pending",
+    "suggestions": [
+     {
+      "type": "setMode",
+      "mode": "acceptEdits",
+      "destination": "session"
+     }
+    ]
+   },
+   "seq": 16
+  },
+  {
+   "type": "item_updated",
+   "id": "req:req_0003",
+   "kind": "permission",
+   "patch": {
+    "state": "allowed"
+   },
+   "seq": 17
+  },
+  {
+   "type": "item_added",
+   "item": {
+    "kind": "tool",
+    "id": "toolu_0002",
+    "name": "Write",
+    "input": {
+     "file_path": "hello.txt",
+     "content": "hi"
+    },
+    "status": "running"
+   },
+   "seq": 18
+  },
+  {
+   "type": "item_updated",
+   "id": "toolu_0002",
+   "kind": "tool",
+   "patch": {
+    "status": "done",
+    "result": "File created"
+   },
+   "seq": 19
+  },
+  {
+   "type": "item_added",
+   "item": {
+    "kind": "assistant_text",
+    "id": "msg_0006:0",
+    "text": "",
+    "done": false
+   },
+   "seq": 20
+  },
+  {
+   "type": "item_updated",
+   "id": "msg_0006:0",
+   "kind": "assistant_text",
+   "appendText": "wri",
+   "seq": 21
+  },
+  {
+   "type": "item_updated",
+   "id": "msg_0006:0",
+   "kind": "assistant_text",
+   "appendText": "tte",
+   "seq": 22
+  },
+  {
+   "type": "item_updated",
+   "id": "msg_0006:0",
+   "kind": "assistant_text",
+   "appendText": "n",
+   "seq": 23
+  },
+  {
+   "type": "item_updated",
+   "id": "msg_0006:0",
+   "kind": "assistant_text",
+   "patch": {
+    "done": true
+   },
+   "seq": 24
+  },
+  {
+   "type": "item_updated",
+   "id": "msg_0006:0",
+   "kind": "assistant_text",
+   "patch": {
+    "done": true
+   },
+   "seq": 25
+  },
+  {
+   "type": "turn_end",
+   "ok": true,
+   "subtype": "success",
+   "usage": {
+    "inputTokens": 10,
+    "outputTokens": 5,
+    "cacheReadTokens": 0,
+    "cacheCreationTokens": 0
+   },
+   "costUsd": 0.001,
+   "durationMs": 0,
+   "seq": 26
+  },
+  {
+   "type": "status",
+   "meta": {
+    "taskId": "t1",
+    "status": "idle",
+    "model": "claude-fake-1",
+    "mode": "default",
+    "sessionId": 0,
+    "unknownLines": 0
+   },
+   "seq": 27
+  },
+  {
+   "type": "item_added",
+   "item": {
+    "kind": "user",
+    "id": "u-3",
+    "text": "ask",
+    "ts": 0
+   },
+   "seq": 28
+  },
+  {
+   "type": "status",
+   "meta": {
+    "taskId": "t1",
+    "status": "idle",
+    "model": "claude-fake-1",
+    "mode": "default",
+    "sessionId": 0,
+    "unknownLines": 0
+   },
+   "seq": 29
+  },
+  {
+   "type": "status",
+   "meta": {
+    "taskId": "t1",
+    "status": "running",
+    "model": "claude-fake-1",
+    "mode": "default",
+    "sessionId": 0,
+    "unknownLines": 0
+   },
+   "seq": 30
+  },
+  {
+   "type": "item_added",
+   "item": {
+    "kind": "question",
+    "id": "req:req_0007",
+    "questions": [
+     {
+      "question": "Which colour?",
+      "header": "Colour",
+      "multiSelect": false,
+      "options": [
+       {
+        "label": "Red",
+        "description": "r"
+       },
+       {
+        "label": "Green",
+        "description": "g"
+       }
+      ]
+     }
+    ],
+    "state": "pending"
+   },
+   "seq": 31
+  },
+  {
+   "type": "item_updated",
+   "id": "req:req_0007",
+   "kind": "question",
+   "patch": {
+    "state": "answered",
+    "answers": {
+     "Which colour?": "Green"
+    }
+   },
+   "seq": 32
+  },
+  {
+   "type": "item_added",
+   "item": {
+    "kind": "assistant_text",
+    "id": "msg_0009:0",
+    "text": "",
+    "done": false
+   },
+   "seq": 33
+  },
+  {
+   "type": "item_updated",
+   "id": "msg_0009:0",
+   "kind": "assistant_text",
+   "appendText": "you chose {\"",
+   "seq": 34
+  },
+  {
+   "type": "item_updated",
+   "id": "msg_0009:0",
+   "kind": "assistant_text",
+   "appendText": "Which colour",
+   "seq": 35
+  },
+  {
+   "type": "item_updated",
+   "id": "msg_0009:0",
+   "kind": "assistant_text",
+   "appendText": "?\":\"Green\"}",
+   "seq": 36
+  },
+  {
+   "type": "item_updated",
+   "id": "msg_0009:0",
+   "kind": "assistant_text",
+   "patch": {
+    "done": true
+   },
+   "seq": 37
+  },
+  {
+   "type": "item_updated",
+   "id": "msg_0009:0",
+   "kind": "assistant_text",
+   "patch": {
+    "done": true
+   },
+   "seq": 38
+  },
+  {
+   "type": "turn_end",
+   "ok": true,
+   "subtype": "success",
+   "usage": {
+    "inputTokens": 10,
+    "outputTokens": 5,
+    "cacheReadTokens": 0,
+    "cacheCreationTokens": 0
+   },
+   "costUsd": 0.001,
+   "durationMs": 0,
+   "seq": 39
+  },
+  {
+   "type": "status",
+   "meta": {
+    "taskId": "t1",
+    "status": "idle",
+    "model": "claude-fake-1",
+    "mode": "default",
+    "sessionId": 0,
+    "unknownLines": 0
+   },
+   "seq": 40
+  },
+  {
+   "type": "item_added",
+   "item": {
+    "kind": "user",
+    "id": "u-4",
+    "text": "plan",
+    "ts": 0
+   },
+   "seq": 41
+  },
+  {
+   "type": "status",
+   "meta": {
+    "taskId": "t1",
+    "status": "idle",
+    "model": "claude-fake-1",
+    "mode": "default",
+    "sessionId": 0,
+    "unknownLines": 0
+   },
+   "seq": 42
+  },
+  {
+   "type": "status",
+   "meta": {
+    "taskId": "t1",
+    "status": "running",
+    "model": "claude-fake-1",
+    "mode": "default",
+    "sessionId": 0,
+    "unknownLines": 0
+   },
+   "seq": 43
+  },
+  {
+   "type": "item_added",
+   "item": {
+    "kind": "plan",
+    "id": "req:req_0010",
+    "plan": "1. do the thing",
+    "input": {
+     "plan": "1. do the thing"
+    },
+    "state": "pending"
+   },
+   "seq": 44
+  },
+  {
+   "type": "item_updated",
+   "id": "req:req_0010",
+   "kind": "plan",
+   "patch": {
+    "state": "approved"
+   },
+   "seq": 45
+  },
+  {
+   "type": "item_added",
+   "item": {
+    "kind": "assistant_text",
+    "id": "msg_0012:0",
+    "text": "",
+    "done": false
+   },
+   "seq": 46
+  },
+  {
+   "type": "item_updated",
+   "id": "msg_0012:0",
+   "kind": "assistant_text",
+   "appendText": "plan ",
+   "seq": 47
+  },
+  {
+   "type": "item_updated",
+   "id": "msg_0012:0",
+   "kind": "assistant_text",
+   "appendText": "appro",
+   "seq": 48
+  },
+  {
+   "type": "item_updated",
+   "id": "msg_0012:0",
+   "kind": "assistant_text",
+   "appendText": "ved",
+   "seq": 49
+  },
+  {
+   "type": "item_updated",
+   "id": "msg_0012:0",
+   "kind": "assistant_text",
+   "patch": {
+    "done": true
+   },
+   "seq": 50
+  },
+  {
+   "type": "item_updated",
+   "id": "msg_0012:0",
+   "kind": "assistant_text",
+   "patch": {
+    "done": true
+   },
+   "seq": 51
+  },
+  {
+   "type": "turn_end",
+   "ok": true,
+   "subtype": "success",
+   "usage": {
+    "inputTokens": 10,
+    "outputTokens": 5,
+    "cacheReadTokens": 0,
+    "cacheCreationTokens": 0
+   },
+   "costUsd": 0.001,
+   "durationMs": 0,
+   "seq": 52
+  },
+  {
+   "type": "status",
+   "meta": {
+    "taskId": "t1",
+    "status": "idle",
+    "model": "claude-fake-1",
+    "mode": "default",
+    "sessionId": 0,
+    "unknownLines": 0
+   },
+   "seq": 53
+  },
+  {
+   "type": "snapshot",
+   "seq": 53,
+   "meta": {
+    "taskId": "t1",
+    "status": "idle",
+    "model": "claude-fake-1",
+    "mode": "default",
+    "sessionId": 0,
+    "unknownLines": 0
+   },
+   "items": [
+    {
+     "kind": "user",
+     "id": "u-1",
+     "text": "hello",
+     "ts": 0
+    },
+    {
+     "kind": "assistant_text",
+     "id": "msg_0001:0",
+     "text": "Hello from the stand-in",
+     "done": true
+    },
+    {
+     "kind": "user",
+     "id": "u-2",
+     "text": "write",
+     "ts": 0
+    },
+    {
+     "kind": "permission",
+     "id": "req:req_0003",
+     "toolName": "Write",
+     "input": {
+      "file_path": "hello.txt",
+      "content": "hi"
+     },
+     "state": "allowed",
+     "suggestions": [
+      {
+       "type": "setMode",
+       "mode": "acceptEdits",
+       "destination": "session"
+      }
+     ]
+    },
+    {
+     "kind": "tool",
+     "id": "toolu_0002",
+     "name": "Write",
+     "input": {
+      "file_path": "hello.txt",
+      "content": "hi"
+     },
+     "status": "done",
+     "result": "File created"
+    },
+    {
+     "kind": "assistant_text",
+     "id": "msg_0006:0",
+     "text": "written",
+     "done": true
+    },
+    {
+     "kind": "user",
+     "id": "u-3",
+     "text": "ask",
+     "ts": 0
+    },
+    {
+     "kind": "question",
+     "id": "req:req_0007",
+     "questions": [
+      {
+       "question": "Which colour?",
+       "header": "Colour",
+       "multiSelect": false,
+       "options": [
+        {
+         "label": "Red",
+         "description": "r"
+        },
+        {
+         "label": "Green",
+         "description": "g"
+        }
+       ]
+      }
+     ],
+     "state": "answered",
+     "answers": {
+      "Which colour?": "Green"
+     }
+    },
+    {
+     "kind": "assistant_text",
+     "id": "msg_0009:0",
+     "text": "you chose {\"Which colour?\":\"Green\"}",
+     "done": true
+    },
+    {
+     "kind": "user",
+     "id": "u-4",
+     "text": "plan",
+     "ts": 0
+    },
+    {
+     "kind": "plan",
+     "id": "req:req_0010",
+     "plan": "1. do the thing",
+     "input": {
+      "plan": "1. do the thing"
+     },
+     "state": "approved"
+    },
+    {
+     "kind": "assistant_text",
+     "id": "msg_0012:0",
+     "text": "plan approved",
+     "done": true
+    }
+   ]
+  }
+ ]
+}

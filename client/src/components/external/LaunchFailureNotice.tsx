@@ -41,6 +41,11 @@ export interface LaunchFailureNoticeProps {
   actions?: Partial<Record<LaunchFailureAction, LaunchFailureActionConfig>>;
   /** Disables Retry while a re-launch is in flight. */
   busy?: boolean;
+  /** Both actions are inert (the surface cannot launch right now); `lockedTitle` says why when there is a reason. */
+  locked?: boolean;
+  lockedTitle?: string;
+  /** Visible muted text under the actions while locked (a tooltip never shows on touch). */
+  lockedNote?: string;
   /** testid base: the notice is `<testId>`, actions are `<testId>-<action>`. */
   testId: string;
   className?: string;
@@ -70,6 +75,9 @@ export function LaunchFailureNotice({
   path,
   actions = {},
   busy = false,
+  locked = false,
+  lockedTitle,
+  lockedNote,
   testId,
   className = "",
 }: LaunchFailureNoticeProps) {
@@ -129,13 +137,13 @@ export function LaunchFailureNotice({
             if (!cfg || (!cfg.onClick && !cfg.href)) return null;
             const Ico = ICON[action];
             const label = cfg.label ?? DEFAULT_LABEL[action];
-            const disabled = action === "retry" && busy;
+            const disabled = (action === "retry" && busy) || locked;
             const cls =
               "inline-flex items-center gap-1 rounded-[6px] border border-[var(--color-border,#e0dbd4)] bg-[var(--color-surface,#fff)] px-2 py-1 text-[12px] font-medium text-[var(--color-text,#111827)] transition enabled:hover:bg-[var(--color-muted-bg,#ede8e1)] disabled:cursor-not-allowed disabled:opacity-50";
             const inner = (
               <>
                 <Ico size={12} aria-hidden />
-                {disabled && action === "retry" ? "Retrying…" : label}
+                {action === "retry" && busy ? "Retrying…" : label}
               </>
             );
             if (cfg.href) {
@@ -151,6 +159,7 @@ export function LaunchFailureNotice({
                 type="button"
                 onClick={cfg.onClick}
                 disabled={disabled}
+                title={locked ? lockedTitle : undefined}
                 data-testid={`${testId}-${action}`}
                 className={cls}
               >
@@ -160,6 +169,7 @@ export function LaunchFailureNotice({
           })}
         </div>
       )}
+      {locked && lockedNote && <p className="m-0 text-[12px] text-[var(--color-muted,#6b7280)]" data-testid={`${testId}-locked-note`}>{lockedNote}</p>}
     </div>
   );
 }

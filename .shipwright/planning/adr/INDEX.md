@@ -105,3 +105,4 @@ _Regenerate:_ `uv run {shared_root}/scripts/tools/rebuild_adr_index.py --project
 - [Settings pages share one card structure and visible field frames](iterate-2026-12-17-design-check-settings-settings-cards.md)
 - [Saved terminal screens obey history off, Clear and retention](iterate-2026-12-17-terminal-history-snapshot-promises.md)
 - [Chat engine: a headless Claude process per task, as a third exception to "the server never starts Claude"](iterate-2026-12-19-chat-engine-server-chat-engine.md)
+- [Chat screen: a message field returns, inside the chat folder and only in chat view](iterate-2026-12-19-chat-ui-chat-screen.md)

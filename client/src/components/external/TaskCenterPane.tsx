@@ -1,0 +1,90 @@
+/*
+ * TaskCenterPane — the centre card of the task page (FR-01.86, AC-1, E-9, E-10).
+ *
+ * The terminal block lives here unchanged; when the page decided the task is shown as a chat
+ * (hooks/useTaskView.ts) the lazy ChatPane takes its place. While the setting loads neither
+ * mounts. This is the ONE file outside components/chat/ that may import from it
+ * (client/src/test/chat-folder-import-fence.test.ts).
+ */
+import { Suspense, lazy, useState, type ComponentProps, type Ref } from "react";
+
+import { useTaskViewContext } from "../../contexts/TaskViewContext";
+import type { ExternalTask } from "../../lib/externalApi";
+import { useTerminalNotices } from "./TerminalNotices";
+import { FocusModeToggle } from "./FocusModeToggle";
+import { ViewerToggle } from "./ViewerToggle";
+import { PrivacyDisclosureFooter } from "./TerminalPrivacyFooter";
+import type { EmbeddedTerminalHandle } from "../terminal/EmbeddedTerminal";
+
+// Lazy-load the xterm bundle so the ~120 KB gz only ships when a TaskDetail
+// actually opens a terminal (external review F6); the chat bundle likewise.
+const EmbeddedTerminal = lazy(() => import("../terminal/EmbeddedTerminal").then((m) => ({ default: m.EmbeddedTerminal })));
+const ChatPane = lazy(() => import("../chat/ChatPane").then((m) => ({ default: m.ChatPane })));
+
+type TerminalProps = ComponentProps<typeof EmbeddedTerminal>;
+
+interface Props {
+  task: ExternalTask;
+  phone: boolean;
+  active: boolean;
+  terminalRef: Ref<EmbeddedTerminalHandle>;
+  onReadyChange: TerminalProps["onReadyChange"];
+  fileLinks: TerminalProps["fileLinks"];
+}
+
+export function TaskCenterPane({ task, phone, active, terminalRef, onReadyChange, fileLinks }: Props) {
+  const { view, settingChanged, fallBackToTerminal } = useTaskViewContext();
+  const notices = useTerminalNotices(task.taskId);
+  const [terminalMeta, setTerminalMeta] = useState<{ replayOnly: boolean | null; scrollbackBytes: number | null; retentionDays: number | null; scrollbackDir: string | null }>({
+    replayOnly: null, scrollbackBytes: null, retentionDays: null, scrollbackDir: null,
+  });
+  return (
+    <section className="ft-card ft-term flex h-full min-h-0 flex-col" data-testid="task-detail-center">
+      {/* The greyed .ft-head band stays for FocusModeToggle; role="tab" is deliberately NOT kept as a decorative one-item tablist. */}
+      {!phone && (
+        <div className="ft-head text-[12px]" data-testid="task-detail-center-header">
+          <span className="ft-title">{view === "chat" ? "Chat" : "Terminal"}</span>
+          <ViewerToggle /><FocusModeToggle />
+        </div>
+      )}
+      {settingChanged && (
+        <div className="shrink-0 border-b border-[var(--line)] bg-[var(--inset)] px-3 py-2 text-[12px] text-[var(--ink)]" role="status" data-testid="task-view-reload-notice">
+          The task view setting changed. Reload the page to apply it.
+        </div>
+      )}
+      {view === "chat" ? (
+        <div id="task-center-panel-chat" className="relative min-h-0 flex-1" data-testid="task-detail-chat">
+          <Suspense fallback={<div className="p-4 text-xs text-[var(--color-muted,#6b7280)]">Loading chat…</div>}>
+            <ChatPane taskId={task.taskId} taskState={task.state} active={active} onUnsupported={fallBackToTerminal} />
+          </Suspense>
+        </div>
+      ) : view === "terminal" ? (
+        <div id="task-center-panel-terminal" className="relative min-h-0 flex-1" data-testid="task-detail-terminal">
+          <Suspense fallback={<div className="p-4 text-xs text-[var(--color-muted,#6b7280)]">Loading terminal…</div>}>
+            <EmbeddedTerminal
+              ref={terminalRef}
+              taskId={task.taskId}
+              taskState={task.state}
+              active={active}
+              layoutRevision={phone ? "compact" : "desktop"}
+              onReadyChange={onReadyChange}
+              onGitignoreSuggestion={notices.onGitignoreSuggestion}
+              onPasteImageError={notices.onPasteImageError}
+              onTerminalMeta={setTerminalMeta}
+              fileLinks={fileLinks}
+            />
+          </Suspense>
+          {notices.notices}
+          {/* ADR-068-A1 AC-15 + iterate v0.8.2 AC-8/AC-9: privacy disclosure (compact, dismissible). */}
+          <PrivacyDisclosureFooter
+            scrollbackBytes={terminalMeta.scrollbackBytes}
+            retentionDays={terminalMeta.retentionDays}
+            scrollbackDir={terminalMeta.scrollbackDir}
+          />
+        </div>
+      ) : (
+        <div className="min-h-0 flex-1" data-testid="task-detail-center-pending" aria-busy="true" />
+      )}
+    </section>
+  );
+}

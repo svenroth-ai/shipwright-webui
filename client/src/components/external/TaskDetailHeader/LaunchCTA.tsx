@@ -27,6 +27,10 @@ import type { ExternalTask } from "../../../lib/externalApi";
 import { useLaunchTask } from "../../../hooks/useLaunchTask";
 import { describePrewarmFailure } from "../../../lib/prewarmIssue";
 import { DROPPED_LAUNCH, useLaunchCoordinator } from "../../../contexts/LaunchCoordinatorContext";
+import { useTaskViewContext } from "../../../contexts/TaskViewContext";
+
+/** FR-01.86 E-12: a task shown as chat starts no terminal. */
+export const CHAT_LAUNCH_REASON = "This task runs as a chat";
 
 export interface LaunchCTAProps {
   task: ExternalTask;
@@ -62,6 +66,9 @@ async function prewarmPty(taskId: string): Promise<string | null> {
 export function LaunchCTA({ task, onError }: LaunchCTAProps) {
   const launchMut = useLaunchTask();
   const coord = useLaunchCoordinator();
+  const view = useTaskViewContext().view;
+  const asChat = view === "chat";
+  const notTerminal = view !== "terminal"; // chat, or still deciding (settings loading): a click now could build a terminal the chat then blocks
   const [copiedLabel, setCopiedLabel] = useState<string | null>(null);
   const copyResetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -85,6 +92,7 @@ export function LaunchCTA({ task, onError }: LaunchCTAProps) {
   // upgrade is authoritative pty creation. Decoupling means dispatch
   // fires immediately even if prewarm hangs.
   const handleLaunch = useCallback(async () => {
+    if (notTerminal) return; // E-12: neither the prewarm spawn nor the launch request
     onError(null);
     if (launchMut.isPending || coord.pendingLaunch) return;
     try {
@@ -101,17 +109,18 @@ export function LaunchCTA({ task, onError }: LaunchCTAProps) {
     } catch (err) {
       onError(err instanceof Error ? err.message : String(err));
     }
-  }, [launchMut, task.taskId, flashCopied, coord, onError]);
+  }, [launchMut, task.taskId, flashCopied, coord, onError, notTerminal]);
 
   return (
     <button
       type="button"
       onClick={() => void handleLaunch()}
-      disabled={launchMut.isPending || coord.pendingLaunch !== null}
-      className="sw-btn inline-flex min-h-11 items-center gap-1.5 rounded-[var(--radius-button,8px)] px-2.5 py-1 text-[12px] font-semibold text-white shadow-sm transition disabled:opacity-60 md:min-h-0 md:gap-2 md:px-4 md:py-1.5 md:text-[13px]"
+      disabled={notTerminal || launchMut.isPending || coord.pendingLaunch !== null}
+      title={asChat ? CHAT_LAUNCH_REASON : undefined}
+      className="sw-btn inline-flex min-h-11 items-center gap-1.5 rounded-[var(--radius-button,8px)] px-2.5 py-1 text-[12px] font-semibold text-white shadow-sm transition disabled:opacity-50 disabled:cursor-not-allowed disabled:saturate-50 md:min-h-0 md:gap-2 md:px-4 md:py-1.5 md:text-[13px]"
       style={{ background: "var(--btn-primary-bg)" }}
       onMouseEnter={(ev) => {
-        ev.currentTarget.style.background = "var(--btn-primary-bg-hover)";
+        if (!ev.currentTarget.disabled) ev.currentTarget.style.background = "var(--btn-primary-bg-hover)";
       }}
       onMouseLeave={(ev) => {
         ev.currentTarget.style.background = "var(--btn-primary-bg)";

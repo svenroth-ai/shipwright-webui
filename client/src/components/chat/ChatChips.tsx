@@ -1,0 +1,64 @@
+/*
+ * ChatChips — the model and permission-mode controls inside the message field (FR-01.86, AC-6).
+ * They show the value the ENGINE confirmed (meta), never a local guess, and are disabled while a
+ * turn runs or the chat is starting. Menus sit on the app's menu layer (non-modal, no bare portal).
+ */
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import { Check, ChevronDown } from "lucide-react";
+
+import { menuLayer } from "../../lib/menuLayer";
+import type { ChatMeta, ChatMode } from "../../types/chatWire";
+import { MODE_OPTIONS, MODEL_OPTIONS, hasLiveProcess, modeLabel, modeShort, modelChecked, modelLabel, modelShort } from "./chatModelMode";
+
+interface Props {
+  meta: ChatMeta | null;
+  /** Both are disabled: a turn runs, the chat is starting, or the snapshot is not there yet. */
+  disabled: boolean;
+  /** `null` = back to the default model (only before a process exists). */
+  onModel: (model: string | null) => void;
+  onMode: (mode: ChatMode) => void;
+}
+
+export function ChatChips({ meta, disabled, onModel, onMode }: Props) {
+  const model = meta?.model ?? null;
+  const mode = meta?.mode ?? null;
+  const live = hasLiveProcess(meta);
+  return (
+    <>
+      <DropdownMenu.Root modal={false}>
+        <DropdownMenu.Trigger asChild>
+          <button type="button" className="chat-chip" disabled={disabled} aria-label={`Model: ${modelLabel(model)}`} data-testid="chat-chip-model">
+            <span className="chat-chip-full">{modelLabel(model)}</span><span className="chat-chip-short" aria-hidden="true">{modelShort(model)}</span><ChevronDown size={12} aria-hidden="true" />
+          </button>
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Portal container={menuLayer()}>
+          <DropdownMenu.Content className="chat-menu" side="top" align="start" sideOffset={6} data-testid="chat-menu-model">
+            {MODEL_OPTIONS.map((o) => (
+              <DropdownMenu.Item key={o.label} className="chat-menu-item" disabled={o.value === null && live} onSelect={() => onModel(o.value)} data-testid="chat-menu-model-item">
+                <span className="chat-menu-check">{modelChecked(model, o) && <Check size={14} aria-hidden="true" />}</span>
+                <span><span className="chat-menu-label">{o.label}</span>{o.value === null && live && <span className="chat-menu-hint">Only before Claude has started</span>}</span>
+              </DropdownMenu.Item>
+            ))}
+          </DropdownMenu.Content>
+        </DropdownMenu.Portal>
+      </DropdownMenu.Root>
+      <DropdownMenu.Root modal={false}>
+        <DropdownMenu.Trigger asChild>
+          <button type="button" className="chat-chip" disabled={disabled} aria-label={`Permission mode: ${modeLabel(mode)}`} data-testid="chat-chip-mode">
+            <span className="chat-chip-full">{modeLabel(mode)}</span><span className="chat-chip-short" aria-hidden="true">{modeShort(mode)}</span><ChevronDown size={12} aria-hidden="true" />
+          </button>
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Portal container={menuLayer()}>
+          <DropdownMenu.Content className="chat-menu" side="top" align="start" sideOffset={6} data-testid="chat-menu-mode">
+            {MODE_OPTIONS.map((o) => (
+              <DropdownMenu.Item key={o.value} className="chat-menu-item" onSelect={() => onMode(o.value)} data-testid="chat-menu-mode-item">
+                <span className="chat-menu-check">{(mode ?? "default") === o.value && <Check size={14} aria-hidden="true" />}</span>
+                <span><span className="chat-menu-label">{o.label}</span><span className="chat-menu-hint">{o.hint}</span></span>
+              </DropdownMenu.Item>
+            ))}
+          </DropdownMenu.Content>
+        </DropdownMenu.Portal>
+      </DropdownMenu.Root>
+    </>
+  );
+}

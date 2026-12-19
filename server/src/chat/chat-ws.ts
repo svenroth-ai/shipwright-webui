@@ -49,7 +49,8 @@ function sendFrame(ws: WSContext, frame: ChatServerFrame): void {
   }
 }
 
-const errorFrame = (e: ChatRefusal): ChatServerFrame => ({ type: "error", code: e.code, message: e.message });
+/** An error for a refused `send` carries the send's client id, so the page can tell its own refusal from an unrelated one. */
+const errorFrame = (e: ChatRefusal, frame?: ChatClientFrame | null): ChatServerFrame => ({ type: "error", code: e.code, message: e.message, ...(frame?.type === "send" && frame.clientId ? { clientId: frame.clientId } : {}) });
 
 export function chatWsEvents(manager: ChatManager, taskId: string): WSEvents {
   let detach: (() => void) | null = null;
@@ -85,6 +86,11 @@ export function chatWsEvents(manager: ChatManager, taskId: string): WSEvents {
       if (raw !== null) {
         try { parsed = parseClientFrame(raw); } catch (err) { parseError = err; }
       }
+      // E-1: a ping is answered at once, beside the chain and outside the in-flight cap, so a slow start never starves liveness.
+      if (parsed?.type === "ping") {
+        sendFrame(ws, { type: "pong" });
+        return;
+      }
       // `end` is idempotent and must be able to cancel this socket's own start that is still awaiting on the chain,
       // so it runs beside it, before the in-flight cap. `stop` runs beside it only while the chat is `starting`
       // (no turn to interrupt, the chat is ended); otherwise it queues like any frame, so it acts on the turn a
@@ -95,7 +101,7 @@ export function chatWsEvents(manager: ChatManager, taskId: string): WSEvents {
         return;
       }
       if (inFlight >= MAX_FRAMES_IN_FLIGHT) {
-        sendFrame(ws, errorFrame(new ChatRefusal("too_many_frames", "too many frames at once")));
+        sendFrame(ws, errorFrame(new ChatRefusal("too_many_frames", "too many frames at once"), parsed));
         closed = true;
         ws.close(CLOSE_TRY_AGAIN_LATER, "too many frames");
         return;
@@ -107,9 +113,9 @@ export function chatWsEvents(manager: ChatManager, taskId: string): WSEvents {
           if (!session) throw new ChatRefusal("session_ended", "no session");
           if (parsed === null) throw parseError;
           const refusal = await manager.handle(taskId, parsed, session);
-          if (refusal) sendFrame(ws, errorFrame(refusal));
+          if (refusal) sendFrame(ws, errorFrame(refusal, parsed));
         } catch (err) {
-          if (err instanceof ChatRefusal) sendFrame(ws, errorFrame(err));
+          if (err instanceof ChatRefusal) sendFrame(ws, errorFrame(err, parsed));
           else sendFrame(ws, { type: "error", code: "invalid_frame", message: "internal error" });
         } finally {
           inFlight--;

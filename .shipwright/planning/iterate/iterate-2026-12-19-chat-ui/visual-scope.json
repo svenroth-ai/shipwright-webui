@@ -1,0 +1,10 @@
+{
+  "screens": {
+    "chat-empty": null,
+    "chat-conversation": null,
+    "chat-permission": null,
+    "chat-activity": null,
+    "chat-question": null,
+    "chat-plan": null
+  }
+}

@@ -20,10 +20,10 @@ let cwd: string;
 beforeEach(() => { cwd = mkdtempSync(path.join(tmpdir(), "chat-term-")); });
 afterEach(() => rmSync(cwd, { recursive: true, force: true }));
 
-function build(chatLive: () => boolean) {
+function build(chatLive: () => boolean, ended: string[] = []) {
   const spawned: string[] = [];
   const mgr = new PtyManager({ spawn: () => { spawned.push("x"); return fakePty(); } });
-  composeChatGate(mgr as never, { isLive: chatLive, endTask: () => undefined });
+  composeChatGate(mgr as never, { isLive: chatLive, endTask: (id, reason) => { ended.push(`${id}:${reason}`); } });
   const task = { taskId: "t1", sessionUuid: "u", cwd, pluginDirs: [], state: "draft", title: "x", projectId: "p", runtime: "claude" };
   const store = { get: (id: string) => (id === "t1" ? task : undefined), patch: () => {}, persist: async () => {} } as unknown as SdkSessionsStore;
   const app = new Hono();
@@ -53,5 +53,16 @@ describe("terminal entry points while a chat runs", () => {
     const { app, spawned } = build(() => false);
     expect((await app.request("/api/terminal/t1/spawn", { method: "POST" })).status).toBe(200);
     expect(spawned).toHaveLength(1);
+  });
+});
+
+describe("the terminal stop route also ends a chat (E-24)", () => {
+  it("POST /api/terminal/:taskId/close ends the live chat as stopped when no pty exists", async () => { // @covers FR-01.86
+    const ended: string[] = [];
+    const { app, mgr } = build(() => true, ended);
+    expect(mgr.get("t1")).toBeUndefined(); // no terminal for this task
+    const res = await app.request("/api/terminal/t1/close", { method: "POST" });
+    expect(res.status).toBe(204);
+    expect(ended).toEqual(["t1:stopped"]);
   });
 });

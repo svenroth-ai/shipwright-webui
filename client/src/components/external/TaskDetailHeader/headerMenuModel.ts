@@ -15,6 +15,8 @@ import { isInProgressState } from "../../../lib/taskLifecycle";
 export interface HeaderMenuItemsProps {
   task: ExternalTask;
   showDebug: boolean;
+  /** The task is shown as a chat: the stop entry names the chat session (FR-01.86, E-24). */
+  chat?: boolean;
   onRename: () => void;
   onEditTask: () => void;
   onCopyUuid: () => void;
@@ -63,7 +65,7 @@ export function headerMenuEntries(p: HeaderMenuItemsProps): HeaderMenuEntry[] {
     // done → draft (session preserved, so the header CTA becomes Resume).
     done && { id: "reopen", label: "Re-open", icon: Undo2, run: p.onReopen, separatorBefore: true },
     { id: "close", label: "Close task", icon: X, run: p.onClose, disabled: done, separatorBefore: !running && !done },
-    { id: "stop-terminal", label: "Stop terminal session", icon: X, run: p.onStopTerminal },
+    { id: "stop-terminal", label: p.chat ? "Stop chat session" : "Stop terminal session", icon: X, run: p.onStopTerminal },
     { id: "delete", label: "Delete task", icon: Trash2, run: p.onDeleteClick, danger: true },
     { id: "clear-history", label: "Clear terminal history", icon: Trash2, run: p.onOpenClearHistory, when: "frame", danger: true },
     {

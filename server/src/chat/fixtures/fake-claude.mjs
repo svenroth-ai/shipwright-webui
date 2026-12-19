@@ -1,6 +1,7 @@
 // A scripted stand-in for `claude -p --input-format stream-json ...` (FR-01.86, E-18).
 // Used by the process tests and by the isolated-stack E2E spec; it speaks the shapes the live
 // contract test recorded (fixtures/*.stream.txt) and is driven by the text of the user message:
+//   code       a reply with a fenced code block
 //   hello      one streamed text turn            write   a Write permission request, then a result
 //   ask        an AskUserQuestion request        plan    an ExitPlanMode request
 //   long       a slow stream, ends on interrupt  argv    a turn that prints this process's argv
@@ -81,6 +82,8 @@ async function turn(text) {
   } else if (word === "plan") {
     const decision = await ask("ExitPlanMode", { plan: "1. do the thing" });
     await say(decision.behavior === "allow" ? "plan approved" : "keep planning");
+  } else if (word === "code") {
+    await say("Here is a small script:\n\n```ts\nexport const add = (a: number, b: number) => a + b;\n```\n\nIt adds two numbers.", 4);
   } else if (word === "big") {
     const toolId = id("toolu");
     out({ type: "assistant", message: { id: id("msg"), role: "assistant", content: [{ type: "tool_use", id: toolId, name: "Read", input: { file_path: "big.txt" } }] } });

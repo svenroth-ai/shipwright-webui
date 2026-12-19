@@ -7,6 +7,8 @@ import { CHAT_LIMITS } from "./chat-limits.js";
 import { ChatRefusal, type ChatClientFrame } from "./chat-types.js";
 
 const isStr = (v: unknown): v is string => typeof v === "string";
+/** Letters, digits and hyphen only (a client-made id is echoed back and stored). Plain character checks. */
+const isSafeId = (v: string): boolean => Array.from(v).every((c) => (c >= "a" && c <= "z") || (c >= "A" && c <= "Z") || (c >= "0" && c <= "9") || c === "-");
 const isRec = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 export function parseClientFrame(raw: string): ChatClientFrame {
@@ -23,7 +25,8 @@ export function parseClientFrame(raw: string): ChatClientFrame {
     case "send":
       if (!isStr(f.text)) return bad("text");
       if (f.images !== undefined && !(Array.isArray(f.images) && f.images.length <= 10 && f.images.every(isStr))) return bad("images");
-      return { type: "send", text: f.text, ...(f.images ? { images: f.images as string[] } : {}) };
+      if (f.clientId !== undefined && !(isStr(f.clientId) && f.clientId.length > 0 && f.clientId.length <= 64 && isSafeId(f.clientId))) return bad("clientId");
+      return { type: "send", text: f.text, ...(f.images ? { images: f.images as string[] } : {}), ...(isStr(f.clientId) ? { clientId: f.clientId } : {}) };
     case "permission":
       if (!isStr(f.id) || (f.decision !== "allow" && f.decision !== "deny")) return bad("permission");
       return { type: "permission", id: f.id, decision: f.decision, ...(isStr(f.message) ? { message: f.message } : {}), ...(f.remember === true ? { remember: true } : {}) };
@@ -33,6 +36,8 @@ export function parseClientFrame(raw: string): ChatClientFrame {
     case "plan":
       if (!isStr(f.id) || (f.decision !== "approve" && f.decision !== "keep_planning")) return bad("plan");
       return { type: "plan", id: f.id, decision: f.decision };
+    case "ping":
+      return { type: "ping" };
     case "stop":
       return { type: "stop" };
     case "end":
@@ -41,7 +46,7 @@ export function parseClientFrame(raw: string): ChatClientFrame {
       if (!isStr(f.mode)) return bad("mode");
       return { type: "set_mode", mode: f.mode };
     case "set_model":
-      if (!isStr(f.model)) return bad("model");
+      if (!isStr(f.model) && f.model !== null) return bad("model"); // null = back to the default model (before a process exists)
       return { type: "set_model", model: f.model };
     default:
       return bad("unknown type");

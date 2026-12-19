@@ -17,6 +17,9 @@ import ReactMarkdown, { defaultUrlTransform, type Options as MarkdownOptions } f
 import remarkGfm from "remark-gfm";
 import rehypeHighlight from "rehype-highlight";
 
+import { ChatImage, ChatMarkdownContext, ChatPre, ChatSourceContext } from "./chatMarkdown";
+
+export { ChatMarkdownContext };
 import { MermaidRenderer } from "./SmartViewer/MermaidRenderer";
 import { FileChip } from "./FileChip";
 import { useFileOpen, useFileTarget } from "./FileOpenContext";
@@ -151,7 +154,22 @@ const COMPONENTS_WITH_TABLE_WRAP = {
   },
 };
 
+const COMPONENTS_FOR_CHAT = {
+  ...COMPONENTS_WITH_TABLE_WRAP,
+  // A fence is ONE block here (ChatPre carries its own frame): plain highlighted <code>, not FencedCodeBlock.
+  code(props: { className?: string; children?: ReactNode; node?: unknown }) {
+    const { className, children, node: _node, ...rest } = props;
+    const fenced = typeof className === "string" && className.split(" ").some((c) => c.startsWith("language-"));
+    if (!fenced) return <InlineCode {...rest}>{children}</InlineCode>;
+    if (className.split(" ").includes("language-mermaid")) return <MermaidRenderer text={childrenToString(children)} />;
+    return <code className={className}>{children}</code>;
+  },
+  pre: ChatPre,
+  img: ChatImage,
+};
+
 export function MarkdownText({ text, tableWrap = false }: Props) {
+  const inChat = useContext(ChatMarkdownContext);
   // Memoize the capped text so identical input produces the same string
   // reference across re-renders. capLineLengths builds a new string only
   // when lines exceed MAX_LINE_LENGTH, but the short-circuit path already
@@ -175,6 +193,7 @@ export function MarkdownText({ text, tableWrap = false }: Props) {
 
   return (
     <div className="markdown-body text-sm leading-relaxed" data-testid="markdown-body">
+      <ChatSourceContext.Provider value={capped}>
       <ReactMarkdown
         urlTransform={urlTransform}
         remarkPlugins={remarkPlugins}
@@ -182,10 +201,11 @@ export function MarkdownText({ text, tableWrap = false }: Props) {
         // the tuple form is accepted at runtime. Cast to satisfy the
         // type-check without widening the module-level const.
         rehypePlugins={REHYPE_PLUGINS as never}
-        components={tableWrap ? COMPONENTS_WITH_TABLE_WRAP : REACT_MARKDOWN_COMPONENTS}
+        components={inChat ? COMPONENTS_FOR_CHAT : tableWrap ? COMPONENTS_WITH_TABLE_WRAP : REACT_MARKDOWN_COMPONENTS}
       >
         {capped}
       </ReactMarkdown>
+      </ChatSourceContext.Provider>
     </div>
   );
 }
