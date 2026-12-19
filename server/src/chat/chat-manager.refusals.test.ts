@@ -80,15 +80,32 @@ describe("refusals without a spawn (AC-9)", () => {
     expect(await send(mgr)).toBeNull();
   });
 
-  it("the session our own, exited child just wrote is not 'live elsewhere' (E-7)", async () => { // @covers FR-01.86
+  it("the session our own, exited child wrote is not 'live elsewhere' while the file is unchanged since its exit (E-7)", async () => { // @covers FR-01.86
     const { h, mgr } = setup();
     expect(await send(mgr)).toBeNull();
     h.state.clock += 1_000;
     h.state.sessionMtime = h.state.clock - 500; // our child wrote just before it exited
     h.children[0]?.emitExit(0);
-    h.state.sessionMtime = h.state.clock;
+    h.state.clock += 500;
     expect(await send(mgr)).toBeNull();
     expect(h.children).toHaveLength(2);
+  });
+
+  it("a write after our child's exit makes the session 'live elsewhere' (E-7)", async () => { // @covers FR-01.86
+    const { h, mgr } = setup();
+    expect(await send(mgr)).toBeNull();
+    h.state.clock += 1_000;
+    h.state.sessionMtime = h.state.clock - 500;
+    h.children[0]?.emitExit(0);
+    await Promise.resolve();
+    await new Promise((r) => setTimeout(r, 5));
+    h.state.clock += 500;
+    h.state.sessionMtime = h.state.clock - 100; // a recent write that is not ours: mtime moved
+    expect((await send(mgr))?.code).toBe("session_maybe_live_elsewhere");
+    h.state.sessionMtime = h.state.clock - 500;
+    h.state.sessionSize += 10; // same mtime, a different size: still not ours
+    expect((await send(mgr))?.code).toBe("session_maybe_live_elsewhere");
+    expect(h.children).toHaveLength(1);
   });
 
   it("a spawn that throws is spawn_failed and leaves the task startable", async () => { // @covers FR-01.86

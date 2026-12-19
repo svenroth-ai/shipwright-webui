@@ -28,6 +28,29 @@ function harness() {
   return { proc, child: children[0] as FakeChatChild, lines, oversize, exits, faults };
 }
 
+describe("a spawn that fails asynchronously (AC-10)", () => {
+  it("an error without an exit finishes the process so the session is released", () => { // @covers FR-01.86
+    const { proc, child, exits, faults } = harness();
+    child.emit("error", new Error("spawn ENOENT"));
+    expect(faults).toHaveLength(1);
+    expect(exits).toHaveLength(1);
+    expect(proc.hasExited).toBe(true);
+    child.emitExit(null); // a late exit does not report twice
+    expect(exits).toHaveLength(1);
+  });
+
+  it("an error of a child that did start keeps the exit-based release", () => { // @covers FR-01.86
+    const { proc, child, exits, faults } = harness();
+    child.pid = 4242;
+    child.emit("error", new Error("write EPIPE"));
+    expect(faults).toHaveLength(1);
+    expect(exits).toHaveLength(0);
+    expect(proc.hasExited).toBe(false);
+    child.emitExit(1);
+    expect(exits).toHaveLength(1);
+  });
+});
+
 describe("stdout: split on LF (E-14)", () => {
   it("reassembles a line cut across chunks, strips a trailing CR and skips blank lines", async () => { // @covers FR-01.86
     const { child, lines } = harness();

@@ -72,13 +72,20 @@ export class ChatProcess {
     });
     // E-14: an error event with no listener is an uncaught exception, so every stream and the child get one.
     for (const stream of [this.child.stdin, this.child.stdout, this.child.stderr]) stream.on("error", (err: Error) => this.fault(err));
-    this.child.on("error", (err) => this.fault(err));
-    this.child.on("exit", (code, signal) => {
-      if (this.ended) return;
-      this.ended = true;
-      this.queue.length = 0;
-      this.h.onExit({ code, signal, stderrTail: this.stderrTail });
+    this.child.on("error", (err) => {
+      this.fault(err);
+      // A spawn that failed asynchronously (ENOENT, EACCES) has no pid and never emits `exit`: finish here so the
+      // session is released. A child that did start keeps the exit-based lock (it may still be running).
+      if (this.child.pid === undefined) this.finish(null, null);
     });
+    this.child.on("exit", (code, signal) => this.finish(code, signal));
+  }
+
+  private finish(code: number | null, signal: NodeJS.Signals | null): void {
+    if (this.ended) return;
+    this.ended = true;
+    this.queue.length = 0;
+    this.h.onExit({ code, signal, stderrTail: this.stderrTail });
   }
 
   get pid(): number | undefined { return this.child.pid; }

@@ -13,8 +13,9 @@ import { ChatRefusal } from "./chat-types.js";
 
 /** E-7: a session JSONL touched this recently by someone else may be live in the user's own terminal. */
 export const SESSION_BUSY_MS = 30_000;
-/** Our own child's last write may land a moment after its exit event. */
-const OWN_WRITE_SLACK_MS = 2_000;
+
+/** The JSONL as it stood when our own chat child exited (E-7): a later start trusts the file only while it is unchanged. */
+export interface SessionFingerprint { sizeBytes: number; mtimeMs: number }
 
 /** The cwd on disk, symlinks resolved, or null (E-16: trust is checked on the real path). */
 export function realCwdOf(task: Pick<ExternalTask, "cwd">): string | null {
@@ -46,8 +47,8 @@ export interface StartPlan {
   unverifiedCli: string | null;
 }
 
-/** Everything a start needs, or the first refusal. `lastOwnExitAt` is when this server's own chat child of the task last exited. */
-export async function checkStart(deps: ChatDeps, taskId: string, lastOwnExitAt: number | null): Promise<StartPlan> {
+/** Everything a start needs, or the first refusal. `lastOwn` is the JSONL's size and mtime when this server's own chat child of the task last exited. */
+export async function checkStart(deps: ChatDeps, taskId: string, lastOwn: SessionFingerprint | null): Promise<StartPlan> {
   const refusal = upgradeRefusal(deps, taskId);
   if (refusal) throw refusal;
   const task = deps.getTask(taskId) as ExternalTask;
@@ -63,7 +64,7 @@ export async function checkStart(deps: ChatDeps, taskId: string, lastOwnExitAt: 
     throw err;
   }
   const found = await deps.findSession(task.sessionUuid);
-  if (found && deps.now() - found.mtimeMs < SESSION_BUSY_MS && !(lastOwnExitAt !== null && found.mtimeMs <= lastOwnExitAt + OWN_WRITE_SLACK_MS)) {
+  if (found && deps.now() - found.mtimeMs < SESSION_BUSY_MS && !(lastOwn !== null && found.sizeBytes === lastOwn.sizeBytes && found.mtimeMs === lastOwn.mtimeMs)) {
     throw new ChatRefusal("session_maybe_live_elsewhere", "this session was written to a moment ago; it may be open in another terminal");
   }
   const cli = deps.resolveCli();

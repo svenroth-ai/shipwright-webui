@@ -14,6 +14,7 @@ import { randomUUID } from "node:crypto";
 import { CHAT_LIMITS, clip, clipBytes } from "./chat-limits.js";
 import { encodeAllow, encodeDeny, encodeInterrupt, encodeSetModel, encodeSetPermissionMode, encodeUserMessage, type CliEvent } from "./chat-protocol.js";
 import { CliEventReducer, type SessionSignal } from "./chat-reducer.js";
+import { SessionBudget } from "./chat-budget.js";
 import { ChatRefusal, isChatMode, type ChatEndReason, type ChatItem, type ChatMeta, type ChatMode, type ChatServerFrame, type ChatStatus } from "./chat-types.js";
 
 export type FrameListener = (frame: ChatServerFrame) => void;
@@ -32,7 +33,7 @@ export class ChatSession {
   /** Control requests we sent and still await an answer for: request id -> what they change. */
   private readonly controls = new Map<string, "model" | "mode" | "interrupt">();
   private seq = 0;
-  private bodyBytes = 0;
+  private readonly budget = new SessionBudget();
   private diagnosticItems = 0;
   private status: ChatStatus = "idle";
   private model: string | null = null;
@@ -84,7 +85,14 @@ export class ChatSession {
     this.byId.set(item.id, item);
     this.items.push(item);
     this.emit({ type: "item_added", item: structuredClone(item) });
+    this.budget.track(item);
+    this.enforceBudget();
   }
+
+  get isEmpty(): boolean { return this.items.length === 0; }
+
+  /** Retained bytes of the whole conversation (E-13). */
+  get retainedBytes(): number { return this.budget.total; }
 
   /** Change an item and tell the clients; `appendText` is the streaming path (only the new text travels). */
   patch(id: string, patch: Partial<ChatItem>, appendText?: string): void {
@@ -93,22 +101,21 @@ export class ChatSession {
     Object.assign(item, patch);
     if (appendText !== undefined && (item.kind === "assistant_text" || item.kind === "thinking")) item.text += appendText;
     this.emit({ type: "item_updated", id, kind: item.kind, ...(appendText !== undefined ? { appendText } : {}), ...(Object.keys(patch).length > 0 ? { patch } : {}) });
+    if (Object.keys(patch).length > 0) this.budget.track(item);
+    else if (appendText !== undefined) this.budget.grow(id, appendText);
+    if (appendText !== undefined || Object.keys(patch).length > 0) this.enforceBudget();
   }
 
   setToolResult(id: string, raw: string, isError: boolean): void {
     const { text, truncated } = clipBytes(raw, CHAT_LIMITS.toolResultBytes);
-    this.bodyBytes += Buffer.byteLength(text, "utf8");
     this.patch(id, { status: isError ? "error" : "done", result: text, ...(truncated ? { truncated: true } : {}) });
-    this.enforceBudget();
   }
 
-  /** Over the session budget the oldest tool bodies become stubs (E-13). */
+  /** Over the session budget the oldest bodies become stubs (chat-budget.ts, E-13). */
   private enforceBudget(): void {
-    for (const i of this.items) {
-      if (this.bodyBytes <= CHAT_LIMITS.sessionBudgetBytes) return;
-      if (i.kind !== "tool" || i.result === undefined || i.result.startsWith("[result dropped")) continue;
-      this.bodyBytes -= Buffer.byteLength(i.result, "utf8");
-      this.patch(i.id, { result: "[result dropped: the session reached its size limit]", truncated: true });
+    if (this.budget.total <= CHAT_LIMITS.sessionBudgetBytes) return;
+    for (const { id, patch } of this.budget.evict(this.items)) {
+      this.emit({ type: "item_updated", id, kind: this.byId.get(id)?.kind ?? "notice", patch });
     }
   }
 
@@ -210,8 +217,20 @@ export class ChatSession {
     return encodeInterrupt(id);
   }
 
-  setMode(mode: string): string {
-    if (!isChatMode(mode)) throw new ChatRefusal("invalid_mode", `mode must be one of default, acceptEdits, auto, plan`);
+  /** Pure checks, run BEFORE any state check so an unknown mode or model always answers the same code. */
+  static checkMode(mode: string): ChatMode {
+    if (!isChatMode(mode)) throw new ChatRefusal("invalid_mode", "mode must be one of default, acceptEdits, auto, plan");
+    return mode;
+  }
+
+  static checkModel(model: string): string {
+    const clean = model.trim();
+    if (clean === "" || clean.length > 100 || !/^[A-Za-z0-9._:\-[\]]+$/.test(clean)) throw new ChatRefusal("invalid_model");
+    return clean;
+  }
+
+  setMode(raw: string): string {
+    const mode = ChatSession.checkMode(raw);
     this.assertLive();
     const id = `mode-${randomUUID()}`;
     this.controls.set(id, "mode");
@@ -219,8 +238,7 @@ export class ChatSession {
   }
 
   setModel(model: string): string {
-    const clean = model.trim();
-    if (clean === "" || clean.length > 100 || !/^[A-Za-z0-9._:\-[\]]+$/.test(clean)) throw new ChatRefusal("invalid_model");
+    const clean = ChatSession.checkModel(model);
     this.assertLive();
     const id = `model-${randomUUID()}`;
     this.controls.set(id, "model");
@@ -246,7 +264,7 @@ export class ChatSession {
     }
     this.clearQueued();
     this.endedReason = reason;
-    if (detail) this.addNotice(detail, reason === "closed" || reason === "task_closed" || reason === "server_shutdown" || reason === "idle_timeout" ? "info" : "error");
+    if (detail) this.addNotice(detail, reason === "closed" || reason === "task_closed" || reason === "stopped" || reason === "server_shutdown" || reason === "idle_timeout" ? "info" : "error");
     this.status = "ended";
     this.emit({ type: "status", meta: this.meta() });
   }

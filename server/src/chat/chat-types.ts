@@ -28,9 +28,9 @@ export interface ChatQuestion {
 }
 
 export type ChatItem =
-  | { kind: "user"; id: string; text: string; ts: number; images?: string[]; queued?: boolean }
-  | { kind: "assistant_text"; id: string; text: string; done: boolean }
-  | { kind: "thinking"; id: string; text: string; done: boolean }
+  | { kind: "user"; id: string; text: string; ts: number; images?: string[]; queued?: boolean; truncated?: boolean }
+  | { kind: "assistant_text"; id: string; text: string; done: boolean; truncated?: boolean }
+  | { kind: "thinking"; id: string; text: string; done: boolean; truncated?: boolean }
   | { kind: "tool"; id: string; name: string; input: Record<string, unknown>; status: "running" | "done" | "error"; result?: string; truncated?: boolean }
   | { kind: "permission"; id: string; toolName: string; input: Record<string, unknown>; description?: string; suggestions?: unknown[]; state: DecisionState; message?: string }
   | { kind: "question"; id: string; questions: ChatQuestion[]; state: DecisionState; answers?: Record<string, string> }
@@ -67,6 +67,7 @@ export type ChatEndReason =
   | "bypass_detected"
   | "chat_cli_incompatible"
   | "task_closed"
+  | "stopped"
   | "spawn_failed";
 
 /** Server -> client frames. Every frame but `error` carries the session sequence number (E-13). */

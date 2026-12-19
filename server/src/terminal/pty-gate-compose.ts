@@ -47,7 +47,7 @@ export function composeChatGate(pty: GateablePty, chat: { isLive(taskId: string)
     return spawn(taskId, opts);
   }) as GateablePty["spawn"];
   pty.kill = ((taskId: string) => {
-    chat.endTask(taskId, "task_closed");
+    chat.endTask(taskId, "stopped"); // close/delete/backlog end the chat first with their own reason; this is any other kill
     return kill(taskId);
   }) as GateablePty["kill"];
 }

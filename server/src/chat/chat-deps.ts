@@ -26,7 +26,7 @@ export interface ChatDeps {
   classifyAssistant(task: ExternalTask): AssistantTaskVerdict;
   folderTrust(realCwd: string): FolderTrust;
   /** The session JSONL of the uuid, filename-first (E-2, E-7). */
-  findSession(sessionUuid: string): Promise<{ mtimeMs: number } | null>;
+  findSession(sessionUuid: string): Promise<{ mtimeMs: number; sizeBytes: number } | null>;
   /** Where the task's pasted images live (E-20); `create` makes the folder. */
   pastesDir(task: ExternalTask): { dir: string; central: boolean };
   /** The program and leading args of the CLI, or why there is none (E-18 seam inside). */

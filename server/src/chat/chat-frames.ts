@@ -4,7 +4,7 @@
  * mode; this module orders the steps (start the process first, then the message)
  * and writes the line.
  */
-import type { ChatSession } from "./chat-session.js";
+import { ChatSession } from "./chat-session.js";
 import { ChatRefusal, type ChatClientFrame } from "./chat-types.js";
 
 export interface FrameContext {
@@ -37,16 +37,19 @@ export async function handleClientFrame(ctx: FrameContext, frame: ChatClientFram
       return;
     case "stop":
       if (!ctx.hasProcess()) throw new ChatRefusal("not_running");
+      if (!session.isRunning && !session.hasPending()) return; // nothing to interrupt: a no-op, nothing is written
       ctx.write(session.interrupt());
       return;
     case "set_mode":
+      ChatSession.checkMode(frame.mode); // before every state check: bypassPermissions never reaches the CLI
       if (!ctx.hasProcess()) throw new ChatRefusal("not_running");
       if (session.isRunning) throw new ChatRefusal("turn_running", "the mode changes between turns");
       ctx.write(session.setMode(frame.mode));
       return;
     case "set_model":
+      ChatSession.checkModel(frame.model);
       if (!ctx.hasProcess()) throw new ChatRefusal("not_running");
-      if (session.isRunning) throw new ChatRefusal("turn_running", "the mode changes between turns");
+      if (session.isRunning) throw new ChatRefusal("turn_running", "the model changes between turns");
       ctx.write(session.setModel(frame.model));
       return;
   }

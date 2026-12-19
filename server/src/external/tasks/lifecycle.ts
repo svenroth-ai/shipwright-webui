@@ -186,6 +186,7 @@ export function registerTasksLifecycle(
     // the teardown's shell-stopped marker (.log) + finalize snapshot writes
     // LAND before the clears below wipe them; the pty is then dead, so
     // nothing re-creates the secret-bearing artifacts after the privacy wipe.
+    endChatForTask(taskId, "task_closed"); // FR-01.86: the delete says "closed"; the kill below would say "stopped"
     if (ptyManager.kill) {
       try {
         await ptyManager.kill(taskId);

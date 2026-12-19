@@ -75,7 +75,7 @@ describe("the pty create gate is composed, never replaced (E-5)", () => {
     const mgr = new PtyManager({ spawn: () => fakePty() });
     composeChatGate(mgr as never, probe);
     await mgr.kill("t9");
-    expect(ended).toEqual([["t9", "task_closed"]]);
+    expect(ended).toEqual([["t9", "stopped"]]);
   });
 });
 

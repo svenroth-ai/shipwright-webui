@@ -24,7 +24,7 @@ export interface Harness {
   tasks: Map<string, ExternalTask>;
   launched: string[];
   pty: { has: Set<string>; stopping: Map<string, number>; preflight: (id: string) => Promise<void> };
-  state: { trusted: boolean; sessionMtime: number | null; verdict: "not_assistant" | "assistant"; clock: number; cli: ReturnType<ChatDeps["resolveCli"]> };
+  state: { trusted: boolean; sessionMtime: number | null; sessionSize: number; verdict: "not_assistant" | "assistant"; clock: number; cli: ReturnType<ChatDeps["resolveCli"]> };
   cwd: string;
 }
 
@@ -35,14 +35,14 @@ export function harness(over: Partial<ExternalTask> = {}): Harness {
   const tasks = new Map<string, ExternalTask>([["t1", makeTask(over, cwd)]]);
   const launched: string[] = [];
   const pty = { has: new Set<string>(), stopping: new Map<string, number>(), preflight: async (_id: string): Promise<void> => undefined };
-  const state: Harness["state"] = { trusted: true, sessionMtime: null, verdict: "not_assistant", clock: 1_000_000, cli: { ok: true, file: "claude", prefix: [], version: null } };
+  const state: Harness["state"] = { trusted: true, sessionMtime: null, sessionSize: 100, verdict: "not_assistant", clock: 1_000_000, cli: { ok: true, file: "claude", prefix: [], version: null } };
   const deps: ChatDeps = {
     getTask: (id) => tasks.get(id),
     markLaunched: async (id) => void launched.push(id),
     pty: { has: (id) => pty.has.has(id), stoppingSince: (id) => pty.stopping.get(id) ?? null, preflight: (id) => pty.preflight(id) },
     classifyAssistant: () => ({ kind: state.verdict }) as ReturnType<ChatDeps["classifyAssistant"]>,
     folderTrust: () => (state.trusted ? { trusted: true, by: "test" } : { trusted: false, reason: "not trusted" }),
-    findSession: async () => (state.sessionMtime === null ? null : { mtimeMs: state.sessionMtime }),
+    findSession: async () => (state.sessionMtime === null ? null : { mtimeMs: state.sessionMtime, sizeBytes: state.sessionSize }),
     pastesDir: () => ({ dir: path.join(cwd, PASTES_DIR), central: false }),
     resolveCli: () => state.cli,
     spawn,

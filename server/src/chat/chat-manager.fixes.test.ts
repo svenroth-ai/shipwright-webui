@@ -1,0 +1,170 @@
+/*
+ * chat-manager.fixes.test.ts — start versus end, detach identity, a spawn that
+ * fails late, and memory hygiene (FR-01.86, AC-2, AC-6, E-6, E-7, E-12).
+ */
+import { describe, expect, it } from "vitest";
+
+import { initLine, resultLine } from "./chat-fake-child.js";
+import { ChatManager } from "./chat-manager.js";
+import { harness } from "./chat-test-deps.js";
+import type { ChatServerFrame } from "./chat-types.js";
+
+const tick = () => new Promise((r) => setTimeout(r, 15));
+function setup() {
+  const h = harness();
+  return { h, mgr: new ChatManager(h.deps) };
+}
+
+describe("a start that is cancelled while it awaits (E-12)", () => {
+  it("ending the task while discovery is pending spawns no child and frees the task", async () => { // @covers FR-01.86
+    const { h, mgr } = setup();
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    (h.deps as { findSession: unknown }).findSession = async () => { await gate; return null; };
+    const sending = mgr.handle("t1", { type: "send", text: "hi" });
+    await tick();
+    expect(mgr.isLive("t1")).toBe(true);
+    mgr.endTask("t1", "task_closed");
+    expect(mgr.isLive("t1")).toBe(true); // the start is still registered until it has settled
+    release();
+    expect((await sending)?.code).toBe("task_done");
+    expect(h.children).toHaveLength(0);
+    expect(mgr.isLive("t1")).toBe(false);
+    expect(mgr.sessionOf("t1")).toBeUndefined();
+  });
+
+  it("a task that turned done during the start is refused right before the spawn", async () => { // @covers FR-01.86
+    const { h, mgr } = setup();
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    (h.deps as { findSession: unknown }).findSession = async () => { await gate; return null; };
+    const sending = mgr.handle("t1", { type: "send", text: "hi" });
+    await tick();
+    h.tasks.set("t1", { ...h.tasks.get("t1")!, state: "done" });
+    release();
+    expect((await sending)?.code).toBe("task_done");
+    expect(h.children).toHaveLength(0);
+  });
+});
+
+describe("detach identity (AC-6)", () => {
+  it("an old socket detaching after a replacement chat started leaves the replacement registered and live", async () => { // @covers FR-01.86
+    const { h, mgr } = setup();
+    const detachOld = mgr.attach("t1", () => undefined);
+    await mgr.handle("t1", { type: "send", text: "one" });
+    mgr.endTask("t1", "task_closed"); // old entry is ended and discarded once its child exits
+    expect(h.children[0]?.killed).toBe(true);
+    const detachNew = mgr.attach("t1", () => undefined);
+    await mgr.handle("t1", { type: "send", text: "two" });
+    expect(h.children).toHaveLength(2);
+    detachOld();
+    expect(mgr.isLive("t1")).toBe(true);
+    expect(mgr.sessionOf("t1")).toBeDefined();
+    detachNew();
+  });
+});
+
+describe("a failure after the child exists (E-6)", () => {
+  it("a launch mark that fails is a warning and the chat goes on", async () => { // @covers FR-01.86
+    const { h, mgr } = setup();
+    (h.deps as { markLaunched: unknown }).markLaunched = async () => { throw new Error("disk full"); };
+    const frames: ChatServerFrame[] = [];
+    mgr.attach("t1", (f) => frames.push(f));
+    expect(await mgr.handle("t1", { type: "send", text: "hi" })).toBeNull();
+    expect(h.children[0]?.killed).toBe(false);
+    const notices = mgr.sessionOf("t1")!.snapshot();
+    expect(JSON.stringify(notices)).toContain("could not be marked as launched");
+    h.children[0]?.line(initLine());
+    await tick();
+    expect(mgr.sessionOf("t1")!.meta().status).toBe("running");
+  });
+
+  it("any other failure kills the child and ends the session with a typed reason", async () => { // @covers FR-01.86
+    const { h, mgr } = setup();
+    const session = () => mgr.sessionOf("t1")!;
+    mgr.attach("t1", () => undefined);
+    // revive() runs after the spawn; make the unverified-CLI notice path throw through the notice call
+    h.state.cli = { ok: true, file: "claude", prefix: [], version: { raw: "9.9.9", parsed: [9, 9, 9], ok: false, reason: "x" } as never };
+    const orig = session().addNotice.bind(session());
+    let first = true;
+    session().addNotice = (...a: Parameters<typeof orig>) => { if (first) { first = false; throw new Error("boom"); } return orig(...a); };
+    const refusal = await mgr.handle("t1", { type: "send", text: "hi" });
+    session().addNotice = orig;
+    expect(refusal?.code).toBe("spawn_failed");
+    expect(h.children).toHaveLength(1);
+    expect(h.children[0]?.killed).toBe(true);
+    expect(session().meta().status).toBe("ended");
+    expect(mgr.isLive("t1")).toBe(false);
+  });
+});
+
+describe("a spawn that fails after the call (AC-10)", () => {
+  it("an error event without an exit releases the task and ends the session", async () => { // @covers FR-01.86
+    const { h, mgr } = setup();
+    mgr.attach("t1", () => undefined);
+    await mgr.handle("t1", { type: "send", text: "hi" });
+    expect(mgr.isLive("t1")).toBe(true);
+    h.children[0]?.emit("error", new Error("spawn ENOENT"));
+    expect(mgr.isLive("t1")).toBe(false);
+    expect(mgr.sessionOf("t1")!.meta().status).toBe("ended");
+  });
+});
+
+describe("memory hygiene (E-13)", () => {
+  it("a never-started entry nobody listens to is dropped on detach and on refusal", async () => { // @covers FR-01.86
+    const { h, mgr } = setup();
+    const detach = mgr.attach("t1", () => undefined);
+    detach();
+    expect(mgr.sessionOf("t1")).toBeUndefined();
+    h.state.trusted = false;
+    expect((await mgr.handle("nope", { type: "send", text: "x" }))?.code).toBe("task_not_found");
+    expect(mgr.sessionOf("nope")).toBeUndefined();
+  });
+
+  it("an own-exit record older than the busy window is pruned by the next one", async () => { // @covers FR-01.86
+    const { h, mgr } = setup();
+    await mgr.handle("t1", { type: "send", text: "x" });
+    h.children[0]?.emitExit(0);
+    h.state.clock += 60_000;
+    h.state.sessionMtime = h.state.clock - 40_000;
+    expect(await mgr.handle("t1", { type: "send", text: "y" })).toBeNull(); // old file, no record needed
+    expect(h.children).toHaveLength(2);
+    h.children[1]?.line(resultLine());
+  });
+});
+
+describe("stop with nothing to stop (AC-7)", () => {
+  it("writes no interrupt when no turn runs and nothing is pending", async () => { // @covers FR-01.86
+    const { h, mgr } = setup();
+    await mgr.handle("t1", { type: "send", text: "hi" });
+    h.children[0]?.line(initLine());
+    h.children[0]?.line(resultLine());
+    await tick();
+    const before = h.children[0]!.sent.length;
+    expect(await mgr.handle("t1", { type: "stop" })).toBeNull();
+    expect(h.children[0]!.sent).toHaveLength(before);
+  });
+});
+
+describe("mode and model are validated first (AC-7, E-4)", () => {
+  it("bypassPermissions with no process answers invalid_mode and nothing is written", async () => { // @covers FR-01.86
+    const { h, mgr } = setup();
+    expect((await mgr.handle("t1", { type: "set_mode", mode: "bypassPermissions" }))?.code).toBe("invalid_mode");
+    expect((await mgr.handle("t1", { type: "set_mode", mode: "nope" }))?.code).toBe("invalid_mode");
+    expect((await mgr.handle("t1", { type: "set_model", model: "bad model!" }))?.code).toBe("invalid_model");
+    expect(h.children).toHaveLength(0);
+  });
+
+  it("bypassPermissions during a running turn answers invalid_mode, and a valid mode then says turn_running", async () => { // @covers FR-01.86
+    const { h, mgr } = setup();
+    await mgr.handle("t1", { type: "send", text: "hi" });
+    h.children[0]?.line(initLine());
+    await tick();
+    const sent = h.children[0]!.sent.length;
+    expect((await mgr.handle("t1", { type: "set_mode", mode: "bypassPermissions" }))?.code).toBe("invalid_mode");
+    const turn = await mgr.handle("t1", { type: "set_model", model: "haiku" });
+    expect(turn?.code).toBe("turn_running");
+    expect(turn?.message).toContain("model");
+    expect(h.children[0]!.sent).toHaveLength(sent);
+  });
+});

@@ -11,7 +11,7 @@
 import { mkdirSync } from "node:fs";
 
 import { buildChatArgv } from "./chat-argv.js";
-import { checkStart, type StartPlan } from "./chat-checks.js";
+import { checkStart, SESSION_BUSY_MS, type SessionFingerprint, type StartPlan } from "./chat-checks.js";
 import type { ChatDeps } from "./chat-deps.js";
 import { parseCliLine } from "./chat-protocol.js";
 import { ChatProcess } from "./chat-process.js";
@@ -27,14 +27,19 @@ interface Entry {
   /** Remove the entry when the child has exited (the task was closed or deleted). */
   discardOnExit: boolean;
   lastActivity: number;
+  /** Set by `endTask` while a start is still awaiting: the start must not spawn (a closed task gets no child). */
+  cancelled: boolean;
 }
+
+/** What E-7 remembers of our own last child: when it exited and the JSONL as it stood then. */
+interface OwnExit { at: number; fingerprint: Promise<SessionFingerprint | null> }
 
 const isLiveEntry = (e: Entry): boolean => e.starting !== null || (e.proc !== null && !e.proc.hasExited);
 
 export class ChatManager {
   private readonly entries = new Map<string, Entry>();
-  /** When this server's own chat child of a task last exited (E-7); outlives the entry. */
-  private readonly ownExit = new Map<string, number>();
+  /** This server's own chat child of a task, when it last exited (E-7); outlives the entry, pruned after the busy window. */
+  private readonly ownExit = new Map<string, OwnExit>();
   private reaper: ReturnType<typeof setInterval> | null = null;
 
   constructor(private readonly deps: ChatDeps) {}
@@ -55,14 +60,21 @@ export class ChatManager {
     return () => {
       off();
       e.lastActivity = this.deps.now();
-      if (!isLiveEntry(e) && e.session.listenerCount === 0 && e.session.isEnded) this.entries.delete(taskId);
+      this.dropIfIdle(e);
     };
+  }
+
+  /** Forget an entry nobody needs: no process, no listener, and either ended or never used. Never one that a replacement took over. */
+  private dropIfIdle(e: Entry): void {
+    if (this.entries.get(e.taskId) !== e) return;
+    if (isLiveEntry(e) || e.session.listenerCount > 0) return;
+    if (e.session.isEnded || (e.proc === null && e.session.isEmpty)) this.entries.delete(e.taskId);
   }
 
   private entry(taskId: string): Entry {
     let e = this.entries.get(taskId);
     if (!e) {
-      e = { taskId, session: new ChatSession(taskId, this.deps.now), proc: null, starting: null, discardOnExit: false, lastActivity: this.deps.now() };
+      e = { taskId, session: new ChatSession(taskId, this.deps.now), proc: null, starting: null, discardOnExit: false, lastActivity: this.deps.now(), cancelled: false };
       this.entries.set(taskId, e);
     }
     return e;
@@ -82,7 +94,10 @@ export class ChatManager {
       }, frame);
       return null;
     } catch (err) {
-      if (err instanceof ChatRefusal) return err;
+      if (err instanceof ChatRefusal) {
+        this.dropIfIdle(e);
+        return err;
+      }
       throw err;
     }
   }
@@ -110,30 +125,63 @@ export class ChatManager {
     if (e.proc && !e.proc.hasExited) return;
     if (!e.starting) {
       // Registered before `start` runs a single line, so isLive is already true (race window 1, E-6).
-      e.starting = Promise.resolve().then(() => this.start(e)).finally(() => { e.starting = null; });
+      e.starting = Promise.resolve().then(() => this.start(e)).finally(() => {
+        e.starting = null;
+        // The entry stayed registered while the start was awaiting; if the task was ended meanwhile it goes now.
+        if (e.discardOnExit && !(e.proc && !e.proc.hasExited) && this.entries.get(e.taskId) === e) this.entries.delete(e.taskId);
+      });
     }
     await e.starting;
   }
 
   private async start(e: Entry): Promise<void> {
     const wasEnded = e.session.isEnded;
+    e.cancelled = false;
+    let plan: StartPlan;
     try {
       e.session.setStatus("starting");
-      const plan = await checkStart(this.deps, e.taskId, this.ownExit.get(e.taskId) ?? null);
+      plan = await checkStart(this.deps, e.taskId, await this.ownFingerprint(e.taskId));
       this.launch(e, plan);
-      if (wasEnded) e.session.revive();
-      await this.deps.markLaunched(e.taskId);
-      if (plan.unverifiedCli) e.session.addNotice(`Claude Code ${plan.unverifiedCli} has not been verified for chat; some things may not work.`, "warn");
-      this.ensureReaper();
     } catch (err) {
       if (!e.proc) e.session.setStatus(wasEnded ? "ended" : "idle");
       throw err;
     }
+    // A child exists from here on. Anything that goes wrong now must not leave a live child behind a session that
+    // says "starting": a failed launch mark is a warning, every other failure kills the child and ends the session.
+    try {
+      if (wasEnded) e.session.revive();
+      try {
+        await this.deps.markLaunched(e.taskId);
+      } catch (err) {
+        e.session.addNotice(`The task could not be marked as launched (${String((err as Error).message ?? err).slice(0, 120)}); the chat continues.`, "warn");
+      }
+      if (plan.unverifiedCli) e.session.addNotice(`Claude Code ${plan.unverifiedCli} has not been verified for chat; some things may not work.`, "warn");
+      this.ensureReaper();
+    } catch (err) {
+      e.proc?.kill();
+      e.session.end("spawn_failed", "The chat could not finish starting.");
+      throw new ChatRefusal("spawn_failed", String((err as Error).message ?? err).slice(0, 200));
+    }
   }
 
-  /** The synchronous tail of a start: re-check the pty state right before the spawn (E-6), then spawn. */
+  /** The JSONL as it stood when our last child exited, while that still matters (E-7). */
+  private async ownFingerprint(taskId: string): Promise<SessionFingerprint | null> {
+    const own = this.ownExit.get(taskId);
+    if (!own) return null;
+    if (this.deps.now() - own.at > SESSION_BUSY_MS) {
+      this.ownExit.delete(taskId);
+      return null;
+    }
+    return own.fingerprint;
+  }
+
+  /** The synchronous tail of a start: re-check the cancel flag, the task and the pty state right before the spawn (E-6), then spawn. */
   private launch(e: Entry, plan: StartPlan): void {
     const { pty } = this.deps;
+    if (e.cancelled) throw new ChatRefusal("task_done", "the task was closed while the chat was starting");
+    const current = this.deps.getTask(e.taskId);
+    if (!current) throw new ChatRefusal("task_not_found");
+    if (current.state === "done") throw new ChatRefusal("task_done", "a closed task has no chat; reopen it first");
     if (pty.has(e.taskId) || pty.stoppingSince(e.taskId) !== null) throw new ChatRefusal("terminal_session_running");
     const { dir, central } = this.deps.pastesDir(plan.task);
     if (central) mkdirSync(dir, { recursive: true });
@@ -163,10 +211,21 @@ export class ChatManager {
   }
 
   private onExit(e: Entry, info: { code: number | null; signal: NodeJS.Signals | null; stderrTail: string }): void {
-    this.ownExit.set(e.taskId, this.deps.now());
+    this.recordOwnExit(e.taskId);
     const tail = info.stderrTail.trim().slice(-400);
     e.session.end("process_ended", `The Claude process ended (${info.signal ?? `exit code ${info.code}`}).${tail ? ` ${tail}` : ""}`);
     if (e.discardOnExit || e.session.listenerCount === 0) this.entries.delete(e.taskId);
+  }
+
+  /** E-7: remember the JSONL's size and mtime at our child's exit; a later start is "ours" only if the file is unchanged. */
+  private recordOwnExit(taskId: string): void {
+    const now = this.deps.now();
+    for (const [id, own] of this.ownExit) if (now - own.at > SESSION_BUSY_MS) this.ownExit.delete(id);
+    const uuid = this.deps.getTask(taskId)?.sessionUuid;
+    const fingerprint = uuid === undefined
+      ? Promise.resolve(null)
+      : this.deps.findSession(uuid).then((f) => (f ? { sizeBytes: f.sizeBytes, mtimeMs: f.mtimeMs } : null), () => null);
+    this.ownExit.set(taskId, { at: now, fingerprint });
   }
 
   private onFault(e: Entry, err: Error): void {
@@ -178,9 +237,10 @@ export class ChatManager {
   endTask(taskId: string, reason: ChatEndReason): void {
     const e = this.entries.get(taskId);
     if (!e) return;
-    e.session.end(reason, reason === "task_closed" ? "The task was closed." : reason === "idle_timeout" ? "The chat was idle for too long and has been stopped." : undefined);
+    e.session.end(reason, reason === "task_closed" ? "The task was closed." : reason === "stopped" ? "The task's processes were stopped." : reason === "idle_timeout" ? "The chat was idle for too long and has been stopped." : undefined);
     e.discardOnExit = true;
     if (e.proc && !e.proc.hasExited) e.proc.kill();
+    else if (e.starting) e.cancelled = true; // the entry stays until the start has settled; no child is spawned
     else this.entries.delete(taskId);
   }
 

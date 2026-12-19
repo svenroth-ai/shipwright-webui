@@ -133,9 +133,15 @@ describe("conversation over a real socket (AC-2, AC-6, AC-7)", () => {
     await until(() => a.frames.some((f) => f.type === "error"));
     expect(s.h.children[0]!.sent).toHaveLength(1);
     a.ws.send(JSON.stringify({ type: "set_mode", mode: "plan" }));
-    a.ws.send(JSON.stringify({ type: "stop" }));
+    await until(() => s.h.children[0]!.sent.length === 2);
+    a.ws.send(JSON.stringify({ type: "send", text: "again" }));
     await until(() => s.h.children[0]!.sent.length === 3);
-    expect(s.h.children[0]!.sent.slice(1).map((m) => (m.request as { subtype: string }).subtype)).toEqual(["set_permission_mode", "interrupt"]);
+    s.h.children[0]!.line(initLine());
+    await until(() => a.frames.some((f) => f.type === "status" && (f as { meta: { status: string } }).meta.status === "running"));
+    a.ws.send(JSON.stringify({ type: "stop" }));
+    await until(() => s.h.children[0]!.sent.length === 4);
+    expect((s.h.children[0]!.sent[1]!.request as { subtype: string }).subtype).toBe("set_permission_mode");
+    expect((s.h.children[0]!.sent[3]!.request as { subtype: string }).subtype).toBe("interrupt");
   });
 });
 

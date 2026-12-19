@@ -19,6 +19,9 @@ export interface SessionSignal {
   detail: string;
 }
 
+/** A tool input still being assembled is kept to this size; a larger one is cut and then fails to parse (the item keeps its empty input). */
+const MAX_TOOL_JSON_CHARS = 1024 * 1024;
+
 export class CliEventReducer {
   private curMsg = "";
   /** text/thinking item ids opened by streaming, per message, in order, with whether the assistant line finalised them. */
@@ -80,7 +83,10 @@ export class CliEventReducer {
     if (e.type === "content_block_delta" && e.delta) {
       const id = this.blockItem.get(key);
       if (id === undefined) return;
-      if (e.delta.kind === "input_json") this.toolJson.set(id, (this.toolJson.get(id) ?? "") + e.delta.text);
+      if (e.delta.kind === "input_json") {
+        const sofar = this.toolJson.get(id) ?? "";
+        if (sofar.length < MAX_TOOL_JSON_CHARS) this.toolJson.set(id, sofar + e.delta.text);
+      }
       else if (e.delta.text !== "") this.s.patch(id, {}, e.delta.text);
       return;
     }
@@ -90,8 +96,10 @@ export class CliEventReducer {
       if (!item) return;
       if (item.kind === "tool") {
         const parsed = parseObject(this.toolJson.get(item.id) ?? "");
+        this.toolJson.delete(item.id); // the assembly buffer is released once the input is parsed (E-13)
         if (parsed) this.s.patch(item.id, { input: parsed });
       } else this.s.patch(item.id, { done: true });
+      this.blockItem.delete(key);
     }
   }
 
