@@ -28,3 +28,35 @@ describe("two questions with the same text", () => {
     expect(Object.keys(onAnswer.mock.calls[0]![1] as object)).toEqual(["Which colour?"]); // the wire keeps the text as key
   });
 });
+
+describe("roles and keys (C-6)", () => {
+  const item = { kind: "question" as const, id: "req:2", state: "pending" as const, questions: [
+    { question: "Which colour?", options: [{ label: "Red" }, { label: "Green" }, { label: "Blue" }] },
+    { question: "Which extras?", multiSelect: true, options: [{ label: "A" }, { label: "B" }] },
+  ] };
+
+  // @covers FR-01.86
+  it("the legend is the first child, a single choice is a radiogroup and a multiple choice a group, both named by the question", () => {
+    render(<ChatQuestionCard item={item} ready onAnswer={vi.fn()} />);
+    for (const fs of Array.from(document.querySelectorAll("fieldset"))) expect(fs.firstElementChild?.tagName).toBe("LEGEND");
+    expect(screen.getByRole("radiogroup", { name: "Which colour?" })).toBeInTheDocument();
+    expect(screen.getAllByRole("group", { name: "Which extras?" }).some((g) => g.tagName === "DIV" && g.getAttribute("role") === "group")).toBe(true); // the fieldset is a group too
+  });
+
+  // @covers FR-01.86
+  it("arrow keys move between the options of a single-choice group and wrap; the group has one tab stop", () => {
+    render(<ChatQuestionCard item={item} ready onAnswer={vi.fn()} />);
+    const group = screen.getByRole("radiogroup", { name: "Which colour?" });
+    const radios = () => Array.from(group.querySelectorAll<HTMLElement>('[role="radio"]'));
+    expect(radios().map((r) => r.tabIndex)).toEqual([0, -1, -1]);
+    fireEvent.keyDown(radios()[0]!, { key: "ArrowDown" });
+    expect(radios().map((r) => r.getAttribute("aria-checked"))).toEqual(["false", "true", "false"]);
+    expect(radios().map((r) => r.tabIndex)).toEqual([-1, 0, -1]);
+    fireEvent.keyDown(radios()[1]!, { key: "ArrowRight" });
+    fireEvent.keyDown(radios()[2]!, { key: "ArrowDown" }); // wraps to the first
+    expect(radios()[0]!.getAttribute("aria-checked")).toBe("true");
+    fireEvent.keyDown(radios()[0]!, { key: "ArrowUp" }); // wraps to the last
+    expect(radios()[2]!.getAttribute("aria-checked")).toBe("true");
+  });
+});
+

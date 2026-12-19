@@ -69,7 +69,9 @@ async function prewarmPty(taskId: string): Promise<string | null> {
 export function ResumeCTA({ task, onError, iconOnly = false }: ResumeCTAProps) {
   const launchMut = useLaunchTask();
   const coord = useLaunchCoordinator();
-  const asChat = useTaskViewContext().view === "chat";
+  const view = useTaskViewContext().view;
+  const asChat = view === "chat";
+  const notTerminal = view !== "terminal"; // chat, or still deciding (settings loading): a click now could build a terminal the chat then blocks
   const [copiedLabel, setCopiedLabel] = useState<string | null>(null);
   const copyResetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -88,7 +90,7 @@ export function ResumeCTA({ task, onError, iconOnly = false }: ResumeCTAProps) {
   }, []);
 
   const handleResume = useCallback(async () => {
-    if (asChat) return; // E-12: neither the prewarm spawn nor the launch request
+    if (notTerminal) return; // E-12: neither the prewarm spawn nor the launch request
     onError(null);
     if (launchMut.isPending || coord.pendingLaunch) return;
     try {
@@ -104,7 +106,7 @@ export function ResumeCTA({ task, onError, iconOnly = false }: ResumeCTAProps) {
     } catch (err) {
       onError(err instanceof Error ? err.message : String(err));
     }
-  }, [launchMut, task.taskId, flashCopied, coord, onError, asChat]);
+  }, [launchMut, task.taskId, flashCopied, coord, onError, notTerminal]);
 
   const label = launchMut.isPending
     ? "Preparing…"
@@ -116,7 +118,7 @@ export function ResumeCTA({ task, onError, iconOnly = false }: ResumeCTAProps) {
     <button
       type="button"
       onClick={() => void handleResume()}
-      disabled={asChat || launchMut.isPending || coord.pendingLaunch !== null}
+      disabled={notTerminal || launchMut.isPending || coord.pendingLaunch !== null}
       title={asChat ? CHAT_LAUNCH_REASON : undefined}
       className={
         iconOnly

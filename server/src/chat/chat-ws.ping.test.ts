@@ -34,3 +34,27 @@ describe("ping while a start is slow (E-1)", () => {
     events.onClose?.({} as never, ws);
   });
 });
+
+describe("an error for a refused send carries its client id (C-1)", () => {
+  function socket() {
+    const sent: Record<string, unknown>[] = [];
+    const ws = { raw: { readyState: 1, bufferedAmount: 0 }, send: (s: string) => sent.push(JSON.parse(s) as Record<string, unknown>), close: () => undefined } as never;
+    return { sent, ws };
+  }
+  it("a refused send echoes clientId; a refused card action does not", async () => { // @covers FR-01.86
+    const h = harness();
+    h.state.trusted = false; // the start is refused
+    const mgr = new ChatManager(h.deps);
+    const { sent, ws } = socket();
+    const events = chatWsEvents(mgr, "t1");
+    events.onOpen?.({} as never, ws);
+    events.onMessage?.({ data: JSON.stringify({ type: "send", text: "hi", clientId: "c-abc-1" }) } as never, ws);
+    events.onMessage?.({ data: JSON.stringify({ type: "plan", id: "nope", decision: "approve" }) } as never, ws);
+    await tick(60);
+    const errors = sent.filter((f) => f.type === "error");
+    expect(errors).toHaveLength(2);
+    expect(errors[0]).toMatchObject({ code: "folder_not_trusted", clientId: "c-abc-1" });
+    expect(errors[1]).not.toHaveProperty("clientId");
+    events.onClose?.({} as never, ws);
+  });
+});

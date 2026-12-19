@@ -73,8 +73,11 @@ describe("conversation (AC-2, AC-9)", () => {
 
   // @covers FR-01.86
   it("before the current snapshot nothing can act, and a notice says the connection is gone while disconnected", () => {
-    setSock({ connection: "disconnected", state: state([{ kind: "permission", id: "req:1", toolName: "Write", input: {}, state: "pending" }], meta(), { ready: false }) });
-    view();
+    const items: ChatItem[] = [{ kind: "permission", id: "req:1", toolName: "Write", input: {}, state: "pending" }];
+    setSock({ state: state(items) });
+    const { rerender } = view(); // the connection existed ...
+    setSock({ connection: "disconnected", state: state(items, meta(), { ready: false }) });
+    rerender(<ChatPane {...props} />); // ... and was lost
     expect(screen.getByTestId("chat-disconnected")).toBeInTheDocument();
     expect(screen.getByTestId("chat-permission-allow")).toBeDisabled();
     expect(screen.getByTestId("chat-send")).toBeDisabled();
@@ -106,7 +109,7 @@ describe("a message is sent when the server says so (E-4)", () => {
     setSock({ state: state() });
     const { rerender } = view();
     typeAndSend("hello");
-    setSock({ state: state([], meta(), { lastError: { code: "folder_not_trusted", message: "x", nonce: 1 } }) });
+    setSock({ state: state([], meta(), { lastError: { code: "folder_not_trusted", message: "x", nonce: 1, clientId: lastClientId() } }) });
     rerender(<ChatPane {...props} />);
     expect((screen.getByTestId("chat-input") as HTMLTextAreaElement).value).toBe("hello");
     expect(screen.getByTestId("chat-problem")).toHaveTextContent("does not trust this folder");

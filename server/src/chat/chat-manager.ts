@@ -18,6 +18,7 @@ import { OwnExitLedger } from "./chat-own-exit.js";
 import type { ChatDeps } from "./chat-deps.js";
 import { parseCliLine } from "./chat-protocol.js";
 import { ChatProcess } from "./chat-process.js";
+import { IdleReaper, killEntry } from "./chat-reaper.js";
 import { ChatSession, type FrameListener } from "./chat-session.js";
 import { ChatRefusal, type ChatEndReason, type ChatMode, type ChatClientFrame } from "./chat-types.js";
 import { handleClientFrame } from "./chat-frames.js";
@@ -39,18 +40,17 @@ interface Entry {
   onDiscard: Set<() => void>;
 }
 
-const KILL_ATTEMPTS = 3;
-
 const isLiveEntry = (e: Entry): boolean => e.starting !== null || (e.proc !== null && !e.proc.hasExited);
 
 export class ChatManager {
   private readonly entries = new Map<string, Entry>();
   /** This server's own chat child of a task: the JSONL as it stood at its exit (E-7); outlives the entry. */
   private readonly ownExit: OwnExitLedger;
-  private reaper: ReturnType<typeof setInterval> | null = null;
+  private readonly reaper: IdleReaper;
 
   constructor(private readonly deps: ChatDeps) {
     this.ownExit = new OwnExitLedger(deps);
+    this.reaper = new IdleReaper(() => this.entries.values(), () => deps.now(), deps.idleMs, killEntry, (id) => this.endTask(id, "idle_timeout"));
   }
 
   /** True from the start of a chat start until the child has exited (E-6). */
@@ -191,7 +191,7 @@ export class ChatManager {
         e.session.addNotice(`The task could not be marked as launched (${String((err as Error).message ?? err).slice(0, 120)}); the chat continues.`, "warn");
       }
       if (plan.unverifiedCli) e.session.addNotice(`Claude Code ${plan.unverifiedCli} has not been verified for chat; some things may not work.`, "warn");
-      this.ensureReaper();
+      this.reaper.ensure();
     } catch (err) {
       this.kill(e);
       e.session.end("spawn_failed", "The chat could not finish starting.");
@@ -260,53 +260,18 @@ export class ChatManager {
     else this.discard(e);
   }
 
-  /** THE kill path (end, fault, sweep, repeated stop): at most KILL_ATTEMPTS kills per child in all; after that the client is told once (E-7). */
-  private kill(e: Entry): void {
-    if (!e.proc) return;
-    if (e.kills >= KILL_ATTEMPTS) {
-      if (!e.killNoticed && !e.proc.hasExited) {
-        e.killNoticed = true;
-        e.session.addNotice("The Claude process did not stop. It may need to be ended by hand.", "error");
-      }
-      return;
-    }
-    e.kills++;
-    e.proc.kill();
-  }
-
-  /** A child that survived a kill is killed again by the sweep, within the same cap. */
-  private retryKill(e: Entry): void {
-    this.kill(e);
-  }
+  private kill(e: Entry): void { killEntry(e); }
 
   killAll(): void {
     this.endAll("server_shutdown");
-    if (this.reaper) clearInterval(this.reaper);
-    this.reaper = null;
+    this.reaper.stop();
   }
 
-  /**
-   * E-11: a chat with no attached client and no activity (no CLI output, no client frame) for the idle limit is
-   * ended, even with a request pending or a turn flagged running (nobody can answer, and a hung child must not
-   * live for ever). With a client attached nothing is reaped.
-   */
-  sweepIdle(): void {
-    const now = this.deps.now();
-    for (const e of Array.from(this.entries.values())) {
-      const live = e.proc !== null && !e.proc.hasExited;
-      if (live && (e.discardOnExit || e.session.isEnded)) { this.retryKill(e); continue; } // an earlier kill had no effect: try again, once per sweep, also while a client stays attached
-      if (live && e.session.listenerCount === 0 && now - e.lastActivity >= this.deps.idleMs) this.endTask(e.taskId, "idle_timeout");
-    }
-  }
+  /** E-11 (see chat-reaper.ts); public so tests and the timer drive one sweep. */
+  sweepIdle(): void { this.reaper.sweep(); }
 
   /** Setting switched away from chat: every live chat ends (E-12). */
   endAll(reason: ChatEndReason): void {
     for (const id of Array.from(this.entries.keys())) this.endTask(id, reason);
-  }
-
-  private ensureReaper(): void {
-    if (this.reaper) return;
-    this.reaper = setInterval(() => this.sweepIdle(), Math.min(60_000, Math.max(1_000, Math.floor(this.deps.idleMs / 4))));
-    (this.reaper as { unref?: () => void }).unref?.();
   }
 }

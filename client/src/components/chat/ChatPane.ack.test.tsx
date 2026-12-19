@@ -15,9 +15,9 @@ vi.mock("../../hooks/useAutoScroll", () => ({ useAutoScroll: () => ({ isAtBottom
 import { ChatPane } from "./ChatPane";
 
 const meta = (status: ChatMeta["status"] = "idle"): ChatMeta => ({ taskId: "t1", status, model: null, mode: null, sessionId: null, unknownLines: 0 });
-const state = (items: ChatItem[] = []): ChatState => ({ ...INITIAL_CHAT_STATE, ready: true, meta: meta(), items });
+const state = (items: ChatItem[] = [], over: Partial<ChatState> = {}): ChatState => ({ ...INITIAL_CHAT_STATE, ready: true, meta: meta(), items, ...over });
 const sent: ChatClientFrame[] = [];
-const setSock = (s: { state: ChatState }) => {
+const setSock = (s: { state: ChatState; connection?: ChatSocket["connection"] }) => {
   sock.current = { connection: "open", refusal: null, send: (f) => { sent.push(f); return true; }, retry: vi.fn(), ...s };
 };
 const props = { taskId: "t1", taskState: "draft", active: true, onUnsupported: vi.fn() };
@@ -83,5 +83,71 @@ describe("everything Claude writes is under the chat Markdown context (R-1)", ()
     expect(card.querySelector("img")).toBeNull();
     expect(card.querySelector("a[href='https://example.com/p.png']")).not.toBeNull();
     expect(within(card).getByTestId("chat-code-copy")).toBeInTheDocument();
+  });
+});
+
+describe("a send whose acknowledgement was lost (C-1)", () => {
+  // @covers FR-01.86
+  it("send, close, then a snapshot carrying the client id: the draft is consumed and the warning is gone", () => {
+    setSock({ state: state() });
+    const { rerender } = view();
+    typeAndSend("hello");
+    const id = lastClientId();
+    setSock({ connection: "disconnected", state: state() });
+    rerender(<ChatPane {...props} />);
+    expect(screen.getByTestId("chat-problem")).toHaveTextContent("connection was lost");
+    expect((screen.getByTestId("chat-input") as HTMLTextAreaElement).value).toBe("hello");
+    setSock({ state: state([user("u1", "hello", id)]) }); // the server delivered it after all; this is the new socket's snapshot
+    rerender(<ChatPane {...props} />);
+    expect((screen.getByTestId("chat-input") as HTMLTextAreaElement).value).toBe("");
+    expect(screen.queryByTestId("chat-problem")).toBeNull();
+  });
+
+  // @covers FR-01.86
+  it("an unrelated error frame (a card action) leaves the send pending", () => {
+    setSock({ state: state() });
+    const { rerender } = view();
+    typeAndSend("hello");
+    setSock({ state: state([], { lastError: { code: "unknown_item", message: "x", nonce: 1 } }) });
+    rerender(<ChatPane {...props} />);
+    setSock({ state: state([], { lastError: { code: "invalid_frame", message: "x", nonce: 2 } }) });
+    rerender(<ChatPane {...props} />);
+    expect(screen.getByTestId("chat-send")).toBeDisabled(); // still in flight
+    setSock({ state: state([user("u1", "hello", lastClientId())]) });
+    rerender(<ChatPane {...props} />);
+    expect((screen.getByTestId("chat-input") as HTMLTextAreaElement).value).toBe("");
+  });
+
+  // @covers FR-01.86
+  it("an error frame with the send's own id keeps the draft and shows the warning", () => {
+    setSock({ state: state() });
+    const { rerender } = view();
+    typeAndSend("hello");
+    setSock({ state: state([], { lastError: { code: "folder_not_trusted", message: "x", nonce: 1, clientId: lastClientId() } }) });
+    rerender(<ChatPane {...props} />);
+    expect((screen.getByTestId("chat-input") as HTMLTextAreaElement).value).toBe("hello");
+    expect(screen.getByTestId("chat-problem")).toHaveTextContent("does not trust this folder");
+    expect(screen.getByTestId("chat-send")).not.toBeDisabled();
+  });
+});
+
+describe("the first connect is not a lost connection (C-4)", () => {
+  // @covers FR-01.86
+  it("while first connecting the pane says Connecting, not Connection lost", () => {
+    setSock({ connection: "connecting", state: INITIAL_CHAT_STATE });
+    view();
+    expect(screen.getByTestId("chat-connecting")).toHaveTextContent("Connecting");
+    expect(screen.queryByTestId("chat-disconnected")).toBeNull();
+  });
+
+  // @covers FR-01.86
+  it("a connection that existed and was lost says Connection lost", () => {
+    setSock({ state: state() });
+    const { rerender } = view();
+    expect(screen.queryByTestId("chat-connecting")).toBeNull();
+    setSock({ connection: "disconnected", state: state() });
+    rerender(<ChatPane {...props} />);
+    expect(screen.getByTestId("chat-disconnected")).toBeInTheDocument();
+    expect(screen.queryByTestId("chat-connecting")).toBeNull();
   });
 });

@@ -37,6 +37,13 @@ test.describe("@smoke No chat panel (architecture guard)", () => {
   for (const setting of [undefined, "terminal"] as const) {
     test(`task detail has no chat-* testids and no message textbox (taskView ${setting ?? "absent"})`, async ({ page, request }) => {
       if (setting) expect((await request.put("/api/settings", { data: { taskView: setting } })).ok()).toBe(true);
+      else {
+        // The settings API cannot remove a key (PUT merges; null is rejected), so "absent" can only be PROVEN, not forced:
+        // on a settings file another spec already wrote taskView into, this case would silently test "terminal" instead.
+        const current = (await (await request.get("/api/settings")).json()) as { data: { taskView?: string } };
+        test.skip(current.data.taskView !== undefined, `taskView is already stored as "${current.data.taskView}" (the settings API cannot unset it); the absent case needs a fresh settings file`);
+        expect(current.data.taskView).toBeUndefined();
+      }
       const create = await request.post("/api/external/tasks", {
         data: { title: "no-chat-guard", cwd: "C:/tmp/no-chat" },
       });

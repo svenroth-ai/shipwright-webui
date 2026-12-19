@@ -15,7 +15,7 @@ import { headerMenuEntries, type HeaderMenuItemsProps } from "./headerMenuModel"
 
 const task = { taskId: "t1", sessionUuid: "u", cwd: "C:/x", pluginDirs: [], title: "T", projectId: "p", state: "draft", createdAt: "x", inbox: { pendingToolUseIds: [], dismissedToolUseIds: [], lastProcessedByteOffset: 0 } } as ExternalTask;
 
-function wrap(view: "chat" | "terminal", ui: React.ReactNode) {
+function wrap(view: "chat" | "terminal" | "pending", ui: React.ReactNode) {
   const qc = new QueryClient();
   return render(
     <MemoryRouter><QueryClientProvider client={qc}><LaunchCoordinatorProvider scopeKey="t1">
@@ -36,6 +36,21 @@ describe("Launch and Resume in chat mode (E-12)", () => {
     const btn = screen.getByTestId(id) as HTMLButtonElement;
     expect(btn.disabled).toBe(true);
     expect(btn.title).toBe("This task runs as a chat");
+    fireEvent.click(btn);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  // @covers FR-01.86
+  it.each([
+    ["Launch", "cta-launch-in-terminal", <LaunchCTA key="l" task={task} onError={() => undefined} />],
+    ["Resume", "cta-copy-resume-command", <ResumeCTA key="r" task={task} onError={() => undefined} />],
+  ])("%s is disabled while the view is still being decided, with no chat reason (C-5)", (_n, id, ui) => {
+    const fetchSpy = vi.fn(async () => new Response("{}", { status: 200 }));
+    globalThis.fetch = fetchSpy as unknown as typeof fetch;
+    wrap("pending", ui);
+    const btn = screen.getByTestId(id) as HTMLButtonElement;
+    expect(btn.disabled).toBe(true);
+    expect(btn.title).toBe("");
     fireEvent.click(btn);
     expect(fetchSpy).not.toHaveBeenCalled();
   });

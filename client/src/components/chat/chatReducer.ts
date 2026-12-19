@@ -9,7 +9,8 @@
  */
 import type { ChatErrorCode, ChatItem, ChatMeta, ChatServerFrame } from "../../types/chatWire";
 
-export interface ChatServerError { code: ChatErrorCode; message: string; nonce: number }
+/** `clientId` is set when the server refused a `send` (the id the page made for it). */
+export interface ChatServerError { code: ChatErrorCode; message: string; nonce: number; clientId?: string }
 
 export interface ChatState {
   /** The snapshot of the current socket was applied. */
@@ -44,7 +45,7 @@ export function applyFrame(state: ChatState, frame: ChatServerFrame): ChatState 
     case "snapshot":
       return { ...state, ready: true, meta: frame.meta, items: frame.items, seq: frame.seq };
     case "error":
-      return { ...state, lastError: { code: frame.code, message: frame.message, nonce: (state.lastError?.nonce ?? 0) + 1 } };
+      return { ...state, lastError: { code: frame.code, message: frame.message, nonce: (state.lastError?.nonce ?? 0) + 1, ...(frame.clientId ? { clientId: frame.clientId } : {}) } };
     case "pong":
       return state;
   }

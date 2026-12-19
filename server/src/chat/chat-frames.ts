@@ -69,6 +69,5 @@ export async function handleClientFrame(ctx: FrameContext, frame: ChatClientFram
       ctx.write(session.setModel(model));
       return;
     }
-      return;
   }
 }

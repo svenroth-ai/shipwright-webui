@@ -65,11 +65,15 @@ function ChatPaneBody({ taskId, taskState, active, onUnsupported }: ChatPaneProp
   const previews = useImagePreviews();
   const draft = useChatDraft(taskId, previews);
   const [pending, setPending] = useState<{ clientId: string; submitted: DraftSnapshot } | null>(null);
-  const [problem, setProblem] = useState<{ text: string; stopTerminal?: boolean } | null>(null);
+  // A send whose acknowledgement was lost with the connection: the server may still deliver it, so its id is kept (C-1).
+  const [unconfirmed, setUnconfirmed] = useState<{ clientId: string; submitted: DraftSnapshot } | null>(null);
+  const [problem, setProblem] = useState<{ text: string; stopTerminal?: boolean; lost?: boolean } | null>(null);
+  const everConnected = useRef(false);
   const [endedNote, setEndedNote] = useState<string | null>(null);
   const handledError = useRef(0);
 
   const connected = sock.connection === "open";
+  if (connected) everConnected.current = true;
   const closedTask = taskState === "done";
   const ready = connected && state.ready;
   const status = state.meta?.status ?? "idle";
@@ -86,6 +90,14 @@ function ChatPaneBody({ taskId, taskState, active, onUnsupported }: ChatPaneProp
     }
   }, [items, pending, draft]);
 
+  // A later snapshot or item carries the id of an unconfirmed send: the message did arrive, so the draft goes and the warning with it.
+  useEffect(() => {
+    if (!unconfirmed || !items.some((i) => i.kind === "user" && i.clientId === unconfirmed.clientId)) return;
+    draft.consume(unconfirmed.submitted);
+    setUnconfirmed(null);
+    setProblem((p) => (p?.lost ? null : p));
+  }, [items, unconfirmed, draft]);
+
   // An error frame: shown in words, never kept as state of the conversation (E-3, E-4, E-11).
   useEffect(() => {
     const err = state.lastError;
@@ -93,15 +105,19 @@ function ChatPaneBody({ taskId, taskState, active, onUnsupported }: ChatPaneProp
     handledError.current = err.nonce;
     if (err.code === "assistant_task" || err.code === "codex_task") { onUnsupported(); return; }
     if (QUIET.has(err.code)) return;
-    setPending(null); // the send failed: the draft is still there
+    // Only the refusal of THIS send ends it; an error from a card action or another tab's send leaves it pending (C-1).
+    if (err.clientId !== undefined && err.clientId === pending?.clientId) setPending(null); // the send failed: the draft is still there
+    if (err.clientId !== undefined && err.clientId === unconfirmed?.clientId) setUnconfirmed(null);
     setProblem({ text: errorText(err.code), stopTerminal: err.code === "terminal_session_running" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs per error frame (nonce); pending / unconfirmed are read as they are then
   }, [state.lastError, onUnsupported]);
 
   // A lost connection while a send is in flight: the draft stays, the reason shows (E-4).
   useEffect(() => {
     if (connected || !pending) return;
+    setUnconfirmed(pending);
     setPending(null);
-    setProblem({ text: "The connection was lost before Claude confirmed the message. It is still in the field; send it again once the chat is back." });
+    setProblem({ lost: true, text: "The connection was lost before Claude confirmed the message. It is still in the field; send it again once the chat is back." });
   }, [connected, pending]);
 
   useEffect(() => {
@@ -124,6 +140,7 @@ function ChatPaneBody({ taskId, taskState, active, onUnsupported }: ChatPaneProp
       return;
     }
     setProblem(null);
+    setUnconfirmed(null);
     setEndedNote(null);
     setPending({ clientId, submitted: draft.snapshot() });
   };
@@ -152,7 +169,8 @@ function ChatPaneBody({ taskId, taskState, active, onUnsupported }: ChatPaneProp
         onPlan={(id, decision) => act({ type: "plan", id, decision })}
       />
       <div className="chat-dock" data-testid="chat-dock">
-        {!connected && <ChatNotice level="warn" testId="chat-disconnected">Connection lost. Trying to reconnect. Messages cannot be sent until the chat is back.</ChatNotice>}
+        {!connected && everConnected.current && <ChatNotice level="warn" testId="chat-disconnected">Connection lost. Trying to reconnect. Messages cannot be sent until the chat is back.</ChatNotice>}
+        {!connected && !everConnected.current && <ChatNotice testId="chat-connecting">Connecting...</ChatNotice>}
         {closedTask && <ChatNotice testId="chat-task-done">{errorText("task_done")}</ChatNotice>}
         {endedNote && <ChatNotice testId="chat-ended" onDismiss={() => setEndedNote(null)}>{endedNote}</ChatNotice>}
         {problem && (

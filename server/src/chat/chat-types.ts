@@ -77,7 +77,7 @@ export type ChatServerFrame =
   | { type: "item_updated"; seq: number; id: string; kind: ChatItemKind; appendText?: string; patch?: Partial<ChatItem> }
   | { type: "status"; seq: number; meta: ChatMeta }
   | { type: "turn_end"; seq: number; ok: boolean; subtype: string; usage: ChatUsage; costUsd: number | null; durationMs: number | null }
-  | { type: "error"; code: ChatErrorCode; message: string }
+  | { type: "error"; code: ChatErrorCode; message: string; clientId?: string }
   /** Answer to a client `ping`: liveness only, no sequence number (E-1). */
   | { type: "pong" };
 

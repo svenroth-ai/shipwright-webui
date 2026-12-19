@@ -4,7 +4,7 @@
  * text REPLACES a picked option; on multiple choice both are sent (joined). The card only sends
  * once every question has an answer.
  */
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Check } from "lucide-react";
 
 import type { ChatItem } from "../../types/chatWire";
@@ -29,6 +29,8 @@ export function answerOf(multi: boolean, pick: Pick): string | null {
 
 export function ChatQuestionCard({ item, ready, onAnswer }: Props) {
   // State by POSITION: two questions may carry the same text; only the wire answers are keyed by the text.
+  const uid = useId();
+  const groups = useRef<Record<number, HTMLDivElement | null>>({});
   const [picks, setPicks] = useState<Record<number, Pick>>({});
   const get = (i: number): Pick => picks[i] ?? { chosen: [], other: "" };
   const set = (i: number, next: Pick): void => setPicks((p) => ({ ...p, [i]: next }));
@@ -47,17 +49,33 @@ export function ChatQuestionCard({ item, ready, onAnswer }: Props) {
         const pick = get(qi);
         return (
           <fieldset key={qi} className="chat-q">
+            <legend className="chat-q-text" id={`${uid}-q${qi}`}>{q.question}</legend>
             {q.header && <div className="chat-eyebrow">{q.header}</div>}
-            <legend className="chat-q-text">{q.question}</legend>
-            <div className="chat-opts">
-              {q.options.map((o) => {
+            <div
+              className="chat-opts"
+              role={multi ? "group" : "radiogroup"}
+              aria-labelledby={`${uid}-q${qi}`}
+              ref={(el) => { groups.current[qi] = el; }}
+              onKeyDown={multi ? undefined : (e) => {
+                const step = e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : e.key === "ArrowUp" || e.key === "ArrowLeft" ? -1 : 0;
+                if (step === 0 || q.options.length === 0) return;
+                e.preventDefault();
+                const at = Math.max(0, q.options.findIndex((o) => pick.chosen.includes(o.label)));
+                const next = (at + step + q.options.length) % q.options.length;
+                set(qi, { ...pick, chosen: [q.options[next]!.label] });
+                requestAnimationFrame(() => groups.current[qi]?.querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus());
+              }}
+            >
+              {q.options.map((o, oi) => {
                 const on = pick.chosen.includes(o.label);
+                const tab = multi || on || (pick.chosen.length === 0 && oi === 0) ? 0 : -1; // one tab stop per radio group
                 return (
                   <button
                     key={o.label}
                     type="button"
                     role={multi ? "checkbox" : "radio"}
                     aria-checked={on}
+                    tabIndex={tab}
                     className="chat-opt"
                     data-chosen={on ? "" : undefined}
                     data-testid="chat-question-option"
