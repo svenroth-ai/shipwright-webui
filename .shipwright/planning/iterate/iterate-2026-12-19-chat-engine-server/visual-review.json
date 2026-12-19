@@ -2,7 +2,7 @@
   "capture": {
     "schema_version": 1,
     "run_id": "iterate-2026-12-19-chat-engine-server",
-    "revision": "e45cf3bbe3b581a3d9600957594aa4282d017be6b5d2add6a9014ed4e881936a",
+    "revision": "e01451e42fb7f2cbaea0616de3c26c3e46141a331914dfaaa307685b408667af",
     "screens": [
       {
         "id": "settings",
@@ -25,9 +25,9 @@
     ]
   },
   "review": {
-    "digest": "e780258bbc5d4b1e2b7f5f8df4568d73784db0d9741d80f3ab64c8b0f16cd91a",
+    "digest": "7bc87153d5d2770b5a24d61a6ef068a07a3845c149d7746943a7d8f194d27561",
     "verdict": "approve",
-    "scope": "One front-end product file changed: client/src/types/settings.ts:55 adds optional taskView ('terminal' or 'chat'). No client code reads it, so nothing renders differently. The new commits touch only server test fixtures. The spec has no UI or design. Settings is the only screen in visual-scope.json, recaptured at 1440 and 390 wide on a fresh install with 0 console errors, showing the real page. Its current state is the only one that matters; the taskView control comes in unit 3.",
+    "scope": "One front-end product file changed: client/src/types/settings.ts:55 adds optional taskView ('terminal' or 'chat'). No client code reads it, so nothing renders differently. The latest change touches only a server test helper and its test. The spec has no UI or design. Settings is the only screen in visual-scope.json, recaptured at 1440 and 390 wide on a fresh install with 0 console errors, showing the real page. Its current state is the only one that matters; the control comes in unit 3.",
     "screens": {
       "settings": {
         "desktop": {
