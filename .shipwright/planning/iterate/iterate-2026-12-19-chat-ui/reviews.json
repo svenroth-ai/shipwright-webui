@@ -89,102 +89,75 @@
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 3,
+      "findings_count": 2,
       "findings": [
         {
-          "severity": "medium",
+          "severity": "low",
           "category": "correctness",
           "file": "client/src/components/chat/ChatPane.tsx",
-          "line": 109,
-          "finding": "The fix that matches an error to its send by clientId leaves a send stuck when the server refuses the frame before it can read the id. In server/src/chat/chat-ws.ts, errorFrame(err, parsed) adds clientId only when `parsed` is a send frame. When parseClientFrame throws, `parsed` is null: frame_too_large (any message whose JSON is over the 256 KB inboundFrameBytes cap, for example a pasted long log) and invalid_frame. The non-ChatRefusal 'internal error' frame (chat-ws.ts line 119) carries no id either. The client gets an error without clientId, so `pending` is never cleared. Send then stays disabled and aria-busy until a reconnect, and the user cannot shorten the message and send it again, while the notice says 'That message is too large to send.'. Before this commit any error cleared the pending send, so this is a regression introduced by the fix.",
-          "suggestion": "Do both. (1) Refuse an oversized message in the client before sending: if the encoded frame is over 256 KB, show the frame_too_large text and do not set pending. (2) In the error effect, clear `pending` also for an error without clientId whose code can only come from a send that failed to parse (frame_too_large, invalid_frame), or for any error without clientId while a send is pending and the socket is still open. Add a ChatPane.ack test: send, then an error frame {code: 'frame_too_large'} without clientId, and Send is enabled again.",
+          "line": 116,
+          "finding": "An error without a client id and with code frame_too_large or invalid_frame sets `pending` to null instead of moving it to `unconfirmed`. That throws away the send's id. invalid_frame without an id is also what the server sends from its generic fallback for any frame type (chat-ws.ts, non-ChatRefusal catch: `{code: 'invalid_frame', message: 'internal error'}`). It is also sent when some other frame fails to parse while a send is still waiting on a start. If that send is later accepted, its user item arrives with no pending or unconfirmed entry to match it. The draft is not consumed, and the next Send makes a new id, so the server's new dedupe by id cannot catch the duplicate. The client now refuses an oversized frame before sending, so in practice only the generic-error case remains.",
+          "suggestion": "On an error without an id from the parse-error set, do `setUnconfirmed(pending); setPending(null)` instead of dropping the id. The existing unconfirmed effect then reconciles a late acceptance, and a re-send of the unchanged draft reuses the id the server deduplicates on. Add one ack test: pending send, then an invalid_frame error without id, then a user item carrying that id, and the draft is consumed.",
           "source": "code-reviewer"
         },
         {
           "severity": "low",
           "category": "correctness",
-          "file": "client/src/components/chat/ChatPane.tsx",
-          "line": 120,
-          "finding": "The `unconfirmed` reconciliation closes the duplicate-send risk only when the reconnect snapshot already contains the user item. In the case that motivated it, the send was waiting on a slow start when the socket dropped. The old chain is still inside ensureProcess, so the new socket's snapshot shows status 'starting' without the user item. The warning tells the user to 'send it again' and the composer allows it, so a second copy is queued, and the first copy then arrives too.",
-          "suggestion": "While `unconfirmed` is set and the status is 'starting' (or 'running'), word the notice as 'Claude may still be receiving your message; wait until the start finishes', and keep Send disabled for the unchanged draft until the status leaves 'starting'. Then let the existing effect consume the draft or release it.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": "client/src/components/external/mission/DesignGateDecision.tsx",
-          "line": 53,
-          "finding": "Judged as asked: DesignGateDecision and LaunchFailureRecovery do not create a terminal for a chat task. dispatchAutoLaunch only queues the commands for an EmbeddedTerminal that is not mounted in chat mode, and the coordinator drops the queued launch after 30 s. No prewarm /spawn is called on these paths. They still POST /launch, though. DesignGateDecision then sets `sent` and shows the approval as delivered while nothing executes, so in chat mode the design-gate approval silently does nothing. LaunchFailureRecovery's Retry and Resume likewise end with nothing visible happening.",
-          "suggestion": "Apply the same `view !== 'terminal'` gate the CTAs use: disable both controls with CHAT_LAUNCH_REASON (or hide them) so no launch request goes out. The real chat integration of these flows stays in unit 3. Add one chatMode test case per component.",
+          "file": "client/src/components/external/LaunchFailureNotice.tsx",
+          "line": 143,
+          "finding": "`disabled` now also covers `locked`, and the label switch reads `disabled && action === 'retry' ? 'Retrying…' : label`. In chat mode, or while the view is still being decided, the locked Retry button therefore says 'Retrying…' although nothing is retrying. The tooltip says 'This task runs as a chat'.",
+          "suggestion": "Base the label on `busy` instead of `disabled`: `{busy && action === 'retry' ? 'Retrying…' : label}`. Add the locked-label case to launchGuards.chat.test.tsx.",
           "source": "code-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-19T14:58:41.186590+00:00",
+      "completed_at": "2026-12-19T15:15:19.763146+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": "structured",
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "b9870df135b768d90662cccb23690953d63cce80",
-      "reviewer_notes": "Architecture rules check: .shipwright/agent_docs/conventions.md has no shipwright:architecture-rules block, so no declared rules were checked. These six of my earlier seven findings are closed: the dead `return;` in chat-frames.ts is gone; chat-manager.ts is down to 277 lines, with the kill cap and sweep moved to chat-reaper.ts (killEntry/IdleReaper keep the once-per-sweep `continue` and the per-child cap; the remaining `private kill(e) { killEntry(e); }` wrapper is trivial); the first-load notice now reads 'Connecting...' until the first open; LaunchCTA and ResumeCTA treat 'pending' like chat; the question card puts the legend first, has radiogroup/group with aria-labelledby, roving tabindex and arrow-key selection; spec 35's absent case proves the key is missing or skips with a visible reason (DEFAULT_SETTINGS has no taskView, so it runs on a fresh settings file). The first finding (send acknowledgement after a disconnect or error) is only partly closed: errors are now m […truncated]",
-      "payload_sha256": "f97880f18dc9b479e9635672630fe8880c8c965a9adf49a8d7fb867dcb0e255c",
-      "payload_reviewed_commit": "b9870df135b768d90662cccb23690953d63cce80"
+      "reviewed_commit": "fb768cab584e2656967f613496739d2da86baf4c",
+      "reviewer_notes": "Architecture rules check: .shipwright/agent_docs/conventions.md has no shipwright:architecture-rules block, so no declared rules were checked. Checked and found sound at this commit. Dedupe: the server checks hasAccepted before the start and again after it; ids are recorded only in addUserMessage, so a send dropped because its socket closed during the start is not marked accepted, and a re-send under the same id is written once. The page re-uses the id only for an unchanged draft and holds Send while the status is starting or running, with the hold text in place of the lost text. A deduplicated re-send gets no reply frame, but the user item with that id is already in the session, so the page's acknowledgement effect matches it. Oversize check: the client measures the same JSON.stringify bytes the socket sends, against CHAT_INBOUND_FRAME_BYTES, which is now a mirrored constant that chat-limits.ts imports; the mirror test pins both sides. Model: a leading '-' is refused in c […truncated]",
+      "payload_sha256": "acb5341c47bc07e1259b1e4f515c8eb0e9d3b0a2e6630919ee6b41a33ed91022",
+      "payload_reviewed_commit": "fb768cab584e2656967f613496739d2da86baf4c"
     },
     "doubt": {
       "review_type": "doubt",
       "status": "completed",
-      "findings_count": 4,
+      "findings_count": 2,
       "findings": [
         {
           "severity": "medium",
           "category": "concurrency",
-          "file": "server/src/chat/chat-ws.ts; server/src/chat/chat-frames.ts; client/src/components/chat/ChatPane.tsx",
+          "file": "server/src/chat/chat-frames.ts:32; client/src/components/chat/ChatPane.tsx:139-146",
           "line": null,
-          "finding": "Claim under doubt: a send whose acknowledgement was lost is never delivered twice (unconfirmed sends by client id, C-1) — The first message of a chat always triggers a start. Socket A sends M (clientId X). In chat-ws.ts the chain is already inside manager.handle -> handleClientFrame -> `await ctx.ensureProcess()` (checkStart, taskView read, spawn, markLaunched). Socket A drops, for example when a phone is locked right after Send. The `if (closed) return` guard (chat-ws.ts:112) covers only frames that have not started yet, so A's handler still resumes and writes M with id X after the spawn. On the client, ChatPane moves the send to `unconfirmed` and tells the user verbatim 'It is still in the field; send it again once the chat is back.' Socket B reconnects and gets a snapshot with status `starting` and no user item X, because addUserMessage runs only after ensureProcess (chat-frames.ts:27-28). ChatComposer allows Send while starting (canSend does not depend on status). The user presses Send, a new clientId Y is made, and send() calls setUnconfirmed(null). B's frame waits on the same single-flight start. Both handlers then write, and Claude gets the same instruction twice, as two turns. For an instruction such as 'commit and push' or 'delete X' the second run cannot be undone.",
-          "suggestion": "One of: (a) chat-ws passes the socket's `closed` state into the send path, and a send whose socket closed while ensureProcess was awaiting is not written. That matches the client text, which says the message may not have arrived. (b) The client re-sends with the SAME clientId and the server drops a send whose clientId is already in the session. (c) Send stays disabled while an unconfirmed send exists and the status is `starting`. Add a test that drops socket A during a delayed start, then sends from socket B, and asserts that exactly one user line was written.",
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "medium",
-          "category": "boundary",
-          "file": "server/src/chat/chat-checks.ts; server/src/chat/chat-wiring.ts",
-          "line": null,
-          "finding": "Claim under doubt: a chat never runs on a task another writer owns (one-writer rule, DO-NOT #5) — The ordinary launch route reads the task row again from disk before it decides (launch/routes.ts:100, store.refreshRowFromDisk). The reason is documented there: a claim the leadwright daemon writes to disk does not reach this process's memory, which is described as the normal case for an idle daemon. It then applies checkClaimHolderGate. The chat start does neither. ChatDeps.getTask is `w.store.get(id)`, the in-memory row (chat-wiring.ts:61). checkStart only asks classifyAssistantTask, and that returns `not_assistant` both for an unmarked stale row and for a claim whose claimedBy is not a known assistant id (assistant-task.ts:38-41). So a task claimed on disk by the daemon, whose executor runs the command outside the webui (so no pty exists), passes every chat check except the 30 s JSONL-busy window. A chat child then resumes the same session. The client-side check taskCanRunAsChat does not help, because the API serves the same stale row.",
-          "suggestion": "In checkStart, read the row again from disk (store.refreshRowFromDisk) and refuse any task with claimedBy / claimToken set, the same way the launch route's claim-holder gate does. Add a test with a claim present only on disk. The alternative is to prove that every claimed task is visible in memory or has a live pty.",
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "medium",
-          "category": "hidden-coupling",
-          "file": "client/src/components/external/TaskDetailHeader/LaunchFailureRecovery.tsx; client/src/components/external/mission/DesignGateDecision.tsx",
-          "line": null,
-          "finding": "Claim under doubt: for a task shown as chat, no UI path issues a terminal launch (E-12) — E-12 made the header Launch, Resume and Relaunch buttons inert unless the view is `terminal`. Two other callers of the launch coordinator on the same page were not changed and never read TaskViewContext. (1) LaunchFailureRecovery Retry/Resume, shown for launch_failed and jsonl_missing: a task whose terminal launch failed earlier and that the operator now opens as a chat shows it. (2) DesignGateDecision 'Approve - start building': phase tasks of a run are chat-eligible (no claimedBy, leadTaskKind or assistantSession). Both POST /launch, which is accepted while no chat is live, and then call dispatchAutoLaunch. In chat view no EmbeddedTerminal consumes pendingLaunch, so it expires after 30 s. The server has already run its launch transition on the task. The design gate shows 'Resuming - terminal opening' while nothing resumes, so the gate does not lift and the operator gets no hint to type into the chat. No terminal is created behind the user's back, but claim 1 ('behaves as before', the operator is never blocked) and E-12 do not hold for these entry points.",
-          "suggestion": "Use the same `view !== 'terminal'` guard (disabled, with the reason 'This task runs as a chat') in both components, or route Approve and Retry into the chat. Add one chatMode test per component. The alternative is a written argument that the state transition /launch causes is harmless and that these tasks can never be shown as chat.",
+          "finding": "Claim under doubt: fix 1 closes the duplicate-message doubt without new harm: a send whose socket closed during the start is not written, and the page waits and then re-sends under the same id — The new drop path leaves the chat stuck. This is the realistic UI sequence, not the one the test drives. (1) Socket A sends M (id X). The first send always starts the process. (2) A closes while ensureProcess awaits, and the page moves M to `unconfirmed`. (3) Socket B reconnects and its snapshot says status `starting`. Because the draft is unchanged and the status is `starting`, ChatPane sets holdUnconfirmed=true (ChatPane.tsx:143). Send is disabled and the notice reads WAIT_TEXT, 'Wait a moment before sending it again.' (4) The start finishes and the child is spawned. chat-frames.ts:32 sees socketClosed() and returns without writing anything. (5) The status leaves `starting` only through system/init (chat-reducer.ts:63, the only starting->running transition). Per the live contract test (chat-cli-contract.live.test.ts: 'turn 1 answers with init', 'a second init' per turn), the CLI emits init only in answer to a user line. Nothing was written, so no init ever arrives. The status stays `starting` indefinitely and holdUnconfirmed never lifts. The page tells the user to wait for something that cannot happen. Model and mode chips stay disabled, and set_mode/set_model are refused with turn_running. The only ways out are editing the draft so it no longer counts as unchanged, or 'Cancel start' after 10 s, which ends the chat and 'discards the conversation held by the server'. Meanwhile a live child sits idle. It is not reaped while a tab is attached, and otherwise only after 12 h. chat-engine-dedupe.test.ts case 1 does not show this: there B sends during the start, which the real page now prevents. No test covers A dropping while B stays held. This rests on the CLI emitting no init before the first user line. The contract test names and the manager comment ('spawned, no init yet') say so, but I did not run the CLI.",
+          "suggestion": "Recommended: remove the socketClosed drop. Same-id dedupe (hasAccepted before and after the awaited start) plus the page re-sending an unchanged draft under the same id already prevents the duplicate. If M is written, B receives user item X in its live frames, the unconfirmed effect clears the draft and the hold, and init moves the status on. Alternative: keep the drop, but when a send is dropped after a successful spawn and the status is still `starting`, set the session to `idle` so the hold lifts and the re-send under X goes through. Either way, add a test: A sends with an id and closes during the start, B attaches and sends nothing; assert the chat does not stay in `starting` (and, with the recommended fix, that exactly one user line is written).",
           "source": "doubt-reviewer"
         },
         {
           "severity": "low",
-          "category": "boundary",
-          "file": "server/src/chat/chat-session.ts; server/src/chat/chat-argv.ts",
+          "category": "hidden-coupling",
+          "file": "client/src/components/external/mission/DesignGateDecision.tsx",
           "line": null,
-          "finding": "Claim under doubt: every field of a client frame is validated, and no frame can widen the permissions of the chat child — ChatSession.checkModel accepts /^[A-Za-z0-9._:\\-[\\]]+$/ (up to 100 characters), and a value may start with '-'. A same-origin client can send set_model '--dangerously-skip-permissions' before the process exists. storeStartValue keeps it, and buildChatArgv emits ['--model', '--dangerously-skip-permissions'] (chat-argv.ts:66). Safety then rests on two things: the CLI's option parser taking a dash-led value greedily as the model value, and the after-the-fact init check (bypass_detected). That check fires only after the first user message is already on stdin and the turn has begun.",
-          "suggestion": "Refuse a model whose first character is '-' (or allow only the aliases plus a strict id pattern), or emit `--model=<value>`. Add a test for the dash-led model value.",
+          "finding": "Claim under doubt: fix 3 leaves the operator a way through the design gate in chat mode — Approve and Confirm on DesignGateDecision are now disabled in chat view (correct: nothing would receive the launch). The only reason given is a `title` tooltip (CHAT_LAUNCH_REASON, DesignGateDecision.tsx:49/117), and a tooltip never shows on touch, where the chat is mainly used. On a phone a run's phase task at the design gate shows a greyed 'Approve - start building' and a 'Waiting on you' badge, with no visible explanation that the approval now happens by writing in the chat. This is not a safety defect. The disabled state is correct and fails safe.",
+          "suggestion": "Optional: render the reason as visible text next to the disabled button in chat view, or rebut it by naming where the chat-mode user is told how to pass the gate.",
           "source": "doubt-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-19T15:01:16.082374+00:00",
+      "completed_at": "2026-12-19T15:15:42.284615+00:00",
       "disposition": null,
       "recorded_by": "doubt-reviewer",
       "parse_status": "structured",
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "b9870df135b768d90662cccb23690953d63cce80",
-      "payload_sha256": "303352043a6b0356a17766fed2c721abaca78a22e7b98fd32e9f570ff0e2bfb9",
-      "payload_reviewed_commit": "b9870df135b768d90662cccb23690953d63cce80"
+      "reviewed_commit": "fb768cab584e2656967f613496739d2da86baf4c",
+      "payload_sha256": "5057772ba29dc50cd0699d8321553ad0009725caf271c3d79895b9335ee1005e",
+      "payload_reviewed_commit": "fb768cab584e2656967f613496739d2da86baf4c"
     },
     "external_code": {
       "review_type": "external_code",
@@ -344,109 +317,109 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-19T14:38:01.836029+00:00",
+      "completed_at": "2026-12-19T15:14:50.945608+00:00",
       "disposition": null,
       "recorded_by": "spec-reviewer",
       "parse_status": "structured",
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "6515aba636ea4120dcabbde2cc8aaee23e160901",
+      "reviewed_commit": "fb768cab584e2656967f613496739d2da86baf4c",
       "ac_verdicts": [
         {
           "ac": "item-1",
           "verdict": "matches",
           "diff_location": "client/src/components/external/TaskCenterPane.tsx:55",
-          "reason": "view === 'chat' mounts the lazy ChatPane in place of EmbeddedTerminal, and the page test pins that no terminal mounts.",
+          "reason": "view === 'chat' mounts the lazy ChatPane in place of EmbeddedTerminal, and the page tests pin that no terminal mounts.",
           "weakens": false
         },
         {
           "ac": "item-2",
           "verdict": "matches",
           "diff_location": "client/src/lib/taskViewMode.ts:13",
-          "reason": "Absent or terminal setting, failed settings, Codex runtime and every assistant marker all decide 'terminal'; the default page shows no chat- id and no notice (TaskDetailPage.chat.test.tsx:197-206).",
+          "reason": "Absent or terminal setting, failed settings, Codex runtime and every assistant marker decide 'terminal'; the server also refuses a task claimed on disk.",
           "weakens": false
         },
         {
           "ac": "item-3",
           "verdict": "matches",
           "diff_location": "client/src/components/chat/chatGroups.ts:23",
-          "reason": "User bubble, plain full-width reply, and one activity line per group that opens into steps and marks failed steps in the error colour.",
+          "reason": "User bubble, plain full-width reply, and one activity line per group that opens into steps and marks failed steps.",
           "weakens": false
         },
         {
           "ac": "item-4",
           "verdict": "matches",
           "diff_location": "client/src/components/chat/chatToolSummary.ts:105",
-          "reason": "One pending permission card sits above the field; once decided, its outcome is named in the collapsed group line.",
+          "reason": "One pending permission card sits above the field; once decided, its outcome is named in the collapsed line.",
           "weakens": false
         },
         {
           "ac": "item-5",
           "verdict": "matches",
           "diff_location": "client/src/components/chat/ChatQuestionCard.tsx:23",
-          "reason": "Typed text replaces the pick on single choice and both are sent on multiple choice; plan Approve and Keep planning work; answers are named in the collapsed line.",
+          "reason": "Typed text replaces the pick on single choice and both are sent on multiple choice; plan decisions work; answers are named in the collapsed line.",
           "weakens": false
         },
         {
           "ac": "item-6",
           "verdict": "matches",
-          "diff_location": "client/src/components/chat/ChatComposer.tsx:125",
-          "reason": "Stop is shown while a turn runs and Send stays available with content; the waiting mark comes from the server's queued flag (unit-tested, as disclosed).",
+          "diff_location": "client/src/components/chat/ChatPane.tsx:143",
+          "reason": "Stop ends the turn; a new message during a run is sent and queued; only an unchanged unconfirmed re-send waits, which avoids a duplicate.",
           "weakens": false
         },
         {
           "ac": "item-7",
           "verdict": "matches",
           "diff_location": "server/src/chat/chat-frames.ts:62",
-          "reason": "Mode and model are stored before the process and applied between turns; the chips show the confirmed meta; Default resets before start; bypassPermissions is never offered.",
+          "reason": "Mode and model are stored before the process and applied between turns; the confirmed value is shown; bypassPermissions is never offered.",
           "weakens": false
         },
         {
           "ac": "item-8",
           "verdict": "matches",
           "diff_location": "client/src/components/chat/useChatDraft.ts:73",
-          "reason": "Plus button and paste upload through the chat paste route; the stored path is sent with the message; refusals are shown in plain words.",
+          "reason": "Plus button and paste upload through the chat paste route, the path is sent with the message, and a refusal is shown in plain words.",
           "weakens": false
         },
         {
           "ac": "item-9",
           "verdict": "matches",
           "diff_location": "client/src/components/chat/useChatSpeech.ts:57",
-          "reason": "The microphone button renders only with secure-context recognition; the blocked notice is dismissible and clears after 8 s.",
+          "reason": "The microphone button renders only with secure-context recognition; the blocked notice is dismissible and self-clearing.",
           "weakens": false
         },
         {
           "ac": "item-10",
           "verdict": "matches",
           "diff_location": "client/src/components/chat/useChatSocket.ts:159",
-          "reason": "Reconnect on every close; the snapshot restores pending cards; a disconnected notice is shown and nothing acts before the new snapshot.",
+          "reason": "Reconnect restores the snapshot with pending cards; a 'Connection lost' notice is shown after a first connect and 'Connecting...' before it.",
           "weakens": false
         },
         {
           "ac": "item-11",
           "verdict": "matches",
-          "diff_location": "client/src/components/chat/ChatPane.tsx:131",
-          "reason": "Upgrade refusals, including the new address-not-allowed stop, show text with Try again; start refusals show plain-word notices.",
+          "diff_location": "client/src/components/chat/ChatPane.tsx:166",
+          "reason": "Upgrade refusals and the address-not-allowed stop show text with Try again; start refusals show plain-word notices.",
           "weakens": false
         },
         {
           "ac": "item-12",
           "verdict": "matches",
-          "diff_location": "client/src/components/chat/ChatPane.tsx:56",
-          "reason": "The chat Markdown context now wraps the whole pane, so every reply and plan code block gets the copy button; non-chat consumers are unchanged.",
+          "diff_location": "client/src/components/chat/ChatPane.tsx:62",
+          "reason": "The chat Markdown context wraps the whole pane, so reply and plan code blocks get the copy button; other screens are unchanged.",
           "weakens": false
         },
         {
           "ac": "item-13",
           "verdict": "matches",
           "diff_location": "client/src/styles/chat.css:152",
-          "reason": "No horizontal overflow, 44 px targets on phone and touch, and a centred column of at most 900 px; the E2E checks overflow at 390 px.",
+          "reason": "No horizontal overflow, 44 px targets on phone and touch, and a centred column of at most 900 px.",
           "weakens": false
         }
       ],
-      "payload_sha256": "27c9bbedd6705dbda788eeb4512e7d867c099cc090d05013990f1024fc6979ae",
-      "payload_reviewed_commit": "6515aba636ea4120dcabbde2cc8aaee23e160901",
+      "payload_sha256": "eeff855b25939eb54b4a5b33fc974f480122b688e4fe9c5b042cf2fd03126f40",
+      "payload_reviewed_commit": "fb768cab584e2656967f613496739d2da86baf4c",
       "superseded": [
         {
           "review_type": "spec",
@@ -503,6 +476,116 @@
           "payload_sha256": "8c40a5eb2fedd1251b9abe0e8e707e7c62a44ee3cc83509b0f98be4e73e34ade",
           "payload_reviewed_commit": "cdb4062b010217db43f17be9e26f5052dee68c61",
           "rejection_reply": "{\"stage\":\"spec-compliance\",\"reviewed_commit\":\"cdb4062b010217db43f17be9e26f5052dee68c61\",\"verdict\":\"REJECT\",\"spec_citations\":[{\"spec_ref\":\".shipwright/planning/iterate/2026-12-19-chat-ui.md:L41 (AC-11: 'Every fenced code block in the chat has a copy button') and L114 (E-15: 'Images are never fetched ... switched on through one context that only the chat provides')\",\"divergence\":\"The plan card renders the plan through MarkdownText without ChatMarkdownContext. Only ChatText provides that context, and neither ChatFeed nor ChatPane wraps the plan card in it. So a fenced code block inside a pending plan gets no copy button, and an image in the plan text is rendered as <img> and fetched, not turned into a link.\",\"diff_location\":\"client/src/components/chat/ChatPlanCard.tsx:20\",\"kind\":\"unfaithful\"},{\"spec_ref\":\".shipwright/planning/iterate/2026-12-19-chat-ui.md:L108 (E-12: 'E2E: chat mode, the buttons are disabled, the chat still starts')\",\"divergence\":\"No end-to-end test checks the header Launch / Resume buttons in chat mode. chat-pane.spec.ts never queries cta-launch-in-terminal or the Resume button. Only the unit test TaskDetailHeader/chatMode.test.tsx covers it, and E-12 explicitly requires the E2E case.\",\"diff_location\":\"client/e2e/flows/chat-pane.spec.ts:70\",\"kind\":\"missing\"},{\"spec_ref\":\".shipwright/planning/iterate/2026-12-19-chat-ui.md:L118 (E-19: '(E2E: switch to Mission, stream, switch back)')\",\"divergence\":\"The test titled 'the pane stays inside the viewport and returns to the bottom after another tab' never switches to Mission or any other tab. It sends three messages and checks the feed is at the bottom, so the hidden-pane re-pin E-19 requires is not exercised end to end.\",\"diff_location\":\"client/e2e/flows/chat-pane.spec.ts:223\",\"kind\":\"missing\"},{\"spec_ref\":\".shipwright/planning/iterate/2026-12-19-chat-ui.md:L105 (E-9: 'tests: slow settings, failed settings, each with a pending auto-launch')\",\"divergence\":\"Only slow settings is tested with a pending auto-launch. The failed-settings test has no pending-auto-launch entry, so nothing proves the entry survives and reaches the terminal when the settings request fails.\",\"diff_location\":\"client/src/pages/TaskDetailPage.chat.test.tsx:90\",\"kind\":\"missing\"}],\"summary\":\"Reviewed commit cdb4062b010217db43f17be9e26f5052dee68c61. 4 divergences: (1) AC-11 / E-15 not met for the plan card: its code blocks have no copy button and its images are fetched (ChatPlanCard.tsx:20). Fix: wrap the plan card's MarkdownText in ChatMarkdownContext, or route it through the chat's Markdown wrapper. (2) E-12 E2E case missing. (3) E-19 E2E case missing; the test named for it does not switch tabs. (4) E-9 failed-settings-with-pending-auto-launch test missing. Everything else checked matches the spec: mount and default (AC-1, E-9 to E-11), launch buttons inert with the reason text and auto-launch dropped (E-12 code), stop entry labelled per view in the desktop menu and the phone sheet plus its E2E (E-24), reducer snapshot and sequence reset (E-5), reconnect, refusal GET and focus re-arm (E-2, E-3), ping/pong beside the chain (E-1), stored start values with a status frame and refusal while starting (E-6, AC-13), kill retry cap of 3 and one kill per sweep (E-7, AC-13), setting read again before the spawn (AC-13), cancel-start after 10 s (E-8), touch queue (E-14), throttled streaming and no Mermaid while streaming (E-16), model table (E-17), previews owned by the pane (E-18), dictation note and fail-soft (E-20, E-21), 44 px touch targets and the 900 px column (AC-12), mirror guard with comment stripping and a negative test (E-13). Not rejected but worth noting: (a) E-23 says the origin finding is 'recorded here' (in the spec); it is recorded only in the chat-pane.spec.ts header, so it should be added to the spec at finalization. (b) Once answered, a question or permission that follows other activity folds into that group's line ('..., 1 decision'), and the answer is visible only when the line is opened. This is consistent with AC-2 but reads weakly against AC-4's 'a muted line that states the answer'. (c) Disclosed: an untrusted origin shows 'reconnecting' rather than the operator_route_refused text. Code-reviewer not invoked.\",\"ac_verdicts\":[{\"ac\":\"item-1\",\"verdict\":\"matches\",\"diff_location\":\"client/src/components/external/TaskCenterPane.tsx:50\",\"reason\":\"view === 'chat' mounts the lazy ChatPane in place of EmbeddedTerminal, and the page test pins that no terminal mounts.\",\"weakens\":false},{\"ac\":\"item-2\",\"verdict\":\"matches\",\"diff_location\":\"client/src/lib/taskViewMode.ts:13\",\"reason\":\"Absent or terminal setting, failed settings, Codex runtime and every assistant marker all decide 'terminal', and spec 35 covers absent and explicit terminal.\",\"weakens\":false},{\"ac\":\"item-3\",\"verdict\":\"matches\",\"diff_location\":\"client/src/components/chat/chatGroups.ts:23\",\"reason\":\"User bubble, plain full-width ChatText reply, one ChatActivity line per group that opens into steps and marks failed steps in the error colour.\",\"weakens\":false},{\"ac\":\"item-4\",\"verdict\":\"matches\",\"diff_location\":\"client/src/components/chat/ChatPane.tsx:150\",\"reason\":\"Only the oldest pending permission renders as a card in the dock; once decided it becomes a decision step with 'Allowed:/Denied:' inside the activity group, which is the group headline when it stands alone.\",\"weakens\":false},{\"ac\":\"item-5\",\"verdict\":\"matches\",\"diff_location\":\"client/src/components/chat/ChatQuestionCard.tsx:23\",\"reason\":\"answerOf lets typed text replace the pick on single choice and joins both on multiple choice; the plan card has Approve and Keep planning; decided items become decision lines. Doubt: an answered question that joins a larger group states its answer only when the line is opened.\",\"weakens\":false},{\"ac\":\"item-6\",\"verdict\":\"matches\",\"diff_location\":\"client/src/components/chat/ChatComposer.tsx:125\",\"reason\":\"Stop is shown while a turn runs and Send stays enabled with content; the waiting mark comes from the server's queued flag (ChatFeed.tsx:48), which only unit tests cover, as disclosed.\",\"weakens\":false},{\"ac\":\"item-7\",\"verdict\":\"matches\",\"diff_location\":\"server/src/chat/chat-frames.ts:58\",\"reason\":\"Mode and model chosen before a process are stored for the start, applied between turns otherwise; the chips show the confirmed meta, bypassPermissions is absent from MODE_OPTIONS, and the E2E proves the argv.\",\"weakens\":false},{\"ac\":\"item-8\",\"verdict\":\"matches\",\"diff_location\":\"client/src/components/chat/chatImages.ts:34\",\"reason\":\"Plus button and paste both go through uploadChatImage to the chat paste route; the stored path is sent with the message; refusals map to plain words via pasteText.\",\"weakens\":false},{\"ac\":\"item-9\",\"verdict\":\"matches\",\"diff_location\":\"client/src/components/chat/useChatSpeech.ts:57\",\"reason\":\"The microphone button renders only in a secure context with recognition; the blocked notice is dismissible and clears after 8 s; a one-time privacy note is shown.\",\"weakens\":false},{\"ac\":\"item-10\",\"verdict\":\"matches\",\"diff_location\":\"client/src/components/chat/useChatSocket.ts:146\",\"reason\":\"Reconnect on every close, the snapshot replaces the state including pending cards, a 'Connection lost' notice is shown, and nothing acts before the new snapshot.\",\"weakens\":false},{\"ac\":\"item-11\",\"verdict\":\"matches\",\"diff_location\":\"client/src/components/chat/ChatPane.tsx:112\",\"reason\":\"Upgrade refusals render a refusal panel with text and Try again; start refusals (terminal running, CLI, done) appear as plain-word notices after a send. Doubt: an untrusted origin shows 'reconnecting' (disclosed).\",\"weakens\":false},{\"ac\":\"item-12\",\"verdict\":\"matches\",\"diff_location\":\"client/src/components/external/chatMarkdown.tsx:28\",\"reason\":\"Reply code blocks get a block-level copy button through ChatMarkdownContext, and other consumers get the unchanged component set. Doubt: code blocks inside a plan card get no copy button (ChatPlanCard.tsx:20, cited against AC-11).\",\"weakens\":false},{\"ac\":\"item-13\",\"verdict\":\"matches\",\"diff_location\":\"client/src/styles/chat.css:152\",\"reason\":\"Feed has overflow-x hidden, every control is at least 44 px under max-width 640 or a coarse pointer, and feed and dock sit in a centred column of at most 900 px; the E2E checks no horizontal overflow at 390 px.\",\"weakens\":false}]}\n"
+        },
+        {
+          "review_type": "spec",
+          "status": "completed",
+          "findings_count": 0,
+          "findings": [],
+          "provider": null,
+          "completed_at": "2026-12-19T14:38:01.836029+00:00",
+          "disposition": null,
+          "recorded_by": "spec-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": null,
+          "model_tier": "opus",
+          "verdict": "pass",
+          "reviewed_commit": "6515aba636ea4120dcabbde2cc8aaee23e160901",
+          "ac_verdicts": [
+            {
+              "ac": "item-1",
+              "verdict": "matches",
+              "diff_location": "client/src/components/external/TaskCenterPane.tsx:55",
+              "reason": "view === 'chat' mounts the lazy ChatPane in place of EmbeddedTerminal, and the page test pins that no terminal mounts.",
+              "weakens": false
+            },
+            {
+              "ac": "item-2",
+              "verdict": "matches",
+              "diff_location": "client/src/lib/taskViewMode.ts:13",
+              "reason": "Absent or terminal setting, failed settings, Codex runtime and every assistant marker all decide 'terminal'; the default page shows no chat- id and no notice (TaskDetailPage.chat.test.tsx:197-206).",
+              "weakens": false
+            },
+            {
+              "ac": "item-3",
+              "verdict": "matches",
+              "diff_location": "client/src/components/chat/chatGroups.ts:23",
+              "reason": "User bubble, plain full-width reply, and one activity line per group that opens into steps and marks failed steps in the error colour.",
+              "weakens": false
+            },
+            {
+              "ac": "item-4",
+              "verdict": "matches",
+              "diff_location": "client/src/components/chat/chatToolSummary.ts:105",
+              "reason": "One pending permission card sits above the field; once decided, its outcome is named in the collapsed group line.",
+              "weakens": false
+            },
+            {
+              "ac": "item-5",
+              "verdict": "matches",
+              "diff_location": "client/src/components/chat/ChatQuestionCard.tsx:23",
+              "reason": "Typed text replaces the pick on single choice and both are sent on multiple choice; plan Approve and Keep planning work; answers are named in the collapsed line.",
+              "weakens": false
+            },
+            {
+              "ac": "item-6",
+              "verdict": "matches",
+              "diff_location": "client/src/components/chat/ChatComposer.tsx:125",
+              "reason": "Stop is shown while a turn runs and Send stays available with content; the waiting mark comes from the server's queued flag (unit-tested, as disclosed).",
+              "weakens": false
+            },
+            {
+              "ac": "item-7",
+              "verdict": "matches",
+              "diff_location": "server/src/chat/chat-frames.ts:62",
+              "reason": "Mode and model are stored before the process and applied between turns; the chips show the confirmed meta; Default resets before start; bypassPermissions is never offered.",
+              "weakens": false
+            },
+            {
+              "ac": "item-8",
+              "verdict": "matches",
+              "diff_location": "client/src/components/chat/useChatDraft.ts:73",
+              "reason": "Plus button and paste upload through the chat paste route; the stored path is sent with the message; refusals are shown in plain words.",
+              "weakens": false
+            },
+            {
+              "ac": "item-9",
+              "verdict": "matches",
+              "diff_location": "client/src/components/chat/useChatSpeech.ts:57",
+              "reason": "The microphone button renders only with secure-context recognition; the blocked notice is dismissible and clears after 8 s.",
+              "weakens": false
+            },
+            {
+              "ac": "item-10",
+              "verdict": "matches",
+              "diff_location": "client/src/components/chat/useChatSocket.ts:159",
+              "reason": "Reconnect on every close; the snapshot restores pending cards; a disconnected notice is shown and nothing acts before the new snapshot.",
+              "weakens": false
+            },
+            {
+              "ac": "item-11",
+              "verdict": "matches",
+              "diff_location": "client/src/components/chat/ChatPane.tsx:131",
+              "reason": "Upgrade refusals, including the new address-not-allowed stop, show text with Try again; start refusals show plain-word notices.",
+              "weakens": false
+            },
+            {
+              "ac": "item-12",
+              "verdict": "matches",
+              "diff_location": "client/src/components/chat/ChatPane.tsx:56",
+              "reason": "The chat Markdown context now wraps the whole pane, so every reply and plan code block gets the copy button; non-chat consumers are unchanged.",
+              "weakens": false
+            },
+            {
+              "ac": "item-13",
+              "verdict": "matches",
+              "diff_location": "client/src/styles/chat.css:152",
+              "reason": "No horizontal overflow, 44 px targets on phone and touch, and a centred column of at most 900 px; the E2E checks overflow at 390 px.",
+              "weakens": false
+            }
+          ],
+          "payload_sha256": "27c9bbedd6705dbda788eeb4512e7d867c099cc090d05013990f1024fc6979ae",
+          "payload_reviewed_commit": "6515aba636ea4120dcabbde2cc8aaee23e160901"
         }
       ]
     },

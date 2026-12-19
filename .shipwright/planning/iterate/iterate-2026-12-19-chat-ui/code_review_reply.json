@@ -1,31 +1,23 @@
 {
-  "section": "iterate-2026-12-19-chat-ui",
-  "reviewed_commit": "b9870df135b768d90662cccb23690953d63cce80",
-  "review": [
-    {
-      "severity": "medium",
-      "category": "correctness",
-      "file": "client/src/components/chat/ChatPane.tsx",
-      "line": 109,
-      "finding": "The fix that matches an error to its send by clientId leaves a send stuck when the server refuses the frame before it can read the id. In server/src/chat/chat-ws.ts, errorFrame(err, parsed) adds clientId only when `parsed` is a send frame. When parseClientFrame throws, `parsed` is null: frame_too_large (any message whose JSON is over the 256 KB inboundFrameBytes cap, for example a pasted long log) and invalid_frame. The non-ChatRefusal 'internal error' frame (chat-ws.ts line 119) carries no id either. The client gets an error without clientId, so `pending` is never cleared. Send then stays disabled and aria-busy until a reconnect, and the user cannot shorten the message and send it again, while the notice says 'That message is too large to send.'. Before this commit any error cleared the pending send, so this is a regression introduced by the fix.",
-      "suggestion": "Do both. (1) Refuse an oversized message in the client before sending: if the encoded frame is over 256 KB, show the frame_too_large text and do not set pending. (2) In the error effect, clear `pending` also for an error without clientId whose code can only come from a send that failed to parse (frame_too_large, invalid_frame), or for any error without clientId while a send is pending and the socket is still open. Add a ChatPane.ack test: send, then an error frame {code: 'frame_too_large'} without clientId, and Send is enabled again."
-    },
-    {
-      "severity": "low",
-      "category": "correctness",
-      "file": "client/src/components/chat/ChatPane.tsx",
-      "line": 120,
-      "finding": "The `unconfirmed` reconciliation closes the duplicate-send risk only when the reconnect snapshot already contains the user item. In the case that motivated it, the send was waiting on a slow start when the socket dropped. The old chain is still inside ensureProcess, so the new socket's snapshot shows status 'starting' without the user item. The warning tells the user to 'send it again' and the composer allows it, so a second copy is queued, and the first copy then arrives too.",
-      "suggestion": "While `unconfirmed` is set and the status is 'starting' (or 'running'), word the notice as 'Claude may still be receiving your message; wait until the start finishes', and keep Send disabled for the unchanged draft until the status leaves 'starting'. Then let the existing effect consume the draft or release it."
-    },
-    {
-      "severity": "low",
-      "category": "correctness",
-      "file": "client/src/components/external/mission/DesignGateDecision.tsx",
-      "line": 53,
-      "finding": "Judged as asked: DesignGateDecision and LaunchFailureRecovery do not create a terminal for a chat task. dispatchAutoLaunch only queues the commands for an EmbeddedTerminal that is not mounted in chat mode, and the coordinator drops the queued launch after 30 s. No prewarm /spawn is called on these paths. They still POST /launch, though. DesignGateDecision then sets `sent` and shows the approval as delivered while nothing executes, so in chat mode the design-gate approval silently does nothing. LaunchFailureRecovery's Retry and Resume likewise end with nothing visible happening.",
-      "suggestion": "Apply the same `view !== 'terminal'` gate the CTAs use: disable both controls with CHAT_LAUNCH_REASON (or hide them) so no launch request goes out. The real chat integration of these flows stays in unit 3. Add one chatMode test case per component."
-    }
-  ],
-  "notes": "Architecture rules check: .shipwright/agent_docs/conventions.md has no shipwright:architecture-rules block, so no declared rules were checked. These six of my earlier seven findings are closed: the dead `return;` in chat-frames.ts is gone; chat-manager.ts is down to 277 lines, with the kill cap and sweep moved to chat-reaper.ts (killEntry/IdleReaper keep the once-per-sweep `continue` and the per-child cap; the remaining `private kill(e) { killEntry(e); }` wrapper is trivial); the first-load notice now reads 'Connecting...' until the first open; LaunchCTA and ResumeCTA treat 'pending' like chat; the question card puts the legend first, has radiogroup/group with aria-labelledby, roving tabindex and arrow-key selection; spec 35's absent case proves the key is missing or skips with a visible reason (DEFAULT_SETTINGS has no taskView, so it runs on a fresh settings file). The first finding (send acknowledgement after a disconnect or error) is only partly closed: errors are now matched by clientId and an unconfirmed send is reconciled, but that fix opens the regression in my first finding and leaves the slow-start gap in my second. Other dispatch paths checked: InboxCard.LeadQuestion.TerminalDiscuss prewarms /spawn, but it serves lead-question tasks, which taskCanRunAsChat excludes (leadTaskKind/claimedBy); AnswerInTerminalButton only copies a resume command. No external LLM review was run (no shell, no API access)."
+"section": "iterate-2026-12-19-chat-ui",
+"reviewed_commit": "fb768cab584e2656967f613496739d2da86baf4c",
+"review": [
+  {
+    "severity": "low",
+    "category": "correctness",
+    "file": "client/src/components/chat/ChatPane.tsx",
+    "line": 116,
+    "finding": "An error without a client id and with code frame_too_large or invalid_frame sets `pending` to null instead of moving it to `unconfirmed`. That throws away the send's id. invalid_frame without an id is also what the server sends from its generic fallback for any frame type (chat-ws.ts, non-ChatRefusal catch: `{code: 'invalid_frame', message: 'internal error'}`). It is also sent when some other frame fails to parse while a send is still waiting on a start. If that send is later accepted, its user item arrives with no pending or unconfirmed entry to match it. The draft is not consumed, and the next Send makes a new id, so the server's new dedupe by id cannot catch the duplicate. The client now refuses an oversized frame before sending, so in practice only the generic-error case remains.",
+    "suggestion": "On an error without an id from the parse-error set, do `setUnconfirmed(pending); setPending(null)` instead of dropping the id. The existing unconfirmed effect then reconciles a late acceptance, and a re-send of the unchanged draft reuses the id the server deduplicates on. Add one ack test: pending send, then an invalid_frame error without id, then a user item carrying that id, and the draft is consumed."
+  },
+  {
+    "severity": "low",
+    "category": "correctness",
+    "file": "client/src/components/external/LaunchFailureNotice.tsx",
+    "line": 143,
+    "finding": "`disabled` now also covers `locked`, and the label switch reads `disabled && action === 'retry' ? 'Retrying…' : label`. In chat mode, or while the view is still being decided, the locked Retry button therefore says 'Retrying…' although nothing is retrying. The tooltip says 'This task runs as a chat'.",
+    "suggestion": "Base the label on `busy` instead of `disabled`: `{busy && action === 'retry' ? 'Retrying…' : label}`. Add the locked-label case to launchGuards.chat.test.tsx."
+  }
+],
+"notes": "Architecture rules check: .shipwright/agent_docs/conventions.md has no shipwright:architecture-rules block, so no declared rules were checked. Checked and found sound at this commit. Dedupe: the server checks hasAccepted before the start and again after it; ids are recorded only in addUserMessage, so a send dropped because its socket closed during the start is not marked accepted, and a re-send under the same id is written once. The page re-uses the id only for an unchanged draft and holds Send while the status is starting or running, with the hold text in place of the lost text. A deduplicated re-send gets no reply frame, but the user item with that id is already in the session, so the page's acknowledgement effect matches it. Oversize check: the client measures the same JSON.stringify bytes the socket sends, against CHAT_INBOUND_FRAME_BYTES, which is now a mirrored constant that chat-limits.ts imports; the mirror test pins both sides. Model: a leading '-' is refused in checkModel, which covers both stored and live values; the argv is an array. Launch guards: LaunchFailureRecovery (guarded in both `recover` and the button) and DesignGateDecision (approve and confirm disabled) are inert unless the view is 'terminal'; outside the task page the context default is 'terminal', so the board and campaign uses of LaunchFailureNotice are unchanged. Claim check: the start reads the row fresh through refreshRowFromDisk and refuses a claimToken. Two small gaps that are not findings: the synchronous re-check right before the spawn (launch()) still uses the in-memory row, and a failed refresh falls back to the in-memory row. A claim written in that last window is caught only by classifyAssistant on the stale row. A send dropped because its socket closed still leaves the started child idle until the reaper's idle limit, which is acceptable. File sizes: chat-manager.ts 278, chat-session.ts 282, ChatPane.tsx 219, all under 300. No external LLM review was run (no shell, no API access)."
 }
