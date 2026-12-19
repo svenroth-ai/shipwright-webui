@@ -32,9 +32,14 @@ interface Entry {
   lastActivity: number;
   /** Set by `endTask` while a start is still awaiting: the start must not spawn (a closed task gets no child). */
   cancelled: boolean;
+  /** Kills sent to the child of this entry (E-7: at most KILL_ATTEMPTS, then a notice). */
+  kills: number;
+  killNoticed: boolean;
   /** Called when the entry is dropped from the registry: the socket bound to it closes and reconnects. */
   onDiscard: Set<() => void>;
 }
+
+const KILL_ATTEMPTS = 3;
 
 const isLiveEntry = (e: Entry): boolean => e.starting !== null || (e.proc !== null && !e.proc.hasExited);
 
@@ -95,7 +100,7 @@ export class ChatManager {
   private entry(taskId: string): Entry {
     let e = this.entries.get(taskId);
     if (!e) {
-      e = { taskId, session: new ChatSession(taskId, this.deps.now), proc: null, starting: null, discardOnExit: false, lastActivity: this.deps.now(), cancelled: false, onDiscard: new Set() };
+      e = { taskId, session: new ChatSession(taskId, this.deps.now), proc: null, starting: null, discardOnExit: false, lastActivity: this.deps.now(), cancelled: false, kills: 0, killNoticed: false, onDiscard: new Set() };
       this.entries.set(taskId, e);
     }
     return e;
@@ -162,9 +167,11 @@ export class ChatManager {
     const priorReason = e.session.meta().endedReason;
     let plan: StartPlan;
     try {
-      e.session.revive(); // an ended session is `starting` from here to the first init, so stop / end cover a resume too
+      e.session.revive("starting"); // an ended session is `starting` from here to the first init, so stop / end cover a resume too; one status frame
       e.session.setStatus("starting");
       plan = await checkStart(this.deps, e.taskId, await this.ownExit.fingerprint(e.taskId));
+      // The setting is read once more directly before the spawn: it may have been switched off while the checks awaited (AC-13).
+      if ((await this.deps.taskView().catch(() => undefined)) !== "chat") throw new ChatRefusal("chat_disabled", "chat is switched off in the settings");
       this.launch(e, plan);
     } catch (err) {
       if (!e.proc || e.proc.hasExited) {
@@ -184,7 +191,7 @@ export class ChatManager {
       if (plan.unverifiedCli) e.session.addNotice(`Claude Code ${plan.unverifiedCli} has not been verified for chat; some things may not work.`, "warn");
       this.ensureReaper();
     } catch (err) {
-      e.proc?.kill();
+      this.kill(e);
       e.session.end("spawn_failed", "The chat could not finish starting.");
       throw new ChatRefusal("spawn_failed", String((err as Error).message ?? err).slice(0, 200));
     }
@@ -221,7 +228,7 @@ export class ChatManager {
     const signal = e.session.feed(parseCliLine(line));
     if (signal) {
       e.session.end(signal.fatal, signal.detail);
-      e.proc?.kill();
+      this.kill(e);
     }
   }
 
@@ -234,7 +241,7 @@ export class ChatManager {
 
   private onFault(e: Entry, err: Error): void {
     e.session.end("process_ended", `The connection to the Claude process broke (${String(err.message).slice(0, 120)}).`);
-    e.proc?.kill();
+    this.kill(e);
   }
 
   /** End the chat of a task: tell its clients why, kill the process tree (E-12). Safe when there is none. */
@@ -244,9 +251,23 @@ export class ChatManager {
     e.session.end(reason, endText(reason));
     e.discardOnExit = true;
     this.closeSockets(e); // clients reconnect for a fresh snapshot instead of staying on a dying session
-    if (e.proc && !e.proc.hasExited) e.proc.kill();
+    if (e.proc && !e.proc.hasExited) this.kill(e);
     else if (e.starting) e.cancelled = true; // the entry stays until the start has settled; no child is spawned
     else this.discard(e);
+  }
+
+  private kill(e: Entry): void {
+    e.kills++;
+    e.proc?.kill();
+  }
+
+  /** A child that survived a kill is killed again, at most KILL_ATTEMPTS times in all; then the client is told (E-7). */
+  private retryKill(e: Entry): void {
+    if (e.kills < KILL_ATTEMPTS) { this.kill(e); return; }
+    if (!e.killNoticed) {
+      e.killNoticed = true;
+      e.session.addNotice("The Claude process did not stop. It may need to be ended by hand.", "error");
+    }
   }
 
   killAll(): void {
@@ -264,7 +285,7 @@ export class ChatManager {
     const now = this.deps.now();
     for (const e of Array.from(this.entries.values())) {
       const live = e.proc !== null && !e.proc.hasExited;
-      if (live && e.discardOnExit) e.proc?.kill(); // an earlier kill had no effect: try again
+      if (live && (e.discardOnExit || e.session.isEnded)) { this.retryKill(e); continue; } // an earlier kill had no effect: try again, once per sweep, also while a client stays attached
       if (live && e.session.listenerCount === 0 && now - e.lastActivity >= this.deps.idleMs) this.endTask(e.taskId, "idle_timeout");
     }
   }

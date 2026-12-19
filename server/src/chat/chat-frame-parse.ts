@@ -33,6 +33,8 @@ export function parseClientFrame(raw: string): ChatClientFrame {
     case "plan":
       if (!isStr(f.id) || (f.decision !== "approve" && f.decision !== "keep_planning")) return bad("plan");
       return { type: "plan", id: f.id, decision: f.decision };
+    case "ping":
+      return { type: "ping" };
     case "stop":
       return { type: "stop" };
     case "end":

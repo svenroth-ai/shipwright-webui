@@ -85,6 +85,11 @@ export function chatWsEvents(manager: ChatManager, taskId: string): WSEvents {
       if (raw !== null) {
         try { parsed = parseClientFrame(raw); } catch (err) { parseError = err; }
       }
+      // E-1: a ping is answered at once, beside the chain and outside the in-flight cap, so a slow start never starves liveness.
+      if (parsed?.type === "ping") {
+        sendFrame(ws, { type: "pong" });
+        return;
+      }
       // `end` is idempotent and must be able to cancel this socket's own start that is still awaiting on the chain,
       // so it runs beside it, before the in-flight cap. `stop` runs beside it only while the chat is `starting`
       // (no turn to interrupt, the chat is ended); otherwise it queues like any frame, so it acts on the turn a

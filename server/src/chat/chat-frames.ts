@@ -37,6 +37,8 @@ export async function handleClientFrame(ctx: FrameContext, frame: ChatClientFram
     case "plan":
       ctx.write(session.decidePlan(frame.id, frame.decision === "approve"));
       return;
+    case "ping":
+      return; // answered by the socket, never reaches the session
     case "end":
       ctx.end(); // allowed in every state, `starting` included
       return;
@@ -52,13 +54,15 @@ export async function handleClientFrame(ctx: FrameContext, frame: ChatClientFram
       return;
     case "set_mode":
       ChatSession.checkMode(frame.mode); // before every state check: bypassPermissions never reaches the CLI
-      if (!ctx.hasProcess()) throw new ChatRefusal("not_running");
+      if (session.meta().status === "starting") throw new ChatRefusal("turn_running", "the mode changes between turns");
+      if (!ctx.hasProcess()) { session.storeStartValue("mode", frame.mode); return; } // no process yet: the value is the start's (AC-13)
       if (session.isRunning) throw new ChatRefusal("turn_running", "the mode changes between turns");
       ctx.write(session.setMode(frame.mode));
       return;
     case "set_model":
       ChatSession.checkModel(frame.model);
-      if (!ctx.hasProcess()) throw new ChatRefusal("not_running");
+      if (session.meta().status === "starting") throw new ChatRefusal("turn_running", "the model changes between turns");
+      if (!ctx.hasProcess()) { session.storeStartValue("model", frame.model); return; }
       if (session.isRunning) throw new ChatRefusal("turn_running", "the model changes between turns");
       ctx.write(session.setModel(frame.model));
       return;

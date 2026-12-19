@@ -229,10 +229,21 @@ export class ChatSession {
     return encodeSetModel(id, clean);
   }
 
-  /** After an end: the same conversation, ready for a new process (resume). Items stay; controls and pending state do not. */
-  revive(): void {
+  /**
+   * Before a process exists: remember the mode / model the next start uses (AC-13) and tell the attached tabs (E-6).
+   * While a start is under way the value would be lost, so it is refused like a change during a turn.
+   */
+  storeStartValue(kind: "mode" | "model", raw: string): void {
+    if (this.status === "starting") throw new ChatRefusal("turn_running", `the ${kind} changes between turns`);
+    if (kind === "mode") this.mode = ChatSession.checkMode(raw);
+    else this.model = ChatSession.checkModel(raw);
+    this.emit({ type: "status", meta: this.meta() });
+  }
+
+  /** After an end: the same conversation, ready for a new process (resume). Items stay; controls and pending state do not. `next` lets a start go straight to `starting` (one status frame, AC-13). */
+  revive(next: "idle" | "starting" = "idle"): void {
     if (this.status !== "ended") return;
-    this.status = "idle";
+    this.status = next;
     this.endedReason = undefined;
     this.controls.clear();
     this.emit({ type: "status", meta: this.meta() });

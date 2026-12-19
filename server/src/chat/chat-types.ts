@@ -77,7 +77,9 @@ export type ChatServerFrame =
   | { type: "item_updated"; seq: number; id: string; kind: ChatItemKind; appendText?: string; patch?: Partial<ChatItem> }
   | { type: "status"; seq: number; meta: ChatMeta }
   | { type: "turn_end"; seq: number; ok: boolean; subtype: string; usage: ChatUsage; costUsd: number | null; durationMs: number | null }
-  | { type: "error"; code: ChatErrorCode; message: string };
+  | { type: "error"; code: ChatErrorCode; message: string }
+  /** Answer to a client `ping`: liveness only, no sequence number (E-1). */
+  | { type: "pong" };
 
 /** Client -> server frames. */
 export type ChatClientFrame =
@@ -88,7 +90,9 @@ export type ChatClientFrame =
   | { type: "stop" }
   | { type: "end" }
   | { type: "set_mode"; mode: string }
-  | { type: "set_model"; model: string };
+  | { type: "set_model"; model: string }
+  /** App-level liveness probe, answered with `pong` beside the frame chain (E-1). */
+  | { type: "ping" };
 
 /** The codes an `error` frame (or an upgrade refusal, or a paste refusal) can carry. */
 export const CHAT_ERROR_CODES = [
