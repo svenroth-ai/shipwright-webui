@@ -33,8 +33,8 @@ async function assertNoChatSurface(page: import("@playwright/test").Page): Promi
 }
 
 test.describe("@smoke No chat panel (architecture guard)", () => {
-  // @covers FR-01.86
   for (const setting of [undefined, "terminal"] as const) {
+    // @covers FR-01.86
     test(`task detail has no chat-* testids and no message textbox (taskView ${setting ?? "absent"})`, async ({ page, request }) => {
       if (setting) expect((await request.put("/api/settings", { data: { taskView: setting } })).ok()).toBe(true);
       else {
