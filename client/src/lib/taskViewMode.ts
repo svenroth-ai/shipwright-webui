@@ -27,9 +27,11 @@ export const START_WAITING_HINT = "Press Start to begin this task, or write a me
 export const NEUTRAL_EMPTY_HINT = "Write a message to begin.";
 
 /** `nothingSent`: a Start already answered started:false for this page, so the hint must not invite another press. */
-export function emptyChatHint(task: Pick<ExternalTask, "state" | "launchedAt" | "firstJsonlObservedAt" | "actionId">, nothingSent = false): string | undefined {
+export function emptyChatHint(task: Pick<ExternalTask, "state" | "launchedAt" | "firstJsonlObservedAt" | "actionId" | "description">, nothingSent = false): string | undefined {
   const neverStarted = task.state === "draft" && !task.launchedAt && !task.firstJsonlObservedAt;
   if (!neverStarted) return nothingSent ? NEUTRAL_EMPTY_HINT : undefined;
-  const hasStartCommand = task.actionId !== undefined && task.actionId !== "new-plain" && !nothingSent;
+  // A plain action sends the description as its start text; a task with no action sends nothing (the legacy path).
+  const sendsText = task.actionId === "new-plain" ? Boolean(task.description?.trim()) : task.actionId !== undefined;
+  const hasStartCommand = sendsText && !nothingSent;
   return hasStartCommand ? START_WAITING_HINT : NEUTRAL_EMPTY_HINT;
 }

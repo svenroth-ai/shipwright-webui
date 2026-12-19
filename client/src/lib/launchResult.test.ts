@@ -55,6 +55,8 @@ describe("emptyChatHint (E-16)", () => {
   it("invites Start only for a never-started task whose action carries a start command; otherwise the neutral line", () => {
     expect(emptyChatHint({ state: "draft", actionId: "new-iterate" } as never)).toBe(START_WAITING_HINT);
     expect(emptyChatHint({ state: "draft", actionId: "new-plain" } as never)).toBe(NEUTRAL_EMPTY_HINT);
+    expect(emptyChatHint({ state: "draft", actionId: "new-plain", description: "do it" } as never)).toBe(START_WAITING_HINT); // the server sends the description
+    expect(emptyChatHint({ state: "draft", actionId: "new-plain", description: "  " } as never)).toBe(NEUTRAL_EMPTY_HINT);
     expect(emptyChatHint({ state: "draft" } as never)).toBe(NEUTRAL_EMPTY_HINT); // no action: the server sends nothing
     expect(emptyChatHint({ state: "draft", description: "do it" } as never)).toBe(NEUTRAL_EMPTY_HINT);
     expect(emptyChatHint({ state: "active", actionId: "a" } as never)).toBeUndefined();
