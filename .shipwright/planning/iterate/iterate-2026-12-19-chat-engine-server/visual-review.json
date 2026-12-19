@@ -1,0 +1,44 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-19-chat-engine-server",
+    "revision": "c99cff0a0e6c420f04c4a571a2798c576a87c8b7023351d87219d24c35a819d3",
+    "screens": [
+      {
+        "id": "settings",
+        "route": "/settings",
+        "state": "settings page, unchanged by this run (the new taskView value has no control yet)",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "5ad9d8cccd0655bb699082fe3389408626a316515ef1b3420757b36b5d9c0a35",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "6e69b754c4d94d1997020bf79cf43f9255ce18651910ba591ce3749163b2e7c4",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "d58b637c4bacae1479f64929b050467c02b566d5c623eede1612a185a112bd0f",
+    "verdict": "approve",
+    "scope": "One front-end product file changed: client/src/types/settings.ts:55 adds optional taskView ('terminal' or 'chat'). No client code reads it, so nothing renders differently. The other client files are E2E test files. The spec has no UI or design. Settings is the only screen in visual-scope.json, captured at 1440 and 390 wide on a fresh install with 0 console errors, showing the real page. Its current state is the only one that matters; the control for taskView comes in unit 3.",
+    "screens": {
+      "settings": {
+        "desktop": {
+          "layout": "Title bar, left sidebar with Settings active, the section list card (Reminder mail selected) and the Reminder mail panel on the right. The hierarchy is clear, with no clipping and no horizontal overflow. The panel continues below the fold, and the route scrolls its own content.",
+          "usability": "Labels, helper texts and values are legible on solid white cards, with the photo background behind them. Toggles, inputs and selects are visible and reachable. The page has no single primary button, and this change neither adds nor moves one."
+        },
+        "phone": {
+          "layout": "Back arrow and title, a single-column list of eight sections (icon, name, status line, chevron) and the bottom tab bar with More active. No clipping and no horizontal overflow at 390 wide.",
+          "usability": "Row titles and status lines are legible. Each row is a full-width tap target, and the tab bar is fully visible and reachable. No chat or task-view entry appears, as the spec intends for this unit."
+        }
+      }
+    }
+  }
+}
