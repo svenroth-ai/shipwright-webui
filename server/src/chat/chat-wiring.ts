@@ -70,6 +70,7 @@ export function wireChat(w: ChatWiringDeps): ChatManager {
       return central ? { dir: path.join(central, "pastes"), central: true } : { dir: path.join(realCwdOf(task) ?? task.cwd, PASTES_DIR), central: false };
     },
     resolveCli: () => chooseCli({ env, host: w.honoHost, warn: (m) => console.warn(`[chat] ${m}`) }),
+    taskView: async () => (await w.readSettings()).taskView,
     spawn: realSpawn,
     env: () => toSpawnEnv(buildChatEnv(env)),
     now: () => Date.now(),

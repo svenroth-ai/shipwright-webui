@@ -31,6 +31,8 @@ export interface ChatDeps {
   pastesDir(task: ExternalTask): { dir: string; central: boolean };
   /** The program and leading args of the CLI, or why there is none (E-18 seam inside). */
   resolveCli(): { ok: true; file: string; prefix: string[]; version: ClaudeVersionInfo | null } | { ok: false; reason: string };
+  /** The `taskView` setting, read fresh: a start is refused unless it says "chat". */
+  taskView(): Promise<"terminal" | "chat" | undefined>;
   spawn: ChatSpawnFn;
   env(): NodeJS.ProcessEnv;
   now(): number;

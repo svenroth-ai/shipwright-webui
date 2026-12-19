@@ -159,19 +159,23 @@ export class ChatManager {
 
   private async start(e: Entry): Promise<void> {
     const wasEnded = e.session.isEnded;
+    const priorReason = e.session.meta().endedReason;
     let plan: StartPlan;
     try {
+      e.session.revive(); // an ended session is `starting` from here to the first init, so stop / end cover a resume too
       e.session.setStatus("starting");
       plan = await checkStart(this.deps, e.taskId, await this.ownExit.fingerprint(e.taskId));
       this.launch(e, plan);
     } catch (err) {
-      if (!e.proc) e.session.setStatus(wasEnded ? "ended" : "idle");
+      if (!e.proc || e.proc.hasExited) {
+        if (wasEnded) e.session.end(priorReason ?? "process_ended");
+        else e.session.setStatus("idle");
+      }
       throw err;
     }
     // A child exists from here on. Anything that goes wrong now must not leave a live child behind a session that
     // says "starting": a failed launch mark is a warning, every other failure kills the child and ends the session.
     try {
-      if (wasEnded) e.session.revive();
       try {
         await this.deps.markLaunched(e.taskId);
       } catch (err) {
@@ -260,6 +264,7 @@ export class ChatManager {
     const now = this.deps.now();
     for (const e of Array.from(this.entries.values())) {
       const live = e.proc !== null && !e.proc.hasExited;
+      if (live && e.discardOnExit) e.proc?.kill(); // an earlier kill had no effect: try again
       if (live && e.session.listenerCount === 0 && now - e.lastActivity >= this.deps.idleMs) this.endTask(e.taskId, "idle_timeout");
     }
   }

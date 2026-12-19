@@ -51,6 +51,7 @@ export interface StartPlan {
 export async function checkStart(deps: ChatDeps, taskId: string, lastOwn: SessionFingerprint | null): Promise<StartPlan> {
   const refusal = upgradeRefusal(deps, taskId);
   if (refusal) throw refusal;
+  if ((await deps.taskView().catch(() => undefined)) !== "chat") throw new ChatRefusal("chat_disabled", "chat is switched off in the settings");
   const task = deps.getTask(taskId) as ExternalTask;
   const cwd = realCwdOf(task) as string;
   if (task.runtime === "codex") throw new ChatRefusal("codex_task", "chat does not run Codex tasks yet");

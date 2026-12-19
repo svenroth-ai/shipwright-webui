@@ -183,6 +183,13 @@ export class ChatSession {
   answerQuestion(id: string, answers: Record<string, string>): string { return answerQuestion(this, id, answers); }
   decidePlan(id: string, approve: boolean): string { return decidePlan(this, id, approve); }
 
+  /** An interrupt of ours the CLI has not answered yet. */
+  get interruptOutstanding(): boolean { return Array.from(this.controls.values()).includes("interrupt"); }
+
+  clearInterrupts(): void {
+    for (const [id, k] of this.controls) if (k === "interrupt") this.controls.delete(id);
+  }
+
   /** Interrupt the turn. A request still waiting for the human cannot be answered afterwards. */
   interrupt(): string {
     this.assertLive();

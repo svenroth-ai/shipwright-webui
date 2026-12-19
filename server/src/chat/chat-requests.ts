@@ -29,27 +29,30 @@ function pendingOf<K extends "permission" | "question" | "plan">(s: ChatSession,
 
 export function decidePermission(s: ChatSession, id: string, decision: "allow" | "deny", message?: string, remember = false): string {
   const item = pendingOf(s, id, "permission");
+  const { input, suggestions } = item; // copies first: the patch below can trigger the eviction pass that stubs this very item
   if (decision === "deny") {
     const msg = message?.trim() || DENIED;
     s.patch(id, { state: "denied", message: msg });
     return encodeDeny(rawId(id), msg);
   }
   s.patch(id, { state: "allowed" });
-  return encodeAllow(rawId(id), item.input, remember ? item.suggestions : undefined);
+  return encodeAllow(rawId(id), input, remember ? suggestions : undefined);
 }
 
 export function answerQuestion(s: ChatSession, id: string, answers: Record<string, string>): string {
   const item = pendingOf(s, id, "question");
-  const known = new Set(item.questions.map((q) => q.question));
+  const questions = item.questions;
+  const known = new Set(questions.map((q) => q.question));
   const clean: Record<string, string> = {};
   for (const [q, a] of Object.entries(answers)) if (known.has(q) && typeof a === "string") clean[q] = clip(a, CHAT_LIMITS.textChars);
   if (Object.keys(clean).length === 0) throw new ChatRefusal("invalid_frame", "the answer names none of the questions");
   s.patch(id, { state: "answered", answers: clean });
-  return encodeAllow(rawId(id), { questions: item.questions, answers: clean });
+  return encodeAllow(rawId(id), { questions, answers: clean });
 }
 
 export function decidePlan(s: ChatSession, id: string, approve: boolean): string {
   const item = pendingOf(s, id, "plan");
+  const { input } = item;
   s.patch(id, { state: approve ? "approved" : "rejected" });
-  return approve ? encodeAllow(rawId(id), item.input) : encodeDeny(rawId(id), KEEP_PLANNING);
+  return approve ? encodeAllow(rawId(id), input) : encodeDeny(rawId(id), KEEP_PLANNING);
 }

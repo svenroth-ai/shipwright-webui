@@ -46,6 +46,7 @@ export async function handleClientFrame(ctx: FrameContext, frame: ChatClientFram
         return;
       }
       if (!ctx.hasProcess()) throw new ChatRefusal("not_running");
+      if (session.interruptOutstanding) return; // one interrupt is enough
       if (!session.isRunning && !session.hasPending()) return; // nothing to interrupt: a no-op, nothing is written
       ctx.write(session.interrupt());
       return;

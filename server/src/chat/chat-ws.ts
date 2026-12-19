@@ -14,7 +14,7 @@ import { CHAT_LIMITS } from "./chat-limits.js";
 import { parseClientFrame } from "./chat-frame-parse.js";
 import type { ChatManager } from "./chat-manager.js";
 import type { ChatSession } from "./chat-session.js";
-import { ChatRefusal, type ChatServerFrame } from "./chat-types.js";
+import { ChatRefusal, type ChatClientFrame, type ChatServerFrame } from "./chat-types.js";
 
 const WS_OPEN = 1;
 /** Frames a socket may have queued or running at once; past it the socket is closed. */
@@ -79,19 +79,25 @@ export function chatWsEvents(manager: ChatManager, taskId: string): WSEvents {
     onMessage(evt, ws) {
       const data = evt.data;
       const raw = typeof data === "string" ? data : data instanceof ArrayBuffer ? Buffer.from(data).toString("utf8") : null;
+      // Parse once: the chain gets the frame (or the parse error), never the raw text again.
+      let parsed: ChatClientFrame | null = null;
+      let parseError: unknown = raw === null ? new ChatRefusal("invalid_frame", "text frames only") : null;
+      if (raw !== null) {
+        try { parsed = parseClientFrame(raw); } catch (err) { parseError = err; }
+      }
+      // `end` is idempotent and must be able to cancel this socket's own start that is still awaiting on the chain,
+      // so it runs beside it, before the in-flight cap. `stop` runs beside it only while the chat is `starting`
+      // (no turn to interrupt, the chat is ended); otherwise it queues like any frame, so it acts on the turn a
+      // `send` ahead of it started.
+      const beside = parsed !== null && session && !closed && (parsed.type === "end" || (parsed.type === "stop" && session.meta().status === "starting"));
+      if (parsed && beside && session) {
+        void manager.handle(taskId, parsed, session).then((refusal) => { if (refusal) sendFrame(ws, errorFrame(refusal)); }, () => undefined);
+        return;
+      }
       if (inFlight >= MAX_FRAMES_IN_FLIGHT) {
         sendFrame(ws, errorFrame(new ChatRefusal("too_many_frames", "too many frames at once")));
         closed = true;
         ws.close(CLOSE_TRY_AGAIN_LATER, "too many frames");
-        return;
-      }
-      // end and stop are idempotent and must be able to cancel this socket's own start that is still awaiting
-      // on the chain, so they run beside it, not behind it.
-      let urgent: ReturnType<typeof parseClientFrame> | null = null;
-      try { urgent = raw === null ? null : parseClientFrame(raw); } catch { urgent = null; }
-      if (urgent && (urgent.type === "end" || urgent.type === "stop") && session && !closed) {
-        const frame = urgent;
-        void manager.handle(taskId, frame, session).then((refusal) => { if (refusal) sendFrame(ws, errorFrame(refusal)); }, () => undefined);
         return;
       }
       inFlight++;
@@ -99,8 +105,8 @@ export function chatWsEvents(manager: ChatManager, taskId: string): WSEvents {
         try {
           if (closed) return; // the socket is gone: nothing queued behind it may act
           if (!session) throw new ChatRefusal("session_ended", "no session");
-          if (raw === null) throw new ChatRefusal("invalid_frame", "text frames only");
-          const refusal = await manager.handle(taskId, parseClientFrame(raw), session);
+          if (parsed === null) throw parseError;
+          const refusal = await manager.handle(taskId, parsed, session);
           if (refusal) sendFrame(ws, errorFrame(refusal));
         } catch (err) {
           if (err instanceof ChatRefusal) sendFrame(ws, errorFrame(err));

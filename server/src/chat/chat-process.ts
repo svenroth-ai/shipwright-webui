@@ -58,7 +58,6 @@ export class ChatProcess {
   private readonly queue: string[] = [];
   private blocked = false;
   private ended = false;
-  private killed = false;
   private stderrTail = "";
   private pending = "";
   private skipping = false;
@@ -154,10 +153,10 @@ export class ChatProcess {
     }
   }
 
-  /** Tree kill; safe to call twice. */
+  /** EOF first (a healthy CLI exits by itself), then a tree kill. Callable again while the process has not exited. */
   kill(): void {
-    if (this.killed) return;
-    this.killed = true;
+    if (this.ended) return;
+    this.endStdin();
     try {
       treeKill(this.child as unknown as Parameters<typeof treeKill>[0], "SIGKILL");
     } catch {

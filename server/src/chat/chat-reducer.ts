@@ -109,7 +109,7 @@ export class CliEventReducer {
     }
   }
 
-  /** Drop every per-turn assembly structure (result, interrupt, end): nothing half-built survives a turn. */
+  /** Drop every per-turn assembly structure (result, end; an interrupt does not, the turn keeps printing until its result): nothing half-built survives a turn. */
   reset(): void {
     this.toolJson.clear();
     this.blockItem.clear();
@@ -185,9 +185,10 @@ export class CliEventReducer {
       if ((i.kind === "assistant_text" || i.kind === "thinking") && !i.done) this.s.patch(i.id, { done: true });
       else if (i.kind === "tool" && i.status === "running") this.s.patch(i.id, { status: "error" });
     }
-    // Queued user messages stay flagged: the CLI has not started on them; they clear on their replay, on interrupt, on end.
+    // Queued user messages stay flagged: the CLI has not started on them; they clear on their replay and on end.
     this.s.expirePending(); // nothing can be answered once the turn is over
     this.reset();
+    this.s.clearInterrupts();
     this.s.emit({ type: "turn_end", ok, subtype: ev.subtype, usage: ev.usage, costUsd: ev.costUsd, durationMs: ev.durationMs });
     this.s.setStatus("idle");
   }
