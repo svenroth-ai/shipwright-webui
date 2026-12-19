@@ -1,0 +1,238 @@
+/*
+ * chat-cli-contract.live.test.ts — LIVE: the installed Claude Code CLI still
+ * speaks the stream-json control protocol the chat engine relies on (FR-01.86,
+ * AC-11, E-21).
+ *
+ * Gated: runs only with SHIPWRIGHT_WEBUI_LIVE_CLAUDE_TESTS=1 (`npm run
+ * test:live` in server/), by a person, on a machine with an authenticated
+ * `claude` CLI. Listed in scripts/live-test-manifest.ts; never in CI.
+ *
+ * Every step is its own named `it`, so a failure names the step that broke.
+ * The steps share one child process (that is part of what is proven: one
+ * process, many turns), except the slash command and the EOF check, which need
+ * their own. All work happens in an EMPTY temp folder this test creates; the
+ * prompts are harmless (write hello.txt, answer a colour question) and every
+ * permission request is answered by this test, so nothing outside the folder is
+ * ever touched. No bypass mode, no network tool, no destructive command.
+ *
+ * The test talks to the child only through chat-protocol.ts, so it proves the
+ * production encoders and parser. With SHIPWRIGHT_CHAT_RECORD_FIXTURES=<dir> it
+ * also writes the lines it saw, sanitized (chat-fixture-sanitize.ts), as the
+ * fixtures of the unit tests. A step the CLI does not support is not faked:
+ * the failure message carries what the CLI really did.
+ */
+import { randomUUID } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+import { resolveClaudeExecutable, sessionName } from "../external/assistant-start/claude-launch.js";
+import { buildChatEnv, toSpawnEnv } from "./chat-env.js";
+import { createSanitizer } from "./chat-fixture-sanitize.js";
+import { assistantText, diagnostics, FIXED_FLAGS, initOf, LiveChild, resultOf, type RequestHandler } from "./chat-live-harness.js";
+import { encodeAllow, encodeDeny, encodeInterrupt, encodeSetModel, encodeSetPermissionMode, encodeUserMessage, type CliEvent } from "./chat-protocol.js";
+
+function liveTestsRequested(): boolean {
+  return process.env.SHIPWRIGHT_WEBUI_LIVE_CLAUDE_TESTS === "1";
+}
+
+const TURN_MS = 120_000;
+type Request = Parameters<RequestHandler>[0];
+
+describe.skipIf(!liveTestsRequested())("LIVE: the claude CLI keeps the stream-json control protocol the chat engine uses", () => {
+  let work = "";
+  let exe = "";
+  let main: LiveChild;
+  const sessionId = randomUUID();
+  const recorded = new Map<string, string[]>();
+  const requests: Request[] = [];
+
+  const record = (name: string, child: LiveChild, from: number): void => {
+    recorded.set(name, child.lines.slice(from));
+  };
+  const spawnChild = (extra: string[], mode = "default"): LiveChild =>
+    new LiveChild(exe, [...FIXED_FLAGS, "--permission-mode", mode, "--model", "haiku", ...extra], work, toSpawnEnv(buildChatEnv()));
+  /** Answers every permission request this test does not expect with a deny, so nothing unplanned ever runs. */
+  const denyUnexpected: RequestHandler = (r) => {
+    requests.push(r);
+    return encodeDeny(r.requestId, "contract test: not expected");
+  };
+  const noDiagnostics = (child: LiveChild): void => expect(diagnostics(child.events), "lines the parser does not know").toEqual([]);
+
+  beforeAll(() => {
+    const found = resolveClaudeExecutable();
+    if (!found.ok) throw new Error(`live test needs the claude CLI: ${found.reason}`);
+    exe = found.file;
+    work = realpathSync(mkdtempSync(path.join(os.tmpdir(), "chat-contract-")));
+    mkdirSync(path.join(work, ".claude", "commands"), { recursive: true });
+    writeFileSync(path.join(work, ".claude", "commands", "chat-contract-ping.md"), "Reply with exactly the single word PONGCMD and nothing else.\n");
+    main = spawnChild(["--session-id", sessionId, "--name", sessionName("chat contract test"), "--add-dir", work]);
+  });
+
+  afterAll(() => {
+    main?.kill();
+    const dir = process.env.SHIPWRIGHT_CHAT_RECORD_FIXTURES;
+    if (dir && recorded.size > 0) {
+      const sanitize = createSanitizer({ workDirs: [work], otherDirs: [os.tmpdir(), os.homedir()], redactWords: os.userInfo().username.split(/(?=[A-Z])|[^A-Za-z0-9]+/) });
+      mkdirSync(dir, { recursive: true });
+      for (const [name, lines] of recorded) {
+        const clean = lines.map(sanitize).filter((l): l is string => l !== null);
+        writeFileSync(path.join(dir, `${name}.ndjson`), `${clean.join("\n")}\n`);
+      }
+    }
+    if (work !== "") rmSync(work, { recursive: true, force: true });
+  });
+
+  it("step 1: every fixed flag of E-1 is accepted and turn 1 answers with init, text and result", async () => { // @covers FR-01.86
+    const from = main.lines.length;
+    const events = await main.turn("turn 1", encodeUserMessage("Reply with the single word ok and nothing else."), denyUnexpected, undefined, TURN_MS);
+    const init = initOf(events);
+    expect(init, "system/init").toBeDefined();
+    expect(init?.permissionMode).toBe("default");
+    expect(init?.sessionId).toBe(sessionId);
+    expect(typeof init?.model).toBe("string");
+    expect(resultOf(events).subtype).toBe("success");
+    expect(assistantText(events)).toMatch(/ok/i);
+    expect(events.some((e) => e.kind === "stream" && e.event.type === "content_block_delta"), "partial text deltas").toBe(true);
+    record("turn-text", main, from);
+    noDiagnostics(main);
+  }, TURN_MS + 10_000);
+
+  it("step 2: two turns in one process (a second init and result, same session)", async () => { // @covers FR-01.86
+    const events = await main.turn("turn 2", encodeUserMessage("Reply with the single word ok and nothing else."), denyUnexpected, undefined, TURN_MS);
+    expect(main.exit, "the process is still alive").toBeNull();
+    expect(initOf(events)?.sessionId).toBe(sessionId);
+    expect(resultOf(events).subtype).toBe("success");
+    expect(assistantText(events)).toMatch(/ok/i);
+  }, TURN_MS + 10_000);
+
+  it("step 3: a can_use_tool request for Write answered allow writes the file", async () => { // @covers FR-01.86
+    const from = main.lines.length;
+    let asked: Request | undefined;
+    const events = await main.turn("permission allow", encodeUserMessage("Create a file hello.txt in the current folder containing exactly: hi. Use the Write tool."), (r) => {
+      if (r.toolName === "Write" && asked === undefined) {
+        asked = r;
+        return encodeAllow(r.requestId, r.input);
+      }
+      return denyUnexpected(r);
+    }, undefined, TURN_MS);
+    expect(asked, "a can_use_tool request for Write").toBeDefined();
+    expect(Object.keys(asked?.input ?? {})).toContain("file_path");
+    expect(typeof asked?.requestId).toBe("string");
+    expect(resultOf(events).subtype).toBe("success");
+    expect(readFileSync(path.join(work, "hello.txt"), "utf8").trim()).toBe("hi");
+    record("permission-allow", main, from);
+  }, TURN_MS + 10_000);
+
+  it("step 4: a can_use_tool request answered deny keeps the file from being written", async () => { // @covers FR-01.86
+    const from = main.lines.length;
+    let asked = false;
+    await main.turn("permission deny", encodeUserMessage("Create a file nope.txt in the current folder containing: no. Use the Write tool."), (r) => {
+      if (r.toolName === "Write") asked = true;
+      return encodeDeny(r.requestId, "The user denied this tool call.");
+    }, undefined, TURN_MS);
+    expect(asked, "a can_use_tool request for Write").toBe(true);
+    expect(existsSync(path.join(work, "nope.txt"))).toBe(false);
+    record("permission-deny", main, from);
+  }, TURN_MS + 10_000);
+
+  it("step 5: AskUserQuestion arrives as can_use_tool and is answered through updatedInput", async () => { // @covers FR-01.86
+    const from = main.lines.length;
+    let asked: Request | undefined;
+    let chosen = "";
+    const events = await main.turn("AskUserQuestion", encodeUserMessage("Ask me with the AskUserQuestion tool which of three colours I prefer (red, green, blue; write the question and options in English), then tell me my choice in one sentence."), (r) => {
+      if (r.toolName !== "AskUserQuestion") return denyUnexpected(r);
+      asked = r;
+      const questions = r.input.questions as { question: string; options: { label: string }[] }[];
+      const answers: Record<string, string> = {};
+      for (const q of questions) answers[q.question] = (chosen = q.options[1]?.label ?? "green");
+      return encodeAllow(r.requestId, { questions, answers });
+    }, undefined, TURN_MS);
+    expect(asked, "a can_use_tool request for AskUserQuestion").toBeDefined();
+    expect(Array.isArray(asked?.input.questions)).toBe(true);
+    expect(resultOf(events).subtype).toBe("success");
+    const toolResults = events.flatMap((e) => (e.kind === "user_replay" ? e.toolResults : []));
+    expect(toolResults.map((t) => t.content).join("\n"), "the tool_result carries the chosen answer").toContain(chosen);
+    record("ask-user-question", main, from);
+  }, TURN_MS + 10_000);
+
+  it("step 6: interrupt ends the running turn with error_during_execution and the process stays usable", async () => { // @covers FR-01.86
+    const from = main.lines.length;
+    let deltas = 0;
+    let sent = false;
+    const events = await main.turn("interrupt", encodeUserMessage("Count from 1 to 300 separated by spaces, no other text."), denyUnexpected, (ev: CliEvent) => {
+      if (ev.kind === "stream" && ev.event.type === "content_block_delta" && ++deltas === 6 && !sent) {
+        sent = true;
+        main.send(encodeInterrupt("contract-int-1"));
+      }
+    }, TURN_MS);
+    expect(sent, "enough deltas arrived to interrupt").toBe(true);
+    expect(resultOf(events).subtype).toBe("error_during_execution");
+    expect(main.exit, "the process is still alive").toBeNull();
+    record("interrupt", main, from);
+    const again = await main.turn("after interrupt", encodeUserMessage("Reply with exactly the word alive and nothing else."), denyUnexpected, undefined, TURN_MS);
+    expect(assistantText(again)).toMatch(/alive/i);
+  }, 2 * TURN_MS + 10_000);
+
+  it("step 7: set_permission_mode is confirmed by a success control_response and by the next init", async () => { // @covers FR-01.86
+    const from = main.lines.length;
+    main.send(encodeSetPermissionMode("contract-pm-1", "acceptEdits"));
+    const events = await main.turn("set_permission_mode turn", encodeUserMessage("Reply with exactly the word ok7 and nothing else."), denyUnexpected, undefined, TURN_MS);
+    const confirm = main.events.slice(from).find((e) => e.kind === "control_response" && e.requestId === "contract-pm-1");
+    expect(confirm, "a control_response for the request").toBeDefined();
+    expect(confirm?.kind === "control_response" && confirm.ok).toBe(true);
+    expect(initOf(events)?.permissionMode).toBe("acceptEdits");
+    // The remaining modes the engine offers are confirmed the same way, without a turn.
+    for (const mode of ["auto", "default"]) {
+      main.send(encodeSetPermissionMode(`contract-pm-${mode}`, mode));
+      const r = await main.controlResponse(`contract-pm-${mode}`);
+      expect(r.ok && r.response?.mode, `set_permission_mode ${mode}`).toBe(mode);
+    }
+    record("set-permission-mode", main, from);
+  }, TURN_MS + 10_000);
+
+  it("step 8: set_model is confirmed by a success control_response and by the next init", async () => { // @covers FR-01.86
+    const from = main.lines.length;
+    main.send(encodeSetModel("contract-sm-1", "sonnet"));
+    const events = await main.turn("set_model turn", encodeUserMessage("Reply with exactly the word ok8 and nothing else."), denyUnexpected, undefined, TURN_MS);
+    const confirm = main.events.slice(from).find((e) => e.kind === "control_response" && e.requestId === "contract-sm-1");
+    expect(confirm?.kind === "control_response" && confirm.ok, "a success control_response").toBe(true);
+    expect(initOf(events)?.model ?? "").toMatch(/sonnet/i);
+    record("set-model", main, from);
+  }, TURN_MS + 10_000);
+
+  it("step 9: plan mode arrives as ExitPlanMode through can_use_tool and plan approval is an allow", async () => { // @covers FR-01.86
+    const from = main.lines.length;
+    main.send(encodeSetPermissionMode("contract-pm-2", "plan"));
+    let plan: Request | undefined;
+    await main.turn("plan approval", encodeUserMessage("Make a one-step plan to create a file plan.txt in the current folder containing the word x, and present it with the ExitPlanMode tool."), (r) => {
+      if (r.toolName === "ExitPlanMode" && plan === undefined) {
+        plan = r;
+        return encodeAllow(r.requestId, r.input);
+      }
+      return denyUnexpected(r); // after approval the CLI may start to implement: nothing else is allowed to run
+    }, undefined, TURN_MS);
+    expect(plan, "a can_use_tool request for ExitPlanMode").toBeDefined();
+    expect(typeof plan?.input.plan).toBe("string");
+    record("plan-approval", main, from);
+  }, TURN_MS + 10_000);
+
+  it("step 10: a slash command sent as the first user message is executed as a command", async () => { // @covers FR-01.86
+    const slash = spawnChild(["--session-id", randomUUID(), "--add-dir", work]);
+    try {
+      const events = await slash.turn("slash command", encodeUserMessage("/chat-contract-ping"), denyUnexpected, undefined, TURN_MS);
+      expect(resultOf(events).subtype).toBe("success");
+      expect(assistantText(events), "the command's own instruction was followed").toMatch(/PONGCMD/);
+      record("slash-command", slash, 0);
+    } finally {
+      slash.kill();
+    }
+  }, TURN_MS + 10_000);
+
+  it("step 11: the CLI exits on stdin EOF", async () => { // @covers FR-01.86
+    main.endStdin();
+    const code = await main.waitForExit(30_000);
+    expect(code, "exit code on EOF").toBe(0);
+  }, 40_000);
+});

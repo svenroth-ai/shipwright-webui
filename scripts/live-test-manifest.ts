@@ -24,6 +24,7 @@ export const LIVE_TEST_FILES = [
   "server/src/external/assistant-start/start-route.live.test.ts",
   "server/src/external/assistant-answer/answer-route.live.test.ts",
   "server/src/external/assistant-start/start-route.wake.live.test.ts",
+  "server/src/chat/chat-cli-contract.live.test.ts",
 ] as const;
 
 export interface LiveProof {
@@ -69,5 +70,10 @@ export const LIVE_PROOFS: readonly LiveProof[] = [
     requirement: "wake-session FR-01.78 (a real wake task starts through the start route with Leadwright's version 2 launch grammar, answers a first turn, and the daemon-only close route ends it)",
     files: ["server/src/external/assistant-start/start-route.wake.live.test.ts"],
     note: "Same server as AS-1 plus the wake-close route, on temp folders: a wake row with a wake launch spec (permission rules, a shim, the dontAsk mode) starts a real claude in a real pty; the test records the start time (alive, first output, first answer) in one WAKE-LIVE-MEASURE line, reads lastActivityAt from the liveness answer, and closes the task with the daemon token: done, terminal gone, no interruption recorded. Unit tests prove every refusal and the argv with a recording pty; only a real CLI shows it accepts the version 2 rule grammar and the dontAsk mode. First-turn token cost is not read by the test (it is in Claude Code's own transcript).",
+  },
+  {
+    requirement: "FR-01.86 chat engine (the installed claude CLI keeps the stream-json control protocol the engine relies on)",
+    files: ["server/src/chat/chat-cli-contract.live.test.ts"],
+    note: "A real claude -p child in an empty temp folder with every fixed flag of the engine's argv, driven through chat-protocol.ts: two turns in one process, a can_use_tool request answered allow and deny, AskUserQuestion answered through updatedInput, plan approval (ExitPlanMode), interrupt, set_permission_mode, set_model, a slash command sent as the first user message, and exit on stdin EOF. Each step is its own named test. The control subset of stream-json is not a documented CLI contract, so only a real CLI shows it still holds; run it after every Claude Code upgrade and before a release (docs/live-tests.md).",
   },
 ];
