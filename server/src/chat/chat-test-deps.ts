@@ -10,6 +10,8 @@ import type { ExternalTask } from "../core/sdk-sessions-store.js";
 import { PASTES_DIR } from "../terminal/image-paste.js";
 import { fakeSpawn, type FakeChatChild, type SpawnCall } from "./chat-fake-child.js";
 import type { ChatDeps } from "./chat-deps.js";
+import type { ChatManager } from "./chat-manager.js";
+import type { ChatClientFrame } from "./chat-types.js";
 
 export const TASK_UUID = "11111111-2222-4333-8444-555555555555";
 
@@ -51,4 +53,9 @@ export function harness(over: Partial<ExternalTask> = {}): Harness {
     idleMs: 60_000,
   };
   return { deps, children, calls, tasks, launched, pty, state, cwd };
+}
+
+/** A client frame from a socket bound to the task's current session (an attach is made only when there is none yet). */
+export function sendAs(mgr: ChatManager, taskId: string, frame: ChatClientFrame): ReturnType<ChatManager["handle"]> {
+  return mgr.handle(taskId, frame, mgr.sessionOf(taskId) ?? mgr.attach(taskId, () => undefined).session);
 }

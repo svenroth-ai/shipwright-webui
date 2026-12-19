@@ -12,7 +12,8 @@
 import { randomUUID } from "node:crypto";
 
 import { CHAT_LIMITS, clip, clipBytes } from "./chat-limits.js";
-import { encodeAllow, encodeDeny, encodeInterrupt, encodeSetModel, encodeSetPermissionMode, encodeUserMessage, type CliEvent } from "./chat-protocol.js";
+import { encodeInterrupt, encodeSetModel, encodeSetPermissionMode, encodeUserMessage, type CliEvent } from "./chat-protocol.js";
+import { answerQuestion, decidePermission, decidePlan } from "./chat-requests.js";
 import { CliEventReducer, type SessionSignal } from "./chat-reducer.js";
 import { SessionBudget } from "./chat-budget.js";
 import { ChatRefusal, isChatMode, type ChatEndReason, type ChatItem, type ChatMeta, type ChatMode, type ChatServerFrame, type ChatStatus } from "./chat-types.js";
@@ -21,9 +22,6 @@ export type FrameListener = (frame: ChatServerFrame) => void;
 type Without<T, K extends string> = T extends unknown ? Omit<T, K> : never;
 type FrameBody = Without<Exclude<ChatServerFrame, { type: "error" }>, "seq">;
 type Kind<K extends ChatItem["kind"]> = Extract<ChatItem, { kind: K }>;
-
-const KEEP_PLANNING = "The user wants to keep planning. Do not start implementing yet.";
-const DENIED = "The user denied this tool call.";
 
 export class ChatSession {
   readonly items: ChatItem[] = [];
@@ -181,32 +179,9 @@ export class ChatSession {
     return encodeUserMessage(attach === "" ? clean : `${clean}${clean === "" ? "" : "\n\n"}${attach}`);
   }
 
-  decidePermission(id: string, decision: "allow" | "deny", message?: string, remember = false): string {
-    const item = this.pendingOf(id, "permission");
-    if (decision === "deny") {
-      const msg = message?.trim() || DENIED;
-      this.patch(id, { state: "denied", message: msg });
-      return encodeDeny(id, msg);
-    }
-    this.patch(id, { state: "allowed" });
-    return encodeAllow(id, item.input, remember ? item.suggestions : undefined);
-  }
-
-  answerQuestion(id: string, answers: Record<string, string>): string {
-    const item = this.pendingOf(id, "question");
-    const known = new Set(item.questions.map((q) => q.question));
-    const clean: Record<string, string> = {};
-    for (const [q, a] of Object.entries(answers)) if (known.has(q) && typeof a === "string") clean[q] = clip(a, CHAT_LIMITS.textChars);
-    if (Object.keys(clean).length === 0) throw new ChatRefusal("invalid_frame", "the answer names none of the questions");
-    this.patch(id, { state: "answered", answers: clean });
-    return encodeAllow(id, { questions: item.questions, answers: clean });
-  }
-
-  decidePlan(id: string, approve: boolean): string {
-    const item = this.pendingOf(id, "plan");
-    this.patch(id, { state: approve ? "approved" : "rejected" });
-    return approve ? encodeAllow(id, item.input) : encodeDeny(id, KEEP_PLANNING);
-  }
+  decidePermission(id: string, decision: "allow" | "deny", message?: string, remember = false): string { return decidePermission(this, id, decision, message, remember); }
+  answerQuestion(id: string, answers: Record<string, string>): string { return answerQuestion(this, id, answers); }
+  decidePlan(id: string, approve: boolean): string { return decidePlan(this, id, approve); }
 
   /** Interrupt the turn. A request still waiting for the human cannot be answered afterwards. */
   interrupt(): string {
@@ -214,7 +189,7 @@ export class ChatSession {
     this.expirePending();
     const id = `int-${randomUUID()}`;
     this.controls.set(id, "interrupt");
-    this.clearQueued(); // an interrupt drops what was waiting behind the turn
+    this.reducer.reset(); // half-built blocks of the interrupted turn are dropped
     return encodeInterrupt(id);
   }
 
@@ -264,6 +239,7 @@ export class ChatSession {
       if ((i.kind === "assistant_text" || i.kind === "thinking") && !i.done) this.patch(i.id, { done: true });
     }
     this.clearQueued();
+    this.reducer.reset();
     this.endedReason = reason;
     if (detail) this.addNotice(detail, reason === "closed" || reason === "task_closed" || reason === "stopped" || reason === "server_shutdown" || reason === "idle_timeout" ? "info" : "error");
     this.status = "ended";
@@ -272,14 +248,5 @@ export class ChatSession {
 
   private assertLive(): void {
     if (this.status === "ended") throw new ChatRefusal("session_ended");
-  }
-
-  /** An id of the matching kind that is still pending; first answer wins (E-10). */
-  private pendingOf<K extends "permission" | "question" | "plan">(id: string, kind: K): Kind<K> {
-    this.assertLive();
-    const item = this.byId.get(id);
-    if (!item || item.kind !== kind) throw new ChatRefusal("unknown_item");
-    if ((item as { state: string }).state !== "pending") throw new ChatRefusal("already_decided");
-    return item as Kind<K>;
   }
 }

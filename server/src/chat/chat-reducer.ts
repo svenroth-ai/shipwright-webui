@@ -12,7 +12,8 @@
 import { CHAT_LIMITS } from "./chat-limits.js";
 import type { CliAssistantBlock, CliEvent } from "./chat-protocol.js";
 import type { ChatSession } from "./chat-session.js";
-import { isChatMode, type ChatQuestion } from "./chat-types.js";
+import { REQ_PREFIX } from "./chat-requests.js";
+import type { ChatQuestion } from "./chat-types.js";
 
 export interface SessionSignal {
   fatal: "bypass_detected" | "chat_cli_incompatible";
@@ -37,7 +38,7 @@ export class CliEventReducer {
       case "init": return this.onInit(ev);
       case "mode_status":
         if (ev.permissionMode === "bypassPermissions") return { fatal: "bypass_detected", detail: "The CLI reports the bypassPermissions mode; chat never runs in it, the session was stopped." };
-        if (isChatMode(ev.permissionMode)) this.s.setConfirmed(null, ev.permissionMode, null);
+        this.s.setConfirmed(null, ev.permissionMode, null); // an unknown mode becomes null, as on init
         return null;
       case "stream": this.onStream(ev.event); return null;
       case "assistant": this.onAssistant(ev.messageId, ev.blocks); return null;
@@ -107,6 +108,13 @@ export class CliEventReducer {
     }
   }
 
+  /** Drop every per-turn assembly structure (result, interrupt, end): nothing half-built survives a turn. */
+  reset(): void {
+    this.toolJson.clear();
+    this.blockItem.clear();
+    this.streamed.clear();
+  }
+
   private streamedOf(msg: string) {
     let list = this.streamed.get(msg);
     if (!list) this.streamed.set(msg, (list = []));
@@ -147,14 +155,16 @@ export class CliEventReducer {
   }
 
   private onRequest(ev: Extract<CliEvent, { kind: "permission_request" }>): void {
-    if (this.s.getItem(ev.requestId)) return;
+    const id = `${REQ_PREFIX}${ev.requestId}`; // never collides with a tool_use id or a message id
+    const dup = this.s.getItem(id);
+    if (dup && (dup as { state?: string }).state === "pending") return; // an exact duplicate of a request still waiting
     if (ev.toolName === "AskUserQuestion") {
       const raw = ev.input.questions;
-      this.s.add({ kind: "question", id: ev.requestId, questions: Array.isArray(raw) ? (raw as ChatQuestion[]).slice(0, 10) : [], state: "pending" });
+      this.s.add({ kind: "question", id, questions: Array.isArray(raw) ? (raw as ChatQuestion[]).slice(0, 10) : [], state: "pending" });
     } else if (ev.toolName === "ExitPlanMode") {
-      this.s.add({ kind: "plan", id: ev.requestId, plan: typeof ev.input.plan === "string" ? ev.input.plan.slice(0, CHAT_LIMITS.toolResultBytes) : "", input: ev.input, state: "pending" });
+      this.s.add({ kind: "plan", id, plan: typeof ev.input.plan === "string" ? ev.input.plan.slice(0, CHAT_LIMITS.toolResultBytes) : "", input: ev.input, state: "pending" });
     } else {
-      this.s.add({ kind: "permission", id: ev.requestId, toolName: ev.toolName, input: ev.input, state: "pending", ...(ev.description ? { description: ev.description } : {}), ...(ev.suggestions ? { suggestions: ev.suggestions } : {}) });
+      this.s.add({ kind: "permission", id, toolName: ev.toolName, input: ev.input, state: "pending", ...(ev.description ? { description: ev.description } : {}), ...(ev.suggestions ? { suggestions: ev.suggestions } : {}) });
     }
   }
 
@@ -177,6 +187,7 @@ export class CliEventReducer {
     }
     // Queued user messages stay flagged: the CLI has not started on them; they clear on their replay, on interrupt, on end.
     this.s.expirePending(); // nothing can be answered once the turn is over
+    this.reset();
     this.s.emit({ type: "turn_end", ok, subtype: ev.subtype, usage: ev.usage, costUsd: ev.costUsd, durationMs: ev.durationMs });
     this.s.setStatus("idle");
   }

@@ -52,12 +52,39 @@ describe("queued user messages", () => {
     expect(s.items.filter((i) => i.kind === "user").map((i) => (i as { queued?: boolean }).queued)).toEqual([false, false]);
   });
 
-  it("an interrupt clears the queue", () => { // @covers FR-01.86
+  it("an interrupt does not clear the queue (unproven against the CLI); the replay or the end does", () => { // @covers FR-01.86
     const s = new ChatSession("t1");
     init(s);
     s.addUserMessage("first");
     s.addUserMessage("second");
     s.interrupt();
+    expect(s.items.filter((i) => i.kind === "user").every((i) => (i as { queued?: boolean }).queued === true)).toBe(true);
+    s.end("closed");
     expect(s.items.some((i) => i.kind === "user" && i.queued)).toBe(false);
+  });
+});
+
+describe("request ids and the mode status", () => {
+  it("a request whose id equals an existing tool item id is shown as pending, a duplicate of a pending one is dropped", () => { // @covers FR-01.86
+    const s = new ChatSession("t1");
+    init(s);
+    s.add({ kind: "tool", id: "toolu_1", name: "Read", input: {}, status: "running" });
+    const ev = parseCliLine(request(undefined).replace('"r1"', '"toolu_1"'));
+    s.feed(ev);
+    expect(s.getItem("req:toolu_1")).toMatchObject({ kind: "permission", state: "pending" });
+    expect(s.getItem("toolu_1")).toMatchObject({ kind: "tool" });
+    const before = s.items.length;
+    s.feed(ev);
+    expect(s.items).toHaveLength(before);
+    const line = JSON.parse(s.decidePermission("req:toolu_1", "allow")) as { response: { request_id: string } };
+    expect(line.response.request_id).toBe("toolu_1");
+  });
+
+  it("an unknown mode in a status line becomes null, like on init", () => { // @covers FR-01.86
+    const s = new ChatSession("t1");
+    init(s);
+    s.feed(parseCliLine(JSON.stringify({ type: "system", subtype: "status", permissionMode: "plan" })));
+    s.feed(parseCliLine(JSON.stringify({ type: "system", subtype: "status", permissionMode: "dontAsk" })));
+    expect(s.meta().mode).toBeNull();
   });
 });

@@ -18,10 +18,10 @@ function untilRequest(name: string, tool: string): { session: ChatSession; id: s
   if (at < 0) throw new Error(`${name}: no ${tool} request`);
   for (const ev of events.slice(0, at + 1)) session.feed(ev);
   const req = events[at];
-  return { session, id: req?.kind === "permission_request" ? req.requestId : "", rest: events.slice(at + 1) };
+  return { session, id: req?.kind === "permission_request" ? `req:${req.requestId}` : "", rest: events.slice(at + 1) };
 }
 
-const echoOf = (name: string, id: string) => fixtureLines(name).map((l) => JSON.parse(l) as { type: string; response?: { request_id?: string } }).find((o) => o.type === "control_response" && o.response?.request_id === id);
+const echoOf = (name: string, id: string) => fixtureLines(name).map((l) => JSON.parse(l) as { type: string; response?: { request_id?: string } }).find((o) => o.type === "control_response" && o.response?.request_id === id.replace(/^req:/, ""));
 const codeOf = (fn: () => unknown): string | undefined => { try { fn(); } catch (e) { return e instanceof ChatRefusal ? e.code : String(e); } return undefined; };
 
 describe("permission (AC-4)", () => {

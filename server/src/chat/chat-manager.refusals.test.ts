@@ -10,18 +10,18 @@ import { PtyStrandedError } from "../terminal/pty-create-gate.js";
 import { ChatManager } from "./chat-manager.js";
 import { upgradeRefusal } from "./chat-checks.js";
 import { chooseCli } from "./chat-cli.js";
-import { harness } from "./chat-test-deps.js";
+import { harness, sendAs } from "./chat-test-deps.js";
 
 function setup(over = {}) {
   const h = harness(over);
   return { h, mgr: new ChatManager(h.deps) };
 }
-const send = (mgr: ChatManager) => mgr.handle("t1", { type: "send", text: "hi" });
+const send = (mgr: ChatManager) => sendAs(mgr, "t1", { type: "send", text: "hi" });
 
 describe("refusals without a spawn (AC-9)", () => {
   it("an unknown task", async () => { // @covers FR-01.86
     const { h, mgr } = setup();
-    expect((await mgr.handle("nope", { type: "send", text: "x" }))?.code).toBe("task_not_found");
+    expect((await sendAs(mgr, "nope", { type: "send", text: "x" }))?.code).toBe("task_not_found");
     expect(h.children).toHaveLength(0);
   });
 

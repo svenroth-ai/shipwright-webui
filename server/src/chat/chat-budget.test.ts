@@ -43,3 +43,48 @@ describe("session budget", () => {
     expect(s.retainedBytes).toBe(1500);
   });
 });
+
+describe("answered requests and assembly buffers (E-13)", () => {
+  it("many approved permissions with large inputs stay at or under the cap, pending ones keep their input", () => { // @covers FR-01.86
+    const s = new ChatSession("t1");
+    for (let i = 0; i < 60; i++) {
+      s.add({ kind: "permission", id: `req:p${i}`, toolName: "Write", input: { content: big(256 * 1024) }, state: "pending" });
+      s.patch(`req:p${i}`, { state: "allowed" });
+    }
+    s.add({ kind: "permission", id: "req:last", toolName: "Write", input: { content: "keep" }, state: "pending" });
+    expect(s.retainedBytes).toBeLessThanOrEqual(CHAT_LIMITS.sessionBudgetBytes);
+    expect(s.getItem("req:p0")).toMatchObject({ truncated: true, input: {} });
+    expect(s.getItem("req:last")).toMatchObject({ input: { content: "keep" } });
+  });
+
+  it("a result, an interrupt and an end clear the reducer's assembly buffers", () => { // @covers FR-01.86
+    const s = new ChatSession("t1");
+    const reducer = (s as unknown as { reducer: { toolJson: Map<string, string>; blockItem: Map<string, string>; streamed: Map<string, unknown> } }).reducer;
+    const fill = () => { reducer.toolJson.set("a", "{"); reducer.blockItem.set("k", "a"); reducer.streamed.set("m", []); };
+    const empty = () => reducer.toolJson.size + reducer.blockItem.size + reducer.streamed.size === 0;
+    s.feed({ kind: "init", model: "m", permissionMode: "default", sessionId: "s", capabilities: null });
+    fill();
+    s.feed({ kind: "result", subtype: "success", isError: false, usage: {} as never, costUsd: 0, durationMs: 1, text: null });
+    expect(empty()).toBe(true);
+    fill();
+    s.interrupt();
+    expect(empty()).toBe(true);
+    fill();
+    s.end("closed");
+    expect(empty()).toBe(true);
+  });
+});
+
+describe("the client buffer relation (D1)", () => {
+  it("clientBufferBytes is at least three times the session budget", () => { // @covers FR-01.86
+    expect(CHAT_LIMITS.clientBufferBytes).toBeGreaterThanOrEqual(3 * CHAT_LIMITS.sessionBudgetBytes);
+  });
+
+  it("the snapshot of a session at the budget fits under the client buffer cap", () => { // @covers FR-01.86
+    const s = new ChatSession("t1");
+    const chunk = 128 * 1024;
+    for (let i = 0; i < 80; i++) s.add({ kind: "assistant_text", id: `a${i}`, text: `"\\${"\n".repeat(0)}${big(chunk)}`, done: true });
+    expect(s.retainedBytes).toBeLessThanOrEqual(CHAT_LIMITS.sessionBudgetBytes);
+    expect(Buffer.byteLength(JSON.stringify(s.snapshot()), "utf8")).toBeLessThan(CHAT_LIMITS.clientBufferBytes);
+  });
+});

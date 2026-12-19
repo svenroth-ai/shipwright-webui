@@ -32,9 +32,9 @@ export type ChatItem =
   | { kind: "assistant_text"; id: string; text: string; done: boolean; truncated?: boolean }
   | { kind: "thinking"; id: string; text: string; done: boolean; truncated?: boolean }
   | { kind: "tool"; id: string; name: string; input: Record<string, unknown>; status: "running" | "done" | "error"; result?: string; truncated?: boolean }
-  | { kind: "permission"; id: string; toolName: string; input: Record<string, unknown>; description?: string; suggestions?: unknown[]; state: DecisionState; message?: string }
-  | { kind: "question"; id: string; questions: ChatQuestion[]; state: DecisionState; answers?: Record<string, string> }
-  | { kind: "plan"; id: string; plan: string; input: Record<string, unknown>; state: DecisionState }
+  | { kind: "permission"; id: string; toolName: string; input: Record<string, unknown>; description?: string; suggestions?: unknown[]; state: DecisionState; message?: string; truncated?: boolean }
+  | { kind: "question"; id: string; questions: ChatQuestion[]; state: DecisionState; answers?: Record<string, string>; truncated?: boolean }
+  | { kind: "plan"; id: string; plan: string; input: Record<string, unknown>; state: DecisionState; truncated?: boolean }
   | { kind: "notice"; id: string; text: string; level: "info" | "warn" | "error" };
 
 export type ChatItemKind = ChatItem["kind"];
@@ -86,6 +86,7 @@ export type ChatClientFrame =
   | { type: "answer"; id: string; answers: Record<string, string> }
   | { type: "plan"; id: string; decision: "approve" | "keep_planning" }
   | { type: "stop" }
+  | { type: "end" }
   | { type: "set_mode"; mode: string }
   | { type: "set_model"; model: string };
 
@@ -117,6 +118,7 @@ export const CHAT_ERROR_CODES = [
   "process_ended",
   "session_ended",
   "start_cancelled",
+  "too_many_frames",
 ] as const;
 export type ChatErrorCode = (typeof CHAT_ERROR_CODES)[number];
 

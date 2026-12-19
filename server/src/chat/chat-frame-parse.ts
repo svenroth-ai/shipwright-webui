@@ -35,6 +35,8 @@ export function parseClientFrame(raw: string): ChatClientFrame {
       return { type: "plan", id: f.id, decision: f.decision };
     case "stop":
       return { type: "stop" };
+    case "end":
+      return { type: "end" };
     case "set_mode":
       if (!isStr(f.mode)) return bad("mode");
       return { type: "set_mode", mode: f.mode };

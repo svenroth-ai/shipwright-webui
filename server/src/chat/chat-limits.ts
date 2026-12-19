@@ -14,8 +14,12 @@ export const CHAT_LIMITS = {
   stderrBytes: 16 * 1024,
   /** One inbound WebSocket frame, checked before it is parsed. */
   inboundFrameBytes: 256 * 1024,
-  /** A client whose send buffer stays over this is closed. */
-  clientBufferBytes: 4 * 1024 * 1024,
+  /**
+   * A client whose send buffer stays over this is closed. A snapshot carries the WHOLE retained conversation
+   * (at most `sessionBudgetBytes`, larger once JSON-escaped), so this is three times the budget: attaching to a
+   * full session must never trip the slow-client close (pinned by chat-limits.test.ts).
+   */
+  clientBufferBytes: 24 * 1024 * 1024,
   /** A diagnostic keeps at most this much of the offending line. */
   diagnosticSampleChars: 200,
   /** At most this many diagnostic notices are kept as items; the rest are only counted. */

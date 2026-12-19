@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import { initLine, resultLine } from "./chat-fake-child.js";
 import { ChatManager } from "./chat-manager.js";
-import { harness } from "./chat-test-deps.js";
+import { harness, sendAs } from "./chat-test-deps.js";
 import type { ChatServerFrame } from "./chat-types.js";
 
 const tick = () => new Promise((r) => setTimeout(r, 15));
@@ -31,7 +31,7 @@ describe("attach alone starts nothing (AC-1, AC-6)", () => {
 describe("start (AC-2, E-1, E-2, E-3)", () => {
   it("a first message starts exactly one child with the fixed flags, session id, name and add-dir, and marks the task launched", async () => { // @covers FR-01.86
     const { h, mgr } = setup({ pluginDirs: ["/p/one", "/p/two"] });
-    expect(await mgr.handle("t1", { type: "send", text: "hello" })).toBeNull();
+    expect(await sendAs(mgr, "t1", { type: "send", text: "hello" })).toBeNull();
     expect(h.children).toHaveLength(1);
     const argv = argvOf(h.calls);
     for (const flag of ["-p", "--input-format", "stream-json", "--output-format", "--permission-prompt-tool", "stdio", "--include-partial-messages", "--replay-user-messages", "--verbose"]) expect(argv).toContain(flag);
@@ -46,14 +46,14 @@ describe("start (AC-2, E-1, E-2, E-3)", () => {
 
   it("two sends racing each other start one child (single flight)", async () => { // @covers FR-01.86
     const { h, mgr } = setup();
-    await Promise.all([mgr.handle("t1", { type: "send", text: "a" }), mgr.handle("t1", { type: "send", text: "b" })]);
+    await Promise.all([sendAs(mgr, "t1", { type: "send", text: "a" }), sendAs(mgr, "t1", { type: "send", text: "b" })]);
     expect(h.children).toHaveLength(1);
     expect(h.children[0]?.sent).toHaveLength(2);
   });
 
   it("a second attach joins the same process and gets the whole conversation as its snapshot (AC-6)", async () => { // @covers FR-01.86
     const { h, mgr } = setup();
-    await mgr.handle("t1", { type: "send", text: "hi" });
+    await sendAs(mgr, "t1", { type: "send", text: "hi" });
     h.children[0]?.line(initLine());
     await tick();
     const second: ChatServerFrame[] = [];
@@ -66,7 +66,7 @@ describe("start (AC-2, E-1, E-2, E-3)", () => {
   it("an existing session jsonl resumes instead of creating (E-2)", async () => { // @covers FR-01.86
     const { h, mgr } = setup();
     h.state.sessionMtime = h.state.clock - 3_600_000;
-    await mgr.handle("t1", { type: "send", text: "again" });
+    await sendAs(mgr, "t1", { type: "send", text: "again" });
     const argv = argvOf(h.calls);
     expect(argv).toEqual(expect.arrayContaining(["--resume", "11111111-2222-4333-8444-555555555555"]));
     expect(argv).not.toContain("--session-id");
@@ -74,7 +74,7 @@ describe("start (AC-2, E-1, E-2, E-3)", () => {
 
   it("a never-started fork task forks its parent (E-2)", async () => { // @covers FR-01.86
     const { h, mgr } = setup({ parentSessionUuid: "99999999-8888-4777-8666-555555555555" });
-    await mgr.handle("t1", { type: "send", text: "x" });
+    await sendAs(mgr, "t1", { type: "send", text: "x" });
     const argv = argvOf(h.calls);
     expect(argv).toEqual(expect.arrayContaining(["--resume", "99999999-8888-4777-8666-555555555555", "--fork-session", "--session-id", "11111111-2222-4333-8444-555555555555"]));
   });
@@ -83,7 +83,7 @@ describe("start (AC-2, E-1, E-2, E-3)", () => {
 describe("answers (AC-4, AC-5, AC-7, E-4, E-10)", () => {
   async function pending() {
     const s = setup();
-    await s.mgr.handle("t1", { type: "send", text: "write" });
+    await sendAs(s.mgr, "t1", { type: "send", text: "write" });
     const child = s.h.children[0]!;
     child.line(initLine());
     child.line({ type: "control_request", request_id: "r1", request: { subtype: "can_use_tool", tool_name: "Write", input: { file_path: "a.txt", content: "x" }, tool_use_id: "toolu_1" } });
@@ -93,36 +93,36 @@ describe("answers (AC-4, AC-5, AC-7, E-4, E-10)", () => {
 
   it("allow sends the original input back; a second answer to the same id is already_decided", async () => { // @covers FR-01.86
     const { mgr, child } = await pending();
-    expect(await mgr.handle("t1", { type: "permission", id: "r1", decision: "allow" })).toBeNull();
+    expect(await sendAs(mgr, "t1", { type: "permission", id: "req:r1", decision: "allow" })).toBeNull();
     const last = child.sent.at(-1) as { response: { response: { behavior: string; updatedInput: unknown } } };
     expect(last.response.response).toEqual({ behavior: "allow", updatedInput: { file_path: "a.txt", content: "x" } });
-    expect((await mgr.handle("t1", { type: "permission", id: "r1", decision: "deny" }))?.code).toBe("already_decided");
-    expect((await mgr.handle("t1", { type: "permission", id: "nope", decision: "deny" }))?.code).toBe("unknown_item");
+    expect((await sendAs(mgr, "t1", { type: "permission", id: "req:r1", decision: "deny" }))?.code).toBe("already_decided");
+    expect((await sendAs(mgr, "t1", { type: "permission", id: "nope", decision: "deny" }))?.code).toBe("unknown_item");
   });
 
   it("an answer of the wrong kind is refused and nothing is written", async () => { // @covers FR-01.86
     const { mgr, child } = await pending();
     const before = child.written.length;
-    expect((await mgr.handle("t1", { type: "answer", id: "r1", answers: { q: "a" } }))?.code).toBeTruthy();
+    expect((await sendAs(mgr, "t1", { type: "answer", id: "req:r1", answers: { q: "a" } }))?.code).toBeTruthy();
     expect(child.written).toHaveLength(before);
   });
 
   it("stop sends an interrupt and keeps the session usable; bypassPermissions is invalid_mode and sends nothing (AC-7)", async () => { // @covers FR-01.86
     const { mgr, child } = await pending();
-    expect(await mgr.handle("t1", { type: "stop" })).toBeNull();
+    expect(await sendAs(mgr, "t1", { type: "stop" })).toBeNull();
     expect(child.sent.at(-1)).toMatchObject({ type: "control_request", request: { subtype: "interrupt" } });
     child.line(resultLine({ subtype: "error_during_execution", is_error: true }));
     await tick();
     const before = child.written.length;
-    expect((await mgr.handle("t1", { type: "set_mode", mode: "bypassPermissions" }))?.code).toBe("invalid_mode");
+    expect((await sendAs(mgr, "t1", { type: "set_mode", mode: "bypassPermissions" }))?.code).toBe("invalid_mode");
     expect(child.written).toHaveLength(before);
-    expect(await mgr.handle("t1", { type: "set_mode", mode: "plan" })).toBeNull();
-    expect(await mgr.handle("t1", { type: "send", text: "next" })).toBeNull();
+    expect(await sendAs(mgr, "t1", { type: "set_mode", mode: "plan" })).toBeNull();
+    expect(await sendAs(mgr, "t1", { type: "send", text: "next" })).toBeNull();
   });
 
   it("a CLI that reports bypassPermissions is killed and the session ends bypass_detected (E-4)", async () => { // @covers FR-01.86
     const { mgr, h, frames } = setup();
-    await mgr.handle("t1", { type: "send", text: "x" });
+    await sendAs(mgr, "t1", { type: "send", text: "x" });
     h.children[0]?.line(initLine({ permissionMode: "bypassPermissions" }));
     await tick();
     expect(h.children[0]?.killed).toBe(true);
@@ -134,7 +134,7 @@ describe("answers (AC-4, AC-5, AC-7, E-4, E-10)", () => {
 describe("lifecycle (AC-10, E-11, E-12)", () => {
   it("killAll ends every child and tells the clients why", async () => { // @covers FR-01.86
     const { h, mgr, frames } = setup();
-    await mgr.handle("t1", { type: "send", text: "x" });
+    await sendAs(mgr, "t1", { type: "send", text: "x" });
     mgr.killAll();
     expect(h.children[0]?.killed).toBe(true);
     expect(frames.some((f) => f.type === "status" && f.meta.endedReason === "server_shutdown")).toBe(true);
@@ -142,7 +142,7 @@ describe("lifecycle (AC-10, E-11, E-12)", () => {
 
   it("a child that exits on its own marks the session ended with the reason", async () => { // @covers FR-01.86
     const { h, mgr, frames } = setup();
-    await mgr.handle("t1", { type: "send", text: "x" });
+    await sendAs(mgr, "t1", { type: "send", text: "x" });
     expect(mgr.isLive("t1")).toBe(true);
     h.children[0]?.stderr.write("boom happened");
     await tick();
@@ -155,10 +155,10 @@ describe("lifecycle (AC-10, E-11, E-12)", () => {
 
   it("a message after the child ended starts a new process and resumes the same conversation", async () => { // @covers FR-01.86
     const { h, mgr } = setup();
-    await mgr.handle("t1", { type: "send", text: "one" });
+    await sendAs(mgr, "t1", { type: "send", text: "one" });
     h.children[0]?.emitExit(0);
     h.state.sessionMtime = h.state.clock - 60_000;
-    expect(await mgr.handle("t1", { type: "send", text: "two" })).toBeNull();
+    expect(await sendAs(mgr, "t1", { type: "send", text: "two" })).toBeNull();
     expect(h.children).toHaveLength(2);
     expect(h.calls[1]?.argv).toContain("--resume");
     expect(mgr.sessionOf("t1")?.items.filter((i) => i.kind === "user")).toHaveLength(2);
@@ -166,40 +166,42 @@ describe("lifecycle (AC-10, E-11, E-12)", () => {
 
   it("endTask (close, delete, backlog) kills the child and reports task_closed", async () => { // @covers FR-01.86
     const { h, mgr, frames } = setup();
-    await mgr.handle("t1", { type: "send", text: "x" });
+    await sendAs(mgr, "t1", { type: "send", text: "x" });
     mgr.endTask("t1", "task_closed");
     expect(h.children[0]?.killed).toBe(true);
     expect(frames.some((f) => f.type === "status" && f.meta.endedReason === "task_closed")).toBe(true);
     expect(() => mgr.endTask("unknown", "task_closed")).not.toThrow();
   });
 
-  it("idle: reaped only with no client, no running turn and no pending request, after the limit", async () => { // @covers FR-01.86
+  it("idle: a chat with no client is ended after the limit without activity, one with a client never (E-11)", async () => { // @covers FR-01.86
     const { h, mgr, detach } = setup();
-    await mgr.handle("t1", { type: "send", text: "x" });
+    await sendAs(mgr, "t1", { type: "send", text: "x" });
     h.children[0]?.line(initLine());
     await tick();
     h.state.clock += 120_000;
     mgr.sweepIdle();
     expect(h.children[0]?.killed).toBe(false); // a client is attached
     detach();
+    h.state.clock += 30_000; // detaching counts as activity: still inside the limit
     mgr.sweepIdle();
-    expect(h.children[0]?.killed).toBe(false); // a turn is running
-    h.children[0]?.line(resultLine());
-    await tick();
-    h.state.clock += 120_000;
+    expect(h.children[0]?.killed).toBe(false);
+    h.state.clock += 40_000;
     mgr.sweepIdle();
-    expect(h.children[0]?.killed).toBe(true);
+    expect(h.children[0]?.killed).toBe(true); // a turn is flagged running, nobody is watching, nothing moved: ended
   });
 
-  it("idle: a pending permission request keeps the process alive", async () => { // @covers FR-01.86
+  it("idle: a pending request, no client, past the limit: ended; with a client it is kept", async () => { // @covers FR-01.86
     const { h, mgr, detach } = setup();
-    await mgr.handle("t1", { type: "send", text: "x" });
+    await sendAs(mgr, "t1", { type: "send", text: "x" });
     h.children[0]?.line(initLine());
     h.children[0]?.line({ type: "control_request", request_id: "r9", request: { subtype: "can_use_tool", tool_name: "Write", input: {}, tool_use_id: "t" } });
     await tick();
-    detach();
     h.state.clock += 10 * 3_600_000;
     mgr.sweepIdle();
     expect(h.children[0]?.killed).toBe(false);
+    detach();
+    h.state.clock += 61_000;
+    mgr.sweepIdle();
+    expect(h.children[0]?.killed).toBe(true);
   });
 });

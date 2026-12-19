@@ -17,6 +17,8 @@ import type { ChatSession } from "./chat-session.js";
 import { ChatRefusal, type ChatServerFrame } from "./chat-types.js";
 
 const WS_OPEN = 1;
+/** Frames a socket may have queued or running at once; past it the socket is closed. */
+export const MAX_FRAMES_IN_FLIGHT = 16;
 const CLOSE_TRY_AGAIN_LATER = 1013;
 
 /** True (and the socket closed with 1013) when the client's send buffer is over the cap (E-13). */
@@ -55,7 +57,10 @@ export function chatWsEvents(manager: ChatManager, taskId: string): WSEvents {
   let session: ChatSession | null = null;
   let stopWatch: (() => void) | null = null;
   let chain: Promise<void> = Promise.resolve();
+  let inFlight = 0;
+  let closed = false;
   const cleanup = (): void => {
+    closed = true;
     detach?.();
     detach = null;
     stopBeat?.();
@@ -74,14 +79,25 @@ export function chatWsEvents(manager: ChatManager, taskId: string): WSEvents {
     onMessage(evt, ws) {
       const data = evt.data;
       const raw = typeof data === "string" ? data : data instanceof ArrayBuffer ? Buffer.from(data).toString("utf8") : null;
+      if (inFlight >= MAX_FRAMES_IN_FLIGHT) {
+        sendFrame(ws, errorFrame(new ChatRefusal("too_many_frames", "too many frames at once")));
+        closed = true;
+        ws.close(CLOSE_TRY_AGAIN_LATER, "too many frames");
+        return;
+      }
+      inFlight++;
       chain = chain.then(async () => {
         try {
+          if (closed) return; // the socket is gone: nothing queued behind it may act
+          if (!session) throw new ChatRefusal("session_ended", "no session");
           if (raw === null) throw new ChatRefusal("invalid_frame", "text frames only");
-          const refusal = await manager.handle(taskId, parseClientFrame(raw), session ?? undefined);
+          const refusal = await manager.handle(taskId, parseClientFrame(raw), session);
           if (refusal) sendFrame(ws, errorFrame(refusal));
         } catch (err) {
           if (err instanceof ChatRefusal) sendFrame(ws, errorFrame(err));
           else sendFrame(ws, { type: "error", code: "invalid_frame", message: "internal error" });
+        } finally {
+          inFlight--;
         }
       });
     },

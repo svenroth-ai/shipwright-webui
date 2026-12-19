@@ -34,6 +34,13 @@ export function measure(i: ChatItem): number {
   }
 }
 
+function stubRequest(i: ChatItem): Partial<ChatItem> | null {
+  if (i.kind === "permission") return { input: {}, suggestions: [], truncated: true };
+  if (i.kind === "plan") return { plan: "", input: {}, truncated: true };
+  if (i.kind === "question") return { questions: [], truncated: true };
+  return null;
+}
+
 export class SessionBudget {
   private readonly sizes = new Map<string, number>();
   private sum = 0;
@@ -62,6 +69,8 @@ export class SessionBudget {
     const announced: { id: string; patch: Partial<ChatItem> }[] = [];
     const passes: ((i: ChatItem) => Partial<ChatItem> | null)[] = [
       (i) => (i.kind === "tool" && i.result !== undefined && i.result !== STUB_RESULT ? { result: STUB_RESULT, truncated: true } : null),
+      // A request that has been answered no longer needs its payload (the decision stays visible).
+      (i) => ((i.kind === "permission" || i.kind === "plan" || i.kind === "question") && i.state !== "pending" && i.truncated !== true ? stubRequest(i) : null),
       (i) => ((i.kind === "user" || ((i.kind === "assistant_text" || i.kind === "thinking") && i.done)) && i.text !== STUB_TEXT ? { text: STUB_TEXT, truncated: true } : null),
       (i) => (i.kind === "tool" && i.status !== "running" && Object.keys(i.input).length > 0 ? { input: {}, truncated: true } : null),
     ];

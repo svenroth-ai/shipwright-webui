@@ -9,12 +9,12 @@
  * pty state synchronously right before the spawn (the two race windows of E-6).
  */
 import { mkdirSync } from "node:fs";
-import path from "node:path";
-
-import { realPathGuard } from "../core/path-guard.js";
 
 import { buildChatArgv } from "./chat-argv.js";
-import { checkStart, SESSION_BUSY_MS, type SessionFingerprint, type StartPlan } from "./chat-checks.js";
+import { checkStart, type StartPlan } from "./chat-checks.js";
+import { endText } from "./chat-end-text.js";
+import { imageInPastes } from "./chat-image-check.js";
+import { OwnExitLedger } from "./chat-own-exit.js";
 import type { ChatDeps } from "./chat-deps.js";
 import { parseCliLine } from "./chat-protocol.js";
 import { ChatProcess } from "./chat-process.js";
@@ -36,18 +36,17 @@ interface Entry {
   onDiscard: Set<() => void>;
 }
 
-/** What E-7 remembers of our own last child: when it exited and the JSONL as it stood then. */
-interface OwnExit { at: number; fingerprint: Promise<SessionFingerprint | null> }
-
 const isLiveEntry = (e: Entry): boolean => e.starting !== null || (e.proc !== null && !e.proc.hasExited);
 
 export class ChatManager {
   private readonly entries = new Map<string, Entry>();
-  /** This server's own chat child of a task, when it last exited (E-7); outlives the entry, pruned after the busy window. */
-  private readonly ownExit = new Map<string, OwnExit>();
+  /** This server's own chat child of a task: the JSONL as it stood at its exit (E-7); outlives the entry. */
+  private readonly ownExit: OwnExitLedger;
   private reaper: ReturnType<typeof setInterval> | null = null;
 
-  constructor(private readonly deps: ChatDeps) {}
+  constructor(private readonly deps: ChatDeps) {
+    this.ownExit = new OwnExitLedger(deps);
+  }
 
   /** True from the start of a chat start until the child has exited (E-6). */
   isLive(taskId: string): boolean {
@@ -103,10 +102,10 @@ export class ChatManager {
   }
 
   /** One client frame. Returns an error code to send back, or null. Never throws. */
-  async handle(taskId: string, frame: ChatClientFrame, bound?: ChatSession): Promise<ChatRefusal | null> {
+  async handle(taskId: string, frame: ChatClientFrame, bound: ChatSession): Promise<ChatRefusal | null> {
     // A socket bound to a session the registry no longer holds creates nothing: it must reconnect.
     const reg = this.entries.get(taskId);
-    if (bound && (reg?.session !== bound || reg.discardOnExit)) return new ChatRefusal("session_ended", "this chat was closed; reconnect");
+    if (reg?.session !== bound || reg.discardOnExit) return new ChatRefusal("session_ended", "this chat was closed; reconnect");
     const e = this.entry(taskId);
     e.lastActivity = this.deps.now();
     try {
@@ -114,7 +113,8 @@ export class ChatManager {
         session: e.session,
         ensureProcess: () => this.ensureProcess(e),
         write: (line) => this.write(e, line),
-        imageOk: (p) => this.imageInPastes(taskId, p),
+        imageOk: (p) => this.imageOk(taskId, p),
+        end: () => this.endTask(taskId, "stopped"),
         hasProcess: () => e.proc !== null && !e.proc.hasExited,
       }, frame);
       return null;
@@ -137,13 +137,9 @@ export class ChatManager {
     }
   }
 
-  /** The image must really sit in the task's pastes folder: realpath + relative, never a prefix test (DO-NOT #10). */
-  private imageInPastes(taskId: string, p: string): boolean {
+  private imageOk(taskId: string, p: string): boolean {
     const task = this.deps.getTask(taskId);
-    if (!task || !path.isAbsolute(p) || p.includes("\0")) return false;
-    const { dir } = this.deps.pastesDir(task);
-    const guard = realPathGuard(dir, p);
-    return guard.ok && guard.absolute !== path.resolve(dir);
+    return task !== undefined && imageInPastes(this.deps.pastesDir(task).dir, p);
   }
 
   /** Single-flight start: a second caller waits for the first (AC-2). */
@@ -166,7 +162,7 @@ export class ChatManager {
     let plan: StartPlan;
     try {
       e.session.setStatus("starting");
-      plan = await checkStart(this.deps, e.taskId, await this.ownFingerprint(e.taskId));
+      plan = await checkStart(this.deps, e.taskId, await this.ownExit.fingerprint(e.taskId));
       this.launch(e, plan);
     } catch (err) {
       if (!e.proc) e.session.setStatus(wasEnded ? "ended" : "idle");
@@ -188,17 +184,6 @@ export class ChatManager {
       e.session.end("spawn_failed", "The chat could not finish starting.");
       throw new ChatRefusal("spawn_failed", String((err as Error).message ?? err).slice(0, 200));
     }
-  }
-
-  /** The JSONL as it stood when our last child exited, while that still matters (E-7). */
-  private async ownFingerprint(taskId: string): Promise<SessionFingerprint | null> {
-    const own = this.ownExit.get(taskId);
-    if (!own) return null;
-    if (this.deps.now() - own.at > SESSION_BUSY_MS) {
-      this.ownExit.delete(taskId);
-      return null;
-    }
-    return own.fingerprint;
   }
 
   /** The synchronous tail of a start: re-check the cancel flag, the task and the pty state right before the spawn (E-6), then spawn. */
@@ -237,21 +222,10 @@ export class ChatManager {
   }
 
   private onExit(e: Entry, info: { code: number | null; signal: NodeJS.Signals | null; stderrTail: string }): void {
-    this.recordOwnExit(e.taskId);
+    this.ownExit.record(e.taskId);
     const tail = info.stderrTail.trim().slice(-400);
     e.session.end("process_ended", `The Claude process ended (${info.signal ?? `exit code ${info.code}`}).${tail ? ` ${tail}` : ""}`);
     if (e.discardOnExit || e.session.listenerCount === 0) this.discard(e);
-  }
-
-  /** E-7: remember the JSONL's size and mtime at our child's exit; a later start is "ours" only if the file is unchanged. */
-  private recordOwnExit(taskId: string): void {
-    const now = this.deps.now();
-    for (const [id, own] of this.ownExit) if (now - own.at > SESSION_BUSY_MS) this.ownExit.delete(id);
-    const uuid = this.deps.getTask(taskId)?.sessionUuid;
-    const fingerprint = uuid === undefined
-      ? Promise.resolve(null)
-      : this.deps.findSession(uuid).then((f) => (f ? { sizeBytes: f.sizeBytes, mtimeMs: f.mtimeMs } : null), () => null);
-    this.ownExit.set(taskId, { at: now, fingerprint });
   }
 
   private onFault(e: Entry, err: Error): void {
@@ -263,7 +237,7 @@ export class ChatManager {
   endTask(taskId: string, reason: ChatEndReason): void {
     const e = this.entries.get(taskId);
     if (!e) return;
-    e.session.end(reason, reason === "task_closed" ? "The task was closed." : reason === "stopped" ? "The task's processes were stopped." : reason === "idle_timeout" ? "The chat was idle for too long and has been stopped." : undefined);
+    e.session.end(reason, endText(reason));
     e.discardOnExit = true;
     this.closeSockets(e); // clients reconnect for a fresh snapshot instead of staying on a dying session
     if (e.proc && !e.proc.hasExited) e.proc.kill();
@@ -272,18 +246,27 @@ export class ChatManager {
   }
 
   killAll(): void {
-    for (const id of Array.from(this.entries.keys())) this.endTask(id, "server_shutdown");
+    this.endAll("server_shutdown");
     if (this.reaper) clearInterval(this.reaper);
     this.reaper = null;
   }
 
-  /** E-11: idle = no client, no turn, no pending request, for the idle limit. */
+  /**
+   * E-11: a chat with no attached client and no activity (no CLI output, no client frame) for the idle limit is
+   * ended, even with a request pending or a turn flagged running (nobody can answer, and a hung child must not
+   * live for ever). With a client attached nothing is reaped.
+   */
   sweepIdle(): void {
     const now = this.deps.now();
     for (const e of Array.from(this.entries.values())) {
       const live = e.proc !== null && !e.proc.hasExited;
-      if (live && e.session.listenerCount === 0 && !e.session.isRunning && !e.session.hasPending() && now - e.lastActivity >= this.deps.idleMs) this.endTask(e.taskId, "idle_timeout");
+      if (live && e.session.listenerCount === 0 && now - e.lastActivity >= this.deps.idleMs) this.endTask(e.taskId, "idle_timeout");
     }
+  }
+
+  /** Setting switched away from chat: every live chat ends (E-12). */
+  endAll(reason: ChatEndReason): void {
+    for (const id of Array.from(this.entries.keys())) this.endTask(id, reason);
   }
 
   private ensureReaper(): void {

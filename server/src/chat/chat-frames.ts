@@ -13,6 +13,8 @@ export interface FrameContext {
   write(line: string): void;
   imageOk(path: string): boolean;
   hasProcess(): boolean;
+  /** End the chat of this task (reason `stopped`): kills the child, or cancels a start in flight. */
+  end(): void;
 }
 
 export async function handleClientFrame(ctx: FrameContext, frame: ChatClientFrame): Promise<void> {
@@ -35,7 +37,14 @@ export async function handleClientFrame(ctx: FrameContext, frame: ChatClientFram
     case "plan":
       ctx.write(session.decidePlan(frame.id, frame.decision === "approve"));
       return;
+    case "end":
+      ctx.end(); // allowed in every state, `starting` included
+      return;
     case "stop":
+      if (session.meta().status === "starting") { // spawned, no init yet: there is no turn to interrupt, so the chat is ended
+        ctx.end();
+        return;
+      }
       if (!ctx.hasProcess()) throw new ChatRefusal("not_running");
       if (!session.isRunning && !session.hasPending()) return; // nothing to interrupt: a no-op, nothing is written
       ctx.write(session.interrupt());
