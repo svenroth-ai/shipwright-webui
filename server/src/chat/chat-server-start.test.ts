@@ -47,6 +47,17 @@ describe("startFromServer sends the start text into a fresh conversation (E-6)",
     expect(userTexts(h)).toEqual([TEXT]);
   });
 
+  it("a start while the chat is being closed is refused, not answered as nothing started", async () => {
+    const h = harness();
+    const mgr = new ChatManager(h.deps);
+    mgr.attach("t1", () => undefined);
+    expect(await mgr.startFromServer("t1", TEXT)).toEqual({ started: true });
+    h.children[0]!.kill = () => true; // a child that takes its time to die
+    mgr.endTask("t1", "stopped"); // the child is killed but has not exited yet
+    await expect(mgr.startFromServer("t1", TEXT)).rejects.toMatchObject({ code: "session_ended" });
+    expect(h.children).toHaveLength(1);
+  });
+
   it("an existing session file means no process and no message (started false)", async () => {
     const h = harness();
     h.state.sessionMtime = h.state.clock - 10 * 60_000; // an old session

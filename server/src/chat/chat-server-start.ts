@@ -46,6 +46,7 @@ export async function runServerStart(ctx: ServerStartContext, text: string | und
     if (clean.length > CHAT_LIMITS.textChars) throw new ChatRefusal("frame_too_large", "the start text is too long for the chat");
     // Our own live chat (or a start in flight) is no "other writer": its session file changes all the time, so the busy-session check
     // must not run for it; the answer is simply "nothing started". With nothing running, every refusal is still reported.
+    if (ctx.ending()) throw new ChatRefusal("session_ended", "this chat is being closed"); // a chat being torn down is still "busy": refuse first
     if (ctx.busy()) return { started: false };
     const plan = await ctx.plan(); // a refusal is reported even when there is nothing to send
     if (clean === "") return { started: false };
