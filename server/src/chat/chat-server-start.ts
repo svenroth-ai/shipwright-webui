@@ -8,6 +8,7 @@
  * lost answer writes it once. It reuses the engine's own start (same checks, same single
  * flight) and the session's own message path.
  */
+import { planOf } from "./chat-argv.js";
 import { CHAT_LIMITS } from "./chat-limits.js";
 import type { StartPlan } from "./chat-checks.js";
 import type { ChatSession } from "./chat-session.js";
@@ -52,7 +53,8 @@ export async function runServerStart(ctx: ServerStartContext, text: string | und
     if (clean === "") return { started: false };
     if (ctx.ending()) throw new ChatRefusal("session_ended", "this chat is being closed");
     const uuid = ctx.sessionUuid();
-    if (!uuid || plan.sessionExists) return { started: false };
+    // Only a brand-new conversation gets the text: an existing session resumes, and a fork inherits its parent's history. Decided BEFORE the spawn.
+    if (!uuid || planOf(plan.task, plan.sessionExists) !== "fresh") return { started: false };
     const id = startMessageId(uuid);
     const already = (): boolean => ctx.session.hasAccepted(id) || ctx.session.hasUserMessage;
     if (ctx.hasProcess() || already()) return { started: false };

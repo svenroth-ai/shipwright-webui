@@ -157,3 +157,11 @@ External, two models (GLM and OpenAI), both **approve** option A. GLM: fold the 
 - **Fixed in `aecd18ced` and the follow-up commit:** a second launch while this server's own chat runs answers `started:false` instead of the false refusal `session_maybe_live_elsewhere` (the stand-in CLI now writes a session file on the isolated browser stack, so the browser specs take the real discovery path); an over-long start text leaves no registry entry; the off-page launch callers show a chat refusal in words; a start while the chat is being closed is refused with `session_ended` before the busy check.
 - **Known limitation (accepted):** a second server start that arrives while another start is still in flight answers `started:false` at once. If that first start then fails, only the first caller sees the reason; the second page shows the chat's own ended state.
 - **Not done (non-blocking):** `useNewIssueFormSubmit.ts` keeps its own copy of the hand-off that `terminalLaunchHandoff.ts` now holds.
+
+## Doubt Review (doubt-reviewer, advisory-must-address)
+
+- **Fixed in `ab52ea5ee` (security):** the launch route has no origin guard of its own and, with this unit, can spawn a Claude process. A launch now reaches the chat only when the request passes the chat guard's own decision (`createChatOriginVerdict`: refused under an any-origin policy, otherwise the operator route guard). A request that fails takes the terminal path exactly as before this unit.
+- **Fixed in `ab52ea5ee`:** an action launch whose task folder is not the project folder goes to the terminal (the terminal command runs in the project folder, the chat in the task folder).
+- **Fixed in `ab52ea5ee` and the follow-up commit:** a fork task with no session of its own gets no start text and no process from a server start; this is decided before the spawn.
+- **Fixed in the follow-up commit:** the chat wiring and the operator routes share one audit sink per data folder (`sharedOperatorRouteAudit`); two sinks over one file each rotated it.
+- **Pre-existing, not changed here:** on the terminal path a cross-site launch request still gets command strings and moves the task to "awaiting launch", as before this unit; it starts no process.

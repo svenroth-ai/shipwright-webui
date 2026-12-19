@@ -53,7 +53,8 @@ describe("startFromServer sends the start text into a fresh conversation (E-6)",
     const mgr = new ChatManager(h.deps);
     expect(await mgr.startFromServer("t1", TEXT)).toEqual({ started: false });
     expect(userTexts(h)).toEqual([]);
-    expect(h.launched).toEqual(["t1"]); // the chat itself is up, only the text stays out
+    expect(h.children).toHaveLength(0); // decided before the spawn: nothing started, so nothing runs
+    expect(h.launched).toEqual([]);
   });
 
   it("a start while the chat is being closed is refused, not answered as nothing started", async () => {

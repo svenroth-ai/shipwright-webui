@@ -17,7 +17,7 @@ import type { SessionWatcher } from "../core/session-watcher.js";
 import { classifyAssistantTask } from "../external/assistant-start/assistant-task.js";
 import { markTaskLaunched } from "../external/launch/launch-mark.js";
 import { checkFolderTrust } from "../external/assistant-start/folder-trust.js";
-import { fileOperatorRouteAudit } from "../lib/operator-route-guard.js";
+import { sharedOperatorRouteAudit } from "../lib/operator-route-guard.js";
 import type { TrustedOriginPolicy } from "../lib/resolveTrustedOrigins.js";
 import { PASTES_DIR } from "../terminal/image-paste.js";
 import { centralRootForTask } from "../terminal/data-target.js";
@@ -79,7 +79,7 @@ export function wireChat(w: ChatWiringDeps): ChatManager {
     idleMs: idleLimitMs(env),
   };
   const manager = new ChatManager(deps);
-  const audit = fileOperatorRouteAudit(w.config.registryDir);
+  const audit = sharedOperatorRouteAudit(w.config.registryDir);
   installChatRuntime(Object.assign(manager, {
     originAllows: createChatOriginVerdict({ policy: w.policy, audit }),
     // The launch route's view (unit 3, E-1): the same classification the start check uses.

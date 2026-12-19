@@ -122,6 +122,22 @@ export function fileOperatorRouteAudit(dataDir: string, maxBytes = OPERATOR_ROUT
   };
 }
 
+const sharedSinks = new Map<string, OperatorRouteAuditSink>();
+
+/**
+ * The ONE sink of a server process per data dir. Two sinks over the same file each start their own live file, so the second one's
+ * first write would move the first one's lines to `.1` and both byte counts would be wrong. Every wiring takes its sink from here.
+ */
+export function sharedOperatorRouteAudit(dataDir: string): OperatorRouteAuditSink {
+  const key = path.resolve(dataDir);
+  let sink = sharedSinks.get(key);
+  if (!sink) {
+    sink = fileOperatorRouteAudit(dataDir);
+    sharedSinks.set(key, sink);
+  }
+  return sink;
+}
+
 export interface OperatorRouteGuardDeps {
   policy: TrustedOriginPolicy;
   audit: OperatorRouteAuditSink;
