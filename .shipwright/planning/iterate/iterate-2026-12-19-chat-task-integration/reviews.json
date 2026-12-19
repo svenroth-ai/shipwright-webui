@@ -89,20 +89,30 @@
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 0,
-      "findings": [],
+      "findings_count": 1,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "client/src/components/external/LaunchFailureNotice.tsx",
+          "line": 46,
+          "finding": "X (dead code): the props `lockedTitle` and `lockedNote` (lines 46-48, 79-80, 162, 172) have no caller left. A grep over client/src finds them only in this file. This unit removed the last caller: LaunchFailureRecovery now passes only `locked={deciding}`. The `${testId}-locked-note` paragraph therefore never renders. Estimated saving about 6 LOC. No test asserts that the note is present: the head tests only assert it is absent.",
+          "suggestion": "Non-blocking boy-scout: remove `lockedTitle` and `lockedNote` from the prop interface, the destructuring, the title attribute and the note paragraph. Keep `locked`, which is still used for the pending view.",
+          "source": "code-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": "2026-12-19T20:56:21.981894+00:00",
+      "completed_at": "2026-12-19T21:36:42.736147+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": "structured",
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "fe6b756541fb51261972f07d943b8c286a4b9fda",
-      "reviewer_notes": "No findings at fe6b75654; the fork finding from round 3 is closed. (1) Fork tasks: chat-server-start.ts:57 now answers {started:false} when planOf(plan.task, plan.sessionExists) is not 'fresh'. That covers resume and fork, and the decision comes before ensureProcess, so nothing is spawned and markLaunched never runs. The post-spawn freshSpawn() check on line 62 stays as the race guard. The fork test (chat-server-start.test.ts:50-58) now asserts no child, no launched mark and no user message, so it would fail if the spawn came back. planOf is imported from chat-argv.ts, the same function that builds the argv, so the decision and the argv cannot drift apart. (2) One audit sink: sharedOperatorRouteAudit (operator-route-guard.ts:131-139) keeps one sink per resolved data folder (path.resolve). chat-wiring.ts:82 and external-routes-wiring.ts:159 both get their sink from it. The chat guard, the launch-route origin verdict and the operator routes passed to wireAssistantStart there […truncated]",
-      "payload_sha256": "06bc84d534f10528705fd73216fbf29297e1a35d7bce19901a96b37c93ca4116",
-      "payload_reviewed_commit": "fe6b756541fb51261972f07d943b8c286a4b9fda",
+      "reviewed_commit": "bf619297e891341e86778e19d2725334885c9809",
+      "reviewer_notes": "Part 1 delta (fe6b756..bf61929): no finding. In TaskViewSettingRows.tsx:58 and :61 both confirmation buttons now use 'btn-outline btn-row-level', the shared outline button classes defined in client/src/styles/buttons.css:169-181; they get the shared row height on fine pointers and are covered by the touch min-height rule in touch-elements.css:8. This fixes the bare-text look with existing tokens and no inline values. campaignsApi.test.ts:83 adds '// @covers FR-01.33' above the launchCampaignRun test; the name is unchanged from the base and the tag matches the FR-01.33 tags of the other two describes in the file, so it only adds a link. Base versions were read from the chat-ui worktree as instructed. The architecture-rules check against conventions.md was not run in this pass, and no external LLM review was run.",
+      "payload_sha256": "c8796eb0610c160d123cce4fea94e5473542e52fde638efef5984e8dcd28b395",
+      "payload_reviewed_commit": "bf619297e891341e86778e19d2725334885c9809",
       "superseded": [
         {
           "review_type": "code",
@@ -186,6 +196,71 @@
           "reviewer_notes": "Final pass at eecc3a4dc: no open findings. (1) Closed: chat-server-start.ts:49 now refuses with session_ended when ending() is true, before the busy() return on line 50. A launch during the teardown, which before this commit answered started:false, now gets the refusal again. The later ending() check on line 53 stays for an endTask that lands while plan() is awaiting. The new test at chat-server-start.test.ts:50-59 starts a child, overrides kill so the child does not exit, calls endTask, and asserts session_ended with no second child. Without the reorder, busy() would be true and the call would resolve {started:false}, so the test would fail. It is a real regression guard. One assumption: the test relies on the harness child's kill override being what killEntry calls; I did not trace killEntry this pass. A cosmetic point, not raised as a finding: the two-line busy() comment on lines 47-48 now sits above the ending() line rather than directly above busy(). (2) Accepted and  […truncated]",
           "payload_sha256": "0059bb3537d6238e0775267deb2a1ccca9473bc72406f8bfeb199150334c28d7",
           "payload_reviewed_commit": "eecc3a4dc0b546592ef06b009dab4a1d071af112"
+        },
+        {
+          "review_type": "code",
+          "status": "completed",
+          "findings_count": 0,
+          "findings": [],
+          "provider": null,
+          "completed_at": "2026-12-19T20:56:21.981894+00:00",
+          "disposition": null,
+          "recorded_by": "code-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": null,
+          "model_tier": "opus",
+          "verdict": "pass",
+          "reviewed_commit": "fe6b756541fb51261972f07d943b8c286a4b9fda",
+          "reviewer_notes": "No findings at fe6b75654; the fork finding from round 3 is closed. (1) Fork tasks: chat-server-start.ts:57 now answers {started:false} when planOf(plan.task, plan.sessionExists) is not 'fresh'. That covers resume and fork, and the decision comes before ensureProcess, so nothing is spawned and markLaunched never runs. The post-spawn freshSpawn() check on line 62 stays as the race guard. The fork test (chat-server-start.test.ts:50-58) now asserts no child, no launched mark and no user message, so it would fail if the spawn came back. planOf is imported from chat-argv.ts, the same function that builds the argv, so the decision and the argv cannot drift apart. (2) One audit sink: sharedOperatorRouteAudit (operator-route-guard.ts:131-139) keeps one sink per resolved data folder (path.resolve). chat-wiring.ts:82 and external-routes-wiring.ts:159 both get their sink from it. The chat guard, the launch-route origin verdict and the operator routes passed to wireAssistantStart there […truncated]",
+          "payload_sha256": "06bc84d534f10528705fd73216fbf29297e1a35d7bce19901a96b37c93ca4116",
+          "payload_reviewed_commit": "fe6b756541fb51261972f07d943b8c286a4b9fda"
+        }
+      ],
+      "misfit_verdicts": [
+        {
+          "kind": "verdict",
+          "scope": "client/e2e/flows/chat-pane.spec.ts::in chat mode the header Launch and Resume are disabled with the reason, and the chat still starts (E-12)::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/src/components/chat/chatRefusalText.test.ts::a known refusal is final and carries its text::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/src/components/external/TaskDetailHeader/chatMode.test.tsx::%s carries the visible disabled look in chat view (V-2)::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/src/components/external/TaskDetailHeader/chatMode.test.tsx::%s is disabled with the reason and fires neither the prewarm nor the launch request::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/src/components/external/TaskDetailHeader/launchGuards.chat.test.tsx::in chat mode (%s) its actions are disabled with the reason and no request goes out::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/src/components/external/TaskDetailHeader/launchGuards.chat.test.tsx::in chat mode it is disabled with the reason and no request goes out::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/src/components/external/TaskDetailHeader/launchGuards.chat.test.tsx::in terminal mode there is no locked note::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/src/components/external/TaskDetailHeader/launchGuards.chat.test.tsx::locked in chat mode the Retry label stays Retry and a visible note says why (F-3, F-4)::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/src/pages/TaskDetailPage.chat.test.tsx::in chat mode a pending auto-launch from task creation is cleared and starts nothing::FR-01.86",
+          "reason_code": "accept"
         }
       ]
     },

@@ -1,7 +1,7 @@
 {
   "run_id": "iterate-2026-12-19-chat-task-integration",
-  "date": "2026-12-19T21:30:33.565785Z",
-  "event_at": "2026-12-19T16:10:26.050533+00:00",
+  "date": "2026-12-19T21:36:58.853872Z",
+  "event_at": "2026-12-19T21:30:33.870284+00:00",
   "type": "feature",
   "complexity": "medium",
   "branch": "iterate/chat-task-integration",
@@ -9,8 +9,54 @@
   "tests_passed": true,
   "adr": "iterate-2026-12-19-chat-task-integration",
   "exemptions": {
-    "count": 0,
-    "items": []
+    "count": 9,
+    "items": [
+      {
+        "kind": "test_exemption",
+        "scope": "client/e2e/flows/chat-pane.spec.ts::in chat mode the header Launch and Resume are disabled with the reason, and the chat still starts (E-12)::FR-01.86",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/src/components/chat/chatRefusalText.test.ts::a known refusal is final and carries its text::FR-01.86",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/src/components/external/TaskDetailHeader/chatMode.test.tsx::%s carries the visible disabled look in chat view (V-2)::FR-01.86",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/src/components/external/TaskDetailHeader/chatMode.test.tsx::%s is disabled with the reason and fires neither the prewarm nor the launch request::FR-01.86",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/src/components/external/TaskDetailHeader/launchGuards.chat.test.tsx::in chat mode (%s) its actions are disabled with the reason and no request goes out::FR-01.86",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/src/components/external/TaskDetailHeader/launchGuards.chat.test.tsx::in chat mode it is disabled with the reason and no request goes out::FR-01.86",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/src/components/external/TaskDetailHeader/launchGuards.chat.test.tsx::in terminal mode there is no locked note::FR-01.86",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/src/components/external/TaskDetailHeader/launchGuards.chat.test.tsx::locked in chat mode the Retry label stays Retry and a visible note says why (F-3, F-4)::FR-01.86",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/src/pages/TaskDetailPage.chat.test.tsx::in chat mode a pending auto-launch from task creation is cleared and starts nothing::FR-01.86",
+        "reason_code": "tag-misfit"
+      }
+    ]
   },
   "risk_flags": [
     "touches_auth",
