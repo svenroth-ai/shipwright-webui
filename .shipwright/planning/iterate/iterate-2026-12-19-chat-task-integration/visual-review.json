@@ -1,0 +1,100 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-19-chat-task-integration",
+    "revision": "c060d125f030084002ae8edd7331101be8fd4a2252ce40c23797543512c41ad0",
+    "screens": [
+      {
+        "id": "settings-task-view",
+        "route": "/settings/terminal",
+        "state": "Settings, Terminal section with Chat stored: the row 'Open tasks as' (Terminal | Chat) and the row 'New chats start in' with four modes, each with 'Applies on every device.'",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "175b0241fd90fd66f977bdabf9695e8c0993806eff4cc1021f1ffbc521d3a163",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "692909255f0d50bc833a614698fedd95f90b39e232a436aac379ab8629764238",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "settings-task-view-confirm",
+        "route": "/settings/terminal",
+        "state": "after choosing Terminal while Chat is stored: the inline confirmation 'Running chats will be ended.' with 'Switch to terminal' and 'Keep chat'; nothing is saved yet",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "00653e46bf1c582c400ee87ed393e0df6b6bc90ffeb79cf19a1816f09d5abc68",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "ba934cc67f2416a3fb7112217c5342f69f471b023d39e222e06425b6f20a1d54",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "chat-start-waiting",
+        "route": "/tasks/dcfc9753-8cfc-4604-8682-be1ea70615b6",
+        "state": "a never-started task with a start command, shown as chat: the header offers 'Start' (no Launch, no Resume) and the empty chat says 'Press Start to begin this task, or write a message.'",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "3f406be550674e7e3f9da6f488d37245a7c737e576fdd9a8417a076032f866ee",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "2c83747ecb4d273956ab2cc1b12f5a3f59d7ac701bffff518cc811e1404cec4c",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "0ec29ae188e0479cf6d20dc18b7ce034657f3df5de92c61a9bd43c1465258e4a",
+    "verdict": "approve",
+    "scope": "All 6 PNGs show the right states: Settings with Chat stored, the inline confirm, and a never-started chat task with only Start. Together they cover E-15, E-16, E-17 and E-20. The omitted states are not blocking. The trust refusal is not capturable without a console error and is browser-tested (E-21). Start again and Open chat are label changes on components already reviewed. The started conversation was reviewed last unit.",
+    "screens": {
+      "settings-task-view": {
+        "desktop": {
+          "layout": "Terminal card shows 'Open tasks as' with help text and a Terminal | Chat control (Chat selected), then 'New chats start in' with four even segments. Each row ends with 'Applies on every device.' Order and spacing match the existing Appearance and GPU rows. No clipping, no horizontal overflow.",
+          "usability": "Both controls are full width and the selected state is easy to see (white segment, bold label). Dark text on a white card, well legible. No Save button, as the spec asks. No mode that skips permissions is offered."
+        },
+        "phone": {
+          "layout": "Stacks as title, help, control, as the spec asks for phone. In the mode control 'Ask before edits' wraps to three lines and the others to two. Not clipped, and it fits within 390 px without horizontal overflow. The GPU row runs below the bottom nav and stays reachable by scrolling.",
+          "usability": "Segments are at least 40 px tall and easy to tap. Labels are legible despite the wrap. 'Applies on every device.' is visible under both rows. The bottom nav does not cover the new rows."
+        }
+      },
+      "settings-task-view-confirm": {
+        "desktop": {
+          "layout": "The inline confirm sits between the Open-tasks control and the 'Applies' line: 'Running chats will be ended.' followed by real 'Switch to terminal' and 'Keep chat' buttons. The rows below move down cleanly. No overlap or clipping.",
+          "usability": "Chat stays selected, so it is clear nothing has been saved yet. Both choices are clear, equal-weight buttons right next to the warning. The text is legible but small and muted, which is acceptable for an inline confirm."
+        },
+        "phone": {
+          "layout": "The warning text sits on its own line, and both buttons sit side by side on the next line within the card width. No overflow. The rows below stay intact.",
+          "usability": "Both buttons are about 44 px tall, easy to tap and clearly labelled. The warning reads directly above them. The stored Chat selection is still visible, so the pending state is clear."
+        }
+      },
+      "chat-start-waiting": {
+        "desktop": {
+          "layout": "The header shows Grade, Tests, Serves and a green Start button with a play icon, then the menu. No Launch or Resume. The Chat column shows 'Press Start to begin this task, or write a message.' centred near the top, with the message field at the bottom. Files and Info columns are unchanged. No clipping.",
+          "usability": "Start is top right in the primary green, styled like Launch, and easy to find. The hint names the action. The message field with Default and 'Ask before edits' chips gives the second way to begin. The meta line 'Started 4m ago' on a Draft task comes from earlier work."
+        },
+        "phone": {
+          "layout": "The header holds the back arrow, the truncated title, a status dot, a green Start button and the menu. Below sit the Mission, Chat, Files and Info tabs, with Chat active. The hint is centred, and the message field with Default and Ask chips is at the bottom. No horizontal overflow, and nothing is clipped apart from the title ellipsis.",
+          "usability": "Start stays visible and tappable in the header next to the menu, and the hint can be read. The message field and send button are reachable at the bottom. The mode chip is shortened to 'Ask', which is understandable in context."
+        }
+      }
+    }
+  }
+}

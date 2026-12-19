@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-19-chat-task-integration",
+  "date": "2026-12-19",
+  "section": "Iterate — feature: start a task in the chat",
+  "title": "Chat start: the launch route decides terminal or chat on the server and sends the start command itself (amends DO-NOT #19)",
+  "context": "The chat screen from the previous unit could only be used by typing; Launch and Resume were inert for a chat task. The operator wants one switch, Chat or Terminal, and a task that starts in the chat with the same command a terminal launch would run.",
+  "decision": "The launch route decides the target on the server from the Settings value and the task. For a chat it starts the chat engine and writes the start text into a fresh session, once; for a terminal the answer is unchanged. Only an action whose terminal command can be reproduced as one message goes to the chat. The route refuses a chat start from a request the origin guard would refuse.",
+  "consequences": "The launch route can now start a process, so it carries the origin guard for that path. A chat task has no Resume: typing resumes it. A second start during a start that then fails answers 'nothing started' without an error. The chat is still missing in the Mission tab and cannot be handed to the terminal while it runs; both follow.",
+  "rationale": "Deciding on the server keeps every entry point (header, cards, dialog, wizard, campaign, pipeline) on one rule and lets the client follow a typed answer. Sending the start text on the server, tied to the session id, is what makes two tabs and a double click send it once.",
+  "rejected": "Deciding in the client per button (eleven entry points, each a chance to start a hidden terminal that blocks the chat). Sending the start text from the page after the socket opened (a reload or second tab sends it twice). Reading the stored default mode unchecked (a hand-edited settings file reached the mode that skips all permission checks).",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-19-chat-task-integration-chat-start.md",
+  "kind": "decision",
+  "supersedes_none": true
+}

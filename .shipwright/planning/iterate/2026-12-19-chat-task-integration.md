@@ -69,9 +69,10 @@ Agent-verified (F0.5 drives the built page in a browser against an isolated serv
 
 ## Confidence Calibration
 - **Boundaries touched:** see above.
-- **Empirical probes run:** filled in after the build.
-- **Test Completeness Ledger:** filled in after the build.
-- **Confidence-pattern check:** filled in after the build.
+- **Empirical probes run:** (1) live contract against CLI 2.1.353, twice: a plugin slash command with argument and brief sent as one chat message is executed as a command (E-13). (2) the fake CLI now writes the session file on the isolated stack; this exposed that a second launch while the own chat runs was refused, fixed. (3) forged cross-site launch request against the route: no chat, no message, no state change after the origin guard. (4) hand-edited `chatDefaultMode` in the settings file: ignored at start, falls back to `default`. (5) official full run in WSL on the final tree: server 7565 passed and 54 skipped, client 6682 passed; browser specs 24 of 24.
+- **Test Completeness Ledger:** 19 behaviors, 18 tested and 1 untestable (`requires-external-nondeterministic-service`: the live CLI contract, run by hand, result above); all 9 acceptance criteria covered; one `integration` behavior (launch route, engine, socket, page and stand-in CLI in a real browser). Machine-readable in the run's test results entry.
+- **Confidence-pattern check:** depth: three review rounds each found a real defect after the suite was green (stored bypass mode, second launch refused, cross-site start), the last full round of all three reviewers found nothing. Breadth: every launch entry point follows one typed answer, tested per entry point. Not proven: the real CLI inside the browser flow (stand-in CLI there), a physical phone, and the states `launch_failed` and design gate in a browser (unit tests only).
+- **Visual review:** three screens on desktop and phone approved (Settings rows, the inline confirmation, Start with the empty-chat hint). Found and fixed from the screenshot before review: the confirmation's two choices rendered as bare text, now outline buttons; that fix landed after the code reviewers' pin and changes two class names only. Not in the bundle: the untrusted-folder refusal (the refused launch logs a console error the capture tool rejects; asserted in `chat-start.spec.ts`), 'Start again' and 'Open chat' (labels on reviewed components).
 
 ## Verification (medium+)
 
