@@ -26,6 +26,8 @@ import { useLaunchTask } from "../../../hooks/useLaunchTask";
 import { workSessionRunning } from "../../../lib/workSession";
 import { OpenTerminalButton } from "../OpenTerminalButton";
 import { useLaunchCoordinator } from "../../../contexts/LaunchCoordinatorContext";
+import { useTaskViewContext } from "../../../contexts/TaskViewContext";
+import { CHAT_LAUNCH_REASON } from "../TaskDetailHeader/LaunchCTA";
 
 interface Props {
   task: ExternalTask;
@@ -42,11 +44,14 @@ export function DesignGateDecision({ task, onRequestChanges, savedRound }: Props
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const view = useTaskViewContext().view;
+  const notTerminal = view !== "terminal"; // approving queues a terminal launch: nothing would receive it in a chat (E-12)
+  const lockedTitle = view === "chat" ? CHAT_LAUNCH_REASON : undefined;
   const pending = launchMut.isPending || coord.pendingLaunch !== null;
 
   const dispatchApprove = useCallback(async () => {
     setError(null);
-    if (pending) return;
+    if (pending || notTerminal) return;
     try {
       // The EXACT header-Resume path: build the resume command server-side,
       // auto-execute it in the embedded terminal. No orchestrator, no gate write.
@@ -61,7 +66,7 @@ export function DesignGateDecision({ task, onRequestChanges, savedRound }: Props
       setArmed(false);
       setError(err instanceof Error ? err.message : String(err));
     }
-  }, [pending, launchMut, task.taskId, coord]);
+  }, [pending, notTerminal, launchMut, task.taskId, coord]);
 
   // FR-01.82: a running assistant-started session is answered in its terminal; approving would resume into it.
   if (workSessionRunning(task)) {
@@ -80,7 +85,8 @@ export function DesignGateDecision({ task, onRequestChanges, savedRound }: Props
             type="button"
             className="mc-gate-btn mc-gate-btn-primary"
             onClick={() => void dispatchApprove()}
-            disabled={pending}
+            disabled={pending || notTerminal}
+            title={lockedTitle}
             data-testid="design-gate-approve-confirm"
             autoFocus
           >
@@ -107,7 +113,8 @@ export function DesignGateDecision({ task, onRequestChanges, savedRound }: Props
               setError(null);
               setArmed(true);
             }}
-            disabled={pending || sent}
+            disabled={pending || sent || notTerminal}
+            title={lockedTitle}
             data-testid="design-gate-approve"
           >
             <Check size={15} aria-hidden="true" />
