@@ -1,0 +1,163 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-19-chat-ui",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "The composer replaces Send with Stop during a turn, but AC-5 also requires users to queue another message. The plan gives touch users no explicit way to submit it because Enter inserts a newline. It also leaves the waiting indicator undefined after Stop or reconnect.",
+          "suggestion": "Provide a separate Queue message action during a turn and keep Stop available. Drive the waiting indicator from engine-confirmed state and test what happens to a queued message after Stop and reconnect.  2. Risk · High",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "The Launch test checks that the page avoids throwing or looping without a terminal handle. It does not establish whether the existing handler can start a terminal on the server before it discovers that the handle is absent. A running terminal would make the chat engine refuse the task.",
+          "suggestion": "Trace Launch and pending auto-launch through their server calls. In chat mode, prevent terminal-start side effects and clear any pending launch state. Test that clicking Launch leaves chat usable and that the terminal-mode launch still works.  3. Edge-case · High",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "An open WebSocket only confirms that the transport can carry frames. If the composer becomes usable before the initial snapshot, it can act on stale turn or permission state. A disconnect after a send but before the engine echoes it can also leave the user unsure whether to resend.",
+          "suggestion": "Enable actions after applying the current socket’s snapshot. Distinguish server-confirmed messages and decisions from local attempts, reconcile those attempts against the snapshot on reconnect, and test a disconnect immediately after send.  4. Dependency · Medium",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "The plan treats an origin mismatch as a test-harness problem and defers it to unit 3. Loading Playwright from the server port could hide a failure on an origin that unit 2 actually ships. The fallback GET also assumes the upgrade route returns a readable refusal to an authenticated HTTP request.",
+          "suggestion": "Verify the WebSocket upgrade and refusal response from the supported deployment origins in unit 2. Use the same-origin harness fallback only after confirming the mismatch is harness-specific, and keep the existing origin and authentication checks in place.  5. Security · Medium",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "The shared Markdown renderer will receive streamed model output. The planned regression test covers the copy button and existing consumers, but it leaves the chat rendering rules for raw HTML, unsafe link schemes, and remote images implicit. Remote images can make requests when the feed renders.",
+          "suggestion": "Verify the shared renderer’s behavior for those inputs in chat. Preserve any existing sanitization and URL restrictions, and suppress automatic remote image loads in chat unless they are an intended part of the feature.  6. Approach · Low",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "The plan adds a context and a separate button module for a copy option controlled by a single chat caller.",
+          "suggestion": "If `MarkdownText` already builds its fenced-code renderer from props, pass an optional copy flag through that path and keep the button beside `FencedCodeBlock`. Retain the tests for default output and clipboard failure.  The in-pane approach fits the requested change. Before implementation, specify the queue and reconnect behavior, verify that Launch cannot start a competing terminal, and validate the connection contract on the origins unit 2 supports.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-19T12:43:07.852498+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Review Findings\n\n- **Category: risk, Severity: medium** — **Terminal-coupled page logic in chat mode.** `showTerminal()`, focus hotkeys, deep links, and pending auto-launch all assume a terminal handle; the plan acknowledges this (step 8) but defers verification to the end of the build. Since the pane swap touches the highest-traffic page in the app, this is the single most likely source of a regression to existing users. **Suggestion:** Do step 8 (mount + inert-terminal-handle tests) immediately after the mirror work, not as step 8 of 12 — it determines whether the `TaskCenterPane` extraction is actually clean, and discovering a problem late forces rework of everything above it.\n\n- **Category: edge-case, Severity: medium** — **Queued-message lifecycle across disconnect.** AC-5 says a message typed during a running turn is sent and marked waiting; AC-9 says the field doesn't \"pretend to send\" while disconnected. But the plan doesn't say what happens to a *waiting* message when the socket drops: is it retried on reconnect, marked failed, or silently lost? Similarly, `send()` returns `false` while closed, but the reducer holds a \"waiting\" item — a reconnect snapshot from the server may not contain it, leaving a ghost bubble. **Suggestion:** Define waiting-item reconciliation explicitly: on snapshot replace, drop locally-marked waiting items that the server never echoed, and mark them with an error line rather than deleting silently.\n\n- **Category: edge-case, Severity: medium** — **Kill-retry loop bound (AC-13).** \"A child that survives a kill is killed again also while a client stays attached\" needs a termination condition: a PID that refuses SIGKILL (zombie, different namespace) would otherwise be swept forever. **Suggestion:** Add a retry cap plus a terminal error frame, and test the capped path.\n\n- **Category: security, Severity: medium** — **Paste-image route validation not in scope of any test listed.** The boundary table defines `POST /api/chat/: […truncated]\n\n[openai] 1. **Edge-case · High**  \n   **Finding:** The composer replaces Send with Stop during a turn, but AC-5 also requires users to queue another message. The plan gives touch users no explicit way to submit it because Enter inserts a newline. It also leaves the waiting indicator undefined after Stop or reconnect.  \n   **Suggestion:** Provide a separate Queue message action during a turn and keep Stop available. Drive the waiting indicator from engine-confirmed state and test what happens to a queued message after Stop and reconnect.\n\n2. **Risk · High**  \n   **Finding:** The Launch test checks that the page avoids throwing or looping without a terminal handle. It does not establish whether the existing handler can start a terminal on the server before it discovers that the handle is absent. A running terminal would make the chat engine refuse the task.  \n   **Suggestion:** Trace Launch and pending auto-launch through their server calls. In chat mode, prevent terminal-start side effects and clear any pending launch state. Test that clicking Launch leaves chat usable and that the terminal-mode launch still works.\n\n3. **Edge-case · High**  \n   **Finding:** An open WebSocket only confirms that the transport can carry frames. If the composer becomes usable before the initial snapshot, it can act on stale turn or permission state. A disconnect after a send but before the engine echoes it can also leave the user unsure whether to resend.  \n   **Suggestion:** Enable actions after applying the current socket’s snapshot. Distinguish server-confirmed messages and decisions from local attempts, reconcile those attempts against the snapshot on reconnect, and test a disconnect immediately after send.\n\n4. **Dependency · Medium**  \n   **Finding:** The plan treats an origin mismatch as a test-harness problem and defers it to unit 3. Loading Playwright from the server port could hide a failure on an origin that unit 2 actually ships. The fallback GET also assumes the upgrade r […truncated]",
+      "verdicts": {
+        "glm": "approve",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-19T12:47:15.993137+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-19T12:42:31.708126+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}
