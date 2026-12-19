@@ -34,75 +34,48 @@
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 6,
+      "findings_count": 3,
       "findings": [
         {
           "severity": "low",
           "category": "correctness",
           "file": "server/src/chat/chat-manager.ts",
-          "line": 146,
-          "finding": "imageInPastes compares guard.absolute (a realpath) with path.resolve(dir), which is not a realpath. When the pastes folder is itself a link (junction, or macOS /var -> /private/var under a temp or central data dir), the folder path itself passes as an 'image'. Any subdirectory of the folder also passes, because nothing checks that the target is a file. The escape is closed (realPathGuard holds the boundary), so this is not a security hole. The CLI can still be handed a directory as an attached image.",
-          "suggestion": "Compare with realpathSync(dir) (or check path.relative(realRoot, guard.absolute) !== \"\") and add statSync(guard.absolute).isFile(). Add a test that sends the linked folder path itself and expects image_not_allowed.",
+          "line": 165,
+          "finding": "A resumed start now sends two status frames in the same tick to attached clients: `revive()` emits `status` with `idle` (chat-session.ts:238), then `setStatus(\"starting\")` emits `starting`. For a moment a client sees an ended chat as `idle` (ready), not `starting`. No state goes wrong because the second frame follows straight away, but a client that turns the composer on or clears an 'ended' banner on `idle` will flicker.",
+          "suggestion": "Let `revive()` take the status to move to (for example `revive(\"starting\")`) and emit once, or skip the emit in `revive()` when the caller sets the status right after.",
           "source": "code-reviewer"
         },
         {
           "severity": "low",
           "category": "correctness",
-          "file": "server/src/chat/chat-session.ts",
-          "line": 217,
-          "finding": "interrupt() now clears every queued flag, and the comment says 'an interrupt drops what was waiting behind the turn'. No fixture or test checks that against the CLI: interrupt.ndjson has no queued second message, and the new test only checks the server's own flag. If the stream-json CLI still runs user lines already written to stdin after an interrupt (they are separate stdin messages), the UI shows them as not queued, and then they run anyway. Round 1 was about exactly this kind of early clearing, here for result.",
-          "suggestion": "Either leave the flags alone on interrupt (they clear on replay or on end, the same rule now used for result), or add a step to the AC-11 live test that proves the CLI drops queued lines after an interrupt, and cite it in the comment.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": "server/src/chat/chat-reducer.ts",
-          "line": 40,
-          "finding": "A mode_status line with a mode that is neither a chat mode nor bypassPermissions (for example a future or unknown CLI mode) is ignored silently, so the meta keeps the old confirmed mode. init sends the same field through setConfirmed, which sets mode to null for an unknown value. The two paths disagree, and the snapshot can claim a mode the CLI has left.",
-          "suggestion": "Call this.s.setConfirmed(null, ev.permissionMode, null) for every non-bypass value (setConfirmed already maps unknown modes to null), optionally with noteUnknown for an unrecognised mode.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "architecture",
           "file": "server/src/chat/chat-manager.ts",
-          "line": 106,
-          "finding": "The new session binding is optional (`bound?: ChatSession`), and chat-ws passes `session ?? undefined`. The only production caller always binds, but the unbound branch keeps the old behaviour: a frame for a dropped or dying entry silently creates a fresh entry and a child. Today only tests use that branch, so the round-1 high fix depends on every future caller remembering to pass the binding.",
-          "suggestion": "Make `bound` required in handle(), and have the tests pass `mgr.attach(...).session` (or a small test helper). In chat-ws, refuse the frame when `session` is null instead of falling back to the unbound path.",
+          "line": 267,
+          "finding": "The kill retry only covers entries that `endTask` ended (`discardOnExit`). A child killed from `onLine` (fatal signal: bypass_detected, chat_cli_incompatible) or from `onFault` leaves the session ended, but `discardOnExit` stays false. If that kill has no effect while a client stays attached, the sweep never tries again, and `isLive` keeps the terminal locked until the client detaches and the idle timeout runs `endTask`.",
+          "suggestion": "Retry for any live child behind an ended session (`live && (e.discardOnExit || e.session.isEnded)`), or mark the entry when `onLine` or `onFault` kills.",
           "source": "code-reviewer"
         },
         {
           "severity": "low",
           "category": "readability",
-          "file": "server/src/chat/chat-wiring.test.ts",
-          "line": 3,
-          "finding": "The file header still says 'the gate composition in both orders'. pty-gate-compose.ts now states that a gate installed BEFORE composeChatGate is overwritten, and that the order is pinned. The header is now obsolete and contradicts the corrected module comment, which was itself a round-1 finding.",
-          "suggestion": "Change the header to 'the gate composition (compose first, assistant wiring second) and the wiring order in index.ts'.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "readability",
-          "file": "client/e2e/flows/chat-engine-ws.spec.ts",
-          "line": 28,
-          "finding": "trustFolder reuses assertHomeIsUnderTemp from leads-home-guard.ts, whose error says 'Refusing to touch leads data ...'. A failure in the chat spec will name leads data, which is misleading when you are investigating it. The guard logic itself is correct: it checks SHIPWRIGHT_E2E_ISOLATED and that HOME is under the OS temp dir, and the harness sets HOME and USERPROFILE to the temp home.",
-          "suggestion": "Optional: give the helper a neutral message (or an optional 'what' parameter), or catch and re-throw with a chat-specific message.",
+          "file": "server/src/chat/chat-manager.ts",
+          "line": 268,
+          "finding": "Once the idle limit has passed, an entry that is being ended gets two tree kills in the same sweep: line 267 kills it, then line 268 calls `endTask` again (its sockets are already closed, so `listenerCount` is 0), and that kills again. On Windows each tree kill starts a separate `taskkill` process. No harm, but wasteful and unclear.",
+          "suggestion": "`continue` after the retry on line 267, or leave `discardOnExit` entries out of the idle branch.",
           "source": "code-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-19T09:47:34.440294+00:00",
+      "completed_at": "2026-12-19T09:47:42.072726+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": "structured",
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "c8984cd8581707c324972c8f3957c1ddfe4c457c",
-      "reviewer_notes": "Round-1 closure check (all at the pin): (1) HIGH, a socket stayed on a dropped session: closed. Every registry removal now goes through discard(), which runs the bound sockets' onDiscard; endTask closes the sockets at once; handle() refuses a bound frame whose session is no longer the registered one or whose entry is marked discardOnExit, and creates nothing. I traced the re-entrancy: ws.close -> onClose -> detach -> dropIfIdle -> discard during endTask is harmless (identity check, handler set cleared before iteration). A reconnect that lands on a still-dying entry gets an ended snapshot, its frames are refused with session_ended, and it is closed again when the child exits, so it settles once the kill completes. Tests cover task_closed, stopped, a never-started drop and a real-socket reconnect. (2) Permission suggestions: closed. The filter keeps only destination === 'session' and drops a setMode outside the chat allowlist. 'Always allow' sends item.suggestions, which the […truncated]",
-      "payload_sha256": "ca52c642702c6cfed1cd8acced7f3e90c111208d268aeed676fa1349c2e7738d",
-      "payload_reviewed_commit": "c8984cd8581707c324972c8f3957c1ddfe4c457c",
+      "reviewed_commit": "339917c2486edb39440751d89518adb0418e8061",
+      "reviewer_notes": "Checked and correct. (1) Moving `revive()` to the top of `start()`: a refused resume goes back to `ended` with its old reason. The old proc has exited, so `!e.proc || e.proc.hasExited` holds, because `launch()` assigns `e.proc` only after a successful spawn. A start cancelled by `endTask` keeps the reason `stopped`, because `end()` does nothing on a session that is already ended. While the resume is awaiting, `stop` and `end` reach `endTask` and set `cancelled`, and `launch()` refuses. The reducer is reset in `end()`, and the failed-resume path resets it again, so no half-built state crosses processes. `revive()` clears the controls. (2) The retryable kill: `ended` is set only by `exit` (or by `error` when there is no pid), so `kill()` does nothing after an exit. Before `exit`, libuv still holds the child (an unreaped zombie on POSIX, an open process handle on Windows), so the direct pid cannot have been reused. Pid reuse among the descendants that tree-kill finds was alre […truncated]",
+      "payload_sha256": "75fb22de15ea177fbbff5250bf0a4b4b9ef64ae603ef4b1b3e303f0506b0f917",
+      "payload_reviewed_commit": "339917c2486edb39440751d89518adb0418e8061",
       "superseded": [
         {
           "review_type": "code",
@@ -397,6 +370,79 @@
           "reviewer_notes": "Checked and correct. (1) Moving `revive()` to the top of `start()`: a refused resume goes back to `ended` with its old reason. The old proc has exited, so `!e.proc || e.proc.hasExited` holds, because `launch()` assigns `e.proc` only after a successful spawn. A start cancelled by `endTask` keeps the reason `stopped`, because `end()` does nothing on a session that is already ended. While the resume is awaiting, `stop` and `end` reach `endTask` and set `cancelled`, and `launch()` refuses. The reducer is reset in `end()`, and the failed-resume path resets it again, so no half-built state crosses processes. `revive()` clears the controls. (2) The retryable kill: `ended` is set only by `exit` (or by `error` when there is no pid), so `kill()` does nothing after an exit. Before `exit`, libuv still holds the child (an unreaped zombie on POSIX, an open process handle on Windows), so the direct pid cannot have been reused. Pid reuse among the descendants that tree-kill finds was alre […truncated]",
           "payload_sha256": "75fb22de15ea177fbbff5250bf0a4b4b9ef64ae603ef4b1b3e303f0506b0f917",
           "payload_reviewed_commit": "339917c2486edb39440751d89518adb0418e8061"
+        },
+        {
+          "review_type": "code",
+          "status": "completed",
+          "findings_count": 6,
+          "findings": [
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "server/src/chat/chat-manager.ts",
+              "line": 146,
+              "finding": "imageInPastes compares guard.absolute (a realpath) with path.resolve(dir), which is not a realpath. When the pastes folder is itself a link (junction, or macOS /var -> /private/var under a temp or central data dir), the folder path itself passes as an 'image'. Any subdirectory of the folder also passes, because nothing checks that the target is a file. The escape is closed (realPathGuard holds the boundary), so this is not a security hole. The CLI can still be handed a directory as an attached image.",
+              "suggestion": "Compare with realpathSync(dir) (or check path.relative(realRoot, guard.absolute) !== \"\") and add statSync(guard.absolute).isFile(). Add a test that sends the linked folder path itself and expects image_not_allowed.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "server/src/chat/chat-session.ts",
+              "line": 217,
+              "finding": "interrupt() now clears every queued flag, and the comment says 'an interrupt drops what was waiting behind the turn'. No fixture or test checks that against the CLI: interrupt.ndjson has no queued second message, and the new test only checks the server's own flag. If the stream-json CLI still runs user lines already written to stdin after an interrupt (they are separate stdin messages), the UI shows them as not queued, and then they run anyway. Round 1 was about exactly this kind of early clearing, here for result.",
+              "suggestion": "Either leave the flags alone on interrupt (they clear on replay or on end, the same rule now used for result), or add a step to the AC-11 live test that proves the CLI drops queued lines after an interrupt, and cite it in the comment.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "server/src/chat/chat-reducer.ts",
+              "line": 40,
+              "finding": "A mode_status line with a mode that is neither a chat mode nor bypassPermissions (for example a future or unknown CLI mode) is ignored silently, so the meta keeps the old confirmed mode. init sends the same field through setConfirmed, which sets mode to null for an unknown value. The two paths disagree, and the snapshot can claim a mode the CLI has left.",
+              "suggestion": "Call this.s.setConfirmed(null, ev.permissionMode, null) for every non-bypass value (setConfirmed already maps unknown modes to null), optionally with noteUnknown for an unrecognised mode.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "architecture",
+              "file": "server/src/chat/chat-manager.ts",
+              "line": 106,
+              "finding": "The new session binding is optional (`bound?: ChatSession`), and chat-ws passes `session ?? undefined`. The only production caller always binds, but the unbound branch keeps the old behaviour: a frame for a dropped or dying entry silently creates a fresh entry and a child. Today only tests use that branch, so the round-1 high fix depends on every future caller remembering to pass the binding.",
+              "suggestion": "Make `bound` required in handle(), and have the tests pass `mgr.attach(...).session` (or a small test helper). In chat-ws, refuse the frame when `session` is null instead of falling back to the unbound path.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "readability",
+              "file": "server/src/chat/chat-wiring.test.ts",
+              "line": 3,
+              "finding": "The file header still says 'the gate composition in both orders'. pty-gate-compose.ts now states that a gate installed BEFORE composeChatGate is overwritten, and that the order is pinned. The header is now obsolete and contradicts the corrected module comment, which was itself a round-1 finding.",
+              "suggestion": "Change the header to 'the gate composition (compose first, assistant wiring second) and the wiring order in index.ts'.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "readability",
+              "file": "client/e2e/flows/chat-engine-ws.spec.ts",
+              "line": 28,
+              "finding": "trustFolder reuses assertHomeIsUnderTemp from leads-home-guard.ts, whose error says 'Refusing to touch leads data ...'. A failure in the chat spec will name leads data, which is misleading when you are investigating it. The guard logic itself is correct: it checks SHIPWRIGHT_E2E_ISOLATED and that HOME is under the OS temp dir, and the harness sets HOME and USERPROFILE to the temp home.",
+              "suggestion": "Optional: give the helper a neutral message (or an optional 'what' parameter), or catch and re-throw with a chat-specific message.",
+              "source": "code-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-19T09:47:34.440294+00:00",
+          "disposition": null,
+          "recorded_by": "code-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": null,
+          "model_tier": "opus",
+          "verdict": "pass",
+          "reviewed_commit": "c8984cd8581707c324972c8f3957c1ddfe4c457c",
+          "reviewer_notes": "Round-1 closure check (all at the pin): (1) HIGH, a socket stayed on a dropped session: closed. Every registry removal now goes through discard(), which runs the bound sockets' onDiscard; endTask closes the sockets at once; handle() refuses a bound frame whose session is no longer the registered one or whose entry is marked discardOnExit, and creates nothing. I traced the re-entrancy: ws.close -> onClose -> detach -> dropIfIdle -> discard during endTask is harmless (identity check, handler set cleared before iteration). A reconnect that lands on a still-dying entry gets an ended snapshot, its frames are refused with session_ended, and it is closed again when the child exits, so it settles once the kill completes. Tests cover task_closed, stopped, a never-started drop and a real-socket reconnect. (2) Permission suggestions: closed. The filter keeps only destination === 'session' and drops a setMode outside the chat allowlist. 'Always allow' sends item.suggestions, which the […truncated]",
+          "payload_sha256": "ca52c642702c6cfed1cd8acced7f3e90c111208d268aeed676fa1349c2e7738d",
+          "payload_reviewed_commit": "c8984cd8581707c324972c8f3957c1ddfe4c457c"
         }
       ]
     },
