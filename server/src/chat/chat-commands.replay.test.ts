@@ -1,0 +1,131 @@
+/*
+ * chat-commands.replay.test.ts — the line sequences the CLI printed for local commands, replayed through the
+ * parser and the session (FR-01.86, unit 3b, E-9, E-10, E-11). Hand-written lines modelled on the probe.
+ */
+import { describe, expect, it } from "vitest";
+
+import { parseCliLine } from "./chat-protocol.js";
+import { initLine, resultLine } from "./chat-fake-child.js";
+import { ChatSession } from "./chat-session.js";
+import type { ChatItem } from "./chat-types.js";
+
+const SID = "11111111-2222-4333-8444-555555555555";
+const feed = (s: ChatSession, ...lines: unknown[]) => { for (const l of lines) s.feed(parseCliLine(typeof l === "string" ? l : JSON.stringify(l))); };
+const replay = (content: string) => ({ type: "user", message: { role: "user", content }, parent_tool_use_id: null, isReplay: true });
+const assistantLine = (text: string) => ({ type: "assistant", message: { id: "msg_local", role: "assistant", content: [{ type: "text", text }] } });
+const userItems = (s: ChatSession) => s.items.filter((i): i is Extract<ChatItem, { kind: "user" }> => i.kind === "user");
+const queuedIds = (s: ChatSession) => userItems(s).filter((i) => i.queued).map((i) => i.text);
+const session = () => { const s = new ChatSession("t1"); s.boundSessionId = SID; return s; };
+
+const COMPACT = [
+  { type: "system", subtype: "status", status: "compacting" },
+  { type: "system", subtype: "hook_started", hook_name: "PreCompact" },
+  { type: "system", subtype: "status", status: null, compact_result: "success" },
+  initLine(),
+  { type: "system", subtype: "compact_boundary", compact_metadata: { trigger: "manual", pre_tokens: 1234 } },
+  { type: "user", message: { role: "user", content: "This session is being continued... SUMMARY TEXT THAT MUST NOT BECOME A BUBBLE" } },
+  replay("<local-command-stdout>Compacted </local-command-stdout>"),
+  resultLine(),
+];
+
+describe("the ignored lines (E-9)", () => {
+  // @covers FR-01.86
+  it("conversation_reset and background_tasks_changed are known: the unknown-line counter stays at zero", () => {
+    const s = session();
+    feed(s, { type: "conversation_reset" }, { type: "system", subtype: "background_tasks_changed", tasks: [] }, { type: "system", subtype: "session_title_changed", title: "x" });
+    expect(s.meta().unknownLines).toBe(0);
+  });
+
+  // @covers FR-01.86
+  it("compact_boundary produces exactly one quiet notice, and the summary never becomes an item", () => {
+    const s = session();
+    s.addUserMessage("/compact");
+    feed(s, initLine(), ...COMPACT);
+    const notices = s.items.filter((i) => i.kind === "notice");
+    expect(notices).toEqual([expect.objectContaining({ text: "Conversation compacted", level: "info" })]);
+    expect(JSON.stringify(s.items)).not.toContain("SUMMARY TEXT");
+    expect(JSON.stringify(s.items)).not.toContain("local-command-stdout");
+    expect(s.meta().unknownLines).toBe(0);
+    expect(s.meta().status).toBe("idle");
+  });
+});
+
+describe("a message is confirmed exactly once (E-10)", () => {
+  // @covers FR-01.86
+  it("a message queued behind /compact stays queued until its own turn", () => {
+    const s = session();
+    s.addUserMessage("/compact");
+    feed(s, initLine()); // running
+    s.addUserMessage("next question"); // queued
+    expect(queuedIds(s)).toEqual(["next question"]);
+    feed(s, ...COMPACT.slice(2)); // the summary line and the local echo do not confirm it; the result confirms /compact
+    expect(queuedIds(s)).toEqual(["next question"]);
+    feed(s, initLine(), replay("next question"), assistantLine("ok"), resultLine());
+    expect(queuedIds(s)).toEqual([]);
+  });
+
+  // @covers FR-01.86
+  it("a local command without a replayed line (/context) is confirmed by the end of its turn, not the message behind it", () => {
+    const s = session();
+    s.addUserMessage("/context");
+    feed(s, initLine());
+    s.addUserMessage("behind");
+    feed(s, assistantLine("Context: 12k tokens"), resultLine());
+    expect(queuedIds(s)).toEqual(["behind"]);
+    feed(s, initLine(), replay("behind"), resultLine());
+    expect(queuedIds(s)).toEqual([]);
+  });
+
+  // @covers FR-01.86
+  it("the replayed command form of a typed command confirms it; a line that is not a replay confirms nothing", () => {
+    const s = session();
+    s.addUserMessage("first");
+    feed(s, initLine());
+    s.addUserMessage("/my-skill arg"); // queued
+    feed(s, { type: "user", message: { role: "user", content: "a summary or any other line" } });
+    expect(queuedIds(s)).toEqual(["/my-skill arg"]);
+    feed(s, replay("first"), resultLine());
+    feed(s, initLine(), replay("<command-message>my-skill</command-message>\n<command-name>/my-skill</command-name>\n<command-args>arg</command-args>"));
+    expect(queuedIds(s)).toEqual([]);
+    expect(userItems(s).map((i) => i.text)).toEqual(["first", "/my-skill arg"]); // the replay never adds an item
+  });
+
+  // @covers FR-01.86
+  it("every confirming replay confirms the oldest message, so two queued ones clear in order", () => {
+    const s = session();
+    s.addUserMessage("a");
+    feed(s, initLine());
+    s.addUserMessage("b");
+    s.addUserMessage("c");
+    feed(s, replay("a"), resultLine(), initLine(), replay("b"));
+    expect(queuedIds(s)).toEqual(["c"]);
+    feed(s, resultLine(), initLine(), replay("c"), resultLine());
+    expect(queuedIds(s)).toEqual([]);
+  });
+});
+
+describe("the output of a local command is visible (E-11)", () => {
+  // @covers FR-01.86
+  it("one complete assistant line without stream events becomes assistant text", () => {
+    const s = session();
+    s.addUserMessage("/context");
+    feed(s, initLine(), assistantLine("Context usage: 12,000 of 200,000 tokens"), resultLine());
+    const texts = s.items.filter((i): i is Extract<ChatItem, { kind: "assistant_text" }> => i.kind === "assistant_text");
+    expect(texts.map((t) => t.text)).toEqual(["Context usage: 12,000 of 200,000 tokens"]);
+    expect(texts[0]?.done).toBe(true);
+    expect(s.meta().status).toBe("idle");
+  });
+});
+
+describe("/clear (E-7, E-9)", () => {
+  // @covers FR-01.86
+  it("the reset line is known and the start line with a new id ends the chat", () => {
+    const s = session();
+    s.addUserMessage("hello");
+    feed(s, initLine(), resultLine());
+    feed(s, { type: "conversation_reset" }, { type: "system", subtype: "background_tasks_changed" });
+    expect(s.meta().unknownLines).toBe(0);
+    const signal = s.feed(parseCliLine(JSON.stringify(initLine({ session_id: "99999999-2222-4333-8444-555555555555" }))));
+    expect(signal).toMatchObject({ fatal: "session_switched" });
+  });
+});

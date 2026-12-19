@@ -4,6 +4,7 @@
  * mode; this module orders the steps (start the process first, then the message)
  * and writes the line.
  */
+import { assertNotClear } from "./chat-clear-check.js";
 import { ChatSession } from "./chat-session.js";
 import { ChatRefusal, type ChatClientFrame } from "./chat-types.js";
 
@@ -23,6 +24,7 @@ export async function handleClientFrame(ctx: FrameContext, frame: ChatClientFram
     case "send": {
       const images = frame.images ?? [];
       if (frame.text.trim() === "" && images.length === 0) throw new ChatRefusal("invalid_frame", "an empty message");
+      assertNotClear(frame.text, session.cmds.clearNames); // before the process is ensured and before anything is written (E-8)
       if (!images.every((p) => ctx.imageOk(p))) throw new ChatRefusal("image_not_allowed");
       // A client id this session already accepted: the same send arriving twice (a retry after a lost acknowledgement) is dropped (D-1).
       if (frame.clientId && session.hasAccepted(frame.clientId)) return;

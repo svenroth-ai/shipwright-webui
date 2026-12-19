@@ -13,7 +13,9 @@ import { mkdirSync } from "node:fs";
 import { buildChatArgv, planOf } from "./chat-argv.js";
 import { checkStart, type StartPlan } from "./chat-checks.js";
 import { endText } from "./chat-end-text.js";
+import { CommandMemory } from "./chat-command-memory.js";
 import { imageInPastes } from "./chat-image-check.js";
+import { isLiveEntry, newEntry, type Entry } from "./chat-manager-entry.js";
 import { OwnExitLedger } from "./chat-own-exit.js";
 import type { ChatDeps } from "./chat-deps.js";
 import { parseCliLine } from "./chat-protocol.js";
@@ -24,32 +26,13 @@ import { ChatRefusal, type ChatEndReason, type ChatMode, type ChatClientFrame } 
 import { handleClientFrame } from "./chat-frames.js";
 import { runServerStart, type ServerStartResult } from "./chat-server-start.js";
 
-interface Entry {
-  taskId: string;
-  session: ChatSession;
-  proc: ChatProcess | null;
-  starting: Promise<void> | null;
-  /** Remove the entry when the child has exited (the task was closed or deleted). */
-  discardOnExit: boolean;
-  lastActivity: number;
-  /** Set by `endTask` while a start is still awaiting: the start must not spawn (a closed task gets no child). */
-  cancelled: boolean;
-  /** Kills sent to the child of this entry (E-7: at most KILL_ATTEMPTS, then a notice). */
-  kills: number;
-  killNoticed: boolean;
-  /** Called when the entry is dropped from the registry: the socket bound to it closes and reconnects. */
-  onDiscard: Set<() => void>;
-  /** The last spawn found no session file, i.e. it began a brand-new conversation (E-6). */
-  freshSpawn: boolean;
-}
-
-const isLiveEntry = (e: Entry): boolean => e.starting !== null || (e.proc !== null && !e.proc.hasExited);
-
 export class ChatManager {
   private readonly entries = new Map<string, Entry>();
   /** This server's own chat child of a task: the JSONL as it stood at its exit (E-7); outlives the entry. */
   private readonly ownExit: OwnExitLedger;
   private readonly reaper: IdleReaper;
+  /** The last command list per folder (unit 3b, E-6). */
+  private readonly memory = new CommandMemory();
 
   constructor(private readonly deps: ChatDeps) {
     this.ownExit = new OwnExitLedger(deps);
@@ -103,7 +86,7 @@ export class ChatManager {
   private entry(taskId: string): Entry {
     let e = this.entries.get(taskId);
     if (!e) {
-      e = { taskId, session: new ChatSession(taskId, this.deps.now), proc: null, starting: null, discardOnExit: false, lastActivity: this.deps.now(), cancelled: false, kills: 0, killNoticed: false, onDiscard: new Set(), freshSpawn: false };
+      e = newEntry(this.deps, this.memory, taskId);
       this.entries.set(taskId, e);
     }
     return e;
@@ -244,6 +227,7 @@ export class ChatManager {
       throw new ChatRefusal("spawn_failed", String((err as Error).message ?? err).slice(0, 200));
     }
     e.proc = proc;
+    try { proc.write(e.session.requestCommands()); } catch { /* a dead child shows on the first message; the list is only a convenience (E-1) */ }
     e.freshSpawn = planOf(plan.task, plan.sessionExists) === "fresh"; // a fork resumes the parent's history: no start text goes in
     e.kills = 0; // the cap is per child
     e.killNoticed = false;

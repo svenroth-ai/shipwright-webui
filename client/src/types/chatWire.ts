@@ -43,6 +43,17 @@ export interface ChatUsage {
   cacheCreationTokens: number;
 }
 
+/** Where a slash command comes from: Claude's own built-ins, the project's, or a skill or plugin. */
+export type ChatCommandKind = "builtin" | "project" | "skill";
+
+/** One slash command the message field offers (unit 3b). */
+export interface ChatCommand {
+  name: string;
+  description: string;
+  argumentHint: string;
+  kind: ChatCommandKind;
+}
+
 /** Everything a screen shows about the session besides its items. */
 export interface ChatMeta {
   taskId: string;
@@ -65,14 +76,16 @@ export type ChatEndReason =
   | "chat_cli_incompatible"
   | "task_closed"
   | "stopped"
-  | "spawn_failed";
+  | "spawn_failed"
+  | "session_switched";
 
 /** Server -> client frames. Every frame but `error` carries the session sequence number (E-13). */
 export type ChatServerFrame =
-  | { type: "snapshot"; seq: number; meta: ChatMeta; items: ChatItem[] }
+  | { type: "snapshot"; seq: number; meta: ChatMeta; items: ChatItem[]; commands?: ChatCommand[] }
   | { type: "item_added"; seq: number; item: ChatItem }
   | { type: "item_updated"; seq: number; id: string; kind: ChatItemKind; appendText?: string; patch?: Partial<ChatItem> }
   | { type: "status"; seq: number; meta: ChatMeta }
+  | { type: "commands"; seq: number; commands: ChatCommand[] }
   | { type: "turn_end"; seq: number; ok: boolean; subtype: string; usage: ChatUsage; costUsd: number | null; durationMs: number | null }
   | { type: "error"; code: ChatErrorCode; message: string; clientId?: string }
   /** Answer to a client `ping`: liveness only, no sequence number (E-1). */
@@ -123,5 +136,6 @@ export const CHAT_ERROR_CODES = [
   "session_ended",
   "start_cancelled",
   "too_many_frames",
+  "session_clear_refused",
 ] as const;
 export type ChatErrorCode = (typeof CHAT_ERROR_CODES)[number];

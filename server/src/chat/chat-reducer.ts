@@ -10,6 +10,8 @@
  * permission, question or plan is keyed `req:<request_id>`; the stdin answer
  * carries the raw request id (chat-requests.ts).
  */
+import { readCommands } from "./chat-commands.js";
+import { SESSION_SWITCHED_TEXT } from "./chat-end-text.js";
 import { CHAT_LIMITS } from "./chat-limits.js";
 import type { CliAssistantBlock, CliEvent } from "./chat-protocol.js";
 import type { ChatSession } from "./chat-session.js";
@@ -17,7 +19,7 @@ import { REQ_PREFIX } from "./chat-requests.js";
 import type { ChatQuestion } from "./chat-types.js";
 
 export interface SessionSignal {
-  fatal: "bypass_detected" | "chat_cli_incompatible";
+  fatal: "bypass_detected" | "chat_cli_incompatible" | "session_switched";
   detail: string;
 }
 
@@ -44,6 +46,7 @@ export class CliEventReducer {
       case "stream": this.onStream(ev.event); return null;
       case "assistant": this.onAssistant(ev.messageId, ev.blocks); return null;
       case "user_replay": this.onUserReplay(ev); return null;
+      case "compact_boundary": this.s.addNotice("Conversation compacted"); return null; // the summary itself never becomes an item (E-9)
       case "permission_request": this.onRequest(ev); return null;
       case "control_response": this.onControlResponse(ev); return null;
       case "result": this.onResult(ev); return null;
@@ -59,6 +62,8 @@ export class CliEventReducer {
     if (ev.permissionMode === "bypassPermissions") {
       return { fatal: "bypass_detected", detail: "The CLI reports the bypassPermissions mode; chat never runs in it, the session was stopped." };
     }
+    // The task is bound to ONE session id (architecture rule 2): a start line with another one (after /clear, say) ends the chat (E-7).
+    if (this.s.boundSessionId !== null && ev.sessionId !== this.s.boundSessionId) return { fatal: "session_switched", detail: SESSION_SWITCHED_TEXT };
     this.s.setConfirmed(ev.model, ev.permissionMode, ev.sessionId);
     this.s.setStatus("running");
     return null;
@@ -152,7 +157,7 @@ export class CliEventReducer {
       const t = this.s.getItem(r.toolUseId);
       if (t && t.kind === "tool") this.s.setToolResult(t.id, r.content, r.isError);
     }
-    if (ev.toolResults.length === 0) this.s.dequeueUser(); // the CLI replays a user message when it starts on it
+    if (ev.toolResults.length === 0) this.s.userLine(ev.isReplay !== false, ev.text); // the CLI replays a user message when it starts on it (E-10)
   }
 
   private onRequest(ev: Extract<CliEvent, { kind: "permission_request" }>): void {
@@ -171,6 +176,11 @@ export class CliEventReducer {
   private onControlResponse(ev: Extract<CliEvent, { kind: "control_response" }>): void {
     const kind = this.s.takeControl(ev.requestId); // anything else is the CLI echoing one of our own answers
     if (kind === undefined || kind === "interrupt") return;
+    if (kind === "init") { // the command list (E-1, E-2): only a valid array counts, anything else means "no list" and changes nothing
+      const set = ev.ok ? readCommands(ev.response) : null;
+      if (set) this.s.cmds.set(set, true);
+      return;
+    }
     if (!ev.ok) {
       this.s.addNotice(`The CLI did not accept the change of the ${kind}${ev.error ? `: ${ev.error}` : ""}.`, "warn");
       return;
@@ -186,6 +196,7 @@ export class CliEventReducer {
       else if (i.kind === "tool" && i.status === "running") this.s.patch(i.id, { status: "error" });
     }
     // Queued user messages stay flagged: the CLI has not started on them; they clear on their replay and on end.
+    this.s.turnEnded(); // a turn without a replayed user line confirms its own message (E-10)
     this.s.expirePending(); // nothing can be answered once the turn is over
     this.reset();
     this.s.clearInterrupts();

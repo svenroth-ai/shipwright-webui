@@ -9,6 +9,7 @@
  * flight) and the session's own message path.
  */
 import { planOf } from "./chat-argv.js";
+import { assertNotClear } from "./chat-clear-check.js";
 import { CHAT_LIMITS } from "./chat-limits.js";
 import type { StartPlan } from "./chat-checks.js";
 import type { ChatSession } from "./chat-session.js";
@@ -44,6 +45,7 @@ export const startMessageId = (sessionUuid: string): string => `start-${sessionU
 export async function runServerStart(ctx: ServerStartContext, text: string | undefined): Promise<ServerStartResult> {
   const clean = text?.trim() ?? "";
   try {
+    assertNotClear(clean, ctx.session.cmds.clearNames); // the first thing: a refused start leaves task and session untouched (E-8)
     if (clean.length > CHAT_LIMITS.textChars) throw new ChatRefusal("frame_too_large", "the start text is too long for the chat");
     // Our own live chat (or a start in flight) is no "other writer": its session file changes all the time, so the busy-session check
     // must not run for it; the answer is simply "nothing started". With nothing running, every refusal is still reported.

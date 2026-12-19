@@ -8,12 +8,12 @@ import { mkdtempSync, mkdirSync } from "node:fs";
 
 import type { ExternalTask } from "../core/sdk-sessions-store.js";
 import { PASTES_DIR } from "../terminal/image-paste.js";
-import { fakeSpawn, type FakeChatChild, type SpawnCall } from "./chat-fake-child.js";
+import { fakeSpawn, TASK_UUID, type FakeChatChild, type SpawnCall } from "./chat-fake-child.js";
 import type { ChatDeps } from "./chat-deps.js";
 import type { ChatManager } from "./chat-manager.js";
 import type { ChatClientFrame } from "./chat-types.js";
 
-export const TASK_UUID = "11111111-2222-4333-8444-555555555555";
+export { TASK_UUID };
 
 export function makeTask(over: Partial<ExternalTask> = {}, cwd?: string): ExternalTask {
   return { taskId: "t1", sessionUuid: TASK_UUID, cwd: cwd ?? os.tmpdir(), pluginDirs: [], state: "draft", title: "A task", projectId: "p1", runtime: "claude", ...over } as ExternalTask;

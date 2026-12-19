@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 
 import { ChatManager } from "./chat-manager.js";
-import { harness, makeTask, sendAs } from "./chat-test-deps.js";
+import { harness, makeTask, sendAs, TASK_UUID } from "./chat-test-deps.js";
 import { chatWsEvents } from "./chat-ws.js";
 
 const tick = (ms = 25) => new Promise((r) => setTimeout(r, ms));
@@ -47,7 +47,7 @@ describe("a send is written once (D-1)", () => {
     expect(userLines(h.children[0]!)).toHaveLength(1);
     const item = b.sent.find((f) => f.type === "item_added" && (f.item as { kind: string }).kind === "user") as { item: { clientId?: string } } | undefined;
     expect(item?.item.clientId).toBe("c-one");
-    h.children[0]!.line({ type: "system", subtype: "init", model: "m", permissionMode: "default", session_id: "00000000-0000-4000-8000-0000000000aa" });
+    h.children[0]!.line({ type: "system", subtype: "init", model: "m", permissionMode: "default", session_id: TASK_UUID });
     await tick();
     expect(mgr.sessionOf("t1")!.meta().status).not.toBe("starting");
     eventsB.onClose?.({} as never, b.ws);

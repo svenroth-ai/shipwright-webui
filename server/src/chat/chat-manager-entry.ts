@@ -1,0 +1,45 @@
+/*
+ * chat-manager-entry.ts — the per-task record of the chat manager (FR-01.86) and how a new one is made.
+ */
+import { commandKey, type CommandMemory } from "./chat-command-memory.js";
+import type { ChatDeps } from "./chat-deps.js";
+import type { ChatProcess } from "./chat-process.js";
+import { ChatSession } from "./chat-session.js";
+
+export interface Entry {
+  taskId: string;
+  session: ChatSession;
+  proc: ChatProcess | null;
+  starting: Promise<void> | null;
+  /** Remove the entry when the child has exited (the task was closed or deleted). */
+  discardOnExit: boolean;
+  lastActivity: number;
+  /** Set by `endTask` while a start is still awaiting: the start must not spawn (a closed task gets no child). */
+  cancelled: boolean;
+  /** Kills sent to the child of this entry (E-7: at most KILL_ATTEMPTS, then a notice). */
+  kills: number;
+  killNoticed: boolean;
+  /** Called when the entry is dropped from the registry: the socket bound to it closes and reconnects. */
+  onDiscard: Set<() => void>;
+  /** The last spawn found no session file, i.e. it began a brand-new conversation (E-6). */
+  freshSpawn: boolean;
+}
+
+export const isLiveEntry = (e: Entry): boolean => e.starting !== null || (e.proc !== null && !e.proc.hasExited);
+
+/**
+ * A new entry. Its session is bound to the task's session id (unit 3b, E-7) and starts with the command list
+ * the folder's last chat learned (E-6); a list Claude gives this session is remembered for the folder.
+ */
+export function newEntry(deps: Pick<ChatDeps, "getTask" | "now">, memory: CommandMemory, taskId: string): Entry {
+  const session = new ChatSession(taskId, deps.now);
+  const task = deps.getTask(taskId);
+  if (task) {
+    session.boundSessionId = task.sessionUuid;
+    const key = commandKey(task);
+    const known = memory.recall(key);
+    if (known) session.cmds.set(known, false);
+    session.cmds.onLearned = (set) => memory.remember(key, set);
+  }
+  return { taskId, session, proc: null, starting: null, discardOnExit: false, lastActivity: deps.now(), cancelled: false, kills: 0, killNoticed: false, onDiscard: new Set(), freshSpawn: false };
+}

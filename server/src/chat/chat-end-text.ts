@@ -1,11 +1,14 @@
 /** The notice a chat shows when it is ended from outside (FR-01.86). */
 import type { ChatEndReason } from "./chat-types.js";
 
+export const SESSION_SWITCHED_TEXT = "Claude switched to another session, so this chat was stopped. The task keeps its history.";
+
 export function endText(reason: ChatEndReason): string | undefined {
   switch (reason) {
     case "task_closed": return "The task was closed.";
     case "stopped": return "The chat was stopped.";
     case "idle_timeout": return "The chat was idle for too long and has been stopped.";
+    case "session_switched": return SESSION_SWITCHED_TEXT;
     default: return undefined;
   }
 }
