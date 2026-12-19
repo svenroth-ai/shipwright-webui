@@ -1,0 +1,63 @@
+{
+  "section": "iterate-2026-12-19-chat-ui",
+  "reviewed_commit": "6515aba636ea4120dcabbde2cc8aaee23e160901",
+  "review": [
+    {
+      "severity": "medium",
+      "category": "correctness",
+      "file": "client/src/components/chat/ChatPane.tsx",
+      "line": 101,
+      "finding": "If the connection drops, or any error frame arrives, while a send is in flight, the pane drops the send's client id (setPending(null), lines 96 and 103) and tells the user the message is still in the field and should be sent again. The server can still deliver that message. In server/src/chat/chat-ws.ts the chain checks `closed` only before manager.handle starts (line 111). A send that is already waiting in ensureProcess (slow start, several seconds) still writes the user message after the socket closed (chat-frames.ts line 28). After the reconnect, the snapshot carries the user item with that clientId, but nothing matches it any more. The draft keeps the text and the user is invited to send a duplicate prompt to Claude. Error frames carry no client id, so an unrelated error (for example from a card action) also clears the pending send. The external plan review's 'reconciliation after a disconnect' (E-4/E-5) is therefore only half done.",
+      "suggestion": "Keep the submitted {clientId, snapshot} as 'unconfirmed' instead of discarding it. Show the warning, but on the next snapshot or item that carries that clientId, call draft.consume(...) and clear the warning. Only clear pending on errors that belong to the send path (or echo clientId on send-path error frames). Add a ChatPane.ack test: send, then close, then a snapshot containing the clientId, and the draft is consumed."
+    },
+    {
+      "severity": "medium",
+      "category": "architecture",
+      "file": "server/src/chat/chat-manager.ts",
+      "line": 278,
+      "finding": "chat-manager.ts is 312 lines, over the 300-line source limit (CLAUDE.md conventions), and has no entry in .shipwright/config/shipwright_bloat_baseline.json (Allowlist, audit H1). The kill-cap change added `retryKill`, a one-line wrapper around `kill` that has a single caller (reducibility catalog A, needless abstraction; about 4 LOC saved; sweepIdle calls this.kill(e) directly, so no test or behaviour changes).",
+      "suggestion": "Inline retryKill into sweepIdle. Then either move the kill-cap and sweep logic (kill, sweepIdle, ensureReaper, endAll) into a small chat-reaper module to get under 300 lines, or add a baseline entry with a stated reason before merge."
+    },
+    {
+      "severity": "low",
+      "category": "readability",
+      "file": "server/src/chat/chat-frames.ts",
+      "line": 72,
+      "finding": "A stray, unreachable `return;` sits after the closing brace of the `set_model` case block (catalog X, dead code). It looks like a leftover from the edit that wrapped the case in a block.",
+      "suggestion": "Delete the line."
+    },
+    {
+      "severity": "low",
+      "category": "correctness",
+      "file": "client/src/components/chat/ChatPane.tsx",
+      "line": 155,
+      "finding": "The notice 'Connection lost. Trying to reconnect.' is shown whenever connection !== 'open'. That includes the very first 'connecting' state on page load, so every chat open briefly says the connection was lost even though it never existed. AC-9 asks for the notice while disconnected.",
+      "suggestion": "Render the notice only for sock.connection === 'disconnected', or show a neutral 'Connecting...' text while connecting."
+    },
+    {
+      "severity": "low",
+      "category": "correctness",
+      "file": "client/src/components/external/TaskDetailHeader/LaunchCTA.tsx",
+      "line": 93,
+      "finding": "The E-12 guard checks only view === 'chat'. While the page is still deciding (view 'pending', settings loading), Launch, Resume and Relaunch are enabled. A click in that window fires the prewarm /spawn and the launch request. The resulting pty then blocks the chat that the page mounts a moment later (terminal_session_running). The same holds in ResumeCTA.",
+      "suggestion": "Treat 'pending' like chat for the disabled state: `disabled={view !== 'terminal' || ...}`. Keep the title reason only for chat."
+    },
+    {
+      "severity": "low",
+      "category": "correctness",
+      "file": "client/src/components/chat/ChatQuestionCard.tsx",
+      "line": 50,
+      "finding": "Accessibility of the question card. The header <div> comes before <legend> inside the <fieldset> (a legend must be the first child to be the fieldset's caption). The single-choice options are role='radio' buttons without an enclosing role='radiogroup', so screen readers get no group name or position, and arrow keys do not move between options.",
+      "suggestion": "Put the <legend> first (the header can go inside it or follow it). Give .chat-opts role='radiogroup' (single choice) or role='group' (multiple choice) with aria-labelledby pointing at the question text."
+    },
+    {
+      "severity": "low",
+      "category": "correctness",
+      "file": "client/e2e/flows/35-no-chat-panel.spec.ts",
+      "line": 39,
+      "finding": "The 'taskView absent' case never removes the setting. On a server where an earlier spec (chat-pane.spec.ts resets to 'terminal', not to absent) or the 'terminal' case already wrote the key, the 'absent' case actually tests 'terminal'. The default-page guard for a missing key is then not exercised.",
+      "suggestion": "For the absent case, delete or reset the key explicitly before navigating (or assert that GET /api/settings has no taskView), so the case proves what its name says."
+    }
+  ],
+  "notes": "Architecture rules check: .shipwright/agent_docs/conventions.md has no shipwright:architecture-rules block, so no declared rules were checked. Checked and found sound: the socket hook (StrictMode double mount leaves one socket because handlers ignore non-current sockets; timers, rAF, the focus listener and liveness are released on unmount; reconnect guards against two live sockets); the reducer (snapshot replaces state and resets the sequence baseline; frames before the snapshot are ignored); image preview ownership (temp -> adopt -> store revokeAll; release on failure, removal and unmount); server validation of clientId (length and charset), images (count and pastes-dir check), mode (checkMode before any state check, no bypassPermissions) and model (charset, null only before a process exists); the kill cap (3 per child, notice once, the sweep's `continue` avoids a double kill); Markdown in the chat (no raw HTML, images become links through defaultUrlTransform, copy only in chat context, non-chat consumers get the same components and only a DOM-less context provider). Default page: unchanged except that the terminal now mounts only after /api/settings resolves (spec E-9; on an error, retry:1 adds about 1 s before the terminal falls back). No external LLM review was run (no shell, no API access)."
+}
