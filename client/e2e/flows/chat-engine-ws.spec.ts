@@ -69,6 +69,7 @@ const items = async (page: Page, name: string) => {
 };
 
 test.describe("chat engine over WebSocket", () => {
+  // @covers FR-01.86
   test("the whole conversation, one writer, lifecycle", async ({ page, request }) => {
     test.setTimeout(90_000);
     const cwd = await makeTaskCwd("chat-engine-");
@@ -169,6 +170,7 @@ test.describe("chat engine over WebSocket", () => {
     }
   });
 
+  // @covers FR-01.86
   test("refusals: untrusted folder and unknown task", async ({ page, request }) => {
     const cwd = await makeTaskCwd("chat-engine-untrusted-");
     const taskId = await createTask(request, cwd, "Chat untrusted");

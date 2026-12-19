@@ -1,0 +1,1 @@
+- **iterate-2026-12-19-chat-engine-server** (2026-12-19): Component — Chat engine (server/src/chat/): one headless stream-json Claude child per task behind GET /api/chat/:taskId/ws, off unless Settings taskView is chat, never beside a terminal (FR-01.86). → decision_log (ADR via Run-ID: iterate-2026-12-19-chat-engine-server)
