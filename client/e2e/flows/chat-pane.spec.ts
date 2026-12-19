@@ -105,9 +105,12 @@ test.describe("chat pane", () => {
       await expect(page.getByTestId("chat-permission-card")).toHaveCount(0);
       await expect(page.getByTestId("chat-text").last()).toContainText("written", { timeout: 20_000 });
       const act = page.getByTestId("chat-activity").first();
+      await expect(act).toContainText("Edited 1 file"); // several items in the group: the tools stay summarised ...
+      await expect(act).toContainText("Allowed: Wrote hello.txt"); // ... and the decision is named in the one line (R-9)
       await act.getByRole("button").first().click();
       await expect(page.getByTestId("chat-step").first()).toBeVisible();
       await shot(page, "activity");
+      await shot(page, "activity-decision");
       await noOverflow(page);
 
       // question card: pick an option
@@ -158,6 +161,7 @@ test.describe("chat pane", () => {
       await expect(page.getByTestId("chat-chip-mode")).toContainText("Plan mode");
       await page.getByTestId("chat-chip-model").click();
       await page.getByTestId("chat-menu-model-item").filter({ hasText: "Sonnet" }).click();
+      await expect(page.getByTestId("chat-chip-model")).toContainText("Sonnet");
       await page.getByTestId("chat-file-input").setInputFiles({ name: "dot.png", mimeType: "image/png", buffer: PNG });
       await expect(page.getByTestId("chat-thumbs")).toBeVisible({ timeout: 15_000 });
       await say(page, "argv");
@@ -220,7 +224,7 @@ test.describe("chat pane", () => {
   });
 
   // @covers FR-01.86
-  test("the pane stays inside the viewport and returns to the bottom after another tab", async ({ page, request }) => {
+  test("the pane stays inside the viewport and holds the bottom while replies arrive", async ({ page, request }) => {
     test.setTimeout(120_000);
     await withTask(request, "Chat pane layout", true, async (taskId) => {
       await open(page, taskId);
@@ -230,6 +234,67 @@ test.describe("chat pane", () => {
       const atBottom = () => page.getByTestId("chat-feed").evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight < 80);
       await expect.poll(atBottom).toBe(true);
       await shot(page, "pane");
+    });
+  });
+
+  // @covers FR-01.86
+  test("Default after Sonnet, before the first message: the process starts without a model argument (E-17)", async ({ page, request }) => {
+    test.setTimeout(120_000);
+    await withTask(request, "Chat pane default model", true, async (taskId) => {
+      await open(page, taskId);
+      await expect(page.getByTestId("chat-input")).toBeEnabled({ timeout: 15_000 });
+      await page.getByTestId("chat-chip-model").click();
+      await page.getByTestId("chat-menu-model-item").filter({ hasText: "Sonnet" }).click();
+      await expect(page.getByTestId("chat-chip-model")).toContainText("Sonnet");
+      await page.getByTestId("chat-chip-model").click();
+      await expect(page.getByTestId("chat-menu-model-item").filter({ hasText: "Default" })).not.toHaveAttribute("data-disabled", "");
+      await page.getByTestId("chat-menu-model-item").filter({ hasText: "Default" }).click();
+      await expect(page.getByTestId("chat-chip-model")).toContainText("Default");
+      await say(page, "argv");
+      await expect(page.getByTestId("chat-text").last()).toContainText("--permission-mode", { timeout: 20_000 });
+      expect(await page.getByTestId("chat-text").last().innerText()).not.toContain("--model");
+    });
+  });
+
+  // @covers FR-01.86
+  test("in chat mode the header Launch and Resume are disabled with the reason, and the chat still starts (E-12)", async ({ page, request }) => {
+    test.setTimeout(120_000);
+    await withTask(request, "Chat pane header buttons", true, async (taskId) => {
+      await open(page, taskId);
+      await expect(page.getByTestId("chat-input")).toBeEnabled({ timeout: 15_000 });
+      const launch = page.getByTestId("cta-launch-in-terminal");
+      await expect(launch).toBeVisible();
+      await expect(launch).toBeDisabled();
+      await expect(launch).toHaveAttribute("title", "This task runs as a chat");
+      await say(page, "hello");
+      await expect(page.getByTestId("chat-text").last()).toContainText("Hello from the stand-in", { timeout: 20_000 });
+      const cta = page.getByTestId("cta-launch-in-terminal").or(page.getByTestId("cta-copy-resume-command")).first();
+      await expect(cta).toBeVisible();
+      await expect(cta).toBeDisabled();
+      await expect(cta).toHaveAttribute("title", "This task runs as a chat");
+      await expect(page.getByTestId("embedded-terminal")).toHaveCount(0);
+    });
+  });
+
+  // @covers FR-01.86
+  test("a long reply streams while another tab is shown; coming back lands at the bottom (E-19)", async ({ page, request }) => {
+    test.setTimeout(120_000);
+    const phone = test.info().project.name === "mobile-chromium";
+    await withTask(request, "Chat pane tab switch", true, async (taskId) => {
+      await open(page, taskId);
+      await expect(page.getByTestId("chat-input")).toBeEnabled({ timeout: 15_000 });
+      for (let i = 0; i < 2; i++) { await say(page, "code"); await expect(page.getByTestId("chat-user")).toHaveCount(i + 1); await expect(page.getByTestId("chat-pane")).toHaveAttribute("data-status", "idle", { timeout: 20_000 }); }
+      const atBottom = () => page.getByTestId("chat-feed").evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight < 80);
+      await expect.poll(atBottom).toBe(true);
+      await say(page, "long");
+      await expect(page.getByTestId("chat-pane")).toHaveAttribute("data-status", "running", { timeout: 20_000 });
+      await page.getByTestId("mission-tab-mission").click(); // the chat is hidden while the reply streams
+      await expect(page.getByTestId("chat-pane")).toBeHidden();
+      await expect(page.getByTestId("chat-pane")).toHaveAttribute("data-status", "idle", { timeout: 30_000 }); // the reply finished while hidden
+      await page.getByTestId(phone ? "pane-tab-terminal" : "mission-tab-files").click();
+      await expect(page.getByTestId("chat-pane")).toBeVisible();
+      await expect(page.getByTestId("chat-text").last()).toContainText("399", { timeout: 30_000 });
+      await expect.poll(atBottom, { timeout: 10_000 }).toBe(true);
     });
   });
 });
