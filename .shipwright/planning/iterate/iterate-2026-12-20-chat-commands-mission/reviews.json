@@ -4,27 +4,78 @@
   "reviews": {
     "self": {
       "review_type": "self",
-      "status": "pending",
+      "status": "not_applicable",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
-      "disposition": null,
-      "recorded_by": null,
+      "completed_at": "2026-12-19T23:45:30.950246+00:00",
+      "disposition": "closed by reason_code independent-review-follows",
+      "recorded_by": "none",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "reason_code": "independent-review-follows"
     },
     "plan": {
       "review_type": "plan",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "completed",
+      "findings_count": 5,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "Commands like `/context`, `/usage`, `/mcp` are offered (AC-1) and sendable, but E-6 suppresses all non-replay user lines and `<local-command-stdout>` content from becoming bubbles. If their output arrives only in those suppressed forms, the user runs `/context`, sees nothing, and cannot tell whether it worked. The compact command gets a deliberate quiet line; the other proven built-ins get nothing.",
+          "suggestion": "During the live probe, verify how `/context`, `/usage`, `/mcp` output actually reaches the parser (result line vs. replayed stdout). If it's suppressed, render local-command-stdout as a quiet/system feed item (same treatment as the compact line) rather than dropping it entirely. Adjust E-6 before the build.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "E-6's rule \"a user line that is not a replay of a message this app sent never becomes a user bubble\" is broad. If the CLI ever emits a genuine user-attributable line the app didn't send for another reason, it disappears silently. The compact summary is the known case, but the rule is written as a catch-all.",
+          "suggestion": "Confirm the only observed producer of such lines is compact; consider scoping the suppression to lines following a `compact_boundary` or to `<local-command-stdout>`/`<command-message>` content specifically, so unknown future shapes surface (via the unknown-line path) rather than vanish.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "/rename`, `/config`, and `/model <name>` remain typable and change session/user state (renames the session, changes user settings). This is accepted by assumption 1 and AC-5 only excludes them from the list — but `session_title_changed` is explicitly ignored (E-7), so a `/rename` typed by hand renames the session and the UI never reflects it, leaving the app's notion of the session title stale.",
+          "suggestion": "Note this as a known, accepted gap in the spec (or handle `session_title_changed` later); no code change needed now, but it should be recorded so unit 4's history-after-restart work isn't surprised by a title mismatch.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "dependency",
+          "file": null,
+          "line": null,
+          "finding": "E-7's session-id-mismatch handling (\"verify what the engine does today and keep or add this\") is deferred to the builder. Since `/clear` is refused in-app, a mismatch can only come from external interference — but if the engine today silently follows the new id, that's a latent correctness bug that this unit would be the natural place to close.",
+          "suggestion": "Resolve this in step 2 of the mini-plan explicitly (the plan already says \"after reading what happens today\") — just ensure the outcome is a test, not a note.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "E-4's per-folder key is \"working directory plus plugin folders.\" If plugin folders change between sessions of the same task (or are reported in different order), the key differs and the remembered list misses. Minor, but the key should be normalized (sorted) before hashing/comparison.",
+          "suggestion": "Sort the folder components in the key derivation; one-line fix, one test.  Approach soundness: Solid. The alternative (folder scanning) is correctly rejected, the refusal-before-stdin ordering for `/clear` is the right place to enforce it, and the E-1 defensive parsing stance is right for an undocumented CLI field. Security posture is fine: names-only over the wire, rendered as text, never logged.  Overall: well-scoped, empirically grounded, with appropriately defensive parsing; the main open question is whether the offered read-only built-ins produce any visible output under the E-6 suppression rule — resolve that during the live probe.  SHIPWRIGHT_VERDICT: approve",
+          "source": "external-review"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-19T23:45:30.762325+00:00",
       "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Review Findings\n\n**Category:** edge-case — **Severity:** medium\n**Finding:** Commands like `/context`, `/usage`, `/mcp` are offered (AC-1) and sendable, but E-6 suppresses all non-replay user lines and `<local-command-stdout>` content from becoming bubbles. If their output arrives only in those suppressed forms, the user runs `/context`, sees nothing, and cannot tell whether it worked. The compact command gets a deliberate quiet line; the other proven built-ins get nothing.\n**Suggestion:** During the live probe, verify how `/context`, `/usage`, `/mcp` output actually reaches the parser (result line vs. replayed stdout). If it's suppressed, render local-command-stdout as a quiet/system feed item (same treatment as the compact line) rather than dropping it entirely. Adjust E-6 before the build.\n\n**Category:** edge-case — **Severity:** low\n**Finding:** E-6's rule \"a user line that is not a replay of a message this app sent never becomes a user bubble\" is broad. If the CLI ever emits a genuine user-attributable line the app didn't send for another reason, it disappears silently. The compact summary is the known case, but the rule is written as a catch-all.\n**Suggestion:** Confirm the only observed producer of such lines is compact; consider scoping the suppression to lines following a `compact_boundary` or to `<local-command-stdout>`/`<command-message>` content specifically, so unknown future shapes surface (via the unknown-line path) rather than vanish.\n\n**Category:** risk — **Severity:** low\n**Finding:** `/rename`, `/config`, and `/model <name>` remain typable and change session/user state (renames the session, changes user settings). This is accepted by assumption 1 and AC-5 only excludes them from the *list* — but `session_title_changed` is explicitly ignored (E-7), so a `/rename` typed by hand renames the session and the UI never reflects it, leaving the app's notion of the session title stale.\n**Suggestion:** Note this as a known, accepted gap in t […truncated]\n\n[openai] 1. **Category** risk · **Severity** medium  \n   **Finding.** E-6 can regress normal message rendering if the reducer treats the CLI’s replay as the only evidence that a user message belongs to the app. Slash-command replays contain command markup in place of the submitted text, so a text-based match can miss the pending message or display the markup.  \n   **Suggestion.** Keep the submitted text as the source of the visible bubble and use the existing pending-message correlation to confirm it. Test an ordinary message and a command with arguments, then replay the full `/compact` exchange and assert that it adds exactly one compaction item and no summary bubble.\n\n2. **Category** edge-case · **Severity** medium  \n   **Finding.** E-1 maps missing or malformed command metadata to empty arrays. If every init updates the session and folder cache, an init with omitted metadata can wipe a working list. Conversely, treating an empty offer as “no list” would revive stale suggestions from the folder cache when the current session explicitly advertises zero commands.  \n   **Suggestion.** Carry a flag indicating whether the init supplied a valid `slash_commands` array. Update the session and cache only when that flag is set, and treat a valid empty array as authoritative. Test both cases.\n\n3. **Category** risk · **Severity** medium  \n   **Finding.** Step 3 promises refusal on both send paths, but the planned test only checks that stdin stays untouched. A running-chat guard could return the generic busy error first, or the server-side start path could create or mutate chat state before rejecting the message. Either path would miss part of the specified behavior.  \n   **Suggestion.** Apply one shared command check before busy handling and before start-side effects. Test the specific refusal code for idle and running socket sends and for a server-side start. Verify that a refused start leaves task and session state untouched.\n\n4. **Category** edge-case · **Severity** me […truncated]",
+      "verdicts": {
+        "glm": "approve",
+        "openai": "revise"
+      }
     },
     "code": {
       "review_type": "code",
