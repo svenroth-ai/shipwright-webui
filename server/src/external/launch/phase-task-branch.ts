@@ -15,6 +15,7 @@ import {
   buildCopyCommands,
   type CopyCommandForms,
 } from "../../core/launcher.js";
+import { CHAT_START_NOTHING, chatStartOfSlash } from "../../core/action-start-text.js";
 import {
   buildPhaseTaskName,
   PHASE_TASK_ID_PATTERN,
@@ -206,5 +207,5 @@ export async function applyPhaseTaskBranch(args: {
     // only when it was absent; the background transcript poll records it too).
     ...(discovered ? { firstJsonlObservedAt: new Date().toISOString() } : {}),
   };
-  return { commands, taskUpdate };
+  return { commands, taskUpdate, start: established ? CHAT_START_NOTHING : chatStartOfSlash(phaseTask.slashCommand) };
 }

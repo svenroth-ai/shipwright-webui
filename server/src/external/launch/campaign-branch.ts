@@ -27,6 +27,7 @@ import {
   type ExternalTaskState,
 } from "../../core/sdk-sessions-store.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
+import { chatStartOfSlash } from "../../core/action-start-text.js";
 import type { ParsedLaunchBody } from "./parse-body.js";
 import type { LaunchBranchResult } from "./_helpers.js";
 
@@ -90,16 +91,17 @@ export function applyCampaignBranch(args: {
     return { error: { error: "campaign_run_already_attached", detail: slug }, status: 409 };
   }
 
+  const slashCommand = `/shipwright-iterate --campaign ${slug} --autonomous`;
   const commands = buildCopyCommands({
     sessionUuid: task.sessionUuid,
     cwd: task.cwd,
     pluginDirs: task.pluginDirs,
     title: task.title,
-    slashCommand: `/shipwright-iterate --campaign ${slug} --autonomous`,
+    slashCommand,
   });
   const taskUpdate: Partial<ExternalTask> = {
     state: "awaiting_external_start" as ExternalTaskState,
     launchedAt: new Date().toISOString(),
   };
-  return { commands, taskUpdate };
+  return { commands, taskUpdate, start: chatStartOfSlash(slashCommand) };
 }

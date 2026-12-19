@@ -257,6 +257,26 @@ function formatParameterRaw(p: ResolvedParam): string {
   return ` ${p.cli_flag} ${p.value}`;
 }
 
+/**
+ * The raw (unquoted) text of `{task.initial_prompt}`: slash command, autonomy flag, parameters and the
+ * flattened description as ONE string (iterate/fix-adopt-prompt-shape). The substituter quotes it once; the
+ * chat start sends it as the first message (unit 3, E-4) - the same string, never parsed back out of a command.
+ * An unknown phase would silently emit /shipwright-<garbage>, hence the check (this placeholder bypasses `task.phase`).
+ */
+export function initialPromptText(ctx: SubstitutionContext): string {
+  if (ctx.actionId === "new-task" && ctx.task.phase && !ctx.allowedPhaseIds.has(ctx.task.phase)) {
+    throw new UnknownPhaseError(ctx.task.phase);
+  }
+  const slash = buildSlashCommand(ctx.actionId, ctx.task.phase, ctx.slashCommand);
+  if (!slash) throw new UnknownActionError(ctx.actionId);
+  let inner = slash;
+  if (ctx.task.autonomy === "autonomous") inner += " --autonomous";
+  for (const p of ctx.task.parameters ?? []) inner += formatParameterRaw(p);
+  const desc = flattenDescription(ctx.task.description);
+  if (desc) inner += ` ${desc}`;
+  return inner;
+}
+
 function pickEscaper(shellForm: ShellForm): (v: string) => string {
   if (shellForm === "powershell") return qPs;
   if (shellForm === "cmd") return qCmd;
@@ -275,7 +295,7 @@ function pickEscaper(shellForm: ShellForm): (v: string) => string {
  * every action's description placeholder is launch-safe. Returns "" for
  * undefined / whitespace-only input.
  */
-function flattenDescription(raw: string | undefined): string {
+export function flattenDescription(raw: string | undefined): string {
   if (!raw) return "";
   return raw.replace(/[ \t]*[\r\n]+[ \t]*/g, " ").trim();
 }
@@ -406,52 +426,8 @@ function substituteOne(
       if (!params || params.length === 0) return "";
       return params.map((p) => formatParameter(p, q)).join("");
     }
-    case "task.initial_prompt": {
-      // iterate/fix-adopt-prompt-shape § 1 — build slash + autonomy +
-      // params + description as ONE raw inner string, then shell-quote
-      // the whole thing as a single argument. Skill flags belong INSIDE
-      // this quoted prompt (Claude treats it as the user's first
-      // message in interactive mode), not as Claude CLI flags.
-      //
-      // Phase validation: new-task uses {ctx.task.phase} in the slash;
-      // an unknown phase would silently emit /shipwright-<garbage>. The
-      // legacy `task.phase` placeholder branch already throws
-      // UnknownPhaseError; we re-do the check here because the new
-      // placeholder bypasses that branch entirely.
-      if (
-        ctx.actionId === "new-task" &&
-        ctx.task.phase &&
-        !ctx.allowedPhaseIds.has(ctx.task.phase)
-      ) {
-        throw new UnknownPhaseError(ctx.task.phase);
-      }
-      const slash = buildSlashCommand(
-        ctx.actionId,
-        ctx.task.phase,
-        ctx.slashCommand,
-      );
-      if (!slash) {
-        throw new UnknownActionError(ctx.actionId);
-      }
-      let inner = slash;
-      if (ctx.task.autonomy === "autonomous") {
-        inner += " --autonomous";
-      }
-      if (ctx.task.parameters && ctx.task.parameters.length > 0) {
-        for (const p of ctx.task.parameters) {
-          inner += formatParameterRaw(p);
-        }
-      }
-      // Flattened to one line — see flattenDescription. The whole prompt
-      // is shell-quoted once by q() below, so a multi-line brief must
-      // already be single-line here or the quoted argument would break
-      // the single-line launch-command invariant.
-      const desc = flattenDescription(ctx.task.description);
-      if (desc) {
-        inner += ` ${desc}`;
-      }
-      return q(inner);
-    }
+    case "task.initial_prompt":
+      return q(initialPromptText(ctx));
     case "plugin.dirs": {
       const dirs = ctx.pluginDirs;
       if (!dirs || dirs.length === 0) return "";

@@ -18,6 +18,7 @@ import { type ExternalTask } from "../../core/sdk-sessions-store.js";
 import type { ParsedLaunchBody } from "./parse-body.js";
 import { claimExecutorLaunchOverrides } from "./claim-executor-permissions.js";
 import { launchMarkPatch } from "./launch-mark.js";
+import { CHAT_START_NOTHING, type ChatStartInfo } from "../../core/action-start-text.js";
 
 export function applyLegacyFallbackBranch(args: {
   task: ExternalTask;
@@ -37,7 +38,7 @@ export function applyLegacyFallbackBranch(args: {
    * before it ever had an actionId.
    */
   claimAuthorized?: boolean;
-}): { commands: CopyCommandForms; taskUpdate: Partial<ExternalTask> } {
+}): { commands: CopyCommandForms; taskUpdate: Partial<ExternalTask>; start: ChatStartInfo } {
   const { task, parsed, jsonlObserved, claimAuthorized } = args;
   const effectiveResume =
     parsed.resume && (task.actionId !== "new-plain" || jsonlObserved);
@@ -50,5 +51,5 @@ export function applyLegacyFallbackBranch(args: {
     ...(claimAuthorized ? claimExecutorLaunchOverrides() : {}),
   });
   const taskUpdate: Partial<ExternalTask> = launchMarkPatch();
-  return { commands, taskUpdate };
+  return { commands, taskUpdate, start: CHAT_START_NOTHING };
 }

@@ -66,3 +66,24 @@ describe("switching the setting away from chat ends every live chat", () => {
     }
   });
 });
+
+describe("chatDefaultMode setting (E-12)", () => {
+  it("is absent by default and round-trips the four modes", async () => { // @covers FR-01.86
+    const { app } = setup();
+    expect((await (await app.request("/api/settings")).json()).data.chatDefaultMode).toBeUndefined();
+    for (const value of ["default", "acceptEdits", "auto", "plan"]) {
+      expect((await put(app, { chatDefaultMode: value })).status).toBe(200);
+      expect((await (await app.request("/api/settings")).json()).data.chatDefaultMode).toBe(value);
+    }
+  });
+
+  it("refuses a mode that skips every permission check, and anything else, and persists nothing", async () => { // @covers FR-01.86
+    const { app, storage } = setup();
+    for (const bad of ["bypassPermissions", "dontAsk", "Plan", "", 1, null]) {
+      const res = await put(app, { chatDefaultMode: bad });
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toBe("invalid_chat_default_mode");
+    }
+    expect(storage["/tmp/settings.json"]).toBeUndefined();
+  });
+});

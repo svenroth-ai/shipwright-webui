@@ -17,6 +17,7 @@
  */
 
 import type { CopyCommandForms } from "../../core/launcher.js";
+import type { ChatStartInfo } from "../../core/action-start-text.js";
 import type { ExternalTask } from "../../core/sdk-sessions-store.js";
 
 export type LaunchBranchResult =
@@ -27,6 +28,8 @@ export type LaunchBranchResult =
        *  not be made (timeout / engine unavailable): the launch went ahead
        *  fail-open and the response says so — never a silent skip. */
       readinessChecked?: false;
+      /** Whether and how the launch can start in the chat (unit 3, E-4); absent = terminal only. */
+      start?: ChatStartInfo;
     }
   | { error: Record<string, unknown>; status: 400 | 404 | 409 };
 

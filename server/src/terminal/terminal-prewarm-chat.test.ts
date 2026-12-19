@@ -1,0 +1,62 @@
+/*
+ * terminal-prewarm-chat.test.ts - POST /api/terminal/:id/spawn is refused with 409 chat_target while the
+ * launch rule says the task goes to the chat; the terminal behaves as ever otherwise (FR-01.86, unit 3, E-11).
+ */
+import { afterEach, describe, expect, it } from "vitest";
+import { Hono } from "hono";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+import { installChatRuntime } from "../chat/chat-registry.js";
+import type { ExternalTask, SdkSessionsStore } from "../core/sdk-sessions-store.js";
+import { PtyManager, type PtySpawnFn } from "./pty-manager.js";
+import { createTerminalRoutes } from "./routes.js";
+
+const ID = "task-a";
+let cwd = "";
+afterEach(() => {
+  installChatRuntime(null);
+  if (cwd) fs.rmSync(cwd, { recursive: true, force: true });
+  cwd = "";
+});
+
+function build(spawned: string[]): Hono {
+  cwd = fs.mkdtempSync(path.join(os.tmpdir(), "prewarm-chat-"));
+  const task = { taskId: ID, sessionUuid: "00000000-0000-4000-8000-000000000001", cwd, pluginDirs: [], state: "draft", title: "t", projectId: "p" } as unknown as ExternalTask;
+  const store = { get: (id: string) => (id === ID ? task : undefined), patch: () => {}, persist: async () => {} } as unknown as SdkSessionsStore;
+  const spawn: PtySpawnFn = () => {
+    spawned.push("pty");
+    throw new Error("spawn stub: stop here");
+  };
+  const app = new Hono();
+  createTerminalRoutes({ store, ptyManager: new PtyManager({ spawn, watchdogEnabled: false }), upgradeWebSocket: (() => async () => undefined) as never, allowedOrigins: () => true, resolveShell: () => "bash" })(app);
+  return app;
+}
+const facts = (over: Partial<{ chatSelected: boolean; ineligible: boolean; terminalBusy: boolean }>) => ({ chatSelected: true, ineligible: false, terminalBusy: false, ...over });
+const install = (f: ReturnType<typeof facts> | null): void => installChatRuntime({ isLive: () => false, endTask: () => undefined, launchFacts: async () => f as never });
+
+// @covers FR-01.86
+describe("the prewarm route and the chat target (E-11)", () => {
+  it("answers 409 chat_target and spawns nothing while the task goes to the chat", async () => {
+    const spawned: string[] = [];
+    const app = build(spawned);
+    install(facts({}));
+    const res = await app.request(`/api/terminal/${ID}/spawn`, { method: "POST" });
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as { error: string }).error).toBe("chat_target");
+    expect(spawned).toEqual([]);
+  });
+
+  it("spawns as before when chat is not selected, no engine is installed, the task is not for the chat, or a terminal exists", async () => {
+    for (const f of [facts({ chatSelected: false }), null, facts({ ineligible: true }), facts({ terminalBusy: true })]) {
+      const spawned: string[] = [];
+      const app = build(spawned);
+      install(f);
+      const res = await app.request(`/api/terminal/${ID}/spawn`, { method: "POST" });
+      expect(((await res.json()) as { error?: string }).error).not.toBe("chat_target");
+      expect(spawned).toEqual(["pty"]);
+      fs.rmSync(cwd, { recursive: true, force: true });
+    }
+  });
+});

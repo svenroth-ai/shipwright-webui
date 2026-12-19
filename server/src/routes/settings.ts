@@ -24,6 +24,9 @@ const DEFAULT_SETTINGS: GlobalSettings = {
   runtimeDefault: "claude",
 };
 
+/** E-12: the modes a chat may start in without a choice; a mode that skips every permission check is never one of them. */
+const CHAT_DEFAULT_MODES: readonly unknown[] = ["default", "acceptEdits", "auto", "plan"];
+
 export function createSettingsRoutes(
   settingsPath: string,
   deps: SettingsDeps
@@ -64,6 +67,9 @@ export function createSettingsRoutes(
     }
     if ("taskView" in body && body.taskView !== "terminal" && body.taskView !== "chat") {
       return c.json({ error: "invalid_task_view", detail: 'taskView must be "terminal" or "chat".' }, 400);
+    }
+    if ("chatDefaultMode" in body && !CHAT_DEFAULT_MODES.includes(body.chatDefaultMode)) {
+      return c.json({ error: "invalid_chat_default_mode", detail: 'chatDefaultMode must be "default", "acceptEdits", "auto" or "plan".' }, 400);
     }
     const dir = settingsPath.substring(0, settingsPath.lastIndexOf("/"));
     if (dir && !deps.existsSync(dir)) {

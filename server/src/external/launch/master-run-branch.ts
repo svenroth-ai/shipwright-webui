@@ -36,6 +36,7 @@
  */
 
 import { buildCopyCommands } from "../../core/launcher.js";
+import { CHAT_START_NOTHING, chatStartOfSlash } from "../../core/action-start-text.js";
 import { resolveRunMode } from "../../types/run-config-v2.js";
 import type { RunConfigReadResult } from "../../core/run-config-reader.js";
 import {
@@ -117,6 +118,7 @@ export async function applyMasterRunBranch(args: {
     });
     return {
       commands,
+      start: CHAT_START_NOTHING,
       taskUpdate: {
         state: "awaiting_external_start" as ExternalTaskState,
         launchedAt: new Date().toISOString(),
@@ -209,5 +211,5 @@ export async function applyMasterRunBranch(args: {
     parentRunMaster: true,
     runId: cfg.config.runId,
   };
-  return { commands, taskUpdate };
+  return { commands, taskUpdate, start: chatStartOfSlash("/shipwright-run") };
 }

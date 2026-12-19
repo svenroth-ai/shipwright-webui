@@ -30,6 +30,7 @@ import {
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
 import type { ParsedLaunchBody } from "./parse-body.js";
 import type { LaunchBranchResult } from "./_helpers.js";
+import { chatStartOfTemplate } from "../../core/action-start-text.js";
 import { claimExecutorLaunchOverrides } from "./claim-executor-permissions.js";
 import {
   armActionTemplatePermissionPerimeter,
@@ -190,5 +191,5 @@ export function applyActionSubstitutionBranch(args: {
   if (parsed.phaseLabel) taskUpdate.phaseLabel = parsed.phaseLabel;
   if (parsed.description) taskUpdate.description = parsed.description;
   if (parsed.autonomy) taskUpdate.autonomy = parsed.autonomy;
-  return { commands, taskUpdate };
+  return { commands, taskUpdate, start: chatStartOfTemplate(action.command_template, ctx) };
 }

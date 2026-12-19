@@ -12,7 +12,7 @@ import path from "node:path";
 
 import type { ServerConfig } from "../config.js";
 import type { ProjectManager } from "../core/project-manager.js";
-import type { SdkSessionsStore } from "../core/sdk-sessions-store.js";
+import type { ExternalTask, SdkSessionsStore } from "../core/sdk-sessions-store.js";
 import type { SessionWatcher } from "../core/session-watcher.js";
 import { classifyAssistantTask } from "../external/assistant-start/assistant-task.js";
 import { markTaskLaunched } from "../external/launch/launch-mark.js";
@@ -26,7 +26,7 @@ import type { PtyManager } from "../terminal/pty-manager.js";
 import type { GlobalSettings } from "../types/settings.js";
 import { buildChatEnv, toSpawnEnv } from "./chat-env.js";
 import { chooseCli } from "./chat-cli.js";
-import { realCwdOf } from "./chat-checks.js";
+import { chatIneligibility, realCwdOf } from "./chat-checks.js";
 import type { ChatDeps } from "./chat-deps.js";
 import { DEFAULT_CHAT_IDLE_TIMEOUT_MS } from "./chat-limits.js";
 import { ChatManager } from "./chat-manager.js";
@@ -72,13 +72,21 @@ export function wireChat(w: ChatWiringDeps): ChatManager {
     },
     resolveCli: () => chooseCli({ env, host: w.honoHost, warn: (m) => console.warn(`[chat] ${m}`) }),
     taskView: async () => (await w.readSettings()).taskView,
+    chatDefaultMode: async () => (await w.readSettings()).chatDefaultMode,
     spawn: realSpawn,
     env: () => toSpawnEnv(buildChatEnv(env)),
     now: () => Date.now(),
     idleMs: idleLimitMs(env),
   };
   const manager = new ChatManager(deps);
-  installChatRuntime(manager);
+  installChatRuntime(Object.assign(manager, {
+    // The launch route's view (unit 3, E-1): the same classification the start check uses.
+    launchFacts: async (task: ExternalTask) => ({
+      chatSelected: (await w.readSettings()).taskView === "chat",
+      ineligible: chatIneligibility(task, deps.classifyAssistant) !== null,
+      terminalBusy: deps.pty.has(task.taskId) || deps.pty.stoppingSince(task.taskId) !== null,
+    }),
+  }));
   composeChatGate(w.ptyManager as never, manager);
   createChatRoutes({
     manager,

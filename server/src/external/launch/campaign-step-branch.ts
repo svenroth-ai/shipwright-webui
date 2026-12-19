@@ -22,6 +22,7 @@
  */
 
 import { buildCopyCommands } from "../../core/launcher.js";
+import { chatStartOfSlash } from "../../core/action-start-text.js";
 import { resolveCampaignsDir } from "../../core/campaign-paths.js";
 import { readCampaigns } from "../../core/campaign-store.js";
 import { hasCampaignDir } from "../../core/campaign-worktree-merge.js";
@@ -180,16 +181,18 @@ export async function applyCampaignStepBranch(args: {
     }
   }
 
+  const slashCommand = `/shipwright-iterate "${found.specPath}"`;
   const commands = buildCopyCommands({
     sessionUuid: task.sessionUuid,
     cwd: task.cwd,
     pluginDirs: task.pluginDirs,
     title: task.title,
-    slashCommand: `/shipwright-iterate "${found.specPath}"`,
+    slashCommand,
   });
   const taskUpdate: Partial<ExternalTask> = {
     state: "awaiting_external_start" as ExternalTaskState,
     launchedAt: new Date().toISOString(),
   };
-  return readinessChecked === false ? { commands, taskUpdate, readinessChecked } : { commands, taskUpdate };
+  const start = chatStartOfSlash(slashCommand);
+  return readinessChecked === false ? { commands, taskUpdate, start, readinessChecked } : { commands, taskUpdate, start };
 }

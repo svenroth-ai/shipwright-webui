@@ -38,6 +38,17 @@ export function upgradeRefusal(deps: Pick<ChatDeps, "getTask" | "folderTrust">, 
   return null;
 }
 
+/**
+ * The tasks the chat never runs (claimed, Codex, an assistant's): the one definition, used by the start check
+ * below and by the launch route's choice of target (E-1), so the two cannot disagree.
+ */
+export function chatIneligibility(task: ExternalTask, classify: ChatDeps["classifyAssistant"]): ChatRefusal | null {
+  if (task.claimToken) return new ChatRefusal("assistant_task", "this task is claimed by an assistant; it starts only through its own route");
+  if (task.runtime === "codex") return new ChatRefusal("codex_task", "chat does not run Codex tasks yet");
+  if (classify(task).kind !== "not_assistant") return new ChatRefusal("assistant_task", "an assistant's task starts only through its own start route");
+  return null;
+}
+
 export interface StartPlan {
   task: ExternalTask;
   cwd: string;
@@ -45,6 +56,8 @@ export interface StartPlan {
   sessionExists: boolean;
   /** Set when the installed CLI is newer or different than the verified one (E-17). */
   unverifiedCli: string | null;
+  /** Settings `chatDefaultMode` (E-12), or undefined; the mode chosen in the message field wins over it. */
+  defaultMode?: string;
 }
 
 /** Everything a start needs, or the first refusal. `lastOwn` is the JSONL's size and mtime when this server's own chat child of the task last exited. */
@@ -55,9 +68,8 @@ export async function checkStart(deps: ChatDeps, taskId: string, lastOwn: Sessio
   // Like the launch route: the in-memory row can be stale, so a claim another process wrote to disk is read fresh (D-3).
   const task = ((await deps.refreshTask?.(taskId).catch(() => undefined)) ?? deps.getTask(taskId)) as ExternalTask;
   const cwd = realCwdOf(task) as string;
-  if (task.claimToken) throw new ChatRefusal("assistant_task", "this task is claimed by an assistant; it starts only through its own route");
-  if (task.runtime === "codex") throw new ChatRefusal("codex_task", "chat does not run Codex tasks yet");
-  if (deps.classifyAssistant(task).kind !== "not_assistant") throw new ChatRefusal("assistant_task", "an assistant's task starts only through its own start route");
+  const ineligible = chatIneligibility(task, deps.classifyAssistant);
+  if (ineligible) throw ineligible;
   if (task.state === "done") throw new ChatRefusal("task_done", "a closed task has no chat; reopen it first");
   if (deps.pty.has(taskId) || deps.pty.stoppingSince(taskId) !== null) throw new ChatRefusal("terminal_session_running");
   try {
@@ -74,5 +86,6 @@ export async function checkStart(deps: ChatDeps, taskId: string, lastOwn: Sessio
   if (!cli.ok) throw new ChatRefusal("cli_not_found", cli.reason);
   const verdict = verdictOf(cli);
   if (verdict.kind === "unsupported") throw new ChatRefusal("chat_cli_unsupported", verdict.reason);
-  return { task, cwd, cli, sessionExists: found !== null, unverifiedCli: verdict.kind === "unverified" ? verdict.raw : null };
+  const defaultMode = await deps.chatDefaultMode?.().catch(() => undefined);
+  return { task, cwd, cli, sessionExists: found !== null, unverifiedCli: verdict.kind === "unverified" ? verdict.raw : null, ...(defaultMode ? { defaultMode } : {}) };
 }

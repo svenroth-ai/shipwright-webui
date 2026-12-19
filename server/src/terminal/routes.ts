@@ -38,6 +38,7 @@ import type { SdkSessionsStore } from "../core/sdk-sessions-store.js";
 import { pathGuard, realPathGuard } from "../core/path-guard.js";
 import { resolveTrustedOrigins } from "../lib/resolveTrustedOrigins.js";
 import { buildSpawnEnv } from "./spawn-env.js";
+import { chatIsCandidate, registryChatPort } from "../external/launch/chat-target.js";
 import type {
   PtyHandleApi,
   PtyManager,
@@ -205,6 +206,7 @@ export function createTerminalRoutes(deps: TerminalRoutesDeps) {
       if (!task) return c.json({ error: "task_not_found" }, 404);
       const trustedCwd = resolveTrustedCwd(task.cwd);
       if (!trustedCwd) return c.json({ error: "task_cwd_unresolvable" }, 404);
+      if (await chatIsCandidate(registryChatPort, task, false)) return c.json({ error: "chat_target" }, 409); // FR-01.86 E-11: no terminal behind a chat
 
       try {
         await ptyManager.preflight(taskId);
