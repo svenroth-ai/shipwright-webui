@@ -22,7 +22,7 @@ import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { apiPost } from "../../../lib/api";
-import { commandsOf, type LaunchAnswerLike } from "../../../lib/launchResult";
+import { commandsOf, launchErrorText, type LaunchAnswerLike } from "../../../lib/launchResult";
 import {
   createTask as apiCreateTask,
   launchExternalTask,
@@ -120,7 +120,7 @@ export async function launchWizardDoor(
     const result = await deps.launch(created.taskId, toLaunchPayload(request));
     commands = commandsOf(result);
   } catch (err) {
-    return { ok: false, state: "launch-failed", reason: "launch_failed", detail: detail(err) };
+    return { ok: false, state: "launch-failed", reason: "launch_failed", detail: launchErrorText(err) };
   }
 
   // 4 — hand off to the embedded terminal + navigate to Mission.

@@ -34,6 +34,19 @@ describe("startFromServer sends the start text into a fresh conversation (E-6)",
     expect(userTexts(h)).toEqual([TEXT]);
   });
 
+  it("our own live chat is never mistaken for another writer: a second start while the session file keeps changing answers started false (review round 2)", async () => {
+    const h = harness();
+    const mgr = new ChatManager(h.deps);
+    mgr.attach("t1", () => undefined);
+    expect(await mgr.startFromServer("t1", TEXT)).toEqual({ started: true });
+    h.children[0]!.line(initLine());
+    h.state.sessionMtime = h.state.clock - 500; // the real CLI wrote its session file a moment ago, and keeps writing during the turn
+    expect(await mgr.startFromServer("t1", TEXT)).toEqual({ started: false });
+    expect(await mgr.startFromServer("t1", undefined)).toEqual({ started: false });
+    expect(h.children).toHaveLength(1);
+    expect(userTexts(h)).toEqual([TEXT]);
+  });
+
   it("an existing session file means no process and no message (started false)", async () => {
     const h = harness();
     h.state.sessionMtime = h.state.clock - 10 * 60_000; // an old session
@@ -84,6 +97,7 @@ describe("startFromServer sends the start text into a fresh conversation (E-6)",
     h.state.trusted = true;
     await expect(mgr.startFromServer("t1", "x".repeat(100_001))).rejects.toBeInstanceOf(ChatRefusal);
     expect(h.children).toHaveLength(0);
+    expect(mgr.sessionOf("t1")).toBeUndefined(); // the refusal left no empty registry entry behind (review round 2)
   });
 
   it("a write that fails after the spawn ends the chat and answers process_ended, leaving no child (E-8)", async () => {

@@ -144,6 +144,7 @@ export class ChatManager {
       session: e.session,
       ending: () => e.discardOnExit || this.entries.get(taskId) !== e,
       hasProcess: () => e.proc !== null && !e.proc.hasExited,
+      busy: () => (e.proc !== null && !e.proc.hasExited) || e.starting !== null,
       ensureProcess: () => this.ensureProcess(e),
       freshSpawn: () => e.freshSpawn,
       write: (line) => this.write(e, line),

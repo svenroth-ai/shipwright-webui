@@ -170,6 +170,17 @@ describe("ScopedIteratePromptbox", () => {
     expect(launchMock.mock.calls[1][0]).toBe("task-7");
   });
 
+  // @covers FR-01.86
+  it("a chat refusal of the launch is shown in words, not as the raw HTTP body", async () => {
+    launchMock.mockReset().mockRejectedValue(new Error('HTTP 409 /api/external/tasks/t/launch: {"error":"folder_not_trusted"}'));
+    renderBox();
+    await userEvent.type(screen.getByTestId("shipslog-promptbox-input"), "do it{Enter}");
+    await userEvent.click(await screen.findByTestId("shipslog-plan-go"));
+    const shown = await screen.findByTestId("shipslog-plan-error");
+    expect(shown).toHaveTextContent("trust");
+    expect(shown).not.toHaveTextContent("HTTP 409");
+  });
+
   // @covers FR-01.38
   it("draws no focus ring for the focus given on load, only after the person left the box once", () => {
     installViewport({ width: 1440, touch: false });

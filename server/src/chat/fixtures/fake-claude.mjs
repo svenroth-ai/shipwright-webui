@@ -10,6 +10,9 @@
 // Control requests (interrupt, set_model, set_permission_mode) are answered like the real CLI.
 // stdin EOF ends the process with code 0.
 import { createInterface } from "node:readline";
+import { appendFileSync, mkdirSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 
 const argv = process.argv.slice(2);
 const flag = (name) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : undefined; };
@@ -19,6 +22,17 @@ const sessionId = flag("--session-id") ?? flag("--resume") ?? "00000000-0000-400
 let n = 0;
 let interrupted = false;
 const waiting = new Map();
+
+// Like the real CLI, keep the session JSONL at <home>/.claude/projects/<encoded-cwd>/<session>.jsonl, so the server's discovery sees it.
+// Only on the isolated browser stack (its HOME is a temp folder); the process tests never touch a real home.
+function record(entry) {
+  if (process.env.SHIPWRIGHT_E2E_ISOLATED !== "1") return;
+  try {
+    const dir = join(homedir(), ".claude", "projects", process.cwd().replace(/[^A-Za-z0-9]/g, "-"));
+    mkdirSync(dir, { recursive: true });
+    appendFileSync(join(dir, `${sessionId}.jsonl`), `${JSON.stringify({ sessionId, ...entry })}\n`);
+  } catch { /* the stand-in never fails a turn over its transcript */ }
+}
 
 const out = (o) => process.stdout.write(`${JSON.stringify(o)}\n`);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -102,6 +116,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
   try { m = JSON.parse(line); } catch { return; }
   if (m.type === "user") {
     const content = typeof m.message?.content === "string" ? m.message.content : "";
+    record({ type: "user", message: { role: "user", content } });
     out({ type: "user", message: { role: "user", content }, parent_tool_use_id: null, isReplay: true });
     chain = chain.then(() => turn(content));
   } else if (m.type === "control_response") {

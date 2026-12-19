@@ -21,7 +21,7 @@ import {
   type ActionDefinition,
   type PhaseDefinition,
 } from "../../../lib/externalApi";
-import { commandsOf } from "../../../lib/launchResult";
+import { commandsOf, launchErrorText } from "../../../lib/launchResult";
 import type { AutonomyValue } from "../AutonomyToggle";
 import type { RuntimeValue } from "../RuntimeToggle";
 import type { RenderableParamSchema } from "../../../types/action-schema";
@@ -240,7 +240,7 @@ export function useNewIssueFormSubmit(input: UseNewIssueFormSubmitInput) {
         input.onOpenChange(false);
         navigate(`/tasks/${task.taskId}`);
       } catch (err) {
-        input.setError(String(err));
+        input.setError(launchErrorText(err));
       } finally {
         input.setSubmitting(false);
         inFlightRef.current = false;

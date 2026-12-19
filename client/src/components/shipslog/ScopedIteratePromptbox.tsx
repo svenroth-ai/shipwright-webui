@@ -27,7 +27,7 @@ import { Play, Sparkles, X } from "lucide-react";
 
 import { useProjectActions } from "../../hooks/useProjectActions";
 import { createTask, launchExternalTask } from "../../lib/externalApi";
-import { commandsOf } from "../../lib/launchResult";
+import { commandsOf, launchErrorText } from "../../lib/launchResult";
 import { writePendingAutoLaunch } from "../wizard/IntentWizard/useWizardLaunch";
 import { readInputMode } from "../../lib/widthClass";
 import { FormDialog } from "../common/FormDialog";
@@ -140,7 +140,7 @@ export function ScopedIteratePromptbox({ project }: { project: Project }) {
       // The task is gone: a retry must create a new one, not launch this id again.
       // launchTask throws a plain Error("HTTP <status> <url>: <body>"), no .status.
       if (err instanceof Error && err.message.startsWith("HTTP 404 ")) created.current = null;
-      setError(err instanceof Error ? err.message : "Launch failed");
+      setError(err instanceof Error ? launchErrorText(err) : "Launch failed");
       settle();
     }
   }

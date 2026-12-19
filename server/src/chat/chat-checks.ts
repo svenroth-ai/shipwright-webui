@@ -87,5 +87,6 @@ export async function checkStart(deps: ChatDeps, taskId: string, lastOwn: Sessio
   const verdict = verdictOf(cli);
   if (verdict.kind === "unsupported") throw new ChatRefusal("chat_cli_unsupported", verdict.reason);
   const defaultMode = await deps.chatDefaultMode?.().catch(() => undefined);
-  return { task, cwd, cli, sessionExists: found !== null, unverifiedCli: verdict.kind === "unverified" ? verdict.raw : null, ...(isChatMode(defaultMode) ? { defaultMode } : {}) } // E-12: a hand-edited settings file never reaches the argv unchecked;
+  // E-12: a hand-edited settings file never reaches the argv unchecked.
+  return { task, cwd, cli, sessionExists: found !== null, unverifiedCli: verdict.kind === "unverified" ? verdict.raw : null, ...(isChatMode(defaultMode) ? { defaultMode } : {}) };
 }

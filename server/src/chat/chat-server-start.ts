@@ -26,6 +26,8 @@ export interface ServerStartContext {
   /** The chat of the task is being ended or was replaced: nothing may start on it. */
   ending(): boolean;
   hasProcess(): boolean;
+  /** This manager owns a live child or a start in flight for the task. */
+  busy(): boolean;
   ensureProcess(): Promise<void>;
   /** The last spawn began a new conversation (no session file existed). */
   freshSpawn(): boolean;
@@ -40,8 +42,11 @@ export const startMessageId = (sessionUuid: string): string => `start-${sessionU
 
 export async function runServerStart(ctx: ServerStartContext, text: string | undefined): Promise<ServerStartResult> {
   const clean = text?.trim() ?? "";
-  if (clean.length > CHAT_LIMITS.textChars) throw new ChatRefusal("frame_too_large", "the start text is too long for the chat");
   try {
+    if (clean.length > CHAT_LIMITS.textChars) throw new ChatRefusal("frame_too_large", "the start text is too long for the chat");
+    // Our own live chat (or a start in flight) is no "other writer": its session file changes all the time, so the busy-session check
+    // must not run for it; the answer is simply "nothing started". With nothing running, every refusal is still reported.
+    if (ctx.busy()) return { started: false };
     const plan = await ctx.plan(); // a refusal is reported even when there is nothing to send
     if (clean === "") return { started: false };
     if (ctx.ending()) throw new ChatRefusal("session_ended", "this chat is being closed");

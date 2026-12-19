@@ -72,6 +72,7 @@ export interface FetchMockOpts {
   taskId?: string;
   captureCreate?: { body?: string };
   captureLaunch?: { body?: string };
+  launchRefusal?: { status: number; body: string };
   launchResponse?: { commands: { powershell: string; cmd: string; posix: string } };
 }
 
@@ -81,6 +82,7 @@ export function makeFetchMock(opts: FetchMockOpts) {
     const url = typeof input === "string" ? input : input.toString();
     if (url.includes("/launch") && init?.method !== "GET") {
       if (opts.captureLaunch) opts.captureLaunch.body = init?.body as string;
+      if (opts.launchRefusal) return new Response(opts.launchRefusal.body, { status: opts.launchRefusal.status });
       return new Response(
         JSON.stringify({
           task: { taskId },
