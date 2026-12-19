@@ -8,21 +8,9 @@ import { useState } from "react";
 import { Check, ChevronRight, X } from "lucide-react";
 
 import type { ChatItem } from "../../types/chatWire";
-import { groupInfo, toolLine } from "./chatToolSummary";
+import { decisionLine, groupInfo, toolLine } from "./chatToolSummary";
 
-type Of<K extends ChatItem["kind"]> = Extract<ChatItem, { kind: K }>;
-
-/** The one-line outcome of a decided request. */
-export function decisionLine(item: Of<"permission"> | Of<"question"> | Of<"plan">): string {
-  if (item.state === "expired") return "A request expired before it was answered";
-  if (item.kind === "permission") {
-    const what = toolLine({ name: item.toolName, input: item.input, status: "done" });
-    return item.state === "allowed" ? `Allowed: ${what}` : `Denied: ${what}`;
-  }
-  if (item.kind === "plan") return item.state === "approved" ? "Plan approved" : "Kept planning";
-  const answers = Object.entries(item.answers ?? {}).map(([q, a]) => `${q} ${a}`);
-  return answers.length > 0 ? `Answered: ${answers.join("; ")}` : "Question answered";
-}
+export { decisionLine };
 
 function Step({ item }: { item: ChatItem }) {
   const [open, setOpen] = useState(false);

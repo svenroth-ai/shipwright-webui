@@ -45,6 +45,24 @@ describe("MarkdownText in the chat", () => {
   });
 
   // @covers FR-01.86
+  it("a fence is ONE block with a header row inside: language label left, copy button right, no inner frame", () => {
+    const { container } = chat(`${FENCE}\n\n${BARE}`);
+    const blocks = container.querySelectorAll('[data-testid="chat-codeblock"]');
+    expect(blocks).toHaveLength(2);
+    const [first, second] = Array.from(blocks);
+    const head = first!.querySelector(".chat-code-head")!;
+    expect(head.children[0]).toHaveAttribute("data-testid", "chat-code-lang");
+    expect(head.children[0]!.textContent).toBe("ts");
+    expect(head.children[1]).toHaveAttribute("data-testid", "chat-code-copy");
+    expect(second!.querySelector('[data-testid="chat-code-lang"]')!.textContent).toBe("");
+    for (const b of Array.from(blocks)) {
+      expect(b.children).toHaveLength(2); // header + pre, nothing else
+      expect(b.querySelector('[data-testid="fenced-code"]')).toBeNull(); // not the framed FencedCodeBlock
+      expect(b.querySelector("pre pre")).toBeNull();
+    }
+  });
+
+  // @covers FR-01.86
   it("a failed copy is shown", async () => {
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: vi.fn(async () => { throw new Error("denied"); }) } });
     document.execCommand = vi.fn(() => false) as never;

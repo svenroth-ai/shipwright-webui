@@ -116,6 +116,30 @@ describe("model and mode chips (AC-6)", () => {
   });
 });
 
+describe("layout of the field (two rows)", () => {
+  // @covers FR-01.86
+  it("row 1 holds the text field with stop and send at its right end; row 2 holds plus, microphone, model, mode", () => {
+    class Rec { start() { /* */ } stop() { /* */ } }
+    render(<Harness handlers={handlers()} status="running" speech={{ ctor: Rec as unknown as RecognitionCtor, secure: true }} />);
+    const field = screen.getByTestId("chat-input").parentElement!;
+    expect(field.className).toContain("chat-field");
+    expect(Array.from(field.querySelectorAll("button")).map((b) => b.getAttribute("data-testid"))).toEqual(["chat-stop", "chat-send"]);
+    const bar = screen.getByTestId("chat-attach").parentElement!;
+    expect(bar.className).toContain("chat-bar");
+    expect(Array.from(bar.querySelectorAll("button")).map((b) => b.getAttribute("data-testid"))).toEqual(["chat-attach", "chat-mic", "chat-chip-model", "chat-chip-mode"]);
+  });
+
+  // @covers FR-01.86
+  it("the chips carry the full label as accessible name and a short label for narrow screens", () => {
+    render(<Harness handlers={handlers()} model="a-very-long-unknown-model-id" />);
+    const model = screen.getByTestId("chat-chip-model");
+    expect(model).toHaveAttribute("aria-label", "Model: a-very-long-unknown-model-id");
+    expect(model.querySelector(".chat-chip-short")!.textContent).toBe("a-very-lo...");
+    expect(screen.getByTestId("chat-chip-mode").querySelector(".chat-chip-short")!.textContent).toBe("Ask");
+    expect(screen.getByTestId("chat-chip-mode").querySelector(".chat-chip-full")!.textContent).toBe("Ask before edits");
+  });
+});
+
 describe("images (AC-7)", () => {
   const png = () => new File([new Uint8Array([137, 80, 78, 71])], "a.png", { type: "image/png" });
 

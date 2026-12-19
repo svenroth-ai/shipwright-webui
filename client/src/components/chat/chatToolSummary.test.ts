@@ -52,7 +52,7 @@ describe("groupInfo", () => {
 
   // @covers FR-01.86
   it("a decided request counts as a decision, thinking alone reads as thought", () => {
-    expect(groupInfo([{ kind: "permission", id: "p", toolName: "Write", input: {}, state: "allowed" }], false).headline).toBe("1 decision");
+    expect(groupInfo([{ kind: "permission", id: "p", toolName: "Write", input: {}, state: "allowed" }, tool("Read", { file_path: "a" })], false).headline).toBe("Read 1 file, 1 decision");
     expect(groupInfo([{ kind: "thinking", id: "t", text: "", done: true }], false).headline).toBe("Thought it through");
     expect(groupInfo([{ kind: "thinking", id: "t", text: "", done: false }], true).headline).toBe("Thinking...");
   });
@@ -60,5 +60,25 @@ describe("groupInfo", () => {
   // @covers FR-01.86
   it("a running tool of a finished turn no longer claims to run", () => {
     expect(groupInfo([tool("Bash", { command: "ls" }, "running")], false).running).toBe(false);
+  });
+});
+
+describe("groupInfo with exactly one item states that item", () => {
+  const q = (answers: Record<string, string>): ChatItem => ({ kind: "question", id: "q", questions: [], state: "answered", answers });
+  // @covers FR-01.86
+  it.each<[string, ChatItem, string]>([
+    ["answered question", q({ "Which colour?": "Green" }), "Answered: Which colour? Green"],
+    ["allowed permission", { kind: "permission", id: "p", toolName: "Write", input: { file_path: "hello.txt" }, state: "allowed" }, "Allowed: Wrote hello.txt"],
+    ["denied permission", { kind: "permission", id: "p", toolName: "Write", input: { file_path: "hello.txt" }, state: "denied" }, "Denied: Wrote hello.txt"],
+    ["approved plan", { kind: "plan", id: "p", plan: "x", input: {}, state: "approved" }, "Plan approved"],
+    ["a read", tool("Read", { file_path: "/x/package.json" }), "Read package.json"],
+    ["a failed command", tool("Bash", { command: "npm test" }, "error"), "Ran npm test (failed)"],
+  ])("%s", (_n, item, want) => {
+    expect(groupInfo([item], false).headline).toBe(want);
+  });
+
+  // @covers FR-01.86
+  it("two items keep the summary", () => {
+    expect(groupInfo([tool("Read", { file_path: "a" }), tool("Read", { file_path: "b" })], false).headline).toBe("Read 2 files");
   });
 });

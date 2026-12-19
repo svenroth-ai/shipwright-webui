@@ -80,6 +80,18 @@ test.describe("chat pane", () => {
       await say(page, "code");
       await expect(page.getByTestId("chat-text").first()).toContainText("adds two numbers", { timeout: 20_000 });
       await expect(page.getByTestId("chat-code-copy")).toBeVisible();
+      await expect(page.getByTestId("chat-code-lang")).toHaveText("ts"); // one block, header row inside
+      const head = await page.locator(".chat-code-head").boundingBox();
+      const pre = await page.locator(".chat-codeblock > pre").boundingBox();
+      expect(head && pre && Math.abs(head.y + head.height - pre.y) <= 2).toBe(true); // the code starts right under the header
+      // composer: field and send on row 1, plus and chips on row 2
+      const send = await page.getByTestId("chat-send").boundingBox();
+      const plus = await page.getByTestId("chat-attach").boundingBox();
+      expect(send && plus && send.y + send.height <= plus.y + 2).toBe(true);
+      if (test.info().project.name === "mobile-chromium") {
+        await expect(page.getByTestId("chat-chip-mode").locator(".chat-chip-short")).toBeVisible();
+        await expect(page.getByTestId("chat-chip-mode").locator(".chat-chip-full")).toBeHidden();
+      }
       await page.context().grantPermissions(["clipboard-read", "clipboard-write"]).catch(() => undefined);
       await page.getByTestId("chat-code-copy").click();
       await expect(page.getByTestId("chat-code-copy")).toHaveAttribute("data-state", /copied|failed/);

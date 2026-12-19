@@ -107,19 +107,37 @@ export function ChatComposer({ draft, meta, ready, sending, onSend, onStop, onCa
             ))}
           </div>
         )}
-        <textarea
-          ref={area}
-          className="chat-input"
-          rows={1}
-          value={draft.text}
-          placeholder="Message Claude..."
-          aria-label="Message Claude"
-          enterKeyHint={coarse ? "enter" : "send"}
-          onChange={(e) => draft.setText(e.target.value)}
-          onKeyDown={onKeyDown}
-          onPaste={onPaste}
-          data-testid="chat-input"
-        />
+        <div className="chat-field">
+          <textarea
+            ref={area}
+            className="chat-input"
+            rows={1}
+            value={draft.text}
+            placeholder="Message Claude..."
+            aria-label="Message Claude"
+            enterKeyHint={coarse ? "enter" : "send"}
+            onChange={(e) => draft.setText(e.target.value)}
+            onKeyDown={onKeyDown}
+            onPaste={onPaste}
+            data-testid="chat-input"
+          />
+          <div className="chat-actions-end">
+            {showStop && (
+              <button
+                type="button"
+                className="chat-stop"
+                onClick={starting ? onCancelStart : onStop}
+                disabled={starting && !canCancelStart}
+                aria-label={starting ? (canCancelStart ? "Cancel start" : "Starting") : "Stop"}
+                title={starting ? "Ending a start discards the conversation held by the server" : "Stop"}
+                data-testid="chat-stop"
+              >
+                {starting && canCancelStart ? <span className="chat-stop-text">Cancel start</span> : <Square size={14} aria-hidden="true" />}
+              </button>
+            )}
+            <button type="button" className="chat-send" disabled={!canSend} onClick={onSend} aria-label="Send" aria-busy={sending} data-testid="chat-send"><ArrowUp size={16} aria-hidden="true" /></button>
+          </div>
+        </div>
         <div className="chat-bar">
           <input ref={files} type="file" accept={IMAGE_ACCEPT} multiple hidden onChange={(e) => { draft.addFiles(Array.from(e.target.files ?? [])); e.target.value = ""; }} data-testid="chat-file-input" />
           <button type="button" className="chat-icon-btn" onClick={() => files.current?.click()} aria-label="Add an image" data-testid="chat-attach"><Plus size={16} aria-hidden="true" /></button>
@@ -127,21 +145,6 @@ export function ChatComposer({ draft, meta, ready, sending, onSend, onStop, onCa
             <button type="button" className="chat-icon-btn" data-active={speech.listening ? "" : undefined} onClick={speech.toggle} aria-label={speech.listening ? "Stop dictation" : "Dictate"} aria-pressed={speech.listening} data-testid="chat-mic"><Mic size={16} aria-hidden="true" /></button>
           )}
           <ChatChips meta={meta} disabled={!ready || running || starting} onModel={onModel} onMode={onMode} />
-          <span className="chat-spacer" />
-          {showStop && (
-            <button
-              type="button"
-              className="chat-stop"
-              onClick={starting ? onCancelStart : onStop}
-              disabled={starting && !canCancelStart}
-              aria-label={starting ? (canCancelStart ? "Cancel start" : "Starting") : "Stop"}
-              title={starting ? "Ending a start discards the conversation held by the server" : "Stop"}
-              data-testid="chat-stop"
-            >
-              {starting && canCancelStart ? <span className="chat-stop-text">Cancel start</span> : <Square size={14} aria-hidden="true" />}
-            </button>
-          )}
-          <button type="button" className="chat-send" disabled={!canSend} onClick={onSend} aria-label="Send" aria-busy={sending} data-testid="chat-send"><ArrowUp size={16} aria-hidden="true" /></button>
         </div>
       </div>
     </div>

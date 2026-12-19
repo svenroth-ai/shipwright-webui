@@ -8,7 +8,7 @@ import { Check, ChevronDown } from "lucide-react";
 
 import { menuLayer } from "../../lib/menuLayer";
 import type { ChatMeta, ChatMode } from "../../types/chatWire";
-import { MODE_OPTIONS, MODEL_OPTIONS, modeLabel, modelChecked, modelLabel } from "./chatModelMode";
+import { MODE_OPTIONS, MODEL_OPTIONS, modeLabel, modeShort, modelChecked, modelLabel, modelShort } from "./chatModelMode";
 
 interface Props {
   meta: ChatMeta | null;
@@ -26,7 +26,7 @@ export function ChatChips({ meta, disabled, onModel, onMode }: Props) {
       <DropdownMenu.Root modal={false}>
         <DropdownMenu.Trigger asChild>
           <button type="button" className="chat-chip" disabled={disabled} aria-label={`Model: ${modelLabel(model)}`} data-testid="chat-chip-model">
-            <span>{modelLabel(model)}</span><ChevronDown size={12} aria-hidden="true" />
+            <span className="chat-chip-full">{modelLabel(model)}</span><span className="chat-chip-short" aria-hidden="true">{modelShort(model)}</span><ChevronDown size={12} aria-hidden="true" />
           </button>
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal container={menuLayer()}>
@@ -42,7 +42,7 @@ export function ChatChips({ meta, disabled, onModel, onMode }: Props) {
       <DropdownMenu.Root modal={false}>
         <DropdownMenu.Trigger asChild>
           <button type="button" className="chat-chip" disabled={disabled} aria-label={`Permission mode: ${modeLabel(mode)}`} data-testid="chat-chip-mode">
-            <span>{modeLabel(mode)}</span><ChevronDown size={12} aria-hidden="true" />
+            <span className="chat-chip-full">{modeLabel(mode)}</span><span className="chat-chip-short" aria-hidden="true">{modeShort(mode)}</span><ChevronDown size={12} aria-hidden="true" />
           </button>
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal container={menuLayer()}>

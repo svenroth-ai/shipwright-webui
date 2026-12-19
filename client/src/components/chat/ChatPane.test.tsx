@@ -42,7 +42,7 @@ describe("conversation (AC-2, AC-9)", () => {
     view();
     expect(screen.getByTestId("chat-user")).toHaveTextContent("hello");
     expect(screen.getByTestId("chat-text")).toHaveTextContent("Hi there");
-    expect(screen.getByTestId("chat-activity")).toHaveTextContent("Read 1 file");
+    expect(screen.getByTestId("chat-activity")).toHaveTextContent("Read a.ts");
     expect(screen.getAllByTestId("chat-permission-card")).toHaveLength(1); // exactly one card, above the field
     expect(screen.getByTestId("chat-question-card")).toBeInTheDocument();
   });
@@ -59,7 +59,7 @@ describe("conversation (AC-2, AC-9)", () => {
     setSock({ state: state([{ ...(two[0] as ChatItem), state: "allowed" } as ChatItem, two[1]!]) });
     rerender(<ChatPane {...props} />);
     expect(screen.getByTestId("chat-permission-preview")).toHaveTextContent("two.txt");
-    expect(screen.getByTestId("chat-activity")).toHaveTextContent("1 decision");
+    expect(screen.getByTestId("chat-activity")).toHaveTextContent("Allowed: Wrote one.txt");
   });
 
   // @covers FR-01.86
@@ -204,6 +204,16 @@ describe("refusals and ends (AC-10, E-3, E-10, E-11)", () => {
   });
 
   // @covers FR-01.86
+  it("the ended notice goes as soon as the chat is no longer ended, even when it skipped the running state", () => {
+    setSock({ state: state([], meta("ended", { endedReason: "stopped" })) });
+    const { rerender } = view();
+    expect(screen.getByTestId("chat-ended")).toBeInTheDocument();
+    setSock({ state: state([], meta("idle")) });
+    rerender(<ChatPane {...props} />);
+    expect(screen.queryByTestId("chat-ended")).toBeNull();
+  });
+
+  // @covers FR-01.86
   it("a changed setting asks for a reload and does not swap the pane", () => {
     setSock({ state: state() });
     render(<ChatPane {...props} settingChanged />);
@@ -233,6 +243,8 @@ describe("layout fences (AC-12)", () => {
 
   // @covers FR-01.86
   it("feed and field sit in a reading column of at most 900 px, controls are 44 px on touch, and the sheet uses tokens only", () => {
+    expect(css).toMatch(/\.markdown-body \.chat-codeblock > pre code\.hljs \{[^}]*background: transparent/);
+    expect(css).toMatch(/\.markdown-body \.chat-codeblock > pre \{ margin: 0; padding: 12px;[^}]*background: transparent/); // beats `.markdown-body pre` // one dark block, no inner band
     expect(css).toMatch(/\.chat-column \{[^}]*max-width: 900px/);
     expect(css).toMatch(/\.chat-dock > \* \{[^}]*max-width: 900px/);
     expect(css).toMatch(/@media \(max-width: 640px\), \(pointer: coarse\) \{[\s\S]*\.chat-icon-btn \{ width: 44px; height: 44px; \}/);

@@ -73,6 +73,20 @@ export interface GroupInfo {
 const capital = (s: string): string => (s === "" ? s : s[0]!.toUpperCase() + s.slice(1));
 
 /** The headline of a group of activity items. While a step runs it names it; when done it counts. */
+type Of<K extends ChatItem["kind"]> = Extract<ChatItem, { kind: K }>;
+
+/** The one-line outcome of a decided request. */
+export function decisionLine(item: Of<"permission"> | Of<"question"> | Of<"plan">): string {
+  if (item.state === "expired") return "A request expired before it was answered";
+  if (item.kind === "permission") {
+    const what = toolLine({ name: item.toolName, input: item.input, status: "done" });
+    return item.state === "allowed" ? `Allowed: ${what}` : `Denied: ${what}`;
+  }
+  if (item.kind === "plan") return item.state === "approved" ? "Plan approved" : "Kept planning";
+  const answers = Object.entries(item.answers ?? {}).map(([q, a]) => `${q} ${a}`);
+  return answers.length > 0 ? `Answered: ${answers.join("; ")}` : "Question answered";
+}
+
 export function groupInfo(items: ChatItem[], liveTurn: boolean): GroupInfo {
   let failed = false;
   let current: string | null = null;
@@ -91,6 +105,9 @@ export function groupInfo(items: ChatItem[], liveTurn: boolean): GroupInfo {
     }
   }
   if (current !== null && liveTurn) return { headline: `${current}...`, running: true, failed };
+  const only = items.length === 1 ? items[0] : undefined; // one item: say what it is, not "1 decision"
+  if (only && only.kind === "tool") return { headline: only.status === "error" ? `${toolLine(only)} (failed)` : toolLine(only), running: false, failed };
+  if (only && (only.kind === "permission" || only.kind === "question" || only.kind === "plan")) return { headline: decisionLine(only), running: false, failed };
   const parts: string[] = [];
   for (const c of ORDER) {
     const n = counts.get(c) ?? 0;

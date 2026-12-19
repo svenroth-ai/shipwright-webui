@@ -17,13 +17,15 @@ import ReactMarkdown, { defaultUrlTransform, type Options as MarkdownOptions } f
 import remarkGfm from "remark-gfm";
 import rehypeHighlight from "rehype-highlight";
 
+import { ChatImage, ChatMarkdownContext, ChatPre, ChatSourceContext } from "./chatMarkdown";
+
+export { ChatMarkdownContext };
 import { MermaidRenderer } from "./SmartViewer/MermaidRenderer";
 import { FileChip } from "./FileChip";
 import { useFileOpen, useFileTarget } from "./FileOpenContext";
 import { parseFileRef } from "../../lib/viewerTarget";
 import { AgentChip, useAgentLinks } from "./AgentLinkContext";
 import { AGENT_HREF_PREFIX, remarkAgentLinks } from "../../lib/remarkAgentLinks";
-import { CodeCopyButton } from "./CodeCopyButton";
 
 const MAX_CODE_LINES = 200;
 const MAX_LINE_LENGTH = 2000;
@@ -152,33 +154,18 @@ const COMPONENTS_WITH_TABLE_WRAP = {
   },
 };
 
-/**
- * FR-01.86 E-15: ONE switch only the chat provides. On: a copy button at the block level of every fence
- * (labelled or not, never Mermaid) and images rendered as links (nothing is fetched). Off (default): untouched.
- */
-export const ChatMarkdownContext = createContext(false);
-
-interface HastNode { type?: string; value?: string; tagName?: string; properties?: { className?: unknown }; children?: HastNode[] }
-const hastText = (n: HastNode | undefined): string => (n ? (n.type === "text" ? n.value ?? "" : (n.children ?? []).map(hastText).join("")) : "");
-
 const COMPONENTS_FOR_CHAT = {
   ...COMPONENTS_WITH_TABLE_WRAP,
-  pre(props: { children?: ReactNode; node?: HastNode }) {
-    const code = props.node?.children?.[0];
-    const raw = code?.properties?.className;
-    const classes = Array.isArray(raw) ? raw.map(String) : [];
-    if (classes.includes("language-mermaid")) return <pre>{props.children}</pre>;
-    return (
-      <div className="chat-codeblock">
-        <CodeCopyButton text={hastText(code).replace(/\n$/, "")} />
-        <pre>{props.children}</pre>
-      </div>
-    );
+  // A fence is ONE block here (ChatPre carries its own frame): plain highlighted <code>, not FencedCodeBlock.
+  code(props: { className?: string; children?: ReactNode; node?: unknown }) {
+    const { className, children, node: _node, ...rest } = props;
+    const fenced = typeof className === "string" && className.split(" ").some((c) => c.startsWith("language-"));
+    if (!fenced) return <InlineCode {...rest}>{children}</InlineCode>;
+    if (className.split(" ").includes("language-mermaid")) return <MermaidRenderer text={childrenToString(children)} />;
+    return <code className={className}>{children}</code>;
   },
-  img(props: { src?: string | Blob; alt?: string; node?: unknown }) {
-    const href = typeof props.src === "string" ? props.src : "";
-    return href ? <a href={href} target="_blank" rel="noopener noreferrer" className="text-info underline">{props.alt || "image"}</a> : <span>{props.alt || "image"}</span>;
-  },
+  pre: ChatPre,
+  img: ChatImage,
 };
 
 export function MarkdownText({ text, tableWrap = false }: Props) {
@@ -206,6 +193,7 @@ export function MarkdownText({ text, tableWrap = false }: Props) {
 
   return (
     <div className="markdown-body text-sm leading-relaxed" data-testid="markdown-body">
+      <ChatSourceContext.Provider value={capped}>
       <ReactMarkdown
         urlTransform={urlTransform}
         remarkPlugins={remarkPlugins}
@@ -217,6 +205,7 @@ export function MarkdownText({ text, tableWrap = false }: Props) {
       >
         {capped}
       </ReactMarkdown>
+      </ChatSourceContext.Provider>
     </div>
   );
 }

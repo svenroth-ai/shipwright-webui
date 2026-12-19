@@ -236,7 +236,8 @@ The chat screen that replaces the embedded terminal in the task page's centre ca
 | `ChatPermissionCard` / `ChatQuestionCard` / `ChatPlanCard` | `chat/Chat*Card.tsx` | The three request cards. |
 | `ChatComposer` / `ChatChips` / `ChatNotice` | `chat/ChatComposer.tsx` etc. | Message field, model and mode menus, dismissible notices. |
 | `TaskCenterPane` | `external/TaskCenterPane.tsx` | The centre card: chat or terminal by task view. |
-| `CodeCopyButton` | `external/CodeCopyButton.tsx` | Copy button on code blocks inside the chat. |
+| `CodeCopyButton` | `external/CodeCopyButton.tsx` | Copy button in the header row of a chat code block. |
+| `chatMarkdown` | `external/chatMarkdown.tsx` | Chat-only Markdown pieces: one dark code block with a header row, images as links. |
 
 ### `terminal/` (ADR-125, Campaign C / C5)
 

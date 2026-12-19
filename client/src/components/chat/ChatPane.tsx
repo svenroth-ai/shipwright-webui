@@ -88,7 +88,7 @@ export function ChatPane({ taskId, taskState, active, settingChanged, onUnsuppor
 
   useEffect(() => {
     if (status === "ended") setEndedNote(endText(state.meta?.endedReason));
-    else if (status === "running") setEndedNote(null);
+    else setEndedNote(null); // any other status: a fresh chat has begun (it may go starting -> idle between two renders)
   }, [status, state.meta?.endedReason]);
 
   const act = (frame: ChatClientFrame): void => {
