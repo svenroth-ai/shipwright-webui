@@ -11,6 +11,7 @@
  * the substituted commands+taskUpdate, or an error envelope.
  */
 
+import { sameRealFolder } from "./same-folder.js";
 import { type CopyCommandForms } from "../../core/launcher.js";
 import {
   substitutePlaceholders,
@@ -191,5 +192,7 @@ export function applyActionSubstitutionBranch(args: {
   if (parsed.phaseLabel) taskUpdate.phaseLabel = parsed.phaseLabel;
   if (parsed.description) taskUpdate.description = parsed.description;
   if (parsed.autonomy) taskUpdate.autonomy = parsed.autonomy;
-  return { commands, taskUpdate, start: chatStartOfTemplate(action.command_template, ctx) };
+  // The template's {cd.prefix} runs the terminal in the project folder; the chat runs in task.cwd: only one folder is reproduced.
+  const start = chatStartOfTemplate(action.command_template, ctx);
+  return { commands, taskUpdate, start: start.reproducible && !sameRealFolder(project.path, task.cwd) ? { reproducible: false } : start };
 }

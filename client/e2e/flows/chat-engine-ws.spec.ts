@@ -15,6 +15,10 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
+/** A launch from a script has no browser headers; the chat starts only for a request the chat guard passes (review round 3). */
+const sameOrigin = (page: { url(): string }): Record<string, string> => ({ origin: new URL(page.url()).origin, "sec-fetch-site": "same-origin" });
+
+
 /** A JSON page on the server's own port: the origin the operator-route guard knows as "own" (the harness serves the client from another port). */
 const serverOrigin = () => `http://127.0.0.1:${process.env.PORT ?? "3847"}/api/projects`;
 type Frame = { type: string; [k: string]: unknown };
@@ -115,7 +119,7 @@ test.describe("chat engine over WebSocket", () => {
       expect(prewarm.status()).toBe(409);
       expect((await prewarm.json()).error).toBe("chat_target"); // FR-01.86 unit 3 (E-11): the answer names the target, the running chat is not a refusal for it
       // E-2: a launch of a task whose chat already runs is no refusal either: nothing is started a second time.
-      const launch = await request.post(`/api/external/tasks/${taskId}/launch`, { data: {} });
+      const launch = await request.post(`/api/external/tasks/${taskId}/launch`, { data: {}, headers: sameOrigin(page) });
       expect(launch.status()).toBe(200);
       expect(await launch.json()).toMatchObject({ target: "chat", started: false });
 

@@ -47,6 +47,15 @@ describe("startFromServer sends the start text into a fresh conversation (E-6)",
     expect(userTexts(h)).toEqual([TEXT]);
   });
 
+  it("a fork child without its own session file resumes the parent's history, so no start text is written into it (review round 3)", async () => {
+    const h = harness();
+    h.tasks.set("t1", { ...h.tasks.get("t1")!, parentSessionUuid: "99999999-2222-4333-8444-555555555555" });
+    const mgr = new ChatManager(h.deps);
+    expect(await mgr.startFromServer("t1", TEXT)).toEqual({ started: false });
+    expect(userTexts(h)).toEqual([]);
+    expect(h.launched).toEqual(["t1"]); // the chat itself is up, only the text stays out
+  });
+
   it("a start while the chat is being closed is refused, not answered as nothing started", async () => {
     const h = harness();
     const mgr = new ChatManager(h.deps);

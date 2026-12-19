@@ -105,7 +105,7 @@ export function createLaunchRouter(deps: LaunchRouterDeps): Hono {
     if (freshTask) task = freshTask;
     // FR-01.86 (E-2): the target is decided BEFORE the refusal check - a live chat is no refusal for a launch that goes to the chat.
     const chatPort = deps.chatPort ?? registryChatPort;
-    const chatCandidate = await chatIsCandidate(chatPort, task, dryRunPeek);
+    const chatCandidate = await chatIsCandidate(chatPort, task, dryRunPeek, c);
     const assistantRefusal = deps.launchRefusal?.(task) ?? null;
     if (assistantRefusal !== null && !(chatCandidate && assistantRefusal === "chat_session_running")) {
       return c.json({ error: assistantRefusal }, 409);

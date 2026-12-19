@@ -48,6 +48,7 @@ async function rig(config?: RunConfigV2) {
   const starts: (string | undefined)[] = [];
   const port: LaunchChatPort = {
     facts: async () => ({ chatSelected: true, ineligible: false, terminalBusy: false }),
+    originAllows: async () => true,
     start: async (_id, text) => { starts.push(text); return { started: true }; },
   };
   const reader: RunConfigReadResult = config ? { status: "ok", config, diagnostics: { droppedPhaseTaskIds: [], warnings: [] } } : { status: "missing" };

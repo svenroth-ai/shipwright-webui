@@ -36,6 +36,7 @@ async function rig(config: RunConfigV2) {
   const starts: { text: string | undefined }[] = [];
   const port: LaunchChatPort = {
     facts: async () => ({ chatSelected: true, ineligible: false, terminalBusy: false }),
+    originAllows: async () => true,
     start: async (_id, text) => {
       starts.push({ text });
       return { started: true };

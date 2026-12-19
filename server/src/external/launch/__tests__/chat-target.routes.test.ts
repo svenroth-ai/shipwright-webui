@@ -16,6 +16,8 @@ import { clearActionsCache } from "../../../core/project-actions-loader.js";
 import { ChatRefusal } from "../../../chat/chat-types.js";
 import type { ChatLaunchFacts } from "../../../chat/chat-registry.js";
 import type { LaunchChatPort } from "../chat-target.js";
+import { createChatOriginVerdict } from "../../../chat/chat-guard.js";
+import type { TrustedOriginPolicy } from "../../../lib/resolveTrustedOrigins.js";
 import { lastPositionalOfPosix } from "./posix-args.js";
 
 function memoryDeps(failPersist?: { on: boolean }): SdkSessionsStoreDeps {
@@ -40,6 +42,15 @@ function memoryDeps(failPersist?: { on: boolean }): SdkSessionsStoreDeps {
   };
 }
 
+const OWN = "http://localhost:3847";
+const SAME_ORIGIN = { origin: OWN, "sec-fetch-site": "same-origin" };
+const policyOf = (mode: TrustedOriginPolicy["mode"]): TrustedOriginPolicy => ({
+  mode,
+  isAllowed: (o) => mode === "any" || o === OWN,
+  isOwnOrigin: (o) => o === OWN,
+  describe: () => "test",
+});
+
 interface Rig {
   app: Hono;
   store: SdkSessionsStore;
@@ -57,7 +68,7 @@ afterEach(() => {
   for (const r of roots.splice(0)) rmSync(r, { recursive: true, force: true });
 });
 
-async function rig(over: Partial<LaunchRouterDeps> = {}): Promise<Rig> {
+async function rig(over: Partial<LaunchRouterDeps> = {}, policyMode: TrustedOriginPolicy["mode"] = "loopback"): Promise<Rig> {
   const persist = { on: false };
   const store = new SdkSessionsStore("/store/sdk-sessions.json", memoryDeps(persist));
   await store.load();
@@ -66,14 +77,16 @@ async function rig(over: Partial<LaunchRouterDeps> = {}): Promise<Rig> {
   const starts: Rig["starts"] = [];
   const facts: ChatLaunchFacts = { chatSelected: true, ineligible: false, terminalBusy: false };
   const handle: Rig["port"] = { startImpl: async () => ({ started: true }) };
+  const guardCalls: string[] = [];
+  const verdict = createChatOriginVerdict({ policy: policyOf(policyMode), audit: (e) => void guardCalls.push(`${e.outcome}:${e.reason ?? ""}`) });
   const port: LaunchChatPort = {
     facts: async () => facts,
+    originAllows: verdict,
     start: async (taskId, text) => {
       starts.push({ taskId, text });
       return handle.startImpl(taskId, text);
     },
   };
-  const guardCalls: string[] = [];
   const app = new Hono();
   app.route("/", createLaunchRouter({
     store,
@@ -86,11 +99,11 @@ async function rig(over: Partial<LaunchRouterDeps> = {}): Promise<Rig> {
   return { app, store, starts, facts, port: handle, persist, guardCalls, projectPath };
 }
 
-const post = (r: Rig, taskId: string, body: Record<string, unknown>): Promise<Response> =>
-  Promise.resolve(r.app.request(`/api/external/tasks/${taskId}/launch`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }));
+const post = (r: Rig, taskId: string, body: Record<string, unknown>, headers: Record<string, string> = SAME_ORIGIN): Promise<Response> =>
+  Promise.resolve(r.app.request(`/api/external/tasks/${taskId}/launch`, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) }));
 
 const mk = (r: Rig, over: Partial<ExternalTask> = {}): ExternalTask =>
-  r.store.create({ title: "A task", cwd: "/c/work", pluginDirs: [], projectId: "p-1", ...over });
+  r.store.create({ title: "A task", cwd: r.projectPath, pluginDirs: [], projectId: "p-1", ...over });
 
 interface Answer { target?: string; started?: boolean; warning?: string; commands?: { posix: string }; task?: ExternalTask; error?: string }
 
@@ -161,7 +174,7 @@ describe("launch route: the target is one rule on the server (E-1, E-2, E-3)", (
 
   // @covers FR-01.86
   it("no chat engine installed: the terminal path", async () => {
-    const r = await rig({ chatPort: { facts: async () => null, start: async () => ({ started: true }) } });
+    const r = await rig({ chatPort: { facts: async () => null, start: async () => ({ started: true }), originAllows: async () => true } });
     const t = mk(r);
     const res = (await (await post(r, t.taskId, {})).json()) as Answer;
     expect(res.target).toBe("terminal");
@@ -331,5 +344,70 @@ describe("launch route: refusals, errors and the access guard (E-7 to E-10)", ()
     expect(res.target).toBe("terminal");
     expect(r.starts).toEqual([]);
     expect(r.store.get(t.taskId)!.state).toBe("draft");
+  });
+});
+
+describe("launch route: only a request the chat guard passes may start a chat (review round 3)", () => {
+  const launch = { actionId: "new-iterate", description: "Do it" };
+  const cases: [string, Record<string, string>, TrustedOriginPolicy["mode"]][] = [
+    ["a cross-site request", { origin: "http://evil.example", "sec-fetch-site": "cross-site" }, "loopback"],
+    ["a foreign Origin without fetch metadata", { origin: "http://evil.example" }, "loopback"],
+    ["a request without an Origin", {}, "loopback"],
+    ["a same-origin request while the policy trusts any origin", SAME_ORIGIN, "any"],
+  ];
+  for (const [name, headers, mode] of cases) {
+    // @covers FR-01.86
+    it(`${name} starts no chat and gets the terminal answer`, async () => {
+      const r = await rig({}, mode);
+      const t = mk(r);
+      const res = await post(r, t.taskId, launch, headers);
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as Answer;
+      expect(body.target).toBe("terminal");
+      expect(body.commands).toBeDefined();
+      expect(r.starts).toEqual([]);
+    });
+  }
+
+  // @covers FR-01.86
+  it("a refused request meets the one-writer refusal as before when a chat lives", async () => {
+    const r = await rig({ launchRefusal: () => "chat_session_running" });
+    const t = mk(r);
+    const res = await post(r, t.taskId, launch, {});
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as Answer).error).toBe("chat_session_running");
+    expect(r.starts).toEqual([]);
+  });
+
+  // @covers FR-01.86
+  it("a same-origin request still starts the chat, and the guard audits it", async () => {
+    const r = await rig();
+    const t = mk(r);
+    const body = (await (await post(r, t.taskId, launch)).json()) as Answer;
+    expect(body.target).toBe("chat");
+    expect(r.starts).toHaveLength(1);
+    expect(r.guardCalls).toEqual(["passed:"]);
+  });
+});
+
+describe("launch route: the chat runs in the folder the terminal command would run in (review round 3)", () => {
+  // @covers FR-01.86
+  it("an action launch of a task whose cwd is a subfolder of the project goes to the terminal with Chat selected", async () => {
+    const r = await rig();
+    const sub = path.join(r.projectPath, "sub");
+    mkdirSync(sub);
+    const t = mk(r, { cwd: sub });
+    const body = (await (await post(r, t.taskId, { actionId: "new-iterate", description: "Do it" })).json()) as Answer;
+    expect(body.target).toBe("terminal");
+    expect(body.commands).toBeDefined();
+    expect(r.starts).toEqual([]);
+  });
+
+  // @covers FR-01.86
+  it("a cwd that is the project folder spelled differently (trailing separator, dot segment) still goes to the chat", async () => {
+    const r = await rig();
+    const t = mk(r, { cwd: path.join(r.projectPath, ".") + path.sep });
+    const body = (await (await post(r, t.taskId, { actionId: "new-iterate", description: "Do it" })).json()) as Answer;
+    expect(body.target).toBe("chat");
   });
 });

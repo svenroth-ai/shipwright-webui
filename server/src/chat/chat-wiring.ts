@@ -32,7 +32,7 @@ import { DEFAULT_CHAT_IDLE_TIMEOUT_MS } from "./chat-limits.js";
 import { ChatManager } from "./chat-manager.js";
 import { realSpawn } from "./chat-process.js";
 import { installChatRuntime } from "./chat-registry.js";
-import { createChatGuard } from "./chat-guard.js";
+import { createChatGuard, createChatOriginVerdict } from "./chat-guard.js";
 import { createChatRoutes } from "./routes.js";
 
 export interface ChatWiringDeps {
@@ -79,7 +79,9 @@ export function wireChat(w: ChatWiringDeps): ChatManager {
     idleMs: idleLimitMs(env),
   };
   const manager = new ChatManager(deps);
+  const audit = fileOperatorRouteAudit(w.config.registryDir);
   installChatRuntime(Object.assign(manager, {
+    originAllows: createChatOriginVerdict({ policy: w.policy, audit }),
     // The launch route's view (unit 3, E-1): the same classification the start check uses.
     launchFacts: async (task: ExternalTask) => ({
       chatSelected: (await w.readSettings()).taskView === "chat",
@@ -91,7 +93,7 @@ export function wireChat(w: ChatWiringDeps): ChatManager {
   createChatRoutes({
     manager,
     deps,
-    guard: createChatGuard({ policy: w.policy, audit: fileOperatorRouteAudit(w.config.registryDir), taskView: async () => (await w.readSettings()).taskView }),
+    guard: createChatGuard({ policy: w.policy, audit, taskView: async () => (await w.readSettings()).taskView }),
     upgradeWebSocket: w.upgradeWebSocket,
     centralRootFor,
     pastesKeepLast: w.config.claudePastesKeepLast,

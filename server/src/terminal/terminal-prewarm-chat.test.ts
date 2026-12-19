@@ -22,7 +22,7 @@ afterEach(() => {
   cwd = "";
 });
 
-function build(spawned: string[], template?: string): Hono {
+function build(spawned: string[], template?: string, taskInSubfolder = false): Hono {
   cwd = fs.mkdtempSync(path.join(os.tmpdir(), "prewarm-chat-"));
   if (template) {
     fs.mkdirSync(path.join(cwd, ".shipwright-webui"), { recursive: true });
@@ -32,7 +32,9 @@ function build(spawned: string[], template?: string): Hono {
     }));
     clearActionsCache();
   }
-  const task = { taskId: ID, sessionUuid: "00000000-0000-4000-8000-000000000001", cwd, pluginDirs: [], state: "draft", title: "t", projectId: "p", ...(template ? { actionId: "custom" } : {}) } as unknown as ExternalTask;
+  const taskCwd = taskInSubfolder ? path.join(cwd, "sub") : cwd;
+  if (taskInSubfolder) fs.mkdirSync(taskCwd);
+  const task = { taskId: ID, sessionUuid: "00000000-0000-4000-8000-000000000001", cwd: taskCwd, pluginDirs: [], state: "draft", title: "t", projectId: "p", ...(template ? { actionId: "custom" } : {}) } as unknown as ExternalTask;
   const store = { get: (id: string) => (id === ID ? task : undefined), patch: () => {}, persist: async () => {} } as unknown as SdkSessionsStore;
   const spawn: PtySpawnFn = () => {
     spawned.push("pty");
@@ -85,5 +87,16 @@ describe("the prewarm route and the chat target (E-11)", () => {
     const resB = await appB.request(`/api/terminal/${ID}/spawn`, { method: "POST" });
     expect(resB.status).toBe(409);
     expect(b).toEqual([]);
+  });
+
+  // @covers FR-01.86
+  it("a task whose folder is a subfolder of the project launches in the terminal, so the prewarm is allowed (review round 3)", async () => {
+    const reproducible = "{cd.prefix}claude --session-id {task.uuid} --name {task.session_name} {plugin.dirs} {task.initial_prompt}";
+    const spawned: string[] = [];
+    const app = build(spawned, reproducible, true);
+    install(facts({}));
+    const res = await app.request(`/api/terminal/${ID}/spawn`, { method: "POST" });
+    expect(((await res.json()) as { error?: string }).error).not.toBe("chat_target");
+    expect(spawned).toEqual(["pty"]);
   });
 });

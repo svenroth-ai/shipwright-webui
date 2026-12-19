@@ -9,12 +9,14 @@
  * task is one the chat runs, no terminal exists, the launch is not a dry run and
  * not claim-authorized, and the resolved launch can be reproduced as a chat start.
  */
+import type { Context } from "hono";
+import { sameRealFolder } from "./same-folder.js";
 import { launchMarkPatch } from "./launch-mark.js";
 import { loadActionsForProjectRecord } from "../../core/project-actions-loader.js";
 import { templateIsChatReproducible } from "../../core/action-start-text.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
 import type { ExternalTask, SdkSessionsStore } from "../../core/sdk-sessions-store.js";
-import { chatLaunchFacts, startChatFromServer, type ChatLaunchFacts } from "../../chat/chat-registry.js";
+import { chatLaunchFacts, chatOriginAllows, startChatFromServer, type ChatLaunchFacts } from "../../chat/chat-registry.js";
 import type { ServerStartResult } from "../../chat/chat-server-start.js";
 import { ChatRefusal } from "../../chat/chat-types.js";
 import { withLiveSession } from "../_shared/helpers.js";
@@ -24,15 +26,19 @@ import type { LaunchBranchResult } from "./_helpers.js";
 export interface LaunchChatPort {
   facts(task: ExternalTask): Promise<ChatLaunchFacts | null>;
   start(taskId: string, text: string | undefined): Promise<ServerStartResult>;
+  /** The chat guard's verdict on the request (cross-site, no Origin, any-origin policy: false). */
+  originAllows(c: Context): Promise<boolean>;
 }
 
-export const registryChatPort: LaunchChatPort = { facts: chatLaunchFacts, start: startChatFromServer };
+export const registryChatPort: LaunchChatPort = { facts: chatLaunchFacts, start: startChatFromServer, originAllows: chatOriginAllows };
 
 /** Everything E-1 decides before the launch is resolved; the rest (claim, reproducibility) is checked once it is. */
-export async function chatIsCandidate(port: LaunchChatPort, task: ExternalTask, dryRun: boolean): Promise<boolean> {
+export async function chatIsCandidate(port: LaunchChatPort, task: ExternalTask, dryRun: boolean, request?: Context): Promise<boolean> {
   if (dryRun) return false;
   const facts = await port.facts(task);
-  return facts !== null && facts.chatSelected && !facts.ineligible && !facts.terminalBusy;
+  if (!(facts !== null && facts.chatSelected && !facts.ineligible && !facts.terminalBusy)) return false;
+  // A launch spawns a process, so it must pass the chat's own origin check; the prewarm (no request) only asks whether a chat is meant.
+  return request === undefined || (await port.originAllows(request));
 }
 
 /**
@@ -48,7 +54,8 @@ export async function chatRefusesPrewarm(
   if (!(await chatIsCandidate(port, task, false))) return false;
   const project = task.actionId ? getProjectById?.(task.projectId) : undefined;
   const template = project ? loadActionsForProjectRecord(project).actions.actions.find((a) => a.id === task.actionId)?.command_template : undefined;
-  return !(template && !templateIsChatReproducible(template));
+  // A launch of such a task goes to the terminal when its template is not reproducible or its folder is not the project folder.
+  return !(template && (!templateIsChatReproducible(template) || !sameRealFolder(project!.path, task.cwd)));
 }
 
 type Resolved = Extract<LaunchBranchResult, { commands: unknown }>;

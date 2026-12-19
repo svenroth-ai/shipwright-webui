@@ -10,7 +10,7 @@
  */
 import { mkdirSync } from "node:fs";
 
-import { buildChatArgv } from "./chat-argv.js";
+import { buildChatArgv, planOf } from "./chat-argv.js";
 import { checkStart, type StartPlan } from "./chat-checks.js";
 import { endText } from "./chat-end-text.js";
 import { imageInPastes } from "./chat-image-check.js";
@@ -244,7 +244,7 @@ export class ChatManager {
       throw new ChatRefusal("spawn_failed", String((err as Error).message ?? err).slice(0, 200));
     }
     e.proc = proc;
-    e.freshSpawn = !plan.sessionExists;
+    e.freshSpawn = planOf(plan.task, plan.sessionExists) === "fresh"; // a fork resumes the parent's history: no start text goes in
     e.kills = 0; // the cap is per child
     e.killNoticed = false;
   }

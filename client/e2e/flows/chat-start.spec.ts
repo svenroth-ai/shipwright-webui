@@ -12,6 +12,10 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
+/** A launch from a script has no browser headers; the chat starts only for a request the chat guard passes (review round 3). */
+const sameOrigin = (page: { url(): string }): Record<string, string> => ({ origin: new URL(page.url()).origin, "sec-fetch-site": "same-origin" });
+
+
 const serverBase = () => `http://127.0.0.1:${process.env.PORT ?? "3847"}`;
 
 const putSettings = async (request: APIRequestContext, data: Record<string, unknown>) => {
@@ -107,7 +111,7 @@ test.describe("starting a task in the chat", () => {
       await openTask(other, taskId);
       await page.getByTestId("cta-start-task").click();
       await expect(page.getByTestId("chat-user")).toHaveCount(1, { timeout: 20_000 });
-      const again = await request.post(`/api/external/tasks/${taskId}/launch`, { data: {} });
+      const again = await request.post(`/api/external/tasks/${taskId}/launch`, { data: {}, headers: sameOrigin(page) });
       expect(again.status()).toBe(200);
       expect(await again.json()).toMatchObject({ target: "chat", started: false });
       await expect(page.getByTestId("chat-user")).toHaveCount(1);
@@ -162,7 +166,7 @@ test.describe("starting a task in the chat", () => {
       await expect(page.getByTestId("chat-input")).toBeEnabled({ timeout: 15_000 });
       await expect(page.getByTestId("chat-user")).toHaveCount(0);
       await expect(page.getByTestId("chat-empty")).toContainText("Write a message to begin."); // no more "Press Start" after an empty start
-      const again = await request.post(`/api/external/tasks/${taskId}/launch`, { data: {} });
+      const again = await request.post(`/api/external/tasks/${taskId}/launch`, { data: {}, headers: sameOrigin(page) });
       expect(await again.json()).toMatchObject({ target: "chat", started: false });
     });
   });
