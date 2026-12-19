@@ -5,7 +5,7 @@
  * by a unit test that guards every committed fixture.
  */
 const UUID_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
-const DRIVE_PATH_RE = /[A-Za-z]:[\\/][^\s"'<>|]*/g;
+const DRIVE_PATH_RE = /(?<![A-Za-z0-9])[A-Za-z]:[\\/]{1,2}[A-Za-z0-9_.$-][^\s"'<>|]*/g;
 const USER_PATH_RE = /(?:\/home|\/Users)\/[^\s"'<>|/]+/g;
 const MAX_STRING = 400;
 const MAX_LIST = 3;
@@ -78,7 +78,7 @@ export function createSanitizer(opts: SanitizeOptions): (line: string) => string
 /** The reasons a fixture text still carries machine data, empty when clean. */
 export function machineDataIn(text: string): string[] {
   const found: string[] = [];
-  if (/[A-Za-z]:[\\/]/.test(text)) found.push("drive-letter path");
+  if (/(?<![A-Za-z0-9])[A-Za-z]:[\\/]{1,2}[A-Za-z0-9_.$-]/.test(text)) found.push("drive-letter path");
   if (/\\\\Users\\\\|\/Users\/|\/home\/(?!user\b)/i.test(text)) found.push("user-profile path");
   return found;
 }
