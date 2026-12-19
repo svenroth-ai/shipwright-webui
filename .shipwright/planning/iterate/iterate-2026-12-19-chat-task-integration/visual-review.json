@@ -2,7 +2,7 @@
   "capture": {
     "schema_version": 1,
     "run_id": "iterate-2026-12-19-chat-task-integration",
-    "revision": "c060d125f030084002ae8edd7331101be8fd4a2252ce40c23797543512c41ad0",
+    "revision": "a89c30757e7184ba245a16f64606cc77184f8523a26ed6e842db9dacd97cfd47",
     "screens": [
       {
         "id": "settings-task-view",
@@ -48,12 +48,12 @@
         "shots": {
           "desktop": {
             "width": 1440,
-            "built": "3f406be550674e7e3f9da6f488d37245a7c737e576fdd9a8417a076032f866ee",
+            "built": "19b94294306159bb7baa6344721e2a5b4adffcb852997c26057d5f0ac74a4ac6",
             "console_errors": 0
           },
           "phone": {
             "width": 390,
-            "built": "2c83747ecb4d273956ab2cc1b12f5a3f59d7ac701bffff518cc811e1404cec4c",
+            "built": "2ee8644f678fdaf222fc50693586d3d1b46cb1ea252b9c40f3521e050f44d1b5",
             "console_errors": 0
           }
         }
@@ -61,38 +61,38 @@
     ]
   },
   "review": {
-    "digest": "0ec29ae188e0479cf6d20dc18b7ce034657f3df5de92c61a9bd43c1465258e4a",
+    "digest": "51d7717de6418a5c14f2fc38625b1fd5eb11477996768a8d18ae3a08921b1194",
     "verdict": "approve",
-    "scope": "All 6 PNGs show the right states: Settings with Chat stored, the inline confirm, and a never-started chat task with only Start. Together they cover E-15, E-16, E-17 and E-20. The omitted states are not blocking. The trust refusal is not capturable without a console error and is browser-tested (E-21). Start again and Open chat are label changes on components already reviewed. The started conversation was reviewed last unit.",
+    "scope": "Re-inspected all 6 PNGs. They show Settings with Chat stored, the inline confirm, and a never-started chat task with only Start, covering E-15, E-16, E-17 and E-20. The settings image hashes match the last bundle. The chat images differ only in the relative time ('33m ago'). The omitted states are not blocking: the trust refusal is browser-tested (E-21), Start again and Open chat are label changes, and the started conversation is unchanged.",
     "screens": {
       "settings-task-view": {
         "desktop": {
-          "layout": "Terminal card shows 'Open tasks as' with help text and a Terminal | Chat control (Chat selected), then 'New chats start in' with four even segments. Each row ends with 'Applies on every device.' Order and spacing match the existing Appearance and GPU rows. No clipping, no horizontal overflow.",
-          "usability": "Both controls are full width and the selected state is easy to see (white segment, bold label). Dark text on a white card, well legible. No Save button, as the spec asks. No mode that skips permissions is offered."
+          "layout": "Terminal card shows 'Open tasks as' with help text and a Terminal | Chat control (Chat selected), then 'New chats start in' with four even segments. Each row ends with 'Applies on every device.' The rows line up with the Appearance and GPU rows. No clipping, no horizontal overflow.",
+          "usability": "Both controls are full width and the selected segment is clear (white, bold). Text is legible, dark on white. No Save button, as the spec asks. No mode that skips permissions is offered."
         },
         "phone": {
-          "layout": "Stacks as title, help, control, as the spec asks for phone. In the mode control 'Ask before edits' wraps to three lines and the others to two. Not clipped, and it fits within 390 px without horizontal overflow. The GPU row runs below the bottom nav and stays reachable by scrolling.",
-          "usability": "Segments are at least 40 px tall and easy to tap. Labels are legible despite the wrap. 'Applies on every device.' is visible under both rows. The bottom nav does not cover the new rows."
+          "layout": "Stacks as title, help, control, as the spec asks. In the mode control 'Ask before edits' wraps to three lines and the others to two. Nothing is clipped, and it fits within 390 px without overflow. The GPU row continues below the bottom nav and is reachable by scrolling.",
+          "usability": "Segments are tall enough to tap and the labels stay legible despite the wrap. 'Applies on every device.' shows under both rows. The bottom nav does not cover the new rows."
         }
       },
       "settings-task-view-confirm": {
         "desktop": {
-          "layout": "The inline confirm sits between the Open-tasks control and the 'Applies' line: 'Running chats will be ended.' followed by real 'Switch to terminal' and 'Keep chat' buttons. The rows below move down cleanly. No overlap or clipping.",
-          "usability": "Chat stays selected, so it is clear nothing has been saved yet. Both choices are clear, equal-weight buttons right next to the warning. The text is legible but small and muted, which is acceptable for an inline confirm."
+          "layout": "Under the Open-tasks control, 'Running chats will be ended.' sits inline with the 'Switch to terminal' and 'Keep chat' buttons, above the 'Applies' line. The rows below move down cleanly. No overlap or clipping.",
+          "usability": "Chat is still selected, so it is clear nothing has been saved. The two buttons are clear, equal-weight choices next to the warning. The warning text is small and muted but legible."
         },
         "phone": {
-          "layout": "The warning text sits on its own line, and both buttons sit side by side on the next line within the card width. No overflow. The rows below stay intact.",
-          "usability": "Both buttons are about 44 px tall, easy to tap and clearly labelled. The warning reads directly above them. The stored Chat selection is still visible, so the pending state is clear."
+          "layout": "The warning sits on its own line and both buttons sit side by side below it, within the card width. No overflow, and the rows below are intact.",
+          "usability": "Both buttons are about 44 px tall, easy to tap and clearly labelled, with the warning directly above. The stored Chat selection stays visible."
         }
       },
       "chat-start-waiting": {
         "desktop": {
-          "layout": "The header shows Grade, Tests, Serves and a green Start button with a play icon, then the menu. No Launch or Resume. The Chat column shows 'Press Start to begin this task, or write a message.' centred near the top, with the message field at the bottom. Files and Info columns are unchanged. No clipping.",
-          "usability": "Start is top right in the primary green, styled like Launch, and easy to find. The hint names the action. The message field with Default and 'Ask before edits' chips gives the second way to begin. The meta line 'Started 4m ago' on a Draft task comes from earlier work."
+          "layout": "The header shows Grade, Tests, Serves, a green Start button with a play icon, and the menu. No Launch or Resume. The Chat column shows 'Press Start to begin this task, or write a message.' centred near the top, with the message field at the bottom. Files and Info columns are unchanged. No clipping.",
+          "usability": "Start is top right in the primary green, styled like Launch, and easy to find. The hint names the action, and the message field with Default and 'Ask before edits' chips gives the second way in. The meta line 'Started 33m ago' on a Draft task comes from earlier work."
         },
         "phone": {
-          "layout": "The header holds the back arrow, the truncated title, a status dot, a green Start button and the menu. Below sit the Mission, Chat, Files and Info tabs, with Chat active. The hint is centred, and the message field with Default and Ask chips is at the bottom. No horizontal overflow, and nothing is clipped apart from the title ellipsis.",
-          "usability": "Start stays visible and tappable in the header next to the menu, and the hint can be read. The message field and send button are reachable at the bottom. The mode chip is shortened to 'Ask', which is understandable in context."
+          "layout": "The header holds the back arrow, the truncated title, a status dot, a green Start button and the menu, with Mission, Chat, Files and Info tabs below (Chat active). The hint is centred and the message field sits at the bottom. No horizontal overflow; only the title is cut off with an ellipsis.",
+          "usability": "Start stays visible and tappable in the header and the hint is legible. The message field and send button are reachable. The mode chip is shortened to 'Ask', which is clear in context."
         }
       }
     }
