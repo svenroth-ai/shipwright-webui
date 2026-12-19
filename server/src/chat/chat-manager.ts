@@ -107,7 +107,7 @@ export class ChatManager {
   }
 
   /** One client frame. Returns an error code to send back, or null. Never throws. */
-  async handle(taskId: string, frame: ChatClientFrame, bound: ChatSession): Promise<ChatRefusal | null> {
+  async handle(taskId: string, frame: ChatClientFrame, bound: ChatSession, socketClosed?: () => boolean): Promise<ChatRefusal | null> {
     // A socket bound to a session the registry no longer holds creates nothing: it must reconnect.
     const reg = this.entries.get(taskId);
     if (reg?.session !== bound || reg.discardOnExit) return new ChatRefusal("session_ended", "this chat was closed; reconnect");
@@ -121,6 +121,7 @@ export class ChatManager {
         imageOk: (p) => this.imageOk(taskId, p),
         end: () => this.endTask(taskId, "stopped"),
         hasProcess: () => e.proc !== null && !e.proc.hasExited,
+        socketClosed,
       }, frame);
       return null;
     } catch (err) {

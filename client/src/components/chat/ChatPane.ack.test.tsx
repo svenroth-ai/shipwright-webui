@@ -4,7 +4,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { ChatClientFrame, ChatItem, ChatMeta } from "../../types/chatWire";
+import { CHAT_INBOUND_FRAME_BYTES, type ChatClientFrame, type ChatItem, type ChatMeta } from "../../types/chatWire";
 import { INITIAL_CHAT_STATE, type ChatState } from "./chatReducer";
 import type { ChatSocket } from "./useChatSocket";
 
@@ -15,7 +15,7 @@ vi.mock("../../hooks/useAutoScroll", () => ({ useAutoScroll: () => ({ isAtBottom
 import { ChatPane } from "./ChatPane";
 
 const meta = (status: ChatMeta["status"] = "idle"): ChatMeta => ({ taskId: "t1", status, model: null, mode: null, sessionId: null, unknownLines: 0 });
-const state = (items: ChatItem[] = [], over: Partial<ChatState> = {}): ChatState => ({ ...INITIAL_CHAT_STATE, ready: true, meta: meta(), items, ...over });
+const state = (items: ChatItem[] = [], over: Partial<ChatState> = {}, status: ChatMeta["status"] = "idle"): ChatState => ({ ...INITIAL_CHAT_STATE, ready: true, meta: meta(status), items, ...over });
 const sent: ChatClientFrame[] = [];
 const setSock = (s: { state: ChatState; connection?: ChatSocket["connection"] }) => {
   sock.current = { connection: "open", refusal: null, send: (f) => { sent.push(f); return true; }, retry: vi.fn(), ...s };
@@ -110,7 +110,7 @@ describe("a send whose acknowledgement was lost (C-1)", () => {
     typeAndSend("hello");
     setSock({ state: state([], { lastError: { code: "unknown_item", message: "x", nonce: 1 } }) });
     rerender(<ChatPane {...props} />);
-    setSock({ state: state([], { lastError: { code: "invalid_frame", message: "x", nonce: 2 } }) });
+    setSock({ state: state([], { lastError: { code: "not_running", message: "x", nonce: 2 } }) });
     rerender(<ChatPane {...props} />);
     expect(screen.getByTestId("chat-send")).toBeDisabled(); // still in flight
     setSock({ state: state([user("u1", "hello", lastClientId())]) });
@@ -149,5 +149,81 @@ describe("the first connect is not a lost connection (C-4)", () => {
     rerender(<ChatPane {...props} />);
     expect(screen.getByTestId("chat-disconnected")).toBeInTheDocument();
     expect(screen.queryByTestId("chat-connecting")).toBeNull();
+  });
+});
+
+describe("a duplicate first message is not invited (D-1)", () => {
+  const lose = (rerender: (ui: React.ReactElement) => void, status: ChatMeta["status"] = "idle") => {
+    setSock({ connection: "disconnected", state: state() });
+    rerender(<ChatPane {...props} />);
+    setSock({ state: state([], {}, status) }); // reconnected: a snapshot without the message
+    rerender(<ChatPane {...props} />);
+  };
+
+  // @covers FR-01.86
+  it("while the chat starts or runs, an unchanged draft cannot be sent again and the notice says to wait", () => {
+    setSock({ state: state() });
+    const { rerender } = view();
+    typeAndSend("hello");
+    lose(rerender, "starting");
+    expect(screen.getByTestId("chat-send")).toBeDisabled();
+    expect(screen.getByTestId("chat-problem")).toHaveTextContent("may still be receiving your message");
+    setSock({ state: state([], {}, "running") });
+    rerender(<ChatPane {...props} />);
+    expect(screen.getByTestId("chat-send")).toBeDisabled();
+    fireEvent.change(screen.getByTestId("chat-input"), { target: { value: "hello, edited" } }); // a changed draft is a new message
+    expect(screen.getByTestId("chat-send")).not.toBeDisabled();
+  });
+
+  // @covers FR-01.86
+  it("when the status settles without the id, Send returns and a re-send of the unchanged draft reuses the SAME client id", () => {
+    setSock({ state: state() });
+    const { rerender } = view();
+    typeAndSend("hello");
+    const first = lastClientId();
+    lose(rerender, "starting");
+    setSock({ state: state([], {}, "idle") });
+    rerender(<ChatPane {...props} />);
+    expect(screen.getByTestId("chat-send")).not.toBeDisabled();
+    expect(screen.getByTestId("chat-problem")).toHaveTextContent("send it again");
+    fireEvent.click(screen.getByTestId("chat-send"));
+    expect(lastClientId()).toBe(first);
+    expect(sent).toHaveLength(2);
+  });
+
+  // @covers FR-01.86
+  it("an edited draft gets a new client id", () => {
+    setSock({ state: state() });
+    const { rerender } = view();
+    typeAndSend("hello");
+    const first = lastClientId();
+    lose(rerender, "idle");
+    fireEvent.change(screen.getByTestId("chat-input"), { target: { value: "hello again" } });
+    fireEvent.click(screen.getByTestId("chat-send"));
+    expect(lastClientId()).not.toBe(first);
+  });
+});
+
+describe("a message the server refuses before it can read the id (D-2)", () => {
+  // @covers FR-01.86
+  it.each(["frame_too_large", "invalid_frame"] as const)("an error %s without an id frees Send and keeps the text", (code) => {
+    setSock({ state: state() });
+    const { rerender } = view();
+    typeAndSend("hello");
+    expect(screen.getByTestId("chat-send")).toBeDisabled();
+    setSock({ state: state([], { lastError: { code, message: "x", nonce: 1 } }) });
+    rerender(<ChatPane {...props} />);
+    expect(screen.getByTestId("chat-send")).not.toBeDisabled();
+    expect((screen.getByTestId("chat-input") as HTMLTextAreaElement).value).toBe("hello");
+  });
+
+  // @covers FR-01.86
+  it("a frame over the server's limit is refused on the page: nothing is sent, nothing is pending", () => {
+    setSock({ state: state() });
+    view();
+    typeAndSend("x".repeat(CHAT_INBOUND_FRAME_BYTES + 10));
+    expect(sent).toHaveLength(0);
+    expect(screen.getByTestId("chat-problem")).toHaveTextContent("too large");
+    expect(screen.getByTestId("chat-send")).not.toBeDisabled();
   });
 });

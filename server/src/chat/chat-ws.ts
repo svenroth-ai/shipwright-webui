@@ -112,7 +112,7 @@ export function chatWsEvents(manager: ChatManager, taskId: string): WSEvents {
           if (closed) return; // the socket is gone: nothing queued behind it may act
           if (!session) throw new ChatRefusal("session_ended", "no session");
           if (parsed === null) throw parseError;
-          const refusal = await manager.handle(taskId, parsed, session);
+          const refusal = await manager.handle(taskId, parsed, session, () => closed);
           if (refusal) sendFrame(ws, errorFrame(refusal, parsed));
         } catch (err) {
           if (err instanceof ChatRefusal) sendFrame(ws, errorFrame(err, parsed));

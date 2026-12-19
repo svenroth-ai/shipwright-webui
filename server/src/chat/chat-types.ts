@@ -94,6 +94,9 @@ export type ChatClientFrame =
   /** App-level liveness probe, answered with `pong` beside the frame chain (E-1). */
   | { type: "ping" };
 
+/** The largest inbound frame the server reads (bytes, UTF-8). The page refuses to send a bigger one. */
+export const CHAT_INBOUND_FRAME_BYTES = 256 * 1024;
+
 /** The codes an `error` frame (or an upgrade refusal, or a paste refusal) can carry. */
 export const CHAT_ERROR_CODES = [
   "chat_disabled",

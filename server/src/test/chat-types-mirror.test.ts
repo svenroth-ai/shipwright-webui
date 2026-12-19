@@ -50,4 +50,11 @@ describe("chat types: server model vs client mirror", () => {
     const model = serverModel();
     for (const needle of ['"acceptEdits"', 'type: "snapshot"', 'type: "ping"', 'type: "pong"', '"spawn_failed"', '"idle_timeout"']) expect(model).toContain(needle);
   });
+
+  it("the inbound frame limit the page checks equals the one the server enforces", async () => {
+    const { CHAT_LIMITS } = await import("../chat/chat-limits.js");
+    const { CHAT_INBOUND_FRAME_BYTES } = await import("../chat/chat-types.js");
+    expect(CHAT_LIMITS.inboundFrameBytes).toBe(CHAT_INBOUND_FRAME_BYTES);
+    expect(clientModel()).toContain(`export const CHAT_INBOUND_FRAME_BYTES = ${CHAT_INBOUND_FRAME_BYTES / 1024} * 1024;`);
+  });
 });

@@ -23,6 +23,9 @@ type Without<T, K extends string> = T extends unknown ? Omit<T, K> : never;
 type FrameBody = Without<Exclude<ChatServerFrame, { type: "error" }>, "seq">;
 type Kind<K extends ChatItem["kind"]> = Extract<ChatItem, { kind: K }>;
 
+/** How many accepted client ids a session remembers. */
+const ACCEPTED_IDS = 200;
+
 export class ChatSession {
   readonly items: ChatItem[] = [];
   private readonly byId = new Map<string, ChatItem>();
@@ -30,6 +33,8 @@ export class ChatSession {
   private readonly reducer = new CliEventReducer(this);
   /** Control requests we sent and still await an answer for: request id -> what they change. */
   private readonly controls = new Map<string, "model" | "mode" | "interrupt">();
+  /** Client ids of the sends this session accepted (the last ACCEPTED_IDS): a send with a known id is a duplicate (D-1). */
+  private readonly acceptedIds = new Set<string>();
   private seq = 0;
   private readonly budget = new SessionBudget();
   private diagnosticItems = 0;
@@ -170,8 +175,14 @@ export class ChatSession {
   }
 
   // ---- the user's side: each returns the stdin line the manager writes ----------------------------
+  hasAccepted(clientId: string): boolean { return this.acceptedIds.has(clientId); }
+
   addUserMessage(text: string, imagePaths: string[] = [], clientId?: string): string {
     this.assertLive();
+    if (clientId) {
+      this.acceptedIds.add(clientId);
+      if (this.acceptedIds.size > ACCEPTED_IDS) this.acceptedIds.delete(this.acceptedIds.values().next().value as string); // oldest first
+    }
     const clean = text.trim();
     const names = imagePaths.map((p) => p.replace(/^.*[\\/]/, ""));
     this.add({ kind: "user", id: `u-${randomUUID()}`, text: clean, ts: this.now(), ...(names.length > 0 ? { images: names } : {}), ...(clientId ? { clientId } : {}), ...(this.status === "running" ? { queued: true } : {}) });
@@ -209,7 +220,7 @@ export class ChatSession {
 
   static checkModel(model: string): string {
     const clean = model.trim();
-    if (clean === "" || clean.length > 100 || !/^[A-Za-z0-9._:\-[\]]+$/.test(clean)) throw new ChatRefusal("invalid_model");
+    if (clean === "" || clean.startsWith("-") || clean.length > 100 || !/^[A-Za-z0-9._:\-[\]]+$/.test(clean)) throw new ChatRefusal("invalid_model");
     return clean;
   }
 
