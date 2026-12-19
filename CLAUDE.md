@@ -118,7 +118,7 @@ One-line index — imperative + pointer only; rationale and full mechanics live 
 
 1. **DO NOT write into Claude's JSONL files under `~/.claude/projects/`** — read-only polling observer; title sync = `--name` at launch, never JSONL mutation (ADR-035).
 2. **Auto-scroll is CSS-first** (`overflow-anchor: auto`), `useAutoScroll` as safety net — DO NOT add scroll libraries (ADR-035).
-3. **DO NOT re-introduce a chat composer** (ADR-034); spec 35 fails the build on any chat-* surface.
+3. **DO NOT re-introduce a chat composer on the default page** (ADR-034) - a message field and `chat-*` test ids exist only inside `client/src/components/chat/`, mounted only when the task is shown as chat (Settings `taskView` = `chat`, FR-01.86); spec 35 guards the default page. Detail: [regression_guards.md](.shipwright/agent_docs/regression_guards.md#3).
 4. **DO NOT re-add `@assistant-ui/*`** — rendering is bespoke `react-markdown` + `remark-gfm` + `rehype-highlight` + `strip-ansi` (ADR-035).
 5. **DO NOT run `claude --resume <uuid>` as a webui side-effect** while the user's session may be live — SQLite-lock/JSONL-interleave risk (ADR-035).
 6. **Multi-writer state files MUST use `proper-lockfile`** (never just temp-file + rename); PATCH surfaces ELOCKED as 409 (ADR-035).
