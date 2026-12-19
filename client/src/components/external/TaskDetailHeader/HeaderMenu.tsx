@@ -37,6 +37,7 @@ import { HeaderMenuSheet } from "./HeaderMenuSheet";
 import { headerSheetEntries, type HeaderMenuItemsProps } from "./headerMenuModel";
 import { useTaskDetailLayout } from "../../../hooks/useTaskDetailLayout";
 import { useDoneGuard } from "../useDoneGuard";
+import { useTaskViewContext } from "../../../contexts/TaskViewContext";
 
 export interface HeaderMenuProps {
   task: ExternalTask;
@@ -177,9 +178,11 @@ export function HeaderMenu({
     }
   }, [task.taskId, flashMenuNotice]);
 
+  const asChat = useTaskViewContext().view === "chat";
   const items: HeaderMenuItemsProps = {
     task,
     showDebug,
+    chat: asChat,
     onRename,
     onEditTask: onOpenEditTask,
     onCopyUuid: () => void handleCopyUuid(),

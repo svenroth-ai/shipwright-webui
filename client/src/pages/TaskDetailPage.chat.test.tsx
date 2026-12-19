@@ -1,0 +1,141 @@
+/*
+ * TaskDetailPage in chat mode (FR-01.86: AC-1, E-9, E-10, E-11, E-12).
+ * The terminal and the chat pane are mocked: what matters is which one the page mounts and when.
+ */
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { act, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { forwardRef, useImperativeHandle } from "react";
+
+vi.mock("../hooks/useExternalTasks", () => ({ useExternalTask: vi.fn() }));
+vi.mock("../hooks/useTaskTranscript", () => ({ useTaskTranscript: vi.fn() }));
+vi.mock("../hooks/useSettings", () => ({ useSettings: vi.fn() }));
+vi.mock("../components/external/TaskDetailHeader", () => ({ TaskDetailHeader: () => <div data-testid="task-detail-header-mock" /> }));
+vi.mock("../components/external/TaskDetailThreePane", () => ({
+  TaskDetailThreePane: ({ center }: { center: React.ReactNode }) => <div data-testid="three-pane-center">{center}</div>,
+}));
+vi.mock("../components/external/FilesTerminalSides", () => ({ FilesCard: () => null, ViewCard: () => null }));
+vi.mock("../components/external/mission/MissionBody", () => ({ MissionBody: () => null }));
+vi.mock("../components/external/mission/MissionTabRow", () => ({ MissionTabRow: () => null }));
+vi.mock("../components/external/SmartViewer/EditorHost", () => ({ EditorHost: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
+vi.mock("../components/terminal/EmbeddedTerminal", () => {
+  const Mock = forwardRef<{ focus: () => void }, { taskId: string }>(function EmbeddedTerminalMock(_p, ref) {
+    useImperativeHandle(ref, () => ({ focus: () => undefined }), []);
+    return <div data-testid="embedded-terminal-mock" />;
+  });
+  return { EmbeddedTerminal: Mock };
+});
+vi.mock("../components/chat/ChatPane", () => ({ ChatPane: () => <div data-testid="chat-pane" /> }));
+
+import TaskDetailPage from "./TaskDetailPage";
+import { useExternalTask } from "../hooks/useExternalTasks";
+import { useTaskTranscript } from "../hooks/useTaskTranscript";
+import { useSettings } from "../hooks/useSettings";
+
+const baseTask = { taskId: "t-123", sessionUuid: "uuid-123", title: "Demo task", state: "draft", cwd: "C:\\demo", projectId: "p-1", schemaVersion: 3 };
+const setSettings = (v: unknown) => (useSettings as unknown as ReturnType<typeof vi.fn>).mockReturnValue(v);
+const setTask = (extra: object = {}) => (useExternalTask as unknown as ReturnType<typeof vi.fn>).mockReturnValue({ data: { ...baseTask, ...extra }, error: null });
+
+const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+const tree = () => (
+  <QueryClientProvider client={qc}>
+    <MemoryRouter initialEntries={["/tasks/t-123"]}>
+      <Routes><Route path="/tasks/:taskId" element={<TaskDetailPage />} /></Routes>
+    </MemoryRouter>
+  </QueryClientProvider>
+);
+const renderPage = () => render(tree());
+
+describe("TaskDetailPage centre pane by task view", () => {
+  beforeEach(() => {
+    setTask();
+    (useTaskTranscript as unknown as ReturnType<typeof vi.fn>).mockReturnValue({ content: "", status: "ok" });
+    sessionStorage.clear();
+    localStorage.clear();
+  });
+  afterEach(() => vi.clearAllMocks());
+
+  // @covers FR-01.86
+  it("chat setting on an ordinary task mounts the chat and never the terminal", async () => {
+    setSettings({ data: { taskView: "chat" }, isError: false, isLoading: false });
+    renderPage();
+    expect(await screen.findByTestId("chat-pane")).toBeInTheDocument();
+    expect(screen.queryByTestId("embedded-terminal-mock")).toBeNull();
+    expect(screen.getByTestId("task-detail-center-header")).toHaveTextContent("Chat");
+  });
+
+  // @covers FR-01.86
+  it.each([
+    ["absent", {}],
+    ["terminal", { taskView: "terminal" }],
+  ])("setting %s: the terminal, no element with a chat- test id, no message field", async (_n, data) => {
+    setSettings({ data, isError: false, isLoading: false });
+    const { container } = renderPage();
+    expect(await screen.findByTestId("embedded-terminal-mock")).toBeInTheDocument();
+    expect(container.querySelector('[data-testid^="chat-"]')).toBeNull();
+    expect(container.querySelector("textarea")).toBeNull();
+  });
+
+  // @covers FR-01.86
+  it("while the settings load neither pane mounts", () => {
+    setSettings({ data: undefined, isError: false, isLoading: true });
+    const { container } = renderPage();
+    expect(screen.queryByTestId("embedded-terminal-mock")).toBeNull();
+    expect(screen.queryByTestId("chat-pane")).toBeNull();
+    expect(container.querySelector('[data-testid^="chat-"]')).toBeNull();
+  });
+
+  // @covers FR-01.86
+  it("failed settings mean the terminal", async () => {
+    setSettings({ data: undefined, isError: true, isLoading: false });
+    renderPage();
+    expect(await screen.findByTestId("embedded-terminal-mock")).toBeInTheDocument();
+  });
+
+  // @covers FR-01.86
+  it.each([
+    ["a Codex task", { runtime: "codex" }],
+    ["a claimed task", { claimedBy: "assistant-1" }],
+    ["a lead task kind", { leadTaskKind: "triage" }],
+    ["an assistant session", { assistantSession: { startedAt: "x" } }],
+  ])("%s keeps the terminal although the setting is chat", async (_n, extra) => {
+    setTask(extra);
+    setSettings({ data: { taskView: "chat" }, isError: false, isLoading: false });
+    renderPage();
+    expect(await screen.findByTestId("embedded-terminal-mock")).toBeInTheDocument();
+    expect(screen.queryByTestId("chat-pane")).toBeNull();
+  });
+
+  // @covers FR-01.86
+  it("the view is decided once: a setting flipped while the page is open does not swap the pane", async () => {
+    setSettings({ data: { taskView: "terminal" }, isError: false, isLoading: false });
+    const view = renderPage();
+    expect(await screen.findByTestId("embedded-terminal-mock")).toBeInTheDocument();
+    setSettings({ data: { taskView: "chat" }, isError: false, isLoading: false });
+    await act(async () => { view.rerender(tree()); });
+    expect(screen.getByTestId("embedded-terminal-mock")).toBeInTheDocument();
+    expect(screen.queryByTestId("chat-pane")).toBeNull();
+  });
+
+  // @covers FR-01.86
+  it("a pending auto-launch survives slow settings and is handed to the terminal afterwards", async () => {
+    sessionStorage.setItem("webui:pending-auto-launch:t-123", JSON.stringify({ commands: { powershell: "a", cmd: "b", posix: "c" }, resume: false, ts: Date.now() }));
+    setSettings({ data: undefined, isError: false, isLoading: true });
+    const view = renderPage();
+    expect(sessionStorage.getItem("webui:pending-auto-launch:t-123")).not.toBeNull();
+    setSettings({ data: { taskView: "terminal" }, isError: false, isLoading: false });
+    await act(async () => { view.rerender(tree()); });
+    await waitFor(() => expect(sessionStorage.getItem("webui:pending-auto-launch:t-123")).toBeNull());
+  });
+
+  // @covers FR-01.86
+  it("in chat mode a pending auto-launch from task creation is cleared and starts nothing", async () => {
+    sessionStorage.setItem("webui:pending-auto-launch:t-123", JSON.stringify({ commands: { powershell: "a", cmd: "b", posix: "c" }, resume: false, ts: Date.now() }));
+    setSettings({ data: { taskView: "chat" }, isError: false, isLoading: false });
+    renderPage();
+    await screen.findByTestId("chat-pane");
+    await waitFor(() => expect(sessionStorage.getItem("webui:pending-auto-launch:t-123")).toBeNull());
+    expect(screen.queryByTestId("embedded-terminal-mock")).toBeNull();
+  });
+});

@@ -117,6 +117,8 @@ export interface ExternalTask extends WorkSessionFields {
   poFeedback?: string;
   claimToken?: string;
   claimedBy?: string;
+  /** Leadwright task kind awaiting its claim; any value marks the task as an assistant's (chat is not offered, FR-01.86 E-11). */
+  leadTaskKind?: string;
   claimedAt?: string;
   claimPid?: number;
   leadHandoff?: {

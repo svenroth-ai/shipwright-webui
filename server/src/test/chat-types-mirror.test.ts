@@ -3,7 +3,7 @@
  * (DO-NOT #7 / ADR-080, FR-01.86, mini-plan step 1).
  *
  *   server  chat/chat-types.ts   (minus the server-only ChatRefusal class)
- *   client  client/src/types/chat.ts
+ *   client  client/src/types/chatWire.ts
  *
  * Comments are stripped before the comparison, so wording may differ but every type, literal and
  * code may not.
@@ -30,7 +30,7 @@ export function serverModel(): string {
   return squash(cut >= 0 ? full.slice(0, cut) : full);
 }
 export function clientModel(): string {
-  return squash(stripTsComments(readFileSync(resolve(ROOT, "client/src/types/chat.ts"), "utf-8")));
+  return squash(stripTsComments(readFileSync(resolve(ROOT, "client/src/types/chatWire.ts"), "utf-8")));
 }
 
 // @covers FR-01.86

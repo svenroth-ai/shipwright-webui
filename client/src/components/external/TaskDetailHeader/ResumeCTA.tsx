@@ -31,6 +31,8 @@ import type { ExternalTask } from "../../../lib/externalApi";
 import { useLaunchTask } from "../../../hooks/useLaunchTask";
 import { describePrewarmFailure } from "../../../lib/prewarmIssue";
 import { DROPPED_LAUNCH, useLaunchCoordinator } from "../../../contexts/LaunchCoordinatorContext";
+import { useTaskViewContext } from "../../../contexts/TaskViewContext";
+import { CHAT_LAUNCH_REASON } from "./LaunchCTA";
 
 export interface ResumeCTAProps {
   task: ExternalTask;
@@ -67,6 +69,7 @@ async function prewarmPty(taskId: string): Promise<string | null> {
 export function ResumeCTA({ task, onError, iconOnly = false }: ResumeCTAProps) {
   const launchMut = useLaunchTask();
   const coord = useLaunchCoordinator();
+  const asChat = useTaskViewContext().view === "chat";
   const [copiedLabel, setCopiedLabel] = useState<string | null>(null);
   const copyResetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -85,6 +88,7 @@ export function ResumeCTA({ task, onError, iconOnly = false }: ResumeCTAProps) {
   }, []);
 
   const handleResume = useCallback(async () => {
+    if (asChat) return; // E-12: neither the prewarm spawn nor the launch request
     onError(null);
     if (launchMut.isPending || coord.pendingLaunch) return;
     try {
@@ -100,7 +104,7 @@ export function ResumeCTA({ task, onError, iconOnly = false }: ResumeCTAProps) {
     } catch (err) {
       onError(err instanceof Error ? err.message : String(err));
     }
-  }, [launchMut, task.taskId, flashCopied, coord, onError]);
+  }, [launchMut, task.taskId, flashCopied, coord, onError, asChat]);
 
   const label = launchMut.isPending
     ? "Preparing…"
@@ -112,7 +116,8 @@ export function ResumeCTA({ task, onError, iconOnly = false }: ResumeCTAProps) {
     <button
       type="button"
       onClick={() => void handleResume()}
-      disabled={launchMut.isPending || coord.pendingLaunch !== null}
+      disabled={asChat || launchMut.isPending || coord.pendingLaunch !== null}
+      title={asChat ? CHAT_LAUNCH_REASON : undefined}
       className={
         iconOnly
           ? "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--radius-button,8px)] bg-[var(--btn-primary-bg)] text-white shadow-sm transition hover:bg-[var(--btn-primary-bg-hover)] disabled:opacity-60"

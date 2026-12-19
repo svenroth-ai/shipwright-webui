@@ -19,28 +19,35 @@ import { test, expect } from "@playwright/test";
 
 import { cleanupTask } from "../helpers/task-fixture";
 
+/** FR-01.86: the guard is only meaningful once the terminal pane is mounted (the page decides the pane after the settings load). */
+async function assertNoChatSurface(page: import("@playwright/test").Page): Promise<void> {
+  await expect(page.getByTestId("task-detail-page")).toBeVisible();
+  await expect(page.getByTestId("task-detail-terminal")).toBeAttached();
+
+  // No chat-*-prefixed testids anywhere.
+  await expect(page.locator('[data-testid^="chat-"]')).toHaveCount(0);
+
+  // No `<input role="textbox">` or `<textarea>` used for sending messages.
+  // ADR-067 carve-out: xterm's accessibility helper textarea is excluded (see header comment).
+  await expect(page.locator("textarea:not(.xterm-helper-textarea)")).toHaveCount(0);
+}
+
 test.describe("@smoke No chat panel (architecture guard)", () => {
-  test("task detail has no chat-* testids and no message textbox", async ({ page, request }) => {
-    const create = await request.post("/api/external/tasks", {
-      data: { title: "no-chat-guard", cwd: "C:/tmp/no-chat" },
+  // @covers FR-01.86
+  for (const setting of [undefined, "terminal"] as const) {
+    test(`task detail has no chat-* testids and no message textbox (taskView ${setting ?? "absent"})`, async ({ page, request }) => {
+      if (setting) expect((await request.put("/api/settings", { data: { taskView: setting } })).ok()).toBe(true);
+      const create = await request.post("/api/external/tasks", {
+        data: { title: "no-chat-guard", cwd: "C:/tmp/no-chat" },
+      });
+      const { task } = (await create.json()) as { task: { taskId: string } };
+
+      try {
+        await page.goto(`/tasks/${task.taskId}`);
+        await assertNoChatSurface(page);
+      } finally {
+        await cleanupTask(request, task.taskId);
+      }
     });
-    const { task } = (await create.json()) as { task: { taskId: string } };
-
-    try {
-      await page.goto(`/tasks/${task.taskId}`);
-      await expect(page.getByTestId("task-detail-page")).toBeVisible();
-
-      // No chat-*-prefixed testids anywhere.
-      const chatNodes = page.locator('[data-testid^="chat-"]');
-      await expect(chatNodes).toHaveCount(0);
-
-      // No `<input role="textbox">` or `<textarea>` used for sending messages.
-      // ADR-067 carve-out: xterm's accessibility helper textarea is excluded
-      // (see header comment).
-      const textareas = page.locator("textarea:not(.xterm-helper-textarea)");
-      await expect(textareas).toHaveCount(0);
-    } finally {
-      await cleanupTask(request, task.taskId);
-    }
-  });
+  }
 });
