@@ -1,0 +1,205 @@
+{
+  "unattended": false,
+  "resolved_items": [
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.86",
+      "new_text": "Given the settings page, when the user picks Terminal or Chat under Open tasks as, then the choice is saved at once and a task page opened afterwards uses it, and Terminal is shown when nothing was ever chosen.",
+      "files": [
+        "client/src/components/settings/TerminalSettingsCard.tsx"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.86",
+      "new_text": "Given chat view and a task that was never started, when the user presses Start in the task header, then the chat starts and the start command of the task appears as the first message, the same text a terminal launch passes to Claude, and the button is gone afterwards.",
+      "files": [
+        "client/src/components/external/TaskDetailHeader/LaunchCTA.tsx",
+        "server/src/external/launch/routes.ts"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.86",
+      "new_text": "Given chat view, when a task is started from a board or list card, the new-task dialog, the wizard, a campaign or master-run button, the pipeline continue flow or the scoped iterate box, then it starts in the chat with its start command as the first message and no terminal is created for it.",
+      "files": [
+        "server/src/external/launch/chat-target.ts"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.86",
+      "new_text": "Given chat view and a task without a start command or a task that was already started, when it is started, then nothing is sent, no process is started and the chat is ready for a typed message.",
+      "files": [
+        "server/src/external/launch/chat-target.ts"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.86",
+      "new_text": "Given chat view, when the task page is shown, then there is no Resume button and no Copy Resume command entry, a failed launch offers Start again, and the design-gate card offers Open chat.",
+      "files": [
+        "client/src/components/external/mission/MissionTopRow.tsx",
+        "client/src/components/external/TaskDetailHeader/headerMenuModel.ts"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.86",
+      "new_text": "Given chat view and a chat that cannot start, when the user presses Start, then the reason is shown in plain words, the task does not move to awaiting launch and nothing is left running.",
+      "files": [
+        "server/src/external/launch/routes.ts"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.86",
+      "new_text": "Given chat view and a task that can run as a chat, when a button would create a terminal for it in advance, then no terminal is created and the task page opens instead.",
+      "files": [
+        "client/src/pages/inbox/InboxCard.LeadQuestion.TerminalDiscuss.tsx"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.86",
+      "new_text": "Given the task view setting is terminal or absent, or a Codex task or a task an assistant has claimed, when a task is launched, then the command strings are the same as before and no chat is started.",
+      "files": [
+        "server/src/external/launch/routes.ts"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.86",
+      "new_text": "Given chat view, when Start is pressed twice or the same task is started from two tabs, then the start command is sent once.",
+      "files": [
+        "server/src/chat/chat-manager.ts"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    }
+  ],
+  "ac_decisions": [
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    }
+  ],
+  "counts": {
+    "total": 9,
+    "auto": 9,
+    "asked": 0,
+    "exempt": 0,
+    "restore": 0,
+    "unchanged": 0,
+    "answered_inline": 0,
+    "unconfirmed": 0,
+    "exempt_share": 0.0,
+    "restore_share": 0.0
+  },
+  "status": "ok",
+  "ac_mode": {
+    "mode": "auto",
+    "source": "--ac-mode"
+  },
+  "run_id": "iterate-2026-12-19-chat-task-integration",
+  "bind_id": "iterate-2026-12-19-chat-task-integration",
+  "exemption_check": "tested against the current diff (6 file(s), 6 not observable)",
+  "surface": {
+    "observable": false,
+    "files": [],
+    "ignored": 6
+  }
+}
