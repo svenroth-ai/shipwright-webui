@@ -29,6 +29,7 @@ import { useQueryClient } from "@tanstack/react-query";
 
 import { createTask, type CopyCommandForms } from "../lib/externalApi";
 import { launchMasterRun } from "../lib/masterRunApi";
+import { commandsOf, type LaunchAnswerLike } from "../lib/launchResult";
 import { formatRunLabel } from "../lib/run-config-v2";
 
 /** The subset of an ExternalTask the idempotent master-shadow lookup needs.
@@ -73,7 +74,7 @@ export interface LaunchMasterRunArgs {
 }
 
 export type LaunchMasterRunResult =
-  | { ok: true; taskId: string; commands: CopyCommandForms; reused: boolean; resume: boolean }
+  | { ok: true; taskId: string; commands: CopyCommandForms | null; reused: boolean; resume: boolean } // commands null: the server started the chat
   | { ok: false; reason: "create_failed" | "launch_failed"; detail?: string };
 
 export interface LaunchMasterRunDeps {
@@ -84,7 +85,7 @@ export interface LaunchMasterRunDeps {
     runId: string;
     parentRunMaster: boolean;
   }) => Promise<{ taskId: string }>;
-  launch: (taskId: string, resume: boolean) => Promise<{ commands: CopyCommandForms }>;
+  launch: (taskId: string, resume: boolean) => Promise<LaunchAnswerLike>;
   /** Auto-launch channel; defaults to the sessionStorage handoff TaskDetailPage reads. */
   handoff?: (taskId: string, commands: CopyCommandForms, resume: boolean) => void;
 }
@@ -176,10 +177,10 @@ export async function startMasterRun(
     }
   }
 
-  let commands: CopyCommandForms;
+  let commands: CopyCommandForms | null;
   try {
     const result = await deps.launch(taskId, resume);
-    commands = result.commands;
+    commands = commandsOf(result);
   } catch (err) {
     return {
       ok: false,
@@ -188,7 +189,7 @@ export async function startMasterRun(
     };
   }
 
-  (deps.handoff ?? writePendingAutoLaunch)(taskId, commands, resume);
+  if (commands) (deps.handoff ?? writePendingAutoLaunch)(taskId, commands, resume);
   return { ok: true, taskId, commands, reused, resume };
 }
 

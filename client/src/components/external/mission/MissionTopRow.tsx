@@ -37,6 +37,7 @@ import { LaunchFailureRecovery } from "../TaskDetailHeader/LaunchFailureRecovery
 import { TitleEdit } from "../TaskDetailHeader/TitleEdit";
 import { HeaderMenu } from "../TaskDetailHeader/HeaderMenu";
 import { useTerminalExpanded } from "../../../hooks/useTerminalExpanded";
+import { useTaskViewContext } from "../../../contexts/TaskViewContext";
 import { Instruments } from "./Instruments";
 import { MissionMetaLine } from "./MissionMetaLine";
 import { TabletTaskLinks } from "./TabletTaskLinks";
@@ -49,10 +50,11 @@ type CtaMode = "launch" | "resume" | "terminal" | "none";
 
 // FR-01.01 AC-6: a draft task that's already run must Resume, not Launch —
 // `claude --session-id` against an already-used session is rejected.
-function ctaFor(task: Pick<ExternalTask, "state" | "firstJsonlObservedAt" | "assistantWorkSession">): CtaMode {
+// A chat has no Resume: writing a message resumes the session (FR-01.86 unit 3).
+function ctaFor(task: Pick<ExternalTask, "state" | "firstJsonlObservedAt" | "assistantWorkSession">, chat = false): CtaMode {
   if (workSessionRunning(task)) return "terminal";
-  if (task.state === "draft") return hasLaunchedBefore(task) ? "resume" : "launch";
-  if (task.state === "idle" || task.state === "active") return "resume";
+  if (task.state === "draft") return hasLaunchedBefore(task) ? (chat ? "none" : "resume") : "launch";
+  if (task.state === "idle" || task.state === "active") return chat ? "none" : "resume";
   return "none";
 }
 
@@ -89,7 +91,7 @@ export function MissionTopRow({ task, modelName }: Props) {
   const [projectPickerOpen, setProjectPickerOpen] = useState(false);
   const titleRef = useRef<EditableTaskTitleHandle | null>(null);
 
-  const cta = ctaFor(task);
+  const cta = ctaFor(task, useTaskViewContext().view === "chat");
   const isLaunchFailure = task.state === "launch_failed" || task.state === "jsonl_missing";
 
   // Clear stale ctaError on CTA-mode flip (guarded so initial mount is a no-op).

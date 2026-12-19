@@ -32,7 +32,7 @@ import { useLaunchTask } from "../../../hooks/useLaunchTask";
 import { describePrewarmFailure } from "../../../lib/prewarmIssue";
 import { DROPPED_LAUNCH, useLaunchCoordinator } from "../../../contexts/LaunchCoordinatorContext";
 import { useTaskViewContext } from "../../../contexts/TaskViewContext";
-import { CHAT_LAUNCH_REASON } from "./LaunchCTA";
+import { routeLaunchResult } from "../../../lib/launchResult";
 
 export interface ResumeCTAProps {
   task: ExternalTask;
@@ -69,9 +69,10 @@ async function prewarmPty(taskId: string): Promise<string | null> {
 export function ResumeCTA({ task, onError, iconOnly = false }: ResumeCTAProps) {
   const launchMut = useLaunchTask();
   const coord = useLaunchCoordinator();
-  const view = useTaskViewContext().view;
-  const asChat = view === "chat";
-  const notTerminal = view !== "terminal"; // chat, or still deciding (settings loading): a click now could build a terminal the chat then blocks
+  const taskView = useTaskViewContext();
+  // A chat has no Resume (writing a message resumes the session): the header does not render this button for one.
+  // The guard stays so a stale mount never builds a terminal beside a chat.
+  const notTerminal = taskView.view !== "terminal";
   const [copiedLabel, setCopiedLabel] = useState<string | null>(null);
   const copyResetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -94,11 +95,12 @@ export function ResumeCTA({ task, onError, iconOnly = false }: ResumeCTAProps) {
     onError(null);
     if (launchMut.isPending || coord.pendingLaunch) return;
     try {
-      const { commands } = await launchMut.mutateAsync({
+      const result = await launchMut.mutateAsync({
         taskId: task.taskId,
         resume: true,
       });
-      if (coord.dispatchAutoLaunch(commands, true) === DROPPED_LAUNCH) return; // dropped: the person left this task
+      if (routeLaunchResult(result, taskView) !== "terminal" || !("commands" in result)) return; // the server's answer decides (E-3)
+      if (coord.dispatchAutoLaunch(result.commands, true) === DROPPED_LAUNCH) return; // dropped: the person left this task
       flashCopied("Resuming…");
       void prewarmPty(task.taskId).then((issue) => {
         if (issue) onError(issue);
@@ -106,7 +108,7 @@ export function ResumeCTA({ task, onError, iconOnly = false }: ResumeCTAProps) {
     } catch (err) {
       onError(err instanceof Error ? err.message : String(err));
     }
-  }, [launchMut, task.taskId, flashCopied, coord, onError, notTerminal]);
+  }, [launchMut, task.taskId, flashCopied, coord, onError, notTerminal, taskView]);
 
   const label = launchMut.isPending
     ? "Preparing…"
@@ -119,7 +121,6 @@ export function ResumeCTA({ task, onError, iconOnly = false }: ResumeCTAProps) {
       type="button"
       onClick={() => void handleResume()}
       disabled={notTerminal || launchMut.isPending || coord.pendingLaunch !== null}
-      title={asChat ? CHAT_LAUNCH_REASON : undefined}
       className={
         iconOnly
           ? "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--radius-button,8px)] bg-[var(--btn-primary-bg)] text-white shadow-sm transition enabled:hover:bg-[var(--btn-primary-bg-hover)] disabled:opacity-50 disabled:cursor-not-allowed disabled:saturate-50"

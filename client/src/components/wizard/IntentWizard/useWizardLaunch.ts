@@ -22,6 +22,7 @@ import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { apiPost } from "../../../lib/api";
+import { commandsOf, type LaunchAnswerLike } from "../../../lib/launchResult";
 import {
   createTask as apiCreateTask,
   launchExternalTask,
@@ -37,7 +38,7 @@ import {
 } from "./contract";
 
 export type WizardLaunchOutcome =
-  | { ok: true; response: WizardCreateResponse; commands: CopyCommandForms }
+  | { ok: true; response: WizardCreateResponse; commands: CopyCommandForms | null } // null: the server started the chat
   | {
       ok: false;
       state: "launch-failed";
@@ -58,7 +59,7 @@ export interface WizardLaunchDeps {
   launch: (
     taskId: string,
     body: ReturnType<typeof toLaunchPayload>,
-  ) => Promise<{ commands: CopyCommandForms }>;
+  ) => Promise<LaunchAnswerLike>;
   /** Auto-launch channel; defaults to the sessionStorage handoff TaskDetailPage reads. */
   handoff?: (taskId: string, commands: CopyCommandForms) => void;
   navigate: (to: string) => void;
@@ -114,16 +115,16 @@ export async function launchWizardDoor(
   }
 
   // 3 — launch (actionId + brief ALWAYS present — AC3).
-  let commands: CopyCommandForms;
+  let commands: CopyCommandForms | null;
   try {
     const result = await deps.launch(created.taskId, toLaunchPayload(request));
-    commands = result.commands;
+    commands = commandsOf(result);
   } catch (err) {
     return { ok: false, state: "launch-failed", reason: "launch_failed", detail: detail(err) };
   }
 
   // 4 — hand off to the embedded terminal + navigate to Mission.
-  (deps.handoff ?? writePendingAutoLaunch)(created.taskId, commands);
+  if (commands) (deps.handoff ?? writePendingAutoLaunch)(created.taskId, commands); // a chat answer: nothing to hand to a terminal
   deps.navigate(`/tasks/${created.taskId}`);
 
   return {

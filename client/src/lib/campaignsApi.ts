@@ -6,11 +6,10 @@
  * crashes the lane. Types mirror `server/src/core/campaign-store.ts`.
  */
 
+import type { LaunchResult } from "./launchResult";
 import {
   httpJson,
   EXTERNAL_API,
-  type CopyCommandForms,
-  type ExternalTask,
 } from "./externalApi";
 
 export {
@@ -184,8 +183,8 @@ export function restoreCampaign(projectId: string, slug: string): Promise<void> 
 export async function launchCampaignRun(
   taskId: string,
   campaignSlug: string,
-): Promise<{ task: ExternalTask; commands: CopyCommandForms }> {
-  return await httpJson<{ task: ExternalTask; commands: CopyCommandForms }>(
+): Promise<LaunchResult> {
+  return await httpJson<LaunchResult>(
     `${EXTERNAL_API}/tasks/${encodeURIComponent(taskId)}/launch`,
     {
       method: "POST",
@@ -206,8 +205,8 @@ export async function launchCampaignStepRun(
   taskId: string,
   campaignSlug: string,
   stepId: string,
-): Promise<{ task: ExternalTask; commands: CopyCommandForms; readinessChecked?: false }> {
-  return await httpJson<{ task: ExternalTask; commands: CopyCommandForms; readinessChecked?: false }>(
+): Promise<LaunchResult> {
+  return await httpJson<LaunchResult>(
     `${EXTERNAL_API}/tasks/${encodeURIComponent(taskId)}/launch`,
     {
       method: "POST",

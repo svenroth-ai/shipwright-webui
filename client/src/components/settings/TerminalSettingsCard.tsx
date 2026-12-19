@@ -29,6 +29,7 @@ import {
   setGpuAccelerationEnabled,
 } from "../terminal/terminal-renderer";
 import { settingsCardStyle } from "./settingsCardStyle";
+import { TaskViewSettingRows } from "./TaskViewSettingRows";
 
 const APPEARANCE_OPTIONS: Array<{ value: AppearancePref; label: string }> = [
   { value: "auto", label: "Auto — match Claude Code" },
@@ -124,6 +125,7 @@ export function TerminalSettingsCard() {
         Terminal
       </h2>
       <div className="settings-surface">
+        <TaskViewSettingRows />
 
         <label
           className="flex flex-col gap-[6px] settings-row--inline"

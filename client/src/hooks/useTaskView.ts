@@ -13,7 +13,7 @@ import type { ExternalTask } from "../lib/externalApi";
 import { taskUsesChat, type TaskView } from "../lib/taskViewMode";
 import { useSettings } from "./useSettings";
 
-export function useTaskView(task: ExternalTask | undefined): TaskViewValue {
+export function useTaskView(task: ExternalTask | undefined, showWorkspaceFn?: () => void): TaskViewValue {
   const settings = useSettings();
   const taskId = task?.taskId;
   const [decided, setDecided] = useState<{ taskId: string; view: Exclude<TaskView, "pending">; setting: string | undefined } | null>(null);
@@ -25,7 +25,13 @@ export function useTaskView(task: ExternalTask | undefined): TaskViewValue {
   const fallBackToTerminal = useCallback(() => {
     setDecided((d) => (d && d.view === "chat" ? { ...d, view: "terminal" } : d));
   }, []);
-  if (!current) return { view: "pending", settingChanged: false, fallBackToTerminal };
+  // The server started a chat although this page decided the terminal: the setting changed behind its back (E-3).
+  const [staleFor, setStaleFor] = useState<string | null>(null);
+  const requestReload = useCallback(() => setStaleFor(taskId ?? null), [taskId]);
+  const noop = useCallback(() => undefined, []);
+  const showWorkspace = showWorkspaceFn ?? noop;
+  if (!current) return { view: "pending", settingChanged: false, fallBackToTerminal, showWorkspace, requestReload };
   const now = settings.isError ? current.setting : settings.data?.taskView;
-  return { view: current.view, settingChanged: settings.data !== undefined && now !== current.setting && (now === "chat") !== (current.setting === "chat"), fallBackToTerminal };
+  const changed = settings.data !== undefined && now !== current.setting && (now === "chat") !== (current.setting === "chat");
+  return { view: current.view, settingChanged: changed || staleFor === taskId, fallBackToTerminal, showWorkspace, requestReload };
 }

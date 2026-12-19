@@ -11,7 +11,7 @@ import { TaskViewContext } from "../../contexts/TaskViewContext";
 import { PhoneTaskTabs } from "./PhoneTaskTabs";
 
 const ui = (view: "chat" | "terminal") => (
-  <TaskViewContext.Provider value={{ view, settingChanged: false, fallBackToTerminal: () => undefined }}>
+  <TaskViewContext.Provider value={{ view, settingChanged: false, fallBackToTerminal: () => undefined, showWorkspace: () => undefined, requestReload: () => undefined }}>
     <PhoneTaskTabs taskId="t1" value="terminal" onChange={() => undefined} onHidden={() => undefined} />
   </TaskViewContext.Provider>
 );

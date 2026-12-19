@@ -23,6 +23,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 
 import { createTask, launchTask, getRunConfig, type CopyCommandForms } from "../lib/externalApi";
+import { commandsOf } from "../lib/launchResult";
 import type { Project } from "../types";
 import type {
   PhaseTask,
@@ -34,8 +35,9 @@ export type ContinuePipelineResult =
   | {
       ok: true;
       taskId: string;
-      commands: CopyCommandForms;
-      copyText: string;
+      /** null for all three: the server started the chat, there is no command to copy (FR-01.86 unit 3, E-3). */
+      commands: CopyCommandForms | null;
+      copyText: string | null;
       platform: "windows" | "posix";
       phaseTask: PhaseTask;
       config: RunConfigV2;
@@ -149,17 +151,20 @@ export async function continuePipeline(
   }
 
   const platform = deps.platform ?? detectPlatform();
-  const copyText = pickCommand(result.commands, platform);
-  if (deps.clipboard) {
-    await deps.clipboard(copyText);
-  } else {
-    await writeClipboard(copyText);
+  const commands = commandsOf(result);
+  const copyText = commands ? pickCommand(commands, platform) : null;
+  if (copyText !== null) {
+    if (deps.clipboard) {
+      await deps.clipboard(copyText);
+    } else {
+      await writeClipboard(copyText);
+    }
   }
 
   return {
     ok: true,
     taskId: task.taskId,
-    commands: result.commands,
+    commands,
     copyText,
     platform,
     phaseTask,

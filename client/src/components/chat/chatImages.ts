@@ -9,7 +9,7 @@
  */
 import { useEffect, useRef } from "react";
 
-import { pasteText } from "./chatRefusalText";
+import { pasteText } from "../../lib/chatRefusalText";
 
 export const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 export const IMAGE_ACCEPT = "image/png,image/jpeg,image/webp,image/gif";

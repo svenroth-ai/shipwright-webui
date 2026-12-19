@@ -18,7 +18,7 @@ const task = (state: string) => ({ taskId: "t1", sessionUuid: "u", cwd: "C:/x", 
 function wrap(view: "chat" | "terminal" | "pending", ui: React.ReactNode) {
   return render(
     <MemoryRouter><QueryClientProvider client={new QueryClient()}><LaunchCoordinatorProvider scopeKey="t1">
-      <TaskViewContext.Provider value={{ view, settingChanged: false, fallBackToTerminal: () => undefined }}>{ui}</TaskViewContext.Provider>
+      <TaskViewContext.Provider value={{ view, settingChanged: false, fallBackToTerminal: () => undefined, showWorkspace: () => undefined, requestReload: () => undefined }}>{ui}</TaskViewContext.Provider>
     </LaunchCoordinatorProvider></QueryClientProvider></MemoryRouter>,
   );
 }
@@ -30,33 +30,37 @@ const fetchSpy = () => {
 const actionButtons = () => ["retry", "resume"].flatMap((a) => screen.queryAllByTestId(`task-detail-failure-t1-${a}`)) as HTMLButtonElement[];
 
 describe("LaunchFailureRecovery", () => {
+  const chatAnswer = () => {
+    const spy = vi.fn(async () => new Response(JSON.stringify({ target: "chat", task: {}, started: true }), { status: 200 }));
+    globalThis.fetch = spy as unknown as typeof fetch;
+    return spy;
+  };
+
   // @covers FR-01.86
-  it.each([["launch_failed"], ["jsonl_missing"]])("in chat mode (%s) its actions are disabled with the reason and no request goes out", (state) => {
-    const spy = fetchSpy();
+  it.each([["launch_failed"], ["jsonl_missing"]])("in chat mode (%s) exactly one action 'Start again' is offered and it is not locked", (state) => {
+    chatAnswer();
     wrap("chat", <LaunchFailureRecovery task={task(state)} />);
     const buttons = actionButtons();
-    expect(buttons.length).toBeGreaterThan(0);
-    for (const b of buttons) {
-      expect(b.disabled).toBe(true);
-      expect(b.title).toBe("This task runs as a chat");
-      fireEvent.click(b);
-    }
-    expect(spy).not.toHaveBeenCalled();
-  });
-
-  // @covers FR-01.86
-  it("locked in chat mode the Retry label stays Retry and a visible note says why (F-3, F-4)", () => {
-    fetchSpy();
-    wrap("chat", <LaunchFailureRecovery task={task("launch_failed")} />);
-    expect(screen.getByTestId("task-detail-failure-t1-retry")).toHaveTextContent(/^Retry$/);
-    expect(screen.getByTestId("task-detail-failure-t1-locked-note")).toHaveTextContent("This task runs as a chat");
-  });
-
-  // @covers FR-01.86
-  it("in terminal mode there is no locked note", () => {
-    fetchSpy();
-    wrap("terminal", <LaunchFailureRecovery task={task("launch_failed")} />);
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0]).toHaveTextContent(/^Start again$/);
+    expect(buttons[0].disabled).toBe(false);
     expect(screen.queryByTestId("task-detail-failure-t1-locked-note")).toBeNull();
+  });
+
+  // @covers FR-01.86
+  it("in chat mode 'Start again' sends the launch request and, on a chat answer, dispatches nothing and shows the chat", async () => {
+    const spy = chatAnswer();
+    const showWorkspace = vi.fn();
+    render(
+      <MemoryRouter><QueryClientProvider client={new QueryClient()}><LaunchCoordinatorProvider scopeKey="t1">
+        <TaskViewContext.Provider value={{ view: "chat", settingChanged: false, fallBackToTerminal: () => undefined, showWorkspace, requestReload: () => undefined }}>
+          <LaunchFailureRecovery task={task("launch_failed")} />
+        </TaskViewContext.Provider>
+      </LaunchCoordinatorProvider></QueryClientProvider></MemoryRouter>,
+    );
+    fireEvent.click(actionButtons()[0]);
+    await vi.waitFor(() => expect(spy).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(showWorkspace).toHaveBeenCalledTimes(1));
   });
 
   // @covers FR-01.86
@@ -80,15 +84,20 @@ describe("LaunchFailureRecovery", () => {
 
 describe("DesignGateDecision Approve", () => {
   // @covers FR-01.86
-  it("in chat mode it is disabled with the reason and no request goes out", () => {
+  it("in chat mode it offers 'Open chat' instead of Approve and sends no request", () => {
     const spy = fetchSpy();
-    wrap("chat", <DesignGateDecision task={task("in_progress")} savedRound={null} onRequestChanges={() => undefined} />);
-    const approve = screen.getByTestId("design-gate-approve") as HTMLButtonElement;
-    expect(approve.disabled).toBe(true);
-    expect(approve.title).toBe("This task runs as a chat");
+    const showWorkspace = vi.fn();
+    render(
+      <MemoryRouter><QueryClientProvider client={new QueryClient()}><LaunchCoordinatorProvider scopeKey="t1">
+        <TaskViewContext.Provider value={{ view: "chat", settingChanged: false, fallBackToTerminal: () => undefined, showWorkspace, requestReload: () => undefined }}>
+          <DesignGateDecision task={task("in_progress")} savedRound={null} onRequestChanges={() => undefined} />
+        </TaskViewContext.Provider>
+      </LaunchCoordinatorProvider></QueryClientProvider></MemoryRouter>,
+    );
+    expect(screen.queryByTestId("design-gate-approve")).toBeNull();
     expect(screen.getByTestId("design-gate-chat-note")).toHaveTextContent("Approve by writing in the chat");
-    fireEvent.click(approve);
-    expect(screen.queryByTestId("design-gate-approve-confirm")).toBeNull();
+    fireEvent.click(screen.getByTestId("design-gate-open-chat"));
+    expect(showWorkspace).toHaveBeenCalledTimes(1);
     expect(spy).not.toHaveBeenCalled();
   });
 

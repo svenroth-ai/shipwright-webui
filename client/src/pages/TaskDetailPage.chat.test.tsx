@@ -132,12 +132,21 @@ describe("TaskDetailPage centre pane by task view", () => {
   });
 
   // @covers FR-01.86
-  it("in chat mode a pending auto-launch from task creation is cleared and starts nothing", async () => {
-    sessionStorage.setItem("webui:pending-auto-launch:t-123", JSON.stringify({ commands: { powershell: "a", cmd: "b", posix: "c" }, resume: false, ts: Date.now() }));
+  it("in chat mode a pending launch that carries commands means the server answered terminal: the page falls back to the terminal and hands it over (E-3)", async () => {
+    sessionStorage.setItem("webui:pending-auto-launch:t-123", JSON.stringify({ commands: { powershell: "a", cmd: "b", posix: "run-this" }, resume: false, ts: Date.now() }));
+    setSettings({ data: { taskView: "chat" }, isError: false, isLoading: false });
+    renderPage();
+    const terminal = await screen.findByTestId("embedded-terminal-mock");
+    await waitFor(() => expect(terminal).toHaveAttribute("data-pending-launch", "run-this"));
+    expect(sessionStorage.getItem("webui:pending-auto-launch:t-123")).toBeNull();
+    expect(screen.queryByTestId("chat-pane")).toBeNull();
+  });
+
+  // @covers FR-01.86
+  it("in chat mode without a pending launch the chat shows and no terminal mounts", async () => {
     setSettings({ data: { taskView: "chat" }, isError: false, isLoading: false });
     renderPage();
     await screen.findByTestId("chat-pane");
-    await waitFor(() => expect(sessionStorage.getItem("webui:pending-auto-launch:t-123")).toBeNull());
     expect(screen.queryByTestId("embedded-terminal-mock")).toBeNull();
   });
 });

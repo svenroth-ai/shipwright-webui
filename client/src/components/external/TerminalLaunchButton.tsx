@@ -35,6 +35,7 @@ import { Copy, Terminal as TerminalIcon } from "lucide-react";
 
 import type { CopyCommandForms, ExternalTask } from "../../lib/externalApi";
 import { useLaunchTask } from "../../hooks/useLaunchTask";
+import { commandsOf } from "../../lib/launchResult";
 
 export type TerminalLaunchVariant = "primary" | "compact" | "inline" | "solid";
 export type TerminalLaunchSize = "md" | "xs";
@@ -104,14 +105,14 @@ export function TerminalLaunchButton({
   const copy = useCallback(async () => {
     setError(null);
     try {
-      const result = await launchMut.mutateAsync({ taskId: task.taskId, resume: wantResume });
-      // Hand the commands to the TaskDetail page via sessionStorage.
-      try {
+      const commands = commandsOf(await launchMut.mutateAsync({ taskId: task.taskId, resume: wantResume }));
+      // Hand the commands to the TaskDetail page via sessionStorage; a chat answer (null) has none, the page opens on the conversation.
+      if (commands) try {
         if (typeof window !== "undefined") {
           window.sessionStorage.setItem(
             `webui:pending-auto-launch:${task.taskId}`,
             JSON.stringify({
-              commands: result.commands,
+              commands,
               resume: wantResume,
               ts: Date.now(),
             }),
@@ -121,7 +122,7 @@ export function TerminalLaunchButton({
         // sessionStorage disabled (privacy mode) — fall back to clipboard
         // so the user can still paste manually.
         try {
-          const command = pickCommand(result.commands, detectedPlatform);
+          const command = pickCommand(commands, detectedPlatform);
           await writeClipboard(command);
           setCopied(true);
           window.setTimeout(() => setCopied(false), 1500);
@@ -129,9 +130,7 @@ export function TerminalLaunchButton({
           /* ignore — best effort */
         }
       }
-      // Navigate to TaskDetail. The page's mount-effect reads the
-      // sessionStorage entry, dispatches into LaunchCoordinator, and
-      // EmbeddedTerminal sends the WS data-frame.
+      // Navigate to TaskDetail (its mount-effect reads the sessionStorage entry and dispatches it).
       navigate(`/tasks/${task.taskId}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));

@@ -10,6 +10,7 @@ import { Suspense, lazy, useState, type ComponentProps, type Ref } from "react";
 
 import { useTaskViewContext } from "../../contexts/TaskViewContext";
 import type { ExternalTask } from "../../lib/externalApi";
+import { emptyChatHint } from "../../lib/taskViewMode";
 import { useTerminalNotices } from "./TerminalNotices";
 import { FocusModeToggle } from "./FocusModeToggle";
 import { ViewerToggle } from "./ViewerToggle";
@@ -55,7 +56,7 @@ export function TaskCenterPane({ task, phone, active, terminalRef, onReadyChange
       {view === "chat" ? (
         <div id="task-center-panel-chat" className="relative min-h-0 flex-1" data-testid="task-detail-chat">
           <Suspense fallback={<div className="p-4 text-xs text-[var(--color-muted,#6b7280)]">Loading chat…</div>}>
-            <ChatPane taskId={task.taskId} taskState={task.state} active={active} onUnsupported={fallBackToTerminal} />
+            <ChatPane taskId={task.taskId} taskState={task.state} active={active} onUnsupported={fallBackToTerminal} onOpenInTerminal={fallBackToTerminal} emptyHint={emptyChatHint(task)} />
           </Suspense>
         </div>
       ) : view === "terminal" ? (

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { CHAT_ERROR_CODES } from "../../types/chatWire";
+import { CHAT_ERROR_CODES } from "../types/chatWire";
 import { END_TEXT, ERROR_TEXT, ORIGIN_REASON_TEXT, PASTE_TEXT, endText, errorText, parseUpgradeRefusal, pasteText } from "./chatRefusalText";
 
 describe("refusal texts", () => {
@@ -32,6 +32,8 @@ describe("parseUpgradeRefusal (E-3)", () => {
   // @covers FR-01.86
   it("a known refusal is final and carries its text", () => {
     expect(parseUpgradeRefusal(403, { error: "folder_not_trusted", detail: "not trusted" })).toMatchObject({ code: "folder_not_trusted", final: true });
+    // The reason is not repeated in a parenthetical after the sentence.
+    expect(parseUpgradeRefusal(403, { error: "folder_not_trusted", detail: "not trusted" })?.text).toBe(ERROR_TEXT.folder_not_trusted);
     expect(parseUpgradeRefusal(403, { error: "operator_route_refused", reason: "origin_untrusted" })?.text).toBe(ORIGIN_REASON_TEXT.origin_untrusted);
     expect(parseUpgradeRefusal(404, { error: "task_not_found" })?.final).toBe(true);
   });

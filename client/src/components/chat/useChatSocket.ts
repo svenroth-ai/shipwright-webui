@@ -19,7 +19,7 @@ import { nextReconnectDelay, createConnectWatchdog } from "../../hooks/wsReconne
 import { attachWsLiveness } from "../../hooks/wsLiveness";
 import type { ChatClientFrame, ChatServerFrame } from "../../types/chatWire";
 import { applyFrames, INITIAL_CHAT_STATE, socketOpened, type ChatState } from "./chatReducer";
-import { parseUpgradeRefusal, type UpgradeRefusal } from "./chatRefusalText";
+import { parseUpgradeRefusal, type UpgradeRefusal } from "../../lib/chatRefusalText";
 
 const UNEXPLAINED_LIMIT = 3;
 export const ADDRESS_TEXT = "This address is not allowed to open a chat. Open the Command Center from its own address.";

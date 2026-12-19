@@ -7,6 +7,7 @@ export function describePrewarmFailure(status: number, body: string): string {
   try {
     const j = JSON.parse(body) as { error?: unknown; detail?: unknown };
     if (j.error === "terminal_still_running" && typeof j.detail === "string") return j.detail;
+    if (j.error === "chat_target") return "This task runs as a chat, so no terminal was opened."; // FR-01.86 unit 3, E-11
   } catch {
     /* not JSON: fall through to the generic form */
   }

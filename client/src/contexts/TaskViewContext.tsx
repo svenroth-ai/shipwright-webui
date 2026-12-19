@@ -12,9 +12,13 @@ export interface TaskViewValue {
   settingChanged: boolean;
   /** The engine refused the task by design (codex, assistant): fall back to the terminal (E-11). */
   fallBackToTerminal: () => void;
+  /** Shows the tab that holds the chat (desktop "Files & Chat", phone "Chat"): Start, "Open chat", the trust button (E-14). */
+  showWorkspace: () => void;
+  /** The server answered chat while this page shows the terminal: the reload notice appears, nothing is dispatched (E-3). */
+  requestReload: () => void;
 }
 
-const DEFAULT: TaskViewValue = { view: "terminal", settingChanged: false, fallBackToTerminal: () => undefined };
+const DEFAULT: TaskViewValue = { view: "terminal", settingChanged: false, fallBackToTerminal: () => undefined, showWorkspace: () => undefined, requestReload: () => undefined };
 
 export const TaskViewContext = createContext<TaskViewValue>(DEFAULT);
 export const useTaskViewContext = (): TaskViewValue => useContext(TaskViewContext);

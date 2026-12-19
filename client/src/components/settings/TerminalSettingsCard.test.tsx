@@ -6,7 +6,7 @@
  * iterate-2026-07-07-terminal-osc52-clipboard.
  */
 
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, fireEvent, cleanup } from "@testing-library/react";
 import { TerminalSettingsCard } from "./TerminalSettingsCard";
 import {
@@ -14,8 +14,20 @@ import {
   TERMINAL_PREFS_CHANGED_EVENT,
 } from "../../lib/terminalPrefs";
 import { RENDERER_STORAGE_KEY } from "../terminal/terminal-renderer";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+
+// The card now holds the server-backed task-view rows (FR-01.86), so it needs a query client.
+function renderCard() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(<QueryClientProvider client={client}><TerminalSettingsCard /></QueryClientProvider>);
+}
+
+beforeEach(() => {
+  vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 200, headers: { "content-type": "application/json" } })));
+});
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   cleanup();
   localStorage.clear();
 });
@@ -23,7 +35,7 @@ afterEach(() => {
 describe("TerminalSettingsCard — appearance selector", () => {
   // @covers FR-01.28
   it("defaults to 'auto' (mirror Claude Code) when nothing is stored", () => {
-    const { getByTestId } = render(<TerminalSettingsCard />);
+    const { getByTestId } = renderCard();
     const select = getByTestId(
       "settings-terminal-appearance-select",
     ) as HTMLSelectElement;
@@ -33,7 +45,7 @@ describe("TerminalSettingsCard — appearance selector", () => {
   // @covers FR-01.28
   it("reflects a persisted preference", () => {
     localStorage.setItem(TERMINAL_APPEARANCE_KEY, "light");
-    const { getByTestId } = render(<TerminalSettingsCard />);
+    const { getByTestId } = renderCard();
     expect(
       (getByTestId("settings-terminal-appearance-select") as HTMLSelectElement)
         .value,
@@ -44,7 +56,7 @@ describe("TerminalSettingsCard — appearance selector", () => {
   it("persists + emits the same-tab change event on selection", () => {
     const onChanged = vi.fn();
     window.addEventListener(TERMINAL_PREFS_CHANGED_EVENT, onChanged);
-    const { getByTestId } = render(<TerminalSettingsCard />);
+    const { getByTestId } = renderCard();
 
     fireEvent.change(getByTestId("settings-terminal-appearance-select"), {
       target: { value: "light" },
@@ -57,7 +69,7 @@ describe("TerminalSettingsCard — appearance selector", () => {
 
   // @covers FR-01.28
   it("offers all four appearance options", () => {
-    const { getByTestId } = render(<TerminalSettingsCard />);
+    const { getByTestId } = renderCard();
     const select = getByTestId(
       "settings-terminal-appearance-select",
     ) as HTMLSelectElement;
@@ -77,7 +89,7 @@ describe("TerminalSettingsCard — appearance selector", () => {
 describe("TerminalSettingsCard — GPU acceleration toggle", () => {
   // @covers FR-01.28
   it("is unchecked by default (GPU acceleration is opt-in)", () => {
-    const { getByTestId } = render(<TerminalSettingsCard />);
+    const { getByTestId } = renderCard();
     expect(
       (getByTestId("settings-terminal-gpu-checkbox") as HTMLInputElement)
         .checked,
@@ -87,7 +99,7 @@ describe("TerminalSettingsCard — GPU acceleration toggle", () => {
   // @covers FR-01.28
   it("reflects a persisted opt-in", () => {
     localStorage.setItem(RENDERER_STORAGE_KEY, "webgl");
-    const { getByTestId } = render(<TerminalSettingsCard />);
+    const { getByTestId } = renderCard();
     expect(
       (getByTestId("settings-terminal-gpu-checkbox") as HTMLInputElement)
         .checked,
@@ -96,7 +108,7 @@ describe("TerminalSettingsCard — GPU acceleration toggle", () => {
 
   // @covers FR-01.28
   it("persists an opt-in and an opt-out", () => {
-    const { getByTestId } = render(<TerminalSettingsCard />);
+    const { getByTestId } = renderCard();
     const box = getByTestId("settings-terminal-gpu-checkbox");
 
     fireEvent.click(box);
@@ -112,7 +124,7 @@ describe("TerminalSettingsCard — GPU acceleration toggle", () => {
   it("emits NO live-change event — the renderer only swaps on a fresh terminal", () => {
     const onChanged = vi.fn();
     window.addEventListener(TERMINAL_PREFS_CHANGED_EVENT, onChanged);
-    const { getByTestId } = render(<TerminalSettingsCard />);
+    const { getByTestId } = renderCard();
 
     fireEvent.click(getByTestId("settings-terminal-gpu-checkbox"));
 
@@ -122,7 +134,7 @@ describe("TerminalSettingsCard — GPU acceleration toggle", () => {
 
   // @covers FR-01.28
   it("tells the user the change applies on the next terminal open", () => {
-    const { getByTestId } = render(<TerminalSettingsCard />);
+    const { getByTestId } = renderCard();
     expect(getByTestId("settings-terminal-gpu").textContent).toContain(
       "next time you open a terminal",
     );

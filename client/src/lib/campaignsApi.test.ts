@@ -1,3 +1,4 @@
+import { commandsOf } from "./launchResult";
 import { describe, it, expect, vi, afterEach } from "vitest";
 
 import {
@@ -92,7 +93,7 @@ describe("campaignsApi: launchCampaignRun", () => {
 
     const out = await launchCampaignRun("t-1", "2026-06-02-x");
     expect(out.task.taskId).toBe("t-1");
-    expect(out.commands.posix).toBe("x");
+    expect(commandsOf(out)?.posix).toBe("x");
 
     const [url, init] = spy.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("/api/external/tasks/t-1/launch");
@@ -126,7 +127,7 @@ describe("campaignsApi: launchCampaignStepRun (FR-01.33)", () => {
 
     const out = await launchCampaignStepRun("t-1", "2026-06-02-x", "C1");
     expect(out.task.taskId).toBe("t-1");
-    expect(out.commands.posix).toBe("x");
+    expect(commandsOf(out)?.posix).toBe("x");
 
     const [url, init] = spy.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("/api/external/tasks/t-1/launch");

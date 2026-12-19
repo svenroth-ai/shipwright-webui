@@ -25,6 +25,8 @@ interface Props {
   running: boolean;
   ready: boolean;
   active: boolean;
+  /** What the empty conversation says; the default invites a first question (E-16). */
+  emptyHint?: string;
   previews: ImagePreviews;
   onAnswer: (id: string, answers: Record<string, string>) => void;
   onPlan: (id: string, decision: "approve" | "keep_planning") => void;
@@ -51,7 +53,7 @@ function UserBubble({ item, previews }: { item: User; previews: ImagePreviews })
   );
 }
 
-function Row({ row, last, running, ready, previews, onAnswer, onPlan }: { row: FeedRow; last: boolean } & Omit<Props, "items" | "active">) {
+function Row({ row, last, running, ready, previews, onAnswer, onPlan }: { row: FeedRow; last: boolean } & Omit<Props, "items" | "active" | "emptyHint">) {
   switch (row.type) {
     case "user": return <UserBubble item={row.item} previews={previews} />;
     case "text": return <div className="chat-row chat-row-text"><ChatText text={row.item.text} done={row.item.done} /></div>;
@@ -62,7 +64,7 @@ function Row({ row, last, running, ready, previews, onAnswer, onPlan }: { row: F
   }
 }
 
-export function ChatFeed({ items, running, ready, active, previews, onAnswer, onPlan }: Props) {
+export function ChatFeed({ items, running, ready, active, emptyHint, previews, onAnswer, onPlan }: Props) {
   const scroller = useRef<HTMLDivElement | null>(null);
   const rows = useMemo(() => buildFeed(items), [items]);
   const lastItem = items[items.length - 1];
@@ -80,7 +82,7 @@ export function ChatFeed({ items, running, ready, active, previews, onAnswer, on
     <div className="chat-feed-wrap">
       <div ref={scroller} className="chat-feed [&>*]:shrink-0" data-testid="chat-feed" tabIndex={0} aria-label="Conversation">
         <div className="chat-column" data-testid="chat-column">
-          {rows.length === 0 && <p className="chat-empty" data-testid="chat-empty">Ask Claude anything about this task.</p>}
+          {rows.length === 0 && <p className="chat-empty" data-testid="chat-empty">{emptyHint ?? "Ask Claude anything about this task."}</p>}
           {rows.map((r, i) => (
             <Row key={r.key} row={r} last={i === rows.length - 1} running={running} ready={ready} previews={previews} onAnswer={onAnswer} onPlan={onPlan} />
           ))}

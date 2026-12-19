@@ -19,37 +19,83 @@ function wrap(view: "chat" | "terminal" | "pending", ui: React.ReactNode) {
   const qc = new QueryClient();
   return render(
     <MemoryRouter><QueryClientProvider client={qc}><LaunchCoordinatorProvider scopeKey="t1">
-      <TaskViewContext.Provider value={{ view, settingChanged: false, fallBackToTerminal: () => undefined }}>{ui}</TaskViewContext.Provider>
+      <TaskViewContext.Provider value={{ view, settingChanged: false, fallBackToTerminal: () => undefined, showWorkspace: () => undefined, requestReload: () => undefined }}>{ui}</TaskViewContext.Provider>
     </LaunchCoordinatorProvider></QueryClientProvider></MemoryRouter>,
   );
 }
 
-describe("Launch and Resume in chat mode (E-12)", () => {
+describe("Start and Resume in chat mode (FR-01.86 unit 3)", () => {
   // @covers FR-01.86
-  it.each([
-    ["Launch", "cta-launch-in-terminal", <LaunchCTA key="l" task={task} onError={() => undefined} />],
-    ["Resume", "cta-copy-resume-command", <ResumeCTA key="r" task={task} onError={() => undefined} />],
-  ])("%s is disabled with the reason and fires neither the prewarm nor the launch request", (_n, id, ui) => {
-    const fetchSpy = vi.fn(async () => new Response("{}", { status: 200 }));
-    globalThis.fetch = fetchSpy as unknown as typeof fetch;
-    wrap("chat", ui);
-    const btn = screen.getByTestId(id) as HTMLButtonElement;
-    expect(btn.disabled).toBe(true);
-    expect(btn.title).toBe("This task runs as a chat");
-    fireEvent.click(btn);
-    expect(fetchSpy).not.toHaveBeenCalled();
+  it("Start is enabled in chat view, labelled Start, and has the shared primary geometry", () => {
+    wrap("chat", <LaunchCTA task={task} onError={() => undefined} />);
+    const btn = screen.getByTestId("cta-start-task") as HTMLButtonElement;
+    expect(btn.disabled).toBe(false);
+    expect(btn).toHaveTextContent(/^Start$/);
+    expect(btn.className).toContain("sw-btn"); // the very same header-button geometry as Launch
+    expect(btn.style.background).toContain("--btn-primary-bg");
+    expect(screen.queryByTestId("cta-launch-in-terminal")).toBeNull();
   });
 
   // @covers FR-01.86
-  it.each([
-    ["Launch", "cta-launch-in-terminal", <LaunchCTA key="l" task={task} onError={() => undefined} />],
-    ["Resume", "cta-copy-resume-command", <ResumeCTA key="r" task={task} onError={() => undefined} />],
-  ])("%s carries the visible disabled look in chat view (V-2)", (_n, id, ui) => {
-    wrap("chat", ui);
-    const cls = screen.getByTestId(id).className;
-    expect(cls).toContain("disabled:opacity-50");
-    expect(cls).toContain("disabled:cursor-not-allowed");
-    expect(cls).not.toMatch(/(^|\s)hover:bg-/); // a disabled button must not darken under the mouse
+  it("a chat answer to Start shows the chat and fires no terminal prewarm", async () => {
+    const fetchSpy = vi.fn(async () => new Response(JSON.stringify({ target: "chat", task: {}, started: true }), { status: 200 }));
+    globalThis.fetch = fetchSpy as unknown as typeof fetch;
+    const showWorkspace = vi.fn();
+    render(
+      <MemoryRouter><QueryClientProvider client={new QueryClient()}><LaunchCoordinatorProvider scopeKey="t1">
+        <TaskViewContext.Provider value={{ view: "chat", settingChanged: false, fallBackToTerminal: () => undefined, showWorkspace, requestReload: () => undefined }}>
+          <LaunchCTA task={task} onError={() => undefined} />
+        </TaskViewContext.Provider>
+      </LaunchCoordinatorProvider></QueryClientProvider></MemoryRouter>,
+    );
+    fireEvent.click(screen.getByTestId("cta-start-task"));
+    await vi.waitFor(() => expect(showWorkspace).toHaveBeenCalledTimes(1));
+    const urls = (fetchSpy.mock.calls as unknown as [string][]).map((c) => String(c[0]));
+    expect(urls.some((u) => u.includes("/spawn"))).toBe(false);
+    expect(urls.filter((u) => u.endsWith("/launch"))).toHaveLength(1);
+  });
+
+  // @covers FR-01.86
+  it("a terminal answer to Start in chat view falls back to the terminal (stale view, E-3)", async () => {
+    const fetchSpy = vi.fn(async () => new Response(JSON.stringify({ target: "terminal", task: {}, commands: { powershell: "a", cmd: "b", posix: "c" } }), { status: 200 }));
+    globalThis.fetch = fetchSpy as unknown as typeof fetch;
+    const fallBack = vi.fn();
+    render(
+      <MemoryRouter><QueryClientProvider client={new QueryClient()}><LaunchCoordinatorProvider scopeKey="t1">
+        <TaskViewContext.Provider value={{ view: "chat", settingChanged: false, fallBackToTerminal: fallBack, showWorkspace: () => undefined, requestReload: () => undefined }}>
+          <LaunchCTA task={task} onError={() => undefined} />
+        </TaskViewContext.Provider>
+      </LaunchCoordinatorProvider></QueryClientProvider></MemoryRouter>,
+    );
+    fireEvent.click(screen.getByTestId("cta-start-task"));
+    await vi.waitFor(() => expect(fallBack).toHaveBeenCalledTimes(1));
+  });
+
+  // @covers FR-01.86
+  it("a chat answer to Launch in terminal view asks for a reload and dispatches nothing (stale view, E-3)", async () => {
+    const fetchSpy = vi.fn(async () => new Response(JSON.stringify({ target: "chat", task: {}, started: true }), { status: 200 }));
+    globalThis.fetch = fetchSpy as unknown as typeof fetch;
+    const reload = vi.fn();
+    render(
+      <MemoryRouter><QueryClientProvider client={new QueryClient()}><LaunchCoordinatorProvider scopeKey="t1">
+        <TaskViewContext.Provider value={{ view: "terminal", settingChanged: false, fallBackToTerminal: () => undefined, showWorkspace: () => undefined, requestReload: reload }}>
+          <LaunchCTA task={task} onError={() => undefined} />
+        </TaskViewContext.Provider>
+      </LaunchCoordinatorProvider></QueryClientProvider></MemoryRouter>,
+    );
+    fireEvent.click(screen.getByTestId("cta-launch-in-terminal"));
+    await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+  });
+
+  // @covers FR-01.86
+  it("Resume stays inert in chat view and fires no request", () => {
+    const fetchSpy = vi.fn(async () => new Response("{}", { status: 200 }));
+    globalThis.fetch = fetchSpy as unknown as typeof fetch;
+    wrap("chat", <ResumeCTA task={task} onError={() => undefined} />);
+    const btn = screen.getByTestId("cta-copy-resume-command") as HTMLButtonElement;
+    expect(btn.disabled).toBe(true);
+    fireEvent.click(btn);
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   // @covers FR-01.86
@@ -88,5 +134,13 @@ describe("the stop entry of the header menu (E-24)", () => {
     const p = props(true);
     headerMenuEntries(p).find((e) => e.id === "stop-terminal")?.run();
     expect(p.onStopTerminal).toHaveBeenCalledTimes(1);
+  });
+
+  // @covers FR-01.86
+  it("a chat task has no 'Copy Resume command' entry, a terminal task of a started session has", () => {
+    const started = { ...task, state: "idle" } as ExternalTask;
+    const mk = (chat: boolean): HeaderMenuItemsProps => ({ ...props(chat), task: started });
+    expect(headerMenuEntries(mk(false)).some((e) => e.id === "copy-resume-command")).toBe(true);
+    expect(headerMenuEntries(mk(true)).some((e) => e.id === "copy-resume-command")).toBe(false);
   });
 });

@@ -19,3 +19,12 @@ export function taskCanRunAsChat(task: EligibilityFields): boolean {
 export function taskUsesChat(taskView: string | undefined, task: EligibilityFields): boolean {
   return taskView === "chat" && taskCanRunAsChat(task);
 }
+
+/** What the empty chat of a task says. A never-started task that has a start command waits for Start (FR-01.86 unit 3, E-16). */
+export const START_WAITING_HINT = "Press Start to begin this task, or write a message.";
+
+export function emptyChatHint(task: Pick<ExternalTask, "state" | "launchedAt" | "firstJsonlObservedAt" | "actionId" | "description">): string | undefined {
+  const neverStarted = task.state === "draft" && !task.launchedAt && !task.firstJsonlObservedAt;
+  const hasStartCommand = Boolean(task.description?.trim()) || (task.actionId !== undefined && task.actionId !== "new-plain");
+  return neverStarted && hasStartCommand ? START_WAITING_HINT : undefined;
+}

@@ -1,0 +1,75 @@
+/*
+ * The two task-view rows of the Terminal card (FR-01.86 unit 3, E-17, E-20): which surface a task opens
+ * in (terminal or chat) and how a new chat starts. Server-backed (GET/PUT /api/settings), so they are the
+ * same on every device; applied at once, no Save button. Switching a stored "chat" back to "terminal"
+ * asks once, inline, because running chats are ended by it.
+ */
+import { useState } from "react";
+import { useSettings, useSaveSettings } from "../../hooks/useSettings";
+import { SegmentedControl } from "../common/SegmentedControl";
+import type { GlobalSettings } from "../../types/settings";
+
+type View = NonNullable<GlobalSettings["taskView"]>;
+type Mode = NonNullable<GlobalSettings["chatDefaultMode"]>;
+
+const VIEW_OPTIONS = [
+  { value: "terminal" as const, label: "Terminal", testId: "settings-task-view-terminal" },
+  { value: "chat" as const, label: "Chat", testId: "settings-task-view-chat" },
+];
+
+export const CHAT_MODE_OPTIONS: ReadonlyArray<{ value: Mode; label: string }> = [
+  { value: "default", label: "Ask before edits" },
+  { value: "acceptEdits", label: "Accept edits" },
+  { value: "auto", label: "Auto" },
+  { value: "plan", label: "Plan mode" },
+];
+
+const help = { fontSize: "13px", color: "var(--color-muted)" } as const;
+const title = { fontSize: "14px", color: "var(--color-text)" } as const;
+
+export function TaskViewSettingRows() {
+  const settings = useSettings().data;
+  const save = useSaveSettings();
+  const [confirmTerminal, setConfirmTerminal] = useState(false);
+  const view: View = settings?.taskView === "chat" ? "chat" : "terminal";
+  const mode: Mode = settings?.chatDefaultMode ?? "default";
+
+  const chooseView = (next: View) => {
+    if (next === view) return;
+    if (next === "terminal") {
+      setConfirmTerminal(true);
+      return;
+    }
+    setConfirmTerminal(false);
+    save.mutate({ taskView: next });
+  };
+
+  return (
+    <>
+      <div className="flex flex-col gap-[6px]" data-testid="settings-task-view">
+        <span className="font-medium settings-label" style={title}>Open tasks as</span>
+        <span style={help} data-settings-help="settings-task-view-chat">
+          Chat shows a conversation in place of the terminal. Tasks on Codex or owned by an assistant always use the terminal.
+        </span>
+        <SegmentedControl options={VIEW_OPTIONS} value={view} onChange={chooseView} label="Open tasks as" testId="settings-task-view-control" />
+        {confirmTerminal && (
+          <div role="alert" className="flex flex-wrap items-center gap-2" data-testid="settings-task-view-confirm" style={help}>
+            <span>Running chats will be ended.</span>
+            <button type="button" className="settings-ctl font-medium" data-testid="settings-task-view-confirm-yes" onClick={() => { setConfirmTerminal(false); save.mutate({ taskView: "terminal" }); }}>
+              Switch to terminal
+            </button>
+            <button type="button" className="settings-ctl" data-testid="settings-task-view-confirm-no" onClick={() => setConfirmTerminal(false)}>
+              Keep chat
+            </button>
+          </div>
+        )}
+        <span style={help} data-testid="settings-task-view-scope">Applies on every device.</span>
+      </div>
+      <div className="flex flex-col gap-[6px]" data-testid="settings-chat-mode">
+        <span className="font-medium settings-label" style={title}>New chats start in</span>
+        <SegmentedControl options={CHAT_MODE_OPTIONS.map((o) => ({ ...o, testId: `settings-chat-mode-${o.value}` }))} value={mode} onChange={(next) => save.mutate({ chatDefaultMode: next })} label="New chats start in" testId="settings-chat-mode-control" />
+        <span style={help} data-testid="settings-chat-mode-scope">Applies on every device.</span>
+      </div>
+    </>
+  );
+}

@@ -17,8 +17,9 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 
-import { createTask, type CopyCommandForms } from "../lib/externalApi";
+import { createTask } from "../lib/externalApi";
 import { launchCampaignStepRun } from "../lib/campaignsApi";
+import type { LaunchAnswerLike } from "../lib/launchResult";
 import { launchCampaignTask, type LaunchCampaignResult } from "./useLaunchCampaign";
 import { campaignStepTitle } from "./useCampaignStepSession";
 
@@ -37,7 +38,7 @@ export interface LaunchCampaignStepDeps {
     taskId: string,
     slug: string,
     stepId: string,
-  ) => Promise<{ task: { taskId: string }; commands: CopyCommandForms; readinessChecked?: false }>;
+  ) => Promise<LaunchAnswerLike>;
   handoff?: Parameters<typeof launchCampaignTask>[1]["handoff"];
 }
 

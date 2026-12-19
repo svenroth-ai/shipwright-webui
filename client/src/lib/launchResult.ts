@@ -1,0 +1,62 @@
+/*
+ * launchResult - what the launch route answers and what each caller does with it (FR-01.86,
+ * unit 3, E-3, E-14). The route answers `target: "terminal"` with the command strings, or
+ * `target: "chat"` with none: the server has already started the chat, so no caller may copy,
+ * type or store a command for it. The page and the server decide the view separately (the page
+ * once per mount, the server per launch); the answer is the tie-breaker, in both directions.
+ */
+import type { TaskViewValue } from "../contexts/TaskViewContext";
+import { CHAT_ERROR_CODES, type ChatErrorCode } from "../types/chatWire";
+import type { LaunchAnswer } from "../types/launchResult";
+import { errorText } from "./chatRefusalText";
+import type { CopyCommandForms, ExternalTask } from "./externalApi";
+
+export type LaunchResult = LaunchAnswer<ExternalTask, CopyCommandForms>;
+export type ChatLaunchResult = Extract<LaunchResult, { target: "chat" }>;
+export type TerminalLaunchResult = Extract<LaunchResult, { target: "terminal" }>;
+
+/** What a caller does next: dispatch the commands as before, show the chat, or ask for a reload. */
+export type LaunchRoute = "terminal" | "chat" | "reload";
+
+/**
+ * Follows the server's answer. Terminal while the page shows chat: fall back to the terminal and dispatch as
+ * before. Chat while the page shows the terminal: nothing to dispatch, the page asks for a reload.
+ */
+export function routeLaunchResult(result: LaunchResult, view: Pick<TaskViewValue, "view" | "fallBackToTerminal" | "showWorkspace" | "requestReload">): LaunchRoute {
+  if (result.target !== "chat") { // an answer without `target` is a terminal answer (older server, test stub)
+    if (view.view === "chat") view.fallBackToTerminal();
+    return "terminal";
+  }
+  if (view.view === "terminal") {
+    view.requestReload();
+    return "reload";
+  }
+  view.showWorkspace();
+  return "chat";
+}
+
+/** The refusal code in the body of a failed launch (`HTTP 409 <url>: {"error":"..."}`), or null. One place for it (E-14). */
+export function launchRefusalCode(err: unknown): ChatErrorCode | null {
+  const message = err instanceof Error ? err.message : "";
+  const at = message.indexOf('"error":"');
+  if (at < 0) return null;
+  const rest = message.slice(at + '"error":"'.length);
+  const code = rest.slice(0, rest.indexOf('"'));
+  return (CHAT_ERROR_CODES as readonly string[]).includes(code) ? (code as ChatErrorCode) : null;
+}
+
+/** A failed launch in words: the chat's own texts for its refusals, the plain message for anything else. */
+export function launchErrorText(err: unknown): string {
+  const code = launchRefusalCode(err);
+  return code ? errorText(code) : err instanceof Error ? err.message : String(err);
+}
+
+/** What a hand-off caller (create, launch, store the commands, navigate) needs from a launch answer. */
+export type LaunchAnswerLike =
+  | { commands: CopyCommandForms; target?: "terminal"; readinessChecked?: false }
+  | { target: "chat"; started?: boolean };
+
+/** The command strings of a terminal answer, or null for a chat answer: nothing to store, copy or type (E-3). */
+export function commandsOf(answer: LaunchAnswerLike): CopyCommandForms | null {
+  return "commands" in answer ? answer.commands : null;
+}
