@@ -2207,6 +2207,19 @@ write surface; gated, path-guarded, and concurrency-safe.
 - (E) Given the installed Claude Code program, when the maintainer runs the chat contract check, then it proves two turns in one process, an allowed and a denied permission request, an answered question, an interrupt, a permission mode change and a slash command sent as a message, and a failure names the step that broke.
 - (E) Given a running chat, when Claude Code prints a line the server does not understand, then the chat keeps running and the line is kept as a short diagnostic note instead of breaking the conversation.
 - (E) Given a chat, when the user attaches an image, then the image is stored with the same size limit, the same file type check and in the same place as an image pasted into the terminal, the saved location is returned, and nothing is typed into any session.
+- (E) Given the task view setting is chat and a Claude task no assistant has claimed, when the task page opens, then the place of the terminal shows a chat with a message field and no terminal is created for the task.
+- (E) Given the task view setting is absent or terminal, or a Codex task, or a task an assistant has claimed, when the task page opens, then it shows the terminal as before and contains no chat element and no message field.
+- (E) Given an open chat, when the user sends a message, then it appears as a bubble, the reply of Claude streams in as plain text, and the work Claude does between two replies is shown as one muted line that opens into its steps and marks a failed step.
+- (E) Given Claude asks for a permission, when the request arrives, then exactly one card above the message field shows what is asked with deny and allow, and after the decision the card is replaced by a muted line with the outcome.
+- (E) Given Claude asks a question or presents a plan, when the user picks options, types an own answer or approves, then Claude receives the answer and the card shrinks to a muted line that states it; on a single-choice question a typed answer replaces a picked option.
+- (E) Given a turn is running, when the user presses stop, then the turn ends and the message field stays usable, and when the user sends a message during a running turn, then it is sent and marked as waiting.
+- (E) Given the message field, when the user picks a model or one of the permission modes ask, accept edits, auto or plan before the first message or between two turns, then the chat uses that choice and shows the value Claude confirms, and a mode that skips all permission checks is never offered.
+- (E) Given an image added with the plus button or pasted from the clipboard, when the message is sent, then Claude receives the image, and when the file is refused, then the reason is shown in plain words.
+- (E) Given a browser with speech recognition on a secure connection, when the user presses the microphone, then speech is written into the message field; given a browser without it, then no microphone button is shown; and a notice that the microphone is blocked can be dismissed and disappears by itself.
+- (E) Given a running chat, when the page is reloaded or the connection is lost and comes back, then the conversation is shown again including requests that still wait for an answer, and while the connection is lost a notice says so.
+- (E) Given a chat that cannot start, when the task page opens, then the pane states the reason in plain words instead of showing an empty chat.
+- (E) Given a reply that contains a code block, when the user presses its copy button, then the code is copied to the clipboard, and screens outside the chat that show formatted text are unchanged.
+- (E) Given a phone-sized screen, when the chat is shown, then nothing needs horizontal scrolling and every control is large enough to tap; given a wide screen, then the conversation and the message field sit in a centred column.
 
 ## Quality Requirements
 

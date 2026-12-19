@@ -92,17 +92,17 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-19T15:27:13.872964+00:00",
+      "completed_at": "2026-12-19T15:43:49.490779+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": "structured",
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "179f6b142e8c1079b77530c333336ec67595562a",
-      "reviewer_notes": "No findings at this commit. My two findings from the last round are closed. (1) ChatPane.tsx lines 116-119: an error without an id whose code is frame_too_large or invalid_frame now moves the pending send to `unconfirmed`, so its id is kept and a late acceptance is still matched. (2) LaunchFailureNotice.tsx line 146: the Retry label follows `busy`, and while locked a visible reason line shows in chat view only. The send of a socket that closed during the start is now written again (the drop is gone from chat-frames.ts, and chat-ws.ts and chat-manager.ts no longer pass a socket-closed check). A chat therefore can no longer be left stuck in `starting`, and duplicates are prevented on both sides. Server: hasAccepted is checked before and after ensureProcess. Page: Send is held for an unchanged unconfirmed draft while the chat is starting or running, and a re-send reuses the same id. DesignGateDecision stays inert unless the view is 'terminal' and shows the chat reason line in […truncated]",
-      "payload_sha256": "2ccf883d267d6feb1f312ed08949b8c710928a8ae2652ddff7e808546abe6704",
-      "payload_reviewed_commit": "179f6b142e8c1079b77530c333336ec67595562a"
+      "reviewed_commit": "1f3a0e574d0cbff626a989763fe1f32cdd7e01e7",
+      "reviewer_notes": "Reviewed the corrected pin. The padded id in the previous message was ignored. I checked that the branch ref iterate/chat-ui (.git/refs/heads/iterate/chat-ui) points at 1f3a0e574d0cbff626a989763fe1f32cdd7e01e7, so the files read are that commit. The hover finding is closed: ResumeCTA.tsx lines 125 and 126 now use `enabled:hover:bg-[var(--btn-primary-bg-hover)]` in both class variants, so a disabled Resume no longer darkens under the mouse. chatMode.test.tsx line 52 asserts there is no plain `hover:bg-` class on the disabled buttons. My second point (the header Launch and Resume buttons give their chat reason only as a tooltip, so a touch user sees no reason) is left open on purpose and recorded as a deviation, because the next unit replaces both buttons in chat view. That is acceptable for a disabled control that has a short life. Architecture rules check: .shipwright/agent_docs/conventions.md has no shipwright:architecture-rules block, so no declared rules were checked. I […truncated]",
+      "payload_sha256": "89d058487ff1eb496dfb2960826c281429fb03fbbfc55a0f81c58f868461d7a8",
+      "payload_reviewed_commit": "1f3a0e574d0cbff626a989763fe1f32cdd7e01e7"
     },
     "doubt": {
       "review_type": "doubt",
