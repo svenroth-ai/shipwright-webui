@@ -55,10 +55,10 @@ export function TaskViewSettingRows() {
         {confirmTerminal && (
           <div role="alert" className="flex flex-wrap items-center gap-2" data-testid="settings-task-view-confirm" style={help}>
             <span>Running chats will be ended.</span>
-            <button type="button" className="settings-ctl font-medium" data-testid="settings-task-view-confirm-yes" onClick={() => { setConfirmTerminal(false); save.mutate({ taskView: "terminal" }); }}>
+            <button type="button" className="btn-outline btn-row-level" data-testid="settings-task-view-confirm-yes" onClick={() => { setConfirmTerminal(false); save.mutate({ taskView: "terminal" }); }}>
               Switch to terminal
             </button>
-            <button type="button" className="settings-ctl" data-testid="settings-task-view-confirm-no" onClick={() => setConfirmTerminal(false)}>
+            <button type="button" className="btn-outline btn-row-level" data-testid="settings-task-view-confirm-no" onClick={() => setConfirmTerminal(false)}>
               Keep chat
             </button>
           </div>
