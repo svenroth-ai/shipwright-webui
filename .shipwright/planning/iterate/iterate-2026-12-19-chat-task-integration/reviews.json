@@ -1,0 +1,163 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-19-chat-task-integration",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "AC-9 (one start only) relies on a \"server-made client id derived from the task id and a per-launch key.\" A per-launch key means each launch call produces a different id, so the existing same-id dedup rule does not protect against two launches of the same task (double-click before the state patch, or two tabs pressing Start concurrently). The idempotency guard must be keyed on the task id (e.g. one in-flight start per task, or `taskId + task revision`), not per-launch.",
+          "suggestion": "In `startFromServer`, make the start single-flight per task id: an in-flight or very recent successful start with the same task id returns the existing result instead of sending again. This also covers the two-tab case in AC-3.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "The client-side prewarm suppression (\"when the setting is chat and the task can run as a chat\") duplicates the server's target decision (`chat-target.ts`) at every prewarm caller. The page's view decision is \"once per mount\" while the server decides per launch, and the plan itself flags this drift. Any mismatch produces the exact defect this unit is meant to remove: a terminal created ahead of the chat, blocking it (AC-7/AC-6 \"a terminal runs for the task\").",
+          "suggestion": "Export one predicate from the server's decision module (or expose the decision via a small endpoint / existing task payload field) and use that everywhere on the client. Don't fork the logic per caller.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "The first message arrives via a server-made client id. If the chat pane is already open (auto-switch after Start, or the task page opened from a board card), the pane may render an optimistic local message or re-fetch on socket frame; a server id it doesn't recognize for the user role could render the first message twice (once optimistic, once from the socket) or out of order.",
+          "suggestion": "Add an assertion in the browser spec that the start command appears exactly once in an already-mounted chat pane, and document how the pane maps server-made user message ids.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "Start text is the unquoted `description` / user-entered content. A description containing newlines or leading `/` becomes a multi-line chat message that the CLI may interpret as a command (and a leading-slash line could invoke an unrelated command). The terminal path had shell-quoting as a natural boundary; the chat path removes it.",
+          "suggestion": "Decide explicitly (and test): either the chat start sends only the command line with the description as a separate non-executed message, or the engine treats a multi-line first message as text, not a command. Record the decision in the live contract test.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "approach",
+          "file": null,
+          "line": null,
+          "finding": "The open risk for custom actions with a literal template (no separable start text) is acknowledged but the fallback \"refused for chat\" is only defined for that branch. The claim-authorized launch path is explicitly excluded from the chat target — fine per AC-8, but ensure the refusal message there tells the operator the switch is on Chat so a silent terminal launch isn't mistaken for the switch being broken.",
+          "suggestion": "Include the refusal wording and the claim-authorized response in the route tests (step 3 already lists them — keep them).",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "TaskDetailPage` reload-notice logic (\"page decided terminal but server answered chat\") is a third place the view is decided. If the settings flip between page mount and launch, this is handled — good — but the same staleness applies to board cards and the new-task dialog, which have no page-level decision and only the response field. Confirm all non-header entry points key their post-launch behavior (tab shown, no prewarm) off `target` in the response, never off a locally cached setting read before the launch.",
+          "suggestion": "One line in the plan: \"post-launch behavior everywhere is driven by the launch response, not the cached setting.\"  The approach itself is sound: keeping the launch route as the single decision point (rather than a chat start route per entry point) is the right call, and the tie-breaker response field is a clean way to reconcile the two deciders. The test strategy is appropriately end-to-end for the medium complexity.  Overall: a well-scoped plan whose main weakness is that the view/target decision lives in three places; tighten idempotency to per-task and unify the target predicate before building.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-19T18:17:21.384334+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Review findings\n\n- **Category: edge-case — Severity: medium**\n  **Finding:** AC-9 (one start only) relies on a \"server-made client id derived from the task id and a per-launch key.\" A per-launch key means each launch call produces a *different* id, so the existing same-id dedup rule does not protect against two launches of the same task (double-click before the state patch, or two tabs pressing Start concurrently). The idempotency guard must be keyed on the task id (e.g. one in-flight start per task, or `taskId + task revision`), not per-launch.\n  **Suggestion:** In `startFromServer`, make the start single-flight per task id: an in-flight or very recent successful start with the same task id returns the existing result instead of sending again. This also covers the two-tab case in AC-3.\n\n- **Category: edge-case — Severity: medium**\n  **Finding:** The client-side prewarm suppression (\"when the setting is chat and the task can run as a chat\") duplicates the server's target decision (`chat-target.ts`) at every prewarm caller. The page's view decision is \"once per mount\" while the server decides per launch, and the plan itself flags this drift. Any mismatch produces the exact defect this unit is meant to remove: a terminal created ahead of the chat, blocking it (AC-7/AC-6 \"a terminal runs for the task\").\n  **Suggestion:** Export one predicate from the server's decision module (or expose the decision via a small endpoint / existing task payload field) and use that everywhere on the client. Don't fork the logic per caller.\n\n- **Category: edge-case — Severity: low**\n  **Finding:** The first message arrives via a server-made client id. If the chat pane is already open (auto-switch after Start, or the task page opened from a board card), the pane may render an optimistic local message or re-fetch on socket frame; a server id it doesn't recognize for the user role could render the first message twice (once optimistic, once from the socket) or out of order.\n  * […truncated]\n\n[openai] 1. **Category** edge-case · **Severity** high  \n   **Finding** AC-9 requires one start across concurrent requests. The plan tests reuse of the same start ID, but two tabs can generate different launch keys and both pass the live-session check before either session is registered. Single-flight process creation can still allow both messages into that process.  \n   **Suggestion** Make the eligibility check and reservation to send the initial message atomic per task in the chat manager. Test two concurrent launch requests with distinct request IDs and assert one process and one initial message.\n\n2. **Category** risk · **Severity** high  \n   **Finding** The route starts chat and then applies the existing launch patch. A fast chat can advance the task before that patch writes `Awaiting launch`. The plan also leaves it unclear whether `started: false` applies the patch when the command is empty or a session already exists.  \n   **Suggestion** Define state changes for each outcome. Preserve task state on refusal and no-op, and coordinate the successful launch transition with message submission so the route cannot overwrite a newer state. Test with a stand-in CLI that responds immediately.\n\n3. **Category** approach · **Severity** high  \n   **Finding** The chat manager is specified to check for a live chat, but a previously started task may have no live session. An explicit resume happens to have no `startText`, yet a stale Start button or another entry point can still request a launch intent that carries one. The plan also needs to distinguish a failed launch that can be retried from a task that has already run.  \n   **Suggestion** Use the task’s existing lifecycle state to define server-side eligibility for the initial message and for “Start again.” Add route tests for an already-started task with no live session and a failed start that is eligible for retry.\n\n4. **Category** dependency · **Severity** high  \n   **Finding** The live contract test is a prerequisi […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-19T18:17:09.745868+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-19T18:17:10.114328+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

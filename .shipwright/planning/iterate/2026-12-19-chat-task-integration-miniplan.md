@@ -58,3 +58,13 @@ A separate route `POST /api/chat/:taskId/start` and a chat-aware client at every
 - A custom action whose template writes its slash command literally has no separable start text. Plan: for such an action the start text is built from the action's `slash_command` field plus parameters and description when that field is present; otherwise the launch for target chat is answered with a clear refusal ("this action can only start in a terminal"). To be confirmed against `actions-substitute.ts` in step 1.
 - A plugin-namespaced slash command with arguments as a chat message is proven only for a bare command so far (live contract step 10). Step 8 proves it or the unit stops and reports.
 - The page and the server decide the view separately (page once per mount, server per launch). The response field is the tie-breaker.
+
+## Amendments after the plan reviews (binding)
+
+The spec section "Engineering criteria added by the plan reviews" (E-1 to E-19) overrides this plan where they differ. In particular:
+
+- Work order starts with E-13 (live contract test), then the start text and round trip (E-4, E-5), the server entry (E-6), the target rule and the route (E-1, E-2, E-7 to E-10), the prewarm answer (E-11), the settings keys (E-12), then the client (E-3, E-14 to E-18), docs (E-19).
+- Section 1 "started: false for a live chat ... in wiring.ts" is replaced by E-2. "answer `{ task, commands, target, started }`" is replaced by E-3 (no commands for target chat). "a server-made client id derived from the task id and a per-launch key" is replaced by E-6.
+- The open risk on custom actions is closed by E-4: no rebuild from metadata; non-reproducible templates stay on the terminal.
+- New files: `server/src/chat/chat-server-start.ts`, `server/src/external/launch/chat-target.ts`, `client/src/types/launchResult.ts`, `client/src/lib/chatRefusalText.ts` (moved), `client/src/components/settings/TaskViewSettingRows.tsx`.
+- Additional client files: `BubbleTranscript/AnswerInTerminalButton.tsx`, `hooks/useContinuePipeline.ts`, `TerminalLaunchButton.tsx`, the six session-storage writers, `contexts/TaskViewContext.tsx`, `components/chat/ChatPane.tsx` (empty hint, trust button through props from the mount file).
