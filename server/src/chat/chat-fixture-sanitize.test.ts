@@ -8,6 +8,11 @@ import { createSanitizer, machineDataIn } from "./chat-fixture-sanitize.js";
 
 describe("machineDataIn", () => {
   // @covers FR-01.86
+  it("replaces an operator word in any case, every time, also when the word is part of the replacement", () => {
+    const clean = createSanitizer({ workDirs: [], redactWords: ["Someone", "use"] });
+    expect(clean(JSON.stringify({ a: "SOMEONE and someone, SomeOne-use" }))).toBe(JSON.stringify({ a: "user and user, user-user" }));
+  });
+  // @covers FR-01.86
   it("flags a recorded message id and accepts a counter; the sanitizer maps one id to one counter", () => {
     // Built at run time: a literal id beside the field name reads as a key to the secret scan.
     const idA = `msg_${"aB3".repeat(8)}`;

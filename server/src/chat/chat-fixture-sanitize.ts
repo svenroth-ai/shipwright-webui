@@ -39,14 +39,26 @@ export function createSanitizer(opts: SanitizeOptions): (line: string) => string
   const forms = (dirs: string[], to: string) => dirs.flatMap((d) => [d, d.replace(/\\/g, "/"), d.replace(/\\/g, "\\\\")]).filter((d) => d.length > 3).map((d) => [d, to] as const);
   const dirForms = [...forms(opts.workDirs, "/work/project"), ...forms(opts.otherDirs ?? [], "/home/user")].sort((a, b) => b[0].length - a[0].length);
   const hooksSeen = new Set<string>();
-  const words = (opts.redactWords ?? []).filter((w) => w.length >= 3).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  const wordRe = words.length > 0 ? new RegExp(words.join("|"), "gi") : null;
+  const words = (opts.redactWords ?? []).filter((w) => w.length >= 3).map((w) => w.toLowerCase()).sort((a, b) => b.length - a.length);
+  /** Case-insensitive replacement in ONE pass by plain search: no pattern is built from the words, and a replacement is never searched again. */
+  const redact = (text: string): string => {
+    if (words.length === 0) return text;
+    const lower = text.toLowerCase();
+    let out = "";
+    let at = 0;
+    while (at < text.length) {
+      const word = words.find((w) => lower.startsWith(w, at));
+      out += word === undefined ? text[at] : "user";
+      at += word === undefined ? 1 : word.length;
+    }
+    return out;
+  };
 
   const cleanString = (s: string): string => {
     let out = s;
     for (const [from, to] of dirForms) out = out.split(from).join(to);
     out = out.replace(UUID_RE, (m) => synthetic(m)).replace(MESSAGE_ID_RE, (m) => (/^msg_\d+$/.test(m) ? m : messageId(m))).replace(USER_PATH_RE, "/home/user").replace(DRIVE_PATH_RE, "/work/other");
-    if (wordRe !== null) out = out.replace(wordRe, "user");
+    out = redact(out);
     return out.length > MAX_STRING ? `${out.slice(0, MAX_STRING)}...` : out;
   };
   const walk = (v: unknown, key = ""): unknown => {
