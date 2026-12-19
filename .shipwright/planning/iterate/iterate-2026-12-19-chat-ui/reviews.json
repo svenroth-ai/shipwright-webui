@@ -4,15 +4,16 @@
   "reviews": {
     "self": {
       "review_type": "self",
-      "status": "pending",
+      "status": "not_applicable",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
-      "disposition": null,
-      "recorded_by": null,
+      "completed_at": "2026-12-19T14:12:12.625893+00:00",
+      "disposition": "closed by reason_code independent-review-follows",
+      "recorded_by": "none",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "reason_code": "independent-review-follows"
     },
     "plan": {
       "review_type": "plan",
@@ -111,27 +112,211 @@
     },
     "external_code": {
       "review_type": "external_code",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
-      "provider": null,
-      "completed_at": null,
+      "status": "completed",
+      "findings_count": 15,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "spec / test",
+          "file": "client/e2e/flows/chat-pane.spec.ts` (whole file)",
+          "line": null,
+          "finding": "E-12 explicitly demands an E2E (\"chat mode, the buttons are disabled, the chat still starts\") and E-19 demands an E2E (\"switch to Mission, stream, switch back\"). Neither exists in the browser spec: Launch/Resume disabled-with-reason is only covered by the component test (`TaskDetailHeader/chatMode.test.tsx`), and the hidden-pane pin-to-bottom is only covered by `ChatText.test.tsx` with `useAutoScroll` mocked out. The layout E2E never switches tabs and never touches the header buttons.",
+          "suggestion": "Add one E2E case in chat mode asserting `cta-launch-in-terminal` / resume are disabled with title \"This task runs as a chat\" while the chat still starts, and one that switches to the Mission tab, streams, switches back and asserts the feed is at the bottom.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug / test",
+          "file": "server/src/chat/chat-manager.ts` (`revive(\"starting\")` followed by `setStatus(\"starting\")`)",
+          "line": null,
+          "finding": "AC-13 requires \"a resumed start reports one status change\". `revive(\"starting\")` emits a `starting` status frame, then `setStatus(\"starting\")` is called immediately after; if `setStatus` emits unconditionally this is two `status` frames per resume. The test only asserts `statuses.slice(0,2)` is not `[\"idle\",\"starting\"]` and `statuses[0] === \"starting\"` — a duplicate `[\"starting\",\"starting\",...]` passes, so the test does not actually pin \"one status change\".",
+          "suggestion": "Either delete the redundant `setStatus(\"starting\")` call (or confirm it no-ops on an unchanged value), and strengthen the test to assert the total count of `status` frames for the resumed start (exactly one, the first being `starting`).",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": "client/src/components/chat/ChatPane.tsx` (draft-clear effect)",
+          "line": null,
+          "finding": "The draft is cleared when a newer user item with `text.trim() === pending.text` appears. Two edge cases: (a) an image-only message (`pending.text === \"\"`) matches any later user item with empty/whitespace text — correct for the intended echo, but it will also clear the draft if the server inserts any other empty-text user item (e.g. a truncated one); (b) sending the identical text twice in a row before the first echo arrives (double-click on Send is blocked by `pending`, but a queued resend after an error frame that restored the draft) matches the first new echo, which is fine — however if the send is queued server-side and the engine re-orders, the match by text is fragile. Matching by a client-supplied nonce or the item's position/id would be exact.",
+          "suggestion": "At minimum, also compare the image paths when the message carried images, and skip matching user items whose `truncated` flag is set; ideally have the server echo a client nonce.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "client/src/components/chat/ChatQuestionCard.tsx",
+          "line": null,
+          "finding": "q.question` is used both as the React key and as the answers-record key. Two questions with identical text in one card (server-controlled, but possible after a re-ask) collapse into one pick state and one answer entry, silently losing an answer.",
+          "suggestion": "Key by index plus question text; keep the answer keyed by question text as the wire requires, but detect duplicates and disable send (or suffix the answer key) instead of silently merging.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "server/src/chat/chat-frames-record.test.ts` (fixture comparison)",
+          "line": null,
+          "finding": "The round-trip boundary test filters out all `item_updated` frames before comparing shapes, so the appendText/reconciliation path — the part most likely to drift between server and client reducer — is not actually round-tripped. The final-snapshot equality covers the end state but not the streaming deltas.",
+          "suggestion": "Compare the concatenation of `appendText` deltas per item id against the final item text, so a changed delta encoding fails the test.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "client/e2e/flows/chat-pane.spec.ts` (`trustFolder`)",
+          "line": null,
+          "finding": "The E2E writes `hasTrustDialogAccepted: true` into the real `~/.claude.json` (guarded by `assertHomeIsUnderTemp`). If the test crashes between the write and `cleanupTask`, the merge is never rolled back and a stale trust entry persists in the developer's config. Also `JSON.parse` of a corrupt-but-present file rethrows as \"refusing to overwrite\" with no path to recovery.",
+          "suggestion": "Save the original file content before the first write and restore it in the test's `finally` (not just `withTask`'s), or write a temp `HOME`.  Non-issues verified: the mirror sync guard strips comments and has a negative test; the import fence has a negative test; the byte-identical non-chat Markdown test covers the regression E-15 worried about; `pong` is answered beside the in-flight chain (dedicated test with 20 pings past the cap); kill retry is capped at 3 with a notice and once-per-sweep; the paste route encodes the task id and pre-checks type/size; server `detail` is length-capped before display and rendered as React text (no injection sink found).  Overall: the implementation is broad and the unit coverage is unusually good for this size, but two explicitly-demanded E2E cases (E-12, E-19) are missing and the \"one status change\" engine criterion is neither clearly enforced in code nor pinned by its test — ship-with-fixes.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "bug",
+          "file": "line — `client/src/components/chat/ChatPane.tsx",
+          "line": 65,
+          "finding": "The send acknowledgment matches on message text and position in the shared feed. If two tabs send the same text, or both send an image-only message, one tab can treat the other tab’s message as its own acknowledgment. The field also remains editable while the send is pending, so `draft.clear()` can delete text or attachments added after Send was clicked.",
+          "suggestion": "Carry a client-generated send ID through the wire protocol and echo it on the resulting user item. On acknowledgment, clear only the draft revision and attachments submitted with that ID.",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "spec",
+          "file": "line — `client/src/components/chat/ChatPlanCard.tsx",
+          "line": 20,
+          "finding": "Plan cards render Claude’s Markdown outside the chat context. A Markdown image in a plan can trigger a remote request as soon as the card opens, and fenced code in the plan has no copy button. This violates E-15 and AC-11.",
+          "suggestion": "Apply the chat Markdown context to the whole chat pane and test a plan containing both a remote image and a fenced code block.",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "test",
+          "file": "line — `client/src/components/chat/chatReducer.test.ts",
+          "line": 8,
+          "finding": "The reducer test statically imports `__fixtures__/chat-frames.json`, but the fixture is absent from the supplied diff. The server test can generate it, while a client-only test run cannot resolve the import on a clean checkout. The server test also skips comparing `item_updated` frames, allowing a change to the streaming patch format to pass while the client replays stale frames.",
+          "suggestion": "Commit the fixture and make regeneration explicit. Compare normalized update semantics, or replay the freshly recorded frames through the client reducer and compare the result with the fresh server snapshot.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "line — `client/src/components/chat/ChatChips.tsx",
+          "line": 34,
+          "finding": "Default becomes disabled as soon as a model is selected. An operator who picks Sonnet before the first message cannot return to a start with no `--model` argument, as E-17 requires.",
+          "suggestion": "Add a model reset to the wire protocol and engine, then make Default selectable. Test choosing an alias and resetting it before the first send.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "line — `server/src/chat/chat-manager.ts",
+          "line": 254,
+          "finding": "The three-kill cap applies only inside `retryKill`. Repeated calls to `endTask`, including repeated uses of the header stop route while the child survives, call `kill` directly and can exceed the E-7 cap.",
+          "suggestion": "Enforce the cap in the shared kill path and test a surviving child with both repeated stops and reaper sweeps.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "line — `client/src/components/external/TaskCenterPane.tsx",
+          "line": 56,
+          "finding": "A page that originally mounted the terminal keeps it when the setting changes, but offers no reload notice. Only `ChatPane` renders that notice, and its refusal branch also omits it. E-10 applies to both directions.",
+          "suggestion": "Render the reload notice at the centre-pane level and assert it in the terminal-to-chat setting change test.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "line — `client/src/components/chat/chatToolSummary.ts",
+          "line": 119,
+          "finding": "A permission, question, or plan outcome is visible in the collapsed feed only when it is the sole item in an activity group. If it follows thinking or a tool call, the feed says “1 decision” and hides the actual outcome until expanded. AC-3 and AC-4 require the muted line to state the outcome or answer.",
+          "suggestion": "Include the decision text in the collapsed group summary while retaining the expandable steps.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "line — `client/src/components/chat/useChatDraft.ts",
+          "line": 54,
+          "finding": "A successful upload creates a second object URL for the sent preview but keeps the composer’s temporary URL. That temporary URL is never revoked on success, removal, clearing, or unmount. An upload that resolves after unmount can also add a preview after the store has already been cleaned up.",
+          "suggestion": "Transfer ownership of the temporary URL to the pane’s preview store on success, release URLs for removed attachments, and discard late upload results after unmount.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "test",
+          "file": "line — `client/e2e/flows/chat-pane.spec.ts",
+          "line": 222,
+          "finding": "The E-19 browser test claims to verify returning from another tab, but it never switches tabs or streams a reply while the pane is hidden. It would pass if the visibility recovery path were removed.",
+          "suggestion": "Start a delayed reply, switch to Mission while it streams, return to Chat, and assert that the feed is pinned to the bottom.  Overall assessment: Ship with fixes. The architecture fits the specification, but send acknowledgment can erase unsent work, and plan Markdown can make remote requests. This was a static review of the supplied diff.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-19T14:13:27.874944+00:00",
       "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] ## Findings\n\n- **Category: spec / test — Severity: medium**\n  **File:** `client/e2e/flows/chat-pane.spec.ts` (whole file)\n  **Finding:** E-12 explicitly demands an E2E (\"chat mode, the buttons are disabled, the chat still starts\") and E-19 demands an E2E (\"switch to Mission, stream, switch back\"). Neither exists in the browser spec: Launch/Resume disabled-with-reason is only covered by the component test (`TaskDetailHeader/chatMode.test.tsx`), and the hidden-pane pin-to-bottom is only covered by `ChatText.test.tsx` with `useAutoScroll` mocked out. The layout E2E never switches tabs and never touches the header buttons.\n  **Suggestion:** Add one E2E case in chat mode asserting `cta-launch-in-terminal` / resume are disabled with title \"This task runs as a chat\" while the chat still starts, and one that switches to the Mission tab, streams, switches back and asserts the feed is at the bottom.\n\n- **Category: bug / test — Severity: medium**\n  **File:** `server/src/chat/chat-manager.ts` (`revive(\"starting\")` followed by `setStatus(\"starting\")`)\n  **Finding:** AC-13 requires \"a resumed start reports one status change\". `revive(\"starting\")` emits a `starting` status frame, then `setStatus(\"starting\")` is called immediately after; if `setStatus` emits unconditionally this is two `status` frames per resume. The test only asserts `statuses.slice(0,2)` is not `[\"idle\",\"starting\"]` and `statuses[0] === \"starting\"` — a duplicate `[\"starting\",\"starting\",...]` passes, so the test does not actually pin \"one status change\".\n  **Suggestion:** Either delete the redundant `setStatus(\"starting\")` call (or confirm it no-ops on an unchanged value), and strengthen the test to assert the total count of `status` frames for the resumed start (exactly one, the first being `starting`).\n\n- **Category: edge-case — Severity: medium**\n  **File:** `client/src/components/chat/ChatPane.tsx` (draft-clear effect)\n  **Finding:** The draft is cleared when a *newer* user item with `text.trim()  […truncated]\n\n[openai] - Category: bug\n- Severity: high\n- File:line — `client/src/components/chat/ChatPane.tsx:65`\n- Finding: The send acknowledgment matches on message text and position in the shared feed. If two tabs send the same text, or both send an image-only message, one tab can treat the other tab’s message as its own acknowledgment. The field also remains editable while the send is pending, so `draft.clear()` can delete text or attachments added after Send was clicked.\n- Suggestion: Carry a client-generated send ID through the wire protocol and echo it on the resulting user item. On acknowledgment, clear only the draft revision and attachments submitted with that ID.\n\n- Category: spec\n- Severity: high\n- File:line — `client/src/components/chat/ChatPlanCard.tsx:20`\n- Finding: Plan cards render Claude’s Markdown outside the chat context. A Markdown image in a plan can trigger a remote request as soon as the card opens, and fenced code in the plan has no copy button. This violates E-15 and AC-11.\n- Suggestion: Apply the chat Markdown context to the whole chat pane and test a plan containing both a remote image and a fenced code block.\n\n- Category: test\n- Severity: high\n- File:line — `client/src/components/chat/chatReducer.test.ts:8`\n- Finding: The reducer test statically imports `__fixtures__/chat-frames.json`, but the fixture is absent from the supplied diff. The server test can generate it, while a client-only test run cannot resolve the import on a clean checkout. The server test also skips comparing `item_updated` frames, allowing a change to the streaming patch format to pass while the client replays stale frames.\n- Suggestion: Commit the fixture and make regeneration explicit. Compare normalized update semantics, or replay the freshly recorded frames through the client reducer and compare the result with the fresh server snapshot.\n\n- Category: spec\n- Severity: medium\n- File:line — `client/src/components/chat/ChatChips.tsx:34`\n- Finding: Default becomes disabled as  […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
     },
     "spec": {
       "review_type": "spec",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "not_run",
+      "findings_count": 4,
+      "findings": [
+        {
+          "severity": null,
+          "category": "unfaithful",
+          "file": "client/src/components/chat/ChatPlanCard.tsx:20",
+          "line": null,
+          "finding": "The plan card renders the plan through MarkdownText without ChatMarkdownContext. Only ChatText provides that context, and neither ChatFeed nor ChatPane wraps the plan card in it. So a fenced code block inside a pending plan gets no copy button, and an image in the plan text is rendered as <img> and fetched, not turned into a link. — spec: .shipwright/planning/iterate/2026-12-19-chat-ui.md:L41 (AC-11: 'Every fenced code block in the chat has a copy button') and L114 (E-15: 'Images are never fetched ... switched on through one context that only the chat provides')",
+          "suggestion": ".shipwright/planning/iterate/2026-12-19-chat-ui.md:L41 (AC-11: 'Every fenced code block in the chat has a copy button') and L114 (E-15: 'Images are never fetched ... switched on through one context that only the chat provides')",
+          "source": "spec-reviewer"
+        },
+        {
+          "severity": null,
+          "category": "missing",
+          "file": "client/e2e/flows/chat-pane.spec.ts:70",
+          "line": null,
+          "finding": "No end-to-end test checks the header Launch / Resume buttons in chat mode. chat-pane.spec.ts never queries cta-launch-in-terminal or the Resume button. Only the unit test TaskDetailHeader/chatMode.test.tsx covers it, and E-12 explicitly requires the E2E case. — spec: .shipwright/planning/iterate/2026-12-19-chat-ui.md:L108 (E-12: 'E2E: chat mode, the buttons are disabled, the chat still starts')",
+          "suggestion": ".shipwright/planning/iterate/2026-12-19-chat-ui.md:L108 (E-12: 'E2E: chat mode, the buttons are disabled, the chat still starts')",
+          "source": "spec-reviewer"
+        },
+        {
+          "severity": null,
+          "category": "missing",
+          "file": "client/e2e/flows/chat-pane.spec.ts:223",
+          "line": null,
+          "finding": "The test titled 'the pane stays inside the viewport and returns to the bottom after another tab' never switches to Mission or any other tab. It sends three messages and checks the feed is at the bottom, so the hidden-pane re-pin E-19 requires is not exercised end to end. — spec: .shipwright/planning/iterate/2026-12-19-chat-ui.md:L118 (E-19: '(E2E: switch to Mission, stream, switch back)')",
+          "suggestion": ".shipwright/planning/iterate/2026-12-19-chat-ui.md:L118 (E-19: '(E2E: switch to Mission, stream, switch back)')",
+          "source": "spec-reviewer"
+        },
+        {
+          "severity": null,
+          "category": "missing",
+          "file": "client/src/pages/TaskDetailPage.chat.test.tsx:90",
+          "line": null,
+          "finding": "Only slow settings is tested with a pending auto-launch. The failed-settings test has no pending-auto-launch entry, so nothing proves the entry survives and reaches the terminal when the settings request fails. — spec: .shipwright/planning/iterate/2026-12-19-chat-ui.md:L105 (E-9: 'tests: slow settings, failed settings, each with a pending auto-launch')",
+          "suggestion": ".shipwright/planning/iterate/2026-12-19-chat-ui.md:L105 (E-9: 'tests: slow settings, failed settings, each with a pending auto-launch')",
+          "source": "spec-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
-      "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "completed_at": "2026-12-19T14:17:18.830628+00:00",
+      "disposition": "closed by reason_code stage-1-rejected",
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": "{\"stage\":\"spec-compliance\",\"reviewed_commit\":\"cdb4062b010217db43f17be9e26f5052dee68c61\",\"verdict\":\"REJECT\",\"spec_citations\":[{\"spec_ref\":\".shipwright/planning/iterate/2026-12-19-chat-ui.md:L41 (AC-11: 'Every fenced code block in the chat has a copy button') and L114 (E-15: 'Images are never fetched ... switched on through one context that only the chat provides')\",\"divergence\":\"The plan card renders the plan through MarkdownText without ChatMarkdownContext. Only ChatText provides that context, and neither ChatFeed nor ChatPane wraps the plan card in it. So a fenced code block inside a pending plan gets no copy button, and an image in the plan text is rendered as <img> and fetched, not turned into a link.\",\"diff_location\":\"client/src/components/chat/ChatPlanCard.tsx:20\",\"kind\":\"unfaithful\"},{\"spec_ref\":\".shipwright/planning/iterate/2026-12-19-chat-ui.md:L108 (E-12: 'E2E: chat mode, the buttons are disabled, the chat still starts')\",\"divergence\":\"No end-to-end test checks the header Launch / Resume buttons in chat mode. chat-pane.spec.ts never queries cta-launch-in-terminal or the Resume button. Only the unit test TaskDetailHeader/chatMode.test.tsx covers it, and E-12 explicitly requires the E2E case.\",\"diff_location\":\"client/e2e/flows/chat-pane.spec.ts:70\",\"kind\":\"missing\"},{\"spec_ref\":\".shipwright/planning/iterate/2026-12-19-chat-ui.md:L118 (E-19: '(E2E: switch to Mission, stream, switch back)')\",\"divergence\":\"The test titled 'the pane stays inside the viewport and returns to the bottom after another tab' never switches to Mission or any other tab. It sends three messages and checks the feed is at the bottom, so the hidden-pane re-pin E-19 requires is not exercised end to end.\",\"diff_location\":\"client/e2e/flows/chat-pane.spec.ts:223\",\"kind\":\"missing\"},{\"spec_ref\":\".shipwright/planning/iterate/2026-12-19-chat-ui.md:L105 (E-9: 'tests: slow settings, failed settings, each with a pending auto-launch')\",\"divergence\":\"Only slow settings is tested with a pending auto-launch. The failed-settings test has no pending-auto-launch entry, so nothing proves the entry survives and reaches the terminal when the settings request fails.\",\"diff_location\":\"client/src/pages/TaskDetailPage.chat.test.tsx:90\",\"kind\":\"missing\"}],\"summary\":\"Reviewed commit cdb4062b010217db43f17be9e26f5052dee68c61. 4 divergences: (1) AC-11 / E-15 not met for the plan card: its code blocks have no copy button and its images are fetched (ChatPlanCard.tsx:20). Fix: wrap the plan card's MarkdownText in ChatMarkdownContext, or route it through the chat's Markdown wrapper. (2) E-12 E2E case missing. (3) E-19 E2E case missing; the test named for it does not switch tabs. (4) E-9 failed-settings-with-pending-auto-launch test missing. Everything else checked matches the spec: mount and default (AC-1, E-9 to E-11), launch buttons inert with the reason text and auto-launch dropped (E-12 code), stop entry labelled per view in the desktop menu and the phone sheet plus its E2E (E-24), reducer snapshot and sequence reset (E-5), reconnect, refusal GET and focus re-arm (E-2, E-3), ping/pong beside the chain (E-1), stored start values with a status frame and refusal while starting (E-6, AC-13), kill retry cap of 3 and one kill per sweep (E-7, AC-13), setting read again before the spawn (AC-13), cancel-start after 10 s (E-8), touch queue (E-14), throttled streaming and no Mermaid while streaming (E-16), model table (E-17), previews owned by the pane (E-18), dictation note and fail-soft (E-20, E-21), 44 px touch targets and the 900 px column (AC-12), mirror guard with comment stripping and a negative test (E-13). Not rejected but worth noting: (a) E-23 says the origin finding is 'recorded here' (in the spec); it is recorded only in the chat-pane.spec.ts header, so it should be added to the spec at finalization. (b) Once answered, a question or permission that follows other activity folds into that group's line ('..., 1 decision'), and the answer is visible only when the line is […truncated]",
+      "model_tier": "opus",
+      "reason_code": "stage-1-rejected",
+      "verdict": "reject",
+      "reviewed_commit": "cdb4062b010217db43f17be9e26f5052dee68c61",
+      "payload_sha256": "8c40a5eb2fedd1251b9abe0e8e707e7c62a44ee3cc83509b0f98be4e73e34ade",
+      "payload_reviewed_commit": "cdb4062b010217db43f17be9e26f5052dee68c61",
+      "rejection_reply": "{\"stage\":\"spec-compliance\",\"reviewed_commit\":\"cdb4062b010217db43f17be9e26f5052dee68c61\",\"verdict\":\"REJECT\",\"spec_citations\":[{\"spec_ref\":\".shipwright/planning/iterate/2026-12-19-chat-ui.md:L41 (AC-11: 'Every fenced code block in the chat has a copy button') and L114 (E-15: 'Images are never fetched ... switched on through one context that only the chat provides')\",\"divergence\":\"The plan card renders the plan through MarkdownText without ChatMarkdownContext. Only ChatText provides that context, and neither ChatFeed nor ChatPane wraps the plan card in it. So a fenced code block inside a pending plan gets no copy button, and an image in the plan text is rendered as <img> and fetched, not turned into a link.\",\"diff_location\":\"client/src/components/chat/ChatPlanCard.tsx:20\",\"kind\":\"unfaithful\"},{\"spec_ref\":\".shipwright/planning/iterate/2026-12-19-chat-ui.md:L108 (E-12: 'E2E: chat mode, the buttons are disabled, the chat still starts')\",\"divergence\":\"No end-to-end test checks the header Launch / Resume buttons in chat mode. chat-pane.spec.ts never queries cta-launch-in-terminal or the Resume button. Only the unit test TaskDetailHeader/chatMode.test.tsx covers it, and E-12 explicitly requires the E2E case.\",\"diff_location\":\"client/e2e/flows/chat-pane.spec.ts:70\",\"kind\":\"missing\"},{\"spec_ref\":\".shipwright/planning/iterate/2026-12-19-chat-ui.md:L118 (E-19: '(E2E: switch to Mission, stream, switch back)')\",\"divergence\":\"The test titled 'the pane stays inside the viewport and returns to the bottom after another tab' never switches to Mission or any other tab. It sends three messages and checks the feed is at the bottom, so the hidden-pane re-pin E-19 requires is not exercised end to end.\",\"diff_location\":\"client/e2e/flows/chat-pane.spec.ts:223\",\"kind\":\"missing\"},{\"spec_ref\":\".shipwright/planning/iterate/2026-12-19-chat-ui.md:L105 (E-9: 'tests: slow settings, failed settings, each with a pending auto-launch')\",\"divergence\":\"Only slow settings is tested with a pending auto-launch. The failed-settings test has no pending-auto-launch entry, so nothing proves the entry survives and reaches the terminal when the settings request fails.\",\"diff_location\":\"client/src/pages/TaskDetailPage.chat.test.tsx:90\",\"kind\":\"missing\"}],\"summary\":\"Reviewed commit cdb4062b010217db43f17be9e26f5052dee68c61. 4 divergences: (1) AC-11 / E-15 not met for the plan card: its code blocks have no copy button and its images are fetched (ChatPlanCard.tsx:20). Fix: wrap the plan card's MarkdownText in ChatMarkdownContext, or route it through the chat's Markdown wrapper. (2) E-12 E2E case missing. (3) E-19 E2E case missing; the test named for it does not switch tabs. (4) E-9 failed-settings-with-pending-auto-launch test missing. Everything else checked matches the spec: mount and default (AC-1, E-9 to E-11), launch buttons inert with the reason text and auto-launch dropped (E-12 code), stop entry labelled per view in the desktop menu and the phone sheet plus its E2E (E-24), reducer snapshot and sequence reset (E-5), reconnect, refusal GET and focus re-arm (E-2, E-3), ping/pong beside the chain (E-1), stored start values with a status frame and refusal while starting (E-6, AC-13), kill retry cap of 3 and one kill per sweep (E-7, AC-13), setting read again before the spawn (AC-13), cancel-start after 10 s (E-8), touch queue (E-14), throttled streaming and no Mermaid while streaming (E-16), model table (E-17), previews owned by the pane (E-18), dictation note and fail-soft (E-20, E-21), 44 px touch targets and the 900 px column (AC-12), mirror guard with comment stripping and a negative test (E-13). Not rejected but worth noting: (a) E-23 says the origin finding is 'recorded here' (in the spec); it is recorded only in the chat-pane.spec.ts header, so it should be added to the spec at finalization. (b) Once answered, a question or permission that follows other activity folds into that group's line ('..., 1 decision'), and the answer is visible only when the line is opened. This is consistent with AC-2 but reads weakly against AC-4's 'a muted line that states the answer'. (c) Disclosed: an untrusted origin shows 'reconnecting' rather than the operator_route_refused text. Code-reviewer not invoked.\",\"ac_verdicts\":[{\"ac\":\"item-1\",\"verdict\":\"matches\",\"diff_location\":\"client/src/components/external/TaskCenterPane.tsx:50\",\"reason\":\"view === 'chat' mounts the lazy ChatPane in place of EmbeddedTerminal, and the page test pins that no terminal mounts.\",\"weakens\":false},{\"ac\":\"item-2\",\"verdict\":\"matches\",\"diff_location\":\"client/src/lib/taskViewMode.ts:13\",\"reason\":\"Absent or terminal setting, failed settings, Codex runtime and every assistant marker all decide 'terminal', and spec 35 covers absent and explicit terminal.\",\"weakens\":false},{\"ac\":\"item-3\",\"verdict\":\"matches\",\"diff_location\":\"client/src/components/chat/chatGroups.ts:23\",\"reason\":\"User bubble, plain full-width ChatText reply, one ChatActivity line per group that opens into steps and marks failed steps in the error colour.\",\"weakens\":false},{\"ac\":\"item-4\",\"verdict\":\"matches\",\"diff_location\":\"client/src/components/chat/ChatPane.tsx:150\",\"reason\":\"Only the oldest pending permission renders as a card in the dock; once decided it becomes a decision step with 'Allowed:/Denied:' inside the activity group, which is the group headline when it stands alone.\",\"weakens\":false},{\"ac\":\"item-5\",\"verdict\":\"matches\",\"diff_location\":\"client/src/components/chat/ChatQuestionCard.tsx:23\",\"reason\":\"answerOf lets typed text replace the pick on single choice and joins both on multiple choice; the plan card has Approve and Keep planning; decided items become decision lines. Doubt: an answered question that joins a larger group states its answer only when the line is opened.\",\"weakens\":false},{\"ac\":\"item-6\",\"verdict\":\"matches\",\"diff_location\":\"client/src/components/chat/ChatComposer.tsx:125\",\"reason\":\"Stop is shown while a turn runs and Send stays enabled with content; the waiting mark comes from the server's queued flag (ChatFeed.tsx:48), which only unit tests cover, as disclosed.\",\"weakens\":false},{\"ac\":\"item-7\",\"verdict\":\"matches\",\"diff_location\":\"server/src/chat/chat-frames.ts:58\",\"reason\":\"Mode and model chosen before a process are stored for the start, applied between turns otherwise; the chips show the confirmed meta, bypassPermissions is absent from MODE_OPTIONS, and the E2E proves the argv.\",\"weakens\":false},{\"ac\":\"item-8\",\"verdict\":\"matches\",\"diff_location\":\"client/src/components/chat/chatImages.ts:34\",\"reason\":\"Plus button and paste both go through uploadChatImage to the chat paste route; the stored path is sent with the message; refusals map to plain words via pasteText.\",\"weakens\":false},{\"ac\":\"item-9\",\"verdict\":\"matches\",\"diff_location\":\"client/src/components/chat/useChatSpeech.ts:57\",\"reason\":\"The microphone button renders only in a secure context with recognition; the blocked notice is dismissible and clears after 8 s; a one-time privacy note is shown.\",\"weakens\":false},{\"ac\":\"item-10\",\"verdict\":\"matches\",\"diff_location\":\"client/src/components/chat/useChatSocket.ts:146\",\"reason\":\"Reconnect on every close, the snapshot replaces the state including pending cards, a 'Connection lost' notice is shown, and nothing acts before the new snapshot.\",\"weakens\":false},{\"ac\":\"item-11\",\"verdict\":\"matches\",\"diff_location\":\"client/src/components/chat/ChatPane.tsx:112\",\"reason\":\"Upgrade refusals render a refusal panel with text and Try again; start refusals (terminal running, CLI, done) appear as plain-word notices after a send. Doubt: an untrusted origin shows 'reconnecting' (disclosed).\",\"weakens\":false},{\"ac\":\"item-12\",\"verdict\":\"matches\",\"diff_location\":\"client/src/components/external/chatMarkdown.tsx:28\",\"reason\":\"Reply code blocks get a block-level copy button through ChatMarkdownContext, and other consumers get the unchanged component set. Doubt: code blocks inside a plan card get no copy button (ChatPlanCard.tsx:20, cited against AC-11).\",\"weakens\":false},{\"ac\":\"item-13\",\"verdict\":\"matches\",\"diff_location\":\"client/src/styles/chat.css:152\",\"reason\":\"Feed has overflow-x hidden, every control is at least 44 px under max-width 640 or a coarse pointer, and feed and dock sit in a centred column of at most 900 px; the E2E checks no horizontal overflow at 390 px.\",\"weakens\":false}]}\n"
     },
     "plan_internal": {
       "review_type": "plan_internal",
