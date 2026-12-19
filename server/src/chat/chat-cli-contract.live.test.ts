@@ -80,7 +80,7 @@ describe.skipIf(!liveTestsRequested())("LIVE: the claude CLI keeps the stream-js
       mkdirSync(dir, { recursive: true });
       for (const [name, lines] of recorded) {
         const clean = lines.map(sanitize).filter((l): l is string => l !== null);
-        writeFileSync(path.join(dir, `${name}.ndjson`), `${clean.join("\n")}\n`);
+        writeFileSync(path.join(dir, `${name}.stream.txt`), `${clean.join("\n")}\n`);
       }
     }
     if (work !== "") rmSync(work, { recursive: true, force: true });

@@ -1,6 +1,6 @@
 // A scripted stand-in for `claude -p --input-format stream-json ...` (FR-01.86, E-18).
 // Used by the process tests and by the isolated-stack E2E spec; it speaks the shapes the live
-// contract test recorded (fixtures/*.ndjson) and is driven by the text of the user message:
+// contract test recorded (fixtures/*.stream.txt) and is driven by the text of the user message:
 //   hello      one streamed text turn            write   a Write permission request, then a result
 //   ask        an AskUserQuestion request        plan    an ExitPlanMode request
 //   long       a slow stream, ends on interrupt  argv    a turn that prints this process's argv

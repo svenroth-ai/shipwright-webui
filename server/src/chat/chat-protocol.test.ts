@@ -14,7 +14,7 @@ import {
 } from "./chat-protocol.js";
 import { FIXTURE_DIR, fixtureEvents, fixtureLines } from "./chat-test-fixtures.js";
 
-const NAMES = readdirSync(FIXTURE_DIR).filter((f) => f.endsWith(".ndjson")).map((f) => f.replace(/\.ndjson$/, ""));
+const NAMES = readdirSync(FIXTURE_DIR).filter((f) => f.endsWith(".stream.txt")).map((f) => f.replace(/\.stream\.txt$/, ""));
 
 describe("chat-protocol: parse", () => {
   it.each(NAMES)("every recorded line of %s parses to a known event", (name) => { // @covers FR-01.86
@@ -108,6 +108,6 @@ describe("chat-protocol: encode is byte-exact (boundary)", () => {
 
 describe("chat fixtures carry no machine data (E-19)", () => {
   it.each(NAMES)("%s has no drive-letter or user-profile path", (name) => { // @covers FR-01.86
-    expect(machineDataIn(readFileSync(path.join(FIXTURE_DIR, `${name}.ndjson`), "utf8"))).toEqual([]);
+    expect(machineDataIn(readFileSync(path.join(FIXTURE_DIR, `${name}.stream.txt`), "utf8"))).toEqual([]);
   });
 });

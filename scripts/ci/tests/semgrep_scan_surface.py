@@ -44,9 +44,6 @@ UNSCANNED_EXTENSIONS: dict[str, str] = {
            "— and this repo's docs legitimately QUOTE the directive syntax "
            "(CLAUDE.md DO-NOT #25 and #31, CHANGELOG.md, decision_log.md).",
     ".jsonl": "Append-only event/triage logs. Data, not code.",
-    ".ndjson": "Recorded Claude CLI stream-json lines replayed by the chat "
-               "engine tests (server/src/chat/fixtures/). Data, not code: not a "
-               "Semgrep language, so a directive there would suppress nothing.",
     ".css": "Stylesheets. Not a Semgrep language.",
     ".ps1": "PowerShell. Semgrep ships no PowerShell analyser, so it reads "
             "nothing here and a directive would be inert. KNOWN RESIDUAL: if "

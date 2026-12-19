@@ -7,6 +7,8 @@
 const UUID_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 const DRIVE_PATH_RE = /(?<![A-Za-z0-9])[A-Za-z]:[\\/]{1,2}[A-Za-z0-9_.$-][^\s"'<>|]*/g;
 const USER_PATH_RE = /(?:\/home|\/Users)\/[^\s"'<>|/]+/g;
+/** A message id of the API (`msg_...`). A secret scanner reads the recorded value as a key, so fixtures carry a counter. */
+const MESSAGE_ID_RE = /msg_[A-Za-z0-9]{16,}/g;
 const MAX_STRING = 400;
 const MAX_LIST = 3;
 /** Fields that only describe the operator's machine or setup. */
@@ -32,6 +34,8 @@ export function createSanitizer(opts: SanitizeOptions): (line: string) => string
     }
     return v;
   };
+  const messageIds = new Map<string, string>();
+  const messageId = (real: string): string => messageIds.get(real) ?? messageIds.set(real, `msg_${String(messageIds.size + 1).padStart(20, "0")}`).get(real)!;
   const forms = (dirs: string[], to: string) => dirs.flatMap((d) => [d, d.replace(/\\/g, "/"), d.replace(/\\/g, "\\\\")]).filter((d) => d.length > 3).map((d) => [d, to] as const);
   const dirForms = [...forms(opts.workDirs, "/work/project"), ...forms(opts.otherDirs ?? [], "/home/user")].sort((a, b) => b[0].length - a[0].length);
   const hooksSeen = new Set<string>();
@@ -41,7 +45,7 @@ export function createSanitizer(opts: SanitizeOptions): (line: string) => string
   const cleanString = (s: string): string => {
     let out = s;
     for (const [from, to] of dirForms) out = out.split(from).join(to);
-    out = out.replace(UUID_RE, (m) => synthetic(m)).replace(USER_PATH_RE, "/home/user").replace(DRIVE_PATH_RE, "/work/other");
+    out = out.replace(UUID_RE, (m) => synthetic(m)).replace(MESSAGE_ID_RE, (m) => (/^msg_\d+$/.test(m) ? m : messageId(m))).replace(USER_PATH_RE, "/home/user").replace(DRIVE_PATH_RE, "/work/other");
     if (wordRe !== null) out = out.replace(wordRe, "user");
     return out.length > MAX_STRING ? `${out.slice(0, MAX_STRING)}...` : out;
   };
@@ -80,5 +84,6 @@ export function machineDataIn(text: string): string[] {
   const found: string[] = [];
   if (/(?<![A-Za-z0-9])[A-Za-z]:[\\/]{1,2}[A-Za-z0-9_.$-]/.test(text)) found.push("drive-letter path");
   if (/\\\\Users\\\\|\/Users\/|\/home\/(?!user\b)/i.test(text)) found.push("user-profile path");
+  if ((text.match(MESSAGE_ID_RE) ?? []).some((m) => !/^msg_\d+$/.test(m))) found.push("recorded message id");
   return found;
 }

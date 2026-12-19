@@ -11,7 +11,7 @@ import { parseCliLine, type CliEvent } from "./chat-protocol.js";
 export const FIXTURE_DIR = path.join(import.meta.dirname, "fixtures");
 
 export function fixtureLines(name: string): string[] {
-  return readFileSync(path.join(FIXTURE_DIR, `${name}.ndjson`), "utf8")
+  return readFileSync(path.join(FIXTURE_DIR, `${name}.stream.txt`), "utf8")
     .split("\n")
     .map((l) => l.replace(/\r$/, ""))
     .filter((l) => l.trim() !== "");

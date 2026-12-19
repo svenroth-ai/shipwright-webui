@@ -255,7 +255,7 @@ Current-state rules, one line per rule, grouped by area. The reasoning behind ea
 - A WebSocket upgrade through `@hono/node-ws` reaches the app WITHOUT `Sec-Fetch-Site`, so the guard decides on the Origin: only the WebUI's own origin (the server port; plus the Vite port in `--vite-dev`) passes. The isolated E2E harness serves the client from another port, so `chat-engine-ws.spec.ts` opens its sockets from a page on the server's own port.
 - Retained size (E-13): the whole conversation, per item (`chat-budget.ts`); over 8 MiB the oldest bodies become stubs. A refused upgrade is a bare status (node-ws): unknown task 404, untrusted folder 403, set by a middleware before the upgrade.
 - Lifecycle rules: regression_guards.md `#rule-1-chat`.
-- `server/src/chat/fixtures/*.ndjson` are sanitized recordings of the live contract test (placeholder paths, synthetic UUIDs); `chat-fixture-sanitize.ts` is the one place that scrubs them.
+- `server/src/chat/fixtures/*.stream.txt` are sanitized recordings of the live contract test (placeholder paths, synthetic UUIDs); `chat-fixture-sanitize.ts` is the one place that scrubs them.
 
 ### Terminal
 
