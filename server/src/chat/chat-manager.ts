@@ -10,7 +10,7 @@
  */
 import { mkdirSync } from "node:fs";
 
-import { buildChatArgv } from "./chat-argv.js";
+import { buildChatArgv, planOf } from "./chat-argv.js";
 import { checkStart, type StartPlan } from "./chat-checks.js";
 import { endText } from "./chat-end-text.js";
 import { imageInPastes } from "./chat-image-check.js";
@@ -22,6 +22,7 @@ import { IdleReaper, killEntry } from "./chat-reaper.js";
 import { ChatSession, type FrameListener } from "./chat-session.js";
 import { ChatRefusal, type ChatEndReason, type ChatMode, type ChatClientFrame } from "./chat-types.js";
 import { handleClientFrame } from "./chat-frames.js";
+import { runServerStart, type ServerStartResult } from "./chat-server-start.js";
 
 interface Entry {
   taskId: string;
@@ -38,6 +39,8 @@ interface Entry {
   killNoticed: boolean;
   /** Called when the entry is dropped from the registry: the socket bound to it closes and reconnects. */
   onDiscard: Set<() => void>;
+  /** The last spawn found no session file, i.e. it began a brand-new conversation (E-6). */
+  freshSpawn: boolean;
 }
 
 const isLiveEntry = (e: Entry): boolean => e.starting !== null || (e.proc !== null && !e.proc.hasExited);
@@ -100,7 +103,7 @@ export class ChatManager {
   private entry(taskId: string): Entry {
     let e = this.entries.get(taskId);
     if (!e) {
-      e = { taskId, session: new ChatSession(taskId, this.deps.now), proc: null, starting: null, discardOnExit: false, lastActivity: this.deps.now(), cancelled: false, kills: 0, killNoticed: false, onDiscard: new Set() };
+      e = { taskId, session: new ChatSession(taskId, this.deps.now), proc: null, starting: null, discardOnExit: false, lastActivity: this.deps.now(), cancelled: false, kills: 0, killNoticed: false, onDiscard: new Set(), freshSpawn: false };
       this.entries.set(taskId, e);
     }
     return e;
@@ -130,6 +133,24 @@ export class ChatManager {
       }
       throw err;
     }
+  }
+
+  /** The first message of a task started from the launch route (E-6): see chat-server-start.ts. */
+  startFromServer(taskId: string, text: string | undefined): Promise<ServerStartResult> {
+    const e = this.entry(taskId);
+    return runServerStart({
+      sessionUuid: () => this.deps.getTask(taskId)?.sessionUuid,
+      plan: async () => checkStart(this.deps, taskId, await this.ownExit.fingerprint(taskId)),
+      session: e.session,
+      ending: () => e.discardOnExit || this.entries.get(taskId) !== e,
+      hasProcess: () => e.proc !== null && !e.proc.hasExited,
+      busy: () => (e.proc !== null && !e.proc.hasExited) || e.starting !== null,
+      ensureProcess: () => this.ensureProcess(e),
+      freshSpawn: () => e.freshSpawn,
+      write: (line) => this.write(e, line),
+      end: () => this.endTask(taskId, "stopped"),
+      tidy: () => this.dropIfIdle(e),
+    }, text);
   }
 
   private write(e: Entry, line: string): void {
@@ -212,7 +233,7 @@ export class ChatManager {
       const { dir, central } = this.deps.pastesDir(plan.task);
       if (central) mkdirSync(dir, { recursive: true });
       const meta = e.session.meta();
-      const argv = [...plan.cli.prefix, ...buildChatArgv({ task: plan.task, sessionExists: plan.sessionExists, mode: (meta.mode ?? "default") as ChatMode, model: meta.model, extraAddDirs: central ? [dir] : [] })];
+      const argv = [...plan.cli.prefix, ...buildChatArgv({ task: plan.task, sessionExists: plan.sessionExists, mode: (meta.mode ?? plan.defaultMode ?? "default") as ChatMode, model: meta.model, extraAddDirs: central ? [dir] : [] })];
       proc = new ChatProcess(this.deps.spawn, plan.cli.file, argv, { cwd: plan.cwd, env: this.deps.env() }, {
         onLine: (line) => this.onLine(e, line),
         onOversize: (bytes) => e.session.noteUnknown("line over the size limit", `${bytes} bytes`),
@@ -223,6 +244,7 @@ export class ChatManager {
       throw new ChatRefusal("spawn_failed", String((err as Error).message ?? err).slice(0, 200));
     }
     e.proc = proc;
+    e.freshSpawn = planOf(plan.task, plan.sessionExists) === "fresh"; // a fork resumes the parent's history: no start text goes in
     e.kills = 0; // the cap is per child
     e.killNoticed = false;
   }

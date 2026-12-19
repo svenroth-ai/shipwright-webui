@@ -16,7 +16,7 @@ import { ChatNotice } from "./ChatNotice";
 import { ChatPermissionCard } from "./ChatPermissionCard";
 import { pendingPermission } from "./chatGroups";
 import { useImagePreviews } from "./chatImages";
-import { endText, errorText } from "./chatRefusalText";
+import { endText, errorText } from "../../lib/chatRefusalText";
 import { useChatDraft, type DraftSnapshot } from "./useChatDraft";
 import { useChatSocket } from "./useChatSocket";
 
@@ -27,6 +27,10 @@ export interface ChatPaneProps {
   active: boolean;
   /** The engine refuses this task by design (codex, assistant): the page falls back to the terminal (E-11). */
   onUnsupported: () => void;
+  /** What the empty conversation says (E-16); the mount file knows whether a start command is waiting. */
+  emptyHint?: string;
+  /** Shows this task with the terminal, where Claude asks its own trust question (E-21). */
+  onOpenInTerminal?: () => void;
 }
 
 /** Another tab answering first is not an error for this one. */
@@ -65,7 +69,7 @@ export function ChatPane(props: ChatPaneProps) {
   );
 }
 
-function ChatPaneBody({ taskId, taskState, active, onUnsupported }: ChatPaneProps) {
+function ChatPaneBody({ taskId, taskState, active, onUnsupported, emptyHint, onOpenInTerminal }: ChatPaneProps) {
   const sock = useChatSocket(taskId);
   const { state } = sock;
   const previews = useImagePreviews();
@@ -73,7 +77,7 @@ function ChatPaneBody({ taskId, taskState, active, onUnsupported }: ChatPaneProp
   const [pending, setPending] = useState<{ clientId: string; submitted: DraftSnapshot } | null>(null);
   // A send whose acknowledgement was lost with the connection: the server may still deliver it, so its id is kept (C-1).
   const [unconfirmed, setUnconfirmed] = useState<{ clientId: string; submitted: DraftSnapshot } | null>(null);
-  const [problem, setProblem] = useState<{ text: string; stopTerminal?: boolean; lost?: boolean } | null>(null);
+  const [problem, setProblem] = useState<{ text: string; stopTerminal?: boolean; openTerminal?: boolean; lost?: boolean } | null>(null);
   const everConnected = useRef(false);
   const [endedNote, setEndedNote] = useState<string | null>(null);
   const handledError = useRef(0);
@@ -118,7 +122,7 @@ function ChatPaneBody({ taskId, taskState, active, onUnsupported }: ChatPaneProp
       setPending(null);
     }
     if (err.clientId !== undefined && err.clientId === unconfirmed?.clientId) setUnconfirmed(null);
-    setProblem({ text: errorText(err.code), stopTerminal: err.code === "terminal_session_running" });
+    setProblem({ text: errorText(err.code), stopTerminal: err.code === "terminal_session_running", openTerminal: err.code === "folder_not_trusted" });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs per error frame (nonce); pending / unconfirmed are read as they are then
   }, [state.lastError, onUnsupported]);
 
@@ -173,6 +177,9 @@ function ChatPaneBody({ taskId, taskState, active, onUnsupported }: ChatPaneProp
           <h2 className="chat-refusal-title">Chat is not available</h2>
           <p>{sock.refusal.text}</p>
           <button type="button" className="chat-btn chat-btn-primary" onClick={sock.retry} data-testid="chat-retry">Try again</button>
+          {sock.refusal.code === "folder_not_trusted" && onOpenInTerminal && (
+            <button type="button" className="chat-btn" onClick={onOpenInTerminal} data-testid="chat-open-terminal">Open in terminal</button>
+          )}
         </div>
       </div>
     );
@@ -185,6 +192,7 @@ function ChatPaneBody({ taskId, taskState, active, onUnsupported }: ChatPaneProp
         running={status === "running"}
         ready={ready}
         active={active}
+        emptyHint={emptyHint}
         previews={previews}
         onAnswer={(id, answers) => act({ type: "answer", id, answers })}
         onPlan={(id, decision) => act({ type: "plan", id, decision })}
@@ -199,7 +207,7 @@ function ChatPaneBody({ taskId, taskState, active, onUnsupported }: ChatPaneProp
             level="error"
             testId="chat-problem"
             onDismiss={() => setProblem(null)}
-            action={problem.stopTerminal ? { label: "Stop terminal session", testId: "chat-stop-terminal", onClick: () => void stopTerminal(taskId).then((ok) => setProblem(ok ? null : { text: "The terminal session could not be stopped. Use the menu at the top right of the task." })) } : undefined}
+            action={problem.openTerminal && onOpenInTerminal ? { label: "Open in terminal", testId: "chat-open-terminal-problem", onClick: onOpenInTerminal } : problem.stopTerminal ? { label: "Stop terminal session", testId: "chat-stop-terminal", onClick: () => void stopTerminal(taskId).then((ok) => setProblem(ok ? null : { text: "The terminal session could not be stopped. Use the menu at the top right of the task." })) } : undefined}
           >
             {problem.lost ? (holdUnconfirmed ? WAIT_TEXT : LOST_TEXT) : problem.text}
           </ChatNotice>

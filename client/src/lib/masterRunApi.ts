@@ -24,18 +24,17 @@
  * intent (only actionId / phaseTaskRef / campaignSlug / campaignStep are).
  */
 
+import type { LaunchResult } from "./launchResult";
 import {
   httpJson,
   EXTERNAL_API,
-  type CopyCommandForms,
-  type ExternalTask,
 } from "./externalApi";
 
 export async function launchMasterRun(
   taskId: string,
   resume = false,
-): Promise<{ task: ExternalTask; commands: CopyCommandForms }> {
-  return await httpJson<{ task: ExternalTask; commands: CopyCommandForms }>(
+): Promise<LaunchResult> {
+  return await httpJson<LaunchResult>(
     `${EXTERNAL_API}/tasks/${encodeURIComponent(taskId)}/launch`,
     {
       method: "POST",

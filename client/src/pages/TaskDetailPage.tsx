@@ -55,7 +55,6 @@ function TaskDetailPageBody() {
   const location = useLocation();
   const navigate = useNavigate();
   const { data: task, error } = useExternalTask(taskId);
-  const taskView = useTaskView(task); // decided once per mount and task (FR-01.86, E-9, E-10)
   const transcript = useTaskTranscript(taskId ?? null);
   const [activePath, setActivePath] = useState<string | null>(null);
   const [viewerRequest, setViewerRequest] = useState<{ target: ViewerTarget; nonce: number } | null>(null);
@@ -66,6 +65,7 @@ function TaskDetailPageBody() {
   // Files & Terminal stays the mount-default (CI smoke gate, auto-launch).
   const tabs = useTaskDetailTabs(phone, taskId);
   const { missionTab, setMissionTab, showTerminal, showLinkedMission, setActivePane } = tabs;
+  const taskView = useTaskView(task, showTerminal); // decided once per mount and task (FR-01.86, E-9, E-10); showTerminal is the tab that holds the chat (E-14)
   const terminalRef = useRef<EmbeddedTerminalHandle | null>(null);
   // Phone and tablet: once shown, Mission stays mounted (hidden), so turning
   // the device or switching tabs keeps its opened documents.
@@ -174,6 +174,7 @@ function TaskDetailPageBody() {
       return;
     }
     if (!raw) return;
+    let keepEntry = false;
     try {
       const parsed = JSON.parse(raw) as {
         commands?: { powershell: string; cmd: string; posix: string };
@@ -186,14 +187,18 @@ function TaskDetailPageBody() {
         window.sessionStorage.removeItem(key);
         return;
       }
-      if (parsed.commands && taskView.view === "terminal") { // a chat starts no terminal: the entry is dropped (E-12)
+      if (parsed.commands && taskView.view === "chat") {
+        // The server answered the terminal for this launch although the page shows the chat: follow the server (E-3). The entry stays for the next pass.
+        taskView.fallBackToTerminal();
+        keepEntry = true;
+      } else if (parsed.commands) {
         coord.dispatchAutoLaunch(parsed.commands, parsed.resume === true);
       }
     } catch {
       // malformed entry — remove + skip
     } finally {
       try {
-        window.sessionStorage.removeItem(key);
+        if (!keepEntry) window.sessionStorage.removeItem(key);
       } catch {
         // ignore
       }

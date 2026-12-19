@@ -9,6 +9,7 @@
 import type { InboxItem } from "./inboxItemTypes";
 import type { AssistantSessionInfo } from "./assistantSession";
 import type { WorkSessionFields } from "./workSession";
+import type { LaunchResult } from "./launchResult";
 
 export const EXTERNAL_API = "/api/external";
 
@@ -331,8 +332,8 @@ export async function launchTask(
      */
     phaseTaskRef?: { phaseTaskId: string };
   } = {},
-): Promise<{ task: ExternalTask; commands: CopyCommandForms }> {
-  return await httpJson<{ task: ExternalTask; commands: CopyCommandForms }>(
+): Promise<LaunchResult> {
+  return await httpJson<LaunchResult>(
     `${EXTERNAL_API}/tasks/${taskId}/launch`,
     {
       method: "POST",
@@ -369,7 +370,7 @@ export async function launchExternalTask(
     codexPlanReviewModel?: string;
     codexReviewModel?: string;
   } = {},
-): Promise<{ task: ExternalTask; commands: CopyCommandForms }> {
+): Promise<LaunchResult> {
   return await launchTask(taskId, args);
 }
 

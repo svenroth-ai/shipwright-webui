@@ -38,6 +38,8 @@ import type { SdkSessionsStore } from "../core/sdk-sessions-store.js";
 import { pathGuard, realPathGuard } from "../core/path-guard.js";
 import { resolveTrustedOrigins } from "../lib/resolveTrustedOrigins.js";
 import { buildSpawnEnv } from "./spawn-env.js";
+import type { ExternalRouteProjectView } from "../external/_shared/helpers.js";
+import { chatRefusesPrewarm, registryChatPort } from "../external/launch/chat-target.js";
 import type {
   PtyHandleApi,
   PtyManager,
@@ -82,6 +84,7 @@ export interface TerminalRoutesDeps {
   pastesKeepLast?: number;
   /** Central data dir for the task's (non-shared) project, by id or cwd. */
   centralRootFor?: (task: { projectId?: string; cwd?: string }) => string | null;
+  getProjectById?: (id: string) => ExternalRouteProjectView | undefined; /* FR-01.86 E-11 */
   /**
    * Iterate-2026-05-04 (ADR-068-A1) — disk-backed scrollback. Optional
    * for tests; production uses a single ScrollbackStore instance shared
@@ -184,7 +187,7 @@ function defaultResolveShell(): string {
 }
 
 export function createTerminalRoutes(deps: TerminalRoutesDeps) {
-  const { store, ptyManager, upgradeWebSocket, centralRootFor } = deps;
+  const { store, ptyManager, upgradeWebSocket, centralRootFor, getProjectById } = deps;
   const allowedOrigins = deps.allowedOrigins ?? defaultAllowedOrigins;
   const resolveShell = deps.resolveShell ?? defaultResolveShell;
   const pastesKeepLast = deps.pastesKeepLast ?? 20;
@@ -205,6 +208,7 @@ export function createTerminalRoutes(deps: TerminalRoutesDeps) {
       if (!task) return c.json({ error: "task_not_found" }, 404);
       const trustedCwd = resolveTrustedCwd(task.cwd);
       if (!trustedCwd) return c.json({ error: "task_cwd_unresolvable" }, 404);
+      if (await chatRefusesPrewarm(registryChatPort, task, getProjectById)) return c.json({ error: "chat_target" }, 409); // FR-01.86 E-11: no terminal behind a chat
 
       try {
         await ptyManager.preflight(taskId);

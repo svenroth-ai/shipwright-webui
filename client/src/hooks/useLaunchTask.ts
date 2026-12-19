@@ -1,10 +1,11 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { forkTask, launchTask, type CopyCommandForms, type ExternalTask } from "../lib/externalApi";
+import type { LaunchResult } from "../lib/launchResult";
 
 export function useLaunchTask() {
   const qc = useQueryClient();
   return useMutation<
-    { task: ExternalTask; commands: CopyCommandForms },
+    LaunchResult,
     Error,
     { taskId: string; resume?: boolean }
   >({

@@ -20,6 +20,7 @@
  */
 
 import { Hono } from "hono";
+import type { ContentfulStatusCode } from "hono/utils/http-status";
 
 import { SdkSessionsStore, type ExternalTask } from "../../core/sdk-sessions-store.js";
 import type { RunConfigReadResult } from "../../core/run-config-reader.js";
@@ -29,6 +30,7 @@ import { parseLaunchBody } from "./_helpers.js";
 import { dispatchLaunchBranches } from "./branch-dispatch.js";
 import { checkClaimHolderGate } from "./claim-holder-gate.js";
 import { commandsCarryPermissionPerimeter } from "./claim-permission-perimeter-assert.js";
+import { chatIsCandidate, registryChatPort, runChatLaunch, type LaunchChatPort } from "./chat-target.js";
 import { checkMixedLaunchIntents } from "./mixed-intents-guard.js";
 import {
   applyRuntimeChokepoint,
@@ -54,6 +56,8 @@ export interface LaunchRouterDeps {
   getCodextenderPort?: () => Promise<number | undefined>;
   /** WU 4A1 — the refusal code for a task the ordinary launch must not start (an assistant's, or Leadwright's state unusable), else null. */
   launchRefusal?: (task: ExternalTask) => string | null;
+  /** FR-01.86 unit 3 - the chat engine seen from the launch route; defaults to the installed engine. */
+  chatPort?: LaunchChatPort;
 }
 
 export function createLaunchRouter(deps: LaunchRouterDeps): Hono {
@@ -99,8 +103,15 @@ export function createLaunchRouter(deps: LaunchRouterDeps): Hono {
     // re-run `load()` (a guarded no-op after the first call).
     const freshTask = await store.refreshRowFromDisk(task.taskId);
     if (freshTask) task = freshTask;
+    // FR-01.86 (E-2): the target is decided BEFORE the refusal check - a live chat is no refusal for a launch that goes to the chat.
+    const chatPort = deps.chatPort ?? registryChatPort;
+    const chatCandidate = await chatIsCandidate(chatPort, task, dryRunPeek, c);
     const assistantRefusal = deps.launchRefusal?.(task) ?? null;
-    if (assistantRefusal !== null) return c.json({ error: assistantRefusal }, 409);
+    if (assistantRefusal !== null && !(chatCandidate && assistantRefusal === "chat_session_running")) {
+      return c.json({ error: assistantRefusal }, 409);
+    }
+    // E-2: a refusal ignored for the chat applies again when the launch does not end up in the chat (an early error included).
+    const failLaunch = (error: unknown, status: ContentfulStatusCode) => (assistantRefusal !== null ? c.json({ error: assistantRefusal }, 409) : c.json(error as object, status));
 
     const bodyClaimToken =
       typeof body.claimToken === "string" ? body.claimToken : undefined;
@@ -129,7 +140,7 @@ export function createLaunchRouter(deps: LaunchRouterDeps): Hono {
     // Parse + apply once-set-always-used (v0.4.1 fallback contract).
     const parseResult = parseLaunchBody(body, task);
     if ("error" in parseResult) {
-      return c.json(parseResult.error, parseResult.status);
+      return failLaunch(parseResult.error, parseResult.status);
     }
     const parsed = parseResult;
 
@@ -139,7 +150,7 @@ export function createLaunchRouter(deps: LaunchRouterDeps): Hono {
     // ./mixed-intents-guard.ts.
     const mixedIntents = checkMixedLaunchIntents(body, parsed);
     if (mixedIntents) {
-      return c.json(mixedIntents.error, mixedIntents.status);
+      return failLaunch(mixedIntents.error, mixedIntents.status);
     }
 
     const branchResult = await dispatchLaunchBranches({
@@ -153,7 +164,7 @@ export function createLaunchRouter(deps: LaunchRouterDeps): Hono {
     });
     // A branch that produced an error envelope terminates the handler.
     if ("error" in branchResult) {
-      return c.json(branchResult.error, branchResult.status);
+      return failLaunch(branchResult.error, branchResult.status);
     }
     let { commands, taskUpdate } = branchResult;
     // Fail-open notice from the single-sub-iterate branch (see _helpers.ts).
@@ -180,7 +191,7 @@ export function createLaunchRouter(deps: LaunchRouterDeps): Hono {
       claimAuthorized,
     });
     if ("error" in runtimeResult) {
-      return c.json(runtimeResult.error, runtimeResult.status);
+      return failLaunch(runtimeResult.error, runtimeResult.status);
     }
     ({ commands, taskUpdate } = runtimeResult);
 
@@ -197,7 +208,7 @@ export function createLaunchRouter(deps: LaunchRouterDeps): Hono {
     // silently downgraded to an unrestricted command that looks armed
     // because the caller held a claim.
     if (claimAuthorized && !commandsCarryPermissionPerimeter(commands)) {
-      return c.json(
+      return failLaunch(
         {
           error: "claim_launch_permission_perimeter_missing",
           detail:
@@ -207,13 +218,21 @@ export function createLaunchRouter(deps: LaunchRouterDeps): Hono {
       );
     }
 
+    // E-1: the chat only for a launch it can reproduce and that no claim authorizes; otherwise the terminal path, refusal included.
+    if (chatCandidate && !claimAuthorized && branchResult.start?.reproducible === true) {
+      const chat = await runChatLaunch({ port: chatPort, store, ptyManager, task, branch: branchResult, taskUpdate });
+      return c.json(chat.body, chat.status);
+    }
+    if (assistantRefusal !== null) return c.json({ error: assistantRefusal }, 409);
+
     if (parsed.dryRun) {
       // Pure command-string build — no state mutation, no persist.
-      return c.json({ task: withLiveSession(task, ptyManager), commands, ...readinessNotice });
+      return c.json({ target: "terminal", task: withLiveSession(task, ptyManager), commands, ...readinessNotice });
     }
     const updated = store.patch(task.taskId, taskUpdate);
     await store.persist();
     return c.json({
+      target: "terminal",
       task: withLiveSession(updated, ptyManager),
       commands,
       ...readinessNotice,

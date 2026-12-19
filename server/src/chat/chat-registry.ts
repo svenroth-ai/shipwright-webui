@@ -7,6 +7,9 @@
  * module. The wiring installs the manager once at boot; before that, and in
  * every test that does not install one, nobody is busy and ending is a no-op.
  */
+import type { Context } from "hono";
+import type { ExternalTask } from "../core/sdk-sessions-store.js";
+import type { ServerStartResult } from "./chat-server-start.js";
 import type { ChatEndReason } from "./chat-types.js";
 
 export interface ChatRuntimeProbe {
@@ -16,6 +19,21 @@ export interface ChatRuntimeProbe {
   endTask(taskId: string, reason: ChatEndReason): void;
   /** End every chat (the setting was switched away from chat). */
   endAll?(reason: ChatEndReason): void;
+  /** The launch route's view of the chat (unit 3, E-1): the setting, the task kinds the chat never runs, a terminal beside it. */
+  launchFacts?(task: ExternalTask): Promise<ChatLaunchFacts>;
+  /** Whether this HTTP request may start a chat: the chat guard's own origin verdict (review round 3). */
+  originAllows?(c: Context): Promise<boolean>;
+  /** Starts the chat of a task and sends the start text into a fresh conversation (E-6); throws `ChatRefusal`. */
+  startFromServer?(taskId: string, text: string | undefined): Promise<ServerStartResult>;
+}
+
+export interface ChatLaunchFacts {
+  /** Settings `taskView` is "chat". */
+  chatSelected: boolean;
+  /** The task is one the chat never runs (claimed, Codex, an assistant's). */
+  ineligible: boolean;
+  /** A terminal exists for the task or is still stopping. */
+  terminalBusy: boolean;
 }
 
 let installed: ChatRuntimeProbe | null = null;
@@ -45,4 +63,28 @@ export function endAllChats(reason: ChatEndReason): void {
   } catch {
     /* a failed chat teardown never blocks saving a setting */
   }
+}
+
+/** What the launch route needs to decide a target; null when no chat engine is installed (then the target is the terminal). */
+export async function chatLaunchFacts(task: ExternalTask): Promise<ChatLaunchFacts | null> {
+  try {
+    return (await installed?.launchFacts?.(task)) ?? null;
+  } catch {
+    return null; // an unreadable setting never blocks a launch: the terminal path
+  }
+}
+
+/** The chat guard's verdict on a request that could start a chat; false when no engine is installed. */
+export async function chatOriginAllows(c: Context): Promise<boolean> {
+  try {
+    return (await installed?.originAllows?.(c)) === true;
+  } catch {
+    return false;
+  }
+}
+
+/** The launch route's start of the chat; rejects with `ChatRefusal` when the chat cannot start. */
+export async function startChatFromServer(taskId: string, text: string | undefined): Promise<ServerStartResult> {
+  if (!installed?.startFromServer) throw new Error("chat engine is not installed");
+  return installed.startFromServer(taskId, text);
 }

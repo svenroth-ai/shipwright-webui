@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { OPERATOR_ROUTE_AUDIT_FILE, fileOperatorRouteAudit, type OperatorRouteAuditEntry } from "./operator-route-guard.js";
+import { OPERATOR_ROUTE_AUDIT_FILE, fileOperatorRouteAudit, sharedOperatorRouteAudit, type OperatorRouteAuditEntry } from "./operator-route-guard.js";
 
 let dir: string;
 beforeEach(() => {
@@ -73,5 +73,22 @@ describe("operator-route audit rotation", () => {
     const sink = fileOperatorRouteAudit(dir);
     sink(entry(1));
     expect(existsSync(path.join(dir, `${OPERATOR_ROUTE_AUDIT_FILE}.1`))).toBe(false);
+  });
+});
+
+// @covers FR-01.86
+describe("sharedOperatorRouteAudit: one sink per data dir", () => {
+  it("two wirings that ask for the same folder write into one live file, and nothing moves to .1", () => {
+    const first = sharedOperatorRouteAudit(dir);
+    const second = sharedOperatorRouteAudit(path.join(dir, "."));
+    expect(second).toBe(first);
+    first(entry(1));
+    second(entry(2));
+    expect(existsSync(path.join(dir, `${OPERATOR_ROUTE_AUDIT_FILE}.1`))).toBe(false);
+    expect(readFileSync(path.join(dir, OPERATOR_ROUTE_AUDIT_FILE), "utf8").trim().split("\n")).toHaveLength(2);
+  });
+
+  it("another folder gets its own sink", () => {
+    expect(sharedOperatorRouteAudit(path.join(dir, "other"))).not.toBe(sharedOperatorRouteAudit(dir));
   });
 });

@@ -27,6 +27,7 @@ import { Play, Sparkles, X } from "lucide-react";
 
 import { useProjectActions } from "../../hooks/useProjectActions";
 import { createTask, launchExternalTask } from "../../lib/externalApi";
+import { commandsOf, launchErrorText } from "../../lib/launchResult";
 import { writePendingAutoLaunch } from "../wizard/IntentWizard/useWizardLaunch";
 import { readInputMode } from "../../lib/widthClass";
 import { FormDialog } from "../common/FormDialog";
@@ -126,20 +127,20 @@ export function ScopedIteratePromptbox({ project }: { project: Project }) {
       }
       if (left.current) return settle();
       const { taskId } = created.current;
-      const { commands } = await launchExternalTask(taskId, {
+      const commands = commandsOf(await launchExternalTask(taskId, {
         actionId: iterateAction.id,
         description: text,
-      });
+      }));
       void qc.invalidateQueries({ queryKey: ["external-tasks"] });
       if (left.current) return settle();
       clearTimeout(patience.current);
-      writePendingAutoLaunch(taskId, commands);
+      if (commands) writePendingAutoLaunch(taskId, commands); // a chat answer has no command
       navigate(`/tasks/${taskId}`);
     } catch (err) {
       // The task is gone: a retry must create a new one, not launch this id again.
       // launchTask throws a plain Error("HTTP <status> <url>: <body>"), no .status.
       if (err instanceof Error && err.message.startsWith("HTTP 404 ")) created.current = null;
-      setError(err instanceof Error ? err.message : "Launch failed");
+      setError(err instanceof Error ? launchErrorText(err) : "Launch failed");
       settle();
     }
   }

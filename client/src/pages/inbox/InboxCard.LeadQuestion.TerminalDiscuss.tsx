@@ -22,7 +22,9 @@ import { Terminal as TerminalIcon } from "lucide-react";
  * `LaunchCTA`/`ResumeCTA`'s `prewarmPty` — the WS upgrade is the
  * authoritative pty creation path; `/spawn` only shaves the latency of the
  * first connect). Failure is non-fatal: we still navigate, since the WS
- * upgrade will create the pty anyway.
+ * upgrade will create the pty anyway. For a task that goes to the chat the
+ * server answers 409 `chat_target` and creates no terminal (FR-01.86 unit 3,
+ * E-11): the task page then opens on the conversation.
  */
 async function prewarmPty(taskId: string): Promise<void> {
   try {

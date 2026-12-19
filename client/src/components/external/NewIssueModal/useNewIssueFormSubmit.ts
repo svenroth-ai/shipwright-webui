@@ -21,6 +21,7 @@ import {
   type ActionDefinition,
   type PhaseDefinition,
 } from "../../../lib/externalApi";
+import { commandsOf, launchErrorText } from "../../../lib/launchResult";
 import type { AutonomyValue } from "../AutonomyToggle";
 import type { RuntimeValue } from "../RuntimeToggle";
 import type { RenderableParamSchema } from "../../../types/action-schema";
@@ -199,11 +200,13 @@ export function useNewIssueFormSubmit(input: UseNewIssueFormSubmitInput) {
           );
           if (reviewModel) body.codexReviewModel = reviewModel;
         }
-        const { commands } = await launchExternalTask(task.taskId, body);
+        const commands = commandsOf(await launchExternalTask(task.taskId, body)); // null: the server started the chat
         input.onTaskCreated?.();
 
         // ADR-068-A1 handoff: sessionStorage is the auto-launch channel.
         // Fallback to clipboard if sessionStorage is disabled (privacy mode).
+        // A chat answer has no command: nothing is stored, copied or typed (FR-01.86 unit 3, E-3).
+        if (commands) {
         try {
           if (typeof window !== "undefined") {
             window.sessionStorage.setItem(
@@ -233,10 +236,11 @@ export function useNewIssueFormSubmit(input: UseNewIssueFormSubmitInput) {
             );
           }
         }
+        }
         input.onOpenChange(false);
         navigate(`/tasks/${task.taskId}`);
       } catch (err) {
-        input.setError(String(err));
+        input.setError(launchErrorText(err));
       } finally {
         input.setSubmitting(false);
         inFlightRef.current = false;

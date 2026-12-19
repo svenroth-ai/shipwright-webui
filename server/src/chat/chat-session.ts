@@ -94,6 +94,9 @@ export class ChatSession {
 
   get isEmpty(): boolean { return this.items.length === 0; }
 
+  /** A user message was accepted into this conversation (E-6: the start text goes only into one that has none). */
+  get hasUserMessage(): boolean { return this.items.some((i) => i.kind === "user"); }
+
   /** Retained bytes of the whole conversation (E-13). */
   get retainedBytes(): number { return this.budget.total; }
 

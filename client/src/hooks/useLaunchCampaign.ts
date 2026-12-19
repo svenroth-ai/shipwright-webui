@@ -20,6 +20,7 @@ import { useQueryClient } from "@tanstack/react-query";
 
 import { createTask, type CopyCommandForms } from "../lib/externalApi";
 import { launchCampaignRun } from "../lib/campaignsApi";
+import { commandsOf, type LaunchAnswerLike } from "../lib/launchResult";
 
 export interface LaunchCampaignArgs {
   project: { id: string; path: string };
@@ -32,7 +33,8 @@ export type LaunchCampaignResult =
   | {
       ok: true;
       taskId: string;
-      commands: CopyCommandForms;
+      /** null = the server started the chat: there is no command (FR-01.86 unit 3). */
+      commands: CopyCommandForms | null;
       /** false = the server launched without checking the scheduler's dependency
        *  graph (readiness unavailable / timed out) — fail-open, reported not hidden. */
       readinessChecked?: false;
@@ -50,7 +52,7 @@ export interface LaunchCampaignDeps {
   launch: (
     taskId: string,
     slug: string,
-  ) => Promise<{ task: { taskId: string }; commands: CopyCommandForms }>;
+  ) => Promise<LaunchAnswerLike>;
   /** Auto-launch channel; defaults to the sessionStorage handoff TaskDetailPage reads. */
   handoff?: (taskId: string, commands: CopyCommandForms) => void;
 }
@@ -81,7 +83,7 @@ export interface CampaignTaskLaunchArgs {
   project: { id: string; path: string };
   title: string;
   runtime?: "claude" | "codex";
-  performLaunch: (taskId: string) => Promise<{ commands: CopyCommandForms; readinessChecked?: false }>;
+  performLaunch: (taskId: string) => Promise<LaunchAnswerLike>;
 }
 export interface CampaignTaskLaunchDeps {
   create: LaunchCampaignDeps["create"];
@@ -110,12 +112,12 @@ export async function launchCampaignTask(
     };
   }
 
-  let commands: CopyCommandForms;
+  let commands: CopyCommandForms | null;
   let readinessChecked: false | undefined;
   try {
     const result = await args.performLaunch(taskId);
-    commands = result.commands;
-    readinessChecked = result.readinessChecked;
+    commands = commandsOf(result);
+    readinessChecked = "readinessChecked" in result ? result.readinessChecked : undefined;
   } catch (err) {
     return {
       ok: false,
@@ -124,7 +126,7 @@ export async function launchCampaignTask(
     };
   }
 
-  (deps.handoff ?? writePendingAutoLaunch)(taskId, commands);
+  if (commands) (deps.handoff ?? writePendingAutoLaunch)(taskId, commands); // a chat answer: nothing to hand to a terminal
   return readinessChecked === false
     ? { ok: true, taskId, commands, readinessChecked }
     : { ok: true, taskId, commands };

@@ -1,0 +1,159 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-19-chat-task-integration",
+    "date": "2026-12-19",
+    "unit": {
+      "status": "passed",
+      "passed": 7566,
+      "skipped": 54,
+      "total": 7620
+    },
+    "integration": {
+      "status": "not_run"
+    },
+    "pgtap": {
+      "status": "not_run"
+    },
+    "e2e": {
+      "status": "passed",
+      "passed": 24,
+      "skipped": 0,
+      "total": 24
+    },
+    "design_fidelity": {
+      "status": "not_run"
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "AC-1 Settings: Terminal or Chat under Open tasks as is saved at once and a task page opened afterwards uses it; Terminal when nothing was chosen",
+          "disposition": "tested",
+          "evidence": "client/src/components/settings/TaskViewSettingRows.test.tsx, TerminalSettingsCard.test.tsx, server/src/routes/settings-taskview.test.ts, client/e2e/flows/chat-start.spec.ts (PASSED)"
+        },
+        {
+          "behavior": "AC-2 Start in the header starts the chat with the task's start command as first message, same text as the terminal launch; button gone afterwards",
+          "disposition": "tested",
+          "evidence": "server/src/external/launch/__tests__/chat-target.routes.test.ts, server/src/external/launch/__tests__/chat-target.e5.test.ts, client/src/components/external/TaskDetailHeader/chatMode.test.tsx, client/e2e/flows/chat-start.spec.ts (PASSED)"
+        },
+        {
+          "behavior": "AC-3 a start from a card, the new-task dialog, the wizard, campaign, pipeline continue or scoped iterate box starts in the chat and opens the task page",
+          "disposition": "tested",
+          "evidence": "client/src/lib/launchResult.test.ts, client/src/components/wizard/IntentWizard/useWizardLaunch.test.ts, client/src/components/shipslog/ScopedIteratePromptbox.test.tsx, client/src/lib/campaignsApi.test.ts, client/e2e/flows/chat-start.spec.ts (PASSED)"
+        },
+        {
+          "behavior": "AC-4 a task without a start command or an already started task sends nothing and starts no process",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-server-start.test.ts, server/src/external/launch/__tests__/chat-target.routes.test.ts, client/e2e/flows/chat-start.spec.ts (PASSED)"
+        },
+        {
+          "behavior": "AC-5 no Resume button and no Copy Resume command; a failed launch offers Start again; the design gate offers Open chat",
+          "disposition": "tested",
+          "evidence": "client/src/components/external/TaskDetailHeader/chatMode.test.tsx, launchGuards.chat.test.tsx, server/src/external/launch/__tests__/chat-target.routes.test.ts, client/e2e/flows/chat-start.spec.ts (PASSED)"
+        },
+        {
+          "behavior": "AC-6 a chat that cannot start shows the reason in words, the task does not move to awaiting launch, nothing is left running",
+          "disposition": "tested",
+          "evidence": "server/src/external/launch/__tests__/chat-target.routes.test.ts, client/src/components/external/NewIssueModal/launch-chat-refusal.test.tsx, client/e2e/flows/chat-start.spec.ts (PASSED)"
+        },
+        {
+          "behavior": "AC-7 a button that would create a terminal in advance creates none for a chat task and opens the task page",
+          "disposition": "tested",
+          "evidence": "server/src/terminal/terminal-prewarm-chat.test.ts, client/src/components/external/TerminalLaunchButton.chat.test.tsx, AnswerInTerminalButton.chat.test.tsx (PASSED)"
+        },
+        {
+          "behavior": "AC-8 terminal view, absent setting, Codex task or claimed task: command strings as before and no chat started",
+          "disposition": "tested",
+          "evidence": "server/src/external/launch/__tests__/chat-target.routes.test.ts, server/src/external/launch/__tests__/chat-target.branches.test.ts, client/e2e/flows/35-no-chat-panel.spec.ts (PASSED)"
+        },
+        {
+          "behavior": "AC-9 Start pressed twice or from two tabs sends the start command once",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-server-start.test.ts, client/e2e/flows/chat-start.spec.ts (PASSED)"
+        },
+        {
+          "behavior": "E-12 a stored default mode outside the four allowed values is ignored at start and refused on save (no mode that skips all checks)",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-server-start.test.ts, server/src/routes/settings-taskview.test.ts (PASSED)"
+        },
+        {
+          "behavior": "E-10 a launch request the origin guard refuses starts no chat, sends nothing and patches nothing",
+          "disposition": "tested",
+          "evidence": "server/src/external/launch/__tests__/chat-target.routes.test.ts (PASSED)"
+        },
+        {
+          "behavior": "E-4/E-5 only a reproducible action goes to chat; the start text equals the positional argument of the terminal command",
+          "disposition": "tested",
+          "evidence": "server/src/core/action-start-text.test.ts, server/src/external/launch/__tests__/chat-target.e5.test.ts (PASSED)"
+        },
+        {
+          "behavior": "E-6/E-22 the start text goes only into a fresh session; a fork, a resume or a second start after the process ended sends nothing and spawns nothing",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-server-start.test.ts (PASSED)"
+        },
+        {
+          "behavior": "E-16 empty chat hint: Press Start only for a task that will send a start command",
+          "disposition": "tested",
+          "evidence": "client/src/lib/launchResult.test.ts, client/src/components/chat/ChatPane.start.test.tsx (PASSED)"
+        },
+        {
+          "behavior": "E-21 untrusted folder: refusal offers Open in terminal and shows the terminal for this task",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/chat-start.spec.ts (PASSED)"
+        },
+        {
+          "behavior": "E-3 launch result mirror between server and client stays identical",
+          "disposition": "tested",
+          "evidence": "server/src/test/launch-result-mirror.test.ts (PASSED)"
+        },
+        {
+          "behavior": "One audit writer per data folder for the operator route guard",
+          "disposition": "tested",
+          "evidence": "server/src/lib/operator-route-guard.rotation.test.ts (PASSED)"
+        },
+        {
+          "behavior": "Integration: launch route, chat engine, socket, page and stand-in CLI compose in a real browser (start from header, card and dialog)",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/chat-start.spec.ts, client/e2e/flows/chat-engine-ws.spec.ts (PASSED)",
+          "category": "integration"
+        },
+        {
+          "behavior": "E-13 a plugin slash command with argument and brief sent as one chat message is executed by the real CLI",
+          "disposition": "untestable",
+          "reason_code": "requires-external-nondeterministic-service",
+          "evidence": "server/src/chat/chat-cli-contract.live.test.ts, run by hand against CLI 2.1.353, result in the spec"
+        }
+      ],
+      "counts": {
+        "testable": 18,
+        "tested": 18,
+        "untestable": 1,
+        "untested_testable": 0
+      },
+      "enumeration_basis": {
+        "acs": 9,
+        "covered_acs": 9
+      }
+    },
+    "surface_verification": {
+      "surface": "web",
+      "runner": "npm.cmd --prefix client run test:e2e:chromium -- e2e/flows/chat-start.spec.ts e2e/flows/chat-pane.spec.ts e2e/flows/chat-engine-ws.spec.ts e2e/flows/35-no-chat-panel.spec.ts",
+      "exit_code": 0,
+      "tests_run": 24,
+      "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\chat-task-integration\\.shipwright\\runs\\iterate-2026-12-19-chat-task-integration\\surface_verification.log",
+      "timestamp": "2026-12-19T22:31:26.826Z",
+      "attempts": 1
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-19-chat-task-integration",
+    "commit": "38cf3421bbadc12bb8517ba0d6c0c50da8ed441b",
+    "dirty": true,
+    "base": null,
+    "release": null
+  }
+}

@@ -1,7 +1,9 @@
 /*
  * LaunchCTA — extracted from TaskDetailHeader (Campaign C / C6).
  *
- * Renders the Launch button (primary teal, like Resume and Retry). Owned concerns:
+ * Renders the Launch button (primary teal, like Resume and Retry); in chat view the same
+ * button is "Start" (FR-01.86 unit 3): the server starts the chat and sends the start
+ * text, nothing is dispatched to a terminal. Owned concerns:
  *   - `handleLaunch` posts /launch (resume=false), dispatches into the
  *     LaunchCoordinator, fire-and-forget /spawn prewarm.
  *   - Transient "Sent — terminal opening" label.
@@ -21,16 +23,14 @@
  * a time — behaviorally identical to the pre-split shared instance.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Terminal as TerminalIcon } from "lucide-react";
+import { Play, Terminal as TerminalIcon } from "lucide-react";
 
 import type { ExternalTask } from "../../../lib/externalApi";
 import { useLaunchTask } from "../../../hooks/useLaunchTask";
 import { describePrewarmFailure } from "../../../lib/prewarmIssue";
 import { DROPPED_LAUNCH, useLaunchCoordinator } from "../../../contexts/LaunchCoordinatorContext";
 import { useTaskViewContext } from "../../../contexts/TaskViewContext";
-
-/** FR-01.86 E-12: a task shown as chat starts no terminal. */
-export const CHAT_LAUNCH_REASON = "This task runs as a chat";
+import { launchErrorText, routeLaunchResult } from "../../../lib/launchResult";
 
 export interface LaunchCTAProps {
   task: ExternalTask;
@@ -66,9 +66,10 @@ async function prewarmPty(taskId: string): Promise<string | null> {
 export function LaunchCTA({ task, onError }: LaunchCTAProps) {
   const launchMut = useLaunchTask();
   const coord = useLaunchCoordinator();
-  const view = useTaskViewContext().view;
+  const taskView = useTaskViewContext();
+  const view = taskView.view;
   const asChat = view === "chat";
-  const notTerminal = view !== "terminal"; // chat, or still deciding (settings loading): a click now could build a terminal the chat then blocks
+  const deciding = view === "pending"; // settings loading: a click now could start the wrong surface
   const [copiedLabel, setCopiedLabel] = useState<string | null>(null);
   const copyResetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -92,31 +93,32 @@ export function LaunchCTA({ task, onError }: LaunchCTAProps) {
   // upgrade is authoritative pty creation. Decoupling means dispatch
   // fires immediately even if prewarm hangs.
   const handleLaunch = useCallback(async () => {
-    if (notTerminal) return; // E-12: neither the prewarm spawn nor the launch request
+    if (deciding) return; // neither the prewarm spawn nor the launch request
     onError(null);
     if (launchMut.isPending || coord.pendingLaunch) return;
     try {
-      const { commands } = await launchMut.mutateAsync({
+      const result = await launchMut.mutateAsync({
         taskId: task.taskId,
         resume: false,
       });
+      // The server's answer decides (E-3): chat shown / reload asked for, or the terminal path as before.
+      if (routeLaunchResult(result, taskView) !== "terminal" || !("commands" in result)) return;
       // DROPPED_LAUNCH = (the person left this task while the request ran): nothing launches, so nothing to flash or prewarm.
-      if (coord.dispatchAutoLaunch(commands, false) === DROPPED_LAUNCH) return;
+      if (coord.dispatchAutoLaunch(result.commands, false) === DROPPED_LAUNCH) return;
       flashCopied("Launching…");
       void prewarmPty(task.taskId).then((issue) => {
         if (issue) onError(issue);
       });
     } catch (err) {
-      onError(err instanceof Error ? err.message : String(err));
+      onError(asChat ? launchErrorText(err) : err instanceof Error ? err.message : String(err));
     }
-  }, [launchMut, task.taskId, flashCopied, coord, onError, notTerminal]);
+  }, [launchMut, task.taskId, flashCopied, coord, onError, deciding, asChat, taskView]);
 
   return (
     <button
       type="button"
       onClick={() => void handleLaunch()}
-      disabled={notTerminal || launchMut.isPending || coord.pendingLaunch !== null}
-      title={asChat ? CHAT_LAUNCH_REASON : undefined}
+      disabled={deciding || launchMut.isPending || coord.pendingLaunch !== null}
       className="sw-btn inline-flex min-h-11 items-center gap-1.5 rounded-[var(--radius-button,8px)] px-2.5 py-1 text-[12px] font-semibold text-white shadow-sm transition disabled:opacity-50 disabled:cursor-not-allowed disabled:saturate-50 md:min-h-0 md:gap-2 md:px-4 md:py-1.5 md:text-[13px]"
       style={{ background: "var(--btn-primary-bg)" }}
       onMouseEnter={(ev) => {
@@ -125,13 +127,15 @@ export function LaunchCTA({ task, onError }: LaunchCTAProps) {
       onMouseLeave={(ev) => {
         ev.currentTarget.style.background = "var(--btn-primary-bg)";
       }}
-      data-testid="cta-launch-in-terminal"
+      data-testid={asChat ? "cta-start-task" : "cta-launch-in-terminal"}
       data-tone="primary"
-      aria-label="Launch — auto-execute in embedded terminal"
+      aria-label={asChat ? "Start - begin this task in the chat" : "Launch — auto-execute in embedded terminal"}
     >
-      <TerminalIcon size={14} />
+      {asChat ? <Play size={14} /> : <TerminalIcon size={14} />}
       {launchMut.isPending
-        ? "Preparing…"
+        ? asChat ? "Starting…" : "Preparing…"
+        : asChat
+        ? "Start"
         : copiedLabel === "Launching…"
         ? "Sent — terminal opening"
         : "Launch"}

@@ -21,7 +21,7 @@ import type { CodexTaskObserver } from "./core/codex-task-observer.js";
 import { createSetupAccess } from "./core/setup-access.js";
 import type { TrustedOriginPolicy } from "./lib/resolveTrustedOrigins.js";
 import { wireAssistantStart, type AssistantStartWiring } from "./external/assistant-start/wiring.js";
-import { fileOperatorRouteAudit } from "./lib/operator-route-guard.js";
+import { sharedOperatorRouteAudit } from "./lib/operator-route-guard.js";
 import { registerLearningLineRoutes } from "./routes/org-learning-lines.js";
 import { registerLearningFoldRoute } from "./routes/org-learnings.js";
 import { registerApprovalRoutes } from "./routes/org-approvals.js";
@@ -156,7 +156,7 @@ export function buildExternalRoutesArgs(deps: ExternalRoutesWiringDeps): CreateE
  */
 function wireOperatorRoutes(deps: ExternalRoutesWiringDeps, policy: TrustedOriginPolicy, skillCheckLedger: SkillCheckLedger): AssistantStartWiring {
   const { config, sdkSessionsStore, ptyManager, sessionWatcher, honoHost } = deps;
-  const audit = fileOperatorRouteAudit(config.registryDir);
+  const audit = sharedOperatorRouteAudit(config.registryDir); // shared with the chat wiring
   const start = wireAssistantStart({
     store: sdkSessionsStore,
     ptyManager,

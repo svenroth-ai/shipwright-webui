@@ -57,7 +57,7 @@ export function headerMenuEntries(p: HeaderMenuItemsProps): HeaderMenuEntry[] {
     { id: "rename", label: "Rename", icon: Pencil, run: p.onRename },
     { id: "edit-task", label: "Edit task", icon: SquarePen, run: p.onEditTask },
     { id: "copy-uuid", label: "Copy session UUID", icon: Clipboard, run: p.onCopyUuid, when: "frame", copies: true },
-    p.task.state !== "draft" && {
+    p.task.state !== "draft" && !p.chat && { // a chat has no resume command: writing a message resumes the session
       id: "copy-resume-command", label: "Copy Resume command", icon: Clipboard, run: p.onCopyResumeCommand, when: "frame", copies: true,
     },
     { id: "move-project", label: "Move to project…", icon: Folder, run: p.onOpenProjectPicker, when: "delayed" },

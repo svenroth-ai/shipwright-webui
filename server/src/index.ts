@@ -773,6 +773,7 @@ if (isMainModule) {
         scrollbackDirHint: config.terminalScrollbackDir,
         allowedOrigins: corsOriginPolicy.isAllowed,
         centralRootFor: (t) => centralRootForTask(t, () => projectManager.getAll()),
+        getProjectById: (id) => { const p = projectManager.getById(id); return p && !p.synthesized ? { id: p.id, name: p.name, path: p.path, profile: p.profile, shared: p.shared } : undefined; }, // FR-01.86 E-11: the prewarm reads the task's stored action
       })(app);
 
       // Section 03 — boot-time profile coherence check (plan § 2.1 matrix).

@@ -11,15 +11,18 @@
  */
 
 import { useCallback, useMemo, useState, type MouseEvent } from "react";
-import { Terminal as TerminalIcon } from "lucide-react";
+import { MessageSquare, Terminal as TerminalIcon } from "lucide-react";
 
 import { useLaunchTask } from "../../../hooks/useLaunchTask";
 import { workSessionRunning } from "../../../lib/workSession";
 import { OpenTerminalButton } from "../OpenTerminalButton";
 import type { CopyCommandForms, ExternalTask } from "../../../lib/externalApi";
+import { routeLaunchResult } from "../../../lib/launchResult";
+import { useTaskViewContext } from "../../../contexts/TaskViewContext";
 
 export function AnswerInTerminalButton({ task }: { task: ExternalTask }) {
   const launchMut = useLaunchTask();
+  const taskView = useTaskViewContext();
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -37,6 +40,8 @@ export function AnswerInTerminalButton({ task }: { task: ExternalTask }) {
           taskId: task.taskId,
           resume: true,
         });
+        // The server's answer decides (E-3): a chat has no command to copy.
+        if (routeLaunchResult(result, taskView) !== "terminal" || !("commands" in result)) return;
         const command = pickBubbleCommand(result.commands, platform);
         await writeBubbleClipboard(command);
         setCopied(true);
@@ -45,11 +50,28 @@ export function AnswerInTerminalButton({ task }: { task: ExternalTask }) {
         setError(err instanceof Error ? err.message : String(err));
       }
     },
-    [launchMut, task.taskId, platform],
+    [launchMut, task.taskId, platform, taskView],
   );
 
   // FR-01.82: no resume command while the assistant-started session runs.
   if (workSessionRunning(task)) return <OpenTerminalButton taskId={task.taskId} />;
+
+  // In a chat the question is answered in the chat itself: no resume command, no launch (FR-01.86 unit 3, E-15).
+  if (taskView.view === "chat") {
+    return (
+      <button
+        type="button"
+        onClick={(ev) => { ev.stopPropagation(); taskView.showWorkspace(); }}
+        className="inline-flex items-center justify-center gap-1.5 font-semibold text-white transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+        style={{ borderRadius: "var(--radius-button, 8px)", background: "var(--color-primary, #6b5e56)", padding: "5px 12px", fontSize: "12px", fontWeight: 600 }}
+        aria-label="Open the chat to answer"
+        data-testid="askuser-open-chat"
+      >
+        <MessageSquare size={13} />
+        <span className="leading-none">Open chat</span>
+      </button>
+    );
+  }
 
   return (
     <div className="flex items-center gap-2">

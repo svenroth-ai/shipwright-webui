@@ -261,21 +261,20 @@ test.describe("chat pane", () => {
   });
 
   // @covers FR-01.86
-  test("in chat mode the header Launch and Resume are disabled with the reason, and the chat still starts (E-12)", async ({ page, request }) => {
+  test("in chat mode the header offers Start, never Launch or Resume, and the chat still starts", async ({ page, request }) => {
     test.setTimeout(120_000);
     await withTask(request, "Chat pane header buttons", true, async (taskId) => {
       await open(page, taskId);
       await expect(page.getByTestId("chat-input")).toBeEnabled({ timeout: 15_000 });
-      const launch = page.getByTestId("cta-launch-in-terminal");
-      await expect(launch).toBeVisible();
-      await expect(launch).toBeDisabled();
-      await expect(launch).toHaveAttribute("title", "This task runs as a chat");
+      const start = page.getByTestId("cta-start-task");
+      await expect(start).toBeVisible();
+      await expect(start).toBeEnabled();
+      await expect(start).toHaveText("Start");
+      await expect(page.getByTestId("cta-launch-in-terminal")).toHaveCount(0);
       await say(page, "hello");
       await expect(page.getByTestId("chat-text").last()).toContainText("Hello from the stand-in", { timeout: 20_000 });
-      const cta = page.getByTestId("cta-launch-in-terminal").or(page.getByTestId("cta-copy-resume-command")).first();
-      await expect(cta).toBeVisible();
-      await expect(cta).toBeDisabled();
-      await expect(cta).toHaveAttribute("title", "This task runs as a chat");
+      await expect(page.getByTestId("cta-launch-in-terminal")).toHaveCount(0);
+      await expect(page.getByTestId("cta-copy-resume-command")).toHaveCount(0);
       await expect(page.getByTestId("embedded-terminal")).toHaveCount(0);
     });
   });

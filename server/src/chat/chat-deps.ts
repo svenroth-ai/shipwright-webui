@@ -35,6 +35,8 @@ export interface ChatDeps {
   resolveCli(): { ok: true; file: string; prefix: string[]; version: ClaudeVersionInfo | null } | { ok: false; reason: string };
   /** The `taskView` setting, read fresh: a start is refused unless it says "chat". */
   taskView(): Promise<"terminal" | "chat" | undefined>;
+  /** Settings `chatDefaultMode` (E-12): the permission mode of a chat started without a choice. Absent in tests. */
+  chatDefaultMode?(): Promise<string | undefined>;
   spawn: ChatSpawnFn;
   env(): NodeJS.ProcessEnv;
   now(): number;

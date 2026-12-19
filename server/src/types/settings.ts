@@ -55,4 +55,9 @@ export interface GlobalSettings {
    * Chat is opt-in; with this absent or "terminal" the chat routes are closed.
    */
   taskView?: 'terminal' | 'chat';
+  /**
+   * FR-01.86 (E-12) - the permission mode of a chat started without a choice in the message field.
+   * Never a mode that skips all permission checks. Absent = "default" (ask before edits).
+   */
+  chatDefaultMode?: 'default' | 'acceptEdits' | 'auto' | 'plan';
 }

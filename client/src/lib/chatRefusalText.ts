@@ -4,7 +4,7 @@
  * server code fails the type check here, and a test pins that every entry is non-empty. An unknown
  * code (a newer server) gets the fallback, never a blank pane.
  */
-import type { ChatEndReason, ChatErrorCode } from "../../types/chatWire";
+import type { ChatEndReason, ChatErrorCode } from "../types/chatWire";
 
 export const ERROR_TEXT: Record<ChatErrorCode, string> = {
   chat_disabled: "Chat is switched off in the settings. Reload the page to see the task as a terminal.",
@@ -90,10 +90,9 @@ export interface UpgradeRefusal { code: string; text: string; final: boolean }
 /** The answer of a plain GET of the socket route after a failed connect: a known refusal, or null (transient). */
 export function parseUpgradeRefusal(status: number, body: unknown): UpgradeRefusal | null {
   if (status < 400 || typeof body !== "object" || body === null) return null;
-  const { error, reason, detail } = body as { error?: unknown; reason?: unknown; detail?: unknown };
+  const { error, reason } = body as { error?: unknown; reason?: unknown };
   if (typeof error !== "string" || !FINAL_UPGRADE.has(error)) return null;
   let text = errorText(error);
   if (error === "operator_route_refused") text = ORIGIN_REASON_TEXT[typeof reason === "string" ? reason : ""] ?? "This page is not allowed to open a chat.";
-  if (error === "folder_not_trusted" && typeof detail === "string" && detail !== "" && detail.length < 200) text = `${text} (${detail})`;
   return { code: error, text, final: true };
 }

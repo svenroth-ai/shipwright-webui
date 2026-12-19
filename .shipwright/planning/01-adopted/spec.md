@@ -2220,6 +2220,15 @@ write surface; gated, path-guarded, and concurrency-safe.
 - (E) Given a chat that cannot start, when the task page opens, then the pane states the reason in plain words instead of showing an empty chat.
 - (E) Given a reply that contains a code block, when the user presses its copy button, then the code is copied to the clipboard, and screens outside the chat that show formatted text are unchanged.
 - (E) Given a phone-sized screen, when the chat is shown, then nothing needs horizontal scrolling and every control is large enough to tap; given a wide screen, then the conversation and the message field sit in a centred column.
+- (E) Given the settings page, when the user picks Terminal or Chat under Open tasks as, then the choice is saved at once and a task page opened afterwards uses it, and Terminal is shown when nothing was ever chosen.
+- (E) Given chat view and a task that was never started, when the user presses Start in the task header, then the chat starts and the start command of the task appears as the first message, the same text a terminal launch passes to Claude, and the button is gone afterwards.
+- (E) Given chat view, when a task is started from a board or list card, the new-task dialog, the wizard, a campaign or master-run button, the pipeline continue flow or the scoped iterate box, then it starts in the chat with its start command as the first message and no terminal is created for it.
+- (E) Given chat view and a task without a start command or a task that was already started, when it is started, then nothing is sent, no process is started and the chat is ready for a typed message.
+- (E) Given chat view, when the task page is shown, then there is no Resume button and no Copy Resume command entry, a failed launch offers Start again, and the design-gate card offers Open chat.
+- (E) Given chat view and a chat that cannot start, when the user presses Start, then the reason is shown in plain words, the task does not move to awaiting launch and nothing is left running.
+- (E) Given chat view and a task that can run as a chat, when a button would create a terminal for it in advance, then no terminal is created and the task page opens instead.
+- (E) Given the task view setting is terminal or absent, or a Codex task or a task an assistant has claimed, when a task is launched, then the command strings are the same as before and no chat is started.
+- (E) Given chat view, when Start is pressed twice or the same task is started from two tabs, then the start command is sent once.
 
 ## Quality Requirements
 

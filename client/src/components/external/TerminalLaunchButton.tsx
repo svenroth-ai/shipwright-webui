@@ -35,6 +35,8 @@ import { Copy, Terminal as TerminalIcon } from "lucide-react";
 
 import type { CopyCommandForms, ExternalTask } from "../../lib/externalApi";
 import { useLaunchTask } from "../../hooks/useLaunchTask";
+import { commandsOf, launchErrorText } from "../../lib/launchResult";
+import { handOffToTaskPage } from "./terminalLaunchHandoff";
 
 export type TerminalLaunchVariant = "primary" | "compact" | "inline" | "solid";
 export type TerminalLaunchSize = "md" | "xs";
@@ -104,37 +106,19 @@ export function TerminalLaunchButton({
   const copy = useCallback(async () => {
     setError(null);
     try {
-      const result = await launchMut.mutateAsync({ taskId: task.taskId, resume: wantResume });
-      // Hand the commands to the TaskDetail page via sessionStorage.
-      try {
-        if (typeof window !== "undefined") {
-          window.sessionStorage.setItem(
-            `webui:pending-auto-launch:${task.taskId}`,
-            JSON.stringify({
-              commands: result.commands,
-              resume: wantResume,
-              ts: Date.now(),
-            }),
-          );
-        }
-      } catch {
-        // sessionStorage disabled (privacy mode) — fall back to clipboard
-        // so the user can still paste manually.
-        try {
-          const command = pickCommand(result.commands, detectedPlatform);
-          await writeClipboard(command);
+      const commands = commandsOf(await launchMut.mutateAsync({ taskId: task.taskId, resume: wantResume }));
+      // Hand the commands to the TaskDetail page via sessionStorage; a chat answer (null) has none, the page opens on the conversation.
+      if (commands) {
+        const copiedByFallback = await handOffToTaskPage(task.taskId, commands, wantResume, (c) => pickCommand(c, detectedPlatform));
+        if (copiedByFallback) {
           setCopied(true);
           window.setTimeout(() => setCopied(false), 1500);
-        } catch {
-          /* ignore — best effort */
         }
       }
-      // Navigate to TaskDetail. The page's mount-effect reads the
-      // sessionStorage entry, dispatches into LaunchCoordinator, and
-      // EmbeddedTerminal sends the WS data-frame.
+      // Navigate to TaskDetail (its mount-effect reads the sessionStorage entry and dispatches it).
       navigate(`/tasks/${task.taskId}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(launchErrorText(err));
     }
   }, [launchMut, task.taskId, wantResume, detectedPlatform, navigate]);
 
@@ -265,35 +249,4 @@ function detectPlatform(): "windows" | "posix" {
 
 function pickCommand(commands: CopyCommandForms, platform: "windows" | "posix"): string {
   return platform === "windows" ? commands.powershell : commands.posix;
-}
-
-async function writeClipboard(text: string): Promise<void> {
-  // ADR-067 regression note: when launch fires from inside the
-  // embedded-terminal pane, focus can briefly leave the document during
-  // React's pending-state re-render → `clipboard.writeText` rejects
-  // with NotAllowedError. Catch + fall back so the command still lands
-  // in the clipboard.
-  if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-    try {
-      await navigator.clipboard.writeText(text);
-      return;
-    } catch (err) {
-      console.warn("clipboard.writeText failed, falling back to textarea:", err);
-      // fall through
-    }
-  }
-  const textarea = document.createElement("textarea");
-  textarea.value = text;
-  textarea.style.position = "fixed";
-  textarea.style.opacity = "0";
-  textarea.style.left = "-9999px";
-  document.body.appendChild(textarea);
-  textarea.focus();
-  textarea.select();
-  try {
-    const ok = document.execCommand("copy");
-    if (!ok) throw new Error("execCommand('copy') returned false");
-  } finally {
-    document.body.removeChild(textarea);
-  }
 }

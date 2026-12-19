@@ -9,7 +9,7 @@
  * HONO_HOST wildcard) the Origin proves nothing, so chat is refused outright, and
  * both chat routes are off unless the `taskView` setting says "chat".
  */
-import type { MiddlewareHandler } from "hono";
+import type { Context, MiddlewareHandler } from "hono";
 
 import { createOperatorRouteGuard, type OperatorRouteAuditSink } from "../lib/operator-route-guard.js";
 import type { TrustedOriginPolicy } from "../lib/resolveTrustedOrigins.js";
@@ -36,5 +36,26 @@ export function createChatGuard(deps: ChatGuardDeps): MiddlewareHandler {
       await next();
     });
     return verdict ?? reply;
+  };
+}
+
+/**
+ * The same decision as `createChatGuard`'s origin half, for a route that is not a chat route but may START a chat (the task launch,
+ * FR-01.86 unit 3): true only when the policy does not trust any origin and the operator route guard passes the request. A refusal
+ * (or an audit line that cannot be written) answers false, never an error: the caller then takes its non-chat path.
+ */
+export function createChatOriginVerdict(deps: Pick<ChatGuardDeps, "policy" | "audit">): (c: Context) => Promise<boolean> {
+  const operator = createOperatorRouteGuard({ policy: deps.policy, audit: deps.audit });
+  return async (c) => {
+    if (deps.policy.mode === "any") return false;
+    let passed = false;
+    try {
+      await operator(c, async () => {
+        passed = true;
+      });
+    } catch {
+      return false;
+    }
+    return passed;
   };
 }

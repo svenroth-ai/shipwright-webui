@@ -139,6 +139,18 @@ describe("launchWizardDoor — fails CLOSED (never a half-launch)", () => {
     if (!res.ok) expect(res.detail).toMatch(/unknown_action_id/);
     expect(d.navigate).not.toHaveBeenCalled();
   });
+
+  // @covers FR-01.86
+  it("a chat refusal is named in words, not as the raw HTTP body", async () => {
+    const d = deps({
+      launch: vi.fn(async () => {
+        throw new Error('HTTP 409 /api/external/tasks/t/launch: {"error":"folder_not_trusted"}');
+      }),
+    });
+    const res = await launchWizardDoor(NEW_REQ, d);
+    expect(res).toMatchObject({ ok: false, reason: "launch_failed" });
+    if (!res.ok) { expect(res.detail).toContain("trust"); expect(res.detail).not.toContain("HTTP 409"); }
+  });
 });
 
 describe("sessionStorage handoff — round-trip with the TaskDetailPage consumer", () => {

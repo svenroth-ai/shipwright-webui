@@ -20,7 +20,7 @@ import { hasLaunchedBefore } from "../../../lib/taskLifecycle";
 import { resolveLaunchFailure, watchedJsonlPath } from "../../../lib/launchFailure";
 import { useTaskViewContext } from "../../../contexts/TaskViewContext";
 import { LaunchFailureNotice } from "../LaunchFailureNotice";
-import { CHAT_LAUNCH_REASON } from "./LaunchCTA";
+import { launchErrorText, routeLaunchResult } from "../../../lib/launchResult";
 
 export function LaunchFailureRecovery({
   task,
@@ -31,22 +31,25 @@ export function LaunchFailureRecovery({
 }) {
   const launchMut = useLaunchTask();
   const coord = useLaunchCoordinator();
-  const view = useTaskViewContext().view;
-  const notTerminal = view !== "terminal"; // a chat (or a view still being decided) has no terminal to receive a launch (E-12)
+  const taskView = useTaskViewContext();
+  const view = taskView.view;
+  const asChat = view === "chat";
+  const deciding = view === "pending"; // settings loading: a click now could start the wrong surface
   const failure = resolveLaunchFailure({ source: "task", state: task.state });
 
   const recover = useCallback(
     async (resume: boolean) => {
       onError?.(null);
-      if (notTerminal || launchMut.isPending || coord.pendingLaunch) return;
+      if (deciding || launchMut.isPending || coord.pendingLaunch) return;
       try {
-        const { commands } = await launchMut.mutateAsync({ taskId: task.taskId, resume });
-        coord.dispatchAutoLaunch(commands, resume);
+        const result = await launchMut.mutateAsync({ taskId: task.taskId, resume });
+        // The server's answer decides (E-3): in the chat "Start again" ends with the chat shown, nothing dispatched.
+        if (routeLaunchResult(result, taskView) === "terminal" && "commands" in result) coord.dispatchAutoLaunch(result.commands, resume);
       } catch (err) {
-        onError?.(err instanceof Error ? err.message : String(err));
+        onError?.(asChat ? launchErrorText(err) : err instanceof Error ? err.message : String(err));
       }
     },
-    [launchMut, coord, task.taskId, onError, notTerminal],
+    [launchMut, coord, task.taskId, onError, deciding, asChat, taskView],
   );
 
   if (!failure) return null;
@@ -59,15 +62,18 @@ export function LaunchFailureRecovery({
       failure={failure}
       path={task.state === "jsonl_missing" ? watchedJsonlPath(task.sessionUuid) : undefined}
       busy={busy}
-      locked={notTerminal}
-      lockedTitle={view === "chat" ? CHAT_LAUNCH_REASON : undefined}
-      lockedNote={view === "chat" ? "This task runs as a chat. Write in the chat to continue." : undefined}
-      actions={{
-        // launch_failed: Retry re-runs the funnel (fresh only if the session-id
-        // was never consumed; else Resume the existing session).
-        retry: { onClick: () => void recover(launchedBefore) },
-        resume: { onClick: () => void recover(true) },
-      }}
+      locked={deciding}
+      actions={
+        asChat
+          ? // One action in a chat: "Start again" behaves like Start (a written message resumes the session, so there is no Resume).
+            { retry: { onClick: () => void recover(false), label: "Start again" }, resume: { onClick: () => void recover(false), label: "Start again" } } // each failure lists one of the two
+          : {
+              // launch_failed: Retry re-runs the funnel (fresh only if the session-id
+              // was never consumed; else Resume the existing session).
+              retry: { onClick: () => void recover(launchedBefore) },
+              resume: { onClick: () => void recover(true) },
+            }
+      }
     />
   );
 }

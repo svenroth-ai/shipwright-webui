@@ -27,7 +27,7 @@ import { workSessionRunning } from "../../../lib/workSession";
 import { OpenTerminalButton } from "../OpenTerminalButton";
 import { useLaunchCoordinator } from "../../../contexts/LaunchCoordinatorContext";
 import { useTaskViewContext } from "../../../contexts/TaskViewContext";
-import { CHAT_LAUNCH_REASON } from "../TaskDetailHeader/LaunchCTA";
+import { routeLaunchResult } from "../../../lib/launchResult";
 
 interface Props {
   task: ExternalTask;
@@ -44,9 +44,9 @@ export function DesignGateDecision({ task, onRequestChanges, savedRound }: Props
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const view = useTaskViewContext().view;
+  const taskView = useTaskViewContext();
+  const view = taskView.view;
   const notTerminal = view !== "terminal"; // approving queues a terminal launch: nothing would receive it in a chat (E-12)
-  const lockedTitle = view === "chat" ? CHAT_LAUNCH_REASON : undefined;
   const pending = launchMut.isPending || coord.pendingLaunch !== null;
 
   const dispatchApprove = useCallback(async () => {
@@ -55,18 +55,18 @@ export function DesignGateDecision({ task, onRequestChanges, savedRound }: Props
     try {
       // The EXACT header-Resume path: build the resume command server-side,
       // auto-execute it in the embedded terminal. No orchestrator, no gate write.
-      const { commands } = await launchMut.mutateAsync({
+      const result = await launchMut.mutateAsync({
         taskId: task.taskId,
         resume: true,
       });
-      coord.dispatchAutoLaunch(commands, true);
+      if (routeLaunchResult(result, taskView) === "terminal" && "commands" in result) coord.dispatchAutoLaunch(result.commands, true); // the server's answer decides (E-3)
       setArmed(false);
       setSent(true);
     } catch (err) {
       setArmed(false);
       setError(err instanceof Error ? err.message : String(err));
     }
-  }, [pending, notTerminal, launchMut, task.taskId, coord]);
+  }, [pending, notTerminal, launchMut, task.taskId, coord, taskView]);
 
   // FR-01.82: a running assistant-started session is answered in its terminal; approving would resume into it.
   if (workSessionRunning(task)) {
@@ -86,7 +86,6 @@ export function DesignGateDecision({ task, onRequestChanges, savedRound }: Props
             className="mc-gate-btn mc-gate-btn-primary"
             onClick={() => void dispatchApprove()}
             disabled={pending || notTerminal}
-            title={lockedTitle}
             data-testid="design-gate-approve-confirm"
             autoFocus
           >
@@ -106,24 +105,30 @@ export function DesignGateDecision({ task, onRequestChanges, savedRound }: Props
         </>
       ) : (
         <>
-          <button
-            type="button"
-            className="mc-gate-btn mc-gate-btn-primary"
-            onClick={() => {
-              setError(null);
-              setArmed(true);
-            }}
-            disabled={pending || sent || notTerminal}
-            title={lockedTitle}
-            data-testid="design-gate-approve"
-          >
-            <Check size={15} aria-hidden="true" />
-            {sent ? "Resuming — terminal opening" : "Approve — start building"}
-          </button>
-          {view === "chat" && (
-            <span className="text-[12px] text-[var(--color-muted,#6b7280)]" data-testid="design-gate-chat-note">
-              This task runs as a chat. Approve by writing in the chat.
-            </span>
+          {view === "chat" ? (
+            <>
+              <button type="button" className="mc-gate-btn mc-gate-btn-primary" onClick={taskView.showWorkspace} data-testid="design-gate-open-chat">
+                <MessageSquare size={15} aria-hidden="true" />
+                Open chat
+              </button>
+              <span className="text-[12px] text-[var(--color-muted,#6b7280)]" data-testid="design-gate-chat-note">
+                This task runs as a chat. Approve by writing in the chat.
+              </span>
+            </>
+          ) : (
+            <button
+              type="button"
+              className="mc-gate-btn mc-gate-btn-primary"
+              onClick={() => {
+                setError(null);
+                setArmed(true);
+              }}
+              disabled={pending || sent || notTerminal}
+              data-testid="design-gate-approve"
+            >
+              <Check size={15} aria-hidden="true" />
+              {sent ? "Resuming — terminal opening" : "Approve — start building"}
+            </button>
           )}
           <button
             type="button"

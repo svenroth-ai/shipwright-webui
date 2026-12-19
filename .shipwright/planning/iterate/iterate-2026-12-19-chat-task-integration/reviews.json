@@ -1,0 +1,827 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-19-chat-task-integration",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-19T19:27:20.192742+00:00",
+      "disposition": "closed by reason_code independent-review-follows",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "independent-review-follows"
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "AC-9 (one start only) relies on a \"server-made client id derived from the task id and a per-launch key.\" A per-launch key means each launch call produces a different id, so the existing same-id dedup rule does not protect against two launches of the same task (double-click before the state patch, or two tabs pressing Start concurrently). The idempotency guard must be keyed on the task id (e.g. one in-flight start per task, or `taskId + task revision`), not per-launch.",
+          "suggestion": "In `startFromServer`, make the start single-flight per task id: an in-flight or very recent successful start with the same task id returns the existing result instead of sending again. This also covers the two-tab case in AC-3.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "The client-side prewarm suppression (\"when the setting is chat and the task can run as a chat\") duplicates the server's target decision (`chat-target.ts`) at every prewarm caller. The page's view decision is \"once per mount\" while the server decides per launch, and the plan itself flags this drift. Any mismatch produces the exact defect this unit is meant to remove: a terminal created ahead of the chat, blocking it (AC-7/AC-6 \"a terminal runs for the task\").",
+          "suggestion": "Export one predicate from the server's decision module (or expose the decision via a small endpoint / existing task payload field) and use that everywhere on the client. Don't fork the logic per caller.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "The first message arrives via a server-made client id. If the chat pane is already open (auto-switch after Start, or the task page opened from a board card), the pane may render an optimistic local message or re-fetch on socket frame; a server id it doesn't recognize for the user role could render the first message twice (once optimistic, once from the socket) or out of order.",
+          "suggestion": "Add an assertion in the browser spec that the start command appears exactly once in an already-mounted chat pane, and document how the pane maps server-made user message ids.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "Start text is the unquoted `description` / user-entered content. A description containing newlines or leading `/` becomes a multi-line chat message that the CLI may interpret as a command (and a leading-slash line could invoke an unrelated command). The terminal path had shell-quoting as a natural boundary; the chat path removes it.",
+          "suggestion": "Decide explicitly (and test): either the chat start sends only the command line with the description as a separate non-executed message, or the engine treats a multi-line first message as text, not a command. Record the decision in the live contract test.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "approach",
+          "file": null,
+          "line": null,
+          "finding": "The open risk for custom actions with a literal template (no separable start text) is acknowledged but the fallback \"refused for chat\" is only defined for that branch. The claim-authorized launch path is explicitly excluded from the chat target — fine per AC-8, but ensure the refusal message there tells the operator the switch is on Chat so a silent terminal launch isn't mistaken for the switch being broken.",
+          "suggestion": "Include the refusal wording and the claim-authorized response in the route tests (step 3 already lists them — keep them).",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "TaskDetailPage` reload-notice logic (\"page decided terminal but server answered chat\") is a third place the view is decided. If the settings flip between page mount and launch, this is handled — good — but the same staleness applies to board cards and the new-task dialog, which have no page-level decision and only the response field. Confirm all non-header entry points key their post-launch behavior (tab shown, no prewarm) off `target` in the response, never off a locally cached setting read before the launch.",
+          "suggestion": "One line in the plan: \"post-launch behavior everywhere is driven by the launch response, not the cached setting.\"  The approach itself is sound: keeping the launch route as the single decision point (rather than a chat start route per entry point) is the right call, and the tie-breaker response field is a clean way to reconcile the two deciders. The test strategy is appropriately end-to-end for the medium complexity.  Overall: a well-scoped plan whose main weakness is that the view/target decision lives in three places; tighten idempotency to per-task and unify the target predicate before building.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-19T18:17:21.384334+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Review findings\n\n- **Category: edge-case — Severity: medium**\n  **Finding:** AC-9 (one start only) relies on a \"server-made client id derived from the task id and a per-launch key.\" A per-launch key means each launch call produces a *different* id, so the existing same-id dedup rule does not protect against two launches of the same task (double-click before the state patch, or two tabs pressing Start concurrently). The idempotency guard must be keyed on the task id (e.g. one in-flight start per task, or `taskId + task revision`), not per-launch.\n  **Suggestion:** In `startFromServer`, make the start single-flight per task id: an in-flight or very recent successful start with the same task id returns the existing result instead of sending again. This also covers the two-tab case in AC-3.\n\n- **Category: edge-case — Severity: medium**\n  **Finding:** The client-side prewarm suppression (\"when the setting is chat and the task can run as a chat\") duplicates the server's target decision (`chat-target.ts`) at every prewarm caller. The page's view decision is \"once per mount\" while the server decides per launch, and the plan itself flags this drift. Any mismatch produces the exact defect this unit is meant to remove: a terminal created ahead of the chat, blocking it (AC-7/AC-6 \"a terminal runs for the task\").\n  **Suggestion:** Export one predicate from the server's decision module (or expose the decision via a small endpoint / existing task payload field) and use that everywhere on the client. Don't fork the logic per caller.\n\n- **Category: edge-case — Severity: low**\n  **Finding:** The first message arrives via a server-made client id. If the chat pane is already open (auto-switch after Start, or the task page opened from a board card), the pane may render an optimistic local message or re-fetch on socket frame; a server id it doesn't recognize for the user role could render the first message twice (once optimistic, once from the socket) or out of order.\n  * […truncated]\n\n[openai] 1. **Category** edge-case · **Severity** high  \n   **Finding** AC-9 requires one start across concurrent requests. The plan tests reuse of the same start ID, but two tabs can generate different launch keys and both pass the live-session check before either session is registered. Single-flight process creation can still allow both messages into that process.  \n   **Suggestion** Make the eligibility check and reservation to send the initial message atomic per task in the chat manager. Test two concurrent launch requests with distinct request IDs and assert one process and one initial message.\n\n2. **Category** risk · **Severity** high  \n   **Finding** The route starts chat and then applies the existing launch patch. A fast chat can advance the task before that patch writes `Awaiting launch`. The plan also leaves it unclear whether `started: false` applies the patch when the command is empty or a session already exists.  \n   **Suggestion** Define state changes for each outcome. Preserve task state on refusal and no-op, and coordinate the successful launch transition with message submission so the route cannot overwrite a newer state. Test with a stand-in CLI that responds immediately.\n\n3. **Category** approach · **Severity** high  \n   **Finding** The chat manager is specified to check for a live chat, but a previously started task may have no live session. An explicit resume happens to have no `startText`, yet a stale Start button or another entry point can still request a launch intent that carries one. The plan also needs to distinguish a failed launch that can be retried from a task that has already run.  \n   **Suggestion** Use the task’s existing lifecycle state to define server-side eligibility for the initial message and for “Start again.” Add route tests for an already-started task with no live session and a failed start that is eligible for retry.\n\n4. **Category** dependency · **Severity** high  \n   **Finding** The live contract test is a prerequisi […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 2,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "client/src/components/external/TaskDetailHeader/launchGuards.chat.test.tsx",
+          "line": 47,
+          "finding": "Carried over and still open: `expect(screen.queryByTestId(\"task-detail-failure-t1-locked-note\")).toBeNull()` can no longer fail. LaunchFailureNotice.tsx no longer renders any `-locked-note` element, so the assertion passes whatever the component does. Deferred to the next unit by the coordinator.",
+          "suggestion": "Delete the line, or replace it with an assertion on the visible contract, for example that the 'Start again' button has no title attribute in chat view.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": ".shipwright/planning/iterate/2026-12-19-chat-task-integration.md",
+          "line": 74,
+          "finding": "The Confidence-pattern check says 'the last full round of all three reviewers found nothing'. That overstates the record: the code reviewer's passes at 38cf342 and at this pin each carry one open low finding (the vacuous assertion above), which was deferred, not resolved.",
+          "suggestion": "Change it to something like 'the last full round found no blocking issue; one low test-hygiene finding was deferred to the next unit'.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-19T22:34:26.750671+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "b91321fa532afccf57e9a57470d46bc2fa885524",
+      "reviewer_notes": "I read the changed spec section: lines 70-75 of .shipwright/planning/iterate/2026-12-19-chat-task-integration.md. It matches your description: probe (5) gives the final WSL run counts (server 7566 passed and 54 skipped, client 6682 passed including the browser-test type check, 24 of 24 browser specs), and probe (6) records the CI type-check failure and its fix. The Visual review line records the outline-button fix and the re-review. I could not diff 38cf342..b91321f myself, because I have Read, Grep and Glob only and no git. So 'no file under client/ or server/ changed' rests on your statement plus my spot check: launchGuards.chat.test.tsx line 47 is unchanged. If the delivery gate needs this independently, have it run `git diff --stat 38cf342 b91321f -- client server` (expected: empty). The nine verdicts are unchanged and still hold. I did not run the architecture-rules check against conventions.md in this pass, and I did not run an external LLM review.",
+      "payload_sha256": "992a583dcbc4720de57237e50ec1a764f7f4c15020e4459ab910cd9e0447ea28",
+      "payload_reviewed_commit": "b91321fa532afccf57e9a57470d46bc2fa885524",
+      "superseded": [
+        {
+          "review_type": "code",
+          "status": "not_run",
+          "findings_count": 5,
+          "findings": [
+            {
+              "severity": "high",
+              "category": "correctness",
+              "file": "server/src/chat/chat-server-start.ts",
+              "line": 45,
+              "finding": "runServerStart runs ctx.plan() (checkStart) before it checks whether this server's own chat child is already live (line 52). checkStart refuses with session_maybe_live_elsewhere when the session JSONL was written less than 30 s ago and lastOwn is null (chat-checks.ts:82). lastOwn is only recorded at the child's exit (OwnExitLedger.record in onExit). With the real CLI, the first message makes Claude write <uuid>.jsonl at once and keep writing during the turn. So a second launch while our own chat is working gets 409 session_maybe_live_elsewhere ('it may be open in another terminal') instead of 200 started:false. Affected cases: a second tab pressing Start, a board-card Launch or Resume of a running chat task, 'Start again'. This breaks AC-9 as the browser spec asserts it (chat-start.spec.ts:110-112 expects 200 started:false) and shows the operator a false reason. None of the tests can see it: the route tests stub the port, chat-test-deps never sets sessionMtime for the live case, and fixtures/fake-claude.mjs never writes a JSONL, so findSession is always null in E2E.",
+              "suggestion": "When the entry already has a live process or a start in flight (isLiveEntry), answer {started:false} before calling plan(), or have checkStart skip the busy-session check while this manager owns a live child of the task. Then add a harness test that sets sessionMtime = clock (just written) after the first start and asserts the second startFromServer returns {started:false}. Optionally have fake-claude.mjs write the session file so the E2E exercises the real discovery path.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "server/src/chat/chat-server-start.ts",
+              "line": 43,
+              "finding": "The frame_too_large refusal is thrown before the try/finally, so ctx.tidy() never runs. ChatManager.startFromServer has already created the registry entry through this.entry(taskId) (chat-manager.ts:140), so an over-long start text leaves an empty entry in the registry until some later dropIfIdle happens to run.",
+              "suggestion": "Move the length check inside the try block (or call tidy before throwing), and extend the existing over-limit test to assert that sessionOf('t1') is undefined afterwards.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "client/src/components/external/TerminalLaunchButton.tsx",
+              "line": 136,
+              "finding": "The off-page launch callers show the raw error 'HTTP 409 <url>: {\"error\":\"folder_not_trusted\",...}' when the chat refuses a start. This covers the board/list card (here), ScopedIteratePromptbox.tsx:143, the NewIssueModal submit and the wizard's launch-failed detail. The header uses launchErrorText for the same refusals, so the chat's plain-language texts reach only the task page. AC-3 routes all these entry points into the chat, where these refusals now happen.",
+              "suggestion": "Use launchErrorText(err) in these callers' error displays. It already falls back to the plain message for codes that are not chat codes.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "readability",
+              "file": "server/src/chat/chat-checks.ts",
+              "line": 90,
+              "finding": "The return statement has no semicolon. Instead, the trailing comment ends in ';' ('// E-12: a hand-edited settings file never reaches the argv unchecked;'). This looks like a mangled edit: the comment reads as unfinished and the statement relies on ASI.",
+              "suggestion": "End the statement with ';' and put the E-12 comment on its own line above the return.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "readability",
+              "file": "client/src/components/external/TerminalLaunchButton.tsx",
+              "line": 110,
+              "finding": "'if (commands) try { ... } catch { ... }' puts an unbraced if around a multi-line try/catch. It is easy to misread which statements the condition guards, and a later edit can silently pull the catch out of the condition.",
+              "suggestion": "Wrap it in braces: if (commands) { try { ... } catch { ... } }.",
+              "source": "code-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-19T19:59:17.784512+00:00",
+          "disposition": "closed by reason_code stage-2-rejected",
+          "recorded_by": "code-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": "{\"section\":\"iterate-2026-12-19-chat-task-integration\",\"reviewed_commit\":\"1b30da1b0371a5129a0369df0e0f08d54ddc38f9\",\"review\":[{\"severity\":\"high\",\"category\":\"correctness\",\"file\":\"server/src/chat/chat-server-start.ts\",\"line\":45,\"finding\":\"runServerStart runs ctx.plan() (checkStart) before it checks whether this server's own chat child is already live (line 52). checkStart refuses with session_maybe_live_elsewhere when the session JSONL was written less than 30 s ago and lastOwn is null (chat-checks.ts:82). lastOwn is only recorded at the child's exit (OwnExitLedger.record in onExit). With the real CLI, the first message makes Claude write <uuid>.jsonl at once and keep writing during the turn. So a second launch while our own chat is working gets 409 session_maybe_live_elsewhere ('it may be open in another terminal') instead of 200 started:false. Affected cases: a second tab pressing Start, a board-card Launch or Resume of a running chat task, 'Start again'. This breaks AC-9 as the browser spec asserts it (chat-start.spec.ts:110-112 expects 200 started:false) and shows the operator a false reason. None of the tests can see it: the route tests stub the port, chat-test-deps never sets sessionMtime for the live case, and fixtures/fake-claude.mjs never writes a JSONL, so findSession is always null in E2E.\",\"suggestion\":\"When the entry already has a live process or a start in flight (isLiveEntry), answer {started:false} before calling plan(), or have checkStart skip the busy-session check while this manager owns a live child of the task. Then add a harness test that sets sessionMtime = clock (just written) after the first start and asserts the second startFromServer returns {started:false}. Optionally have fake-claude.mjs write the session file so the E2E exercises the real discovery path.\"},{\"severity\":\"low\",\"category\":\"correctness\",\"file\":\"server/src/chat/chat-server-start.ts\",\"line\":43,\"finding\":\"The frame_too_large refusal is thrown before the try/finally, so ctx.tidy() never runs. ChatManager.startFromServer has already created the registry entry through this.entry(taskId) (chat-manager.ts:140), so an over-long start text leaves an empty entry in the registry until some later dropIfIdle happens to run.\",\"suggestion\":\"Move the length check inside the try block (or call tidy before throwing), and extend the existing over-limit test to assert that sessionOf('t1') is undefined afterwards.\"},{\"severity\":\"low\",\"category\":\"correctness\",\"file\":\"client/src/components/external/TerminalLaunchButton.tsx\",\"line\":136,\"finding\":\"The off-page launch callers show the raw error 'HTTP 409 <url>: {\\\"error\\\":\\\"folder_not_trusted\\\",...}' when the chat refuses a start. This covers the board/list card (here), ScopedIteratePromptbox.tsx:143, the NewIssueModal submit and the wizard's launch-failed detail. The header uses launchErrorText for the same refusals, so the chat's plain-language texts reach only the task page. AC-3 routes all these entry points into the chat, where these refusals now happen.\",\"suggestion\":\"Use launchErrorText(err) in these callers' error displays. It already falls back to the plain message for codes that are not chat codes.\"},{\"severity\":\"low\",\"category\":\"readability\",\"file\":\"server/src/chat/chat-checks.ts\",\"line\":90,\"finding\":\"The return statement has no semicolon. Instead, the trailing comment ends in ';' ('// E-12: a hand-edited settings file never reaches the argv unchecked;'). This looks like a mangled edit: the comment reads as unfinished and the statement relies on ASI.\",\"suggestion\":\"End the statement with ';' and put the E-12 comment on its own line above the return.\"},{\"severity\":\"low\",\"category\":\"readability\",\"file\":\"client/src/components/external/TerminalLaunchButton.tsx\",\"line\":110,\"finding\":\"'if (commands) try { ... } catch { ... }' puts an unbraced if around a multi-line try/catch. It is easy to misread which statements the condition guards, and a later edit can silently pull the catch out of the condit […truncated]",
+          "model_tier": "opus",
+          "reason_code": "stage-2-rejected",
+          "verdict": "reject",
+          "reviewed_commit": "1b30da1b0371a5129a0369df0e0f08d54ddc38f9",
+          "payload_sha256": "9bb4c3d8ef513050c6e38c5bbc162ca321207e633f1099b22237fa1d1aef45f9",
+          "payload_reviewed_commit": "1b30da1b0371a5129a0369df0e0f08d54ddc38f9",
+          "rejection_reply": "{\"section\":\"iterate-2026-12-19-chat-task-integration\",\"reviewed_commit\":\"1b30da1b0371a5129a0369df0e0f08d54ddc38f9\",\"review\":[{\"severity\":\"high\",\"category\":\"correctness\",\"file\":\"server/src/chat/chat-server-start.ts\",\"line\":45,\"finding\":\"runServerStart runs ctx.plan() (checkStart) before it checks whether this server's own chat child is already live (line 52). checkStart refuses with session_maybe_live_elsewhere when the session JSONL was written less than 30 s ago and lastOwn is null (chat-checks.ts:82). lastOwn is only recorded at the child's exit (OwnExitLedger.record in onExit). With the real CLI, the first message makes Claude write <uuid>.jsonl at once and keep writing during the turn. So a second launch while our own chat is working gets 409 session_maybe_live_elsewhere ('it may be open in another terminal') instead of 200 started:false. Affected cases: a second tab pressing Start, a board-card Launch or Resume of a running chat task, 'Start again'. This breaks AC-9 as the browser spec asserts it (chat-start.spec.ts:110-112 expects 200 started:false) and shows the operator a false reason. None of the tests can see it: the route tests stub the port, chat-test-deps never sets sessionMtime for the live case, and fixtures/fake-claude.mjs never writes a JSONL, so findSession is always null in E2E.\",\"suggestion\":\"When the entry already has a live process or a start in flight (isLiveEntry), answer {started:false} before calling plan(), or have checkStart skip the busy-session check while this manager owns a live child of the task. Then add a harness test that sets sessionMtime = clock (just written) after the first start and asserts the second startFromServer returns {started:false}. Optionally have fake-claude.mjs write the session file so the E2E exercises the real discovery path.\"},{\"severity\":\"low\",\"category\":\"correctness\",\"file\":\"server/src/chat/chat-server-start.ts\",\"line\":43,\"finding\":\"The frame_too_large refusal is thrown before the try/finally, so ctx.tidy() never runs. ChatManager.startFromServer has already created the registry entry through this.entry(taskId) (chat-manager.ts:140), so an over-long start text leaves an empty entry in the registry until some later dropIfIdle happens to run.\",\"suggestion\":\"Move the length check inside the try block (or call tidy before throwing), and extend the existing over-limit test to assert that sessionOf('t1') is undefined afterwards.\"},{\"severity\":\"low\",\"category\":\"correctness\",\"file\":\"client/src/components/external/TerminalLaunchButton.tsx\",\"line\":136,\"finding\":\"The off-page launch callers show the raw error 'HTTP 409 <url>: {\\\"error\\\":\\\"folder_not_trusted\\\",...}' when the chat refuses a start. This covers the board/list card (here), ScopedIteratePromptbox.tsx:143, the NewIssueModal submit and the wizard's launch-failed detail. The header uses launchErrorText for the same refusals, so the chat's plain-language texts reach only the task page. AC-3 routes all these entry points into the chat, where these refusals now happen.\",\"suggestion\":\"Use launchErrorText(err) in these callers' error displays. It already falls back to the plain message for codes that are not chat codes.\"},{\"severity\":\"low\",\"category\":\"readability\",\"file\":\"server/src/chat/chat-checks.ts\",\"line\":90,\"finding\":\"The return statement has no semicolon. Instead, the trailing comment ends in ';' ('// E-12: a hand-edited settings file never reaches the argv unchecked;'). This looks like a mangled edit: the comment reads as unfinished and the statement relies on ASI.\",\"suggestion\":\"End the statement with ';' and put the E-12 comment on its own line above the return.\"},{\"severity\":\"low\",\"category\":\"readability\",\"file\":\"client/src/components/external/TerminalLaunchButton.tsx\",\"line\":110,\"finding\":\"'if (commands) try { ... } catch { ... }' puts an unbraced if around a multi-line try/catch. It is easy to misread which statements the condition guards, and a later edit can silently pull the catch out of the condition.\",\"suggestion\":\"Wrap it in braces: if (commands) { try { ... } catch { ... } }.\"}],\"notes\":\"Architecture rules check could not run: no shipwright:architecture-rules block was located in .shipwright/agent_docs/conventions.md during this review (the file was not read, so this is not 'none declared'). Project rules from CLAUDE.md were checked instead. Rule 1 and DO-NOT #19 hold: the spawn stays in server/src/chat/ and the start text goes into the engine as a stream-json user message, never through a pty or shell. No cross-package imports were seen in the reviewed client files. Checked with no finding: skip-all mode exclusion (PUT /api/settings 400, isChatMode at checkStart, ChatSession.checkMode on the message-field path, CHAT_MODES type in argv); claim-authorized and dry-run launches never reach the chat (claimToken makes the task ineligible, explicit !claimAuthorized, dryRun short-circuits chatIsCandidate); target decided before the refusal check with failLaunch re-applying chat_session_running on early errors; state per outcome in runChatLaunch (refusal patches nothing; started:false writes branch metadata only; started:true leaves state to markTaskLaunched; persist failure answers 200 with warning); single-flight double start (both callers join e.starting, the first continuation writes, the second sees hasAccepted); a browser send racing the server start (hasUserMessage check after ensureProcess); a start during endTask (ending() / start_cancelled); both stale-view directions in routeLaunchResult; and every launch caller found by grep handles an answer without commands. No external LLM review was run (Read/Grep/Glob only).\"}"
+        },
+        {
+          "review_type": "code",
+          "status": "completed",
+          "findings_count": 0,
+          "findings": [],
+          "provider": null,
+          "completed_at": "2026-12-19T20:18:27.595981+00:00",
+          "disposition": null,
+          "recorded_by": "code-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": null,
+          "model_tier": "opus",
+          "verdict": "pass",
+          "reviewed_commit": "eecc3a4dc0b546592ef06b009dab4a1d071af112",
+          "reviewer_notes": "Final pass at eecc3a4dc: no open findings. (1) Closed: chat-server-start.ts:49 now refuses with session_ended when ending() is true, before the busy() return on line 50. A launch during the teardown, which before this commit answered started:false, now gets the refusal again. The later ending() check on line 53 stays for an endTask that lands while plan() is awaiting. The new test at chat-server-start.test.ts:50-59 starts a child, overrides kill so the child does not exit, calls endTask, and asserts session_ended with no second child. Without the reorder, busy() would be true and the call would resolve {started:false}, so the test would fail. It is a real regression guard. One assumption: the test relies on the harness child's kill override being what killEntry calls; I did not trace killEntry this pass. A cosmetic point, not raised as a finding: the two-line busy() comment on lines 47-48 now sits above the ending() line rather than directly above busy(). (2) Accepted and  […truncated]",
+          "payload_sha256": "0059bb3537d6238e0775267deb2a1ccca9473bc72406f8bfeb199150334c28d7",
+          "payload_reviewed_commit": "eecc3a4dc0b546592ef06b009dab4a1d071af112"
+        },
+        {
+          "review_type": "code",
+          "status": "completed",
+          "findings_count": 0,
+          "findings": [],
+          "provider": null,
+          "completed_at": "2026-12-19T20:56:21.981894+00:00",
+          "disposition": null,
+          "recorded_by": "code-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": null,
+          "model_tier": "opus",
+          "verdict": "pass",
+          "reviewed_commit": "fe6b756541fb51261972f07d943b8c286a4b9fda",
+          "reviewer_notes": "No findings at fe6b75654; the fork finding from round 3 is closed. (1) Fork tasks: chat-server-start.ts:57 now answers {started:false} when planOf(plan.task, plan.sessionExists) is not 'fresh'. That covers resume and fork, and the decision comes before ensureProcess, so nothing is spawned and markLaunched never runs. The post-spawn freshSpawn() check on line 62 stays as the race guard. The fork test (chat-server-start.test.ts:50-58) now asserts no child, no launched mark and no user message, so it would fail if the spawn came back. planOf is imported from chat-argv.ts, the same function that builds the argv, so the decision and the argv cannot drift apart. (2) One audit sink: sharedOperatorRouteAudit (operator-route-guard.ts:131-139) keeps one sink per resolved data folder (path.resolve). chat-wiring.ts:82 and external-routes-wiring.ts:159 both get their sink from it. The chat guard, the launch-route origin verdict and the operator routes passed to wireAssistantStart there […truncated]",
+          "payload_sha256": "06bc84d534f10528705fd73216fbf29297e1a35d7bce19901a96b37c93ca4116",
+          "payload_reviewed_commit": "fe6b756541fb51261972f07d943b8c286a4b9fda"
+        },
+        {
+          "review_type": "code",
+          "status": "completed",
+          "findings_count": 1,
+          "findings": [
+            {
+              "severity": "low",
+              "category": "readability",
+              "file": "client/src/components/external/LaunchFailureNotice.tsx",
+              "line": 46,
+              "finding": "X (dead code): the props `lockedTitle` and `lockedNote` (lines 46-48, 79-80, 162, 172) have no caller left. A grep over client/src finds them only in this file. This unit removed the last caller: LaunchFailureRecovery now passes only `locked={deciding}`. The `${testId}-locked-note` paragraph therefore never renders. Estimated saving about 6 LOC. No test asserts that the note is present: the head tests only assert it is absent.",
+              "suggestion": "Non-blocking boy-scout: remove `lockedTitle` and `lockedNote` from the prop interface, the destructuring, the title attribute and the note paragraph. Keep `locked`, which is still used for the pending view.",
+              "source": "code-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-19T21:36:42.736147+00:00",
+          "disposition": null,
+          "recorded_by": "code-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": null,
+          "model_tier": "opus",
+          "verdict": "pass",
+          "reviewed_commit": "bf619297e891341e86778e19d2725334885c9809",
+          "reviewer_notes": "Part 1 delta (fe6b756..bf61929): no finding. In TaskViewSettingRows.tsx:58 and :61 both confirmation buttons now use 'btn-outline btn-row-level', the shared outline button classes defined in client/src/styles/buttons.css:169-181; they get the shared row height on fine pointers and are covered by the touch min-height rule in touch-elements.css:8. This fixes the bare-text look with existing tokens and no inline values. campaignsApi.test.ts:83 adds '// @covers FR-01.33' above the launchCampaignRun test; the name is unchanged from the base and the tag matches the FR-01.33 tags of the other two describes in the file, so it only adds a link. Base versions were read from the chat-ui worktree as instructed. The architecture-rules check against conventions.md was not run in this pass, and no external LLM review was run.",
+          "payload_sha256": "c8796eb0610c160d123cce4fea94e5473542e52fde638efef5984e8dcd28b395",
+          "payload_reviewed_commit": "bf619297e891341e86778e19d2725334885c9809",
+          "misfit_verdicts": [
+            {
+              "kind": "verdict",
+              "scope": "client/e2e/flows/chat-pane.spec.ts::in chat mode the header Launch and Resume are disabled with the reason, and the chat still starts (E-12)::FR-01.86",
+              "reason_code": "accept"
+            },
+            {
+              "kind": "verdict",
+              "scope": "client/src/components/chat/chatRefusalText.test.ts::a known refusal is final and carries its text::FR-01.86",
+              "reason_code": "accept"
+            },
+            {
+              "kind": "verdict",
+              "scope": "client/src/components/external/TaskDetailHeader/chatMode.test.tsx::%s carries the visible disabled look in chat view (V-2)::FR-01.86",
+              "reason_code": "accept"
+            },
+            {
+              "kind": "verdict",
+              "scope": "client/src/components/external/TaskDetailHeader/chatMode.test.tsx::%s is disabled with the reason and fires neither the prewarm nor the launch request::FR-01.86",
+              "reason_code": "accept"
+            },
+            {
+              "kind": "verdict",
+              "scope": "client/src/components/external/TaskDetailHeader/launchGuards.chat.test.tsx::in chat mode (%s) its actions are disabled with the reason and no request goes out::FR-01.86",
+              "reason_code": "accept"
+            },
+            {
+              "kind": "verdict",
+              "scope": "client/src/components/external/TaskDetailHeader/launchGuards.chat.test.tsx::in chat mode it is disabled with the reason and no request goes out::FR-01.86",
+              "reason_code": "accept"
+            },
+            {
+              "kind": "verdict",
+              "scope": "client/src/components/external/TaskDetailHeader/launchGuards.chat.test.tsx::in terminal mode there is no locked note::FR-01.86",
+              "reason_code": "accept"
+            },
+            {
+              "kind": "verdict",
+              "scope": "client/src/components/external/TaskDetailHeader/launchGuards.chat.test.tsx::locked in chat mode the Retry label stays Retry and a visible note says why (F-3, F-4)::FR-01.86",
+              "reason_code": "accept"
+            },
+            {
+              "kind": "verdict",
+              "scope": "client/src/pages/TaskDetailPage.chat.test.tsx::in chat mode a pending auto-launch from task creation is cleared and starts nothing::FR-01.86",
+              "reason_code": "accept"
+            }
+          ]
+        },
+        {
+          "review_type": "code",
+          "status": "completed",
+          "findings_count": 1,
+          "findings": [
+            {
+              "severity": "low",
+              "category": "readability",
+              "file": "client/src/components/external/TaskDetailHeader/launchGuards.chat.test.tsx",
+              "line": 47,
+              "finding": "T/X (test repetition, dead code): `expect(screen.queryByTestId(\"task-detail-failure-t1-locked-note\")).toBeNull()` can no longer fail. LaunchFailureNotice.tsx no longer renders a `-locked-note` element in any state, so the assertion passes whatever the component does. The other assertions in that test still carry its meaning: exactly one 'Start again' button, enabled. Estimated saving: 1 line.",
+              "suggestion": "Non-blocking: delete the line. Alternatively, replace it with an assertion on the visible contract, for example that `task-detail-failure-t1-retry` has no title attribute in chat view.",
+              "source": "code-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-19T21:44:30.239013+00:00",
+          "disposition": null,
+          "recorded_by": "code-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": null,
+          "model_tier": "opus",
+          "verdict": "pass",
+          "reviewed_commit": "38cf3421bbadc12bb8517ba0d6c0c50da8ed441b",
+          "reviewer_notes": "The delta bf61929..38cf342 has no blocking finding. (1) TaskViewValue moved verbatim into client/src/lib/taskViewMode.ts (lines 40-53). It adds no import beyond the existing type import from ./externalApi. TaskViewContext.tsx imports it and re-exports it (`export type { TaskViewValue }`), so existing importers are unchanged. launchResult.ts now imports only ../types/chatWire, ../types/launchResult, ./chatRefusalText (which itself imports only ../types/chatWire), ./externalApi and ./taskViewMode. None of these reaches a .tsx file, so the TS6142 chain is cut. A grep of client/src/lib/*.ts for imports from contexts, components, pages or hooks finds only adoptScanApi.ts and terminalAppearance.ts, both outside this chain and older than this unit (I did not check whether their targets are .tsx). I did not run `tsc -p tsconfig.e2e.json`; CI is the confirmation. (2) LaunchFailureNotice.tsx: lockedTitle, lockedNote, the title binding and the note paragraph are removed, and the doc  […truncated]",
+          "payload_sha256": "64364f517032a4f92f9aa446372dfa7d29e16d55bc5983c74617ba2cc415cdaf",
+          "payload_reviewed_commit": "38cf3421bbadc12bb8517ba0d6c0c50da8ed441b",
+          "misfit_verdicts": [
+            {
+              "kind": "verdict",
+              "scope": "client/e2e/flows/chat-pane.spec.ts::in chat mode the header Launch and Resume are disabled with the reason, and the chat still starts (E-12)::FR-01.86",
+              "reason_code": "accept"
+            },
+            {
+              "kind": "verdict",
+              "scope": "client/src/components/chat/chatRefusalText.test.ts::a known refusal is final and carries its text::FR-01.86",
+              "reason_code": "accept"
+            },
+            {
+              "kind": "verdict",
+              "scope": "client/src/components/external/TaskDetailHeader/chatMode.test.tsx::%s carries the visible disabled look in chat view (V-2)::FR-01.86",
+              "reason_code": "accept"
+            },
+            {
+              "kind": "verdict",
+              "scope": "client/src/components/external/TaskDetailHeader/chatMode.test.tsx::%s is disabled with the reason and fires neither the prewarm nor the launch request::FR-01.86",
+              "reason_code": "accept"
+            },
+            {
+              "kind": "verdict",
+              "scope": "client/src/components/external/TaskDetailHeader/launchGuards.chat.test.tsx::in chat mode (%s) its actions are disabled with the reason and no request goes out::FR-01.86",
+              "reason_code": "accept"
+            },
+            {
+              "kind": "verdict",
+              "scope": "client/src/components/external/TaskDetailHeader/launchGuards.chat.test.tsx::in chat mode it is disabled with the reason and no request goes out::FR-01.86",
+              "reason_code": "accept"
+            },
+            {
+              "kind": "verdict",
+              "scope": "client/src/components/external/TaskDetailHeader/launchGuards.chat.test.tsx::in terminal mode there is no locked note::FR-01.86",
+              "reason_code": "accept"
+            },
+            {
+              "kind": "verdict",
+              "scope": "client/src/components/external/TaskDetailHeader/launchGuards.chat.test.tsx::locked in chat mode the Retry label stays Retry and a visible note says why (F-3, F-4)::FR-01.86",
+              "reason_code": "accept"
+            },
+            {
+              "kind": "verdict",
+              "scope": "client/src/pages/TaskDetailPage.chat.test.tsx::in chat mode a pending auto-launch from task creation is cleared and starts nothing::FR-01.86",
+              "reason_code": "accept"
+            }
+          ]
+        }
+      ],
+      "misfit_verdicts": [
+        {
+          "kind": "verdict",
+          "scope": "client/e2e/flows/chat-pane.spec.ts::in chat mode the header Launch and Resume are disabled with the reason, and the chat still starts (E-12)::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/src/components/chat/chatRefusalText.test.ts::a known refusal is final and carries its text::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/src/components/external/TaskDetailHeader/chatMode.test.tsx::%s carries the visible disabled look in chat view (V-2)::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/src/components/external/TaskDetailHeader/chatMode.test.tsx::%s is disabled with the reason and fires neither the prewarm nor the launch request::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/src/components/external/TaskDetailHeader/launchGuards.chat.test.tsx::in chat mode (%s) its actions are disabled with the reason and no request goes out::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/src/components/external/TaskDetailHeader/launchGuards.chat.test.tsx::in chat mode it is disabled with the reason and no request goes out::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/src/components/external/TaskDetailHeader/launchGuards.chat.test.tsx::in terminal mode there is no locked note::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/src/components/external/TaskDetailHeader/launchGuards.chat.test.tsx::locked in chat mode the Retry label stays Retry and a visible note says why (F-3, F-4)::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/src/pages/TaskDetailPage.chat.test.tsx::in chat mode a pending auto-launch from task creation is cleared and starts nothing::FR-01.86",
+          "reason_code": "accept"
+        }
+      ]
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-19T20:56:22.301360+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "fe6b756541fb51261972f07d943b8c286a4b9fda",
+      "payload_sha256": "1d0dd1866a35e53370907567a54211e971b9bfa7a7178358e72f31f3fa16f18c",
+      "payload_reviewed_commit": "fe6b756541fb51261972f07d943b8c286a4b9fda"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 11,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "client/src/lib/taskViewMode.ts (`emptyChatHint`)",
+          "line": null,
+          "finding": "The hint's `hasStartCommand` predicate does not match what the server actually sends. `task.actionId !== \"new-plain\"` is true for any action id — including actions with unreproducible custom templates (which E-1/E-4 route to the terminal) — and true for `actionId === undefined`, i.e. a legacy/plain task, whose launch branch returns `CHAT_START_NOTHING` (no start text). Concretely: a draft task with a description but no action, or with a `--model haiku`-style custom action, shows \"Press Start to begin this task\", the user presses Start, the server answers `started: false`, nothing is sent, and the misleading hint stays. The launchResult test even pins the wrong behaviour (`emptyChatHint({ state: \"draft\", description: \"do it\" })` → hint, while the server's plain fallback for exactly that task sends nothing).",
+          "suggestion": "Derive the hint from the same reproducibility rule the server uses (E-4 template shape / slash-command branches), or at minimum exclude tasks with no `actionId` and actions whose template is not the reproducible shape.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "(missing) server/src/chat/chat-wiring.test.ts",
+          "line": null,
+          "finding": "E-18 explicitly requires the pinned test `server/src/chat/chat-wiring.test.ts` (refusal case) to be rewritten with explicit new expectations. No change to that file appears in the diff, and the launch route now suppresses `chat_session_running` for chat-target launches (routes.ts), which is exactly the behaviour that test likely pins. Either it was updated elsewhere or it will fail / keep asserting the old semantics.",
+          "suggestion": "Confirm and include the rewrite of the chat-wiring refusal test, or show that its existing expectation is still the intended one for the WS path.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "server/src/terminal/routes.ts (prewarm `chat_target` check)",
+          "line": null,
+          "finding": "The prewarm refusal uses `chatIsCandidate`, which implements only part of E-1: it omits the \"resolved action is reproducible as a chat start\" and \"not claim-authorized\" conditions. A chat-selected task whose action has a non-reproducible template (custom `--model` flag) or a claim-authorized launch goes to the terminal on launch, but its prewarm is still refused 409 `chat_target`. Not a hard failure (the WS upgrade is the authoritative creation path), but the E-1 predicate is no longer \"one rule\" across the two routes.",
+          "suggestion": "Document the prewarm check as a conservative superset (refuse when chat may own the task), or factor a shared predicate with a flag for the branch-dependent conditions.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "regression",
+          "file": "client/src/hooks/useContinuePipeline.ts (`copyText: string | null`)",
+          "line": null,
+          "finding": "ContinuePipelineResult.copyText` changed from `string` to `string | null`. The caller(s) of `continuePipeline` are not in the diff; any of them that renders a \"copied: <copyText>\" notice or calls `copyText.slice/length` will now receive null on a chat answer.",
+          "suggestion": "Verify every `continuePipeline` consumer handles the null case (or have the caller skip its \"copied to clipboard\" UI when `copyText === null`).",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "spec",
+          "file": "client/src/components/settings/useSettingsSummaries.ts",
+          "line": null,
+          "finding": "E-17 says \"The phone summary line of the section names the stored view.\" The summary only appends \"· Chat\" when chat is stored; with Terminal stored it says nothing about the view, so the stored view is not named in that direction.",
+          "suggestion": "Append \"· Terminal\" (or \"· Chat\") unconditionally once settings are loaded.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "spec",
+          "file": "CLAUDE.md rule 19 (link to `regression_guards.md#19`)",
+          "line": null,
+          "finding": "E-19 requires the one-line amendment with detail in `regression_guards.md`; CLAUDE.md now links to that anchor, but the file/section is not part of the diff, so the link may dangle and the documented guard may not exist yet.",
+          "suggestion": "Add the `#19` detail block to `.shipwright/agent_docs/regression_guards.md` in this PR.",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "bug",
+          "file": "server/src/chat/chat-server-start.ts",
+          "line": 56,
+          "finding": "The start message is added to the conversation before the child write succeeds. If the write throws, the chat ends, but a retained session has already recorded the message and its deduplication ID. A subsequent Start again can return `started: false` even though Claude never received the prompt. The write-failure test checks that the child stopped and never retries through an attached chat.",
+          "suggestion": "Reuse the socket send path and make a failed write leave the start ID retryable. Extend the test to keep a pane attached, fail the first write, and confirm a retry delivers the prompt once.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "server/src/terminal/routes.ts",
+          "line": 209,
+          "finding": "Prewarm checks only chat candidacy. It therefore returns `409 chat_target` for a task with a custom action template that the launch route resolves to `terminal`, such as the literal `--model haiku` template covered by the route tests. This makes the launch and prewarm gates disagree under E-1 and E-11.",
+          "suggestion": "Share the resolved target rule with prewarm and add a test showing that a terminal-only custom action still allows prewarm with Chat selected.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "server/src/external/launch/routes.ts",
+          "line": 108,
+          "finding": "The route conditionally bypasses `chat_session_running` before it knows the final target. When a task has a live chat and a terminal-only launch intent, a branch validation error can return before the deferred refusal at line 223. E-2 requires the terminal path to keep returning `409 chat_session_running` in this case.",
+          "suggestion": "Resolve the target before applying the refusal and preserve the existing refusal precedence for terminal launches. Add a live-chat test with a terminal-only action that also fails branch validation.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "test",
+          "file": "server/src/external/launch/__tests__/chat-target.routes.test.ts",
+          "line": 99,
+          "finding": "The E-5 case named “with parameters” supplies none, and the loop omits actual Resume, campaign, campaign-step, master-run, and phase-task requests. The separate slash helper test passes the same literal to both builders, so it would still pass if a branch wired the wrong prompt into the launch response.",
+          "suggestion": "Drive each intent through its actual route branch and compare the captured chat text with the parsed POSIX command. Include an action with a configured parameter and assert that Resume on an idle task sends nothing and preserves `idle`.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "spec",
+          "file": "client/src/components/settings/useSettingsSummaries.ts",
+          "line": 34,
+          "finding": "The phone summary names Chat but omits Terminal when Terminal is selected or no setting is stored. E-17 requires the summary to name the effective view.",
+          "suggestion": "Render `Chat` or `Terminal` in the summary and cover the unset case.  Overall assessment: Ship-with-fixes. The target-based design is viable, but failed starts must remain retryable and the launch and prewarm gates must agree. This was a static review of the supplied diff because workspace command execution was blocked.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-19T20:18:34.768775+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] ## Findings\n\n- **Category: bug**\n  **Severity: medium**\n  File: client/src/lib/taskViewMode.ts (`emptyChatHint`)\n  **Finding:** The hint's `hasStartCommand` predicate does not match what the server actually sends. `task.actionId !== \"new-plain\"` is true for **any** action id — including actions with unreproducible custom templates (which E-1/E-4 route to the terminal) — and true for `actionId === undefined`, i.e. a legacy/plain task, whose launch branch returns `CHAT_START_NOTHING` (no start text). Concretely: a draft task with a description but no action, or with a `--model haiku`-style custom action, shows \"Press Start to begin this task\", the user presses Start, the server answers `started: false`, nothing is sent, and the misleading hint stays. The launchResult test even pins the wrong behaviour (`emptyChatHint({ state: \"draft\", description: \"do it\" })` → hint, while the server's plain fallback for exactly that task sends nothing).\n  **Suggestion:** Derive the hint from the same reproducibility rule the server uses (E-4 template shape / slash-command branches), or at minimum exclude tasks with no `actionId` and actions whose template is not the reproducible shape.\n\n- **Category: spec**\n  **Severity: medium**\n  File: (missing) server/src/chat/chat-wiring.test.ts\n  **Finding:** E-18 explicitly requires the pinned test `server/src/chat/chat-wiring.test.ts` (refusal case) to be rewritten with explicit new expectations. No change to that file appears in the diff, and the launch route now suppresses `chat_session_running` for chat-target launches (routes.ts), which is exactly the behaviour that test likely pins. Either it was updated elsewhere or it will fail / keep asserting the old semantics.\n  **Suggestion:** Confirm and include the rewrite of the chat-wiring refusal test, or show that its existing expectation is still the intended one for the WS path.\n\n- **Category: edge-case**\n  **Severity: low**\n  File: server/src/terminal/routes.ts (prewarm `chat_t […truncated]\n\n[openai] - **Category:** bug  \n  **Severity:** high  \n  **File:line:** `server/src/chat/chat-server-start.ts:56`  \n  **Finding:** The start message is added to the conversation before the child write succeeds. If the write throws, the chat ends, but a retained session has already recorded the message and its deduplication ID. A subsequent **Start again** can return `started: false` even though Claude never received the prompt. The write-failure test checks that the child stopped and never retries through an attached chat.  \n  **Suggestion:** Reuse the socket send path and make a failed write leave the start ID retryable. Extend the test to keep a pane attached, fail the first write, and confirm a retry delivers the prompt once.\n\n- **Category:** spec  \n  **Severity:** medium  \n  **File:line:** `server/src/terminal/routes.ts:209`  \n  **Finding:** Prewarm checks only chat candidacy. It therefore returns `409 chat_target` for a task with a custom action template that the launch route resolves to `terminal`, such as the literal `--model haiku` template covered by the route tests. This makes the launch and prewarm gates disagree under E-1 and E-11.  \n  **Suggestion:** Share the resolved target rule with prewarm and add a test showing that a terminal-only custom action still allows prewarm with Chat selected.\n\n- **Category:** spec  \n  **Severity:** medium  \n  **File:line:** `server/src/external/launch/routes.ts:108`  \n  **Finding:** The route conditionally bypasses `chat_session_running` before it knows the final target. When a task has a live chat and a terminal-only launch intent, a branch validation error can return before the deferred refusal at line 223. E-2 requires the terminal path to keep returning `409 chat_session_running` in this case.  \n  **Suggestion:** Resolve the target before applying the refusal and preserve the existing refusal precedence for terminal launches. Add a live-chat test with a terminal-only action that also fails branch validation.\n\n- **C […truncated]",
+      "verdicts": {
+        "openai": "revise",
+        "glm": "revise"
+      },
+      "reviewed_commit": "acd44fec6ed0e99a5c1c05d585a88df002e9583f"
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-19T20:56:35.216690+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "fe6b756541fb51261972f07d943b8c286a4b9fda",
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "client/src/components/settings/TaskViewSettingRows.tsx:34",
+          "reason": "The setting shows Terminal when nothing is stored and saves on change, and a task page opened afterwards uses it.",
+          "weakens": false
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "server/src/external/launch/chat-target.ts:80",
+          "reason": "Start sends the branch's start text as the first message (the same text the terminal command passes as its argument), and the button is gone afterwards.",
+          "weakens": false
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "server/src/external/launch/routes.ts:108",
+          "reason": "One server decision covers every entry point; no caller creates a terminal for a chat start, and only a launch that fails the origin check or cannot be reproduced takes the terminal path.",
+          "weakens": false
+        },
+        {
+          "ac": "item-4",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-server-start.ts:57",
+          "reason": "With no start text, an existing session, a fork or the task's own live chat, nothing is sent and no process starts.",
+          "weakens": false
+        },
+        {
+          "ac": "item-5",
+          "verdict": "matches",
+          "diff_location": "server/src/external/launch/chat-target.ts:91",
+          "reason": "No Resume and no Copy Resume command; Start again starts the chat and clears the failure state; the design gate offers Open chat.",
+          "weakens": false
+        },
+        {
+          "ac": "item-6",
+          "verdict": "matches",
+          "diff_location": "server/src/external/launch/chat-target.ts:83",
+          "reason": "A refusal answers 409 with its reason and changes nothing, and nothing is left running.",
+          "weakens": false
+        },
+        {
+          "ac": "item-7",
+          "verdict": "matches",
+          "diff_location": "server/src/external/launch/chat-target.ts:58",
+          "reason": "A prewarm for a task that would start in the chat is refused with chat_target and creates no terminal.",
+          "weakens": false
+        },
+        {
+          "ac": "item-8",
+          "verdict": "matches",
+          "diff_location": "server/src/external/launch/chat-target.ts:39",
+          "reason": "With Terminal selected, or for a Codex or assistant-claimed task, no chat candidate exists and the command strings are unchanged.",
+          "weakens": false
+        },
+        {
+          "ac": "item-9",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-server-start.ts:51",
+          "reason": "A live chat or a start already in progress answers started:false, and one message id per session means the text is sent once.",
+          "weakens": false
+        }
+      ],
+      "payload_sha256": "0ede849ae0a0ba2e530ca8df66066119826d63395d306b05eb7a757747087d46",
+      "payload_reviewed_commit": "fe6b756541fb51261972f07d943b8c286a4b9fda",
+      "superseded": [
+        {
+          "review_type": "spec",
+          "status": "not_run",
+          "findings_count": 6,
+          "findings": [
+            {
+              "severity": null,
+              "category": "unfaithful",
+              "file": "server/src/chat/chat-manager.ts:235",
+              "line": null,
+              "finding": "[medium] The stored Settings default mode is read from disk without validation and cast past the ChatMode type into --permission-mode, so a hand-edited 'bypassPermissions' can spawn a server-started chat in skip-all mode, and the start text is written into it at once. Only PUT /api/settings validates (settings.ts:71). The engine reads raw values (chat-wiring.ts:75, chat-checks.ts:89), and the only remaining protection is the reducer's kill after init. — spec: .shipwright/planning/iterate/2026-12-19-chat-task-integration.md:L98 (E-12: 'The engine's existing rule that a skip-all mode is never used stays the last line'; also L107 E-20)",
+              "suggestion": ".shipwright/planning/iterate/2026-12-19-chat-task-integration.md:L98 (E-12: 'The engine's existing rule that a skip-all mode is never used stays the last line'; also L107 E-20)",
+              "source": "spec-reviewer"
+            },
+            {
+              "severity": null,
+              "category": "missing",
+              "file": "server/src/external/launch/__tests__/chat-target.routes.test.ts:243",
+              "line": null,
+              "finding": "[medium] The test E-7 requires does not exist: no route, server or browser test posts resume:true for an idle task with target chat. The behaviour looks correct, but the criterion's test is missing. — spec: .shipwright/planning/iterate/2026-12-19-chat-task-integration.md:L93 (E-7: 'a test that Resume on an idle chat task keeps idle')",
+              "suggestion": ".shipwright/planning/iterate/2026-12-19-chat-task-integration.md:L93 (E-7: 'a test that Resume on an idle chat task keeps idle')",
+              "source": "spec-reviewer"
+            },
+            {
+              "severity": null,
+              "category": "unfaithful",
+              "file": "server/src/external/launch/launch-mark.ts:16",
+              "line": null,
+              "finding": "[medium] A launch_failed task whose chat then starts keeps launch_failed for good. markTaskLaunched only moves draft tasks, runChatLaunch removes the branch's state, and the transcript poll treats launch_failed as final (transcript/routes.ts:66-67, 147). So the failure notice and 'Start again' stay while the chat runs, unlike the terminal retry, which sets awaiting_external_start. — spec: .shipwright/planning/iterate/2026-12-19-chat-task-integration.md:L36 (AC-5: 'a failed launch offers \"Start again\" (which behaves like Start)')",
+              "suggestion": ".shipwright/planning/iterate/2026-12-19-chat-task-integration.md:L36 (AC-5: 'a failed launch offers \"Start again\" (which behaves like Start)')",
+              "source": "spec-reviewer"
+            },
+            {
+              "severity": null,
+              "category": "unfaithful",
+              "file": "server/src/external/launch/chat-target.ts:64",
+              "line": null,
+              "finding": "[low] If the engine's launched mark fails to save and the branch has no other fields (plain fallback, campaign, campaign step), the route answers 200 without warning; the only sign is a notice inside the chat (chat-manager.ts:208-212). — spec: .shipwright/planning/iterate/2026-12-19-chat-task-integration.md:L94 (E-8: 'a persist failure is logged and answered 200 with warning')",
+              "suggestion": ".shipwright/planning/iterate/2026-12-19-chat-task-integration.md:L94 (E-8: 'a persist failure is logged and answered 200 with warning')",
+              "source": "spec-reviewer"
+            },
+            {
+              "severity": null,
+              "category": "unfaithful",
+              "file": "server/src/external/launch/phase-task-branch.ts:204",
+              "line": null,
+              "finding": "[low, acceptable] A phase task started in the chat names its session with the shadow task's old title: the derivedName title is written after the spawn, and chat-argv.ts:61 uses the row title at spawn time. The terminal uses derivedName. Covered by the spec's name-parity exclusion; disclose it. — spec: .shipwright/planning/iterate/2026-12-19-chat-task-integration.md:L53 (Out of Scope: session name parity left as is) - builder departure 3",
+              "suggestion": ".shipwright/planning/iterate/2026-12-19-chat-task-integration.md:L53 (Out of Scope: session name parity left as is) - builder departure 3",
+              "source": "spec-reviewer"
+            },
+            {
+              "severity": null,
+              "category": "unfaithful",
+              "file": "client/src/components/settings/useSettingsSummaries.ts:34",
+              "line": null,
+              "finding": "[low] The summary line names the view only when Chat is stored ('· Chat'); when Terminal is stored it names nothing. — spec: .shipwright/planning/iterate/2026-12-19-chat-task-integration.md:L105 (E-17: 'The phone summary line of the section names the stored view')",
+              "suggestion": ".shipwright/planning/iterate/2026-12-19-chat-task-integration.md:L105 (E-17: 'The phone summary line of the section names the stored view')",
+              "source": "spec-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-19T19:56:20.482370+00:00",
+          "disposition": "closed by reason_code stage-1-rejected",
+          "recorded_by": "spec-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": "{\"stage\":\"spec-compliance\",\"verdict\":\"REJECT\",\"reviewed_commit\":\"acd44fec6ed0e99a5c1c05d585a88df002e9583f\",\"spec_citations\":[{\"spec_ref\":\".shipwright/planning/iterate/2026-12-19-chat-task-integration.md:L98 (E-12: 'The engine's existing rule that a skip-all mode is never used stays the last line'; also L107 E-20)\",\"divergence\":\"[medium] The stored Settings default mode is read from disk without validation and cast past the ChatMode type into --permission-mode, so a hand-edited 'bypassPermissions' can spawn a server-started chat in skip-all mode, and the start text is written into it at once. Only PUT /api/settings validates (settings.ts:71). The engine reads raw values (chat-wiring.ts:75, chat-checks.ts:89), and the only remaining protection is the reducer's kill after init.\",\"diff_location\":\"server/src/chat/chat-manager.ts:235\",\"kind\":\"unfaithful\"},{\"spec_ref\":\".shipwright/planning/iterate/2026-12-19-chat-task-integration.md:L93 (E-7: 'a test that Resume on an idle chat task keeps idle')\",\"divergence\":\"[medium] The test E-7 requires does not exist: no route, server or browser test posts resume:true for an idle task with target chat. The behaviour looks correct, but the criterion's test is missing.\",\"diff_location\":\"server/src/external/launch/__tests__/chat-target.routes.test.ts:243\",\"kind\":\"missing\"},{\"spec_ref\":\".shipwright/planning/iterate/2026-12-19-chat-task-integration.md:L36 (AC-5: 'a failed launch offers \\\"Start again\\\" (which behaves like Start)')\",\"divergence\":\"[medium] A launch_failed task whose chat then starts keeps launch_failed for good. markTaskLaunched only moves draft tasks, runChatLaunch removes the branch's state, and the transcript poll treats launch_failed as final (transcript/routes.ts:66-67, 147). So the failure notice and 'Start again' stay while the chat runs, unlike the terminal retry, which sets awaiting_external_start.\",\"diff_location\":\"server/src/external/launch/launch-mark.ts:16\",\"kind\":\"unfaithful\"},{\"spec_ref\":\".shipwright/planning/iterate/2026-12-19-chat-task-integration.md:L94 (E-8: 'a persist failure is logged and answered 200 with warning')\",\"divergence\":\"[low] If the engine's launched mark fails to save and the branch has no other fields (plain fallback, campaign, campaign step), the route answers 200 without warning; the only sign is a notice inside the chat (chat-manager.ts:208-212).\",\"diff_location\":\"server/src/external/launch/chat-target.ts:64\",\"kind\":\"unfaithful\"},{\"spec_ref\":\".shipwright/planning/iterate/2026-12-19-chat-task-integration.md:L53 (Out of Scope: session name parity left as is) - builder departure 3\",\"divergence\":\"[low, acceptable] A phase task started in the chat names its session with the shadow task's old title: the derivedName title is written after the spawn, and chat-argv.ts:61 uses the row title at spawn time. The terminal uses derivedName. Covered by the spec's name-parity exclusion; disclose it.\",\"diff_location\":\"server/src/external/launch/phase-task-branch.ts:204\",\"kind\":\"unfaithful\"},{\"spec_ref\":\".shipwright/planning/iterate/2026-12-19-chat-task-integration.md:L105 (E-17: 'The phone summary line of the section names the stored view')\",\"divergence\":\"[low] The summary line names the view only when Chat is stored ('· Chat'); when Terminal is stored it names nothing.\",\"diff_location\":\"client/src/components/settings/useSettingsSummaries.ts:34\",\"kind\":\"unfaithful\"}],\"summary\":\"Three medium divergences block the gate: E-12, where an unvalidated stored default mode can reach --permission-mode as bypassPermissions; E-7, where the required 'Resume on an idle chat task keeps idle' test is missing; and AC-5, where launch_failed stays after a successful 'Start again'. Three low items go with them: the E-8 warning missing on one path, the phase-task session name (acceptable as disclosed) and the E-17 phone summary. Builder departures 1, 4, 5, 6 and 7 are acceptable. E-2, E-3, E-4/E-5, E-6, E-11, E-13 and E-18 hold. The code-reviewer was not invoked.\",\"ac_verdict […truncated]",
+          "model_tier": "opus",
+          "reason_code": "stage-1-rejected",
+          "verdict": "reject",
+          "reviewed_commit": "acd44fec6ed0e99a5c1c05d585a88df002e9583f",
+          "payload_sha256": "1d2ec69f5194eba6cd0470ecf8f957ae15369e016ee79b9f90e5789bf659697d",
+          "payload_reviewed_commit": "acd44fec6ed0e99a5c1c05d585a88df002e9583f",
+          "rejection_reply": "{\"stage\":\"spec-compliance\",\"verdict\":\"REJECT\",\"reviewed_commit\":\"acd44fec6ed0e99a5c1c05d585a88df002e9583f\",\"spec_citations\":[{\"spec_ref\":\".shipwright/planning/iterate/2026-12-19-chat-task-integration.md:L98 (E-12: 'The engine's existing rule that a skip-all mode is never used stays the last line'; also L107 E-20)\",\"divergence\":\"[medium] The stored Settings default mode is read from disk without validation and cast past the ChatMode type into --permission-mode, so a hand-edited 'bypassPermissions' can spawn a server-started chat in skip-all mode, and the start text is written into it at once. Only PUT /api/settings validates (settings.ts:71). The engine reads raw values (chat-wiring.ts:75, chat-checks.ts:89), and the only remaining protection is the reducer's kill after init.\",\"diff_location\":\"server/src/chat/chat-manager.ts:235\",\"kind\":\"unfaithful\"},{\"spec_ref\":\".shipwright/planning/iterate/2026-12-19-chat-task-integration.md:L93 (E-7: 'a test that Resume on an idle chat task keeps idle')\",\"divergence\":\"[medium] The test E-7 requires does not exist: no route, server or browser test posts resume:true for an idle task with target chat. The behaviour looks correct, but the criterion's test is missing.\",\"diff_location\":\"server/src/external/launch/__tests__/chat-target.routes.test.ts:243\",\"kind\":\"missing\"},{\"spec_ref\":\".shipwright/planning/iterate/2026-12-19-chat-task-integration.md:L36 (AC-5: 'a failed launch offers \\\"Start again\\\" (which behaves like Start)')\",\"divergence\":\"[medium] A launch_failed task whose chat then starts keeps launch_failed for good. markTaskLaunched only moves draft tasks, runChatLaunch removes the branch's state, and the transcript poll treats launch_failed as final (transcript/routes.ts:66-67, 147). So the failure notice and 'Start again' stay while the chat runs, unlike the terminal retry, which sets awaiting_external_start.\",\"diff_location\":\"server/src/external/launch/launch-mark.ts:16\",\"kind\":\"unfaithful\"},{\"spec_ref\":\".shipwright/planning/iterate/2026-12-19-chat-task-integration.md:L94 (E-8: 'a persist failure is logged and answered 200 with warning')\",\"divergence\":\"[low] If the engine's launched mark fails to save and the branch has no other fields (plain fallback, campaign, campaign step), the route answers 200 without warning; the only sign is a notice inside the chat (chat-manager.ts:208-212).\",\"diff_location\":\"server/src/external/launch/chat-target.ts:64\",\"kind\":\"unfaithful\"},{\"spec_ref\":\".shipwright/planning/iterate/2026-12-19-chat-task-integration.md:L53 (Out of Scope: session name parity left as is) - builder departure 3\",\"divergence\":\"[low, acceptable] A phase task started in the chat names its session with the shadow task's old title: the derivedName title is written after the spawn, and chat-argv.ts:61 uses the row title at spawn time. The terminal uses derivedName. Covered by the spec's name-parity exclusion; disclose it.\",\"diff_location\":\"server/src/external/launch/phase-task-branch.ts:204\",\"kind\":\"unfaithful\"},{\"spec_ref\":\".shipwright/planning/iterate/2026-12-19-chat-task-integration.md:L105 (E-17: 'The phone summary line of the section names the stored view')\",\"divergence\":\"[low] The summary line names the view only when Chat is stored ('· Chat'); when Terminal is stored it names nothing.\",\"diff_location\":\"client/src/components/settings/useSettingsSummaries.ts:34\",\"kind\":\"unfaithful\"}],\"summary\":\"Three medium divergences block the gate: E-12, where an unvalidated stored default mode can reach --permission-mode as bypassPermissions; E-7, where the required 'Resume on an idle chat task keeps idle' test is missing; and AC-5, where launch_failed stays after a successful 'Start again'. Three low items go with them: the E-8 warning missing on one path, the phase-task session name (acceptable as disclosed) and the E-17 phone summary. Builder departures 1, 4, 5, 6 and 7 are acceptable. E-2, E-3, E-4/E-5, E-6, E-11, E-13 and E-18 hold. The code-reviewer was not invoked.\",\"ac_verdicts\":[{\"ac\":\"item-1\",\"verdict\":\"matches\",\"diff_location\":\"client/src/components/settings/TaskViewSettingRows.tsx:34\",\"reason\":\"The setting shows Terminal when nothing is stored and saves on change, and the page view follows it.\",\"weakens\":false},{\"ac\":\"item-2\",\"verdict\":\"matches\",\"diff_location\":\"client/src/components/external/TaskDetailHeader/LaunchCTA.tsx:130\",\"reason\":\"Start posts the launch; the server sends the substituter's start text as the first message; ctaFor hides the button after the start.\",\"weakens\":false},{\"ac\":\"item-3\",\"verdict\":\"matches\",\"diff_location\":\"server/src/external/launch/chat-target.ts:42\",\"reason\":\"One decision on the server covers every caller, and no caller dispatches or stores commands for target chat.\",\"weakens\":false},{\"ac\":\"item-4\",\"verdict\":\"matches\",\"diff_location\":\"server/src/chat/chat-server-start.ts:46\",\"reason\":\"No start text or an existing session answers started:false and spawns no process.\",\"weakens\":false},{\"ac\":\"item-5\",\"verdict\":\"matches\",\"diff_location\":\"client/src/components/external/TaskDetailHeader/headerMenuModel.ts:60\",\"reason\":\"No Resume and no Copy Resume command in chat view, and 'Start again' and 'Open chat' are present; doubt: a launch_failed task keeps its notice after a successful Start again.\",\"weakens\":false},{\"ac\":\"item-6\",\"verdict\":\"matches\",\"diff_location\":\"server/src/external/launch/chat-target.ts:56\",\"reason\":\"A refusal answers 409 with the chat's code and patches nothing, and the reason is shown in plain words.\",\"weakens\":false},{\"ac\":\"item-7\",\"verdict\":\"matches\",\"diff_location\":\"server/src/terminal/routes.ts:209\",\"reason\":\"The prewarm is refused with chat_target, and the inbox button navigates to the task page.\",\"weakens\":false},{\"ac\":\"item-8\",\"verdict\":\"matches\",\"diff_location\":\"server/src/external/launch/routes.ts:227\",\"reason\":\"The terminal answer carries the same commands plus target terminal, and ineligible tasks never become chat candidates.\",\"weakens\":false},{\"ac\":\"item-9\",\"verdict\":\"matches\",\"diff_location\":\"server/src/chat/chat-server-start.ts:51\",\"reason\":\"The per-session message id plus the second check after the single-flight spawn means the text is written once.\",\"weakens\":false}]}\n"
+        },
+        {
+          "review_type": "spec",
+          "status": "completed",
+          "findings_count": 0,
+          "findings": [],
+          "provider": null,
+          "completed_at": "2026-12-19T19:56:20.742357+00:00",
+          "disposition": null,
+          "recorded_by": "spec-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": null,
+          "model_tier": "opus",
+          "verdict": "pass",
+          "reviewed_commit": "1b30da1b0371a5129a0369df0e0f08d54ddc38f9",
+          "ac_verdicts": [
+            {
+              "ac": "item-1",
+              "verdict": "matches",
+              "diff_location": "client/src/components/settings/TaskViewSettingRows.tsx:34",
+              "reason": "The setting shows Terminal when nothing is stored and saves on change, and a task page opened afterwards uses it.",
+              "weakens": false
+            },
+            {
+              "ac": "item-2",
+              "verdict": "matches",
+              "diff_location": "server/src/external/launch/chat-target.ts:73",
+              "reason": "Start sends the branch's start text, the same text the terminal command passes, as the first message, and the button is gone afterwards.",
+              "weakens": false
+            },
+            {
+              "ac": "item-3",
+              "verdict": "matches",
+              "diff_location": "server/src/external/launch/routes.ts:222",
+              "reason": "The server makes the one target decision for every entry point, and no caller creates a terminal for a chat start.",
+              "weakens": false
+            },
+            {
+              "ac": "item-4",
+              "verdict": "matches",
+              "diff_location": "server/src/chat/chat-server-start.ts:46",
+              "reason": "No start text or an existing session answers started:false and starts no process, and the chat waits for a typed message.",
+              "weakens": false
+            },
+            {
+              "ac": "item-5",
+              "verdict": "matches",
+              "diff_location": "server/src/external/launch/chat-target.ts:84",
+              "reason": "There is no Resume and no Copy Resume command; Start again starts the chat and clears the failure state; the design gate offers Open chat.",
+              "weakens": false
+            },
+            {
+              "ac": "item-6",
+              "verdict": "matches",
+              "diff_location": "server/src/external/launch/chat-target.ts:76",
+              "reason": "A refusal answers 409 with its reason and changes neither the state nor the task fields.",
+              "weakens": false
+            },
+            {
+              "ac": "item-7",
+              "verdict": "matches",
+              "diff_location": "server/src/terminal/routes.ts:211",
+              "reason": "A prewarm for a task that would start in the chat is refused with chat_target and creates no terminal.",
+              "weakens": false
+            },
+            {
+              "ac": "item-8",
+              "verdict": "matches",
+              "diff_location": "server/src/external/launch/routes.ts:230",
+              "reason": "The terminal path returns the same command strings as before, and Codex or assistant-claimed tasks never go to the chat.",
+              "weakens": false
+            },
+            {
+              "ac": "item-9",
+              "verdict": "matches",
+              "diff_location": "server/src/chat/chat-server-start.ts:51",
+              "reason": "One message id per session plus a second check after the single-flight spawn means the text is written once.",
+              "weakens": false
+            }
+          ],
+          "payload_sha256": "3d53d8615593899231fe5b86c70f4f92d0767d965e5cc44b476dc7aba1bd6e2e",
+          "payload_reviewed_commit": "1b30da1b0371a5129a0369df0e0f08d54ddc38f9"
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-19T18:17:09.745868+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-19T18:17:10.114328+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

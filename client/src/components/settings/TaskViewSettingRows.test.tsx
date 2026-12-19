@@ -1,0 +1,55 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { TaskViewSettingRows } from "./TaskViewSettingRows";
+
+let stored: Record<string, unknown>;
+const puts: Array<Record<string, unknown>> = [];
+
+beforeEach(() => {
+  puts.length = 0;
+  vi.stubGlobal("fetch", vi.fn(async (_u: string, init?: RequestInit) => {
+    if (init?.method === "PUT") { const b = JSON.parse(String(init.body)); puts.push(b); stored = { ...stored, ...b }; }
+    return new Response(JSON.stringify({ data: stored }), { status: 200, headers: { "content-type": "application/json" } });
+  }));
+});
+afterEach(() => vi.unstubAllGlobals());
+
+const mount = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><TaskViewSettingRows /></QueryClientProvider>);
+
+describe("TaskViewSettingRows (E-17, E-20)", () => {
+  // @covers FR-01.86
+  it("shows both rows with their help and scope text, and the stored values", async () => {
+    stored = { taskView: "chat", chatDefaultMode: "plan" };
+    mount();
+    await waitFor(() => expect(screen.getByTestId("settings-task-view-chat")).toHaveAttribute("aria-checked", "true"));
+    expect(screen.getByText(/Tasks on Codex or owned by an assistant always use the terminal/)).toBeInTheDocument();
+    expect(screen.getByTestId("settings-chat-mode-plan")).toHaveAttribute("aria-checked", "true");
+    expect(screen.getAllByText("Applies on every device.")).toHaveLength(2);
+  });
+
+  // @covers FR-01.86
+  it("choosing Chat saves at once; choosing Terminal while Chat is stored asks first and saves only on confirm", async () => {
+    stored = { taskView: "terminal" };
+    mount();
+    await waitFor(() => expect(screen.getByTestId("settings-task-view-terminal")).toHaveAttribute("aria-checked", "true"));
+    fireEvent.click(screen.getByTestId("settings-task-view-chat"));
+    await waitFor(() => expect(puts).toEqual([{ taskView: "chat" }]));
+    await waitFor(() => expect(screen.getByTestId("settings-task-view-chat")).toHaveAttribute("aria-checked", "true"));
+    fireEvent.click(screen.getByTestId("settings-task-view-terminal"));
+    expect(screen.getByTestId("settings-task-view-confirm")).toHaveTextContent("Running chats will be ended.");
+    expect(puts).toHaveLength(1);
+    fireEvent.click(screen.getByTestId("settings-task-view-confirm-yes"));
+    await waitFor(() => expect(puts.at(-1)).toEqual({ taskView: "terminal" }));
+  });
+
+  // @covers FR-01.86
+  it("the start-mode row saves the chosen mode", async () => {
+    stored = {};
+    mount();
+    await waitFor(() => expect(screen.getByTestId("settings-chat-mode-default")).toHaveAttribute("aria-checked", "true"));
+    fireEvent.click(screen.getByTestId("settings-chat-mode-acceptEdits"));
+    await waitFor(() => expect(puts).toEqual([{ chatDefaultMode: "acceptEdits" }]));
+  });
+});
