@@ -1,0 +1,204 @@
+/*
+ * chat-reducer.ts — turns what the CLI printed (typed CliEvents from
+ * chat-protocol.ts) into chat items and frames on a ChatSession (FR-01.86,
+ * AC-3, AC-4, AC-5, AC-12).
+ *
+ * Streaming: `content_block_start` opens an item whose id is stable
+ * (`<message id>:<block index>`, a tool's own `tool_use_id`), deltas append to
+ * it, and the complete `assistant` line that follows is authoritative: it
+ * finalises the streamed item (or creates it when nothing streamed). A pending
+ * permission, question or plan is keyed `req:<request_id>`; the stdin answer
+ * carries the raw request id (chat-requests.ts).
+ */
+import { CHAT_LIMITS } from "./chat-limits.js";
+import type { CliAssistantBlock, CliEvent } from "./chat-protocol.js";
+import type { ChatSession } from "./chat-session.js";
+import { REQ_PREFIX } from "./chat-requests.js";
+import type { ChatQuestion } from "./chat-types.js";
+
+export interface SessionSignal {
+  fatal: "bypass_detected" | "chat_cli_incompatible";
+  detail: string;
+}
+
+/** A tool input still being assembled is kept to this size; a larger one is cut and then fails to parse (the item keeps its empty input). */
+const MAX_TOOL_JSON_CHARS = 1024 * 1024;
+
+export class CliEventReducer {
+  private curMsg = "";
+  /** text/thinking item ids opened by streaming, per message, in order, with whether the assistant line finalised them. */
+  private readonly streamed = new Map<string, { id: string; kind: "assistant_text" | "thinking"; final: boolean }[]>();
+  private readonly blockItem = new Map<string, string>();
+  private readonly toolJson = new Map<string, string>();
+  private fallbackIds = 0;
+
+  constructor(private readonly s: ChatSession) {}
+
+  handle(ev: CliEvent): SessionSignal | null {
+    switch (ev.kind) {
+      case "init": return this.onInit(ev);
+      case "mode_status":
+        if (ev.permissionMode === "bypassPermissions") return { fatal: "bypass_detected", detail: "The CLI reports the bypassPermissions mode; chat never runs in it, the session was stopped." };
+        this.s.setConfirmed(null, ev.permissionMode, null); // an unknown mode becomes null, as on init
+        return null;
+      case "stream": this.onStream(ev.event); return null;
+      case "assistant": this.onAssistant(ev.messageId, ev.blocks); return null;
+      case "user_replay": this.onUserReplay(ev); return null;
+      case "permission_request": this.onRequest(ev); return null;
+      case "control_response": this.onControlResponse(ev); return null;
+      case "result": this.onResult(ev); return null;
+      case "diagnostic": this.s.noteUnknown(ev.reason, ev.sample); return null;
+      case "ignored": return null;
+    }
+  }
+
+  private onInit(ev: Extract<CliEvent, { kind: "init" }>): SessionSignal | null {
+    if (ev.model === null || ev.permissionMode === null || ev.sessionId === null) {
+      return { fatal: "chat_cli_incompatible", detail: "The CLI's init message does not have the expected shape (model, permissionMode, session_id)." };
+    }
+    if (ev.permissionMode === "bypassPermissions") {
+      return { fatal: "bypass_detected", detail: "The CLI reports the bypassPermissions mode; chat never runs in it, the session was stopped." };
+    }
+    this.s.setConfirmed(ev.model, ev.permissionMode, ev.sessionId);
+    this.s.setStatus("running");
+    return null;
+  }
+
+  private onStream(e: Extract<CliEvent, { kind: "stream" }>["event"]): void {
+    if (e.type === "message_start") {
+      this.curMsg = e.messageId ?? "";
+      this.streamed.set(this.curMsg, []);
+      return;
+    }
+    const key = `${this.curMsg}:${e.index ?? 0}`;
+    if (e.type === "content_block_start" && e.blockType !== undefined) {
+      if (e.blockType === "tool_use") {
+        const id = e.toolUseId ?? "";
+        if (id === "" || this.s.getItem(id)) return;
+        this.blockItem.set(key, id);
+        this.toolJson.set(id, "");
+        this.s.add({ kind: "tool", id, name: e.toolName ?? "", input: {}, status: "running" });
+        return;
+      }
+      const kind = e.blockType === "text" ? "assistant_text" : "thinking";
+      this.blockItem.set(key, key);
+      this.streamedOf(this.curMsg).push({ id: key, kind, final: false });
+      this.s.add({ kind, id: key, text: "", done: false });
+      return;
+    }
+    if (e.type === "content_block_delta" && e.delta) {
+      const id = this.blockItem.get(key);
+      if (id === undefined) return;
+      if (e.delta.kind === "input_json") {
+        const sofar = this.toolJson.get(id) ?? "";
+        if (sofar.length < MAX_TOOL_JSON_CHARS) this.toolJson.set(id, sofar + e.delta.text);
+      }
+      else if (e.delta.text !== "") this.s.patch(id, {}, e.delta.text);
+      return;
+    }
+    if (e.type === "content_block_stop") {
+      const id = this.blockItem.get(key);
+      const item = id === undefined ? undefined : this.s.getItem(id);
+      if (!item) return;
+      if (item.kind === "tool") {
+        const parsed = parseObject(this.toolJson.get(item.id) ?? "");
+        this.toolJson.delete(item.id); // the assembly buffer is released once the input is parsed (E-13)
+        if (parsed) this.s.patch(item.id, { input: parsed });
+      } else this.s.patch(item.id, { done: true });
+      this.blockItem.delete(key);
+    }
+  }
+
+  /** Drop every per-turn assembly structure (result, end; an interrupt does not, the turn keeps printing until its result): nothing half-built survives a turn. */
+  reset(): void {
+    this.toolJson.clear();
+    this.blockItem.clear();
+    this.streamed.clear();
+  }
+
+  private streamedOf(msg: string) {
+    let list = this.streamed.get(msg);
+    if (!list) this.streamed.set(msg, (list = []));
+    return list;
+  }
+
+  /** The complete assistant line is authoritative: finalise the streamed items or create them. */
+  private onAssistant(messageId: string, blocks: CliAssistantBlock[]): void {
+    const list = this.streamedOf(messageId);
+    for (const b of blocks) {
+      if (b.type === "tool_use") {
+        const ex = this.s.getItem(b.id);
+        if (ex) this.s.patch(b.id, { input: b.input });
+        else if (b.id !== "") this.s.add({ kind: "tool", id: b.id, name: b.name, input: b.input, status: "running" });
+        continue;
+      }
+      const kind = b.type === "text" ? "assistant_text" : "thinking";
+      const open = list.find((x) => x.kind === kind && !x.final);
+      if (open) {
+        open.final = true;
+        const item = this.s.getItem(open.id);
+        const same = item !== undefined && (item.kind === "assistant_text" || item.kind === "thinking") && item.text === b.text;
+        this.s.patch(open.id, same || b.text === "" ? { done: true } : { text: b.text, done: true });
+      } else if (b.text !== "" || kind === "thinking") {
+        const id = `${messageId || "m"}:a${this.fallbackIds++}`;
+        list.push({ id, kind, final: true });
+        this.s.add({ kind, id, text: b.text, done: true });
+      }
+    }
+  }
+
+  private onUserReplay(ev: Extract<CliEvent, { kind: "user_replay" }>): void {
+    for (const r of ev.toolResults) {
+      const t = this.s.getItem(r.toolUseId);
+      if (t && t.kind === "tool") this.s.setToolResult(t.id, r.content, r.isError);
+    }
+    if (ev.toolResults.length === 0) this.s.dequeueUser(); // the CLI replays a user message when it starts on it
+  }
+
+  private onRequest(ev: Extract<CliEvent, { kind: "permission_request" }>): void {
+    const id = `${REQ_PREFIX}${ev.requestId}`; // never collides with a tool_use id or a message id
+    if (this.s.getItem(id)) return; // item ids stay unique: a repeated request id adds nothing, pending or decided
+    if (ev.toolName === "AskUserQuestion") {
+      const raw = ev.input.questions;
+      this.s.add({ kind: "question", id, questions: Array.isArray(raw) ? (raw as ChatQuestion[]).slice(0, 10) : [], state: "pending" });
+    } else if (ev.toolName === "ExitPlanMode") {
+      this.s.add({ kind: "plan", id, plan: typeof ev.input.plan === "string" ? ev.input.plan.slice(0, CHAT_LIMITS.toolResultBytes) : "", input: ev.input, state: "pending" });
+    } else {
+      this.s.add({ kind: "permission", id, toolName: ev.toolName, input: ev.input, state: "pending", ...(ev.description ? { description: ev.description } : {}), ...(ev.suggestions ? { suggestions: ev.suggestions } : {}) });
+    }
+  }
+
+  private onControlResponse(ev: Extract<CliEvent, { kind: "control_response" }>): void {
+    const kind = this.s.takeControl(ev.requestId); // anything else is the CLI echoing one of our own answers
+    if (kind === undefined || kind === "interrupt") return;
+    if (!ev.ok) {
+      this.s.addNotice(`The CLI did not accept the change of the ${kind}${ev.error ? `: ${ev.error}` : ""}.`, "warn");
+      return;
+    }
+    const value = kind === "model" ? ev.response?.model : ev.response?.mode;
+    if (typeof value === "string") this.s.setConfirmed(kind === "model" ? value : null, kind === "mode" ? value : null, null);
+  }
+
+  private onResult(ev: Extract<CliEvent, { kind: "result" }>): void {
+    const ok = !ev.isError && ev.subtype === "success";
+    for (const i of this.s.items) {
+      if ((i.kind === "assistant_text" || i.kind === "thinking") && !i.done) this.s.patch(i.id, { done: true });
+      else if (i.kind === "tool" && i.status === "running") this.s.patch(i.id, { status: "error" });
+    }
+    // Queued user messages stay flagged: the CLI has not started on them; they clear on their replay and on end.
+    this.s.expirePending(); // nothing can be answered once the turn is over
+    this.reset();
+    this.s.clearInterrupts();
+    this.s.emit({ type: "turn_end", ok, subtype: ev.subtype, usage: ev.usage, costUsd: ev.costUsd, durationMs: ev.durationMs });
+    this.s.setStatus("idle");
+  }
+}
+
+function parseObject(json: string): Record<string, unknown> | null {
+  try {
+    const v: unknown = JSON.parse(json);
+    return typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}

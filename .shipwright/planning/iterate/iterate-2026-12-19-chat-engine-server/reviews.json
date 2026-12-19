@@ -1,0 +1,1061 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-19-chat-engine-server",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-19T08:24:11.252803+00:00",
+      "disposition": "closed by reason_code independent-review-follows",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "independent-review-follows"
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": "openrouter",
+      "completed_at": "2026-12-19T07:38:08.674607+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "unstructured",
+      "raw_excerpt": "[glm] ## Review findings\n\n- **Category: edge-case, Severity: medium.** AC-4 requires unanswered permission requests to never time out, while AC-10 requires idle sessions with no attached client to be reaped. A session can sit with a *pending permission* and no attached client — the reaper will kill it, which effectively times out the pending request and contradicts AC-4's intent. The plan doesn't say which wins. Suggestion: the idle reaper must not fire while a permission/question/plan item is pending, or reaping must mark those items explicitly as \"abandoned by reconnect\" so unit 4's rebuild is unambiguous.\n\n- **Category: risk, Severity: medium.** Snapshot-on-connect (AC-6) has a classic race: events emitted between taking the snapshot and registering the live subscriber are lost or duplicated. `chat-session.ts` is listed as the reducer/subscriber owner, but the plan doesn't specify the ordering (subscribe first, then snapshot, with sequence numbers to dedupe). Suggestion: subscribe-before-snapshot with per-session sequence numbers on frames, so a late-arriving duplicate can be dropped client-side. Cheap now, painful to retrofit in unit 2.\n\n- **Category: security, Severity: medium.** The plan mentions origin refusal (AC-9) but never states that the WS upgrade carries the same auth the terminal WS carries (token / session check in `terminal/ws-heartbeat.ts` wiring). An unauthenticated WS that can start a child process running the operator's subscription-logged-in Claude is a remote-code-execution surface. Suggestion: state explicitly that the chat upgrade reuses the terminal WS auth middleware verbatim, and add an auth-refusal test case to AC-9's list.\n\n- **Category: dependency, Severity: low.** The spec says an ADR supersedes part of ADR-034, but the edited-files table lists no ADR file — only `architecture.md` and regression guards. If ADRs are a tracked artifact in this repo, the superseding ADR needs to be written, otherwise the decision record contradict […truncated]\n\n[openai] 1. **Risk · High — Chat and terminal can both win the launch race.** Chat single-flight covers competing chat starts, while `isLive(taskId)` can still return false during chat preflight or spawn. The terminal can also be starting before it appears live. **Suggestion:** Have both launch paths acquire the same reservation for the task’s Claude session before asynchronous launch work. Release it on failed startup or confirmed exit. Test simultaneous launches and assert that only one process starts.\n\n2. **Security · High — The plan names an origin check but leaves caller authorization unspecified.** The WebSocket can send prompts and approve tool requests, and the paste endpoint can write files. Origin validation alone does not authorize either action. **Suggestion:** Apply the app’s existing authentication and task-access rules to both routes, explicitly verify that they run on upgrade, and gate paste-image behind the same chat setting. Test unauthorized upgrades and uploads, including requests from an allowed origin.\n\n3. **Dependency · Medium — The live contract omits behaviors required by the acceptance criteria.** AC-5 requires plan approval and AC-7 requires confirmed model changes. Neither is in AC-11, so fixture tests could pass even if the installed CLI handles them differently. The spec also promises capability detection without defining when the server declares the CLI ready or what it does on failure. **Suggestion:** Extend the gated live test to cover both behaviors and run it before building on the protocol. Define the startup readiness check and how an incompatible CLI produces a clear error and releases its reservation.\n\n4. **Edge-case · Medium — Concurrent clients can submit conflicting decisions.** AC-2 allows multiple sockets on one session. Two clients can answer the same pending request, or a reconnecting client can submit an ID from an ended process. **Suggestion:** Accept a decision only for a pending request in the current process, va […truncated]",
+      "verdicts": {
+        "glm": "approve",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 3,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/chat/chat-manager.ts",
+          "line": 165,
+          "finding": "A resumed start now sends two status frames in the same tick to attached clients: `revive()` emits `status` with `idle` (chat-session.ts:238), then `setStatus(\"starting\")` emits `starting`. For a moment a client sees an ended chat as `idle` (ready), not `starting`. No state goes wrong because the second frame follows straight away, but a client that turns the composer on or clears an 'ended' banner on `idle` will flicker.",
+          "suggestion": "Let `revive()` take the status to move to (for example `revive(\"starting\")`) and emit once, or skip the emit in `revive()` when the caller sets the status right after.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/chat/chat-manager.ts",
+          "line": 267,
+          "finding": "The kill retry only covers entries that `endTask` ended (`discardOnExit`). A child killed from `onLine` (fatal signal: bypass_detected, chat_cli_incompatible) or from `onFault` leaves the session ended, but `discardOnExit` stays false. If that kill has no effect while a client stays attached, the sweep never tries again, and `isLive` keeps the terminal locked until the client detaches and the idle timeout runs `endTask`.",
+          "suggestion": "Retry for any live child behind an ended session (`live && (e.discardOnExit || e.session.isEnded)`), or mark the entry when `onLine` or `onFault` kills.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "server/src/chat/chat-manager.ts",
+          "line": 268,
+          "finding": "Once the idle limit has passed, an entry that is being ended gets two tree kills in the same sweep: line 267 kills it, then line 268 calls `endTask` again (its sockets are already closed, so `listenerCount` is 0), and that kills again. On Windows each tree kill starts a separate `taskkill` process. No harm, but wasteful and unclear.",
+          "suggestion": "`continue` after the retry on line 267, or leave `discardOnExit` entries out of the idle branch.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-19T09:47:42.072726+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "339917c2486edb39440751d89518adb0418e8061",
+      "reviewer_notes": "Checked and correct. (1) Moving `revive()` to the top of `start()`: a refused resume goes back to `ended` with its old reason. The old proc has exited, so `!e.proc || e.proc.hasExited` holds, because `launch()` assigns `e.proc` only after a successful spawn. A start cancelled by `endTask` keeps the reason `stopped`, because `end()` does nothing on a session that is already ended. While the resume is awaiting, `stop` and `end` reach `endTask` and set `cancelled`, and `launch()` refuses. The reducer is reset in `end()`, and the failed-resume path resets it again, so no half-built state crosses processes. `revive()` clears the controls. (2) The retryable kill: `ended` is set only by `exit` (or by `error` when there is no pid), so `kill()` does nothing after an exit. Before `exit`, libuv still holds the child (an unreaped zombie on POSIX, an open process handle on Windows), so the direct pid cannot have been reused. Pid reuse among the descendants that tree-kill finds was alre […truncated]",
+      "payload_sha256": "75fb22de15ea177fbbff5250bf0a4b4b9ef64ae603ef4b1b3e303f0506b0f917",
+      "payload_reviewed_commit": "339917c2486edb39440751d89518adb0418e8061",
+      "superseded": [
+        {
+          "review_type": "code",
+          "status": "not_run",
+          "findings_count": 10,
+          "findings": [
+            {
+              "severity": "high",
+              "category": "correctness",
+              "file": "server/src/chat/chat-manager.ts",
+              "line": 217,
+              "finding": "Open sockets can end up attached to a session the manager has already dropped. chat-ws.ts subscribes once, at onOpen, to the Entry that exists then. When endTask sets discardOnExit, the entry is deleted by onExit (line 217, which deletes even when listeners are attached), by the start's finally (line 131) or by endTask itself (line 244). The socket stays open and subscribed to that dead session, but its next frame goes to manager.handle(taskId), and this.entry(taskId) creates a NEW Entry and ChatSession that nobody listens to. Reachable paths: backlog (endChatForTask 'task_closed', but the state stays draft so a start is allowed again), POST /api/terminal/:id/close and every other pty.kill ('stopped' through the kill wrapper), and wake-close / session-start kills. The user types into an open socket, a hidden claude child starts, and every frame goes to the unattached session. A permission or question request in that hidden session keeps hasPending() true, so sweepIdle never reaps it, and isLive stays true. The terminal launch for the task then answers 409 chat_session_running indefinitely. chat-manager.fixes.test.ts 'detach identity' shows the split (the old listener stays on the old session while children[1] runs on a new one) but only asserts registry state.",
+              "suggestion": "When an entry is discarded, close its attached sockets: let the session carry a close callback per listener, or give the manager a per-entry 'closed' frame followed by a 1000/4000 close, so the client reconnects and gets a fresh snapshot. Alternatively, have chatWsEvents bind to the entry identity and refuse frames ('session_ended') once manager.sessionOf(taskId) is no longer the session it attached to. Add a test that sends after backlog and after a 'stopped' kill on the same socket and asserts that either the socket is closed or no child is spawned.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "medium",
+              "category": "security",
+              "file": "server/src/chat/chat-session.ts",
+              "line": 192,
+              "finding": "With remember:true, the CLI's permission_suggestions are forwarded verbatim as updatedPermissions (encodeAllow, chat-protocol.ts:209). The CLI's suggestions include addRules/addDirectories with destination 'localSettings' or 'projectSettings', which persist rules into the user's repo settings. The spec's Out of Scope limits remembering to the CLI's 'accept edits for this session'. A setMode suggestion is not checked against the mode allowlist either (E-4). The mode change it causes also goes unseen: system/status lines carry permissionMode but are in IGNORED_SYSTEM (chat-protocol.ts:52), so bypass detection runs only on the next turn's init, and meta.mode in the snapshot is stale until then (AC-7: 'the snapshot reflects the values the CLI confirms').",
+              "suggestion": "Filter the forwarded suggestions: keep only destination === 'session', and drop any setMode whose mode fails isChatMode. Parse system/status permissionMode: feed it to setConfirmed, and end the session with bypass_detected when it is bypassPermissions, as the init path does. Add unit tests for a suggestion with destination 'localSettings', a setMode bypassPermissions suggestion, and a status line reporting bypassPermissions.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "medium",
+              "category": "architecture",
+              "file": "server/src/chat/chat-manager.ts",
+              "line": 115,
+              "finding": "DO-NOT #10 says path guards are realpath + path.relative, not startsWith. imageInPastes validates the client-supplied image path with a lowercased startsWith plus a '..' substring check. On case-sensitive filesystems that accepts a different directory whose path differs only in case. It also compares against a non-realpath dir in the central case (chat-wiring.ts:70 path.join(central, 'pastes')), while savePastedImage returns a realpath (image-paste.ts realPathGuard). A central data dir under a symlink or junction would therefore have its own pasted images refused as image_not_allowed.",
+              "suggestion": "Validate with core/path-guard.ts (realPathGuard(root, p) against the same root savePastedImage uses: centralDir, or the realpath cwd plus PASTES_DIR) and drop the hand-rolled normalisation.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "medium",
+              "category": "security",
+              "file": "server/src/chat/chat-cli.ts",
+              "line": 51,
+              "finding": "E-18 says the override value is [node, <absolute path inside fixtures>], and the file header says the variable 'can never turn the server into a runner of arbitrary programs'. The code validates only the script element. The program element is passed to spawn unchecked, so ['C:/any/program.exe', '<fixtures>/fake-claude.mjs'] runs any program on an isolated loopback stack.",
+              "suggestion": "Require file === process.execPath (or a realpath-equal node binary) and refuse otherwise with the same boot warning. Add a chat-guard/chat-cli test case for a non-node program.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "server/src/chat/chat-manager.ts",
+              "line": 139,
+              "finding": "The cancel flag is reset inside start(), which runs one microtask after ensureProcess registered the starting entry. An endTask that lands in that gap has its cancel wiped and the start spawns a child for an ended task. The window is narrow today, but the invariant belongs where the entry is registered. The cancelled start also refuses with 'task_done' even when the reason was 'stopped' (terminal close), and the task is not done.",
+              "suggestion": "Set e.cancelled = false in ensureProcess, right before assigning e.starting, and refuse a cancelled start with a neutral code (e.g. 'session_ended' or 'start_cancelled').",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "server/src/chat/chat-manager.ts",
+              "line": 187,
+              "finding": "launch() runs mkdirSync(dir) and buildChatArgv (normalizeTitle throws on a newline in the title) outside the try that converts errors to ChatRefusal. A plain Error escapes handle() and reaches the client as code 'invalid_frame' with message 'internal error', a misleading code for a start that failed.",
+              "suggestion": "Wrap the whole synchronous prelude after the pty re-check in the try, mapping failures to ChatRefusal('spawn_failed', ...).",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "readability",
+              "file": "server/src/terminal/pty-gate-compose.ts",
+              "line": 8,
+              "finding": "The header says the chat verdict is composed with the assistant gate 'in either order, never replacing it'. The code only composes gates installed AFTER composeChatGate: a gate set before it is overwritten, because 'other' starts as null and PtyManager has no getter for the gate. The order holds today (wireChat runs before wireAssistantStart) but the comment overstates the guarantee.",
+              "suggestion": "Either correct the comment to 'gates installed after this call', or expose the current gate (e.g. a getCreateGate()) and seed 'other' from it.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "server/src/chat/chat-reducer.ts",
+              "line": 174,
+              "finding": "onResult calls clearQueued(), which unflags every queued user message, including ones the CLI has not started yet. The next turn's user replay then finds nothing to dequeue. The client briefly shows a waiting message as accepted.",
+              "suggestion": "Only dequeue on user replay (dequeueUser) and leave queued items flagged across a result, or clear them only on end/interrupt.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "security",
+              "file": "client/e2e/flows/chat-engine-ws.spec.ts",
+              "line": 103,
+              "finding": "trustFolder rewrites os.homedir()/.claude.json. If the file fails to parse it falls back to {} and overwrites the whole file with only the test entry. It is safe today only because playwright.config.ts refuses non-isolated runs. The spec carries no guard of its own, unlike lead-inventory-page.spec.ts, and playwright.iterate.config.ts has no equivalent refusal.",
+              "suggestion": "Skip/throw unless SHIPWRIGHT_E2E_ISOLATED === '1' and homedir() is under os.tmpdir() (reuse helpers/leads-home-guard), and never overwrite on a parse failure.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "readability",
+              "file": "server/src/core/launcher-argv.ts",
+              "line": 162,
+              "finding": "Reducibility D (non-blocking, Goal B): launchFlagTokens re-states the flag order that renderPowershell / renderCmd / renderPosix each also inline (--add-dir, resume/fork, --name, the --plugin-dir loop). The 'cannot drift' claim of the split therefore rests on four copies of the order. Removing the three inline sequences saves about 12 LOC. The existing launcher tests pin the command strings, so they stay green.",
+              "suggestion": "Give launchFlagTokens a quoter parameter and have the three renderers call it, keeping appendPermissionPerimeter in its current position (e.g. a flag for the perimeter insertion point).",
+              "source": "code-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-19T08:47:19.436810+00:00",
+          "disposition": "closed by reason_code stage-2-rejected",
+          "recorded_by": "code-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": "{\n  \"section\": \"iterate-2026-12-19-chat-engine-server\",\n  \"reviewed_commit\": \"c6efee4eb3d5cd54ed2bfb89023005274dc3aa2c\",\n  \"review\": [\n    {\n      \"severity\": \"high\",\n      \"category\": \"correctness\",\n      \"file\": \"server/src/chat/chat-manager.ts\",\n      \"line\": 217,\n      \"finding\": \"Open sockets can end up attached to a session the manager has already dropped. chat-ws.ts subscribes once, at onOpen, to the Entry that exists then. When endTask sets discardOnExit, the entry is deleted by onExit (line 217, which deletes even when listeners are attached), by the start's finally (line 131) or by endTask itself (line 244). The socket stays open and subscribed to that dead session, but its next frame goes to manager.handle(taskId), and this.entry(taskId) creates a NEW Entry and ChatSession that nobody listens to. Reachable paths: backlog (endChatForTask 'task_closed', but the state stays draft so a start is allowed again), POST /api/terminal/:id/close and every other pty.kill ('stopped' through the kill wrapper), and wake-close / session-start kills. The user types into an open socket, a hidden claude child starts, and every frame goes to the unattached session. A permission or question request in that hidden session keeps hasPending() true, so sweepIdle never reaps it, and isLive stays true. The terminal launch for the task then answers 409 chat_session_running indefinitely. chat-manager.fixes.test.ts 'detach identity' shows the split (the old listener stays on the old session while children[1] runs on a new one) but only asserts registry state.\",\n      \"suggestion\": \"When an entry is discarded, close its attached sockets: let the session carry a close callback per listener, or give the manager a per-entry 'closed' frame followed by a 1000/4000 close, so the client reconnects and gets a fresh snapshot. Alternatively, have chatWsEvents bind to the entry identity and refuse frames ('session_ended') once manager.sessionOf(taskId) is no longer the session it attached to. Add a test that sends after backlog and after a 'stopped' kill on the same socket and asserts that either the socket is closed or no child is spawned.\"\n    },\n    {\n      \"severity\": \"medium\",\n      \"category\": \"security\",\n      \"file\": \"server/src/chat/chat-session.ts\",\n      \"line\": 192,\n      \"finding\": \"With remember:true, the CLI's permission_suggestions are forwarded verbatim as updatedPermissions (encodeAllow, chat-protocol.ts:209). The CLI's suggestions include addRules/addDirectories with destination 'localSettings' or 'projectSettings', which persist rules into the user's repo settings. The spec's Out of Scope limits remembering to the CLI's 'accept edits for this session'. A setMode suggestion is not checked against the mode allowlist either (E-4). The mode change it causes also goes unseen: system/status lines carry permissionMode but are in IGNORED_SYSTEM (chat-protocol.ts:52), so bypass detection runs only on the next turn's init, and meta.mode in the snapshot is stale until then (AC-7: 'the snapshot reflects the values the CLI confirms').\",\n      \"suggestion\": \"Filter the forwarded suggestions: keep only destination === 'session', and drop any setMode whose mode fails isChatMode. Parse system/status permissionMode: feed it to setConfirmed, and end the session with bypass_detected when it is bypassPermissions, as the init path does. Add unit tests for a suggestion with destination 'localSettings', a setMode bypassPermissions suggestion, and a status line reporting bypassPermissions.\"\n    },\n    {\n      \"severity\": \"medium\",\n      \"category\": \"architecture\",\n      \"file\": \"server/src/chat/chat-manager.ts\",\n      \"line\": 115,\n      \"finding\": \"DO-NOT #10 says path guards are realpath + path.relative, not startsWith. imageInPastes validates the client-supplied image path with a lowercased startsWith plus a '..' substring check. On case-sensitive filesystems that accepts a different directory whose path differs only in case. It also compares agai […truncated]",
+          "model_tier": "opus",
+          "reason_code": "stage-2-rejected",
+          "verdict": "reject",
+          "reviewed_commit": "c6efee4eb3d5cd54ed2bfb89023005274dc3aa2c",
+          "payload_sha256": "4c61c80d1776eff78e1d705dbcbbcb9130a1f37e8f57e93db604a3ed7732ccfa",
+          "payload_reviewed_commit": "c6efee4eb3d5cd54ed2bfb89023005274dc3aa2c",
+          "rejection_reply": "{\n  \"section\": \"iterate-2026-12-19-chat-engine-server\",\n  \"reviewed_commit\": \"c6efee4eb3d5cd54ed2bfb89023005274dc3aa2c\",\n  \"review\": [\n    {\n      \"severity\": \"high\",\n      \"category\": \"correctness\",\n      \"file\": \"server/src/chat/chat-manager.ts\",\n      \"line\": 217,\n      \"finding\": \"Open sockets can end up attached to a session the manager has already dropped. chat-ws.ts subscribes once, at onOpen, to the Entry that exists then. When endTask sets discardOnExit, the entry is deleted by onExit (line 217, which deletes even when listeners are attached), by the start's finally (line 131) or by endTask itself (line 244). The socket stays open and subscribed to that dead session, but its next frame goes to manager.handle(taskId), and this.entry(taskId) creates a NEW Entry and ChatSession that nobody listens to. Reachable paths: backlog (endChatForTask 'task_closed', but the state stays draft so a start is allowed again), POST /api/terminal/:id/close and every other pty.kill ('stopped' through the kill wrapper), and wake-close / session-start kills. The user types into an open socket, a hidden claude child starts, and every frame goes to the unattached session. A permission or question request in that hidden session keeps hasPending() true, so sweepIdle never reaps it, and isLive stays true. The terminal launch for the task then answers 409 chat_session_running indefinitely. chat-manager.fixes.test.ts 'detach identity' shows the split (the old listener stays on the old session while children[1] runs on a new one) but only asserts registry state.\",\n      \"suggestion\": \"When an entry is discarded, close its attached sockets: let the session carry a close callback per listener, or give the manager a per-entry 'closed' frame followed by a 1000/4000 close, so the client reconnects and gets a fresh snapshot. Alternatively, have chatWsEvents bind to the entry identity and refuse frames ('session_ended') once manager.sessionOf(taskId) is no longer the session it attached to. Add a test that sends after backlog and after a 'stopped' kill on the same socket and asserts that either the socket is closed or no child is spawned.\"\n    },\n    {\n      \"severity\": \"medium\",\n      \"category\": \"security\",\n      \"file\": \"server/src/chat/chat-session.ts\",\n      \"line\": 192,\n      \"finding\": \"With remember:true, the CLI's permission_suggestions are forwarded verbatim as updatedPermissions (encodeAllow, chat-protocol.ts:209). The CLI's suggestions include addRules/addDirectories with destination 'localSettings' or 'projectSettings', which persist rules into the user's repo settings. The spec's Out of Scope limits remembering to the CLI's 'accept edits for this session'. A setMode suggestion is not checked against the mode allowlist either (E-4). The mode change it causes also goes unseen: system/status lines carry permissionMode but are in IGNORED_SYSTEM (chat-protocol.ts:52), so bypass detection runs only on the next turn's init, and meta.mode in the snapshot is stale until then (AC-7: 'the snapshot reflects the values the CLI confirms').\",\n      \"suggestion\": \"Filter the forwarded suggestions: keep only destination === 'session', and drop any setMode whose mode fails isChatMode. Parse system/status permissionMode: feed it to setConfirmed, and end the session with bypass_detected when it is bypassPermissions, as the init path does. Add unit tests for a suggestion with destination 'localSettings', a setMode bypassPermissions suggestion, and a status line reporting bypassPermissions.\"\n    },\n    {\n      \"severity\": \"medium\",\n      \"category\": \"architecture\",\n      \"file\": \"server/src/chat/chat-manager.ts\",\n      \"line\": 115,\n      \"finding\": \"DO-NOT #10 says path guards are realpath + path.relative, not startsWith. imageInPastes validates the client-supplied image path with a lowercased startsWith plus a '..' substring check. On case-sensitive filesystems that accepts a different directory whose path differs only in case. It also compares against a non-realpath dir in the central case (chat-wiring.ts:70 path.join(central, 'pastes')), while savePastedImage returns a realpath (image-paste.ts realPathGuard). A central data dir under a symlink or junction would therefore have its own pasted images refused as image_not_allowed.\",\n      \"suggestion\": \"Validate with core/path-guard.ts (realPathGuard(root, p) against the same root savePastedImage uses: centralDir, or the realpath cwd plus PASTES_DIR) and drop the hand-rolled normalisation.\"\n    },\n    {\n      \"severity\": \"medium\",\n      \"category\": \"security\",\n      \"file\": \"server/src/chat/chat-cli.ts\",\n      \"line\": 51,\n      \"finding\": \"E-18 says the override value is [node, <absolute path inside fixtures>], and the file header says the variable 'can never turn the server into a runner of arbitrary programs'. The code validates only the script element. The program element is passed to spawn unchecked, so ['C:/any/program.exe', '<fixtures>/fake-claude.mjs'] runs any program on an isolated loopback stack.\",\n      \"suggestion\": \"Require file === process.execPath (or a realpath-equal node binary) and refuse otherwise with the same boot warning. Add a chat-guard/chat-cli test case for a non-node program.\"\n    },\n    {\n      \"severity\": \"low\",\n      \"category\": \"correctness\",\n      \"file\": \"server/src/chat/chat-manager.ts\",\n      \"line\": 139,\n      \"finding\": \"The cancel flag is reset inside start(), which runs one microtask after ensureProcess registered the starting entry. An endTask that lands in that gap has its cancel wiped and the start spawns a child for an ended task. The window is narrow today, but the invariant belongs where the entry is registered. The cancelled start also refuses with 'task_done' even when the reason was 'stopped' (terminal close), and the task is not done.\",\n      \"suggestion\": \"Set e.cancelled = false in ensureProcess, right before assigning e.starting, and refuse a cancelled start with a neutral code (e.g. 'session_ended' or 'start_cancelled').\"\n    },\n    {\n      \"severity\": \"low\",\n      \"category\": \"correctness\",\n      \"file\": \"server/src/chat/chat-manager.ts\",\n      \"line\": 187,\n      \"finding\": \"launch() runs mkdirSync(dir) and buildChatArgv (normalizeTitle throws on a newline in the title) outside the try that converts errors to ChatRefusal. A plain Error escapes handle() and reaches the client as code 'invalid_frame' with message 'internal error', a misleading code for a start that failed.\",\n      \"suggestion\": \"Wrap the whole synchronous prelude after the pty re-check in the try, mapping failures to ChatRefusal('spawn_failed', ...).\"\n    },\n    {\n      \"severity\": \"low\",\n      \"category\": \"readability\",\n      \"file\": \"server/src/terminal/pty-gate-compose.ts\",\n      \"line\": 8,\n      \"finding\": \"The header says the chat verdict is composed with the assistant gate 'in either order, never replacing it'. The code only composes gates installed AFTER composeChatGate: a gate set before it is overwritten, because 'other' starts as null and PtyManager has no getter for the gate. The order holds today (wireChat runs before wireAssistantStart) but the comment overstates the guarantee.\",\n      \"suggestion\": \"Either correct the comment to 'gates installed after this call', or expose the current gate (e.g. a getCreateGate()) and seed 'other' from it.\"\n    },\n    {\n      \"severity\": \"low\",\n      \"category\": \"correctness\",\n      \"file\": \"server/src/chat/chat-reducer.ts\",\n      \"line\": 174,\n      \"finding\": \"onResult calls clearQueued(), which unflags every queued user message, including ones the CLI has not started yet. The next turn's user replay then finds nothing to dequeue. The client briefly shows a waiting message as accepted.\",\n      \"suggestion\": \"Only dequeue on user replay (dequeueUser) and leave queued items flagged across a result, or clear them only on end/interrupt.\"\n    },\n    {\n      \"severity\": \"low\",\n      \"category\": \"security\",\n      \"file\": \"client/e2e/flows/chat-engine-ws.spec.ts\",\n      \"line\": 103,\n      \"finding\": \"trustFolder rewrites os.homedir()/.claude.json. If the file fails to parse it falls back to {} and overwrites the whole file with only the test entry. It is safe today only because playwright.config.ts refuses non-isolated runs. The spec carries no guard of its own, unlike lead-inventory-page.spec.ts, and playwright.iterate.config.ts has no equivalent refusal.\",\n      \"suggestion\": \"Skip/throw unless SHIPWRIGHT_E2E_ISOLATED === '1' and homedir() is under os.tmpdir() (reuse helpers/leads-home-guard), and never overwrite on a parse failure.\"\n    },\n    {\n      \"severity\": \"low\",\n      \"category\": \"readability\",\n      \"file\": \"server/src/core/launcher-argv.ts\",\n      \"line\": 162,\n      \"finding\": \"Reducibility D (non-blocking, Goal B): launchFlagTokens re-states the flag order that renderPowershell / renderCmd / renderPosix each also inline (--add-dir, resume/fork, --name, the --plugin-dir loop). The 'cannot drift' claim of the split therefore rests on four copies of the order. Removing the three inline sequences saves about 12 LOC. The existing launcher tests pin the command strings, so they stay green.\",\n      \"suggestion\": \"Give launchFlagTokens a quoter parameter and have the three renderers call it, keeping appendPermissionPerimeter in its current position (e.g. a flag for the perimeter insertion point).\"\n    }\n  ],\n  \"notes\": \"Architecture rules check: .shipwright/agent_docs/conventions.md has no shipwright:architecture-rules block, so no profile rules were checked. I checked the CLAUDE.md rules directly: rule 1, DO-NOT #5, #6, #7, #10, #17, #19, and the 300-line limit (all new files are under 300). I checked the earlier external-review fixes and they hold: async spawn error without pid releases the lock, post-spawn failure kills and ends, the launch mark is shared, upgrade refusals answer 404/403, the buffer watch runs, and stop with nothing to stop is a no-op. The one-writer synchronous re-checks on both sides (chat launch() vs the PtyManager.spawn wrapper) close E-6. Remaining gap: the HIGH finding, where sockets stay attached to discarded sessions. The PtyManager's internal kill callers (idle reaper, killAll) now also go through the kill wrapper; this is harmless because a task with a pty cannot have a live chat. No external LLM review run from this agent.\"\n}"
+        },
+        {
+          "review_type": "code",
+          "status": "not_run",
+          "findings_count": 7,
+          "findings": [
+            {
+              "severity": "high",
+              "category": "correctness",
+              "file": "server/src/chat/chat-session.ts",
+              "line": 192,
+              "finding": "interrupt() calls reducer.reset() as soon as the interrupt line is written, but the CLI keeps printing the interrupted turn afterwards. The project's own live recording fixtures/interrupt.ndjson proves it: our interrupt is written around line 13, and line 15 is a complete `assistant` line (aborted:true) for the streamed message msg_011CiAj1..., followed by content_block_stop on line 16. After the reset, `streamed` is empty, so onAssistant finds no open item and adds a fallback item `<msgId>:a0` holding the full text. The streamed item `<msgId>:0` also stays (it is marked done only by the result). The interrupted answer therefore appears twice on every Stop during streaming, which is the main Stop use case. Deltas still in the pipe are also dropped, because the blockItem lookup misses. No test feeds the interrupt fixture with session.interrupt() between its lines, so the suite stays green.",
+              "suggestion": "Remove the reset from interrupt(). The result that always follows an interrupt (error_during_execution) already calls reset(), and end() covers a child that never answers. Add a test that feeds interrupt.ndjson lines 1-13, calls interrupt(), feeds the rest, and asserts exactly one assistant_text item. Change the 'an interrupt clears the reducer's assembly buffers' case in chat-budget.test.ts to match.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "server/src/chat/chat-reducer.ts",
+              "line": 160,
+              "finding": "onRequest now skips a duplicate only while the earlier item is still pending. A repeated request id whose item is already decided or expired goes through s.add() with an id that already exists. byId is overwritten, items then holds two entries with the same id, and SessionBudget.track replaces the old size (sum += next - old) while the old item is still retained, so retainedBytes undercounts. evict/apply find the item by id and always hit the first entry. Clients also get item_added for an id they already have. The old code dropped every duplicate, so item ids were unique.",
+              "suggestion": "Drop every duplicate (`if (this.s.getItem(id)) return;`). If a re-asked request must be shown, give it a distinct id (for example `req:<id>#2`) so items keep unique ids.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "server/src/chat/chat-ws.ts",
+              "line": 89,
+              "finding": "A socket's frames run one at a time on `chain`, so a `send` that triggers a start holds that socket's queue until ensureProcess settles (checkStart, findSession, markLaunched). An `end` or `stop` from the same client cannot cancel its own start while it awaits; it runs only after the child exists, then kills it. The new lifecycle test 'the end frame while the start is still awaiting cancels it: no child' calls mgr.handle concurrently and skips the socket chain, so it shows behaviour the real path only gets from a second socket. A start whose await hangs also blocks the socket's Stop.",
+              "suggestion": "Either handle `end` (and `stop` while starting) outside the chain, for example by checking the parsed type in onMessage and calling the manager directly, or narrow the test name and spec wording to 'from another connection' and add a chatWsEvents-level test of the same-socket order.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "readability",
+              "file": "server/src/chat/chat-reducer.ts",
+              "line": 10,
+              "finding": "The file header still says 'A pending permission, question or plan keeps its CLI request id as its item id.' Since this round the item id is `req:<request_id>` (chat-requests.ts).",
+              "suggestion": "Update the header: request items are keyed `req:<request_id>`; the stdin answer carries the raw id.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "readability",
+              "file": "server/src/chat/chat-limits.ts",
+              "line": 340,
+              "finding": "The clientBufferBytes comment says the relation is 'pinned by chat-limits.test.ts', but the pin is in chat-budget.test.ts ('the client buffer relation (D1)'). There is no chat-limits.test.ts in the diff.",
+              "suggestion": "Point the comment at chat-budget.test.ts.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "readability",
+              "file": "server/src/chat/chat-budget.test.ts",
+              "line": 134,
+              "finding": "The snapshot-fits test builds its text as `\"\\\\${\"\\n\".repeat(0)}${big(chunk)}`. `\"\\n\".repeat(0)` is an empty string, so the expression adds a quote and a backslash in an obscure way. The reader cannot tell that the point is JSON-escape growth.",
+              "suggestion": "Use a plain, named escape-heavy payload (for example `const escapeHeavy = '\"\\\\'.repeat(chunk / 2)`) with a comment that it measures the escaping overhead of the snapshot.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "readability",
+              "file": ".shipwright/planning/iterate/2026-12-19-chat-engine-server.md",
+              "line": 114,
+              "finding": "The E-11 rule in the spec body still reads 'Idle = no client attached AND no turn running AND no pending request'. That contradicts the deviation on line 90 and the code (chat-manager.ts sweepIdle, which reaps even with a pending request or a running turn).",
+              "suggestion": "Amend line 114 to the new rule, or add an inline '(superseded, see Deviations)' marker, so the spec has one current statement of E-11.",
+              "source": "code-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-19T09:18:05.599767+00:00",
+          "disposition": "closed by reason_code stage-2-rejected",
+          "recorded_by": "code-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": "{\"section\":\"iterate-2026-12-19-chat-engine-server\",\"reviewed_commit\":\"d32adfce6c3bb006c61cb186f13a14b1d85d378e\",\"review\":[{\"severity\":\"high\",\"category\":\"correctness\",\"file\":\"server/src/chat/chat-session.ts\",\"line\":192,\"finding\":\"interrupt() calls reducer.reset() as soon as the interrupt line is written, but the CLI keeps printing the interrupted turn afterwards. The project's own live recording fixtures/interrupt.ndjson proves it: our interrupt is written around line 13, and line 15 is a complete `assistant` line (aborted:true) for the streamed message msg_011CiAj1..., followed by content_block_stop on line 16. After the reset, `streamed` is empty, so onAssistant finds no open item and adds a fallback item `<msgId>:a0` holding the full text. The streamed item `<msgId>:0` also stays (it is marked done only by the result). The interrupted answer therefore appears twice on every Stop during streaming, which is the main Stop use case. Deltas still in the pipe are also dropped, because the blockItem lookup misses. No test feeds the interrupt fixture with session.interrupt() between its lines, so the suite stays green.\",\"suggestion\":\"Remove the reset from interrupt(). The result that always follows an interrupt (error_during_execution) already calls reset(), and end() covers a child that never answers. Add a test that feeds interrupt.ndjson lines 1-13, calls interrupt(), feeds the rest, and asserts exactly one assistant_text item. Change the 'an interrupt clears the reducer's assembly buffers' case in chat-budget.test.ts to match.\"},{\"severity\":\"low\",\"category\":\"correctness\",\"file\":\"server/src/chat/chat-reducer.ts\",\"line\":160,\"finding\":\"onRequest now skips a duplicate only while the earlier item is still pending. A repeated request id whose item is already decided or expired goes through s.add() with an id that already exists. byId is overwritten, items then holds two entries with the same id, and SessionBudget.track replaces the old size (sum += next - old) while the old item is still retained, so retainedBytes undercounts. evict/apply find the item by id and always hit the first entry. Clients also get item_added for an id they already have. The old code dropped every duplicate, so item ids were unique.\",\"suggestion\":\"Drop every duplicate (`if (this.s.getItem(id)) return;`). If a re-asked request must be shown, give it a distinct id (for example `req:<id>#2`) so items keep unique ids.\"},{\"severity\":\"low\",\"category\":\"correctness\",\"file\":\"server/src/chat/chat-ws.ts\",\"line\":89,\"finding\":\"A socket's frames run one at a time on `chain`, so a `send` that triggers a start holds that socket's queue until ensureProcess settles (checkStart, findSession, markLaunched). An `end` or `stop` from the same client cannot cancel its own start while it awaits; it runs only after the child exists, then kills it. The new lifecycle test 'the end frame while the start is still awaiting cancels it: no child' calls mgr.handle concurrently and skips the socket chain, so it shows behaviour the real path only gets from a second socket. A start whose await hangs also blocks the socket's Stop.\",\"suggestion\":\"Either handle `end` (and `stop` while starting) outside the chain, for example by checking the parsed type in onMessage and calling the manager directly, or narrow the test name and spec wording to 'from another connection' and add a chatWsEvents-level test of the same-socket order.\"},{\"severity\":\"low\",\"category\":\"readability\",\"file\":\"server/src/chat/chat-reducer.ts\",\"line\":10,\"finding\":\"The file header still says 'A pending permission, question or plan keeps its CLI request id as its item id.' Since this round the item id is `req:<request_id>` (chat-requests.ts).\",\"suggestion\":\"Update the header: request items are keyed `req:<request_id>`; the stdin answer carries the raw id.\"},{\"severity\":\"low\",\"category\":\"readability\",\"file\":\"server/src/chat/chat-limits.ts\",\"line\":340,\"finding\":\"The clientBufferBytes comment says the relation is 'pinned by  […truncated]",
+          "model_tier": "opus",
+          "reason_code": "stage-2-rejected",
+          "verdict": "reject",
+          "reviewed_commit": "d32adfce6c3bb006c61cb186f13a14b1d85d378e",
+          "payload_sha256": "920ff1948fd247babb6d563542127c4b063074594476cd93a84dfafa46505d12",
+          "payload_reviewed_commit": "d32adfce6c3bb006c61cb186f13a14b1d85d378e",
+          "rejection_reply": "{\"section\":\"iterate-2026-12-19-chat-engine-server\",\"reviewed_commit\":\"d32adfce6c3bb006c61cb186f13a14b1d85d378e\",\"review\":[{\"severity\":\"high\",\"category\":\"correctness\",\"file\":\"server/src/chat/chat-session.ts\",\"line\":192,\"finding\":\"interrupt() calls reducer.reset() as soon as the interrupt line is written, but the CLI keeps printing the interrupted turn afterwards. The project's own live recording fixtures/interrupt.ndjson proves it: our interrupt is written around line 13, and line 15 is a complete `assistant` line (aborted:true) for the streamed message msg_011CiAj1..., followed by content_block_stop on line 16. After the reset, `streamed` is empty, so onAssistant finds no open item and adds a fallback item `<msgId>:a0` holding the full text. The streamed item `<msgId>:0` also stays (it is marked done only by the result). The interrupted answer therefore appears twice on every Stop during streaming, which is the main Stop use case. Deltas still in the pipe are also dropped, because the blockItem lookup misses. No test feeds the interrupt fixture with session.interrupt() between its lines, so the suite stays green.\",\"suggestion\":\"Remove the reset from interrupt(). The result that always follows an interrupt (error_during_execution) already calls reset(), and end() covers a child that never answers. Add a test that feeds interrupt.ndjson lines 1-13, calls interrupt(), feeds the rest, and asserts exactly one assistant_text item. Change the 'an interrupt clears the reducer's assembly buffers' case in chat-budget.test.ts to match.\"},{\"severity\":\"low\",\"category\":\"correctness\",\"file\":\"server/src/chat/chat-reducer.ts\",\"line\":160,\"finding\":\"onRequest now skips a duplicate only while the earlier item is still pending. A repeated request id whose item is already decided or expired goes through s.add() with an id that already exists. byId is overwritten, items then holds two entries with the same id, and SessionBudget.track replaces the old size (sum += next - old) while the old item is still retained, so retainedBytes undercounts. evict/apply find the item by id and always hit the first entry. Clients also get item_added for an id they already have. The old code dropped every duplicate, so item ids were unique.\",\"suggestion\":\"Drop every duplicate (`if (this.s.getItem(id)) return;`). If a re-asked request must be shown, give it a distinct id (for example `req:<id>#2`) so items keep unique ids.\"},{\"severity\":\"low\",\"category\":\"correctness\",\"file\":\"server/src/chat/chat-ws.ts\",\"line\":89,\"finding\":\"A socket's frames run one at a time on `chain`, so a `send` that triggers a start holds that socket's queue until ensureProcess settles (checkStart, findSession, markLaunched). An `end` or `stop` from the same client cannot cancel its own start while it awaits; it runs only after the child exists, then kills it. The new lifecycle test 'the end frame while the start is still awaiting cancels it: no child' calls mgr.handle concurrently and skips the socket chain, so it shows behaviour the real path only gets from a second socket. A start whose await hangs also blocks the socket's Stop.\",\"suggestion\":\"Either handle `end` (and `stop` while starting) outside the chain, for example by checking the parsed type in onMessage and calling the manager directly, or narrow the test name and spec wording to 'from another connection' and add a chatWsEvents-level test of the same-socket order.\"},{\"severity\":\"low\",\"category\":\"readability\",\"file\":\"server/src/chat/chat-reducer.ts\",\"line\":10,\"finding\":\"The file header still says 'A pending permission, question or plan keeps its CLI request id as its item id.' Since this round the item id is `req:<request_id>` (chat-requests.ts).\",\"suggestion\":\"Update the header: request items are keyed `req:<request_id>`; the stdin answer carries the raw id.\"},{\"severity\":\"low\",\"category\":\"readability\",\"file\":\"server/src/chat/chat-limits.ts\",\"line\":340,\"finding\":\"The clientBufferBytes comment says the relation is 'pinned by chat-limits.test.ts', but the pin is in chat-budget.test.ts ('the client buffer relation (D1)'). There is no chat-limits.test.ts in the diff.\",\"suggestion\":\"Point the comment at chat-budget.test.ts.\"},{\"severity\":\"low\",\"category\":\"readability\",\"file\":\"server/src/chat/chat-budget.test.ts\",\"line\":134,\"finding\":\"The snapshot-fits test builds its text as `\\\"\\\\\\\\${\\\"\\\\n\\\".repeat(0)}${big(chunk)}`. `\\\"\\\\n\\\".repeat(0)` is an empty string, so the expression adds a quote and a backslash in an obscure way. The reader cannot tell that the point is JSON-escape growth.\",\"suggestion\":\"Use a plain, named escape-heavy payload (for example `const escapeHeavy = '\\\"\\\\\\\\'.repeat(chunk / 2)`) with a comment that it measures the escaping overhead of the snapshot.\"},{\"severity\":\"low\",\"category\":\"readability\",\"file\":\".shipwright/planning/iterate/2026-12-19-chat-engine-server.md\",\"line\":114,\"finding\":\"The E-11 rule in the spec body still reads 'Idle = no client attached AND no turn running AND no pending request'. That contradicts the deviation on line 90 and the code (chat-manager.ts sweepIdle, which reaps even with a pending request or a running turn).\",\"suggestion\":\"Amend line 114 to the new rule, or add an inline '(superseded, see Deviations)' marker, so the spec has one current statement of E-11.\"}],\"notes\":\"Architecture rules check: .shipwright/agent_docs/conventions.md has no shipwright:architecture-rules block, so no declared rules were checked. Checked and found sound: req: id mapping in both directions (rawId strips the prefix only on the stdin line; the client answers with the prefixed item id; control_response for our own set_mode, set_model and interrupt ids is unaffected); the idle sweep and endTask against start, exit and discard (a starting entry is not swept because proc is null; endTask sets cancelled while a start is in flight; discardOnExit plus the bound-session check in handle() refuse frames on a dying entry); the eviction pass for decided requests (pending requests are never stubbed; truncated guards against re-stubbing); the settings hook (validation rejects anything other than terminal or chat before the write; endAllChats runs after the write has resolved, so a reconnect reads the new setting and the guard refuses it); the frame cap (inFlight is decremented in finally; frames queued after the cap close are skipped); the version-cache identity (realpath|mtime|size, falls back to the path); image check (realpath plus relative through realPathGuard, the folder itself refused, isFile). The changed files I read stay under 300 lines (chat-manager.ts 277). No external LLM review was run.\"}"
+        },
+        {
+          "review_type": "code",
+          "status": "completed",
+          "findings_count": 4,
+          "findings": [
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "server/src/chat/chat-ws.ts",
+              "line": 92,
+              "finding": "This fix lets `stop` overtake a `send` that was queued earlier. `chain.then` runs its callback in a later microtask, so when a `send` and then a `stop` arrive in the same tick (both frames in one TCP chunk), the `stop` reaches handleClientFrame first. The status is still idle, so it does nothing and returns. The `send` then starts a turn, and the user's stop is lost. A `send` that is still awaiting a start on the chain (status `starting`) is handled correctly, because that `stop` ends the chat. The normal UI can hardly reach this case; a scripted client can. `end` is not affected: overtaking a queued send is the intended result, and the send is then refused with session_ended.",
+              "suggestion": "Send `stop` beside the chain only when the session status is `starting` (the cancel case the fix exists for). Otherwise queue it on the chain like any other frame. `end` can stay beside the chain unconditionally.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "server/src/chat/chat-ws.ts",
+              "line": 82,
+              "finding": "The frame-cap check runs before the end/stop check. If a socket has 16 frames queued behind its own awaiting start, an `end` closes the socket and is never handled. The start already in ensureProcess goes on and spawns a child that no client is attached to, which stays until the idle reaper ends it. That is exactly the 'cancel my own start' case the new path was added for.",
+              "suggestion": "Parse the frame and handle end/stop before the MAX_FRAMES_IN_FLIGHT check, or let an `end` through even at the cap.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "performance",
+              "file": "server/src/chat/chat-ws.ts",
+              "line": 91,
+              "finding": "Two problems with the end/stop path. First, it skips the in-flight cap and is not idempotent as the new comment says: while a turn runs, every `stop` writes one more interrupt control_request to stdin and adds an entry to `controls`. The controls map is cleared only on revive, and ChatProcess.queue has no bound while stdin is backpressured. Second, every frame is now parsed twice: once on line 91, then again inside the chain on line 103.",
+              "suggestion": "Parse once and pass the parsed frame (or the parse error) into the chain. Make `stop` a no-op while an interrupt is already outstanding (an `interrupt` entry exists in `controls`). Fix the comment: only `end` is idempotent.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "readability",
+              "file": "server/src/chat/chat-reducer.ts",
+              "line": 112,
+              "finding": "The reset() docstring is stale after this change: it still says '(result, interrupt, end)', but interrupt no longer resets. A related comment from an earlier round is wrong in the same file: line 188 says queued user messages 'clear on their replay, on interrupt, on end', and interrupt() has never called clearQueued().",
+              "suggestion": "Change the reset() docstring to '(result, end)'. Fix line 188 to match the real behaviour, or have interrupt() clear the queued flags if that is what the CLI does.",
+              "source": "code-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-19T09:23:44.201545+00:00",
+          "disposition": null,
+          "recorded_by": "code-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": null,
+          "model_tier": "opus",
+          "verdict": "pass",
+          "reviewed_commit": "c49f1efd2ebc8c50cb5ca942573b90e4db8425ad",
+          "reviewer_notes": "Round-3 findings: (1) HIGH interrupt reset: closed. interrupt() no longer resets the reducer. The late assistant line finalises the streamed item in place, and the result then marks open items done, expires pending requests, resets and sets idle. The new fixture test in chat-session.safety.test.ts pins a single, complete, done answer. A child that never sends a result is covered by end() -> reducer.reset(). An interrupted turn followed by a new message works: the new message_start gets its own curMsg key, so no state leaks between the two turns. (2) Duplicate request ids: closed. The `if (this.s.getItem(id)) return` check keeps ids unique whether the earlier request is pending or decided, and a test covers it. (3) end/stop queued behind the socket's own start: closed. end/stop run beside the chain, the bound-session check in manager.handle still applies, a closed socket is skipped through `!closed`, and the new lifecycle test shows send-while-starting then end spawns no ch […truncated]",
+          "payload_sha256": "bb5cb2394ee4680cc9f9bcda388c32711c8bf433535d28d8b681286a0b952cf7",
+          "payload_reviewed_commit": "c49f1efd2ebc8c50cb5ca942573b90e4db8425ad"
+        },
+        {
+          "review_type": "code",
+          "status": "completed",
+          "findings_count": 3,
+          "findings": [
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "server/src/chat/chat-manager.ts",
+              "line": 165,
+              "finding": "A resumed start now sends two status frames in the same tick to attached clients: `revive()` emits `status` with `idle` (chat-session.ts:238), then `setStatus(\"starting\")` emits `starting`. For a moment a client sees an ended chat as `idle` (ready), not `starting`. No state goes wrong because the second frame follows straight away, but a client that turns the composer on or clears an 'ended' banner on `idle` will flicker.",
+              "suggestion": "Let `revive()` take the status to move to (for example `revive(\"starting\")`) and emit once, or skip the emit in `revive()` when the caller sets the status right after.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "server/src/chat/chat-manager.ts",
+              "line": 267,
+              "finding": "The kill retry only covers entries that `endTask` ended (`discardOnExit`). A child killed from `onLine` (fatal signal: bypass_detected, chat_cli_incompatible) or from `onFault` leaves the session ended, but `discardOnExit` stays false. If that kill has no effect while a client stays attached, the sweep never tries again, and `isLive` keeps the terminal locked until the client detaches and the idle timeout runs `endTask`.",
+              "suggestion": "Retry for any live child behind an ended session (`live && (e.discardOnExit || e.session.isEnded)`), or mark the entry when `onLine` or `onFault` kills.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "readability",
+              "file": "server/src/chat/chat-manager.ts",
+              "line": 268,
+              "finding": "Once the idle limit has passed, an entry that is being ended gets two tree kills in the same sweep: line 267 kills it, then line 268 calls `endTask` again (its sockets are already closed, so `listenerCount` is 0), and that kills again. On Windows each tree kill starts a separate `taskkill` process. No harm, but wasteful and unclear.",
+              "suggestion": "`continue` after the retry on line 267, or leave `discardOnExit` entries out of the idle branch.",
+              "source": "code-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-19T09:38:16.152085+00:00",
+          "disposition": null,
+          "recorded_by": "code-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": null,
+          "model_tier": "opus",
+          "verdict": "pass",
+          "reviewed_commit": "339917c2486edb39440751d89518adb0418e8061",
+          "reviewer_notes": "Checked and correct. (1) Moving `revive()` to the top of `start()`: a refused resume goes back to `ended` with its old reason. The old proc has exited, so `!e.proc || e.proc.hasExited` holds, because `launch()` assigns `e.proc` only after a successful spawn. A start cancelled by `endTask` keeps the reason `stopped`, because `end()` does nothing on a session that is already ended. While the resume is awaiting, `stop` and `end` reach `endTask` and set `cancelled`, and `launch()` refuses. The reducer is reset in `end()`, and the failed-resume path resets it again, so no half-built state crosses processes. `revive()` clears the controls. (2) The retryable kill: `ended` is set only by `exit` (or by `error` when there is no pid), so `kill()` does nothing after an exit. Before `exit`, libuv still holds the child (an unreaped zombie on POSIX, an open process handle on Windows), so the direct pid cannot have been reused. Pid reuse among the descendants that tree-kill finds was alre […truncated]",
+          "payload_sha256": "75fb22de15ea177fbbff5250bf0a4b4b9ef64ae603ef4b1b3e303f0506b0f917",
+          "payload_reviewed_commit": "339917c2486edb39440751d89518adb0418e8061"
+        },
+        {
+          "review_type": "code",
+          "status": "completed",
+          "findings_count": 6,
+          "findings": [
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "server/src/chat/chat-manager.ts",
+              "line": 146,
+              "finding": "imageInPastes compares guard.absolute (a realpath) with path.resolve(dir), which is not a realpath. When the pastes folder is itself a link (junction, or macOS /var -> /private/var under a temp or central data dir), the folder path itself passes as an 'image'. Any subdirectory of the folder also passes, because nothing checks that the target is a file. The escape is closed (realPathGuard holds the boundary), so this is not a security hole. The CLI can still be handed a directory as an attached image.",
+              "suggestion": "Compare with realpathSync(dir) (or check path.relative(realRoot, guard.absolute) !== \"\") and add statSync(guard.absolute).isFile(). Add a test that sends the linked folder path itself and expects image_not_allowed.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "server/src/chat/chat-session.ts",
+              "line": 217,
+              "finding": "interrupt() now clears every queued flag, and the comment says 'an interrupt drops what was waiting behind the turn'. No fixture or test checks that against the CLI: interrupt.ndjson has no queued second message, and the new test only checks the server's own flag. If the stream-json CLI still runs user lines already written to stdin after an interrupt (they are separate stdin messages), the UI shows them as not queued, and then they run anyway. Round 1 was about exactly this kind of early clearing, here for result.",
+              "suggestion": "Either leave the flags alone on interrupt (they clear on replay or on end, the same rule now used for result), or add a step to the AC-11 live test that proves the CLI drops queued lines after an interrupt, and cite it in the comment.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "server/src/chat/chat-reducer.ts",
+              "line": 40,
+              "finding": "A mode_status line with a mode that is neither a chat mode nor bypassPermissions (for example a future or unknown CLI mode) is ignored silently, so the meta keeps the old confirmed mode. init sends the same field through setConfirmed, which sets mode to null for an unknown value. The two paths disagree, and the snapshot can claim a mode the CLI has left.",
+              "suggestion": "Call this.s.setConfirmed(null, ev.permissionMode, null) for every non-bypass value (setConfirmed already maps unknown modes to null), optionally with noteUnknown for an unrecognised mode.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "architecture",
+              "file": "server/src/chat/chat-manager.ts",
+              "line": 106,
+              "finding": "The new session binding is optional (`bound?: ChatSession`), and chat-ws passes `session ?? undefined`. The only production caller always binds, but the unbound branch keeps the old behaviour: a frame for a dropped or dying entry silently creates a fresh entry and a child. Today only tests use that branch, so the round-1 high fix depends on every future caller remembering to pass the binding.",
+              "suggestion": "Make `bound` required in handle(), and have the tests pass `mgr.attach(...).session` (or a small test helper). In chat-ws, refuse the frame when `session` is null instead of falling back to the unbound path.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "readability",
+              "file": "server/src/chat/chat-wiring.test.ts",
+              "line": 3,
+              "finding": "The file header still says 'the gate composition in both orders'. pty-gate-compose.ts now states that a gate installed BEFORE composeChatGate is overwritten, and that the order is pinned. The header is now obsolete and contradicts the corrected module comment, which was itself a round-1 finding.",
+              "suggestion": "Change the header to 'the gate composition (compose first, assistant wiring second) and the wiring order in index.ts'.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "readability",
+              "file": "client/e2e/flows/chat-engine-ws.spec.ts",
+              "line": 28,
+              "finding": "trustFolder reuses assertHomeIsUnderTemp from leads-home-guard.ts, whose error says 'Refusing to touch leads data ...'. A failure in the chat spec will name leads data, which is misleading when you are investigating it. The guard logic itself is correct: it checks SHIPWRIGHT_E2E_ISOLATED and that HOME is under the OS temp dir, and the harness sets HOME and USERPROFILE to the temp home.",
+              "suggestion": "Optional: give the helper a neutral message (or an optional 'what' parameter), or catch and re-throw with a chat-specific message.",
+              "source": "code-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-19T09:47:34.440294+00:00",
+          "disposition": null,
+          "recorded_by": "code-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": null,
+          "model_tier": "opus",
+          "verdict": "pass",
+          "reviewed_commit": "c8984cd8581707c324972c8f3957c1ddfe4c457c",
+          "reviewer_notes": "Round-1 closure check (all at the pin): (1) HIGH, a socket stayed on a dropped session: closed. Every registry removal now goes through discard(), which runs the bound sockets' onDiscard; endTask closes the sockets at once; handle() refuses a bound frame whose session is no longer the registered one or whose entry is marked discardOnExit, and creates nothing. I traced the re-entrancy: ws.close -> onClose -> detach -> dropIfIdle -> discard during endTask is harmless (identity check, handler set cleared before iteration). A reconnect that lands on a still-dying entry gets an ended snapshot, its frames are refused with session_ended, and it is closed again when the child exits, so it settles once the kill completes. Tests cover task_closed, stopped, a never-started drop and a real-socket reconnect. (2) Permission suggestions: closed. The filter keeps only destination === 'session' and drops a setMode outside the chat allowlist. 'Always allow' sends item.suggestions, which the […truncated]",
+          "payload_sha256": "ca52c642702c6cfed1cd8acced7f3e90c111208d268aeed676fa1349c2e7738d",
+          "payload_reviewed_commit": "c8984cd8581707c324972c8f3957c1ddfe4c457c"
+        }
+      ]
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 5,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "concurrency & ordering",
+          "file": "server/src/chat/chat-manager.ts",
+          "line": null,
+          "finding": "Claim under doubt: answer (5): a stop during `starting` kills the child — This holds only for a task's first start. For a restart after an end (the resume path), `start()` calls `e.session.setStatus(\"starting\")` while the status is still `ended`. `setStatus` returns early on `ended` (chat-session.ts:121), so the status never becomes `starting`. `revive()` then sets `idle` right after the spawn (chat-manager.ts:174), and `idle` lasts until the CLI's init. So there are two windows. (a) While checkStart is still awaiting (status `ended`, no process), `stop` gets `not_running` (chat-frames.ts:48) and the start then spawns and writes the queued message. (b) Between the spawn and init (status `idle`, process present, not running, nothing pending), `stop` returns silently without writing anything (chat-frames.ts:49). In both windows the user's stop is lost and the resumed turn runs. In acceptEdits or auto mode, its edits go through without a prompt. The client probably shows no stop control at all, because the status says idle or ended.",
+          "suggestion": "Set the status to `starting` for a revived session as well, for example by calling revive() (or a status set that bypasses the ended guard) before the checks. Or treat `stop` as `end` while `e.starting !== null` or before the first init of the current process. Add a test: end a session, send again, stop before init, expect no child left (or the child killed).",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "hidden coupling & blast radius",
+          "file": "server/src/chat/chat-requests.ts",
+          "line": null,
+          "finding": "Claim under doubt: answer (2): stubbing the payloads of decided requests is safe — Each decide function changes the item's state first and only then reads the payload for the stdin line. `decidePermission` calls `s.patch(id,{state:\"allowed\"})` and then `encodeAllow(rawId(id), item.input, item.suggestions)`. `decidePlan` and `answerQuestion` (which reads `item.questions`) follow the same order. `patch` runs `enforceBudget`. If the session is still over the cap, the new eviction pass 2 stubs any item that is no longer pending, including the one just decided. That sets `input` to {} and `questions` to [] on the same object before encode reads it, so the CLI gets an empty `updatedInput`: the tool runs with no arguments, or the answers carry no questions. It needs the session to stay over 8 MiB after eviction, which requires more than 8 MiB of items that cannot be evicted (pending requests, running tool inputs, streaming items, notices). That is unlikely with today's output caps, but the ordering is wrong whatever the sizes are.",
+          "suggestion": "In all three decide functions, copy `input`, `suggestions` and `questions` before the `patch` call, and build the line from those copies. Add a test: a session held over the cap by pending items, decide one request, and check that the encoded line carries the original input.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "concurrency & ordering",
+          "file": "server/src/chat/chat-checks.ts",
+          "line": null,
+          "finding": "Claim under doubt: answer (3): saving the setting away from chat ends all chats (no chat outlives the switch) — The `taskView` setting is checked only by the upgrade guard (chat-guard.ts:32); `checkStart` does not read it again. In settings.ts:111, `endAllChats` runs after the write and only ends the chats that already exist. Failing sequence: an upgrade passes the guard while the setting is still `chat`. The setting is written as `terminal` and endAll runs. onOpen then attaches and creates a fresh entry, a `send` follows, and the chat spawns although the setting is now terminal. The terminal-mode UI shows no chat. Because the chat is live, the task's terminal is refused with `chat_session_running`, until the 12 h idle limit or until the user picks terminal close in the header menu.",
+          "suggestion": "Read taskView again inside checkStart (it is already async) and refuse with `chat_disabled`. The re-check in `launch()` right before the spawn then also covers a switch made during the start.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "reversibility",
+          "file": "server/src/chat/chat-process.ts",
+          "line": null,
+          "finding": "Claim under doubt: no task left permanently blocked (an ended chat always releases the task) — `ChatProcess.kill()` runs only once (`if (this.killed) return`, chat-process.ts:159). After `endTask`, `isLive` stays true until the child's `exit` event, and the entry refuses every frame (`discardOnExit`). If the single tree kill does not take effect (taskkill exits non-zero, for example access denied, which raises no `error` event so there is no fallback), nothing tries again. The reaper's repeated `endTask` reaches `proc.kill()`, which does nothing the second time. `endStdin()` is never called on end, so the CLI's own stop on stdin EOF (E-21) is not used either. The task's terminal and chat both stay blocked until a server restart.",
+          "suggestion": "In endTask, call `endStdin()` before the kill so a working CLI exits by itself. Let a later endTask or reaper sweep try the kill again (reset `killed`, or add a `forceKill`). Or show the reasoning that taskkill /T /F cannot leave the child alive in practice.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary & contract",
+          "file": "server/src/chat/chat-budget.ts",
+          "line": null,
+          "finding": "Claim under doubt: answer (1): a full snapshot always fits under the 24 MiB client buffer (relation pinned by a test) — The test proves fit only for text that doubles when JSON-escaped (quotes and backslashes). `measure()` counts raw UTF-8 bytes of the bodies. Control characters escape to `\\u00XX`, six times their size: an ESC in ANSI-coloured tool output, and NUL or other low bytes in a binary-ish read. The per-item JSON keys, ids and status, about 150 bytes, are not measured at all. A fully stubbed tool item measures about 54 bytes but serialises to about 180, so the margin is gone at around 3.3x. A budget full of escape-heavy results can exceed 24 MiB. A slow client (tailnet or phone) is then closed with 1013 on every attach and keeps reconnecting. Each reconnect refreshes `lastActivity`, so the idle reaper never fires.",
+          "suggestion": "Measure items by their JSON-serialised size (or per item `JSON.stringify(item).length`), which makes the 3x relation real. Or narrow the written claim to \"realistic content\" and add a test with control characters that documents the limit.",
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-19T09:29:07.856559+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "c49f1efd2ebc8c50cb5ca942573b90e4db8425ad",
+      "payload_sha256": "542f697dc8b91e1e43f6bbb9a83b936e1e8ec17feccef41acf99826ae6311bae",
+      "payload_reviewed_commit": "c49f1efd2ebc8c50cb5ca942573b90e4db8425ad"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 15,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "server/src/chat/chat-manager.ts (~`start`/`launch`, lines in `start(e)` catch block)",
+          "line": null,
+          "finding": "Any non-`ChatRefusal` throw after a successful spawn (e.g. `markLaunched` persist failure, or `buildChatArgv` throwing on a title with a newline via `normalizeTitle`) leaves the session stuck in status `\"starting\"` with a live child, and the client receives a generic `invalid_frame: internal error`. The catch only resets status when `!e.proc`; once `e.proc` is set the state machine has no recovery for a failed tail of the start.",
+          "suggestion": "After spawn, wrap the remaining start steps (`markLaunched`, notice) so a failure is reported as its own refusal/end-reason (e.g. `spawn_failed`/`process_ended` with the session ended), never as a bare internal error.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "security",
+          "file": "server/src/chat/chat-argv.ts + chat-argv.test.ts (\"a hostile title stays ONE argv element with no leading dash\")",
+          "line": null,
+          "finding": "The hostile-title test uses a title containing `\\n`, which `normalizeTitle` rejects by throwing — so the assertion `not.toMatch(/^-/)` can only be reached if `sessionName()` strips leading dashes itself; nothing in this diff shows that it does. If `sessionName` merely trims, a task titled `--permission-mode bypassPermissions` (no newline) injects flags into the claude argv. The current test does not exercise the dash-only case.",
+          "suggestion": "Add a dedicated test with a dash-leading, newline-free title asserting the `--name` value cannot start with `-` (e.g. prefix or refuse in `sessionName`/`buildChatArgv`), independent of the newline-throw path.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "server/src/chat/chat-wiring.ts (`markLaunched` in deps)",
+          "line": null,
+          "finding": "E-3 requires the chat start to mark the task launched \"exactly like the ordinary launch route does (same store method, `proper-lockfile` path)\". The wiring re-implements the state patch inline (`patch` + `persist().catch(warn)`) instead of calling the launch route's shared method, so the two can drift (state value, locking, error handling).",
+          "suggestion": "Extract/call the launch route's existing mark-launched helper from both call sites, or pin the state value and lock behavior with a test against the launch route's output.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "server/src/chat/chat-ws.ts (`sendFrame`)",
+          "line": null,
+          "finding": "The 4 MiB client-buffer cap is only checked when a frame is being sent. A client that stalls and then produces no further frames (quiet session) is never closed even though its buffer \"stays over\" the cap, contrary to E-13's wording.",
+          "suggestion": "Also check `bufferedAmount` on the heartbeat tick (the heartbeat already runs per connection) and close with 1013 there.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "bug",
+          "file": "server/src/chat/chat-manager.ts (`ownExit` map, `entry()`)",
+          "line": null,
+          "finding": "Unbounded growth: `ownExit` never evicts, and `handle()`/`attach()` create `Entry` objects for every task id touched — including refusals (`task_not_found` path creates nothing, but refused starts for real tasks leave a session entry that is only deleted when the session ended and has no listeners; a never-started entry lives forever). Over a long server run this leaks.",
+          "suggestion": "Evict `ownExit` beyond a small window, and delete a never-started, no-listener entry on detach/refusal (an entry with no items and no process is safe to drop).",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "server/src/chat/chat-frames.ts (`case \"stop\"`)",
+          "line": null,
+          "finding": "stop` with a live process but no running turn still writes an `interrupt` control_request to the CLI. The fake answers it, but a real CLI may return an error control_response (surfaced as a warn notice) — the spec frames stop as \"sends an interrupt\" for a running turn.",
+          "suggestion": "Either skip the write when `!session.isRunning && !session.hasPending()`, or accept and document the CLI's error response as benign.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "server/src/chat/routes.test.ts (upgrade refusal tests)",
+          "line": null,
+          "finding": "The upgrade-refusal tests assert only `.toHaveProperty(\"refused\")`, not the status or refusal code the server actually returns for unknown-task/untrusted-cwd throws from the `upgradeWebSocket` factory. A 500 would pass just as well as the intended 403/4xx, and E-9 asks for a distinct HTTP refusal.",
+          "suggestion": "Assert a specific status (and, if the framework surfaces it, the code) for each upgrade refusal class.  No regression risk found in the `launcher.ts` split (moved code is byte-identical, callers re-exported), and the gate composition order is pinned by a wiring test as required.  Overall assessment: ship-with-fixes — the engine is sound and unusually well tested; fix the post-spawn error path, prove the dash-title case, and align `markLaunched` with the launch route before merge.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "bug",
+          "file": "server/src/chat/chat-manager.ts",
+          "line": 184,
+          "finding": "Closing, deleting, backlogging, or shutting down a task while chat startup is awaiting preflight or session discovery can remove its registry entry without cancelling startup. The suspended start still reaches `launch` and can spawn from the stale task snapshot. The resulting child is invisible to `isLive`, so a terminal can start alongside it.",
+          "suggestion": "Keep the starting entry registered until cancellation settles. Check cancellation and the current task state immediately before spawning, and test closing a task while session discovery is blocked.",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "bug",
+          "file": "server/src/chat/chat-manager.ts",
+          "line": 57,
+          "finding": "A socket’s detach callback deletes the entry by task ID even if that ID now belongs to a replacement chat. For example, backlog a task with a socket attached, let the old child exit, start a new chat, then close the old socket. Its detach callback can remove the replacement entry and leave the new process outside the one-writer guard and shutdown tracking.",
+          "suggestion": "Delete only if `this.entries.get(taskId) === e`. Add a regression test that detaches an old socket after the replacement child starts.",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "bug",
+          "file": "server/src/chat/chat-process.ts",
+          "line": 76,
+          "finding": "An asynchronous spawn failure can emit `error` without emitting `exit`. The fault handler ends the session, but only the `exit` handler sets `hasExited`. If the executable disappears between resolution and spawn, the task can remain permanently chat-live, blocking terminal launch and preventing a chat retry. The existing spawn-failure test covers a synchronous throw.",
+          "suggestion": "Finalize failed spawns that never created a child, while retaining the exit-based lock for children that did start. Test a failed spawn that emits `error` and `close` without `exit`.",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "spec",
+          "file": "server/src/chat/chat-session.ts",
+          "line": 100,
+          "finding": "The E-13 session budget counts only tool-result strings. User messages, assistant text, thinking, tool inputs, and pending request payloads can grow beyond 8 MiB without triggering any eviction. The reducer also retains assembled tool-input buffers after their blocks finish. A text-only session can grow indefinitely and produce increasingly large reconnect snapshots.",
+          "suggestion": "Budget the full retained conversation and reducer state. Drop old tool bodies first, release completed parsing buffers, and define how to enforce the limit when the remaining items alone exceed it. Test a session that crosses the cap without any tool results.",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "spec",
+          "file": "server/src/chat/chat-checks.ts",
+          "line": 66,
+          "finding": "E-7 treats every recent write timestamped up to two seconds after a chat exits as that child’s own write. If the operator resumes the session in another terminal immediately after chat exits and that terminal writes within the window, chat accepts the restart despite the recent external write. The test currently codifies the timestamp assumption without establishing which child wrote the file.",
+          "suggestion": "Record the file state attributable to the exiting child and require the next lookup to match it. Refuse recent changes whose writer cannot be established.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "server/src/external/assistant-work/session-start.ts",
+          "line": 112,
+          "finding": "The assistant-work route detects a live chat but returns `start_failed`. E-5 requires HTTP 409 with `chat_session_running`; callers receive the generic failure code instead.",
+          "suggestion": "Add a dedicated chat refusal to the assistant-work outcome mapping and assert the status, response code, and absence of a spawn in a route test.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "server/src/chat/routes.ts",
+          "line": 42,
+          "finding": "Unknown tasks and untrusted folders throw ordinary `Error` objects from the upgrade factory. The route supplies no HTTP status or structured refusal code, so Hono’s default error handling returns a generic 500. The socket tests pass for any refused status and therefore miss the loss of the distinct AC-9 codes.",
+          "suggestion": "Return explicit HTTP responses before calling the upgrade handler, and assert both the status and refusal code for each case.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "test",
+          "file": "server/src/chat/chat-live-harness.ts",
+          "line": 16,
+          "finding": "The gated CLI test duplicates the production fixed flags. It can remain green if production drops or changes a flag, even though E-21 requires proof that the engine’s actual flags work against the installed CLI.",
+          "suggestion": "Build the live test command with `buildChatArgv` so the test exercises the production launch path.  Overall assessment: ship-with-fixes. The headless engine is a viable approach, but the lifecycle defects can leave a child outside the one-writer guard or permanently block a task from restarting. This was a static review of the supplied diff because workspace commands were blocked.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-19T08:25:27.470479+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] Overall this is a large, well-tested implementation that hits the spec's structure (one-writer rule, guard, argv model, caps, seams) convincingly. Findings:\n\n- Category: bug\n  Severity: medium\n  File: server/src/chat/chat-manager.ts (~`start`/`launch`, lines in `start(e)` catch block)\n  Finding: Any non-`ChatRefusal` throw *after* a successful spawn (e.g. `markLaunched` persist failure, or `buildChatArgv` throwing on a title with a newline via `normalizeTitle`) leaves the session stuck in status `\"starting\"` with a live child, and the client receives a generic `invalid_frame: internal error`. The catch only resets status when `!e.proc`; once `e.proc` is set the state machine has no recovery for a failed tail of the start.\n  Suggestion: After spawn, wrap the remaining start steps (`markLaunched`, notice) so a failure is reported as its own refusal/end-reason (e.g. `spawn_failed`/`process_ended` with the session ended), never as a bare internal error.\n\n- Category: security\n  Severity: medium\n  File: server/src/chat/chat-argv.ts + chat-argv.test.ts (\"a hostile title stays ONE argv element with no leading dash\")\n  Finding: The hostile-title test uses a title containing `\\n`, which `normalizeTitle` rejects by *throwing* — so the assertion `not.toMatch(/^-/)` can only be reached if `sessionName()` strips leading dashes itself; nothing in this diff shows that it does. If `sessionName` merely trims, a task titled `--permission-mode bypassPermissions` (no newline) injects flags into the claude argv. The current test does not exercise the dash-only case.\n  Suggestion: Add a dedicated test with a dash-leading, newline-free title asserting the `--name` value cannot start with `-` (e.g. prefix or refuse in `sessionName`/`buildChatArgv`), independent of the newline-throw path.\n\n- Category: spec\n  Severity: medium\n  File: server/src/chat/chat-wiring.ts (`markLaunched` in deps)\n  Finding: E-3 requires the chat start to mark the task launched \"exactly like the ordinary  […truncated]\n\n[openai] 1. **Category:** bug  \n   **Severity:** high  \n   **File:line:** `server/src/chat/chat-manager.ts:184`  \n   **Finding:** Closing, deleting, backlogging, or shutting down a task while chat startup is awaiting preflight or session discovery can remove its registry entry without cancelling startup. The suspended start still reaches `launch` and can spawn from the stale task snapshot. The resulting child is invisible to `isLive`, so a terminal can start alongside it.  \n   **Suggestion:** Keep the starting entry registered until cancellation settles. Check cancellation and the current task state immediately before spawning, and test closing a task while session discovery is blocked.\n\n2. **Category:** bug  \n   **Severity:** high  \n   **File:line:** `server/src/chat/chat-manager.ts:57`  \n   **Finding:** A socket’s detach callback deletes the entry by task ID even if that ID now belongs to a replacement chat. For example, backlog a task with a socket attached, let the old child exit, start a new chat, then close the old socket. Its detach callback can remove the replacement entry and leave the new process outside the one-writer guard and shutdown tracking.  \n   **Suggestion:** Delete only if `this.entries.get(taskId) === e`. Add a regression test that detaches an old socket after the replacement child starts.\n\n3. **Category:** bug  \n   **Severity:** high  \n   **File:line:** `server/src/chat/chat-process.ts:76`  \n   **Finding:** An asynchronous spawn failure can emit `error` without emitting `exit`. The fault handler ends the session, but only the `exit` handler sets `hasExited`. If the executable disappears between resolution and spawn, the task can remain permanently chat-live, blocking terminal launch and preventing a chat retry. The existing spawn-failure test covers a synchronous throw.  \n   **Suggestion:** Finalize failed spawns that never created a child, while retaining the exit-based lock for children that did start. Test a failed spawn that emits `erro […truncated]",
+      "verdicts": {
+        "openai": "revise",
+        "glm": "revise"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-19T09:25:57.807642+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "76f4c99ed15144757909a0ee564d03c1c5e78949",
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/routes.ts",
+          "reason": "With the setting off, the upgrade is refused and nothing is spawned; switching the setting away from chat ends live chats.",
+          "weakens": false
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-manager.ts:146",
+          "reason": "One start at a time with the task's session, title, folder and plugin dirs; a second socket joins the same process.",
+          "weakens": false
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-reducer.ts",
+          "reason": "Text deltas grow one item with a stable id; turn_end carries usage.",
+          "weakens": false
+        },
+        {
+          "ac": "item-4",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-requests.ts:25",
+          "reason": "The exact decision reaches the CLI and the item is marked decided; a request has no timer of its own; ending a chat with no client after 12 h idle is disclosed (line 90).",
+          "weakens": false
+        },
+        {
+          "ac": "item-5",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-requests.ts:36",
+          "reason": "updatedInput carries the questions and the answers keyed by question text; a plan is approved, or denied with keep planning.",
+          "weakens": false
+        },
+        {
+          "ac": "item-6",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-session.ts:61",
+          "reason": "The snapshot comes first and holds every pending item, then live updates follow; eviction past the budget is disclosed (line 87).",
+          "weakens": false
+        },
+        {
+          "ac": "item-7",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-frames.ts:43",
+          "reason": "Stop during a running turn sends an interrupt and the session stays usable; mode and model show only after the CLI confirms; bypassPermissions is refused; stop before the first init is disclosed (line 92).",
+          "weakens": false
+        },
+        {
+          "ac": "item-8",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-manager.ts:196",
+          "reason": "Chat and terminal refuse each other at every entry point; the pty is re-checked right before the spawn.",
+          "weakens": false
+        },
+        {
+          "ac": "item-9",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-checks.ts",
+          "reason": "Each refusal has its own code and nothing is spawned.",
+          "weakens": false
+        },
+        {
+          "ac": "item-10",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-manager.ts:259",
+          "reason": "Server shutdown, a process that exits on its own, and idle with no client each end the process tree and tell clients why.",
+          "weakens": false
+        },
+        {
+          "ac": "item-11",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-cli-contract.live.test.ts",
+          "reason": "The gated live contract test covers the named steps and names the step that fails.",
+          "weakens": false
+        },
+        {
+          "ac": "item-12",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-protocol.ts:183",
+          "reason": "A line that is not understood becomes a short diagnostic and the stream continues.",
+          "weakens": false
+        },
+        {
+          "ac": "item-13",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-image-check.ts:17",
+          "reason": "The image is stored through the existing paste helper, the saved path is returned, and nothing is typed.",
+          "weakens": false
+        }
+      ],
+      "payload_sha256": "8be076ffa07a9c6c54ae622530f7bf5edd2b04af08d68c732efc25c0fa622b04",
+      "payload_reviewed_commit": "76f4c99ed15144757909a0ee564d03c1c5e78949",
+      "superseded": [
+        {
+          "review_type": "spec",
+          "status": "not_run",
+          "findings_count": 10,
+          "findings": [
+            {
+              "severity": null,
+              "category": "blocking",
+              "file": "server/src/chat/chat-frames.ts:43-45",
+              "line": null,
+              "finding": "handleClientFrame checks `not_running` (no process) and `turn_running` (turn in progress) BEFORE session.setMode validates the mode. So bypassPermissions (or any invalid mode) sent with no live process gets `not_running`, and sent during a turn gets `turn_running`, not `invalid_mode`. Nothing reaches the CLI, so it is still safe, but the error contract does not match what AC-7 and E-4 state. Fix: validate the mode (isChatMode -> invalid_mode) before the process and turn checks. Add a test for bypass during a running turn and with no process. The same ordering applies to set_model / invalid_model (not named in the spec, so optional). — spec: AC-7 (iterate spec L37): \"`mode: \"bypassPermissions\"` is refused with `invalid_mode` and nothing is sent to the CLI\"; E-4 (L98): \"`set_mode` accepts only `default | acceptEdits | auto | plan`; anything else is `invalid_mode`\"",
+              "suggestion": "AC-7 (iterate spec L37): \"`mode: \"bypassPermissions\"` is refused with `invalid_mode` and nothing is sent to the CLI\"; E-4 (L98): \"`set_mode` accepts only `default | acceptEdits | auto | plan`; anything else is `invalid_mode`\"",
+              "source": "spec-reviewer"
+            },
+            {
+              "severity": null,
+              "category": "non-blocking",
+              "file": "server/src/terminal/pty-gate-compose.ts:49-50",
+              "line": null,
+              "finding": "Gap (h) verified: wrapping pty.kill means any ptyManager.kill(taskId) ends the chat, including POST /api/terminal/:taskId/close (the 'Stop terminal' header action, terminal/routes.ts:256), and clients are told 'The task was closed.' even though the task was not closed. This is beyond the four triggers E-12 lists and gives a wrong reason. It is not blocking: the action is an explicit user stop, it cannot run beside a live terminal, and no AC fails. Proposal: pass a distinct reason (for example `stopped`) for the terminal-close path, or document the extra trigger in E-12. — spec: E-12 (L106): \"Close, delete, backlog and the project-delete cascade end the task's chat process ... and tell attached clients why\"",
+              "suggestion": "E-12 (L106): \"Close, delete, backlog and the project-delete cascade end the task's chat process ... and tell attached clients why\"",
+              "source": "spec-reviewer"
+            },
+            {
+              "severity": null,
+              "category": "non-blocking",
+              "file": "server/src/external/assistant-work/session-start.ts:112",
+              "line": null,
+              "finding": "Gap (b) verified: the check exists, but it answers `start_failed` ('the card already has a terminal or a chat'), not `chat_session_running`, and it has no test. Not blocking: the route has just created this card itself, and chat refuses assistant tasks, so the branch cannot be reached in practice. The assistant-work contract also pins its own error codes. Note it as a disclosed deviation. — spec: E-5 (L99): \"A live or starting chat refuses, with 409 `chat_session_running`: ... `assistant-work`\"",
+              "suggestion": "E-5 (L99): \"A live or starting chat refuses, with 409 `chat_session_running`: ... `assistant-work`\"",
+              "source": "spec-reviewer"
+            },
+            {
+              "severity": null,
+              "category": "non-blocking",
+              "file": "server/src/chat/chat-wiring.ts:62-67",
+              "line": null,
+              "finding": "Gap (a) verified: the real markLaunched (store.patch with state awaiting_external_start + launchedAt, then store.persist) matches the launch branches, for example external/launch/legacy-fallback-branch.ts:55-56. A unit test asserts that markLaunched is called (chat-manager.test.ts:32), but nothing tests the real store call. It only acts on `draft` tasks, while the launch route also re-stamps tasks that are not in draft. Non-blocking. — spec: E-3 (L97): \"A chat start marks the task launched exactly like the ordinary launch route does (same store method, `proper-lockfile` path)\"",
+              "suggestion": "E-3 (L97): \"A chat start marks the task launched exactly like the ordinary launch route does (same store method, `proper-lockfile` path)\"",
+              "source": "spec-reviewer"
+            },
+            {
+              "severity": null,
+              "category": "non-blocking",
+              "file": "server/src/chat/chat-ws.ts:25-28",
+              "line": null,
+              "finding": "Gap (c) verified: the close with code 1013 is implemented (checked before each send, which satisfies 'stays over'), but no test covers it. All the other E-13 caps are tested (tool body, session budget, stdout line, stderr ring, inbound frame, sequence numbers). Non-blocking; a fake-ws test with bufferedAmount over the cap is cheap to add. — spec: E-13 (L107): \"a client whose send buffer stays over 4 MiB is closed\" (and \"each needs a test\", L93)",
+              "suggestion": "E-13 (L107): \"a client whose send buffer stays over 4 MiB is closed\" (and \"each needs a test\", L93)",
+              "source": "spec-reviewer"
+            },
+            {
+              "severity": null,
+              "category": "non-blocking",
+              "file": "server/src/chat/chat-checks.ts:45-62",
+              "line": null,
+              "finding": "Gap (d) checked: the chat path calls checkFolderTrust on realpathSync(cwd). An existing test of that same function (external/assistant-start/assistant-task.test.ts:73-76) already covers an upper-cased, forward-slash key on win32, and chat-manager.refusals.test.ts:45 covers the untrusted-folder refusal. Covered in substance; no new test needed. — spec: E-16 (L110): \"`folder-trust.ts` on the realpath of the cwd; test with mixed case and forward slashes\"",
+              "suggestion": "E-16 (L110): \"`folder-trust.ts` on the realpath of the cwd; test with mixed case and forward slashes\"",
+              "source": "spec-reviewer"
+            },
+            {
+              "severity": null,
+              "category": "non-blocking",
+              "file": "server/src/chat/chat-manager.ts:146-150",
+              "line": null,
+              "finding": "Gap (e) checked: chat-argv.test.ts:62 asserts the extra --add-dir at the argv-builder level. The manager passes it only for a central pastes folder; a non-central pastes folder sits under the cwd, which is already passed as --add-dir. This meets the intent. Non-blocking. — spec: E-20 (L114): \"the pastes directory is passed to the child as `--add-dir`\"",
+              "suggestion": "E-20 (L114): \"the pastes directory is passed to the child as `--add-dir`\"",
+              "source": "spec-reviewer"
+            },
+            {
+              "severity": null,
+              "category": "non-blocking",
+              "file": "server/src/chat/chat-guard.ts:28-38",
+              "line": null,
+              "finding": "Gap (f) checked: the code reuses createOperatorRouteGuard as-is, so a request without Sec-Fetch-Site is decided on the own origin. That is exactly what E-8 specifies. Chat is refused while the policy trusts any origin. No divergence. — spec: E-8 (L102): \"`Sec-Fetch-Site` same-origin when present, own origin otherwise, missing Origin refused\"",
+              "suggestion": "E-8 (L102): \"`Sec-Fetch-Site` same-origin when present, own origin otherwise, missing Origin refused\"",
+              "source": "spec-reviewer"
+            },
+            {
+              "severity": null,
+              "category": "non-blocking",
+              "file": "server/src/chat/chat-frames.ts:44,49",
+              "line": null,
+              "finding": "Gap (g) checked: refusing set_mode / set_model with `turn_running` while a turn runs is consistent with 'forwarded while idle'; only the ordering above is wrong. The set_model refusal text says 'the mode changes between turns', which is cosmetic. — spec: AC-7 (L37): \"`set_mode` and `set_model` are forwarded while idle\"",
+              "suggestion": "AC-7 (L37): \"`set_mode` and `set_model` are forwarded while idle\"",
+              "source": "spec-reviewer"
+            },
+            {
+              "severity": null,
+              "category": "non-blocking",
+              "file": "CLAUDE.md (rule 1, DO-NOT #17); server/src/core/launcher.ts (146 lines); server/src/external/_shared/helpers.ts (296 lines)",
+              "line": null,
+              "finding": "Met. Gap (i) 'sync config not updated': no spec item asks for it, so I do not judge it here. — spec: E-22 (L116): \"Rule 1 names three exceptions within the line limit; DO-NOT #17 and #19 wording follows; ... `launcher.ts` and `_shared/helpers.ts` stay under 300 lines\"",
+              "suggestion": "E-22 (L116): \"Rule 1 names three exceptions within the line limit; DO-NOT #17 and #19 wording follows; ... `launcher.ts` and `_shared/helpers.ts` stay under 300 lines\"",
+              "source": "spec-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-19T08:28:19.842503+00:00",
+          "disposition": "closed by reason_code stage-1-rejected",
+          "recorded_by": "spec-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": "{\n \"stage\": \"spec\",\n \"verdict\": \"REJECT\",\n \"reviewed_commit\": \"2210b14e56333e01ba43bceef1036d429e67e171\",\n \"spec_citations\": [\n  {\n   \"diff_location\": \"server/src/chat/chat-frames.ts:43-45\",\n   \"blocking\": true,\n   \"spec_ref\": \"AC-7 (iterate spec L37): \\\"`mode: \\\"bypassPermissions\\\"` is refused with `invalid_mode` and nothing is sent to the CLI\\\"; E-4 (L98): \\\"`set_mode` accepts only `default | acceptEdits | auto | plan`; anything else is `invalid_mode`\\\"\",\n   \"divergence\": \"handleClientFrame checks `not_running` (no process) and `turn_running` (turn in progress) BEFORE session.setMode validates the mode. So bypassPermissions (or any invalid mode) sent with no live process gets `not_running`, and sent during a turn gets `turn_running`, not `invalid_mode`. Nothing reaches the CLI, so it is still safe, but the error contract does not match what AC-7 and E-4 state. Fix: validate the mode (isChatMode -> invalid_mode) before the process and turn checks. Add a test for bypass during a running turn and with no process. The same ordering applies to set_model / invalid_model (not named in the spec, so optional).\",\n   \"kind\": \"blocking\"\n  },\n  {\n   \"diff_location\": \"server/src/terminal/pty-gate-compose.ts:49-50\",\n   \"blocking\": false,\n   \"spec_ref\": \"E-12 (L106): \\\"Close, delete, backlog and the project-delete cascade end the task's chat process ... and tell attached clients why\\\"\",\n   \"divergence\": \"Gap (h) verified: wrapping pty.kill means any ptyManager.kill(taskId) ends the chat, including POST /api/terminal/:taskId/close (the 'Stop terminal' header action, terminal/routes.ts:256), and clients are told 'The task was closed.' even though the task was not closed. This is beyond the four triggers E-12 lists and gives a wrong reason. It is not blocking: the action is an explicit user stop, it cannot run beside a live terminal, and no AC fails. Proposal: pass a distinct reason (for example `stopped`) for the terminal-close path, or document the extra trigger in E-12.\",\n   \"kind\": \"non-blocking\"\n  },\n  {\n   \"diff_location\": \"server/src/external/assistant-work/session-start.ts:112\",\n   \"blocking\": false,\n   \"spec_ref\": \"E-5 (L99): \\\"A live or starting chat refuses, with 409 `chat_session_running`: ... `assistant-work`\\\"\",\n   \"divergence\": \"Gap (b) verified: the check exists, but it answers `start_failed` ('the card already has a terminal or a chat'), not `chat_session_running`, and it has no test. Not blocking: the route has just created this card itself, and chat refuses assistant tasks, so the branch cannot be reached in practice. The assistant-work contract also pins its own error codes. Note it as a disclosed deviation.\",\n   \"kind\": \"non-blocking\"\n  },\n  {\n   \"diff_location\": \"server/src/chat/chat-wiring.ts:62-67\",\n   \"blocking\": false,\n   \"spec_ref\": \"E-3 (L97): \\\"A chat start marks the task launched exactly like the ordinary launch route does (same store method, `proper-lockfile` path)\\\"\",\n   \"divergence\": \"Gap (a) verified: the real markLaunched (store.patch with state awaiting_external_start + launchedAt, then store.persist) matches the launch branches, for example external/launch/legacy-fallback-branch.ts:55-56. A unit test asserts that markLaunched is called (chat-manager.test.ts:32), but nothing tests the real store call. It only acts on `draft` tasks, while the launch route also re-stamps tasks that are not in draft. Non-blocking.\",\n   \"kind\": \"non-blocking\"\n  },\n  {\n   \"diff_location\": \"server/src/chat/chat-ws.ts:25-28\",\n   \"blocking\": false,\n   \"spec_ref\": \"E-13 (L107): \\\"a client whose send buffer stays over 4 MiB is closed\\\" (and \\\"each needs a test\\\", L93)\",\n   \"divergence\": \"Gap (c) verified: the close with code 1013 is implemented (checked before each send, which satisfies 'stays over'), but no test covers it. All the other E-13 caps are tested (tool body, session budget, stdout line, stderr ring, inbound frame, sequence numbers). Non-blocking; a fake-ws test with bufferedAmount over the cap is cheap to add. […truncated]",
+          "model_tier": "opus",
+          "reason_code": "stage-1-rejected",
+          "verdict": "reject",
+          "reviewed_commit": "2210b14e56333e01ba43bceef1036d429e67e171",
+          "payload_sha256": "2c71712b914577a24c15536d6e7f94d2b991ee242f5c781cf5c8c563933e713f",
+          "payload_reviewed_commit": "2210b14e56333e01ba43bceef1036d429e67e171",
+          "rejection_reply": "{\n \"stage\": \"spec\",\n \"verdict\": \"REJECT\",\n \"reviewed_commit\": \"2210b14e56333e01ba43bceef1036d429e67e171\",\n \"spec_citations\": [\n  {\n   \"diff_location\": \"server/src/chat/chat-frames.ts:43-45\",\n   \"blocking\": true,\n   \"spec_ref\": \"AC-7 (iterate spec L37): \\\"`mode: \\\"bypassPermissions\\\"` is refused with `invalid_mode` and nothing is sent to the CLI\\\"; E-4 (L98): \\\"`set_mode` accepts only `default | acceptEdits | auto | plan`; anything else is `invalid_mode`\\\"\",\n   \"divergence\": \"handleClientFrame checks `not_running` (no process) and `turn_running` (turn in progress) BEFORE session.setMode validates the mode. So bypassPermissions (or any invalid mode) sent with no live process gets `not_running`, and sent during a turn gets `turn_running`, not `invalid_mode`. Nothing reaches the CLI, so it is still safe, but the error contract does not match what AC-7 and E-4 state. Fix: validate the mode (isChatMode -> invalid_mode) before the process and turn checks. Add a test for bypass during a running turn and with no process. The same ordering applies to set_model / invalid_model (not named in the spec, so optional).\",\n   \"kind\": \"blocking\"\n  },\n  {\n   \"diff_location\": \"server/src/terminal/pty-gate-compose.ts:49-50\",\n   \"blocking\": false,\n   \"spec_ref\": \"E-12 (L106): \\\"Close, delete, backlog and the project-delete cascade end the task's chat process ... and tell attached clients why\\\"\",\n   \"divergence\": \"Gap (h) verified: wrapping pty.kill means any ptyManager.kill(taskId) ends the chat, including POST /api/terminal/:taskId/close (the 'Stop terminal' header action, terminal/routes.ts:256), and clients are told 'The task was closed.' even though the task was not closed. This is beyond the four triggers E-12 lists and gives a wrong reason. It is not blocking: the action is an explicit user stop, it cannot run beside a live terminal, and no AC fails. Proposal: pass a distinct reason (for example `stopped`) for the terminal-close path, or document the extra trigger in E-12.\",\n   \"kind\": \"non-blocking\"\n  },\n  {\n   \"diff_location\": \"server/src/external/assistant-work/session-start.ts:112\",\n   \"blocking\": false,\n   \"spec_ref\": \"E-5 (L99): \\\"A live or starting chat refuses, with 409 `chat_session_running`: ... `assistant-work`\\\"\",\n   \"divergence\": \"Gap (b) verified: the check exists, but it answers `start_failed` ('the card already has a terminal or a chat'), not `chat_session_running`, and it has no test. Not blocking: the route has just created this card itself, and chat refuses assistant tasks, so the branch cannot be reached in practice. The assistant-work contract also pins its own error codes. Note it as a disclosed deviation.\",\n   \"kind\": \"non-blocking\"\n  },\n  {\n   \"diff_location\": \"server/src/chat/chat-wiring.ts:62-67\",\n   \"blocking\": false,\n   \"spec_ref\": \"E-3 (L97): \\\"A chat start marks the task launched exactly like the ordinary launch route does (same store method, `proper-lockfile` path)\\\"\",\n   \"divergence\": \"Gap (a) verified: the real markLaunched (store.patch with state awaiting_external_start + launchedAt, then store.persist) matches the launch branches, for example external/launch/legacy-fallback-branch.ts:55-56. A unit test asserts that markLaunched is called (chat-manager.test.ts:32), but nothing tests the real store call. It only acts on `draft` tasks, while the launch route also re-stamps tasks that are not in draft. Non-blocking.\",\n   \"kind\": \"non-blocking\"\n  },\n  {\n   \"diff_location\": \"server/src/chat/chat-ws.ts:25-28\",\n   \"blocking\": false,\n   \"spec_ref\": \"E-13 (L107): \\\"a client whose send buffer stays over 4 MiB is closed\\\" (and \\\"each needs a test\\\", L93)\",\n   \"divergence\": \"Gap (c) verified: the close with code 1013 is implemented (checked before each send, which satisfies 'stays over'), but no test covers it. All the other E-13 caps are tested (tool body, session budget, stdout line, stderr ring, inbound frame, sequence numbers). Non-blocking; a fake-ws test with bufferedAmount over the cap is cheap to add.\",\n   \"kind\": \"non-blocking\"\n  },\n  {\n   \"diff_location\": \"server/src/chat/chat-checks.ts:45-62\",\n   \"blocking\": false,\n   \"spec_ref\": \"E-16 (L110): \\\"`folder-trust.ts` on the realpath of the cwd; test with mixed case and forward slashes\\\"\",\n   \"divergence\": \"Gap (d) checked: the chat path calls checkFolderTrust on realpathSync(cwd). An existing test of that same function (external/assistant-start/assistant-task.test.ts:73-76) already covers an upper-cased, forward-slash key on win32, and chat-manager.refusals.test.ts:45 covers the untrusted-folder refusal. Covered in substance; no new test needed.\",\n   \"kind\": \"non-blocking\"\n  },\n  {\n   \"diff_location\": \"server/src/chat/chat-manager.ts:146-150\",\n   \"blocking\": false,\n   \"spec_ref\": \"E-20 (L114): \\\"the pastes directory is passed to the child as `--add-dir`\\\"\",\n   \"divergence\": \"Gap (e) checked: chat-argv.test.ts:62 asserts the extra --add-dir at the argv-builder level. The manager passes it only for a central pastes folder; a non-central pastes folder sits under the cwd, which is already passed as --add-dir. This meets the intent. Non-blocking.\",\n   \"kind\": \"non-blocking\"\n  },\n  {\n   \"diff_location\": \"server/src/chat/chat-guard.ts:28-38\",\n   \"blocking\": false,\n   \"spec_ref\": \"E-8 (L102): \\\"`Sec-Fetch-Site` same-origin when present, own origin otherwise, missing Origin refused\\\"\",\n   \"divergence\": \"Gap (f) checked: the code reuses createOperatorRouteGuard as-is, so a request without Sec-Fetch-Site is decided on the own origin. That is exactly what E-8 specifies. Chat is refused while the policy trusts any origin. No divergence.\",\n   \"kind\": \"non-blocking\"\n  },\n  {\n   \"diff_location\": \"server/src/chat/chat-frames.ts:44,49\",\n   \"blocking\": false,\n   \"spec_ref\": \"AC-7 (L37): \\\"`set_mode` and `set_model` are forwarded while idle\\\"\",\n   \"divergence\": \"Gap (g) checked: refusing set_mode / set_model with `turn_running` while a turn runs is consistent with 'forwarded while idle'; only the ordering above is wrong. The set_model refusal text says 'the mode changes between turns', which is cosmetic.\",\n   \"kind\": \"non-blocking\"\n  },\n  {\n   \"diff_location\": \"CLAUDE.md (rule 1, DO-NOT #17); server/src/core/launcher.ts (146 lines); server/src/external/_shared/helpers.ts (296 lines)\",\n   \"blocking\": false,\n   \"spec_ref\": \"E-22 (L116): \\\"Rule 1 names three exceptions within the line limit; DO-NOT #17 and #19 wording follows; ... `launcher.ts` and `_shared/helpers.ts` stay under 300 lines\\\"\",\n   \"divergence\": \"Met. Gap (i) 'sync config not updated': no spec item asks for it, so I do not judge it here.\",\n   \"kind\": \"non-blocking\"\n  }\n ],\n \"ac_verdicts\": [\n  {\n   \"ac\": \"item-1\",\n   \"verdict\": \"matches\",\n   \"diff_location\": \"server/src/chat/chat-guard.ts:33-36\",\n   \"reason\": \"The guard answers 403 chat_disabled unless taskView is \\\"chat\\\", before the upgrade factory runs; routes.test.ts:68 proves that no child is started.\",\n   \"weakens\": false\n  },\n  {\n   \"ac\": \"item-2\",\n   \"verdict\": \"matches\",\n   \"diff_location\": \"server/src/chat/chat-manager.ts:118-150\",\n   \"reason\": \"Single-flight ensureProcess spawns one argv-array child with the fixed flags, session id or resume, sessionName(title), --add-dir cwd and every plugin dir; a second attach joins the same entry.\",\n   \"weakens\": false\n  },\n  {\n   \"ac\": \"item-3\",\n   \"verdict\": \"matches\",\n   \"diff_location\": \"server/src/chat/chat-session.ts:90-97\",\n   \"reason\": \"Streaming deltas are sent as item_updated appendText on one stable-id assistant item, and the turn ends with turn_end carrying usage (chat-session.test.ts:22).\",\n   \"weakens\": false\n  },\n  {\n   \"ac\": \"item-4\",\n   \"verdict\": \"matches\",\n   \"diff_location\": \"server/src/chat/chat-session.ts:183-192\",\n   \"reason\": \"allow returns an allow control_response with the original input, deny returns a deny with a message, the item is marked decided, and there is no timer on pending requests.\",\n   \"weakens\": false\n  },\n  {\n   \"ac\": \"item-5\",\n   \"verdict\": \"matches\",\n   \"diff_location\": \"server/src/chat/chat-session.ts:194-208\",\n   \"reason\": \"Answers go back as updatedInput {questions, answers keyed by question text}; a plan is approved with an allow of the original input, and keep planning is a deny.\",\n   \"weakens\": false\n  },\n  {\n   \"ac\": \"item-6\",\n   \"verdict\": \"matches\",\n   \"diff_location\": \"server/src/chat/chat-session.ts:62-66\",\n   \"reason\": \"subscribe sends the full snapshot, pending items included, with its sequence number first, then the live frames.\",\n   \"weakens\": false\n  },\n  {\n   \"ac\": \"item-7\",\n   \"verdict\": \"matches\",\n   \"diff_location\": \"server/src/chat/chat-frames.ts:38-50\",\n   \"reason\": \"Interrupt keeps the session usable, the meta shows the mode and model the CLI confirmed, and bypass is always refused with nothing sent. The refusal code during a turn is wrong, which is a separate spec citation, but the promise as worded holds.\",\n   \"weakens\": false\n  },\n  {\n   \"ac\": \"item-8\",\n   \"verdict\": \"matches\",\n   \"diff_location\": \"server/src/terminal/pty-gate-compose.ts:33-46\",\n   \"reason\": \"Chat refuses with terminal_session_running when a pty exists, is stopping or may be stranded; the composed create gate, the spawn guard and launchRefusal answer chat_session_running on the terminal side.\",\n   \"weakens\": false\n  },\n  {\n   \"ac\": \"item-9\",\n   \"verdict\": \"matches\",\n   \"diff_location\": \"server/src/chat/chat-checks.ts:55-83\",\n   \"reason\": \"Each case has its own code with no spawn (task_not_found, folder_not_trusted, codex_task, assistant_task, task_done), and the origin is refused by the guard; all are tested.\",\n   \"weakens\": false\n  },\n  {\n   \"ac\": \"item-10\",\n   \"verdict\": \"matches\",\n   \"diff_location\": \"server/src/chat/chat-manager.ts:174-213\",\n   \"reason\": \"killAll on process exit, onExit and the idle sweep each end the session with a reason notice, and kill is the shared treeKill (taskkill /T /F or process group).\",\n   \"weakens\": false\n  },\n  {\n   \"ac\": \"item-11\",\n   \"verdict\": \"matches\",\n   \"diff_location\": \"server/src/chat/chat-cli-contract.live.test.ts:87-233\",\n   \"reason\": \"Gated live steps cover two turns, allow, deny, AskUserQuestion, interrupt, set_permission_mode and a slash command (plus E-21's extra steps), each named by step number.\",\n   \"weakens\": false\n  },\n  {\n   \"ac\": \"item-12\",\n   \"verdict\": \"matches\",\n   \"diff_location\": \"server/src/chat/chat-session.ts:134-140\",\n   \"reason\": \"Unknown or non-JSON lines are counted and kept as at most 20 short notices, and the stream continues (chat-session.test.ts:106).\",\n   \"weakens\": false\n  },\n  {\n   \"ac\": \"item-13\",\n   \"verdict\": \"matches\",\n   \"diff_location\": \"server/src/chat/routes.ts:48-76\",\n   \"reason\": \"The route calls the shared savePastedImage (same cap, magic-byte check and central-dir rule) and returns the path; it creates no pty and writes nothing to any session.\",\n   \"weakens\": false\n  }\n ]\n}"
+        },
+        {
+          "review_type": "spec",
+          "status": "completed",
+          "findings_count": 0,
+          "findings": [],
+          "provider": null,
+          "completed_at": "2026-12-19T08:42:02.187778+00:00",
+          "disposition": null,
+          "recorded_by": "spec-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": null,
+          "model_tier": "opus",
+          "verdict": "pass",
+          "reviewed_commit": "c6efee4eb3d5cd54ed2bfb89023005274dc3aa2c",
+          "ac_verdicts": [
+            {
+              "ac": "item-1",
+              "verdict": "matches",
+              "diff_location": "server/src/chat/routes.ts:39",
+              "reason": "The guard answers 403 chat_disabled for taskView absent or terminal before the upgrade; routes.test.ts asserts 403 and no child.",
+              "weakens": false
+            },
+            {
+              "ac": "item-2",
+              "verdict": "matches",
+              "diff_location": "server/src/chat/chat-manager.ts:124-133",
+              "reason": "A single in-flight start spawns one argv-array child from buildChatArgv with session, --name, --add-dir and plugin dirs; a second attach joins the same entry.",
+              "weakens": false
+            },
+            {
+              "ac": "item-3",
+              "verdict": "matches",
+              "diff_location": "server/src/chat/chat-session.ts:97-104",
+              "reason": "Deltas travel as item_updated appendText on one stable item id, and the turn ends with turn_end carrying usage; the budget change only adds accounting.",
+              "weakens": false
+            },
+            {
+              "ac": "item-4",
+              "verdict": "matches",
+              "diff_location": "server/src/chat/chat-session.ts:184-189",
+              "reason": "Allow and deny encode the original input or a message, the item is marked decided, and pending items have no timer and are never evicted by the budget.",
+              "weakens": false
+            },
+            {
+              "ac": "item-5",
+              "verdict": "matches",
+              "diff_location": "server/src/chat/chat-session.ts:184-210",
+              "reason": "Answers go back as updatedInput with questions and answers keyed by question text; a plan is approved or kept in planning; pending question and plan items are excluded from eviction.",
+              "weakens": false
+            },
+            {
+              "ac": "item-6",
+              "verdict": "matches",
+              "diff_location": "server/src/chat/chat-budget.ts:162-166",
+              "reason": "A connecting socket gets one snapshot, pending items included, then live frames; the doubt is that past 8 MiB the oldest finished text becomes stubs, which the spec discloses at L87 as the E-13 budget.",
+              "weakens": false
+            },
+            {
+              "ac": "item-7",
+              "verdict": "matches",
+              "diff_location": "server/src/chat/chat-frames.ts:38-54",
+              "reason": "Interrupt keeps the session usable, mode and model are forwarded between turns and shown as the CLI confirms them, and bypassPermissions is now refused with invalid_mode before every state check, with nothing written.",
+              "weakens": false
+            },
+            {
+              "ac": "item-8",
+              "verdict": "matches",
+              "diff_location": "server/src/chat/chat-manager.ts:181-187",
+              "reason": "Chat refuses with terminal_session_running when a pty exists or is stopping, re-checked right before the spawn; terminal entry points answer chat_session_running; assistant-work refuses without spawning (disclosed code start_failed).",
+              "weakens": false
+            },
+            {
+              "ac": "item-9",
+              "verdict": "matches",
+              "diff_location": "server/src/chat/routes.ts:44-48",
+              "reason": "Unknown task 404 task_not_found, untrusted folder 403 folder_not_trusted and a foreign or missing origin 403 are refused at upgrade; assistant, Codex and done tasks are refused at start with their own codes; no spawn in any case.",
+              "weakens": false
+            },
+            {
+              "ac": "item-10",
+              "verdict": "matches",
+              "diff_location": "server/src/chat/chat-process.ts:75-89",
+              "reason": "Shutdown, the child's own exit (now also an async spawn error) and the idle reaper end the process tree and tell clients why.",
+              "weakens": false
+            },
+            {
+              "ac": "item-11",
+              "verdict": "matches",
+              "diff_location": "server/src/chat/chat-cli-contract.live.test.ts:241-242",
+              "reason": "The gated live test now runs the production argv and still covers two turns, allow, deny, question, interrupt, mode change and a slash command, each step named.",
+              "weakens": false
+            },
+            {
+              "ac": "item-12",
+              "verdict": "matches",
+              "diff_location": "server/src/chat/chat-reducer.ts:83-90",
+              "reason": "Unknown or non-JSON lines stay counted bounded diagnostics; the new 1 MiB tool-JSON cap leaves an over-long input empty instead of crashing.",
+              "weakens": false
+            },
+            {
+              "ac": "item-13",
+              "verdict": "matches",
+              "diff_location": "server/src/chat/routes.ts:58-86",
+              "reason": "The route calls the shared savePastedImage with the same cap, magic-byte check and central-dir rule, returns the path and creates no pty.",
+              "weakens": false
+            }
+          ],
+          "payload_sha256": "0de8db98cc380ad2304fbd283651e6cb1929afdcfb5412abb9a217f4dcdb914a",
+          "payload_reviewed_commit": "c6efee4eb3d5cd54ed2bfb89023005274dc3aa2c"
+        },
+        {
+          "review_type": "spec",
+          "status": "not_run",
+          "findings_count": 2,
+          "findings": [
+            {
+              "severity": null,
+              "category": "unfaithful",
+              "file": "server/src/chat/chat-frames.ts:44",
+              "line": null,
+              "finding": "While the status is still 'starting' (first start of a fresh session: child spawned, no init yet), stop sends no interrupt. It calls endTask('stopped'). The session ends, every bound socket is closed, and the entry is dropped once the child exits, so the in-memory conversation (the first user message) is gone. The client has to reconnect and gets an empty snapshot. This is a reasonable choice, but it departs from the wording of AC-7. The Deviations section covers it only as 'stop before init -> fixed' (L91). That line does not say that stop then ends the chat instead of interrupting it, and the AC-7 deviation (L92) covers only turn_running. regression_guards.md #rule-1-chat (iv) has the behaviour, but the spec does not. Fix: add one AC-7 deviation line stating it, or change the behaviour. — spec: .shipwright/planning/iterate/2026-12-19-chat-engine-server.md:L37 (AC-7: '{type:\"stop\"} sends an interrupt and the session stays usable for the next message'); disclosure gap at L91-L92",
+              "suggestion": ".shipwright/planning/iterate/2026-12-19-chat-engine-server.md:L37 (AC-7: '{type:\"stop\"} sends an interrupt and the session stays usable for the next message'); disclosure gap at L91-L92",
+              "source": "spec-reviewer"
+            },
+            {
+              "severity": null,
+              "category": "unfaithful",
+              "file": "server/src/chat/chat-budget.ts:72-75",
+              "line": null,
+              "finding": "Under budget pressure the code now also stubs answered permission, question and plan items: input {}, suggestions [], plan '', questions []. This pass comes second, ahead of text. The last pass also stubs the inputs of finished tools. A reconnect snapshot can therefore show a decided permission without the input that was approved, or an answered question without its questions. The disclosed deviation names only tool results and text. The doubt-review bullet (L91, 'decided request payloads ... outside the budget -> fixed') does not say that the payloads of decided requests are dropped from the snapshot. The guarantee that pending requests and the running message are kept still holds. Fix: update the L87 sentence to the real eviction order: tool results, then answered request payloads, then finished text, then finished tool inputs. — spec: .shipwright/planning/iterate/2026-12-19-chat-engine-server.md:L87 (deviation E-13 / AC-6: 'the oldest finished tool results and then the oldest finished text items are replaced by stubs') against L36 (AC-6: 'the whole conversation so far')",
+              "suggestion": ".shipwright/planning/iterate/2026-12-19-chat-engine-server.md:L87 (deviation E-13 / AC-6: 'the oldest finished tool results and then the oldest finished text items are replaced by stubs') against L36 (AC-6: 'the whole conversation so far')",
+              "source": "spec-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-19T09:24:08.450019+00:00",
+          "disposition": "closed by reason_code stage-1-rejected",
+          "recorded_by": "spec-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": "{\"stage\":\"spec-compliance\",\"reviewed_commit\":\"c49f1efd2ebc8c50cb5ca942573b90e4db8425ad\",\"verdict\":\"REJECT\",\"spec_citations\":[{\"spec_ref\":\".shipwright/planning/iterate/2026-12-19-chat-engine-server.md:L37 (AC-7: '{type:\\\"stop\\\"} sends an interrupt and the session stays usable for the next message'); disclosure gap at L91-L92\",\"divergence\":\"While the status is still 'starting' (first start of a fresh session: child spawned, no init yet), stop sends no interrupt. It calls endTask('stopped'). The session ends, every bound socket is closed, and the entry is dropped once the child exits, so the in-memory conversation (the first user message) is gone. The client has to reconnect and gets an empty snapshot. This is a reasonable choice, but it departs from the wording of AC-7. The Deviations section covers it only as 'stop before init -> fixed' (L91). That line does not say that stop then ends the chat instead of interrupting it, and the AC-7 deviation (L92) covers only turn_running. regression_guards.md #rule-1-chat (iv) has the behaviour, but the spec does not. Fix: add one AC-7 deviation line stating it, or change the behaviour.\",\"diff_location\":\"server/src/chat/chat-frames.ts:44\",\"kind\":\"unfaithful\"},{\"spec_ref\":\".shipwright/planning/iterate/2026-12-19-chat-engine-server.md:L87 (deviation E-13 / AC-6: 'the oldest finished tool results and then the oldest finished text items are replaced by stubs') against L36 (AC-6: 'the whole conversation so far')\",\"divergence\":\"Under budget pressure the code now also stubs answered permission, question and plan items: input {}, suggestions [], plan '', questions []. This pass comes second, ahead of text. The last pass also stubs the inputs of finished tools. A reconnect snapshot can therefore show a decided permission without the input that was approved, or an answered question without its questions. The disclosed deviation names only tool results and text. The doubt-review bullet (L91, 'decided request payloads ... outside the budget -> fixed') does not say that the payloads of decided requests are dropped from the snapshot. The guarantee that pending requests and the running message are kept still holds. Fix: update the L87 sentence to the real eviction order: tool results, then answered request payloads, then finished text, then finished tool inputs.\",\"diff_location\":\"server/src/chat/chat-budget.ts:72-75\",\"kind\":\"unfaithful\"}],\"summary\":\"Final code re-checked against AC-1..AC-13 and E-1..E-22 at the pin, including fix rounds 2, 3 and 4. The behaviour still meets every criterion. The two citations are disclosure gaps where the code departs from the AC wording and the Deviations section does not describe it; both fixes are one sentence in the spec. Checked and accepted: (1) AC-4/AC-10 idle rule. A chat with no client and no activity for 12 h is ended even with a request pending. E-11 itself was rewritten and the L90 deviation states it. It matches AC-10's 'idle with no client attached' wording, and no request has its own timer. Accepted. (2) The `end` frame, ending all chats when the setting switches away, the 24 MiB client buffer cap, too_many_frames, and the namespaced `req:` item ids (answers still send the raw CLI request_id) are all disclosed and consistent with AC-4 and AC-5. (3) AC-7 mode/model. The status-line mode confirmation goes into meta, and bypassPermissions from any source is still invalid_mode or bypass_detected. After an interrupt the session stays usable. Queued messages are no longer cleared on interrupt, and the reducer reset moved to result/end; neither weakens an AC. Code-reviewer not invoked.\",\"ac_verdicts\":[{\"ac\":\"item-1\",\"verdict\":\"matches\",\"diff_location\":\"server/src/chat/routes.ts\",\"reason\":\"Fix rounds 2-4 do not touch the taskView upgrade gate; switching the setting away from chat now also ends live chats (settings.ts:111).\",\"weakens\":false},{\"ac\":\"item-2\",\"verdict\":\"matches\",\"diff_location\":\"server/src/chat/chat-manager.ts:146\",\"reason\":\"The single-flig […truncated]",
+          "model_tier": "opus",
+          "reason_code": "stage-1-rejected",
+          "verdict": "reject",
+          "reviewed_commit": "c49f1efd2ebc8c50cb5ca942573b90e4db8425ad",
+          "payload_sha256": "96498b5695413e9fa51dce953ca56c7c075c9ac7ebf26bd5b2e329bf99ce756f",
+          "payload_reviewed_commit": "c49f1efd2ebc8c50cb5ca942573b90e4db8425ad",
+          "rejection_reply": "{\"stage\":\"spec-compliance\",\"reviewed_commit\":\"c49f1efd2ebc8c50cb5ca942573b90e4db8425ad\",\"verdict\":\"REJECT\",\"spec_citations\":[{\"spec_ref\":\".shipwright/planning/iterate/2026-12-19-chat-engine-server.md:L37 (AC-7: '{type:\\\"stop\\\"} sends an interrupt and the session stays usable for the next message'); disclosure gap at L91-L92\",\"divergence\":\"While the status is still 'starting' (first start of a fresh session: child spawned, no init yet), stop sends no interrupt. It calls endTask('stopped'). The session ends, every bound socket is closed, and the entry is dropped once the child exits, so the in-memory conversation (the first user message) is gone. The client has to reconnect and gets an empty snapshot. This is a reasonable choice, but it departs from the wording of AC-7. The Deviations section covers it only as 'stop before init -> fixed' (L91). That line does not say that stop then ends the chat instead of interrupting it, and the AC-7 deviation (L92) covers only turn_running. regression_guards.md #rule-1-chat (iv) has the behaviour, but the spec does not. Fix: add one AC-7 deviation line stating it, or change the behaviour.\",\"diff_location\":\"server/src/chat/chat-frames.ts:44\",\"kind\":\"unfaithful\"},{\"spec_ref\":\".shipwright/planning/iterate/2026-12-19-chat-engine-server.md:L87 (deviation E-13 / AC-6: 'the oldest finished tool results and then the oldest finished text items are replaced by stubs') against L36 (AC-6: 'the whole conversation so far')\",\"divergence\":\"Under budget pressure the code now also stubs answered permission, question and plan items: input {}, suggestions [], plan '', questions []. This pass comes second, ahead of text. The last pass also stubs the inputs of finished tools. A reconnect snapshot can therefore show a decided permission without the input that was approved, or an answered question without its questions. The disclosed deviation names only tool results and text. The doubt-review bullet (L91, 'decided request payloads ... outside the budget -> fixed') does not say that the payloads of decided requests are dropped from the snapshot. The guarantee that pending requests and the running message are kept still holds. Fix: update the L87 sentence to the real eviction order: tool results, then answered request payloads, then finished text, then finished tool inputs.\",\"diff_location\":\"server/src/chat/chat-budget.ts:72-75\",\"kind\":\"unfaithful\"}],\"summary\":\"Final code re-checked against AC-1..AC-13 and E-1..E-22 at the pin, including fix rounds 2, 3 and 4. The behaviour still meets every criterion. The two citations are disclosure gaps where the code departs from the AC wording and the Deviations section does not describe it; both fixes are one sentence in the spec. Checked and accepted: (1) AC-4/AC-10 idle rule. A chat with no client and no activity for 12 h is ended even with a request pending. E-11 itself was rewritten and the L90 deviation states it. It matches AC-10's 'idle with no client attached' wording, and no request has its own timer. Accepted. (2) The `end` frame, ending all chats when the setting switches away, the 24 MiB client buffer cap, too_many_frames, and the namespaced `req:` item ids (answers still send the raw CLI request_id) are all disclosed and consistent with AC-4 and AC-5. (3) AC-7 mode/model. The status-line mode confirmation goes into meta, and bypassPermissions from any source is still invalid_mode or bypass_detected. After an interrupt the session stays usable. Queued messages are no longer cleared on interrupt, and the reducer reset moved to result/end; neither weakens an AC. Code-reviewer not invoked.\",\"ac_verdicts\":[{\"ac\":\"item-1\",\"verdict\":\"matches\",\"diff_location\":\"server/src/chat/routes.ts\",\"reason\":\"Fix rounds 2-4 do not touch the taskView upgrade gate; switching the setting away from chat now also ends live chats (settings.ts:111).\",\"weakens\":false},{\"ac\":\"item-2\",\"verdict\":\"matches\",\"diff_location\":\"server/src/chat/chat-manager.ts:146\",\"reason\":\"The single-flight start and the argv are unchanged; a second socket attaches to the same entry; the cancel flag is now reset per start.\",\"weakens\":false},{\"ac\":\"item-3\",\"verdict\":\"matches\",\"diff_location\":\"server/src/chat/chat-reducer.ts\",\"reason\":\"Streaming into one item with stable ids is unchanged; turn_end still carries usage, and an interrupted turn keeps a single complete text item (fix4 test).\",\"weakens\":false},{\"ac\":\"item-4\",\"verdict\":\"matches\",\"diff_location\":\"server/src/chat/chat-requests.ts:25\",\"reason\":\"Allow returns the original input, deny returns a message, the item is patched to decided, and no request has its own timer; doubt: a chat with no client is ended after 12 h idle even with a request pending, which is disclosed (L90) and follows AC-10.\",\"weakens\":false},{\"ac\":\"item-5\",\"verdict\":\"matches\",\"diff_location\":\"server/src/chat/chat-requests.ts:36\",\"reason\":\"The answer sends updatedInput with questions and answers keyed by question text; the plan is approved or denied with keep-planning; the raw request_id goes to the CLI.\",\"weakens\":false},{\"ac\":\"item-6\",\"verdict\":\"matches\",\"diff_location\":\"server/src/chat/chat-session.ts:61\",\"reason\":\"Subscribe sends the full snapshot first, then live frames, and pending items are never evicted; doubt: decided request payloads can be stubbed under the 8 MiB budget (see the spec citation on disclosure).\",\"weakens\":false},{\"ac\":\"item-7\",\"verdict\":\"matches\",\"diff_location\":\"server/src/chat/chat-frames.ts:43\",\"reason\":\"Stop on a running turn writes an interrupt and the session stays usable; mode is confirmed from init/status lines; bypassPermissions is refused before any write; doubt: stop before init ends the chat instead (see the spec citation).\",\"weakens\":false},{\"ac\":\"item-8\",\"verdict\":\"matches\",\"diff_location\":\"server/src/chat/chat-manager.ts:196\",\"reason\":\"The pty re-check before spawn is intact; start-in-terminal now answers 409 chat_session_running instead of 500 when the chat came up first.\",\"weakens\":false},{\"ac\":\"item-9\",\"verdict\":\"matches\",\"diff_location\":\"server/src/chat/chat-checks.ts\",\"reason\":\"The refusal set is unchanged in fix rounds 2-4; the test seam is tightened to the running node binary.\",\"weakens\":false},{\"ac\":\"item-10\",\"verdict\":\"matches\",\"diff_location\":\"server/src/chat/chat-manager.ts:259\",\"reason\":\"Shutdown, own exit and idle with no client all end the process tree and tell clients through a status frame; sockets are then closed.\",\"weakens\":false},{\"ac\":\"item-11\",\"verdict\":\"matches\",\"diff_location\":\"server/src/chat/chat-cli-contract.live.test.ts\",\"reason\":\"The live contract test was not changed after the pass; the version cache now keys on realpath, mtime and size.\",\"weakens\":false},{\"ac\":\"item-12\",\"verdict\":\"matches\",\"diff_location\":\"server/src/chat/chat-protocol.ts:183\",\"reason\":\"Unknown lines still become bounded diagnostics; a status line with a mode is now parsed, one without a mode is still ignored.\",\"weakens\":false},{\"ac\":\"item-13\",\"verdict\":\"matches\",\"diff_location\":\"server/src/chat/chat-image-check.ts:17\",\"reason\":\"Paste route unchanged; attached image paths are now checked with realpath plus relative and must be a regular file.\",\"weakens\":false}]}"
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-19T07:43:40.679868+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-19T07:38:23.027899+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

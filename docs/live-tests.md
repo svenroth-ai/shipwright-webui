@@ -57,6 +57,20 @@ folder for the temp working directory) in the real home, as for any other run of
   reply land. It also settles the answer contract's `knownGap`: if Claude Code
   journals the question only together with its answer, it fails with that
   finding, and every menu answer is refused `menu_open` until that changes.
+- `chat-cli-contract.live.test.ts` (FR-01.86): the chat engine's contract with the
+  installed CLI. A real `claude -p` child in an empty temp folder, driven through
+  `chat-protocol.ts`, proves each fixed flag of the engine's argv is accepted, two
+  turns in one process, a permission request answered allow and deny,
+  AskUserQuestion answered through `updatedInput`, plan approval (ExitPlanMode),
+  interrupt, `set_permission_mode`, `set_model`, a slash command sent as the first
+  user message, and exit on stdin EOF; each step is a named test. Run it after every
+  Claude Code upgrade and before a release: `cd server && npm run test:live`
+  (about a dozen short turns on the haiku model). The control subset of stream-json
+  is not a documented CLI contract, so this is the only guard against upgrade
+  drift; a failure names the step. To re-record the unit-test fixtures set
+  `SHIPWRIGHT_CHAT_RECORD_FIXTURES=<dir>` (lines are sanitized: placeholder paths,
+  synthetic UUIDs, trimmed text). When the installed CLI version changes and the
+  run is green, raise `CHAT_VERIFIED_CLI` in `server/src/chat/chat-cli-version.ts`.
 
 Still to prove live (`PENDING_LIVE_PROOFS` in the manifest; carried-over items of the unit): `claude --resume
 <uuid>` with the full perimeter, the `waiting_for_you` screen cues on a real

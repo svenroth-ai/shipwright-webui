@@ -12,6 +12,7 @@
 
 import { ExternalTask, UNASSIGNED_PROJECT_ID } from "../../core/sdk-sessions-store.js";
 import { workSessionState, type WorkSessionState } from "../assistant-work/session-view.js";
+import { liveChatOf } from "./live-chat.js";
 
 // ---------------------------------------------------------------------------
 // Thresholds + caps
@@ -78,13 +79,14 @@ export function withLiveSession<T extends ExternalTask | undefined | null>(
   task: T,
   ptyManager: { get(taskId: string): unknown },
 ): T extends ExternalTask
-  ? ExternalTask & { liveSession: boolean; assistantWorkSession?: WorkSessionState }
+  ? ExternalTask & { liveSession: boolean; liveChat: boolean; assistantWorkSession?: WorkSessionState }
   : T {
   if (!task) return task as never;
   const work = workSessionState(task, ptyManager);
   return {
     ...task,
     liveSession: ptyManager.get(task.taskId) !== undefined,
+    liveChat: liveChatOf(task.taskId), // FR-01.86
     ...(work === undefined ? {} : { assistantWorkSession: work }),
   } as never;
 }

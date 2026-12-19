@@ -365,6 +365,8 @@ export async function main(args = process.argv.slice(2)) {
       SHIPWRIGHT_E2E_EMPTY_REGISTRY: "1",
       SHIPWRIGHT_E2E_HARNESS: "temporary-home",
       SHIPWRIGHT_NETWORK_PROFILE: "local",
+      // FR-01.86 (E-18): the chat engine runs this scripted stand-in instead of the real CLI; the server honours it only on this isolated loopback stack.
+      SHIPWRIGHT_CHAT_CLI_OVERRIDE: JSON.stringify([process.execPath, path.join(serverDir, "src", "chat", "fixtures", "fake-claude.mjs")]),
       PATH: `${readinessBin}${path.delimiter}${process.env.PATH ?? ""}`,
     };
     // tsx calls os.userInfo() while bootstrapping on Windows, which cannot run

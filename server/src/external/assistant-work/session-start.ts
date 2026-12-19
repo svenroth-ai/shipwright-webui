@@ -20,6 +20,7 @@ import type { LedgerEntry } from "./ledger.js";
 import { isOwnRealFolder } from "./project-check.js";
 import type { WorkRouteDeps } from "./route.js";
 import type { HeldCampaign } from "./targets.js";
+import { chatSessionRefusal } from "../../chat/chat-registry.js";
 
 export interface Promotion {
   projectRoot: string;
@@ -108,7 +109,7 @@ export async function startSession(deps: WorkRouteDeps, { body, folder, projectI
     const card: ExternalTask | undefined = deps.store.get(taskId);
     let refused: Outcome | null =
       card === undefined || card.state === "done" ? refuse("start_failed", "the card was closed or deleted") :
-      deps.ptyManager.get(taskId) !== undefined ? refuse("start_failed", "the card already has a terminal") :
+      deps.ptyManager.get(taskId) !== undefined || chatSessionRefusal(taskId) !== null ? refuse("start_failed", "the card already has a terminal or a chat") :
       !isOwnRealFolder(folder) ? refuse("project_not_allowed", "the project folder changed") :
       deps.ledger.lockLost() ? refuse("start_failed", "the ledger lock was lost") : recheck(taskId);
     if (refused === null) {

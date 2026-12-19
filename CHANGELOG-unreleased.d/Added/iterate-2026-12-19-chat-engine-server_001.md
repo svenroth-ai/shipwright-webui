@@ -1,0 +1,1 @@
+Chat engine in the server (off by default): with Settings `taskView` set to `chat`, the server runs one headless Claude process per task and relays text, permission requests and questions over a WebSocket (`/api/chat/:taskId/ws`). No user interface yet; the terminal is unchanged and stays the default. (FR-01.86)

@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { GlobalSettings } from "../types/settings.js";
 import { migrateLegacyRuntimeDefault, withoutRetiredSettings } from "../core/settings-reader.js";
 import { isValidCodextenderPort } from "../core/codextender-proxy-probe.js";
+import { endAllChats } from "../chat/chat-registry.js";
 import { createTaskStatesRoutes } from "./task-states.js";
 
 export interface SettingsDeps {
@@ -61,6 +62,9 @@ export function createSettingsRoutes(
         400,
       );
     }
+    if ("taskView" in body && body.taskView !== "terminal" && body.taskView !== "chat") {
+      return c.json({ error: "invalid_task_view", detail: 'taskView must be "terminal" or "chat".' }, 400);
+    }
     const dir = settingsPath.substring(0, settingsPath.lastIndexOf("/"));
     if (dir && !deps.existsSync(dir)) {
       deps.mkdirSync(dir, { recursive: true });
@@ -104,6 +108,7 @@ export function createSettingsRoutes(
     } else {
       merged = await rmw();
     }
+    if ("taskView" in body && body.taskView !== "chat") endAllChats("stopped"); // FR-01.86: no chat outlives the switch
     return c.json({ data: merged });
   });
 

@@ -1,0 +1,131 @@
+/*
+ * chat-types.ts — the client-facing model of the chat engine (FR-01.86).
+ *
+ * The WebSocket speaks THIS model, never the CLI's wire format: that stays
+ * behind chat-protocol.ts, so a CLI change touches one file and the live
+ * contract test. Items are what a chat screen draws; frames are how the server
+ * keeps a screen in step.
+ */
+
+/** The permission modes chat offers. `bypassPermissions` is never one of them (E-4). */
+export const CHAT_MODES = ["default", "acceptEdits", "auto", "plan"] as const;
+export type ChatMode = (typeof CHAT_MODES)[number];
+
+export function isChatMode(value: unknown): value is ChatMode {
+  return typeof value === "string" && (CHAT_MODES as readonly string[]).includes(value);
+}
+
+/** idle: no turn (a process may or may not exist). starting: the child is spawned, no init yet. running: system/init until result. ended: the child is gone. */
+export type ChatStatus = "starting" | "idle" | "running" | "ended";
+
+export type DecisionState = "pending" | "allowed" | "denied" | "answered" | "approved" | "rejected" | "expired";
+
+export interface ChatQuestion {
+  question: string;
+  header?: string;
+  multiSelect?: boolean;
+  options: { label: string; description?: string }[];
+}
+
+export type ChatItem =
+  | { kind: "user"; id: string; text: string; ts: number; images?: string[]; queued?: boolean; truncated?: boolean }
+  | { kind: "assistant_text"; id: string; text: string; done: boolean; truncated?: boolean }
+  | { kind: "thinking"; id: string; text: string; done: boolean; truncated?: boolean }
+  | { kind: "tool"; id: string; name: string; input: Record<string, unknown>; status: "running" | "done" | "error"; result?: string; truncated?: boolean }
+  | { kind: "permission"; id: string; toolName: string; input: Record<string, unknown>; description?: string; suggestions?: unknown[]; state: DecisionState; message?: string; truncated?: boolean }
+  | { kind: "question"; id: string; questions: ChatQuestion[]; state: DecisionState; answers?: Record<string, string>; truncated?: boolean }
+  | { kind: "plan"; id: string; plan: string; input: Record<string, unknown>; state: DecisionState; truncated?: boolean }
+  | { kind: "notice"; id: string; text: string; level: "info" | "warn" | "error" };
+
+export type ChatItemKind = ChatItem["kind"];
+
+export interface ChatUsage {
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens: number;
+  cacheCreationTokens: number;
+}
+
+/** Everything a screen shows about the session besides its items. */
+export interface ChatMeta {
+  taskId: string;
+  status: ChatStatus;
+  model: string | null;
+  mode: ChatMode | null;
+  sessionId: string | null;
+  /** Why the session ended, when status is "ended". */
+  endedReason?: ChatEndReason;
+  /** Counts of CLI lines the engine could not interpret (AC-12). */
+  unknownLines: number;
+}
+
+export type ChatEndReason =
+  | "process_ended"
+  | "closed"
+  | "idle_timeout"
+  | "server_shutdown"
+  | "bypass_detected"
+  | "chat_cli_incompatible"
+  | "task_closed"
+  | "stopped"
+  | "spawn_failed";
+
+/** Server -> client frames. Every frame but `error` carries the session sequence number (E-13). */
+export type ChatServerFrame =
+  | { type: "snapshot"; seq: number; meta: ChatMeta; items: ChatItem[] }
+  | { type: "item_added"; seq: number; item: ChatItem }
+  | { type: "item_updated"; seq: number; id: string; kind: ChatItemKind; appendText?: string; patch?: Partial<ChatItem> }
+  | { type: "status"; seq: number; meta: ChatMeta }
+  | { type: "turn_end"; seq: number; ok: boolean; subtype: string; usage: ChatUsage; costUsd: number | null; durationMs: number | null }
+  | { type: "error"; code: ChatErrorCode; message: string };
+
+/** Client -> server frames. */
+export type ChatClientFrame =
+  | { type: "send"; text: string; images?: string[] }
+  | { type: "permission"; id: string; decision: "allow" | "deny"; message?: string; remember?: boolean }
+  | { type: "answer"; id: string; answers: Record<string, string> }
+  | { type: "plan"; id: string; decision: "approve" | "keep_planning" }
+  | { type: "stop" }
+  | { type: "end" }
+  | { type: "set_mode"; mode: string }
+  | { type: "set_model"; model: string };
+
+/** The codes an `error` frame (or an upgrade refusal, or a paste refusal) can carry. */
+export const CHAT_ERROR_CODES = [
+  "chat_disabled",
+  "task_not_found",
+  "task_cwd_unresolvable",
+  "origin_refused",
+  "folder_not_trusted",
+  "assistant_task",
+  "codex_task",
+  "task_done",
+  "terminal_session_running",
+  "session_maybe_live_elsewhere",
+  "chat_cli_unsupported",
+  "cli_not_found",
+  "spawn_failed",
+  "chat_session_running",
+  "invalid_frame",
+  "frame_too_large",
+  "invalid_mode",
+  "invalid_model",
+  "unknown_item",
+  "already_decided",
+  "not_running",
+  "turn_running",
+  "image_not_allowed",
+  "process_ended",
+  "session_ended",
+  "start_cancelled",
+  "too_many_frames",
+] as const;
+export type ChatErrorCode = (typeof CHAT_ERROR_CODES)[number];
+
+/** A refusal with a code the caller maps to a frame or an HTTP status. */
+export class ChatRefusal extends Error {
+  constructor(readonly code: ChatErrorCode, message?: string) {
+    super(message ?? code);
+    this.name = "ChatRefusal";
+  }
+}

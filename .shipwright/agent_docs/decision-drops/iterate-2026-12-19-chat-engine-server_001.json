@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-19-chat-engine-server",
+  "date": "2026-12-19",
+  "section": "Iterate — feature: chat engine in the server",
+  "title": "Chat engine: one headless Claude process per task (third exception to rule 1)",
+  "context": "The embedded terminal is hard to use on a phone and the operator wants a chat view without the Agent SDK. ADR-009 tried a persistent stream-json process and ADR-034 removed it. On CLI 2.1.353 the stream is typed JSON, permission and question requests arrive as control requests, and the subscription login works headless.",
+  "decision": "The server may start claude for a chat: one headless stream-json child per task, argv array, no shell, only from server/src/chat/, off unless Settings taskView is chat. A chat and a terminal never run on the same task. bypassPermissions is never used. This amends ADR-034's rule that the webui owns no Claude subprocess; its other rules stay.",
+  "consequences": "The control wire format is not a documented CLI contract, so a CLI update can break the chat until chat-protocol.ts is adapted; the terminal stays the default and the fallback. A live contract test, a verified-version notice and capability checks carry the risk. DO-NOT #3 is untouched until the UI unit.",
+  "rationale": "The operator ruled out the Agent SDK as a dependency. The headless CLI is the only route that streams text and also carries permission requests and AskUserQuestion; the stream is typed today, which removes the heuristics that sank the first attempt.",
+  "rejected": "Agent SDK (documented contract, but a dependency the operator does not want). HTTP permission hooks (no AskUserQuestion, 600 s timeout). A chat skin over the terminal (no streaming model, typed input). Observer-only chat (prompts exist only on the TUI screen).",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-19-chat-engine-server-chat-engine.md",
+  "kind": "decision",
+  "supersedes_none": true
+}

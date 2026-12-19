@@ -1,0 +1,41 @@
+/*
+ * chat-deps.ts — everything the chat manager reaches outside itself for
+ * (FR-01.86). One interface so the tests inject each seam and the wiring
+ * (chat-wiring.ts) is the only place that knows the real singletons.
+ */
+import type { ExternalTask } from "../core/sdk-sessions-store.js";
+import type { AssistantTaskVerdict } from "../external/assistant-start/assistant-task.js";
+import type { FolderTrust } from "../external/assistant-start/folder-trust.js";
+import type { ClaudeVersionInfo } from "../core/cli-compat.js";
+import type { ChatSpawnFn } from "./chat-process.js";
+
+export interface ChatPtyView {
+  /** A pty exists for the task. */
+  has(taskId: string): boolean;
+  /** When a killed pty of the task has not exited yet: the kill time; else null. */
+  stoppingSince(taskId: string): number | null;
+  /** Rejects while an earlier terminal of the task may still run in the PTY host. */
+  preflight(taskId: string): Promise<void>;
+}
+
+export interface ChatDeps {
+  getTask(taskId: string): ExternalTask | undefined;
+  /** Marks the task launched like the launch route does (E-3). */
+  markLaunched(taskId: string): Promise<void>;
+  pty: ChatPtyView;
+  classifyAssistant(task: ExternalTask): AssistantTaskVerdict;
+  folderTrust(realCwd: string): FolderTrust;
+  /** The session JSONL of the uuid, filename-first (E-2, E-7). */
+  findSession(sessionUuid: string): Promise<{ mtimeMs: number; sizeBytes: number } | null>;
+  /** Where the task's pasted images live (E-20); `create` makes the folder. */
+  pastesDir(task: ExternalTask): { dir: string; central: boolean };
+  /** The program and leading args of the CLI, or why there is none (E-18 seam inside). */
+  resolveCli(): { ok: true; file: string; prefix: string[]; version: ClaudeVersionInfo | null } | { ok: false; reason: string };
+  /** The `taskView` setting, read fresh: a start is refused unless it says "chat". */
+  taskView(): Promise<"terminal" | "chat" | undefined>;
+  spawn: ChatSpawnFn;
+  env(): NodeJS.ProcessEnv;
+  now(): number;
+  /** Idle limit in ms (E-11). */
+  idleMs: number;
+}

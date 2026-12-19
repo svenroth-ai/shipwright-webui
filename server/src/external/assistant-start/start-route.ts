@@ -58,7 +58,8 @@ import { hashOf } from "../assistant-answer/answer-text.js";
 import { promptAdmission, awaitModelProof, budgetReceiptPath, checkModelProof, launchBudgetOf, sameLaunchBudget } from "./model-proof.js";
 import { dispatchInitialPrompt } from "./initial-prompt.js";
 import { startCallerOf } from "./start-auth.js";
-import { PtyStrandedError } from "../../terminal/pty-create-gate.js";
+import { PtyCreateRefusedError, PtyStrandedError } from "../../terminal/pty-create-gate.js";
+import { chatSessionRefusal } from "../../chat/chat-registry.js";
 
 export const START_ROUTE = "/api/external/tasks/:id/start-in-terminal";
 
@@ -99,6 +100,8 @@ export function createStartRouter(deps: StartRouteDeps): Hono {
   const now = deps.now ?? (() => new Date());
   // A shell opened before the claim is the operator's: never killed here (plan review).
   const liveTerminal = (taskId: string) => {
+    const chat = chatSessionRefusal(taskId); // FR-01.86: a running chat is the session's one writer
+    if (chat !== null) return { error: chat };
     const live = deps.ptyManager.get(taskId);
     if (live === undefined) {
       // A killed terminal whose process has not exited yet: a second Claude Code on the same session must not start beside it.
@@ -318,6 +321,7 @@ export function createStartRouter(deps: StartRouteDeps): Hono {
         if (came !== undefined) SPAWNED_RUNS.set(came, claim.record.runId);
         else await releaseStartSlot(deps.store, taskId, claim.record.runId, claim.prior).catch((e: unknown) => console.warn(`[assistant-start] task ${taskId}: failed start not taken back: ${(e as Error).message}`));
         if (err instanceof PtyStrandedError) return c.json({ error: err.code, detail: err.message }, 409);
+        if (err instanceof PtyCreateRefusedError && err.reason === "chat_session_running") return c.json({ error: err.reason }, 409); // FR-01.86
         if (err instanceof PtySpawnFailedError && err.isLikelyCwdError) {
           console.warn(`[assistant-start] ${err.message}`);
           return c.json({ error: "task_cwd_unusable" }, 409);

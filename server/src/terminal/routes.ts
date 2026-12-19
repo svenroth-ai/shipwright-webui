@@ -45,7 +45,7 @@ import type {
   ShellKind,
 } from "./pty-manager.js";
 import { PtySpawnFailedError, quotePathForShell } from "./pty-manager.js";
-import { PtyStrandedError } from "./pty-create-gate.js";
+import { PtyCreateRefusedError, PtyStrandedError } from "./pty-create-gate.js";
 import {
   appendGitignoreLine,
   ImagePasteError,
@@ -234,6 +234,7 @@ export function createTerminalRoutes(deps: TerminalRoutesDeps) {
         // vanished cwd (267/ENOENT/ENOTDIR) → 409 task_cwd_unusable; anything
         // else (EMFILE/EPERM) → neutral 500 pty_spawn_failed.
         if (err instanceof PtyStrandedError) return c.json({ error: err.code, detail: err.message }, 409);
+        if (err instanceof PtyCreateRefusedError && err.reason === "chat_session_running") return c.json({ error: err.reason }, 409); // FR-01.86
         if (err instanceof PtySpawnFailedError) {
           return err.isLikelyCwdError
             ? c.json({ error: "task_cwd_unusable", detail: err.message }, 409)
@@ -357,7 +358,7 @@ export function createTerminalRoutes(deps: TerminalRoutesDeps) {
                   : undefined,
             });
           } catch (e) {
-            if (e instanceof PtyStrandedError) throw e; // 409 below: a terminal of this task may still run
+            if (e instanceof PtyStrandedError || (e instanceof PtyCreateRefusedError && e.reason === "chat_session_running")) throw e; // 409 below: a terminal (or the chat) of this task may still run
             meta = undefined; // other spawn failures are non-fatal: the file save succeeds, ptyWritten=false
           }
         }
@@ -385,6 +386,7 @@ export function createTerminalRoutes(deps: TerminalRoutesDeps) {
         });
       } catch (err) {
         if (err instanceof PtyStrandedError) return c.json({ error: err.code, detail: err.message }, 409);
+        if (err instanceof PtyCreateRefusedError) return c.json({ error: err.reason }, 409); // FR-01.86: chat_session_running
         if (err instanceof ImagePasteError) {
           const status = err.code === "image_too_large" ? 413 : 400;
           return c.json({ error: err.code, detail: err.message }, status);

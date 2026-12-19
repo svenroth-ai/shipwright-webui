@@ -52,6 +52,7 @@ import { createSettingsRoutes } from "./routes/settings.js";
 import { createProfilesRoutes } from "./routes/profiles.js";
 import { createExternalRoutes } from "./external/routes.js";
 import { buildExternalRoutesArgs } from "./external-routes-wiring.js";
+import { wireChat } from "./chat/chat-wiring.js";
 import { createDiagnosticsRoutes } from "./routes/diagnostics.js";
 import { createReadinessRoutes } from "./routes/readiness.js";
 import { createCodexModelsRoutes } from "./routes/codex-models.js";
@@ -71,10 +72,7 @@ import { killAllTrackedCliChildren } from "./core/cli-child-spawn.js";
 import { runCodexOracle } from "./core/codex-oracle-runner.js";
 import { discoverCodexThreadId, defaultCodexThreadDiscoveryDeps } from "./core/codex-thread-discovery.js";
 import { PtyManager } from "./terminal/pty-manager.js";
-import {
-  createTerminalRoutes,
-  createNodePtySpawnFn,
-} from "./terminal/routes.js";
+import { createTerminalRoutes, createNodePtySpawnFn } from "./terminal/routes.js";
 import { ScrollbackStore } from "./terminal/scrollback-store.js";
 import { SnapshotStore } from "./terminal/snapshot-store.js";
 import { runBootWipe } from "./terminal/boot-wipe.js";
@@ -597,6 +595,7 @@ if (isMainModule) {
       // factory, `injectWebSocket(server)` patches the underlying
       // http.Server (returned by `serve(...)`) to handle WS upgrades.
       const { upgradeWebSocket, injectWebSocket } = createNodeWebSocket({ app });
+      wireChat({ app, upgradeWebSocket, ptyManager, store: sdkSessionsStore, sessionWatcher, projectManager, config, policy: corsOriginPolicy, honoHost, readSettings }); // FR-01.86: before the external routes (gate composition)
 
       app.route(
         "/",

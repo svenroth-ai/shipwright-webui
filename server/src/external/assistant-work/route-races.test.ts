@@ -6,6 +6,7 @@ import { mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { installChatRuntime } from "../../chat/chat-registry.js";
 import { createLedger } from "./ledger.js";
 import { arrange, fixture, harness, TRIAGE_ID, writeCampaign, writeCard, type Fixture } from "./work.test-fixtures.js";
 
@@ -133,6 +134,20 @@ describe("never a second session", () => {
     createLedger(fx.data).put({ ...entry, key: "k2", requestId: "y", taskId: "t2", state: "reserved", at: new Date(Date.now() - 10 * 60 * 1000).toISOString() });
     const h = await harness(fx, { pidAlive: () => true });
     expect((await h.post(arrange(fx))).json.started).toBe(true);
+  });
+});
+
+describe("a card with a chat", () => {
+  // @covers FR-01.86
+  it("is refused without a spawn (the published contract keeps start_failed; the one-writer rule holds)", async () => {
+    const h = await harness(fx);
+    installChatRuntime({ isLive: () => true, endTask: () => undefined });
+    try {
+      expect((await h.post(arrange(fx))).json.error).toBe("start_failed");
+    } finally {
+      installChatRuntime(null);
+    }
+    expect(h.spawn).not.toHaveBeenCalled();
   });
 });
 

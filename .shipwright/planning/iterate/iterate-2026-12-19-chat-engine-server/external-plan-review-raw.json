@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "## Review findings\n\n- **Category: edge-case, Severity: medium.** AC-4 requires unanswered permission requests to never time out, while AC-10 requires idle sessions with no attached client to be reaped. A session can sit with a *pending permission* and no attached client \u2014 the reaper will kill it, which effectively times out the pending request and contradicts AC-4's intent. The plan doesn't say which wins. Suggestion: the idle reaper must not fire while a permission/question/plan item is pending, or reaping must mark those items explicitly as \"abandoned by reconnect\" so unit 4's rebuild is unambiguous.\n\n- **Category: risk, Severity: medium.** Snapshot-on-connect (AC-6) has a classic race: events emitted between taking the snapshot and registering the live subscriber are lost or duplicated. `chat-session.ts` is listed as the reducer/subscriber owner, but the plan doesn't specify the ordering (subscribe first, then snapshot, with sequence numbers to dedupe). Suggestion: subscribe-before-snapshot with per-session sequence numbers on frames, so a late-arriving duplicate can be dropped client-side. Cheap now, painful to retrofit in unit 2.\n\n- **Category: security, Severity: medium.** The plan mentions origin refusal (AC-9) but never states that the WS upgrade carries the same auth the terminal WS carries (token / session check in `terminal/ws-heartbeat.ts` wiring). An unauthenticated WS that can start a child process running the operator's subscription-logged-in Claude is a remote-code-execution surface. Suggestion: state explicitly that the chat upgrade reuses the terminal WS auth middleware verbatim, and add an auth-refusal test case to AC-9's list.\n\n- **Category: dependency, Severity: low.** The spec says an ADR supersedes part of ADR-034, but the edited-files table lists no ADR file \u2014 only `architecture.md` and regression guards. If ADRs are a tracked artifact in this repo, the superseding ADR needs to be written, otherwise the decision record contradicts the code. Suggestion: add the ADR file to step 10.\n\n- **Category: edge-case, Severity: low.** Tree-kill on Windows (the spike ran on Windows, `C:\\01_Development\\...`): `process.kill` doesn't kill child trees; the plan says \"tree-kill\" without naming the mechanism. If the CLI spawns subprocesses (it does \u2014 tools), orphaned grandchildren survive `killAll()` and server shutdown. Suggestion: pin this in step 4 \u2014 taskkill `/T /F` or equivalent on win32, with a test that the stand-in's own spawned child is gone.\n\n- **Category: edge-case, Severity: low.** The conversation lives in server memory with items accumulating per turn and no stated bound. A long-running task session (hours, many tool results) grows unbounded. AC-12 bounds *diagnostics* but nothing bounds tool results or assistant items. Suggestion: cap stored tool-result payloads (truncated with a notice item), which also keeps snapshots cheap for reconnects.\n\n## Overall assessment\n\nThe plan is well-calibrated to the 2026-04 failure it's replacing: single-module protocol isolation, contract test against the real CLI, terminal kept default, one-writer rule enforced both directions, and the spike evidence de-risks the wire format. The findings above are refinements \u2014 the reaper-vs-pending-permission interaction and the snapshot race should be resolved in the plan text before build, but none change the approach.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "1. **Risk \u00b7 High \u2014 Chat and terminal can both win the launch race.** Chat single-flight covers competing chat starts, while `isLive(taskId)` can still return false during chat preflight or spawn. The terminal can also be starting before it appears live. **Suggestion:** Have both launch paths acquire the same reservation for the task\u2019s Claude session before asynchronous launch work. Release it on failed startup or confirmed exit. Test simultaneous launches and assert that only one process starts.\n\n2. **Security \u00b7 High \u2014 The plan names an origin check but leaves caller authorization unspecified.** The WebSocket can send prompts and approve tool requests, and the paste endpoint can write files. Origin validation alone does not authorize either action. **Suggestion:** Apply the app\u2019s existing authentication and task-access rules to both routes, explicitly verify that they run on upgrade, and gate paste-image behind the same chat setting. Test unauthorized upgrades and uploads, including requests from an allowed origin.\n\n3. **Dependency \u00b7 Medium \u2014 The live contract omits behaviors required by the acceptance criteria.** AC-5 requires plan approval and AC-7 requires confirmed model changes. Neither is in AC-11, so fixture tests could pass even if the installed CLI handles them differently. The spec also promises capability detection without defining when the server declares the CLI ready or what it does on failure. **Suggestion:** Extend the gated live test to cover both behaviors and run it before building on the protocol. Define the startup readiness check and how an incompatible CLI produces a clear error and releases its reservation.\n\n4. **Edge-case \u00b7 Medium \u2014 Concurrent clients can submit conflicting decisions.** AC-2 allows multiple sockets on one session. Two clients can answer the same pending request, or a reconnecting client can submit an ID from an ended process. **Suggestion:** Accept a decision only for a pending request in the current process, validate its payload against that request, and claim it before queuing the stdin write. Publish the outcome to every attached client and define how a failed write resolves the pending item.\n\n5. **Edge-case \u00b7 Medium \u2014 The same-server recovery path is undefined after a child exits.** The plan mentions fresh and resume argv but does not say when a task switches to resume after a normal exit or idle reap, or what happens when the first spawn fails before creating a CLI session. **Suggestion:** Define what the next `send` does in each case. Test an idle reap followed by reconnect and send, including continuity of the CLI session and browser history.\n\n6. **Risk \u00b7 Medium \u2014 The idle reaper can end useful work after the browser disconnects.** A detached session may still be generating a long response or waiting for the user to answer a permission or question prompt. Reaping either state would undermine replay, and reaping a pending request would impose an effective timeout. **Suggestion:** Start the detached idle timer only when there is no active turn or pending request. Test reconnecting after the idle limit with a request still pending.\n\nThe headless child process and protocol adapter are a sound fit for this increment. Resolve cross-launch ownership and route authorization first, then verify the CLI contract and lifecycle cases before shipping.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "iterate",
+  "capture": {
+    "run_id": "iterate-2026-12-19-chat-engine-server",
+    "at": "2026-12-19T07:37:33.953763+00:00"
+  },
+  "verdicts": {
+    "glm": "approve",
+    "openai": "revise"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=revise"
+  }
+}

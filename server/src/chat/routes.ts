@@ -1,0 +1,89 @@
+/*
+ * chat/routes.ts — the chat HTTP surface (FR-01.86, AC-1, AC-9, AC-13, E-8, E-9, E-20).
+ *
+ *   GET  /api/chat/:taskId/ws           WebSocket upgrade
+ *   POST /api/chat/:taskId/paste-image  store an image, types nothing anywhere
+ *
+ * Every refusal that rejects the UPGRADE is thrown inside the `upgradeWebSocket`
+ * factory (a throw there rejects the HTTP upgrade; one inside `onOpen` only closes
+ * an already-upgraded socket), same contract as terminal/routes.ts. Everything else
+ * is reported as an `error` frame at start (chat-checks.ts).
+ */
+import type { Hono, MiddlewareHandler } from "hono";
+import type { ContentfulStatusCode } from "hono/utils/http-status";
+import type { UpgradeWebSocket } from "hono/ws";
+
+import { ImagePasteError, savePastedImage } from "../terminal/image-paste.js";
+import { realCwdOf, upgradeRefusal } from "./chat-checks.js";
+import type { ChatDeps } from "./chat-deps.js";
+import type { ChatManager } from "./chat-manager.js";
+import { chatWsEvents } from "./chat-ws.js";
+
+export interface ChatRoutesDeps {
+  manager: ChatManager;
+  deps: Pick<ChatDeps, "getTask" | "folderTrust" | "pastesDir">;
+  guard: MiddlewareHandler;
+  upgradeWebSocket: UpgradeWebSocket<WebSocket, { onError: (err: unknown) => void }>;
+  /** Central data dir for the task's (non-shared) project; null = paste under the cwd. */
+  centralRootFor: (task: { projectId?: string; cwd?: string }) => string | null;
+  pastesKeepLast?: number;
+}
+
+/** The HTTP status a refused upgrade answers with (a real answer, never a thrown 500). */
+const UPGRADE_STATUS: Record<string, ContentfulStatusCode> = { task_not_found: 404, task_cwd_unresolvable: 404, folder_not_trusted: 403 };
+
+const MAX_BODY = 9 * 1024 * 1024; // 8 MiB image + multipart envelope, as the terminal's paste route
+
+export function createChatRoutes(d: ChatRoutesDeps) {
+  return (app: Hono): Hono => {
+    app.use("/api/chat/*", d.guard);
+
+    app.get(
+      "/api/chat/:taskId/ws",
+      // Like the request guard before it: an unknown task or untrusted folder answers a JSON status, the upgrade never starts.
+      async (c, next) => {
+        const refusal = upgradeRefusal(d.deps, c.req.param("taskId") ?? "");
+        if (refusal) return c.json({ error: refusal.code, ...(refusal.message ? { detail: refusal.message } : {}) }, UPGRADE_STATUS[refusal.code] ?? 403);
+        await next();
+      },
+      d.upgradeWebSocket(async (c) => {
+        const taskId = c.req.param("taskId");
+        if (!taskId) throw new Error("missing_task_id");
+        const refusal = upgradeRefusal(d.deps, taskId); // the folder may have changed since the check above
+        if (refusal) throw new Error(refusal.code);
+        return chatWsEvents(d.manager, taskId);
+      }),
+    );
+
+    app.post("/api/chat/:taskId/paste-image", async (c) => {
+      const taskId = c.req.param("taskId");
+      const task = d.deps.getTask(taskId);
+      if (!task) return c.json({ error: "task_not_found" }, 404);
+      const cwd = realCwdOf(task);
+      if (!cwd) return c.json({ error: "task_cwd_unresolvable" }, 404);
+      const len = Number.parseInt(c.req.header("content-length") ?? "", 10);
+      if (!Number.isFinite(len) || len <= 0) return c.json({ error: "content_length_required" }, 411);
+      if (len > MAX_BODY) return c.json({ error: "image_too_large" }, 413);
+      let file: unknown;
+      try {
+        file = (await c.req.parseBody()).image;
+      } catch (err) {
+        return c.json({ error: "invalid_multipart", detail: String((err as Error).message) }, 400);
+      }
+      if (!(file instanceof File)) return c.json({ error: "missing_image_field" }, 400);
+      try {
+        const result = await savePastedImage({
+          cwd,
+          bytes: new Uint8Array(await file.arrayBuffer()),
+          keepLast: d.pastesKeepLast ?? 20,
+          centralDir: d.centralRootFor(task) ?? undefined,
+        });
+        return c.json({ path: result.absolutePath, kind: result.kind });
+      } catch (err) {
+        if (err instanceof ImagePasteError) return c.json({ error: err.code, detail: err.message }, err.code === "image_too_large" ? 413 : 400);
+        return c.json({ error: "internal_error" }, 500);
+      }
+    });
+    return app;
+  };
+}
