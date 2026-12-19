@@ -9,6 +9,7 @@
  * loopback. Anywhere else it is ignored with a warning, so the variable can
  * never turn the server into a runner of arbitrary programs.
  */
+import { realpathSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -31,6 +32,16 @@ export interface CliEnvView {
   warn?: (msg: string) => void;
 }
 
+function sameFile(a: string, b: string): boolean {
+  if (!path.isAbsolute(a)) return false;
+  try {
+    const norm = (x: string): string => (process.platform === "win32" ? x.toLowerCase() : x);
+    return norm(realpathSync(a)) === norm(realpathSync(b));
+  } catch {
+    return false;
+  }
+}
+
 /** The override, or null (with a warning when it is set but not honoured). */
 export function readCliOverride(view: CliEnvView): { file: string; prefix: string[] } | null {
   const raw = view.env[CLI_OVERRIDE_ENV];
@@ -49,6 +60,7 @@ export function readCliOverride(view: CliEnvView): { file: string; prefix: strin
   }
   if (!Array.isArray(parsed) || parsed.length !== 2 || parsed.some((p) => typeof p !== "string")) return refuse("expected [node, script]");
   const [file, script] = parsed as [string, string];
+  if (!sameFile(file, process.execPath)) return refuse("the program is not the running node binary");
   const resolved = path.resolve(script);
   const rel = path.relative(FIXTURES_DIR, resolved);
   if (!path.isAbsolute(script) || rel.startsWith("..") || path.isAbsolute(rel)) return refuse("the script is not inside server/src/chat/fixtures");

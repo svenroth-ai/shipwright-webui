@@ -2,6 +2,8 @@
  * chat-manager.refusals.test.ts — what stops a start (FR-01.86, AC-8, AC-9,
  * E-5, E-6, E-7, E-16, E-17): distinct codes, nothing spawned, plus both race windows.
  */
+import os from "node:os";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { PtyStrandedError } from "../terminal/pty-create-gate.js";
@@ -176,6 +178,16 @@ describe("the test seam for the CLI (E-18)", () => {
   it("is honoured only on an isolated loopback stack with a script inside the fixtures folder", () => { // @covers FR-01.86
     const ok = chooseCli(view({ SHIPWRIGHT_CHAT_CLI_OVERRIDE: value, SHIPWRIGHT_E2E_ISOLATED: "1" }));
     expect(ok).toMatchObject({ ok: true, file: process.execPath });
+  });
+
+  it("is ignored with a warning when the program is not the running node binary", () => { // @covers FR-01.86
+    warn.length = 0;
+    for (const program of ["/bin/sh", "claude", path.join(os.tmpdir(), "evil.exe")]) {
+      const got = chooseCli(view({ SHIPWRIGHT_CHAT_CLI_OVERRIDE: JSON.stringify([program, script]), SHIPWRIGHT_E2E_ISOLATED: "1" }));
+      expect(got.ok && got.file === program).toBe(false);
+    }
+    expect(warn).toHaveLength(3);
+    expect(warn.every((w) => w.includes("not the running node binary"))).toBe(true);
   });
 
   it("is ignored with a warning otherwise", () => { // @covers FR-01.86

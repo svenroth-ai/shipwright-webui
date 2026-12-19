@@ -9,6 +9,9 @@
  * pty state synchronously right before the spawn (the two race windows of E-6).
  */
 import { mkdirSync } from "node:fs";
+import path from "node:path";
+
+import { realPathGuard } from "../core/path-guard.js";
 
 import { buildChatArgv } from "./chat-argv.js";
 import { checkStart, SESSION_BUSY_MS, type SessionFingerprint, type StartPlan } from "./chat-checks.js";
@@ -134,12 +137,13 @@ export class ChatManager {
     }
   }
 
+  /** The image must really sit in the task's pastes folder: realpath + relative, never a prefix test (DO-NOT #10). */
   private imageInPastes(taskId: string, p: string): boolean {
     const task = this.deps.getTask(taskId);
-    if (!task) return false;
+    if (!task || !path.isAbsolute(p) || p.includes("\0")) return false;
     const { dir } = this.deps.pastesDir(task);
-    const norm = (x: string) => x.replace(/\\/g, "/").toLowerCase();
-    return norm(p).startsWith(`${norm(dir)}/`) && !p.includes("..");
+    const guard = realPathGuard(dir, p);
+    return guard.ok && guard.absolute !== path.resolve(dir);
   }
 
   /** Single-flight start: a second caller waits for the first (AC-2). */

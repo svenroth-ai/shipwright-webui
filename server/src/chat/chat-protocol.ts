@@ -15,6 +15,7 @@
  *   encode*()           one stdin line (LF-terminated) per message
  */
 import { CHAT_LIMITS, clip } from "./chat-limits.js";
+import { isChatMode } from "./chat-types.js";
 
 type Json = Record<string, unknown>;
 
@@ -38,6 +39,7 @@ export interface CliToolResult { toolUseId: string; content: string; isError: bo
 export interface CliUsage { inputTokens: number; outputTokens: number; cacheReadTokens: number; cacheCreationTokens: number }
 
 export type CliEvent =
+  | { kind: "mode_status"; permissionMode: string }
   | { kind: "init"; model: string | null; permissionMode: string | null; sessionId: string | null; capabilities: unknown }
   | { kind: "stream"; event: CliStreamEvent }
   | { kind: "assistant"; messageId: string; blocks: CliAssistantBlock[] }
@@ -128,6 +130,16 @@ function parseUser(m: Json): CliEvent {
   return { kind: "user_replay", text, toolResults };
 }
 
+/**
+ * "Always allow" may only be remembered for THIS session: a suggestion aimed at the user's or the project's
+ * settings files is dropped, and so is one that would switch to a mode chat does not offer (bypassPermissions).
+ */
+function safeSuggestions(raw: unknown): unknown[] | null {
+  if (!Array.isArray(raw)) return null;
+  const kept = raw.filter((s) => isObj(s) && s.destination === "session" && (s.type !== "setMode" || isChatMode(s.mode)));
+  return kept.length > 0 ? kept : null;
+}
+
 function parseControlRequest(m: Json, line: string): CliEvent {
   const req = isObj(m.request) ? m.request : null;
   const requestId = str(m.request_id);
@@ -139,7 +151,7 @@ function parseControlRequest(m: Json, line: string): CliEvent {
     toolName: str(req.tool_name) ?? "",
     input: isObj(req.input) ? req.input : {},
     ...(str(req.description) !== null ? { description: str(req.description) as string } : {}),
-    ...(Array.isArray(req.permission_suggestions) ? { suggestions: req.permission_suggestions } : {}),
+    ...(safeSuggestions(req.permission_suggestions) ? { suggestions: safeSuggestions(req.permission_suggestions) as unknown[] } : {}),
     ...(str(req.tool_use_id) !== null ? { toolUseId: str(req.tool_use_id) as string } : {}),
   };
 }
@@ -168,6 +180,7 @@ export function parseCliLine(line: string): CliEvent {
   if (!isObj(m)) return diag("line is not a JSON object", line);
   switch (m.type) {
     case "system":
+      if (m.subtype === "status" && str(m.permissionMode) !== null) return { kind: "mode_status", permissionMode: str(m.permissionMode) as string };
       if (m.subtype === "init") return { kind: "init", model: str(m.model), permissionMode: str(m.permissionMode), sessionId: str(m.session_id), capabilities: m.capabilities ?? null };
       return typeof m.subtype === "string" && IGNORED_SYSTEM.has(m.subtype) ? { kind: "ignored", reason: `system:${m.subtype}` } : diag(`unknown system subtype ${str(m.subtype) ?? "?"}`, line);
     case "stream_event":

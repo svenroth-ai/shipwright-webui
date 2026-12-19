@@ -214,6 +214,7 @@ export class ChatSession {
     this.expirePending();
     const id = `int-${randomUUID()}`;
     this.controls.set(id, "interrupt");
+    this.clearQueued(); // an interrupt drops what was waiting behind the turn
     return encodeInterrupt(id);
   }
 

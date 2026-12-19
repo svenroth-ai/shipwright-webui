@@ -1,0 +1,63 @@
+/*
+ * chat-session.safety.test.ts — what a permission suggestion may carry, a mode
+ * reported by a status line, and queued messages across a result (FR-01.86, E-4).
+ */
+import { describe, expect, it } from "vitest";
+
+import { parseCliLine } from "./chat-protocol.js";
+import { ChatSession } from "./chat-session.js";
+
+const request = (suggestions: unknown) => JSON.stringify({ type: "control_request", request_id: "r1", request: { subtype: "can_use_tool", tool_name: "Write", input: { file_path: "a" }, permission_suggestions: suggestions, tool_use_id: "toolu_1" } });
+const suggestionsOf = (line: string): unknown => { const e = parseCliLine(line); return e.kind === "permission_request" ? e.suggestions : "not a request"; };
+const init = (s: ChatSession) => s.feed({ kind: "init", model: "m", permissionMode: "default", sessionId: "s", capabilities: null });
+
+describe("permission suggestions are session-scoped and mode-safe", () => {
+  it("only suggestions with destination session are forwarded", () => { // @covers FR-01.86
+    const session = { type: "addRules", destination: "session", rules: [] };
+    expect(suggestionsOf(request([session, { type: "addRules", destination: "localSettings", rules: [] }, { type: "addRules", destination: "projectSettings", rules: [] }, { type: "addRules", destination: "userSettings", rules: [] }]))).toEqual([session]);
+    expect(suggestionsOf(request([{ type: "addRules", destination: "localSettings", rules: [] }]))).toBeUndefined();
+  });
+
+  it("a setMode suggestion outside the mode allowlist is dropped, an allowed one stays", () => { // @covers FR-01.86
+    const ok = { type: "setMode", mode: "acceptEdits", destination: "session" };
+    expect(suggestionsOf(request([{ type: "setMode", mode: "bypassPermissions", destination: "session" }, ok]))).toEqual([ok]);
+    expect(suggestionsOf(request([{ type: "setMode", mode: "bypassPermissions", destination: "session" }]))).toBeUndefined();
+  });
+});
+
+describe("a status line that reports the mode", () => {
+  it("is confirmed into the meta, and bypassPermissions ends the session as on init", () => { // @covers FR-01.86
+    const s = new ChatSession("t1");
+    init(s);
+    expect(s.feed(parseCliLine(JSON.stringify({ type: "system", subtype: "status", permissionMode: "plan" })))).toBeNull();
+    expect(s.meta().mode).toBe("plan");
+    expect(s.feed(parseCliLine(JSON.stringify({ type: "system", subtype: "status", permissionMode: "bypassPermissions" })))).toMatchObject({ fatal: "bypass_detected" });
+  });
+
+  it("a status line without a mode is still ignored", () => { // @covers FR-01.86
+    expect(parseCliLine(JSON.stringify({ type: "system", subtype: "status", status: "compacting" }))).toMatchObject({ kind: "ignored" });
+  });
+});
+
+describe("queued user messages", () => {
+  it("a result does not unflag a message the CLI has not started; its replay does", () => { // @covers FR-01.86
+    const s = new ChatSession("t1");
+    init(s);
+    s.addUserMessage("first");
+    s.feed({ kind: "user_replay", text: "first", toolResults: [] });
+    s.addUserMessage("second"); // sent while running: queued
+    s.feed({ kind: "result", subtype: "success", isError: false, usage: { inputTokens: 0, outputTokens: 0 } as never, costUsd: 0, durationMs: 1, text: null });
+    expect(s.items.filter((i) => i.kind === "user").map((i) => (i as { queued?: boolean }).queued)).toEqual([false, true]);
+    s.feed({ kind: "user_replay", text: "second", toolResults: [] });
+    expect(s.items.filter((i) => i.kind === "user").map((i) => (i as { queued?: boolean }).queued)).toEqual([false, false]);
+  });
+
+  it("an interrupt clears the queue", () => { // @covers FR-01.86
+    const s = new ChatSession("t1");
+    init(s);
+    s.addUserMessage("first");
+    s.addUserMessage("second");
+    s.interrupt();
+    expect(s.items.some((i) => i.kind === "user" && i.queued)).toBe(false);
+  });
+});

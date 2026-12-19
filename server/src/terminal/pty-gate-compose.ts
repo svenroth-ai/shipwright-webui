@@ -4,9 +4,11 @@
  *
  * A task's Claude session has exactly one writer: a chat child OR a terminal
  * (DO-NOT #5). The PtyManager's create gate is a single slot that the assistant
- * wiring fills (`setCreateGate`). This module COMPOSES the chat verdict with
- * whatever the assistant wiring installs, in either order, never replacing it:
- * a shell pty is refused when either says no.
+ * wiring fills (`setCreateGate`). This module installs the chat verdict at once and
+ * wraps `setCreateGate`, so every gate installed AFTER this call is composed with
+ * the chat verdict and never replaces it: a shell pty is refused when either says
+ * no. A gate installed BEFORE this call would be overwritten (the PtyManager
+ * exposes no getter), so this must run first; `chat-wiring.test.ts` pins that order.
  *
  * The create gate is skipped for the two Claude-spawn routes (start-in-terminal,
  * assistant-work), so `spawn` is also guarded: no pty of any kind is created for

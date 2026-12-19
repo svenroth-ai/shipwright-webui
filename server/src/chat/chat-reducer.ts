@@ -12,7 +12,7 @@
 import { CHAT_LIMITS } from "./chat-limits.js";
 import type { CliAssistantBlock, CliEvent } from "./chat-protocol.js";
 import type { ChatSession } from "./chat-session.js";
-import type { ChatQuestion } from "./chat-types.js";
+import { isChatMode, type ChatQuestion } from "./chat-types.js";
 
 export interface SessionSignal {
   fatal: "bypass_detected" | "chat_cli_incompatible";
@@ -35,6 +35,10 @@ export class CliEventReducer {
   handle(ev: CliEvent): SessionSignal | null {
     switch (ev.kind) {
       case "init": return this.onInit(ev);
+      case "mode_status":
+        if (ev.permissionMode === "bypassPermissions") return { fatal: "bypass_detected", detail: "The CLI reports the bypassPermissions mode; chat never runs in it, the session was stopped." };
+        if (isChatMode(ev.permissionMode)) this.s.setConfirmed(null, ev.permissionMode, null);
+        return null;
       case "stream": this.onStream(ev.event); return null;
       case "assistant": this.onAssistant(ev.messageId, ev.blocks); return null;
       case "user_replay": this.onUserReplay(ev); return null;
@@ -171,7 +175,7 @@ export class CliEventReducer {
       if ((i.kind === "assistant_text" || i.kind === "thinking") && !i.done) this.s.patch(i.id, { done: true });
       else if (i.kind === "tool" && i.status === "running") this.s.patch(i.id, { status: "error" });
     }
-    this.s.clearQueued();
+    // Queued user messages stay flagged: the CLI has not started on them; they clear on their replay, on interrupt, on end.
     this.s.expirePending(); // nothing can be answered once the turn is over
     this.s.emit({ type: "turn_end", ok, subtype: ev.subtype, usage: ev.usage, costUsd: ev.costUsd, durationMs: ev.durationMs });
     this.s.setStatus("idle");

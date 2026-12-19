@@ -8,6 +8,7 @@
  * this unit, so the "client" is a WebSocket opened inside the page, which makes the browser
  * send the real Origin and Sec-Fetch-Site headers.
  */
+import { assertHomeIsUnderTemp } from "../helpers/leads-home-guard";
 import { cleanupCwd, cleanupTask, createTask, makeTaskCwd } from "../helpers/task-fixture";
 import { test, expect, type Page } from "@playwright/test";
 import fs from "node:fs/promises";
@@ -24,9 +25,15 @@ const taskViewOf = async (request: import("@playwright/test").APIRequestContext,
 
 /** Mark the folder as one Claude Code trusts (the server reads <home>/.claude.json). */
 async function trustFolder(cwd: string): Promise<void> {
+  assertHomeIsUnderTemp(); // never write a trust entry into a real home (the isolated stack sets an isolated one)
   const real = await fs.realpath(cwd);
   const file = path.join(os.homedir(), ".claude.json");
-  const existing = await fs.readFile(file, "utf8").then((t) => JSON.parse(t) as { projects?: Record<string, unknown> }).catch(() => ({}) as { projects?: Record<string, unknown> });
+  let existing: { projects?: Record<string, unknown> } = {};
+  try {
+    existing = JSON.parse(await fs.readFile(file, "utf8")) as typeof existing;
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw new Error(`refusing to overwrite ${file}: it cannot be read or parsed`); // never replace a file we could not read
+  }
   existing.projects = { ...(existing.projects ?? {}), [real]: { hasTrustDialogAccepted: true } };
   await fs.writeFile(file, JSON.stringify(existing), "utf8");
 }

@@ -2,6 +2,8 @@
  * chat-manager.fixes.test.ts — start versus end, detach identity, a spawn that
  * fails late, and memory hygiene (FR-01.86, AC-2, AC-6, E-6, E-7, E-12).
  */
+import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { initLine, resultLine } from "./chat-fake-child.js";
@@ -232,5 +234,40 @@ describe("start cancellation and typed failures", () => {
     h.tasks.set("t1", { ...h.tasks.get("t1")!, title: "line one\nline two" });
     expect(await mgr.handle("t1", { type: "send", text: "hi" })).toBeNull();
     expect(h.calls[0]!.argv[h.calls[0]!.argv.indexOf("--name") + 1]).toBe("line one line two");
+  });
+});
+
+describe("an attached image must sit in the pastes folder (E-20, DO-NOT #10)", () => {
+  const send = (mgr: ChatManager, image: string) => mgr.handle("t1", { type: "send", text: "look", images: [image] } as never);
+
+  it("a sibling folder that differs only by prefix is refused, the real folder is accepted", async () => { // @covers FR-01.86
+    const { h, mgr } = setup();
+    const dir = path.join(h.cwd, "pastes-root");
+    const evil = `${dir}-evil`;
+    mkdirSync(dir, { recursive: true });
+    mkdirSync(evil, { recursive: true });
+    writeFileSync(path.join(dir, "ok.png"), "x");
+    writeFileSync(path.join(evil, "no.png"), "x");
+    (h.deps as { pastesDir: unknown }).pastesDir = () => ({ dir, central: false });
+    expect((await send(mgr, path.join(evil, "no.png")))?.code).toBe("image_not_allowed");
+    expect((await send(mgr, path.join(dir, "..", "pastes-root-evil", "no.png")))?.code).toBe("image_not_allowed");
+    expect((await send(mgr, path.join(dir, "missing.png")))?.code).toBe("image_not_allowed");
+    expect(await send(mgr, path.join(dir, "ok.png"))).toBeNull();
+  });
+
+  it("an image under a linked pastes folder is accepted by its real path and its link path", async () => { // @covers FR-01.86
+    const { h, mgr } = setup();
+    const real = path.join(h.cwd, "real-pastes");
+    const link = path.join(h.cwd, "link-pastes");
+    mkdirSync(real, { recursive: true });
+    writeFileSync(path.join(real, "a.png"), "x");
+    try {
+      symlinkSync(real, link, "junction");
+    } catch {
+      return; // no link support on this machine: the realpath rule is the same code path as above
+    }
+    (h.deps as { pastesDir: unknown }).pastesDir = () => ({ dir: link, central: true });
+    expect(await send(mgr, path.join(link, "a.png"))).toBeNull();
+    expect(await send(mgr, path.join(real, "a.png"))).toBeNull();
   });
 });
