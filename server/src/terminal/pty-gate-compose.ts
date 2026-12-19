@@ -1,0 +1,53 @@
+/*
+ * pty-gate-compose.ts — the chat half of the one-writer rule on the PtyManager
+ * (FR-01.86, E-5, E-6).
+ *
+ * A task's Claude session has exactly one writer: a chat child OR a terminal
+ * (DO-NOT #5). The PtyManager's create gate is a single slot that the assistant
+ * wiring fills (`setCreateGate`). This module COMPOSES the chat verdict with
+ * whatever the assistant wiring installs, in either order, never replacing it:
+ * a shell pty is refused when either says no.
+ *
+ * The create gate is skipped for the two Claude-spawn routes (start-in-terminal,
+ * assistant-work), so `spawn` is also guarded: no pty of any kind is created for
+ * a task whose chat is live. `kill` ends the chat too: the delete and the
+ * project-delete cascade call it to tear a task's processes down (E-12).
+ *
+ * Wired once, BEFORE `wireAssistantStart` (external-routes-wiring.ts); a test
+ * pins that order and the composition.
+ */
+import { PtyCreateRefusedError, type PtyCreateGate } from "./pty-create-gate.js";
+import type { ChatEndReason } from "../chat/chat-types.js";
+
+/** The slice of PtyManager this module wraps. */
+export interface GateablePty {
+  setCreateGate(gate: PtyCreateGate | null): void;
+  spawn(taskId: string, opts: never): unknown;
+  kill(taskId: string): unknown;
+  get(taskId: string): unknown;
+}
+
+export const CHAT_RUNNING = "chat_session_running";
+
+export function composeChatGate(pty: GateablePty, chat: { isLive(taskId: string): boolean; endTask(taskId: string, reason: ChatEndReason): void }): void {
+  const setGate = pty.setCreateGate.bind(pty);
+  const spawn = pty.spawn.bind(pty);
+  const kill = pty.kill.bind(pty);
+  const chatVerdict: PtyCreateGate = (taskId) => (chat.isLive(taskId) ? CHAT_RUNNING : null);
+  let other: PtyCreateGate | null = null;
+  const composed: PtyCreateGate = (taskId) => chatVerdict(taskId) ?? other?.(taskId) ?? null;
+  // Whoever installs a gate later (the assistant wiring) is composed with the chat verdict, never the other way round.
+  pty.setCreateGate = (gate) => {
+    other = gate;
+    setGate(composed);
+  };
+  setGate(composed);
+  pty.spawn = ((taskId: string, opts: never) => {
+    if (pty.get(taskId) === undefined && chat.isLive(taskId)) throw new PtyCreateRefusedError(taskId, CHAT_RUNNING);
+    return spawn(taskId, opts);
+  }) as GateablePty["spawn"];
+  pty.kill = ((taskId: string) => {
+    chat.endTask(taskId, "task_closed");
+    return kill(taskId);
+  }) as GateablePty["kill"];
+}

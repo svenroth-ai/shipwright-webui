@@ -34,7 +34,7 @@ export class ChatSession {
   private seq = 0;
   private bodyBytes = 0;
   private diagnosticItems = 0;
-  private status: ChatStatus = "starting";
+  private status: ChatStatus = "idle";
   private model: string | null = null;
   private mode: ChatMode | null = null;
   private sessionId: string | null = null;
@@ -225,6 +225,15 @@ export class ChatSession {
     const id = `model-${randomUUID()}`;
     this.controls.set(id, "model");
     return encodeSetModel(id, clean);
+  }
+
+  /** After an end: the same conversation, ready for a new process (resume). Items stay; controls and pending state do not. */
+  revive(): void {
+    if (this.status !== "ended") return;
+    this.status = "idle";
+    this.endedReason = undefined;
+    this.controls.clear();
+    this.emit({ type: "status", meta: this.meta() });
   }
 
   /** End the session: nothing pending can be answered any more. */

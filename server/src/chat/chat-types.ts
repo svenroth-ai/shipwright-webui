@@ -15,7 +15,7 @@ export function isChatMode(value: unknown): value is ChatMode {
   return typeof value === "string" && (CHAT_MODES as readonly string[]).includes(value);
 }
 
-/** starting: the child is spawned, no init yet. idle: between turns. running: system/init until result. ended: the child is gone. */
+/** idle: no turn (a process may or may not exist). starting: the child is spawned, no init yet. running: system/init until result. ended: the child is gone. */
 export type ChatStatus = "starting" | "idle" | "running" | "ended";
 
 export type DecisionState = "pending" | "allowed" | "denied" | "answered" | "approved" | "rejected" | "expired";
@@ -111,6 +111,8 @@ export const CHAT_ERROR_CODES = [
   "unknown_item",
   "already_decided",
   "not_running",
+  "turn_running",
+  "image_not_allowed",
   "process_ended",
   "session_ended",
 ] as const;

@@ -37,7 +37,7 @@ describe("chat-session: a text turn (AC-3)", () => {
     const session = new ChatSession("t1");
     const statuses: string[] = [];
     session.subscribe((f) => f.type === "status" && statuses.push(f.meta.status));
-    expect(session.meta().status).toBe("starting");
+    expect(session.meta().status).toBe("idle");
     for (const ev of fixtureEvents("turn-text")) session.feed(ev);
     expect(statuses).toContain("running");
     expect(session.meta()).toMatchObject({ status: "idle", mode: "default", unknownLines: 0 });

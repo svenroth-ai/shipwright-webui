@@ -1,0 +1,114 @@
+// A scripted stand-in for `claude -p --input-format stream-json ...` (FR-01.86, E-18).
+// Used by the process tests and by the isolated-stack E2E spec; it speaks the shapes the live
+// contract test recorded (fixtures/*.ndjson) and is driven by the text of the user message:
+//   hello      one streamed text turn            write   a Write permission request, then a result
+//   ask        an AskUserQuestion request        plan    an ExitPlanMode request
+//   long       a slow stream, ends on interrupt  argv    a turn that prints this process's argv
+//   garbage    unknown and non-JSON lines first  big     a 100 KB tool result
+//   die        exits with code 3 mid-turn        split   a text turn with a multi-byte character cut across two writes
+// Control requests (interrupt, set_model, set_permission_mode) are answered like the real CLI.
+// stdin EOF ends the process with code 0.
+import { createInterface } from "node:readline";
+
+const argv = process.argv.slice(2);
+const flag = (name) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : undefined; };
+let mode = flag("--permission-mode") ?? "default";
+let model = flag("--model") ?? "claude-fake-1";
+const sessionId = flag("--session-id") ?? flag("--resume") ?? "00000000-0000-4000-8000-0000000000aa";
+let n = 0;
+let interrupted = false;
+const waiting = new Map();
+
+const out = (o) => process.stdout.write(`${JSON.stringify(o)}\n`);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const id = (p) => `${p}_${String(++n).padStart(4, "0")}`;
+
+function init() {
+  out({ type: "system", subtype: "init", cwd: process.cwd(), session_id: sessionId, model, permissionMode: mode, capabilities: { control: true } });
+}
+function result(subtype = "success", text = "") {
+  out({ type: "result", subtype, is_error: subtype !== "success", duration_ms: 12, total_cost_usd: 0.001, result: text, usage: { input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } });
+}
+async function say(text, parts = 3) {
+  const msg = id("msg");
+  out({ type: "stream_event", event: { type: "message_start", message: { id: msg } } });
+  out({ type: "stream_event", event: { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } } });
+  const size = Math.max(1, Math.ceil(text.length / parts));
+  for (let i = 0; i < text.length; i += size) {
+    out({ type: "stream_event", event: { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: text.slice(i, i + size) } } });
+    await sleep(5);
+  }
+  out({ type: "stream_event", event: { type: "content_block_stop", index: 0 } });
+  out({ type: "assistant", message: { id: msg, role: "assistant", content: [{ type: "text", text }] } });
+  out({ type: "stream_event", event: { type: "message_stop" } });
+}
+function ask(toolName, input) {
+  const requestId = id("req");
+  out({ type: "control_request", request_id: requestId, request: { subtype: "can_use_tool", tool_name: toolName, input, tool_use_id: id("toolu"), ...(toolName === "Write" ? { permission_suggestions: [{ type: "setMode", mode: "acceptEdits", destination: "session" }] } : {}) } });
+  return new Promise((resolve) => waiting.set(requestId, resolve));
+}
+
+async function turn(text) {
+  interrupted = false;
+  init();
+  const word = text.trim().split(/\s+/)[0];
+  if (word === "die") process.exit(3);
+  if (word === "garbage") {
+    process.stdout.write("this is not json\n");
+    out({ type: "from_the_future", x: 1 });
+    out({ type: "system", subtype: "brand_new_thing" });
+  }
+  if (word === "argv") await say(JSON.stringify({ argv, cwd: process.cwd(), env: { NOFLICKER: process.env.CLAUDE_CODE_NO_FLICKER ?? null, LEAD: process.env.LEADWRIGHT_TASK_ID ?? null } }), 1);
+  else if (word === "split") {
+    const bytes = Buffer.from(`${JSON.stringify({ type: "assistant", message: { id: id("msg"), role: "assistant", content: [{ type: "text", text: "grüße 😀 ok" }] } })}\n`, "utf8");
+    const cut = bytes.indexOf(0xc3) + 1;
+    process.stdout.write(bytes.subarray(0, cut));
+    await sleep(30);
+    process.stdout.write(bytes.subarray(cut));
+  } else if (word === "write") {
+    const input = { file_path: "hello.txt", content: "hi" };
+    const toolId = id("toolu");
+    const decision = await ask("Write", input);
+    if (decision.behavior === "allow") {
+      out({ type: "assistant", message: { id: id("msg"), role: "assistant", content: [{ type: "tool_use", id: toolId, name: "Write", input }] } });
+      out({ type: "user", message: { role: "user", content: [{ type: "tool_result", tool_use_id: toolId, content: "File created", is_error: false }] } });
+      await say("written");
+    } else await say(`denied: ${decision.message ?? ""}`);
+  } else if (word === "ask") {
+    const questions = [{ question: "Which colour?", header: "Colour", multiSelect: false, options: [{ label: "Red", description: "r" }, { label: "Green", description: "g" }] }];
+    const decision = await ask("AskUserQuestion", { questions });
+    await say(`you chose ${JSON.stringify(decision.updatedInput?.answers ?? {})}`);
+  } else if (word === "plan") {
+    const decision = await ask("ExitPlanMode", { plan: "1. do the thing" });
+    await say(decision.behavior === "allow" ? "plan approved" : "keep planning");
+  } else if (word === "big") {
+    const toolId = id("toolu");
+    out({ type: "assistant", message: { id: id("msg"), role: "assistant", content: [{ type: "tool_use", id: toolId, name: "Read", input: { file_path: "big.txt" } }] } });
+    out({ type: "user", message: { role: "user", content: [{ type: "tool_result", tool_use_id: toolId, content: "x".repeat(100_000), is_error: false }] } });
+    await say("read");
+  } else if (word === "long") {
+    for (let i = 0; i < 400 && !interrupted; i++) await say(`${i} `, 1);
+    if (interrupted) return result("error_during_execution");
+  } else await say(word === "hello" ? "Hello from the stand-in" : `echo: ${text}`);
+  result();
+}
+
+let chain = Promise.resolve();
+createInterface({ input: process.stdin }).on("line", (line) => {
+  let m;
+  try { m = JSON.parse(line); } catch { return; }
+  if (m.type === "user") {
+    const content = typeof m.message?.content === "string" ? m.message.content : "";
+    out({ type: "user", message: { role: "user", content }, parent_tool_use_id: null, isReplay: true });
+    chain = chain.then(() => turn(content));
+  } else if (m.type === "control_response") {
+    waiting.get(m.response?.request_id)?.(m.response?.response ?? {});
+    waiting.delete(m.response?.request_id);
+  } else if (m.type === "control_request") {
+    const sub = m.request?.subtype;
+    if (sub === "interrupt") { interrupted = true; for (const [k, r] of waiting) { r({ behavior: "deny", message: "interrupted" }); waiting.delete(k); } }
+    if (sub === "set_model") model = m.request.model;
+    if (sub === "set_permission_mode") mode = m.request.mode;
+    out({ type: "control_response", response: { subtype: "success", request_id: m.request_id, response: sub === "set_model" ? { model } : sub === "set_permission_mode" ? { mode } : sub === "interrupt" ? { still_queued: [] } : {} } });
+  }
+}).on("close", () => { chain.then(() => process.exit(0)); });

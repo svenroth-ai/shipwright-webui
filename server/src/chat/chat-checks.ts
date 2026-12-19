@@ -1,0 +1,74 @@
+/*
+ * chat-checks.ts — the refusals of a chat start (FR-01.86, AC-8, AC-9, E-5, E-7,
+ * E-9, E-16, E-17). Each is a `ChatRefusal` with a distinct code; nothing is
+ * spawned when one fires. Re-evaluated on every start, never cached.
+ */
+import { realpathSync } from "node:fs";
+
+import type { ExternalTask } from "../core/sdk-sessions-store.js";
+import { PtyStrandedError } from "../terminal/pty-create-gate.js";
+import { verdictOf, type CliChoice } from "./chat-cli.js";
+import type { ChatDeps } from "./chat-deps.js";
+import { ChatRefusal } from "./chat-types.js";
+
+/** E-7: a session JSONL touched this recently by someone else may be live in the user's own terminal. */
+export const SESSION_BUSY_MS = 30_000;
+/** Our own child's last write may land a moment after its exit event. */
+const OWN_WRITE_SLACK_MS = 2_000;
+
+/** The cwd on disk, symlinks resolved, or null (E-16: trust is checked on the real path). */
+export function realCwdOf(task: Pick<ExternalTask, "cwd">): string | null {
+  if (!task.cwd || task.cwd.includes("\0")) return null;
+  try {
+    return realpathSync(task.cwd);
+  } catch {
+    return null;
+  }
+}
+
+/** The checks that refuse the WebSocket UPGRADE itself (E-9): unknown task, unusable or untrusted folder. */
+export function upgradeRefusal(deps: Pick<ChatDeps, "getTask" | "folderTrust">, taskId: string): ChatRefusal | null {
+  const task = deps.getTask(taskId);
+  if (!task) return new ChatRefusal("task_not_found");
+  const cwd = realCwdOf(task);
+  if (!cwd) return new ChatRefusal("task_cwd_unresolvable");
+  const trust = deps.folderTrust(cwd);
+  if (!trust.trusted) return new ChatRefusal("folder_not_trusted", trust.reason);
+  return null;
+}
+
+export interface StartPlan {
+  task: ExternalTask;
+  cwd: string;
+  cli: Extract<CliChoice, { ok: true }>;
+  sessionExists: boolean;
+  /** Set when the installed CLI is newer or different than the verified one (E-17). */
+  unverifiedCli: string | null;
+}
+
+/** Everything a start needs, or the first refusal. `lastOwnExitAt` is when this server's own chat child of the task last exited. */
+export async function checkStart(deps: ChatDeps, taskId: string, lastOwnExitAt: number | null): Promise<StartPlan> {
+  const refusal = upgradeRefusal(deps, taskId);
+  if (refusal) throw refusal;
+  const task = deps.getTask(taskId) as ExternalTask;
+  const cwd = realCwdOf(task) as string;
+  if (task.runtime === "codex") throw new ChatRefusal("codex_task", "chat does not run Codex tasks yet");
+  if (deps.classifyAssistant(task).kind !== "not_assistant") throw new ChatRefusal("assistant_task", "an assistant's task starts only through its own start route");
+  if (task.state === "done") throw new ChatRefusal("task_done", "a closed task has no chat; reopen it first");
+  if (deps.pty.has(taskId) || deps.pty.stoppingSince(taskId) !== null) throw new ChatRefusal("terminal_session_running");
+  try {
+    await deps.pty.preflight(taskId);
+  } catch (err) {
+    if (err instanceof PtyStrandedError) throw new ChatRefusal("terminal_session_running", "a terminal of this task may still run in the terminal host");
+    throw err;
+  }
+  const found = await deps.findSession(task.sessionUuid);
+  if (found && deps.now() - found.mtimeMs < SESSION_BUSY_MS && !(lastOwnExitAt !== null && found.mtimeMs <= lastOwnExitAt + OWN_WRITE_SLACK_MS)) {
+    throw new ChatRefusal("session_maybe_live_elsewhere", "this session was written to a moment ago; it may be open in another terminal");
+  }
+  const cli = deps.resolveCli();
+  if (!cli.ok) throw new ChatRefusal("cli_not_found", cli.reason);
+  const verdict = verdictOf(cli);
+  if (verdict.kind === "unsupported") throw new ChatRefusal("chat_cli_unsupported", verdict.reason);
+  return { task, cwd, cli, sessionExists: found !== null, unverifiedCli: verdict.kind === "unverified" ? verdict.raw : null };
+}

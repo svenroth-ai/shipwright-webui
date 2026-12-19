@@ -148,6 +148,6 @@ describe("stop, mode and model (AC-7, E-4, E-17)", () => {
     const session = new ChatSession("t1");
     expect(session.feed({ kind: "init", model: "m", permissionMode: "bypassPermissions", sessionId: "s", capabilities: null })).toMatchObject({ fatal: "bypass_detected" });
     expect(session.feed({ kind: "init", model: null, permissionMode: null, sessionId: null, capabilities: null })).toMatchObject({ fatal: "chat_cli_incompatible" });
-    expect(session.meta().status).toBe("starting");
+    expect(session.meta().status).toBe("idle");
   });
 });
