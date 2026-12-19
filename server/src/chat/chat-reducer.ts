@@ -7,7 +7,8 @@
  * (`<message id>:<block index>`, a tool's own `tool_use_id`), deltas append to
  * it, and the complete `assistant` line that follows is authoritative: it
  * finalises the streamed item (or creates it when nothing streamed). A pending
- * permission, question or plan keeps its CLI request id as its item id.
+ * permission, question or plan is keyed `req:<request_id>`; the stdin answer
+ * carries the raw request id (chat-requests.ts).
  */
 import { CHAT_LIMITS } from "./chat-limits.js";
 import type { CliAssistantBlock, CliEvent } from "./chat-protocol.js";
@@ -156,8 +157,7 @@ export class CliEventReducer {
 
   private onRequest(ev: Extract<CliEvent, { kind: "permission_request" }>): void {
     const id = `${REQ_PREFIX}${ev.requestId}`; // never collides with a tool_use id or a message id
-    const dup = this.s.getItem(id);
-    if (dup && (dup as { state?: string }).state === "pending") return; // an exact duplicate of a request still waiting
+    if (this.s.getItem(id)) return; // item ids stay unique: a repeated request id adds nothing, pending or decided
     if (ev.toolName === "AskUserQuestion") {
       const raw = ev.input.questions;
       this.s.add({ kind: "question", id, questions: Array.isArray(raw) ? (raw as ChatQuestion[]).slice(0, 10) : [], state: "pending" });

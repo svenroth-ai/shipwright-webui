@@ -124,3 +124,25 @@ describe("the inbound queue of a socket (D7, C4)", () => {
     expect(sent.some((f) => (f as { code?: string }).code === "session_ended")).toBe(true);
   });
 });
+
+describe("end on the socket that started the chat (chain)", () => {
+  it("a send that is still starting followed by end on the same socket spawns no child", async () => { // @covers FR-01.86
+    const { h, mgr } = setup();
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    (h.deps as { findSession: unknown }).findSession = async () => { await gate; return null; };
+    const sent: unknown[] = [];
+    const ws = { raw: { readyState: 1, bufferedAmount: 0 }, send: (t: string) => sent.push(JSON.parse(t)), close: () => undefined };
+    const events = chatWsEvents(mgr, "t1");
+    events.onOpen?.({} as never, ws as never);
+    events.onMessage?.({ data: JSON.stringify({ type: "send", text: "hi" }) } as never, ws as never);
+    await tick();
+    expect(mgr.sessionOf("t1")!.meta().status).toBe("starting");
+    events.onMessage?.({ data: JSON.stringify({ type: "end" }) } as never, ws as never);
+    await tick();
+    release();
+    await tick();
+    expect(h.children).toHaveLength(0);
+    expect(mgr.isLive("t1")).toBe(false);
+  });
+});

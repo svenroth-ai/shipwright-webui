@@ -8,6 +8,8 @@ import { CHAT_LIMITS } from "./chat-limits.js";
 import { ChatSession } from "./chat-session.js";
 
 const big = (n: number) => "x".repeat(n);
+/** Text whose JSON form is twice its size (every character is a quote or a backslash). */
+const escapeHeavy = (n: number) => '"\\'.repeat(n / 2);
 
 describe("session budget", () => {
   it("a text-only session crossing the cap stubs the oldest finished text and keeps the newest and pending items", () => { // @covers FR-01.86
@@ -57,7 +59,7 @@ describe("answered requests and assembly buffers (E-13)", () => {
     expect(s.getItem("req:last")).toMatchObject({ input: { content: "keep" } });
   });
 
-  it("a result, an interrupt and an end clear the reducer's assembly buffers", () => { // @covers FR-01.86
+  it("a result and an end clear (an interrupt does not, the result after it does) the reducer's assembly buffers", () => { // @covers FR-01.86
     const s = new ChatSession("t1");
     const reducer = (s as unknown as { reducer: { toolJson: Map<string, string>; blockItem: Map<string, string>; streamed: Map<string, unknown> } }).reducer;
     const fill = () => { reducer.toolJson.set("a", "{"); reducer.blockItem.set("k", "a"); reducer.streamed.set("m", []); };
@@ -68,6 +70,8 @@ describe("answered requests and assembly buffers (E-13)", () => {
     expect(empty()).toBe(true);
     fill();
     s.interrupt();
+    expect(empty()).toBe(false); // the interrupted turn is still being printed: nothing is dropped yet
+    s.feed({ kind: "result", subtype: "error_during_execution", isError: true, usage: {} as never, costUsd: 0, durationMs: 1, text: null });
     expect(empty()).toBe(true);
     fill();
     s.end("closed");
@@ -83,7 +87,7 @@ describe("the client buffer relation (D1)", () => {
   it("the snapshot of a session at the budget fits under the client buffer cap", () => { // @covers FR-01.86
     const s = new ChatSession("t1");
     const chunk = 128 * 1024;
-    for (let i = 0; i < 80; i++) s.add({ kind: "assistant_text", id: `a${i}`, text: `"\\${"\n".repeat(0)}${big(chunk)}`, done: true });
+    for (let i = 0; i < 80; i++) s.add({ kind: "assistant_text", id: `a${i}`, text: escapeHeavy(chunk), done: true });
     expect(s.retainedBytes).toBeLessThanOrEqual(CHAT_LIMITS.sessionBudgetBytes);
     expect(Buffer.byteLength(JSON.stringify(s.snapshot()), "utf8")).toBeLessThan(CHAT_LIMITS.clientBufferBytes);
   });

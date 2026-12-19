@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import { parseCliLine } from "./chat-protocol.js";
 import { ChatSession } from "./chat-session.js";
+import { fixtureEvents } from "./chat-test-fixtures.js";
 
 const request = (suggestions: unknown) => JSON.stringify({ type: "control_request", request_id: "r1", request: { subtype: "can_use_tool", tool_name: "Write", input: { file_path: "a" }, permission_suggestions: suggestions, tool_use_id: "toolu_1" } });
 const suggestionsOf = (line: string): unknown => { const e = parseCliLine(line); return e.kind === "permission_request" ? e.suggestions : "not a request"; };
@@ -86,5 +87,36 @@ describe("request ids and the mode status", () => {
     s.feed(parseCliLine(JSON.stringify({ type: "system", subtype: "status", permissionMode: "plan" })));
     s.feed(parseCliLine(JSON.stringify({ type: "system", subtype: "status", permissionMode: "dontAsk" })));
     expect(s.meta().mode).toBeNull();
+  });
+});
+
+describe("an interrupted turn keeps printing", () => {
+  it("the answer shows once with its full text and is done after the result", () => { // @covers FR-01.86
+    const s = new ChatSession("t1");
+    const events = fixtureEvents("interrupt");
+    for (const ev of events.slice(0, 13)) s.feed(ev); // up to our interrupt request
+    s.interrupt();
+    for (const ev of events.slice(13)) s.feed(ev); // the CLI still prints the complete assistant line and the block stop
+    const texts = s.items.filter((i) => i.kind === "assistant_text");
+    expect(texts).toHaveLength(1);
+    expect(texts[0]).toMatchObject({ done: true });
+    expect((texts[0] as { text: string }).text.length).toBeGreaterThan(20);
+    expect(s.meta().status).toBe("idle");
+  });
+});
+
+describe("a repeated request id", () => {
+  it("after it was decided adds no second item and no item_added", () => { // @covers FR-01.86
+    const s = new ChatSession("t1");
+    init(s);
+    const ev = parseCliLine(request(undefined));
+    s.feed(ev);
+    s.decidePermission("req:r1", "allow");
+    const added: string[] = [];
+    s.subscribe((f) => { if (f.type === "item_added") added.push(f.item.id); });
+    const before = s.items.length;
+    s.feed(ev);
+    expect(s.items).toHaveLength(before);
+    expect(added).toEqual([]);
   });
 });

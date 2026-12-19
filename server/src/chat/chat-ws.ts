@@ -85,6 +85,15 @@ export function chatWsEvents(manager: ChatManager, taskId: string): WSEvents {
         ws.close(CLOSE_TRY_AGAIN_LATER, "too many frames");
         return;
       }
+      // end and stop are idempotent and must be able to cancel this socket's own start that is still awaiting
+      // on the chain, so they run beside it, not behind it.
+      let urgent: ReturnType<typeof parseClientFrame> | null = null;
+      try { urgent = raw === null ? null : parseClientFrame(raw); } catch { urgent = null; }
+      if (urgent && (urgent.type === "end" || urgent.type === "stop") && session && !closed) {
+        const frame = urgent;
+        void manager.handle(taskId, frame, session).then((refusal) => { if (refusal) sendFrame(ws, errorFrame(refusal)); }, () => undefined);
+        return;
+      }
       inFlight++;
       chain = chain.then(async () => {
         try {

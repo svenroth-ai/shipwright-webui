@@ -17,7 +17,7 @@ export const CHAT_LIMITS = {
   /**
    * A client whose send buffer stays over this is closed. A snapshot carries the WHOLE retained conversation
    * (at most `sessionBudgetBytes`, larger once JSON-escaped), so this is three times the budget: attaching to a
-   * full session must never trip the slow-client close (pinned by chat-limits.test.ts).
+   * full session must never trip the slow-client close (pinned by chat-budget.test.ts).
    */
   clientBufferBytes: 24 * 1024 * 1024,
   /** A diagnostic keeps at most this much of the offending line. */

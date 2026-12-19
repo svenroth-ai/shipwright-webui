@@ -189,7 +189,8 @@ export class ChatSession {
     this.expirePending();
     const id = `int-${randomUUID()}`;
     this.controls.set(id, "interrupt");
-    this.reducer.reset(); // half-built blocks of the interrupted turn are dropped
+    // No reset here: the CLI keeps printing the interrupted turn (its complete assistant line, block stops);
+    // the result that follows resets, and end() covers a child that never answers.
     return encodeInterrupt(id);
   }
 
