@@ -56,35 +56,56 @@ function connect(port: number, taskId: string, origin: string | null): Promise<{
     const frames: ChatServerFrame[] = [];
     ws.on("message", (d) => frames.push(JSON.parse(String(d))));
     ws.on("open", () => resolve({ ws, frames }));
-    ws.on("unexpected-response", (_req, res) => resolve({ refused: res.statusCode ?? 0 }));
+    ws.on("unexpected-response", (_req, res) => { res.resume(); resolve({ refused: res.statusCode ?? 0 }); });
     ws.on("error", () => undefined);
     closers.push(() => ws.terminate());
   });
+}
+/** The node-ws upgrade path answers a status line only, so the CODE of a refusal is read from the same route as a plain GET (same middleware chain). */
+async function code(port: number, taskId: string, origin: string | null): Promise<{ status: number; error?: string; reason?: string }> {
+  const r = await fetch(`http://127.0.0.1:${port}/api/chat/${taskId}/ws`, { headers: origin ? { origin, "sec-fetch-site": "same-origin" } : {} });
+  return { status: r.status, ...(await r.json().catch(() => ({}))) };
 }
 const until = async (cond: () => boolean) => { const end = Date.now() + 5000; while (!cond()) { if (Date.now() > end) throw new Error("timeout"); await new Promise((r) => setTimeout(r, 10)); } };
 const opened = (c: Awaited<ReturnType<typeof connect>>) => { if ("refused" in c) throw new Error(`refused ${c.refused}`); return c; };
 
 describe("upgrade refusals (AC-1, AC-9, E-8, E-9)", () => {
-  it("setting off: no upgrade and no child (AC-1)", async () => { // @covers FR-01.86
+  it("setting off: 403 chat_disabled, no upgrade and no child (AC-1)", async () => { // @covers FR-01.86
     for (const view of [undefined, "terminal" as const]) {
       const s = await boot({ view });
-      expect(await connect(s.port, "t1", s.origin)).toMatchObject({ refused: 403 });
+      expect(await connect(s.port, "t1", s.origin)).toEqual({ refused: 403 });
+      expect(await code(s.port, "t1", s.origin)).toEqual({ status: 403, error: "chat_disabled" });
       expect(s.h.children).toHaveLength(0);
     }
   });
 
-  it("a foreign or missing Origin is refused", async () => { // @covers FR-01.86
+  it("a foreign Origin, a missing Origin and a trust-any policy are 403 operator_route_refused", async () => { // @covers FR-01.86
     const s = await boot();
-    expect(await connect(s.port, "t1", "https://evil.example")).toHaveProperty("refused");
-    expect(await connect(s.port, "t1", null)).toHaveProperty("refused");
+    for (const origin of ["https://evil.example", null]) {
+      expect(await connect(s.port, "t1", origin)).toEqual({ refused: 403 });
+      expect(await code(s.port, "t1", origin)).toMatchObject({ status: 403, error: "operator_route_refused" });
+    }
+    const open = await boot({ mode: "any" });
+    expect(await connect(open.port, "t1", open.origin)).toEqual({ refused: 403 });
+    expect(await code(open.port, "t1", open.origin)).toMatchObject({ status: 403, error: "operator_route_refused", reason: "origin_untrusted" });
+    expect(s.h.children).toHaveLength(0);
   });
 
-  it("an unknown task and an untrusted folder reject the upgrade itself", async () => { // @covers FR-01.86
+  it("an unknown task is 404 task_not_found and an untrusted folder 403 folder_not_trusted", async () => { // @covers FR-01.86
     const s = await boot();
-    expect(await connect(s.port, "nope", s.origin)).toHaveProperty("refused");
+    expect(await connect(s.port, "nope", s.origin)).toEqual({ refused: 404 });
+    expect(await code(s.port, "nope", s.origin)).toMatchObject({ status: 404, error: "task_not_found" });
     s.h.state.trusted = false;
-    expect(await connect(s.port, "t1", s.origin)).toHaveProperty("refused");
+    expect(await connect(s.port, "t1", s.origin)).toEqual({ refused: 403 });
+    expect(await code(s.port, "t1", s.origin)).toMatchObject({ status: 403, error: "folder_not_trusted" });
     expect(s.h.children).toHaveLength(0);
+  });
+
+  it("a task whose folder is gone is 404 task_cwd_unresolvable", async () => { // @covers FR-01.86
+    const s = await boot();
+    s.h.tasks.set("t1", { ...s.h.tasks.get("t1")!, cwd: `${s.h.cwd}-missing` });
+    expect(await connect(s.port, "t1", s.origin)).toEqual({ refused: 404 });
+    expect(await code(s.port, "t1", s.origin)).toMatchObject({ status: 404, error: "task_cwd_unresolvable" });
   });
 });
 

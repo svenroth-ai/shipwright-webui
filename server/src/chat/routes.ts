@@ -10,6 +10,7 @@
  * is reported as an `error` frame at start (chat-checks.ts).
  */
 import type { Hono, MiddlewareHandler } from "hono";
+import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { UpgradeWebSocket } from "hono/ws";
 
 import { ImagePasteError, savePastedImage } from "../terminal/image-paste.js";
@@ -28,6 +29,9 @@ export interface ChatRoutesDeps {
   pastesKeepLast?: number;
 }
 
+/** The HTTP status a refused upgrade answers with (a real answer, never a thrown 500). */
+const UPGRADE_STATUS: Record<string, ContentfulStatusCode> = { task_not_found: 404, task_cwd_unresolvable: 404, folder_not_trusted: 403 };
+
 const MAX_BODY = 9 * 1024 * 1024; // 8 MiB image + multipart envelope, as the terminal's paste route
 
 export function createChatRoutes(d: ChatRoutesDeps) {
@@ -36,10 +40,16 @@ export function createChatRoutes(d: ChatRoutesDeps) {
 
     app.get(
       "/api/chat/:taskId/ws",
+      // Like the request guard before it: an unknown task or untrusted folder answers a JSON status, the upgrade never starts.
+      async (c, next) => {
+        const refusal = upgradeRefusal(d.deps, c.req.param("taskId") ?? "");
+        if (refusal) return c.json({ error: refusal.code, ...(refusal.message ? { detail: refusal.message } : {}) }, UPGRADE_STATUS[refusal.code] ?? 403);
+        await next();
+      },
       d.upgradeWebSocket(async (c) => {
         const taskId = c.req.param("taskId");
         if (!taskId) throw new Error("missing_task_id");
-        const refusal = upgradeRefusal(d.deps, taskId);
+        const refusal = upgradeRefusal(d.deps, taskId); // the folder may have changed since the check above
         if (refusal) throw new Error(refusal.code);
         return chatWsEvents(d.manager, taskId);
       }),

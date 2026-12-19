@@ -15,6 +15,7 @@ import type { ProjectManager } from "../core/project-manager.js";
 import type { SdkSessionsStore } from "../core/sdk-sessions-store.js";
 import type { SessionWatcher } from "../core/session-watcher.js";
 import { classifyAssistantTask } from "../external/assistant-start/assistant-task.js";
+import { markTaskLaunched } from "../external/launch/launch-mark.js";
 import { checkFolderTrust } from "../external/assistant-start/folder-trust.js";
 import { fileOperatorRouteAudit } from "../lib/operator-route-guard.js";
 import type { TrustedOriginPolicy } from "../lib/resolveTrustedOrigins.js";
@@ -59,12 +60,7 @@ export function wireChat(w: ChatWiringDeps): ChatManager {
   const deps: ChatDeps = {
     getTask: (id) => w.store.get(id),
     // E-3: like the launch route, so a later terminal Launch resumes this session instead of re-creating it.
-    markLaunched: async (id) => {
-      const task = w.store.get(id);
-      if (!task || task.state !== "draft") return;
-      w.store.patch(id, { state: "awaiting_external_start", launchedAt: new Date().toISOString() });
-      await w.store.persist().catch((err: unknown) => console.warn(`[chat] task ${id}: launch state not saved: ${String((err as Error).message).slice(0, 120)}`));
-    },
+    markLaunched: (id) => markTaskLaunched(w.store, id), // a persist failure rejects; the manager turns it into a warning notice
     pty: { has: (id) => w.ptyManager.get(id) !== undefined, stoppingSince: (id) => w.ptyManager.stoppingSince(id), preflight: (id) => w.ptyManager.preflight(id) },
     classifyAssistant: (task) => classifyAssistantTask(task, w.config.leadsRoot),
     folderTrust: (folder) => checkFolderTrust(folder),

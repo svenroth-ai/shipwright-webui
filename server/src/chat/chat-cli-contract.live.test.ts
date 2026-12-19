@@ -27,10 +27,11 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { resolveClaudeExecutable, sessionName } from "../external/assistant-start/claude-launch.js";
+import { resolveClaudeExecutable } from "../external/assistant-start/claude-launch.js";
+import { buildChatArgv } from "./chat-argv.js";
 import { buildChatEnv, toSpawnEnv } from "./chat-env.js";
 import { createSanitizer } from "./chat-fixture-sanitize.js";
-import { assistantText, diagnostics, FIXED_FLAGS, initOf, LiveChild, resultOf, type RequestHandler } from "./chat-live-harness.js";
+import { assistantText, diagnostics, initOf, LiveChild, resultOf, type RequestHandler } from "./chat-live-harness.js";
 import { encodeAllow, encodeDeny, encodeInterrupt, encodeSetModel, encodeSetPermissionMode, encodeUserMessage, type CliEvent } from "./chat-protocol.js";
 
 function liveTestsRequested(): boolean {
@@ -51,8 +52,9 @@ describe.skipIf(!liveTestsRequested())("LIVE: the claude CLI keeps the stream-js
   const record = (name: string, child: LiveChild, from: number): void => {
     recorded.set(name, child.lines.slice(from));
   };
-  const spawnChild = (extra: string[], mode = "default"): LiveChild =>
-    new LiveChild(exe, [...FIXED_FLAGS, "--permission-mode", mode, "--model", "haiku", ...extra], work, toSpawnEnv(buildChatEnv()));
+  /** The engine's REAL argv (E-21): what the live test proves is what the server spawns. */
+  const spawnChild = (uuid: string, title: string): LiveChild =>
+    new LiveChild(exe, buildChatArgv({ task: { sessionUuid: uuid, cwd: work, title, pluginDirs: [] }, sessionExists: false, mode: "default", model: "haiku", extraAddDirs: [work] }), work, toSpawnEnv(buildChatEnv()));
   /** Answers every permission request this test does not expect with a deny, so nothing unplanned ever runs. */
   const denyUnexpected: RequestHandler = (r) => {
     requests.push(r);
@@ -67,7 +69,7 @@ describe.skipIf(!liveTestsRequested())("LIVE: the claude CLI keeps the stream-js
     work = realpathSync(mkdtempSync(path.join(os.tmpdir(), "chat-contract-")));
     mkdirSync(path.join(work, ".claude", "commands"), { recursive: true });
     writeFileSync(path.join(work, ".claude", "commands", "chat-contract-ping.md"), "Reply with exactly the single word PONGCMD and nothing else.\n");
-    main = spawnChild(["--session-id", sessionId, "--name", sessionName("chat contract test"), "--add-dir", work]);
+    main = spawnChild(sessionId, "chat contract test");
   });
 
   afterAll(() => {
@@ -219,7 +221,7 @@ describe.skipIf(!liveTestsRequested())("LIVE: the claude CLI keeps the stream-js
   }, TURN_MS + 10_000);
 
   it("step 10: a slash command sent as the first user message is executed as a command", async () => { // @covers FR-01.86
-    const slash = spawnChild(["--session-id", randomUUID(), "--add-dir", work]);
+    const slash = spawnChild(randomUUID(), "chat contract slash");
     try {
       const events = await slash.turn("slash command", encodeUserMessage("/chat-contract-ping"), denyUnexpected, undefined, TURN_MS);
       expect(resultOf(events).subtype).toBe("success");

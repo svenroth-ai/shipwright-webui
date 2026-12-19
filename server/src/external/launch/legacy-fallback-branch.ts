@@ -14,12 +14,10 @@ import {
   buildCopyCommands,
   type CopyCommandForms,
 } from "../../core/launcher.js";
-import {
-  type ExternalTask,
-  type ExternalTaskState,
-} from "../../core/sdk-sessions-store.js";
+import { type ExternalTask } from "../../core/sdk-sessions-store.js";
 import type { ParsedLaunchBody } from "./parse-body.js";
 import { claimExecutorLaunchOverrides } from "./claim-executor-permissions.js";
+import { launchMarkPatch } from "./launch-mark.js";
 
 export function applyLegacyFallbackBranch(args: {
   task: ExternalTask;
@@ -51,9 +49,6 @@ export function applyLegacyFallbackBranch(args: {
     title: task.title,
     ...(claimAuthorized ? claimExecutorLaunchOverrides() : {}),
   });
-  const taskUpdate: Partial<ExternalTask> = {
-    state: "awaiting_external_start" as ExternalTaskState,
-    launchedAt: new Date().toISOString(),
-  };
+  const taskUpdate: Partial<ExternalTask> = launchMarkPatch();
   return { commands, taskUpdate };
 }

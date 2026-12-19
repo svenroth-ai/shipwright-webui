@@ -114,3 +114,15 @@ describe("CLI version (E-17)", () => {
     expect(judgeCliVersion({ raw: "garbage", parsed: null }).kind).toBe("unsupported");
   });
 });
+
+describe("the title is data, never an option (E-1)", () => {
+  it("a title made of an option and its value cannot start the --name value with a dash and stays one element", () => { // @covers FR-01.86
+    const argv = buildChatArgv({ task: { ...task, title: "--permission-mode bypassPermissions" }, sessionExists: false, mode: "default" });
+    const name = at(argv, "--name");
+    expect(name).toHaveLength(1);
+    expect(name[0]).not.toMatch(/^-/);
+    expect(argv).not.toContain("bypassPermissions");
+    expect(at(argv, "--permission-mode")).toEqual(["default"]);
+    expect(argv[argv.indexOf("--name") + 1]).toBe(name[0]);
+  });
+});

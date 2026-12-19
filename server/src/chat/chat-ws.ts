@@ -18,13 +18,27 @@ import { ChatRefusal, type ChatServerFrame } from "./chat-types.js";
 const WS_OPEN = 1;
 const CLOSE_TRY_AGAIN_LATER = 1013;
 
-function sendFrame(ws: WSContext, frame: ChatServerFrame): void {
+/** True (and the socket closed with 1013) when the client's send buffer is over the cap (E-13). */
+export function closeIfTooSlow(ws: Pick<WSContext, "raw" | "close">): boolean {
   const raw = ws.raw as { readyState?: number; bufferedAmount?: number } | undefined;
+  if (raw?.readyState !== undefined && raw.readyState !== WS_OPEN) return false;
+  if ((raw?.bufferedAmount ?? 0) <= CHAT_LIMITS.clientBufferBytes) return false;
+  ws.close(CLOSE_TRY_AGAIN_LATER, "client too slow");
+  return true;
+}
+
+/** The buffer is also checked on a timer: a client that stopped reading while the chat is quiet is still caught. */
+export const BUFFER_WATCH_MS = 5_000;
+export function startBufferWatch(ws: Pick<WSContext, "raw" | "close">, ms = BUFFER_WATCH_MS): () => void {
+  const timer = setInterval(() => { if (closeIfTooSlow(ws)) clearInterval(timer); }, ms);
+  (timer as { unref?: () => void }).unref?.();
+  return () => clearInterval(timer);
+}
+
+function sendFrame(ws: WSContext, frame: ChatServerFrame): void {
+  const raw = ws.raw as { readyState?: number } | undefined;
   if (raw?.readyState !== undefined && raw.readyState !== WS_OPEN) return;
-  if ((raw?.bufferedAmount ?? 0) > CHAT_LIMITS.clientBufferBytes) {
-    ws.close(CLOSE_TRY_AGAIN_LATER, "client too slow");
-    return;
-  }
+  if (closeIfTooSlow(ws)) return;
   try {
     ws.send(JSON.stringify(frame));
   } catch {
@@ -37,17 +51,21 @@ const errorFrame = (e: ChatRefusal): ChatServerFrame => ({ type: "error", code: 
 export function chatWsEvents(manager: ChatManager, taskId: string): WSEvents {
   let detach: (() => void) | null = null;
   let stopBeat: (() => void) | null = null;
+  let stopWatch: (() => void) | null = null;
   let chain: Promise<void> = Promise.resolve();
   const cleanup = (): void => {
     detach?.();
     detach = null;
     stopBeat?.();
     stopBeat = null;
+    stopWatch?.();
+    stopWatch = null;
   };
   return {
     onOpen(_evt, ws) {
       detach = manager.attach(taskId, (frame) => sendFrame(ws, frame));
       stopBeat = startWsHeartbeat(ws);
+      stopWatch = startBufferWatch(ws);
     },
     onMessage(evt, ws) {
       const data = evt.data;

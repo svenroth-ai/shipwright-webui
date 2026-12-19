@@ -11,16 +11,6 @@ import { StringDecoder } from "node:string_decoder";
 
 import { parseCliLine, type CliEvent } from "./chat-protocol.js";
 
-export const FIXED_FLAGS = [
-  "-p",
-  "--input-format", "stream-json",
-  "--output-format", "stream-json",
-  "--verbose",
-  "--include-partial-messages",
-  "--replay-user-messages",
-  "--permission-prompt-tool", "stdio",
-] as const;
-
 export type Reply = string | null;
 export type RequestHandler = (ev: Extract<CliEvent, { kind: "permission_request" }>) => Reply;
 
