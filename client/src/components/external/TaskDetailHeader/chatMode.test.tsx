@@ -49,6 +49,7 @@ describe("Launch and Resume in chat mode (E-12)", () => {
     const cls = screen.getByTestId(id).className;
     expect(cls).toContain("disabled:opacity-50");
     expect(cls).toContain("disabled:cursor-not-allowed");
+    expect(cls).not.toMatch(/(^|\s)hover:bg-/); // a disabled button must not darken under the mouse
   });
 
   // @covers FR-01.86
