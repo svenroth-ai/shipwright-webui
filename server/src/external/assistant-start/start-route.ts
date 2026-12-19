@@ -59,6 +59,7 @@ import { promptAdmission, awaitModelProof, budgetReceiptPath, checkModelProof, l
 import { dispatchInitialPrompt } from "./initial-prompt.js";
 import { startCallerOf } from "./start-auth.js";
 import { PtyStrandedError } from "../../terminal/pty-create-gate.js";
+import { chatSessionRefusal } from "../../chat/chat-registry.js";
 
 export const START_ROUTE = "/api/external/tasks/:id/start-in-terminal";
 
@@ -99,6 +100,8 @@ export function createStartRouter(deps: StartRouteDeps): Hono {
   const now = deps.now ?? (() => new Date());
   // A shell opened before the claim is the operator's: never killed here (plan review).
   const liveTerminal = (taskId: string) => {
+    const chat = chatSessionRefusal(taskId); // FR-01.86: a running chat is the session's one writer
+    if (chat !== null) return { error: chat };
     const live = deps.ptyManager.get(taskId);
     if (live === undefined) {
       // A killed terminal whose process has not exited yet: a second Claude Code on the same session must not start beside it.

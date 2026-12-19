@@ -1,0 +1,69 @@
+/*
+ * chat-ws.ts — the WebSocket events of one chat connection (FR-01.86, AC-6, E-13).
+ *
+ * Opening attaches to the task's session: the first frame is the snapshot, then
+ * live frames. Inbound messages are size-checked, parsed and handed to the manager
+ * one at a time per connection, so a client's frames act in the order it sent them.
+ * A client whose send buffer stays over the cap is closed (E-13); a dead peer is
+ * reaped by the same ping/pong heartbeat the terminal uses.
+ */
+import type { WSContext, WSEvents } from "hono/ws";
+
+import { startWsHeartbeat } from "../terminal/ws-heartbeat.js";
+import { CHAT_LIMITS } from "./chat-limits.js";
+import { parseClientFrame } from "./chat-frame-parse.js";
+import type { ChatManager } from "./chat-manager.js";
+import { ChatRefusal, type ChatServerFrame } from "./chat-types.js";
+
+const WS_OPEN = 1;
+const CLOSE_TRY_AGAIN_LATER = 1013;
+
+function sendFrame(ws: WSContext, frame: ChatServerFrame): void {
+  const raw = ws.raw as { readyState?: number; bufferedAmount?: number } | undefined;
+  if (raw?.readyState !== undefined && raw.readyState !== WS_OPEN) return;
+  if ((raw?.bufferedAmount ?? 0) > CHAT_LIMITS.clientBufferBytes) {
+    ws.close(CLOSE_TRY_AGAIN_LATER, "client too slow");
+    return;
+  }
+  try {
+    ws.send(JSON.stringify(frame));
+  } catch {
+    /* a socket that is closing: the close event detaches */
+  }
+}
+
+const errorFrame = (e: ChatRefusal): ChatServerFrame => ({ type: "error", code: e.code, message: e.message });
+
+export function chatWsEvents(manager: ChatManager, taskId: string): WSEvents {
+  let detach: (() => void) | null = null;
+  let stopBeat: (() => void) | null = null;
+  let chain: Promise<void> = Promise.resolve();
+  const cleanup = (): void => {
+    detach?.();
+    detach = null;
+    stopBeat?.();
+    stopBeat = null;
+  };
+  return {
+    onOpen(_evt, ws) {
+      detach = manager.attach(taskId, (frame) => sendFrame(ws, frame));
+      stopBeat = startWsHeartbeat(ws);
+    },
+    onMessage(evt, ws) {
+      const data = evt.data;
+      const raw = typeof data === "string" ? data : data instanceof ArrayBuffer ? Buffer.from(data).toString("utf8") : null;
+      chain = chain.then(async () => {
+        try {
+          if (raw === null) throw new ChatRefusal("invalid_frame", "text frames only");
+          const refusal = await manager.handle(taskId, parseClientFrame(raw));
+          if (refusal) sendFrame(ws, errorFrame(refusal));
+        } catch (err) {
+          if (err instanceof ChatRefusal) sendFrame(ws, errorFrame(err));
+          else sendFrame(ws, { type: "error", code: "invalid_frame", message: "internal error" });
+        }
+      });
+    },
+    onClose: cleanup,
+    onError: cleanup,
+  };
+}

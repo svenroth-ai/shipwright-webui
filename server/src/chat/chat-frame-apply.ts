@@ -15,7 +15,7 @@ export function applyFrame(items: ChatItem[], frame: ChatServerFrame): ChatItem[
     case "item_updated":
       return items.map((i) => {
         if (i.id !== frame.id) return i;
-        const next = { ...i, ...(frame.patch ?? {}) } as ChatItem;
+        const next = { ...i, ...frame.patch } as ChatItem;
         if (frame.appendText !== undefined && (next.kind === "assistant_text" || next.kind === "thinking")) next.text += frame.appendText;
         return next;
       });

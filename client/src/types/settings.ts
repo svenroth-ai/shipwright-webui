@@ -47,4 +47,10 @@ export interface GlobalSettings {
    * Default 4000 (matches `codextender --port 4000`'s own CLI default).
    */
   codextenderPort?: number;
+  /**
+   * FR-01.86 — how a task is worked on: "terminal" (the embedded terminal,
+   * the default when absent) or "chat" (the chat engine, `server/src/chat/`).
+   * Chat is opt-in; with this absent or "terminal" the chat routes are closed.
+   */
+  taskView?: 'terminal' | 'chat';
 }

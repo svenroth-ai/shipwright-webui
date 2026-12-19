@@ -23,6 +23,7 @@ import {
 import { withLiveSession } from "../_shared/helpers.js";
 import { isBoardColumn, type BoardColumn } from "../../core/board-column.js";
 import { endTerminalSoon } from "../assistant-start/wake-close.js";
+import { endChatForTask } from "../../chat/chat-registry.js";
 
 export function registerTasksLifecycle(
   app: Hono,
@@ -46,6 +47,7 @@ export function registerTasksLifecycle(
     // iterate-2026-06-17 — sync boardColumn so a prior manual drag can't
     // strand the closed card outside Done (AC-6).
     const updated = store.patch(task.taskId, { state: "done", boardColumn: "done" });
+    endChatForTask(task.taskId, "task_closed"); // FR-01.86
     try {
       await store.persist();
     } catch (err) {
@@ -78,6 +80,7 @@ export function registerTasksLifecycle(
       );
     }
     const updated = store.patch(task.taskId, { state: "draft", boardColumn: "backlog" });
+    endChatForTask(task.taskId, "task_closed"); // FR-01.86
     try {
       await store.persist();
     } catch (err) {

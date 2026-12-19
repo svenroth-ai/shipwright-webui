@@ -185,7 +185,7 @@ export class ChatManager {
   }
 
   killAll(): void {
-    for (const id of [...this.entries.keys()]) this.endTask(id, "server_shutdown");
+    for (const id of Array.from(this.entries.keys())) this.endTask(id, "server_shutdown");
     if (this.reaper) clearInterval(this.reaper);
     this.reaper = null;
   }
@@ -193,7 +193,7 @@ export class ChatManager {
   /** E-11: idle = no client, no turn, no pending request, for the idle limit. */
   sweepIdle(): void {
     const now = this.deps.now();
-    for (const e of [...this.entries.values()]) {
+    for (const e of Array.from(this.entries.values())) {
       const live = e.proc !== null && !e.proc.hasExited;
       if (live && e.session.listenerCount === 0 && !e.session.isRunning && !e.session.hasPending() && now - e.lastActivity >= this.deps.idleMs) this.endTask(e.taskId, "idle_timeout");
     }

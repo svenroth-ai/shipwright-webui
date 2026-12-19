@@ -1,0 +1,96 @@
+/*
+ * chat-wiring.ts — builds the chat engine from the server's singletons and
+ * mounts it (FR-01.86, E-5, E-8, E-12). index.ts makes ONE call to `wireChat`.
+ *
+ * Order matters: it runs BEFORE the external routes are built, so the gate
+ * composition is in place when `wireAssistantStart` installs its own create gate
+ * (that call is composed with the chat verdict, not the other way round).
+ */
+import type { Hono } from "hono";
+import type { UpgradeWebSocket } from "hono/ws";
+import path from "node:path";
+
+import type { ServerConfig } from "../config.js";
+import type { ProjectManager } from "../core/project-manager.js";
+import type { SdkSessionsStore } from "../core/sdk-sessions-store.js";
+import type { SessionWatcher } from "../core/session-watcher.js";
+import { classifyAssistantTask } from "../external/assistant-start/assistant-task.js";
+import { checkFolderTrust } from "../external/assistant-start/folder-trust.js";
+import { fileOperatorRouteAudit } from "../lib/operator-route-guard.js";
+import type { TrustedOriginPolicy } from "../lib/resolveTrustedOrigins.js";
+import { PASTES_DIR } from "../terminal/image-paste.js";
+import { centralRootForTask } from "../terminal/data-target.js";
+import { composeChatGate } from "../terminal/pty-gate-compose.js";
+import type { PtyManager } from "../terminal/pty-manager.js";
+import type { GlobalSettings } from "../types/settings.js";
+import { buildChatEnv, toSpawnEnv } from "./chat-env.js";
+import { chooseCli } from "./chat-cli.js";
+import { realCwdOf } from "./chat-checks.js";
+import type { ChatDeps } from "./chat-deps.js";
+import { DEFAULT_CHAT_IDLE_TIMEOUT_MS } from "./chat-limits.js";
+import { ChatManager } from "./chat-manager.js";
+import { realSpawn } from "./chat-process.js";
+import { installChatRuntime } from "./chat-registry.js";
+import { createChatGuard } from "./chat-guard.js";
+import { createChatRoutes } from "./routes.js";
+
+export interface ChatWiringDeps {
+  app: Hono;
+  upgradeWebSocket: UpgradeWebSocket<WebSocket, { onError: (err: unknown) => void }>;
+  ptyManager: PtyManager;
+  store: SdkSessionsStore;
+  sessionWatcher: SessionWatcher;
+  projectManager: ProjectManager;
+  config: ServerConfig;
+  policy: TrustedOriginPolicy;
+  honoHost: string;
+  readSettings: () => Promise<GlobalSettings>;
+  env?: NodeJS.ProcessEnv;
+}
+
+export function idleLimitMs(env: NodeJS.ProcessEnv): number {
+  const n = Number.parseInt(env.SHIPWRIGHT_CHAT_IDLE_TIMEOUT_MS ?? "", 10);
+  return Number.isFinite(n) && n > 0 ? n : DEFAULT_CHAT_IDLE_TIMEOUT_MS;
+}
+
+export function wireChat(w: ChatWiringDeps): ChatManager {
+  const env = w.env ?? process.env;
+  const centralRootFor = (t: { projectId?: string; cwd?: string }) => centralRootForTask(t, () => w.projectManager.getAll());
+  const deps: ChatDeps = {
+    getTask: (id) => w.store.get(id),
+    // E-3: like the launch route, so a later terminal Launch resumes this session instead of re-creating it.
+    markLaunched: async (id) => {
+      const task = w.store.get(id);
+      if (!task || task.state !== "draft") return;
+      w.store.patch(id, { state: "awaiting_external_start", launchedAt: new Date().toISOString() });
+      await w.store.persist().catch((err: unknown) => console.warn(`[chat] task ${id}: launch state not saved: ${String((err as Error).message).slice(0, 120)}`));
+    },
+    pty: { has: (id) => w.ptyManager.get(id) !== undefined, stoppingSince: (id) => w.ptyManager.stoppingSince(id), preflight: (id) => w.ptyManager.preflight(id) },
+    classifyAssistant: (task) => classifyAssistantTask(task, w.config.leadsRoot),
+    folderTrust: (folder) => checkFolderTrust(folder),
+    findSession: async (uuid) => (await w.sessionWatcher.findByUuid(uuid)) ?? null,
+    pastesDir: (task) => {
+      const central = centralRootFor(task);
+      return central ? { dir: path.join(central, "pastes"), central: true } : { dir: path.join(realCwdOf(task) ?? task.cwd, PASTES_DIR), central: false };
+    },
+    resolveCli: () => chooseCli({ env, host: w.honoHost, warn: (m) => console.warn(`[chat] ${m}`) }),
+    spawn: realSpawn,
+    env: () => toSpawnEnv(buildChatEnv(env)),
+    now: () => Date.now(),
+    idleMs: idleLimitMs(env),
+  };
+  const manager = new ChatManager(deps);
+  installChatRuntime(manager);
+  composeChatGate(w.ptyManager as never, manager);
+  createChatRoutes({
+    manager,
+    deps,
+    guard: createChatGuard({ policy: w.policy, audit: fileOperatorRouteAudit(w.config.registryDir), taskView: async () => (await w.readSettings()).taskView }),
+    upgradeWebSocket: w.upgradeWebSocket,
+    centralRootFor,
+    pastesKeepLast: w.config.claudePastesKeepLast,
+  })(w.app);
+  // A hard exit kills the children too (the server's own `exit` handler path); idempotent with an earlier killAll.
+  process.on("exit", () => manager.killAll());
+  return manager;
+}

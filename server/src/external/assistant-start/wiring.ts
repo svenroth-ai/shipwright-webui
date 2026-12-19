@@ -51,6 +51,7 @@ import { workWaitingNotices } from "../assistant-work/session-view.js";
 import type { WorkProject } from "../assistant-work/project-check.js";
 import type { WorkStore } from "../assistant-work/route.js";
 import { classifyAssistantTask, shellRefusalFor, type ReadStateFn } from "./assistant-task.js";
+import { chatSessionRefusal } from "../../chat/chat-registry.js";
 import { resolveClaudeExecutable } from "./claude-launch.js";
 import { createStartAuth } from "./start-auth.js";
 import { assistantSessionNotices, createLivenessRouter, sweepInterrupted, type LivenessStore } from "./liveness-route.js";
@@ -158,6 +159,8 @@ export function wireAssistantStart(deps: AssistantStartWiringDeps): AssistantSta
   router.route("/", createWakeCloseRouter({ store: deps.store, ptyManager: deps.ptyManager, verifyToken: (presented) => verifyDaemonToken(presented) }));
   router.route("/", work.router);
   const launchRefusal = (task: ExternalTask): string | null => {
+    const chat = chatSessionRefusal(task.taskId); // FR-01.86: one writer per session; also refuses a fork of the task
+    if (chat !== null) return chat;
     const refused = work.launchRefusal(task);
     if (refused !== null) return refused;
     const kind = verdictOf(task).kind;

@@ -61,6 +61,9 @@ export function createSettingsRoutes(
         400,
       );
     }
+    if ("taskView" in body && body.taskView !== "terminal" && body.taskView !== "chat") {
+      return c.json({ error: "invalid_task_view", detail: 'taskView must be "terminal" or "chat".' }, 400);
+    }
     const dir = settingsPath.substring(0, settingsPath.lastIndexOf("/"));
     if (dir && !deps.existsSync(dir)) {
       deps.mkdirSync(dir, { recursive: true });

@@ -49,4 +49,10 @@ export interface GlobalSettings {
    * See the client mirror's doc comment. Default 4000.
    */
   codextenderPort?: number;
+  /**
+   * FR-01.86 — how a task is worked on: "terminal" (the embedded terminal,
+   * the default when absent) or "chat" (the chat engine, `server/src/chat/`).
+   * Chat is opt-in; with this absent or "terminal" the chat routes are closed.
+   */
+  taskView?: 'terminal' | 'chat';
 }
