@@ -25,7 +25,7 @@ export async function handleClientFrame(ctx: FrameContext, frame: ChatClientFram
       if (frame.text.trim() === "" && images.length === 0) throw new ChatRefusal("invalid_frame", "an empty message");
       if (!images.every((p) => ctx.imageOk(p))) throw new ChatRefusal("image_not_allowed");
       await ctx.ensureProcess();
-      ctx.write(session.addUserMessage(frame.text, images));
+      ctx.write(session.addUserMessage(frame.text, images, frame.clientId));
       return;
     }
     case "permission":
@@ -59,12 +59,16 @@ export async function handleClientFrame(ctx: FrameContext, frame: ChatClientFram
       if (session.isRunning) throw new ChatRefusal("turn_running", "the mode changes between turns");
       ctx.write(session.setMode(frame.mode));
       return;
-    case "set_model":
-      ChatSession.checkModel(frame.model);
+    case "set_model": {
+      const model = frame.model;
+      if (model !== null) ChatSession.checkModel(model);
       if (session.meta().status === "starting") throw new ChatRefusal("turn_running", "the model changes between turns");
-      if (!ctx.hasProcess()) { session.storeStartValue("model", frame.model); return; }
+      if (!ctx.hasProcess()) { session.storeStartValue("model", model); return; }
+      if (model === null) throw new ChatRefusal("invalid_model", "the default model can only be chosen before Claude has started"); // a live process cannot drop its model
       if (session.isRunning) throw new ChatRefusal("turn_running", "the model changes between turns");
-      ctx.write(session.setModel(frame.model));
+      ctx.write(session.setModel(model));
+      return;
+    }
       return;
   }
 }

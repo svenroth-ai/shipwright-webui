@@ -16,7 +16,7 @@ import { ChatPermissionCard } from "./ChatPermissionCard";
 import { pendingPermission } from "./chatGroups";
 import { useImagePreviews } from "./chatImages";
 import { endText, errorText } from "./chatRefusalText";
-import { useChatDraft } from "./useChatDraft";
+import { useChatDraft, type DraftSnapshot } from "./useChatDraft";
 import { useChatSocket } from "./useChatSocket";
 
 export interface ChatPaneProps {
@@ -33,6 +33,12 @@ export interface ChatPaneProps {
 /** Another tab answering first is not an error for this one. */
 const QUIET = new Set(["already_decided", "unknown_item"]);
 
+/** Letters, digits and hyphen only, unique per send (the server echoes it on the user item). */
+function newClientId(): string {
+  const rnd = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+  return `c-${rnd}`.slice(0, 64);
+}
+
 async function stopTerminal(taskId: string): Promise<boolean> {
   try {
     return (await fetch(`/api/terminal/${encodeURIComponent(taskId)}/close`, { method: "POST" })).ok;
@@ -46,7 +52,7 @@ export function ChatPane({ taskId, taskState, active, settingChanged, onUnsuppor
   const { state } = sock;
   const previews = useImagePreviews();
   const draft = useChatDraft(taskId, previews);
-  const [pending, setPending] = useState<{ text: string; users: number } | null>(null);
+  const [pending, setPending] = useState<{ clientId: string; submitted: DraftSnapshot } | null>(null);
   const [problem, setProblem] = useState<{ text: string; stopTerminal?: boolean } | null>(null);
   const [endedNote, setEndedNote] = useState<string | null>(null);
   const handledError = useRef(0);
@@ -56,17 +62,17 @@ export function ChatPane({ taskId, taskState, active, settingChanged, onUnsuppor
   const ready = connected && state.ready;
   const status = state.meta?.status ?? "idle";
   const items = state.items;
-  const users = useMemo(() => items.filter((i) => i.kind === "user"), [items]);
   const permission = useMemo(() => pendingPermission(items), [items]);
 
-  // The matching user item arrived: the server took the message, the draft goes (E-4).
+  // The user item carrying THIS send's id arrived: the server took the message, what was submitted leaves the draft (E-4).
+  // Another socket sending the same text has another id and acknowledges nothing here.
   useEffect(() => {
     if (!pending) return;
-    if (users.length > pending.users && users.slice(pending.users).some((u) => u.kind === "user" && u.text.trim() === pending.text)) {
-      draft.clear();
+    if (items.some((i) => i.kind === "user" && i.clientId === pending.clientId)) {
+      draft.consume(pending.submitted);
       setPending(null);
     }
-  }, [users, pending, draft]);
+  }, [items, pending, draft]);
 
   // An error frame: shown in words, never kept as state of the conversation (E-3, E-4, E-11).
   useEffect(() => {
@@ -100,13 +106,14 @@ export function ChatPane({ taskId, taskState, active, settingChanged, onUnsuppor
     const text = draft.text.trim();
     const paths = draft.paths();
     if (text === "" && paths.length === 0) return;
-    if (!sock.send({ type: "send", text, ...(paths.length > 0 ? { images: paths } : {}) })) {
+    const clientId = newClientId();
+    if (!sock.send({ type: "send", text, clientId, ...(paths.length > 0 ? { images: paths } : {}) })) {
       setProblem({ text: "Not connected to the chat. Wait a moment and try again." });
       return;
     }
     setProblem(null);
     setEndedNote(null);
-    setPending({ text, users: users.length });
+    setPending({ clientId, submitted: draft.snapshot() });
   };
 
   if (sock.connection === "refused" && sock.refusal) {

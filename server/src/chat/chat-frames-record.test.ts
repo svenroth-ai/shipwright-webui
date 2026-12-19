@@ -20,6 +20,19 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FAKE = path.join(HERE, "fixtures", "fake-claude.mjs");
 const FIXTURE = path.resolve(HERE, "..", "..", "..", "client", "src", "components", "chat", "__fixtures__", "chat-frames.json");
 
+/** Replay the item_added / item_updated frames of a recording: the text each streamed item ends with. */
+function deltaTexts(frames: ChatServerFrame[]): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const f of frames) {
+    if (f.type === "item_added" && (f.item.kind === "assistant_text" || f.item.kind === "thinking")) out.set(f.item.id, f.item.text);
+    else if (f.type === "item_updated") {
+      const append = (f as { appendText?: unknown }).appendText;
+      if (typeof append === "string" && out.has(f.id)) out.set(f.id, `${out.get(f.id)}${append}`);
+    }
+  }
+  return out;
+}
+
 const wait = async (cond: () => boolean, ms = 8000): Promise<void> => {
   const end = Date.now() + ms;
   while (!cond()) {
@@ -93,6 +106,16 @@ describe("recorded frames of a scripted conversation", () => {
       const shape = (fs: ChatServerFrame[]) => fs.map((f) => f.type + (f.type === "item_added" ? `:${f.item.kind}` : ""));
       expect(shape(recording.frames).filter((s) => s !== "item_updated")).toEqual(shape(stored.frames).filter((s) => s !== "item_updated"));
       expect((recording.frames.at(-1) as { items: ChatItem[] }).items).toEqual((stored.frames.at(-1) as { items: ChatItem[] }).items);
+      // The delta encoding: per streamed item, what was added plus every appendText equals the text the final snapshot holds,
+      // in the live recording AND in the stored fixture (a changed delta encoding fails here, not only in the client).
+      for (const frames of [recording.frames, stored.frames]) {
+        const built = deltaTexts(frames);
+        const finalItems = (frames.at(-1) as { items: ChatItem[] }).items;
+        const streamed = finalItems.filter((i) => i.kind === "assistant_text" || i.kind === "thinking");
+        expect(streamed.length).toBeGreaterThan(0);
+        for (const item of streamed) expect(built.get(item.id), `item ${item.id}`).toBe((item as { text: string }).text);
+        expect(frames.some((f) => f.type === "item_updated" && typeof (f as { appendText?: unknown }).appendText === "string")).toBe(true);
+      }
     } finally {
       detach();
       mgr.killAll();

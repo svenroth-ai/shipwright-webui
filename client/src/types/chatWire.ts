@@ -25,7 +25,7 @@ export interface ChatQuestion {
 }
 
 export type ChatItem =
-  | { kind: "user"; id: string; text: string; ts: number; images?: string[]; queued?: boolean; truncated?: boolean }
+  | { kind: "user"; id: string; text: string; ts: number; images?: string[]; queued?: boolean; truncated?: boolean; clientId?: string }
   | { kind: "assistant_text"; id: string; text: string; done: boolean; truncated?: boolean }
   | { kind: "thinking"; id: string; text: string; done: boolean; truncated?: boolean }
   | { kind: "tool"; id: string; name: string; input: Record<string, unknown>; status: "running" | "done" | "error"; result?: string; truncated?: boolean }
@@ -80,14 +80,14 @@ export type ChatServerFrame =
 
 /** Client -> server frames. */
 export type ChatClientFrame =
-  | { type: "send"; text: string; images?: string[] }
+  | { type: "send"; text: string; images?: string[]; clientId?: string }
   | { type: "permission"; id: string; decision: "allow" | "deny"; message?: string; remember?: boolean }
   | { type: "answer"; id: string; answers: Record<string, string> }
   | { type: "plan"; id: string; decision: "approve" | "keep_planning" }
   | { type: "stop" }
   | { type: "end" }
   | { type: "set_mode"; mode: string }
-  | { type: "set_model"; model: string }
+  | { type: "set_model"; model: string | null }
   /** App-level liveness probe, answered with `pong` beside the frame chain (E-1). */
   | { type: "ping" };
 

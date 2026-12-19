@@ -170,11 +170,11 @@ export class ChatSession {
   }
 
   // ---- the user's side: each returns the stdin line the manager writes ----------------------------
-  addUserMessage(text: string, imagePaths: string[] = []): string {
+  addUserMessage(text: string, imagePaths: string[] = [], clientId?: string): string {
     this.assertLive();
     const clean = text.trim();
     const names = imagePaths.map((p) => p.replace(/^.*[\\/]/, ""));
-    this.add({ kind: "user", id: `u-${randomUUID()}`, text: clean, ts: this.now(), ...(names.length > 0 ? { images: names } : {}), ...(this.status === "running" ? { queued: true } : {}) });
+    this.add({ kind: "user", id: `u-${randomUUID()}`, text: clean, ts: this.now(), ...(names.length > 0 ? { images: names } : {}), ...(clientId ? { clientId } : {}), ...(this.status === "running" ? { queued: true } : {}) });
     const attach = imagePaths.map((p) => `[Attached image: ${p}]`).join("\n");
     return encodeUserMessage(attach === "" ? clean : `${clean}${clean === "" ? "" : "\n\n"}${attach}`);
   }
@@ -233,10 +233,10 @@ export class ChatSession {
    * Before a process exists: remember the mode / model the next start uses (AC-13) and tell the attached tabs (E-6).
    * While a start is under way the value would be lost, so it is refused like a change during a turn.
    */
-  storeStartValue(kind: "mode" | "model", raw: string): void {
+  storeStartValue(kind: "mode" | "model", raw: string | null): void {
     if (this.status === "starting") throw new ChatRefusal("turn_running", `the ${kind} changes between turns`);
-    if (kind === "mode") this.mode = ChatSession.checkMode(raw);
-    else this.model = ChatSession.checkModel(raw);
+    if (kind === "mode") this.mode = ChatSession.checkMode(raw ?? "");
+    else this.model = raw === null ? null : ChatSession.checkModel(raw); // null clears the stored start model: the process starts without a model argument (E-17)
     this.emit({ type: "status", meta: this.meta() });
   }
 

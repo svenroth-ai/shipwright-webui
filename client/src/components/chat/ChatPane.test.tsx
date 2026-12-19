@@ -25,7 +25,8 @@ const setSock = (s: Partial<ChatSocket> & { state: ChatState }) => {
 };
 const props = { taskId: "t1", taskState: "draft", active: true, settingChanged: false, onUnsupported: vi.fn() };
 const view = () => render(<ChatPane {...props} />);
-const user = (id: string, text: string, queued = false): ChatItem => ({ kind: "user", id, text, ts: 0, ...(queued ? { queued } : {}) });
+const user = (id: string, text: string, queued = false, clientId?: string): ChatItem => ({ kind: "user", id, text, ts: 0, ...(queued ? { queued } : {}), ...(clientId ? { clientId } : {}) });
+const lastClientId = (): string => (sent.at(-1) as { clientId: string }).clientId;
 
 beforeEach(() => { sent.length = 0; vi.clearAllMocks(); });
 
@@ -91,12 +92,53 @@ describe("a message is sent when the server says so (E-4)", () => {
     setSock({ state: state() });
     const { rerender } = view();
     typeAndSend("hello");
-    expect(sent).toEqual([{ type: "send", text: "hello" }]);
+    expect(sent).toEqual([{ type: "send", text: "hello", clientId: lastClientId() }]);
+    expect(lastClientId()).toMatch(/^[A-Za-z0-9-]{1,64}$/);
     expect((screen.getByTestId("chat-input") as HTMLTextAreaElement).value).toBe("hello");
     expect(screen.getByTestId("chat-send")).toBeDisabled(); // in flight
-    setSock({ state: state([user("u1", "hello")]) });
+    setSock({ state: state([user("u1", "hello", false, lastClientId())]) });
     rerender(<ChatPane {...props} />);
     expect((screen.getByTestId("chat-input") as HTMLTextAreaElement).value).toBe("");
+  });
+
+  // @covers FR-01.86
+  it("another socket sending the same text does not acknowledge this send (R-5)", () => {
+    setSock({ state: state() });
+    const { rerender } = view();
+    typeAndSend("hello");
+    setSock({ state: state([user("u9", "hello", false, "another-socket")]) });
+    rerender(<ChatPane {...props} />);
+    expect((screen.getByTestId("chat-input") as HTMLTextAreaElement).value).toBe("hello");
+    expect(screen.getByTestId("chat-send")).toBeDisabled(); // still waiting for ITS item
+    setSock({ state: state([user("u9", "hello", false, "another-socket"), user("u10", "hello", false, lastClientId())]) });
+    rerender(<ChatPane {...props} />);
+    expect((screen.getByTestId("chat-input") as HTMLTextAreaElement).value).toBe("");
+  });
+
+  // @covers FR-01.86
+  it("text typed after Send survives the acknowledgement (R-5)", () => {
+    setSock({ state: state() });
+    const { rerender } = view();
+    typeAndSend("hello");
+    fireEvent.change(screen.getByTestId("chat-input"), { target: { value: "hello and then" } });
+    setSock({ state: state([user("u1", "hello", false, lastClientId())]) });
+    rerender(<ChatPane {...props} />);
+    expect((screen.getByTestId("chat-input") as HTMLTextAreaElement).value).toBe(" and then");
+  });
+
+  // @covers FR-01.86
+  it("an image-only message is acknowledged by its id too (R-5)", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ path: "/p/pasted-1.png", kind: "image/png" }), { status: 200 })));
+    setSock({ state: state() });
+    const { rerender } = view();
+    fireEvent.change(screen.getByTestId("chat-file-input"), { target: { files: [new File(["x"], "a.png", { type: "image/png" })] } });
+    await waitFor(() => expect(screen.getByTestId("chat-send")).not.toBeDisabled());
+    fireEvent.click(screen.getByTestId("chat-send"));
+    expect(sent.at(-1)).toMatchObject({ type: "send", text: "", images: ["/p/pasted-1.png"] });
+    setSock({ state: state([{ ...user("u1", "", false, lastClientId()), images: ["pasted-1.png"] } as ChatItem]) });
+    rerender(<ChatPane {...props} />);
+    expect(screen.queryAllByTestId("chat-thumb-remove")).toHaveLength(0);
+    vi.unstubAllGlobals();
   });
 
   // @covers FR-01.86
@@ -145,7 +187,7 @@ describe("a message is sent when the server says so (E-4)", () => {
     expect(screen.getByTestId("chat-queued")).toBeInTheDocument();
     fireEvent.change(screen.getByTestId("chat-input"), { target: { value: "third" } });
     fireEvent.click(screen.getByTestId("chat-send"));
-    expect(sent).toEqual([{ type: "send", text: "third" }]);
+    expect(sent).toEqual([{ type: "send", text: "third", clientId: lastClientId() }]);
   });
 });
 

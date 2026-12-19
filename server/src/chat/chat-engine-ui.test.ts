@@ -70,6 +70,29 @@ describe("a resumed start", () => {
     expect(statuses.slice(0, 2)).not.toEqual(["idle", "starting"]);
     expect(statuses[0]).toBe("starting");
   });
+
+  // @covers FR-01.86
+  it.each(["fresh", "resumed"])("a %s start sends exactly ONE status frame, `starting`, between the send and the first init (AC-13)", async (kind) => {
+    const { h, mgr, frames } = setup();
+    if (kind === "resumed") {
+      await sendAs(mgr, "t1", { type: "send", text: "one" });
+      h.children[0]?.line(initLine());
+      h.children[0]?.line(resultLine());
+      await tick();
+      h.children[0]?.emitExit(0);
+      await tick();
+      expect(mgr.sessionOf("t1")?.isEnded).toBe(true);
+      h.state.sessionMtime = h.state.clock - 120_000;
+    }
+    const before = frames.length;
+    await sendAs(mgr, "t1", { type: "send", text: "go" });
+    const child = h.children[kind === "resumed" ? 1 : 0]!;
+    const untilInit = frames.slice(before).filter((f) => f.type === "status") as { meta: { status: string } }[];
+    expect(untilInit.map((f) => f.meta.status)).toEqual(["starting"]); // nothing else, nothing twice, before any init
+    child.line(initLine());
+    await tick();
+    expect(child.sent.length).toBeGreaterThan(0);
+  });
 });
 
 describe("the setting is read once more directly before the spawn (AC-13)", () => {
@@ -122,6 +145,71 @@ describe("a child that survives a kill (AC-13, E-7)", () => {
     const before = kills;
     mgr.sweepIdle();
     expect(kills - before).toBe(1);
+  });
+});
+
+describe("the kill cap holds in the shared kill path (E-7)", () => {
+  // @covers FR-01.86
+  it("repeated endTask calls, header stops and reaper sweeps never exceed three kills of a surviving child", async () => {
+    const { h, mgr } = setup();
+    await sendAs(mgr, "t1", { type: "send", text: "x" });
+    const child = h.children[0]!;
+    let kills = 0;
+    child.kill = () => { kills++; return true; }; // survives every kill
+    child.line(initLine());
+    await tick();
+    for (let i = 0; i < 6; i++) mgr.endTask("t1", "stopped"); // the header stop route, pressed again and again
+    expect(kills).toBe(3);
+    mgr.sweepIdle();
+    mgr.sweepIdle();
+    mgr.endTask("t1", "task_closed");
+    mgr.endAll("server_shutdown");
+    expect(kills).toBe(3);
+  });
+});
+
+describe("the default model before a process exists (E-17, R-6)", () => {
+  // @covers FR-01.86
+  it("choosing Default clears the stored start model: the process starts without a model argument", async () => {
+    const { h, mgr, frames } = setup();
+    expect(await sendAs(mgr, "t1", { type: "set_model", model: "sonnet" })).toBeNull();
+    expect(await sendAs(mgr, "t1", { type: "set_model", model: null })).toBeNull();
+    expect(frames.filter((f) => f.type === "status").at(-1)).toMatchObject({ meta: { model: null } });
+    await sendAs(mgr, "t1", { type: "send", text: "hi" });
+    expect(h.calls[0]?.argv).not.toContain("--model");
+  });
+
+  // @covers FR-01.86
+  it("with a live process a reset is refused, and a null model parses while a number does not", async () => {
+    const { h, mgr } = setup();
+    await sendAs(mgr, "t1", { type: "send", text: "hi" });
+    h.children[0]?.line(initLine());
+    await tick();
+    expect((await sendAs(mgr, "t1", { type: "set_model", model: null }))?.code).toBe("invalid_model");
+    expect(parseClientFrame('{"type":"set_model","model":null}')).toEqual({ type: "set_model", model: null });
+    expect(() => parseClientFrame('{"type":"set_model","model":5}')).toThrow();
+  });
+});
+
+describe("a client-made id on send (R-5)", () => {
+  // @covers FR-01.86
+  it("is validated: letters, digits and hyphen, 1 to 64 characters", () => {
+    expect(parseClientFrame('{"type":"send","text":"a","clientId":"ab-12-CD"}')).toMatchObject({ clientId: "ab-12-CD" });
+    for (const bad of ['"has space"', '"a_b"', '""', `"${"x".repeat(65)}"`, "5", "null"]) {
+      expect(() => parseClientFrame(`{"type":"send","text":"a","clientId":${bad}}`), bad).toThrow();
+    }
+    expect(parseClientFrame('{"type":"send","text":"a"}')).toEqual({ type: "send", text: "a" });
+  });
+
+  // @covers FR-01.86
+  it("is stored on the user item and echoed in the frame and the snapshot", async () => {
+    const { mgr, frames } = setup();
+    await sendAs(mgr, "t1", { type: "send", text: "same", clientId: "id-one" });
+    await sendAs(mgr, "t1", { type: "send", text: "same", clientId: "id-two" });
+    const added = frames.filter((f) => f.type === "item_added" && f.item.kind === "user").map((f) => (f as { item: { clientId?: string } }).item.clientId);
+    expect(added).toEqual(["id-one", "id-two"]);
+    const snap = mgr.sessionOf("t1")!.snapshot() as unknown as { items: { kind: string; clientId?: string }[] };
+    expect(snap.items.filter((i) => i.kind === "user").map((i) => i.clientId)).toEqual(["id-one", "id-two"]);
   });
 });
 

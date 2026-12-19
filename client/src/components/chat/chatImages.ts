@@ -64,6 +64,16 @@ export class ImagePreviews {
     return url;
   }
   urlFor(name: string): string | undefined { return this.urls.get(name); }
+  /** The draft hands a preview it made (`temp`) to the store once the upload stored the file: from here the store revokes it. */
+  adopt(path: string, url: string | null): void {
+    if (url) this.urls.set(imageNameOf(path), url);
+  }
+  /** A stored image that was never sent (removed, draft thrown away): its preview goes. */
+  discard(path: string): void {
+    const name = imageNameOf(path);
+    this.release(this.urls.get(name));
+    this.urls.delete(name);
+  }
   /** A preview shown before the upload finished and released if it failed. */
   temp(file: Blob): string | null {
     return typeof URL !== "undefined" && typeof URL.createObjectURL === "function" ? URL.createObjectURL(file) : null;

@@ -167,8 +167,10 @@ export class ChatManager {
     const priorReason = e.session.meta().endedReason;
     let plan: StartPlan;
     try {
-      e.session.revive("starting"); // an ended session is `starting` from here to the first init, so stop / end cover a resume too; one status frame
-      e.session.setStatus("starting");
+      // From here to the first init the chat is `starting`, so stop / end cover a resume too: exactly ONE status frame
+      // (an ended session leaves `ended` straight into `starting`; any other goes `idle` -> `starting`).
+      if (wasEnded) e.session.revive("starting");
+      else e.session.setStatus("starting");
       plan = await checkStart(this.deps, e.taskId, await this.ownExit.fingerprint(e.taskId));
       // The setting is read once more directly before the spawn: it may have been switched off while the checks awaited (AC-13).
       if ((await this.deps.taskView().catch(() => undefined)) !== "chat") throw new ChatRefusal("chat_disabled", "chat is switched off in the settings");
@@ -221,6 +223,8 @@ export class ChatManager {
       throw new ChatRefusal("spawn_failed", String((err as Error).message ?? err).slice(0, 200));
     }
     e.proc = proc;
+    e.kills = 0; // the cap is per child
+    e.killNoticed = false;
   }
 
   private onLine(e: Entry, line: string): void {
@@ -256,18 +260,23 @@ export class ChatManager {
     else this.discard(e);
   }
 
+  /** THE kill path (end, fault, sweep, repeated stop): at most KILL_ATTEMPTS kills per child in all; after that the client is told once (E-7). */
   private kill(e: Entry): void {
+    if (!e.proc) return;
+    if (e.kills >= KILL_ATTEMPTS) {
+      if (!e.killNoticed && !e.proc.hasExited) {
+        e.killNoticed = true;
+        e.session.addNotice("The Claude process did not stop. It may need to be ended by hand.", "error");
+      }
+      return;
+    }
     e.kills++;
-    e.proc?.kill();
+    e.proc.kill();
   }
 
-  /** A child that survived a kill is killed again, at most KILL_ATTEMPTS times in all; then the client is told (E-7). */
+  /** A child that survived a kill is killed again by the sweep, within the same cap. */
   private retryKill(e: Entry): void {
-    if (e.kills < KILL_ATTEMPTS) { this.kill(e); return; }
-    if (!e.killNoticed) {
-      e.killNoticed = true;
-      e.session.addNotice("The Claude process did not stop. It may need to be ended by hand.", "error");
-    }
+    this.kill(e);
   }
 
   killAll(): void {
