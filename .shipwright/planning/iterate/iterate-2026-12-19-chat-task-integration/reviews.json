@@ -89,30 +89,39 @@
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 1,
+      "findings_count": 2,
       "findings": [
         {
           "severity": "low",
           "category": "readability",
           "file": "client/src/components/external/TaskDetailHeader/launchGuards.chat.test.tsx",
           "line": 47,
-          "finding": "T/X (test repetition, dead code): `expect(screen.queryByTestId(\"task-detail-failure-t1-locked-note\")).toBeNull()` can no longer fail. LaunchFailureNotice.tsx no longer renders a `-locked-note` element in any state, so the assertion passes whatever the component does. The other assertions in that test still carry its meaning: exactly one 'Start again' button, enabled. Estimated saving: 1 line.",
-          "suggestion": "Non-blocking: delete the line. Alternatively, replace it with an assertion on the visible contract, for example that `task-detail-failure-t1-retry` has no title attribute in chat view.",
+          "finding": "Carried over and still open: `expect(screen.queryByTestId(\"task-detail-failure-t1-locked-note\")).toBeNull()` can no longer fail. LaunchFailureNotice.tsx no longer renders any `-locked-note` element, so the assertion passes whatever the component does. Deferred to the next unit by the coordinator.",
+          "suggestion": "Delete the line, or replace it with an assertion on the visible contract, for example that the 'Start again' button has no title attribute in chat view.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": ".shipwright/planning/iterate/2026-12-19-chat-task-integration.md",
+          "line": 74,
+          "finding": "The Confidence-pattern check says 'the last full round of all three reviewers found nothing'. That overstates the record: the code reviewer's passes at 38cf342 and at this pin each carry one open low finding (the vacuous assertion above), which was deferred, not resolved.",
+          "suggestion": "Change it to something like 'the last full round found no blocking issue; one low test-hygiene finding was deferred to the next unit'.",
           "source": "code-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-19T21:44:30.239013+00:00",
+      "completed_at": "2026-12-19T22:34:26.750671+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": "structured",
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "38cf3421bbadc12bb8517ba0d6c0c50da8ed441b",
-      "reviewer_notes": "The delta bf61929..38cf342 has no blocking finding. (1) TaskViewValue moved verbatim into client/src/lib/taskViewMode.ts (lines 40-53). It adds no import beyond the existing type import from ./externalApi. TaskViewContext.tsx imports it and re-exports it (`export type { TaskViewValue }`), so existing importers are unchanged. launchResult.ts now imports only ../types/chatWire, ../types/launchResult, ./chatRefusalText (which itself imports only ../types/chatWire), ./externalApi and ./taskViewMode. None of these reaches a .tsx file, so the TS6142 chain is cut. A grep of client/src/lib/*.ts for imports from contexts, components, pages or hooks finds only adoptScanApi.ts and terminalAppearance.ts, both outside this chain and older than this unit (I did not check whether their targets are .tsx). I did not run `tsc -p tsconfig.e2e.json`; CI is the confirmation. (2) LaunchFailureNotice.tsx: lockedTitle, lockedNote, the title binding and the note paragraph are removed, and the doc  […truncated]",
-      "payload_sha256": "64364f517032a4f92f9aa446372dfa7d29e16d55bc5983c74617ba2cc415cdaf",
-      "payload_reviewed_commit": "38cf3421bbadc12bb8517ba0d6c0c50da8ed441b",
+      "reviewed_commit": "b91321fa532afccf57e9a57470d46bc2fa885524",
+      "reviewer_notes": "I read the changed spec section: lines 70-75 of .shipwright/planning/iterate/2026-12-19-chat-task-integration.md. It matches your description: probe (5) gives the final WSL run counts (server 7566 passed and 54 skipped, client 6682 passed including the browser-test type check, 24 of 24 browser specs), and probe (6) records the CI type-check failure and its fix. The Visual review line records the outline-button fix and the re-review. I could not diff 38cf342..b91321f myself, because I have Read, Grep and Glob only and no git. So 'no file under client/ or server/ changed' rests on your statement plus my spot check: launchGuards.chat.test.tsx line 47 is unchanged. If the delivery gate needs this independently, have it run `git diff --stat 38cf342 b91321f -- client server` (expected: empty). The nine verdicts are unchanged and still hold. I did not run the architecture-rules check against conventions.md in this pass, and I did not run an external LLM review.",
+      "payload_sha256": "992a583dcbc4720de57237e50ec1a764f7f4c15020e4459ab910cd9e0447ea28",
+      "payload_reviewed_commit": "b91321fa532afccf57e9a57470d46bc2fa885524",
       "superseded": [
         {
           "review_type": "code",
@@ -242,6 +251,81 @@
           "reviewer_notes": "Part 1 delta (fe6b756..bf61929): no finding. In TaskViewSettingRows.tsx:58 and :61 both confirmation buttons now use 'btn-outline btn-row-level', the shared outline button classes defined in client/src/styles/buttons.css:169-181; they get the shared row height on fine pointers and are covered by the touch min-height rule in touch-elements.css:8. This fixes the bare-text look with existing tokens and no inline values. campaignsApi.test.ts:83 adds '// @covers FR-01.33' above the launchCampaignRun test; the name is unchanged from the base and the tag matches the FR-01.33 tags of the other two describes in the file, so it only adds a link. Base versions were read from the chat-ui worktree as instructed. The architecture-rules check against conventions.md was not run in this pass, and no external LLM review was run.",
           "payload_sha256": "c8796eb0610c160d123cce4fea94e5473542e52fde638efef5984e8dcd28b395",
           "payload_reviewed_commit": "bf619297e891341e86778e19d2725334885c9809",
+          "misfit_verdicts": [
+            {
+              "kind": "verdict",
+              "scope": "client/e2e/flows/chat-pane.spec.ts::in chat mode the header Launch and Resume are disabled with the reason, and the chat still starts (E-12)::FR-01.86",
+              "reason_code": "accept"
+            },
+            {
+              "kind": "verdict",
+              "scope": "client/src/components/chat/chatRefusalText.test.ts::a known refusal is final and carries its text::FR-01.86",
+              "reason_code": "accept"
+            },
+            {
+              "kind": "verdict",
+              "scope": "client/src/components/external/TaskDetailHeader/chatMode.test.tsx::%s carries the visible disabled look in chat view (V-2)::FR-01.86",
+              "reason_code": "accept"
+            },
+            {
+              "kind": "verdict",
+              "scope": "client/src/components/external/TaskDetailHeader/chatMode.test.tsx::%s is disabled with the reason and fires neither the prewarm nor the launch request::FR-01.86",
+              "reason_code": "accept"
+            },
+            {
+              "kind": "verdict",
+              "scope": "client/src/components/external/TaskDetailHeader/launchGuards.chat.test.tsx::in chat mode (%s) its actions are disabled with the reason and no request goes out::FR-01.86",
+              "reason_code": "accept"
+            },
+            {
+              "kind": "verdict",
+              "scope": "client/src/components/external/TaskDetailHeader/launchGuards.chat.test.tsx::in chat mode it is disabled with the reason and no request goes out::FR-01.86",
+              "reason_code": "accept"
+            },
+            {
+              "kind": "verdict",
+              "scope": "client/src/components/external/TaskDetailHeader/launchGuards.chat.test.tsx::in terminal mode there is no locked note::FR-01.86",
+              "reason_code": "accept"
+            },
+            {
+              "kind": "verdict",
+              "scope": "client/src/components/external/TaskDetailHeader/launchGuards.chat.test.tsx::locked in chat mode the Retry label stays Retry and a visible note says why (F-3, F-4)::FR-01.86",
+              "reason_code": "accept"
+            },
+            {
+              "kind": "verdict",
+              "scope": "client/src/pages/TaskDetailPage.chat.test.tsx::in chat mode a pending auto-launch from task creation is cleared and starts nothing::FR-01.86",
+              "reason_code": "accept"
+            }
+          ]
+        },
+        {
+          "review_type": "code",
+          "status": "completed",
+          "findings_count": 1,
+          "findings": [
+            {
+              "severity": "low",
+              "category": "readability",
+              "file": "client/src/components/external/TaskDetailHeader/launchGuards.chat.test.tsx",
+              "line": 47,
+              "finding": "T/X (test repetition, dead code): `expect(screen.queryByTestId(\"task-detail-failure-t1-locked-note\")).toBeNull()` can no longer fail. LaunchFailureNotice.tsx no longer renders a `-locked-note` element in any state, so the assertion passes whatever the component does. The other assertions in that test still carry its meaning: exactly one 'Start again' button, enabled. Estimated saving: 1 line.",
+              "suggestion": "Non-blocking: delete the line. Alternatively, replace it with an assertion on the visible contract, for example that `task-detail-failure-t1-retry` has no title attribute in chat view.",
+              "source": "code-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-19T21:44:30.239013+00:00",
+          "disposition": null,
+          "recorded_by": "code-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": null,
+          "model_tier": "opus",
+          "verdict": "pass",
+          "reviewed_commit": "38cf3421bbadc12bb8517ba0d6c0c50da8ed441b",
+          "reviewer_notes": "The delta bf61929..38cf342 has no blocking finding. (1) TaskViewValue moved verbatim into client/src/lib/taskViewMode.ts (lines 40-53). It adds no import beyond the existing type import from ./externalApi. TaskViewContext.tsx imports it and re-exports it (`export type { TaskViewValue }`), so existing importers are unchanged. launchResult.ts now imports only ../types/chatWire, ../types/launchResult, ./chatRefusalText (which itself imports only ../types/chatWire), ./externalApi and ./taskViewMode. None of these reaches a .tsx file, so the TS6142 chain is cut. A grep of client/src/lib/*.ts for imports from contexts, components, pages or hooks finds only adoptScanApi.ts and terminalAppearance.ts, both outside this chain and older than this unit (I did not check whether their targets are .tsx). I did not run `tsc -p tsconfig.e2e.json`; CI is the confirmation. (2) LaunchFailureNotice.tsx: lockedTitle, lockedNote, the title binding and the note paragraph are removed, and the doc  […truncated]",
+          "payload_sha256": "64364f517032a4f92f9aa446372dfa7d29e16d55bc5983c74617ba2cc415cdaf",
+          "payload_reviewed_commit": "38cf3421bbadc12bb8517ba0d6c0c50da8ed441b",
           "misfit_verdicts": [
             {
               "kind": "verdict",
