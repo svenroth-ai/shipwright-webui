@@ -80,6 +80,7 @@ describe("campaignsApi: listCampaigns", () => {
 describe("campaignsApi: launchCampaignRun", () => {
   afterEach(() => vi.restoreAllMocks());
 
+  // @covers FR-01.33
   it("POSTs { campaignSlug } to the task launch endpoint and returns { task, commands }", async () => {
     const spy = vi.fn(async () => ({
       ok: true,
