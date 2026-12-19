@@ -1,0 +1,67 @@
+{
+ "reviewer": "opus-plan-reviewer",
+ "severity": "high",
+ "findings": [
+  {
+   "category": "completeness",
+   "severity": "high",
+   "finding": "Local-command output (context, usage, model, mcp) is not rendered today: onUserReplay reads only toolResults (chat-reducer.ts:150-156), onResult never reads the text (182-194); the plan names no place for it.",
+   "suggestion": "Record where each local command's output arrives and render it as one item; extend the stand-in and the browser flow."
+  },
+  {
+   "category": "architecture",
+   "severity": "high",
+   "finding": "The session-id check has no bound id to compare (chat-session.ts:48, 137; chat-reducer.ts:62); the shared test start line uses another id than the test task (chat-fake-child.ts:70, 23 uses in 7 files); SessionSignal.fatal allows only two reasons.",
+   "suggestion": "Pass the bound id from the manager, compare only when set, change the default test start line, name the end reason, add live checks for fresh, resume and fork."
+  },
+  {
+   "category": "completeness",
+   "severity": "high",
+   "finding": "No CLI user line becomes a bubble today (bubbles come from addUserMessage); the real defect is that every user line without tool results dequeues a queued message (chat-reducer.ts:155), so the compact sequence clears two queued messages.",
+   "suggestion": "Add replay and classification to the event; one dequeue per sent message, never on a non-replay line; make AC-7 test the notice and the queue."
+  },
+  {
+   "category": "architecture",
+   "severity": "medium",
+   "finding": "Both message paths call ensureProcess before addUserMessage (chat-frames.ts:29, chat-server-start.ts:61); a refusal inside would spawn first and be reported as process_ended on the server-start path.",
+   "suggestion": "One pure static check before ensureProcess, busy and plan on both paths; code in CHAT_ERROR_CODES both sides and ERROR_TEXT."
+  },
+  {
+   "category": "architecture",
+   "severity": "medium",
+   "finding": "chat-manager.ts (299), chat-session.ts (285) and the live test (267) cannot take the additions within 300 lines.",
+   "suggestion": "Own module for the folder memory, second live test file, delegate command state."
+  },
+  {
+   "category": "architecture",
+   "severity": "medium",
+   "finding": "A separate frame needs seq (chatReducer.ts:52); a snapshot must replace commands; the folder key must be built by one function for writing and reading; an open sibling pane gets no frame.",
+   "suggestion": "Emit through session.emit, replace on snapshot, one folderKey, accept or push for siblings."
+  },
+  {
+   "category": "security",
+   "severity": "medium",
+   "finding": "Only clear, reset, new are refused; /config, /rename, /logout stay typable; the live test runs /effort and /model against the operator's real settings.",
+   "suggestion": "Judgement call for the operator on refusing more; the live test must guard the settings file."
+  },
+  {
+   "category": "completeness",
+   "severity": "medium",
+   "finding": "The coarse-pointer early return (ChatComposer.tsx:79) must come after the list branch; Tab is unhandled; Android keyboards compose whole words; Escape must be prevented (DetailFrame.tsx:78-81).",
+   "suggestion": "Phone case is tap-only; prevent and stop Escape; list in the layout flow above the box."
+  },
+  {
+   "category": "completeness",
+   "severity": "low",
+   "finding": "session_title_changed and compact_boundary are already ignored (chat-protocol.ts:54); an info notice already renders as a quiet line (ChatFeed.tsx:60).",
+   "suggestion": "Only conversation_reset is new; compact_boundary becomes an event; no new item kind."
+  },
+  {
+   "category": "completeness",
+   "severity": "low",
+   "finding": "The sanitiser keeps three command names and all terminal names; AC-5 rename is not in the stand-in set.",
+   "suggestion": "Add rename to the stand-in; check the kept names when reading fixtures."
+  }
+ ],
+ "summary": "Structure sound, three wrong assumptions about today's code: local-command output is thrown away, the session-id check has nothing to compare, the defect behind the compact sequence is the double dequeue."
+}
