@@ -116,6 +116,7 @@ export const CHAT_ERROR_CODES = [
   "image_not_allowed",
   "process_ended",
   "session_ended",
+  "start_cancelled",
 ] as const;
 export type ChatErrorCode = (typeof CHAT_ERROR_CODES)[number];
 

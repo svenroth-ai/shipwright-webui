@@ -29,6 +29,8 @@ interface Entry {
   lastActivity: number;
   /** Set by `endTask` while a start is still awaiting: the start must not spawn (a closed task gets no child). */
   cancelled: boolean;
+  /** Called when the entry is dropped from the registry: the socket bound to it closes and reconnects. */
+  onDiscard: Set<() => void>;
 }
 
 /** What E-7 remembers of our own last child: when it exited and the JSONL as it stood then. */
@@ -53,35 +55,55 @@ export class ChatManager {
   sessionOf(taskId: string): ChatSession | undefined { return this.entries.get(taskId)?.session; }
 
   /** The session of the task (created empty on first use) with `listener` attached; returns the detach function. */
-  attach(taskId: string, listener: FrameListener): () => void {
+  attach(taskId: string, listener: FrameListener, onDiscard?: () => void): (() => void) & { session: ChatSession } {
     const e = this.entry(taskId);
     const off = e.session.subscribe(listener);
+    if (onDiscard) e.onDiscard.add(onDiscard);
     e.lastActivity = this.deps.now();
-    return () => {
+    const detach = (): void => {
       off();
+      if (onDiscard) e.onDiscard.delete(onDiscard);
       e.lastActivity = this.deps.now();
       this.dropIfIdle(e);
     };
+    return Object.assign(detach, { session: e.session });
+  }
+
+  /** The one way an entry leaves the registry; the sockets bound to it are told, so none stays on a dead session. */
+  private discard(e: Entry): void {
+    if (this.entries.get(e.taskId) === e) this.entries.delete(e.taskId);
+    this.closeSockets(e);
+  }
+
+  private closeSockets(e: Entry): void {
+    const handlers = Array.from(e.onDiscard);
+    e.onDiscard.clear();
+    for (const fn of handlers) {
+      try { fn(); } catch { /* a closing socket never blocks the teardown */ }
+    }
   }
 
   /** Forget an entry nobody needs: no process, no listener, and either ended or never used. Never one that a replacement took over. */
   private dropIfIdle(e: Entry): void {
     if (this.entries.get(e.taskId) !== e) return;
     if (isLiveEntry(e) || e.session.listenerCount > 0) return;
-    if (e.session.isEnded || (e.proc === null && e.session.isEmpty)) this.entries.delete(e.taskId);
+    if (e.session.isEnded || (e.proc === null && e.session.isEmpty)) this.discard(e);
   }
 
   private entry(taskId: string): Entry {
     let e = this.entries.get(taskId);
     if (!e) {
-      e = { taskId, session: new ChatSession(taskId, this.deps.now), proc: null, starting: null, discardOnExit: false, lastActivity: this.deps.now(), cancelled: false };
+      e = { taskId, session: new ChatSession(taskId, this.deps.now), proc: null, starting: null, discardOnExit: false, lastActivity: this.deps.now(), cancelled: false, onDiscard: new Set() };
       this.entries.set(taskId, e);
     }
     return e;
   }
 
   /** One client frame. Returns an error code to send back, or null. Never throws. */
-  async handle(taskId: string, frame: ChatClientFrame): Promise<ChatRefusal | null> {
+  async handle(taskId: string, frame: ChatClientFrame, bound?: ChatSession): Promise<ChatRefusal | null> {
+    // A socket bound to a session the registry no longer holds creates nothing: it must reconnect.
+    const reg = this.entries.get(taskId);
+    if (bound && (reg?.session !== bound || reg.discardOnExit)) return new ChatRefusal("session_ended", "this chat was closed; reconnect");
     const e = this.entry(taskId);
     e.lastActivity = this.deps.now();
     try {
@@ -125,10 +147,11 @@ export class ChatManager {
     if (e.proc && !e.proc.hasExited) return;
     if (!e.starting) {
       // Registered before `start` runs a single line, so isLive is already true (race window 1, E-6).
+      e.cancelled = false;
       e.starting = Promise.resolve().then(() => this.start(e)).finally(() => {
         e.starting = null;
         // The entry stayed registered while the start was awaiting; if the task was ended meanwhile it goes now.
-        if (e.discardOnExit && !(e.proc && !e.proc.hasExited) && this.entries.get(e.taskId) === e) this.entries.delete(e.taskId);
+        if (e.discardOnExit && !(e.proc && !e.proc.hasExited) && this.entries.get(e.taskId) === e) this.discard(e);
       });
     }
     await e.starting;
@@ -136,7 +159,6 @@ export class ChatManager {
 
   private async start(e: Entry): Promise<void> {
     const wasEnded = e.session.isEnded;
-    e.cancelled = false;
     let plan: StartPlan;
     try {
       e.session.setStatus("starting");
@@ -178,17 +200,17 @@ export class ChatManager {
   /** The synchronous tail of a start: re-check the cancel flag, the task and the pty state right before the spawn (E-6), then spawn. */
   private launch(e: Entry, plan: StartPlan): void {
     const { pty } = this.deps;
-    if (e.cancelled) throw new ChatRefusal("task_done", "the task was closed while the chat was starting");
+    if (e.cancelled) throw new ChatRefusal("start_cancelled", "the chat was ended while it was starting");
     const current = this.deps.getTask(e.taskId);
     if (!current) throw new ChatRefusal("task_not_found");
     if (current.state === "done") throw new ChatRefusal("task_done", "a closed task has no chat; reopen it first");
     if (pty.has(e.taskId) || pty.stoppingSince(e.taskId) !== null) throw new ChatRefusal("terminal_session_running");
-    const { dir, central } = this.deps.pastesDir(plan.task);
-    if (central) mkdirSync(dir, { recursive: true });
-    const meta = e.session.meta();
-    const argv = [...plan.cli.prefix, ...buildChatArgv({ task: plan.task, sessionExists: plan.sessionExists, mode: (meta.mode ?? "default") as ChatMode, model: meta.model, extraAddDirs: central ? [dir] : [] })];
     let proc: ChatProcess;
     try {
+      const { dir, central } = this.deps.pastesDir(plan.task);
+      if (central) mkdirSync(dir, { recursive: true });
+      const meta = e.session.meta();
+      const argv = [...plan.cli.prefix, ...buildChatArgv({ task: plan.task, sessionExists: plan.sessionExists, mode: (meta.mode ?? "default") as ChatMode, model: meta.model, extraAddDirs: central ? [dir] : [] })];
       proc = new ChatProcess(this.deps.spawn, plan.cli.file, argv, { cwd: plan.cwd, env: this.deps.env() }, {
         onLine: (line) => this.onLine(e, line),
         onOversize: (bytes) => e.session.noteUnknown("line over the size limit", `${bytes} bytes`),
@@ -214,7 +236,7 @@ export class ChatManager {
     this.recordOwnExit(e.taskId);
     const tail = info.stderrTail.trim().slice(-400);
     e.session.end("process_ended", `The Claude process ended (${info.signal ?? `exit code ${info.code}`}).${tail ? ` ${tail}` : ""}`);
-    if (e.discardOnExit || e.session.listenerCount === 0) this.entries.delete(e.taskId);
+    if (e.discardOnExit || e.session.listenerCount === 0) this.discard(e);
   }
 
   /** E-7: remember the JSONL's size and mtime at our child's exit; a later start is "ours" only if the file is unchanged. */
@@ -239,9 +261,10 @@ export class ChatManager {
     if (!e) return;
     e.session.end(reason, reason === "task_closed" ? "The task was closed." : reason === "stopped" ? "The task's processes were stopped." : reason === "idle_timeout" ? "The chat was idle for too long and has been stopped." : undefined);
     e.discardOnExit = true;
+    this.closeSockets(e); // clients reconnect for a fresh snapshot instead of staying on a dying session
     if (e.proc && !e.proc.hasExited) e.proc.kill();
     else if (e.starting) e.cancelled = true; // the entry stays until the start has settled; no child is spawned
-    else this.entries.delete(taskId);
+    else this.discard(e);
   }
 
   killAll(): void {

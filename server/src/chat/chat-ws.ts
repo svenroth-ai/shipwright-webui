@@ -13,6 +13,7 @@ import { startWsHeartbeat } from "../terminal/ws-heartbeat.js";
 import { CHAT_LIMITS } from "./chat-limits.js";
 import { parseClientFrame } from "./chat-frame-parse.js";
 import type { ChatManager } from "./chat-manager.js";
+import type { ChatSession } from "./chat-session.js";
 import { ChatRefusal, type ChatServerFrame } from "./chat-types.js";
 
 const WS_OPEN = 1;
@@ -51,6 +52,7 @@ const errorFrame = (e: ChatRefusal): ChatServerFrame => ({ type: "error", code: 
 export function chatWsEvents(manager: ChatManager, taskId: string): WSEvents {
   let detach: (() => void) | null = null;
   let stopBeat: (() => void) | null = null;
+  let session: ChatSession | null = null;
   let stopWatch: (() => void) | null = null;
   let chain: Promise<void> = Promise.resolve();
   const cleanup = (): void => {
@@ -63,7 +65,9 @@ export function chatWsEvents(manager: ChatManager, taskId: string): WSEvents {
   };
   return {
     onOpen(_evt, ws) {
-      detach = manager.attach(taskId, (frame) => sendFrame(ws, frame));
+      const att = manager.attach(taskId, (frame) => sendFrame(ws, frame), () => { try { ws.close(1000, "chat ended"); } catch { /* already closing */ } });
+      detach = att;
+      session = att.session;
       stopBeat = startWsHeartbeat(ws);
       stopWatch = startBufferWatch(ws);
     },
@@ -73,7 +77,7 @@ export function chatWsEvents(manager: ChatManager, taskId: string): WSEvents {
       chain = chain.then(async () => {
         try {
           if (raw === null) throw new ChatRefusal("invalid_frame", "text frames only");
-          const refusal = await manager.handle(taskId, parseClientFrame(raw));
+          const refusal = await manager.handle(taskId, parseClientFrame(raw), session ?? undefined);
           if (refusal) sendFrame(ws, errorFrame(refusal));
         } catch (err) {
           if (err instanceof ChatRefusal) sendFrame(ws, errorFrame(err));

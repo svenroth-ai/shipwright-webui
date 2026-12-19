@@ -166,6 +166,24 @@ describe("conversation over a real socket (AC-2, AC-6, AC-7)", () => {
   });
 });
 
+describe("a stopped chat closes its sockets (E-12)", () => {
+  it("after a stopped kill the socket is closed, nothing is spawned for a late frame, and a reconnect gets a fresh snapshot", async () => { // @covers FR-01.86
+    const s = await boot();
+    const a = opened(await connect(s.port, "t1", s.origin));
+    a.ws.send(JSON.stringify({ type: "send", text: "go" }));
+    await until(() => s.h.children[0]?.sent.length === 1);
+    const closed = new Promise<number>((r) => a.ws.once("close", (code) => r(code)));
+    s.manager.endTask("t1", "stopped");
+    expect(await closed).toBe(1000);
+    expect(s.h.children).toHaveLength(1);
+    const b = opened(await connect(s.port, "t1", s.origin));
+    await until(() => b.frames.length >= 1);
+    expect(b.frames[0]).toMatchObject({ type: "snapshot", items: [] });
+    b.ws.send(JSON.stringify({ type: "send", text: "again" }));
+    await until(() => s.h.children.length === 2);
+  });
+});
+
 describe("paste-image (AC-13, E-20)", () => {
   const form = () => { const f = new FormData(); f.set("image", new File([PNG], "x.png", { type: "image/png" })); return f; };
   const headers = (origin: string) => ({ origin, "sec-fetch-site": "same-origin" });

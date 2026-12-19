@@ -27,7 +27,7 @@ describe("a start that is cancelled while it awaits (E-12)", () => {
     mgr.endTask("t1", "task_closed");
     expect(mgr.isLive("t1")).toBe(true); // the start is still registered until it has settled
     release();
-    expect((await sending)?.code).toBe("task_done");
+    expect((await sending)?.code).toBe("start_cancelled");
     expect(h.children).toHaveLength(0);
     expect(mgr.isLive("t1")).toBe(false);
     expect(mgr.sessionOf("t1")).toBeUndefined();
@@ -166,5 +166,71 @@ describe("mode and model are validated first (AC-7, E-4)", () => {
     expect(turn?.code).toBe("turn_running");
     expect(turn?.message).toContain("model");
     expect(h.children[0]!.sent).toHaveLength(sent);
+  });
+});
+
+describe("a socket never stays on a dropped session (E-12)", () => {
+  for (const reason of ["task_closed", "stopped"] as const) {
+    it(`after ${reason} the bound socket is closed, a frame from it is refused and starts nothing, a reconnect works`, async () => { // @covers FR-01.86
+      const { h, mgr } = setup();
+      let closed = 0;
+      const frames: ChatServerFrame[] = [];
+      const old = mgr.attach("t1", (f) => frames.push(f), () => { closed += 1; });
+      await mgr.handle("t1", { type: "send", text: "one" }, old.session);
+      expect(h.children).toHaveLength(1);
+      mgr.endTask("t1", reason);
+      expect(closed).toBe(1);
+      expect(frames.some((f) => f.type === "status" && (f as { meta: { status: string } }).meta.status === "ended")).toBe(true);
+      expect((await mgr.handle("t1", { type: "send", text: "two" }, old.session))?.code).toBe("session_ended");
+      expect(h.children).toHaveLength(1);
+      old();
+      expect(mgr.isLive("t1")).toBe(false);
+      const fresh = mgr.attach("t1", () => undefined, () => undefined);
+      expect(await mgr.handle("t1", { type: "send", text: "three" }, fresh.session)).toBeNull();
+      expect(h.children).toHaveLength(2);
+    });
+  }
+
+  it("a frame from a socket whose entry was dropped creates no entry", async () => { // @covers FR-01.86
+    const { h, mgr } = setup();
+    const old = mgr.attach("t1", () => undefined, () => undefined);
+    old(); // never started, no listener: dropped
+    expect(mgr.sessionOf("t1")).toBeUndefined();
+    expect((await mgr.handle("t1", { type: "send", text: "x" }, old.session))?.code).toBe("session_ended");
+    expect(mgr.sessionOf("t1")).toBeUndefined();
+    expect(h.children).toHaveLength(0);
+  });
+});
+
+describe("start cancellation and typed failures", () => {
+  it("a cancelled start answers start_cancelled, and the next start is not cancelled", async () => { // @covers FR-01.86
+    const { h, mgr } = setup();
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    const real = h.deps.findSession;
+    (h.deps as { findSession: unknown }).findSession = async (u: string) => { await gate; return real(u); };
+    const sending = mgr.handle("t1", { type: "send", text: "hi" });
+    await tick();
+    mgr.endTask("t1", "closed");
+    release();
+    expect((await sending)?.code).toBe("start_cancelled");
+    expect(await mgr.handle("t1", { type: "send", text: "again" })).toBeNull();
+    expect(h.children).toHaveLength(1);
+  });
+
+  it("a failure while preparing the launch (pastes folder, argv) is spawn_failed, not invalid_frame", async () => { // @covers FR-01.86
+    const { h, mgr } = setup();
+    (h.deps as { pastesDir: unknown }).pastesDir = () => { throw new Error("EACCES: no folder"); };
+    const r = await mgr.handle("t1", { type: "send", text: "hi" });
+    expect(r?.code).toBe("spawn_failed");
+    expect(h.children).toHaveLength(0);
+    expect(mgr.isLive("t1")).toBe(false);
+  });
+
+  it("a title with a newline is flattened by the chat argv, never an error", async () => { // @covers FR-01.86
+    const { h, mgr } = setup();
+    h.tasks.set("t1", { ...h.tasks.get("t1")!, title: "line one\nline two" });
+    expect(await mgr.handle("t1", { type: "send", text: "hi" })).toBeNull();
+    expect(h.calls[0]!.argv[h.calls[0]!.argv.indexOf("--name") + 1]).toBe("line one line two");
   });
 });
