@@ -1,0 +1,99 @@
+/*
+ * chatRefusalText — plain-language text for everything the chat can refuse or end on (FR-01.86,
+ * AC-10, E-3). One table per code family; each is a total Record over the mirrored union, so a new
+ * server code fails the type check here, and a test pins that every entry is non-empty. An unknown
+ * code (a newer server) gets the fallback, never a blank pane.
+ */
+import type { ChatEndReason, ChatErrorCode } from "../../types/chatWire";
+
+export const ERROR_TEXT: Record<ChatErrorCode, string> = {
+  chat_disabled: "Chat is switched off in the settings. Reload the page to see the task as a terminal.",
+  task_not_found: "This task no longer exists.",
+  task_cwd_unresolvable: "The task's folder cannot be found on this computer.",
+  origin_refused: "This page is not allowed to open a chat from where it is served.",
+  folder_not_trusted: "Claude does not trust this folder yet. Open it once in a terminal with Claude and accept the trust question, then try again.",
+  assistant_task: "This task belongs to an assistant and cannot be shown as a chat.",
+  codex_task: "Chat does not run Codex tasks yet.",
+  task_done: "This task is closed. Re-open it to chat again.",
+  terminal_session_running: "A terminal is running for this task. Stop that terminal session first, then try again.",
+  session_maybe_live_elsewhere: "This conversation was used a moment ago and may still be open in another terminal. Close it there, wait a few seconds and try again.",
+  chat_cli_unsupported: "The installed Claude Code is too old for chat. Update it and try again.",
+  cli_not_found: "Claude Code is not installed on this computer, or it cannot be found.",
+  spawn_failed: "Claude could not be started. Try again in a moment.",
+  chat_session_running: "A chat is already running for this task.",
+  invalid_frame: "The message could not be understood by the server.",
+  frame_too_large: "That message is too large to send.",
+  invalid_mode: "That permission mode is not available.",
+  invalid_model: "That model name is not valid.",
+  unknown_item: "That request is no longer there.",
+  already_decided: "That request was already answered.",
+  not_running: "Claude is not running yet.",
+  turn_running: "Claude is working. Change this between turns.",
+  image_not_allowed: "One of the images cannot be sent. Add it again.",
+  process_ended: "The Claude process has ended.",
+  session_ended: "This chat has ended.",
+  start_cancelled: "The start was cancelled.",
+  too_many_frames: "Too many things were sent at once. Wait a moment and try again.",
+};
+
+export const END_TEXT: Record<ChatEndReason, string> = {
+  process_ended: "The Claude process ended. Send a message to continue the conversation.",
+  closed: "The chat was closed. Send a message to continue.",
+  idle_timeout: "The chat was idle for too long and was stopped. Send a message to continue.",
+  server_shutdown: "The server was restarted. Send a message to continue the conversation.",
+  bypass_detected: "The chat was stopped because Claude left the permission mode it was asked to keep.",
+  chat_cli_incompatible: "The installed Claude Code does not match what chat expects. Update it and try again.",
+  task_closed: "The task was closed, so the chat was stopped.",
+  stopped: "The chat session was stopped. Send a message to start a new one.",
+  spawn_failed: "Claude could not be started. Try again in a moment.",
+};
+
+export const PASTE_TEXT: Record<string, string> = {
+  image_too_large: "That image is too large (8 MB at most).",
+  unsupported_image_type: "Only PNG, JPEG, WebP and GIF images can be added.",
+  path_guard_traversal: "The image could not be stored safely.",
+  path_guard_symlink_escape: "The image could not be stored safely.",
+  content_length_required: "The image could not be sent. Try again.",
+  invalid_multipart: "The image could not be sent. Try again.",
+  missing_image_field: "The image could not be sent. Try again.",
+  task_not_found: ERROR_TEXT.task_not_found,
+  task_cwd_unresolvable: ERROR_TEXT.task_cwd_unresolvable,
+  chat_disabled: ERROR_TEXT.chat_disabled,
+  operator_route_refused: "This page is not allowed to upload images from where it is served.",
+  internal_error: "The image could not be stored. Try again.",
+};
+
+export const ORIGIN_REASON_TEXT: Record<string, string> = {
+  sec_fetch_site_not_same_origin: "Chat only opens from the page the Command Center itself serves.",
+  sec_fetch_site_missing: "Chat only opens from the page the Command Center itself serves.",
+  origin_missing: "Chat only opens from the page the Command Center itself serves.",
+  origin_untrusted: "Chat is off while this Command Center trusts any address, or when this page is opened from an address it does not trust.",
+};
+
+const FALLBACK = "The chat cannot be opened right now.";
+
+export function errorText(code: string): string {
+  return (ERROR_TEXT as Record<string, string>)[code] ?? FALLBACK;
+}
+export function endText(reason: string | undefined): string {
+  return reason ? (END_TEXT as Record<string, string>)[reason] ?? "The chat has ended." : "The chat has ended.";
+}
+export function pasteText(code: string): string {
+  return PASTE_TEXT[code] ?? "The image could not be added.";
+}
+
+/** Refusals of the WebSocket upgrade that never change by waiting: the reconnect schedule stops on them (E-3). */
+const FINAL_UPGRADE = new Set(["task_not_found", "task_cwd_unresolvable", "folder_not_trusted", "chat_disabled", "operator_route_refused"]);
+
+export interface UpgradeRefusal { code: string; text: string; final: boolean }
+
+/** The answer of a plain GET of the socket route after a failed connect: a known refusal, or null (transient). */
+export function parseUpgradeRefusal(status: number, body: unknown): UpgradeRefusal | null {
+  if (status < 400 || typeof body !== "object" || body === null) return null;
+  const { error, reason, detail } = body as { error?: unknown; reason?: unknown; detail?: unknown };
+  if (typeof error !== "string" || !FINAL_UPGRADE.has(error)) return null;
+  let text = errorText(error);
+  if (error === "operator_route_refused") text = ORIGIN_REASON_TEXT[typeof reason === "string" ? reason : ""] ?? "This page is not allowed to open a chat.";
+  if (error === "folder_not_trusted" && typeof detail === "string" && detail !== "" && detail.length < 200) text = `${text} (${detail})`;
+  return { code: error, text, final: true };
+}

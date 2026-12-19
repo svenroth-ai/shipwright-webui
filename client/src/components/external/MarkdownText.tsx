@@ -23,6 +23,7 @@ import { useFileOpen, useFileTarget } from "./FileOpenContext";
 import { parseFileRef } from "../../lib/viewerTarget";
 import { AgentChip, useAgentLinks } from "./AgentLinkContext";
 import { AGENT_HREF_PREFIX, remarkAgentLinks } from "../../lib/remarkAgentLinks";
+import { CodeCopyButton } from "./CodeCopyButton";
 
 const MAX_CODE_LINES = 200;
 const MAX_LINE_LENGTH = 2000;
@@ -151,7 +152,37 @@ const COMPONENTS_WITH_TABLE_WRAP = {
   },
 };
 
+/**
+ * FR-01.86 E-15: ONE switch only the chat provides. On: a copy button at the block level of every fence
+ * (labelled or not, never Mermaid) and images rendered as links (nothing is fetched). Off (default): untouched.
+ */
+export const ChatMarkdownContext = createContext(false);
+
+interface HastNode { type?: string; value?: string; tagName?: string; properties?: { className?: unknown }; children?: HastNode[] }
+const hastText = (n: HastNode | undefined): string => (n ? (n.type === "text" ? n.value ?? "" : (n.children ?? []).map(hastText).join("")) : "");
+
+const COMPONENTS_FOR_CHAT = {
+  ...COMPONENTS_WITH_TABLE_WRAP,
+  pre(props: { children?: ReactNode; node?: HastNode }) {
+    const code = props.node?.children?.[0];
+    const raw = code?.properties?.className;
+    const classes = Array.isArray(raw) ? raw.map(String) : [];
+    if (classes.includes("language-mermaid")) return <pre>{props.children}</pre>;
+    return (
+      <div className="chat-codeblock">
+        <CodeCopyButton text={hastText(code).replace(/\n$/, "")} />
+        <pre>{props.children}</pre>
+      </div>
+    );
+  },
+  img(props: { src?: string | Blob; alt?: string; node?: unknown }) {
+    const href = typeof props.src === "string" ? props.src : "";
+    return href ? <a href={href} target="_blank" rel="noopener noreferrer" className="text-info underline">{props.alt || "image"}</a> : <span>{props.alt || "image"}</span>;
+  },
+};
+
 export function MarkdownText({ text, tableWrap = false }: Props) {
+  const inChat = useContext(ChatMarkdownContext);
   // Memoize the capped text so identical input produces the same string
   // reference across re-renders. capLineLengths builds a new string only
   // when lines exceed MAX_LINE_LENGTH, but the short-circuit path already
@@ -182,7 +213,7 @@ export function MarkdownText({ text, tableWrap = false }: Props) {
         // the tuple form is accepted at runtime. Cast to satisfy the
         // type-check without widening the module-level const.
         rehypePlugins={REHYPE_PLUGINS as never}
-        components={tableWrap ? COMPONENTS_WITH_TABLE_WRAP : REACT_MARKDOWN_COMPONENTS}
+        components={inChat ? COMPONENTS_FOR_CHAT : tableWrap ? COMPONENTS_WITH_TABLE_WRAP : REACT_MARKDOWN_COMPONENTS}
       >
         {capped}
       </ReactMarkdown>

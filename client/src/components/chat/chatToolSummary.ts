@@ -1,0 +1,105 @@
+/*
+ * chatToolSummary — human one-liners for tool calls and the headline of an activity group
+ * (FR-01.86, AC-2). Pure: items in, strings out; every table is covered by a test.
+ */
+import type { ChatItem } from "../../types/chatWire";
+
+type Tool = Extract<ChatItem, { kind: "tool" }>;
+export type Category = "read" | "edit" | "run" | "search" | "web" | "agent" | "plan" | "other";
+
+interface ToolWords { category: Category; running: string; done: string; field: string }
+
+const TOOLS: Record<string, ToolWords> = {
+  Read: { category: "read", running: "Reading", done: "Read", field: "file_path" },
+  NotebookRead: { category: "read", running: "Reading", done: "Read", field: "notebook_path" },
+  Write: { category: "edit", running: "Writing", done: "Wrote", field: "file_path" },
+  Edit: { category: "edit", running: "Editing", done: "Edited", field: "file_path" },
+  MultiEdit: { category: "edit", running: "Editing", done: "Edited", field: "file_path" },
+  NotebookEdit: { category: "edit", running: "Editing", done: "Edited", field: "notebook_path" },
+  Bash: { category: "run", running: "Running", done: "Ran", field: "command" },
+  Grep: { category: "search", running: "Searching for", done: "Searched for", field: "pattern" },
+  Glob: { category: "search", running: "Looking for", done: "Looked for", field: "pattern" },
+  WebFetch: { category: "web", running: "Fetching", done: "Fetched", field: "url" },
+  WebSearch: { category: "web", running: "Searching the web for", done: "Searched the web for", field: "query" },
+  Task: { category: "agent", running: "Running a sub-agent:", done: "Ran a sub-agent:", field: "description" },
+  TodoWrite: { category: "plan", running: "Updating the task list", done: "Updated the task list", field: "" },
+};
+
+const MAX_TARGET = 60;
+
+function clip(text: string): string {
+  const one = text.replace(/\s+/g, " ").trim();
+  return one.length <= MAX_TARGET ? one : `${one.slice(0, MAX_TARGET - 1)}...`;
+}
+
+/** The last path segment of a file path, either slash. */
+function baseName(path: string): string {
+  const parts = path.split("/").join("\\").split("\\");
+  return parts[parts.length - 1] || path;
+}
+
+export function toolCategory(name: string): Category {
+  return TOOLS[name]?.category ?? "other";
+}
+
+/** "Reading app.ts" while it runs, "Read app.ts" when done, "Used Foo" for a tool this screen does not know. */
+export function toolLine(tool: Pick<Tool, "name" | "input" | "status">): string {
+  const words = TOOLS[tool.name];
+  if (!words) return tool.status === "running" ? `Using ${tool.name}` : `Used ${tool.name}`;
+  const verb = tool.status === "running" ? words.running : words.done;
+  const raw = words.field ? tool.input[words.field] : undefined;
+  if (typeof raw !== "string" || raw === "") return verb;
+  const target = words.category === "read" || words.category === "edit" ? baseName(raw) : clip(raw);
+  return `${verb} ${target}`;
+}
+
+const PLURAL: Record<Exclude<Category, "plan">, [string, string]> = {
+  read: ["read 1 file", "read {n} files"],
+  edit: ["edited 1 file", "edited {n} files"],
+  run: ["ran 1 command", "ran {n} commands"],
+  search: ["searched once", "searched {n} times"],
+  web: ["made 1 web request", "made {n} web requests"],
+  agent: ["ran 1 sub-agent", "ran {n} sub-agents"],
+  other: ["used 1 other tool", "used {n} other tools"],
+};
+const ORDER: Category[] = ["read", "edit", "run", "search", "web", "agent", "plan", "other"];
+
+export interface GroupInfo {
+  headline: string;
+  running: boolean;
+  failed: boolean;
+}
+
+const capital = (s: string): string => (s === "" ? s : s[0]!.toUpperCase() + s.slice(1));
+
+/** The headline of a group of activity items. While a step runs it names it; when done it counts. */
+export function groupInfo(items: ChatItem[], liveTurn: boolean): GroupInfo {
+  let failed = false;
+  let current: string | null = null;
+  const counts = new Map<Category | "think" | "decision", number>();
+  for (const i of items) {
+    if (i.kind === "tool") {
+      if (i.status === "error") failed = true;
+      if (i.status === "running") current = toolLine(i);
+      const c = toolCategory(i.name);
+      counts.set(c, (counts.get(c) ?? 0) + 1);
+    } else if (i.kind === "thinking") {
+      if (!i.done && current === null) current = "Thinking";
+      counts.set("think", 1);
+    } else if (i.kind === "permission" || i.kind === "question" || i.kind === "plan") {
+      counts.set("decision", (counts.get("decision") ?? 0) + 1);
+    }
+  }
+  if (current !== null && liveTurn) return { headline: `${current}...`, running: true, failed };
+  const parts: string[] = [];
+  for (const c of ORDER) {
+    const n = counts.get(c) ?? 0;
+    if (n === 0) continue;
+    parts.push(c === "plan" ? "updated the task list" : PLURAL[c][n === 1 ? 0 : 1].replace("{n}", String(n)));
+  }
+  if (counts.has("think") && parts.length === 0) parts.push("thought it through");
+  const decisions = counts.get("decision") ?? 0;
+  if (decisions > 0) parts.push(decisions === 1 ? "1 decision" : `${decisions} decisions`);
+  const text = capital(parts.join(", ")) || "Activity";
+  return { headline: failed ? `${text} (a step failed)` : text, running: false, failed };
+}
