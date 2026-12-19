@@ -7,6 +7,7 @@ import path from "node:path";
 import { mkdtempSync, mkdirSync } from "node:fs";
 
 import type { ExternalTask } from "../core/sdk-sessions-store.js";
+import { PASTES_DIR } from "../terminal/image-paste.js";
 import { fakeSpawn, type FakeChatChild, type SpawnCall } from "./chat-fake-child.js";
 import type { ChatDeps } from "./chat-deps.js";
 
@@ -42,7 +43,7 @@ export function harness(over: Partial<ExternalTask> = {}): Harness {
     classifyAssistant: () => ({ kind: state.verdict }) as ReturnType<ChatDeps["classifyAssistant"]>,
     folderTrust: () => (state.trusted ? { trusted: true, by: "test" } : { trusted: false, reason: "not trusted" }),
     findSession: async () => (state.sessionMtime === null ? null : { mtimeMs: state.sessionMtime }),
-    pastesDir: () => ({ dir: path.join(cwd, ".shipwright-webui", "pastes"), central: false }),
+    pastesDir: () => ({ dir: path.join(cwd, PASTES_DIR), central: false }),
     resolveCli: () => state.cli,
     spawn,
     env: () => ({ PATH: "x" }),
