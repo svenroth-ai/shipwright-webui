@@ -1,0 +1,87 @@
+{
+  "section": "iterate-2026-12-19-chat-engine-server",
+  "reviewed_commit": "c6efee4eb3d5cd54ed2bfb89023005274dc3aa2c",
+  "review": [
+    {
+      "severity": "high",
+      "category": "correctness",
+      "file": "server/src/chat/chat-manager.ts",
+      "line": 217,
+      "finding": "Open sockets can end up attached to a session the manager has already dropped. chat-ws.ts subscribes once, at onOpen, to the Entry that exists then. When endTask sets discardOnExit, the entry is deleted by onExit (line 217, which deletes even when listeners are attached), by the start's finally (line 131) or by endTask itself (line 244). The socket stays open and subscribed to that dead session, but its next frame goes to manager.handle(taskId), and this.entry(taskId) creates a NEW Entry and ChatSession that nobody listens to. Reachable paths: backlog (endChatForTask 'task_closed', but the state stays draft so a start is allowed again), POST /api/terminal/:id/close and every other pty.kill ('stopped' through the kill wrapper), and wake-close / session-start kills. The user types into an open socket, a hidden claude child starts, and every frame goes to the unattached session. A permission or question request in that hidden session keeps hasPending() true, so sweepIdle never reaps it, and isLive stays true. The terminal launch for the task then answers 409 chat_session_running indefinitely. chat-manager.fixes.test.ts 'detach identity' shows the split (the old listener stays on the old session while children[1] runs on a new one) but only asserts registry state.",
+      "suggestion": "When an entry is discarded, close its attached sockets: let the session carry a close callback per listener, or give the manager a per-entry 'closed' frame followed by a 1000/4000 close, so the client reconnects and gets a fresh snapshot. Alternatively, have chatWsEvents bind to the entry identity and refuse frames ('session_ended') once manager.sessionOf(taskId) is no longer the session it attached to. Add a test that sends after backlog and after a 'stopped' kill on the same socket and asserts that either the socket is closed or no child is spawned."
+    },
+    {
+      "severity": "medium",
+      "category": "security",
+      "file": "server/src/chat/chat-session.ts",
+      "line": 192,
+      "finding": "With remember:true, the CLI's permission_suggestions are forwarded verbatim as updatedPermissions (encodeAllow, chat-protocol.ts:209). The CLI's suggestions include addRules/addDirectories with destination 'localSettings' or 'projectSettings', which persist rules into the user's repo settings. The spec's Out of Scope limits remembering to the CLI's 'accept edits for this session'. A setMode suggestion is not checked against the mode allowlist either (E-4). The mode change it causes also goes unseen: system/status lines carry permissionMode but are in IGNORED_SYSTEM (chat-protocol.ts:52), so bypass detection runs only on the next turn's init, and meta.mode in the snapshot is stale until then (AC-7: 'the snapshot reflects the values the CLI confirms').",
+      "suggestion": "Filter the forwarded suggestions: keep only destination === 'session', and drop any setMode whose mode fails isChatMode. Parse system/status permissionMode: feed it to setConfirmed, and end the session with bypass_detected when it is bypassPermissions, as the init path does. Add unit tests for a suggestion with destination 'localSettings', a setMode bypassPermissions suggestion, and a status line reporting bypassPermissions."
+    },
+    {
+      "severity": "medium",
+      "category": "architecture",
+      "file": "server/src/chat/chat-manager.ts",
+      "line": 115,
+      "finding": "DO-NOT #10 says path guards are realpath + path.relative, not startsWith. imageInPastes validates the client-supplied image path with a lowercased startsWith plus a '..' substring check. On case-sensitive filesystems that accepts a different directory whose path differs only in case. It also compares against a non-realpath dir in the central case (chat-wiring.ts:70 path.join(central, 'pastes')), while savePastedImage returns a realpath (image-paste.ts realPathGuard). A central data dir under a symlink or junction would therefore have its own pasted images refused as image_not_allowed.",
+      "suggestion": "Validate with core/path-guard.ts (realPathGuard(root, p) against the same root savePastedImage uses: centralDir, or the realpath cwd plus PASTES_DIR) and drop the hand-rolled normalisation."
+    },
+    {
+      "severity": "medium",
+      "category": "security",
+      "file": "server/src/chat/chat-cli.ts",
+      "line": 51,
+      "finding": "E-18 says the override value is [node, <absolute path inside fixtures>], and the file header says the variable 'can never turn the server into a runner of arbitrary programs'. The code validates only the script element. The program element is passed to spawn unchecked, so ['C:/any/program.exe', '<fixtures>/fake-claude.mjs'] runs any program on an isolated loopback stack.",
+      "suggestion": "Require file === process.execPath (or a realpath-equal node binary) and refuse otherwise with the same boot warning. Add a chat-guard/chat-cli test case for a non-node program."
+    },
+    {
+      "severity": "low",
+      "category": "correctness",
+      "file": "server/src/chat/chat-manager.ts",
+      "line": 139,
+      "finding": "The cancel flag is reset inside start(), which runs one microtask after ensureProcess registered the starting entry. An endTask that lands in that gap has its cancel wiped and the start spawns a child for an ended task. The window is narrow today, but the invariant belongs where the entry is registered. The cancelled start also refuses with 'task_done' even when the reason was 'stopped' (terminal close), and the task is not done.",
+      "suggestion": "Set e.cancelled = false in ensureProcess, right before assigning e.starting, and refuse a cancelled start with a neutral code (e.g. 'session_ended' or 'start_cancelled')."
+    },
+    {
+      "severity": "low",
+      "category": "correctness",
+      "file": "server/src/chat/chat-manager.ts",
+      "line": 187,
+      "finding": "launch() runs mkdirSync(dir) and buildChatArgv (normalizeTitle throws on a newline in the title) outside the try that converts errors to ChatRefusal. A plain Error escapes handle() and reaches the client as code 'invalid_frame' with message 'internal error', a misleading code for a start that failed.",
+      "suggestion": "Wrap the whole synchronous prelude after the pty re-check in the try, mapping failures to ChatRefusal('spawn_failed', ...)."
+    },
+    {
+      "severity": "low",
+      "category": "readability",
+      "file": "server/src/terminal/pty-gate-compose.ts",
+      "line": 8,
+      "finding": "The header says the chat verdict is composed with the assistant gate 'in either order, never replacing it'. The code only composes gates installed AFTER composeChatGate: a gate set before it is overwritten, because 'other' starts as null and PtyManager has no getter for the gate. The order holds today (wireChat runs before wireAssistantStart) but the comment overstates the guarantee.",
+      "suggestion": "Either correct the comment to 'gates installed after this call', or expose the current gate (e.g. a getCreateGate()) and seed 'other' from it."
+    },
+    {
+      "severity": "low",
+      "category": "correctness",
+      "file": "server/src/chat/chat-reducer.ts",
+      "line": 174,
+      "finding": "onResult calls clearQueued(), which unflags every queued user message, including ones the CLI has not started yet. The next turn's user replay then finds nothing to dequeue. The client briefly shows a waiting message as accepted.",
+      "suggestion": "Only dequeue on user replay (dequeueUser) and leave queued items flagged across a result, or clear them only on end/interrupt."
+    },
+    {
+      "severity": "low",
+      "category": "security",
+      "file": "client/e2e/flows/chat-engine-ws.spec.ts",
+      "line": 103,
+      "finding": "trustFolder rewrites os.homedir()/.claude.json. If the file fails to parse it falls back to {} and overwrites the whole file with only the test entry. It is safe today only because playwright.config.ts refuses non-isolated runs. The spec carries no guard of its own, unlike lead-inventory-page.spec.ts, and playwright.iterate.config.ts has no equivalent refusal.",
+      "suggestion": "Skip/throw unless SHIPWRIGHT_E2E_ISOLATED === '1' and homedir() is under os.tmpdir() (reuse helpers/leads-home-guard), and never overwrite on a parse failure."
+    },
+    {
+      "severity": "low",
+      "category": "readability",
+      "file": "server/src/core/launcher-argv.ts",
+      "line": 162,
+      "finding": "Reducibility D (non-blocking, Goal B): launchFlagTokens re-states the flag order that renderPowershell / renderCmd / renderPosix each also inline (--add-dir, resume/fork, --name, the --plugin-dir loop). The 'cannot drift' claim of the split therefore rests on four copies of the order. Removing the three inline sequences saves about 12 LOC. The existing launcher tests pin the command strings, so they stay green.",
+      "suggestion": "Give launchFlagTokens a quoter parameter and have the three renderers call it, keeping appendPermissionPerimeter in its current position (e.g. a flag for the perimeter insertion point)."
+    }
+  ],
+  "notes": "Architecture rules check: .shipwright/agent_docs/conventions.md has no shipwright:architecture-rules block, so no profile rules were checked. I checked the CLAUDE.md rules directly: rule 1, DO-NOT #5, #6, #7, #10, #17, #19, and the 300-line limit (all new files are under 300). I checked the earlier external-review fixes and they hold: async spawn error without pid releases the lock, post-spawn failure kills and ends, the launch mark is shared, upgrade refusals answer 404/403, the buffer watch runs, and stop with nothing to stop is a no-op. The one-writer synchronous re-checks on both sides (chat launch() vs the PtyManager.spawn wrapper) close E-6. Remaining gap: the HIGH finding, where sockets stay attached to discarded sessions. The PtyManager's internal kill callers (idle reaper, killAll) now also go through the kill wrapper; this is harmless because a task with a pty cannot have a live chat. No external LLM review run from this agent."
+}

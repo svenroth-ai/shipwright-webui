@@ -1,0 +1,81 @@
+{
+  "stage": "doubt",
+  "gating": "advisory-must-address",
+  "reviewed_commit": "c8984cd8581707c324972c8f3957c1ddfe4c457c",
+  "trigger": "async process lifecycle and concurrency, a one-writer invariant shared across modules, a request guard in front of a process starter, an irreversible side effect (a child process writing to the Claude session JSONL)",
+  "doubts": [
+    {
+      "severity": "medium",
+      "lens": "concurrency & ordering / boundary & contract",
+      "claim_under_doubt": "5. Memory per socket is bounded, and a client can always load its chat",
+      "disproof_attempt": "The session budget is CHAT_LIMITS.sessionBudgetBytes = 8 MiB, but a socket is closed with 1013 once ws bufferedAmount > clientBufferBytes = 4 MiB (chat-limits.ts:10,18). On attach, ChatSession.subscribe sends the full snapshot at once (chat-session.ts:63-66 -> chat-ws.ts sendFrame). closeIfTooSlow runs BEFORE that send, when the buffer is still 0, so the whole snapshot is queued. measure() counts only text bytes, and JSON escaping adds more on top. A session with more than ~4 MiB retained therefore sits above the cap right after the snapshot. The next live frame (any streaming delta), or the 5 s startBufferWatch tick, closes the socket on any link that cannot drain 4+ MiB within that window, for example a phone over the tailnet. The client reconnects, gets the same snapshot, and is closed again: a reconnect loop, and the chat never loads on a slow link.",
+      "file": "server/src/chat/chat-ws.ts",
+      "what_would_resolve_it": "Exempt the snapshot from the cap (e.g. measure bufferedAmount relative to the snapshot's size, or wait for drain after the snapshot before checking), or send the snapshot in chunks, or keep sessionBudgetBytes clearly below clientBufferBytes. Add a test where the snapshot is larger than the cap and the socket stays open."
+    },
+    {
+      "severity": "medium",
+      "lens": "hidden coupling & blast radius",
+      "claim_under_doubt": "5. Memory per session is bounded",
+      "disproof_attempt": "(a) Budget passes (chat-budget.ts:63-67) only stub tool results, user/assistant/thinking text, and finished tool inputs. A permission, plan or question that is DECIDED or EXPIRED keeps its full `input` and `suggestions` forever: no pass touches those kinds, even though measure() counts them. A Write or Edit permission carries the whole file content in `input`; a plan item keeps `plan` plus an uncapped `input`. Each approved 500 KB Write adds 500 KB that can never be evicted. Once those bytes alone exceed 8 MiB, the budget is permanently over the cap, and every later add or patch (every streaming delta) rescans all items in three passes. (b) CliEventReducer.toolJson (up to 1 Mi chars per tool, chat-reducer.ts:23,92) is freed only on content_block_stop. An interrupt or a child exit during a tool-input stream leaves that buffer behind, and it sits outside the budget. Reducer.streamed gets one entry per message_start and is never pruned. The reducer lives as long as the session, including across revive().",
+      "file": "server/src/chat/chat-budget.ts",
+      "what_would_resolve_it": "Add a pass that stubs input/suggestions/plan of non-pending permission, plan and question items. Clear toolJson, blockItem and streamed on result, interrupt and end. Add a test: N approved large-input permissions keep retainedBytes <= cap."
+    },
+    {
+      "severity": "medium",
+      "lens": "reversibility / concurrency & ordering",
+      "claim_under_doubt": "4. A task is never left blocked; 2. chat is unreachable while the setting is off",
+      "disproof_attempt": "(a) sweepIdle (chat-manager.ts:281-287) never reaps a child while `session.hasPending()` or `isRunning` is true, and has no ceiling. A user who closes the tab while a permission is pending leaves the child waiting forever on an answer nobody can give. isLive stays true, so the terminal WS goes replay-only (refusesShellCreate via the composed gate) and every Launch, start-in-terminal and assistant-work call answers chat_session_running, with no time limit. The terminal side deliberately kills an interactive-waiting pty at its idle ceiling; chat exempts exactly that case. (b) Nothing ends live chats when taskView flips from chat to terminal: settings.ts only validates the value, and the guard runs only at upgrade. An open socket keeps steering the child after the switch. Once that socket closes, the guard refuses a new chat socket (chat_disabled), so the user cannot even send `stop`, and the terminal stays replay-only. There is also no explicit 'end chat' frame. The only ways out are closing or deleting the task, or POST /api/terminal/:id/close (which works only because the pty.kill wrapper calls endTask).",
+      "file": "server/src/chat/chat-manager.ts",
+      "what_would_resolve_it": "Put a hard ceiling on a child with no listener even when a request is pending (expire it, then end the session). End every chat (endTask 'stopped') when taskView is set away from 'chat'. Consider a client `end` frame. Or rebut: name the supported escape hatch, state it in the spec, and test it."
+    },
+    {
+      "severity": "low",
+      "lens": "boundary & contract",
+      "claim_under_doubt": "1. Chat and terminal never run on the same session, including after errors (known-limitation text: a hard crash is 'bounded by E-21 and E-7')",
+      "disproof_attempt": "E-7 (the JSONL-touched-in-the-last-30s refusal) is checked only in checkStart (chat-checks.ts:66-69). No terminal entry point consults it. After a hard server stop (taskkill /F as in the CLAUDE.md troubleshooting recipe, or a tsx-watch restart on Windows), the process.on('exit') killAll never runs and the chat child is orphaned. It lives until it notices stdin EOF or EPIPE, possibly finishing its current turn first. The new server's terminal Launch has no check against it, so two writers can share the session for that window. Separately, E-7 does not protect against the documented copy-command flow: a user idle for 31 s in their own `claude --resume` terminal does not block a chat start. This is a judgement call, since E-7 is a spec decision.",
+      "file": "server/src/chat/chat-checks.ts",
+      "what_would_resolve_it": "Fix the wording of the known limitation (E-7 only guards chat starts), or record chat child pids at spawn and reap or refuse on boot like the PTY-host stranded guard. Optionally apply the same recent-write check to the terminal Launch."
+    },
+    {
+      "severity": "low",
+      "lens": "concurrency & ordering",
+      "claim_under_doubt": "4. A hung child can always be stopped",
+      "disproof_attempt": "Between spawn and system/init the status is 'starting'. The `stop` frame is a silent no-op unless isRunning or hasPending (chat-frames.ts:40). A child that hangs before init (a slow MCP server, a network stall) cannot be interrupted from the chat. Also, a message sent while the status is 'starting' is not marked queued.",
+      "file": "server/src/chat/chat-frames.ts",
+      "what_would_resolve_it": "When the status is 'starting', make stop kill the child (end with 'stopped'), or document that it does nothing."
+    },
+    {
+      "severity": "low",
+      "lens": "boundary & contract",
+      "claim_under_doubt": "6. A pending request is never lost",
+      "disproof_attempt": "CliEventReducer.onRequest drops a can_use_tool request without a trace when any item already has that id (chat-reducer.ts:150). Item ids share one namespace with tool_use ids and message:index ids, and items survive revive() into a new child. If a CLI version ever reuses a request id, or uses the tool_use_id as request_id (that tool item already exists from content_block_start), the request is never shown and the CLI waits forever.",
+      "file": "server/src/chat/chat-reducer.ts",
+      "what_would_resolve_it": "Key pending items by a namespaced id (e.g. `req:<request_id>`) and drop only an exact duplicate PENDING request. Or rebut by citing the live-contract evidence for the request_id format."
+    },
+    {
+      "severity": "low",
+      "lens": "hidden coupling & blast radius",
+      "claim_under_doubt": "5. Memory per socket is bounded (inbound)",
+      "disproof_attempt": "chat-ws.ts chains every inbound message onto `chain` with no depth cap. While a start awaits (preflight, findSession), each queued frame keeps its raw string of up to 256 KiB, and frames keep executing after onClose. The 256 KiB check runs after `ws` has buffered the whole message: createNodeWebSocket is built without maxPayload (index.ts:597), so the `ws` default of 100 MiB applies. Reachable only from the app's own origin or a forged local client.",
+      "file": "server/src/chat/chat-ws.ts",
+      "what_would_resolve_it": "Cap the number of in-flight frames per socket (refuse or close past N), and skip queued frames after close. Optionally set maxPayload for the chat upgrade."
+    },
+    {
+      "severity": "low",
+      "lens": "boundary & contract",
+      "claim_under_doubt": "E-17: an unverified or unsupported CLI is detected on every start",
+      "disproof_attempt": "cliVersionOf caches the version by binary path for the whole server run (chat-cli-version.ts:33-42). Claude Code's native installer updates the binary in place at the same path, so after an auto-update the cached verdict stays 'ok' and an incompatible CLI starts without the unsupported refusal or the unverified notice. Only the init-shape check and the diagnostics remain.",
+      "file": "server/src/chat/chat-cli-version.ts",
+      "what_would_resolve_it": "Key the cache by path plus mtime and size of the realpath target, or re-probe after a chat_cli_incompatible end."
+    },
+    {
+      "severity": "low",
+      "lens": "boundary & contract",
+      "claim_under_doubt": "7. Existing routes answer as before, and a chat refusal is a 409",
+      "disproof_attempt": "If the pty.spawn wrapper throws PtyCreateRefusedError('chat_session_running') inside start-route.ts:313, the catch (318-330) has no branch for it and answers 500 pty_spawn_failed. The terminal routes were updated to map it to 409. The window is narrow because liveTerminal re-checks synchronously at line 283, but the contract differs from the other entry points.",
+      "file": "server/src/external/assistant-start/start-route.ts",
+      "what_would_resolve_it": "Map PtyCreateRefusedError with reason chat_session_running to 409 there too."
+    }
+  ],
+  "summary": "Attacked all four lenses against claims 1-7. These held up: in-process one-writer (isLive is set synchronously, launch re-checks the pty state synchronously, the spawn wrapper and the composed gate cover the Claude spawn routes, endTask during a start is honoured), argv and permission mode (fixed --permission-mode, set_mode validated first, unsafe suggestions filtered, required option values stop dash-prefixed values from becoming flags, the CLI override is gated), the origin guard on the WS upgrade and the paste route, never crashing on garbage or broken pipes, and stale-socket answers (bound-session check). 3 medium doubts: a snapshot larger than the 4 MiB client buffer cap causes a reconnect loop on slow links; decided permission, plan and question payloads plus reducer buffers sit outside the session budget; a child with a pending request is never reaped, and flipping the setting off leaves a live chat that cannot be reached while it blocks the terminal. 6 low doubts. The implementer must fix or rebut each in writing before commit."
+}

@@ -1,0 +1,100 @@
+{
+ "stage": "spec-compliance",
+ "verdict": "PASS",
+ "reviewed_commit": "c6efee4eb3d5cd54ed2bfb89023005274dc3aa2c",
+ "spec_citations": [],
+ "summary": "Round 2: PASS. (1) The round-1 blocker is closed. chat-frames.ts calls ChatSession.checkMode (and checkModel) before the not_running and turn_running checks. So bypassPermissions now always answers invalid_mode and nothing is written to the CLI. chat-manager.fixes.test.ts pins this both with no process and during a running turn. (2) E-9 is met. E-9 asks only for an HTTP refusal at upgrade. The new middleware in routes.ts:44-48 refuses before the upgrade starts: unknown task 404, unusable folder 404, untrusted folder 403. Setting off and the request guard still answer 403 from d.guard. That node-ws sends only a status line with no body does not break any spec wording. The code is still readable from a plain GET of the same route, and routes.test.ts tests both. (3) E-13 / AC-6 is acceptable. E-13 sharpens AC-6 with a per-session budget of 8 MiB. If only tool bodies could become stubs, a session made mostly of text could grow past that budget without limit. The change is recorded in the spec (section 'Deviations found during build and review', L87). Pending permission, question and plan items, notices and an item still streaming are never evicted (chat-budget.ts:162-166). Eviction cannot change what Claude receives: addUserMessage encodes the local `clean` text, not the item text (chat-session.ts:179-181), and permission and plan answers read items that are never evicted. Not covered by the disclosure: tool inputs are also stubbed (third pass). E-13's 'tool bodies' already covers that. (4) E-5 / assistant-work is a disclosed deviation and not blocking. session-start.ts:112 refuses without spawning when a chat is live, and route-races.test.ts now tests this. The code stays start_failed because the published contract (server/src/contracts/assistant-work.contract.json:32) pins it. This is recorded in the spec (L88) and in regression_guards.md fix (g); round 1 already judged it non-blocking. Wording point, optional: E-5 at L106 still names assistant-work under chat_session_running; a pointer from E-5 to L88 would remove the internal contradiction. (5) I found nothing the fixes broke against the spec. Checked: the cancel flag plus the task_done check right before the spawn (E-6, E-12); the exact size and mtime fingerprint for E-7; the shared launch mark (E-3, same store patch + persist as legacy-fallback-branch.ts); the buffer watch timer (E-13 'stays over 4 MiB'); the live test now running on the production buildChatArgv (E-21 still proves every fixed flag); an async spawn error releasing the task (AC-10). 'stop' with nothing to interrupt is a no-op, which does not conflict with AC-7. The `stopped` reason for a terminal kill is an addition beyond E-12, disclosed at L89, and harmless. Code-reviewer may run.",
+ "ac_verdicts": [
+  {
+   "ac": "item-1",
+   "verdict": "matches",
+   "diff_location": "server/src/chat/routes.ts:39",
+   "reason": "The guard answers 403 chat_disabled for taskView absent or terminal before the upgrade; routes.test.ts asserts 403 and no child.",
+   "weakens": false
+  },
+  {
+   "ac": "item-2",
+   "verdict": "matches",
+   "diff_location": "server/src/chat/chat-manager.ts:124-133",
+   "reason": "A single in-flight start spawns one argv-array child from buildChatArgv with session, --name, --add-dir and plugin dirs; a second attach joins the same entry.",
+   "weakens": false
+  },
+  {
+   "ac": "item-3",
+   "verdict": "matches",
+   "diff_location": "server/src/chat/chat-session.ts:97-104",
+   "reason": "Deltas travel as item_updated appendText on one stable item id, and the turn ends with turn_end carrying usage; the budget change only adds accounting.",
+   "weakens": false
+  },
+  {
+   "ac": "item-4",
+   "verdict": "matches",
+   "diff_location": "server/src/chat/chat-session.ts:184-189",
+   "reason": "Allow and deny encode the original input or a message, the item is marked decided, and pending items have no timer and are never evicted by the budget.",
+   "weakens": false
+  },
+  {
+   "ac": "item-5",
+   "verdict": "matches",
+   "diff_location": "server/src/chat/chat-session.ts:184-210",
+   "reason": "Answers go back as updatedInput with questions and answers keyed by question text; a plan is approved or kept in planning; pending question and plan items are excluded from eviction.",
+   "weakens": false
+  },
+  {
+   "ac": "item-6",
+   "verdict": "matches",
+   "diff_location": "server/src/chat/chat-budget.ts:162-166",
+   "reason": "A connecting socket gets one snapshot, pending items included, then live frames; the doubt is that past 8 MiB the oldest finished text becomes stubs, which the spec discloses at L87 as the E-13 budget.",
+   "weakens": false
+  },
+  {
+   "ac": "item-7",
+   "verdict": "matches",
+   "diff_location": "server/src/chat/chat-frames.ts:38-54",
+   "reason": "Interrupt keeps the session usable, mode and model are forwarded between turns and shown as the CLI confirms them, and bypassPermissions is now refused with invalid_mode before every state check, with nothing written.",
+   "weakens": false
+  },
+  {
+   "ac": "item-8",
+   "verdict": "matches",
+   "diff_location": "server/src/chat/chat-manager.ts:181-187",
+   "reason": "Chat refuses with terminal_session_running when a pty exists or is stopping, re-checked right before the spawn; terminal entry points answer chat_session_running; assistant-work refuses without spawning (disclosed code start_failed).",
+   "weakens": false
+  },
+  {
+   "ac": "item-9",
+   "verdict": "matches",
+   "diff_location": "server/src/chat/routes.ts:44-48",
+   "reason": "Unknown task 404 task_not_found, untrusted folder 403 folder_not_trusted and a foreign or missing origin 403 are refused at upgrade; assistant, Codex and done tasks are refused at start with their own codes; no spawn in any case.",
+   "weakens": false
+  },
+  {
+   "ac": "item-10",
+   "verdict": "matches",
+   "diff_location": "server/src/chat/chat-process.ts:75-89",
+   "reason": "Shutdown, the child's own exit (now also an async spawn error) and the idle reaper end the process tree and tell clients why.",
+   "weakens": false
+  },
+  {
+   "ac": "item-11",
+   "verdict": "matches",
+   "diff_location": "server/src/chat/chat-cli-contract.live.test.ts:241-242",
+   "reason": "The gated live test now runs the production argv and still covers two turns, allow, deny, question, interrupt, mode change and a slash command, each step named.",
+   "weakens": false
+  },
+  {
+   "ac": "item-12",
+   "verdict": "matches",
+   "diff_location": "server/src/chat/chat-reducer.ts:83-90",
+   "reason": "Unknown or non-JSON lines stay counted bounded diagnostics; the new 1 MiB tool-JSON cap leaves an over-long input empty instead of crashing.",
+   "weakens": false
+  },
+  {
+   "ac": "item-13",
+   "verdict": "matches",
+   "diff_location": "server/src/chat/routes.ts:58-86",
+   "reason": "The route calls the shared savePastedImage with the same cap, magic-byte check and central-dir rule, returns the path and creates no pty.",
+   "weakens": false
+  }
+ ]
+}

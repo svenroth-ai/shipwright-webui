@@ -1,0 +1,399 @@
+{
+  "unattended": false,
+  "resolved_items": [
+    {
+      "kind": "add",
+      "new_fr": {
+        "id": "FR-01.86",
+        "title": "Chat with Claude inside a task"
+      },
+      "new_text": "Given the task view setting is absent or set to terminal, when a browser asks to open a chat for a task, then the server refuses and starts no Claude process.",
+      "files": [
+        "server/src/chat/routes.ts"
+      ],
+      "owner_fr": "FR-01.86",
+      "decided_by": "auto",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "new_fr": {
+        "id": "FR-01.86",
+        "title": "Chat with Claude inside a task"
+      },
+      "new_text": "Given the task view setting is chat and a task that was never launched, when the first chat message is sent, then the server starts exactly one Claude process for that task with the session, title, working folder and plugin folders the task already carries, and a second browser window joins the same process.",
+      "files": [
+        "server/src/chat/chat-manager.ts"
+      ],
+      "owner_fr": "FR-01.86",
+      "decided_by": "auto",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "new_fr": {
+        "id": "FR-01.86",
+        "title": "Chat with Claude inside a task"
+      },
+      "new_text": "Given a running chat, when Claude writes an answer, then the text reaches the browser piece by piece as one growing message and the end of the turn is announced with its usage figures.",
+      "files": [
+        "server/src/chat/chat-session.ts"
+      ],
+      "owner_fr": "FR-01.86",
+      "decided_by": "auto",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "new_fr": {
+        "id": "FR-01.86",
+        "title": "Chat with Claude inside a task"
+      },
+      "new_text": "Given Claude asks for permission to use a tool, when the user allows or denies it, then Claude receives exactly that decision, the request is shown as decided, and a request nobody answers waits without expiring.",
+      "files": [
+        "server/src/chat/chat-session.ts"
+      ],
+      "owner_fr": "FR-01.86",
+      "decided_by": "auto",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "new_fr": {
+        "id": "FR-01.86",
+        "title": "Chat with Claude inside a task"
+      },
+      "new_text": "Given Claude asks the user a question with options or presents a plan for approval, when the user answers, then Claude receives the chosen options or typed text for each question, or the approval or refusal of the plan.",
+      "files": [
+        "server/src/chat/chat-session.ts"
+      ],
+      "owner_fr": "FR-01.86",
+      "decided_by": "auto",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "new_fr": {
+        "id": "FR-01.86",
+        "title": "Chat with Claude inside a task"
+      },
+      "new_text": "Given a running chat, when a browser connects or reconnects, then it first receives the whole conversation so far, including requests and questions that are still open, and then the live updates.",
+      "files": [
+        "server/src/chat/chat-ws.ts"
+      ],
+      "owner_fr": "FR-01.86",
+      "decided_by": "auto",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "new_fr": {
+        "id": "FR-01.86",
+        "title": "Chat with Claude inside a task"
+      },
+      "new_text": "Given a running chat, when the user stops the current turn or changes the model or the permission mode, then the turn is interrupted and the chat stays usable, the change is confirmed by Claude before it is shown, and a request to skip all permission checks is refused.",
+      "files": [
+        "server/src/chat/chat-ws.ts"
+      ],
+      "owner_fr": "FR-01.86",
+      "decided_by": "auto",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "new_fr": {
+        "id": "FR-01.86",
+        "title": "Chat with Claude inside a task"
+      },
+      "new_text": "Given a task, when a chat is requested while its terminal is running, or a terminal launch is requested while its chat is running, then the second one is refused with a clear reason and nothing is started.",
+      "files": [
+        "server/src/chat/chat-manager.ts"
+      ],
+      "owner_fr": "FR-01.86",
+      "decided_by": "auto",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "new_fr": {
+        "id": "FR-01.86",
+        "title": "Chat with Claude inside a task"
+      },
+      "new_text": "Given a task that belongs to an assistant, runs on Codex, is done, sits in a folder Claude has not been trusted in, or does not exist, or a request from a web origin that is not allowed, when a chat is requested, then the server refuses with a reason specific to that case and starts no Claude process.",
+      "files": [
+        "server/src/chat/routes.ts"
+      ],
+      "owner_fr": "FR-01.86",
+      "decided_by": "auto",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "new_fr": {
+        "id": "FR-01.86",
+        "title": "Chat with Claude inside a task"
+      },
+      "new_text": "Given running chats, when the server shuts down, a chat process ends on its own, or a chat sits unused with no browser attached past the idle limit, then the process and its child processes are ended and connected browsers are told why the chat ended.",
+      "files": [
+        "server/src/chat/chat-manager.ts"
+      ],
+      "owner_fr": "FR-01.86",
+      "decided_by": "auto",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "new_fr": {
+        "id": "FR-01.86",
+        "title": "Chat with Claude inside a task"
+      },
+      "new_text": "Given the installed Claude Code program, when the maintainer runs the chat contract check, then it proves two turns in one process, an allowed and a denied permission request, an answered question, an interrupt, a permission mode change and a slash command sent as a message, and a failure names the step that broke.",
+      "files": [
+        "server/src/chat/chat-cli-contract.live.test.ts"
+      ],
+      "owner_fr": "FR-01.86",
+      "decided_by": "auto",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "new_fr": {
+        "id": "FR-01.86",
+        "title": "Chat with Claude inside a task"
+      },
+      "new_text": "Given a running chat, when Claude Code prints a line the server does not understand, then the chat keeps running and the line is kept as a short diagnostic note instead of breaking the conversation.",
+      "files": [
+        "server/src/chat/chat-protocol.ts"
+      ],
+      "owner_fr": "FR-01.86",
+      "decided_by": "auto",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "new_fr": {
+        "id": "FR-01.86",
+        "title": "Chat with Claude inside a task"
+      },
+      "new_text": "Given a chat, when the user attaches an image, then the image is stored with the same size limit, the same file type check and in the same place as an image pasted into the terminal, the saved location is returned, and nothing is typed into any session.",
+      "files": [
+        "server/src/chat/routes.ts"
+      ],
+      "owner_fr": "FR-01.86",
+      "decided_by": "auto",
+      "confirmed": false
+    }
+  ],
+  "ac_decisions": [
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto-assigned",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "unconfirmed": true,
+      "assigned_fr": "FR-01.86",
+      "created_fr": true,
+      "note": "new requirement FR-01.86 \"Chat with Claude inside a task\" for the new criterion \"Given the task view setting is absent or set to terminal, when a browser asks to open a chat for a task, then the server refuses and starts no Claude process.\"",
+      "decided_by": "auto",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto-assigned",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "unconfirmed": true,
+      "assigned_fr": "FR-01.86",
+      "created_fr": true,
+      "note": "new requirement FR-01.86 \"Chat with Claude inside a task\" for the new criterion \"Given the task view setting is chat and a task that was never launched, when the first chat message is sent, then the server starts exactly one Claude proces...\"",
+      "decided_by": "auto",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto-assigned",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "unconfirmed": true,
+      "assigned_fr": "FR-01.86",
+      "created_fr": true,
+      "note": "new requirement FR-01.86 \"Chat with Claude inside a task\" for the new criterion \"Given a running chat, when Claude writes an answer, then the text reaches the browser piece by piece as one growing message and the end of the turn is announ...\"",
+      "decided_by": "auto",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto-assigned",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "unconfirmed": true,
+      "assigned_fr": "FR-01.86",
+      "created_fr": true,
+      "note": "new requirement FR-01.86 \"Chat with Claude inside a task\" for the new criterion \"Given Claude asks for permission to use a tool, when the user allows or denies it, then Claude receives exactly that decision, the request is shown as decide...\"",
+      "decided_by": "auto",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto-assigned",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "unconfirmed": true,
+      "assigned_fr": "FR-01.86",
+      "created_fr": true,
+      "note": "new requirement FR-01.86 \"Chat with Claude inside a task\" for the new criterion \"Given Claude asks the user a question with options or presents a plan for approval, when the user answers, then Claude receives the chosen options or typed t...\"",
+      "decided_by": "auto",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto-assigned",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "unconfirmed": true,
+      "assigned_fr": "FR-01.86",
+      "created_fr": true,
+      "note": "new requirement FR-01.86 \"Chat with Claude inside a task\" for the new criterion \"Given a running chat, when a browser connects or reconnects, then it first receives the whole conversation so far, including requests and questions that are ...\"",
+      "decided_by": "auto",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto-assigned",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "unconfirmed": true,
+      "assigned_fr": "FR-01.86",
+      "created_fr": true,
+      "note": "new requirement FR-01.86 \"Chat with Claude inside a task\" for the new criterion \"Given a running chat, when the user stops the current turn or changes the model or the permission mode, then the turn is interrupted and the chat stays usabl...\"",
+      "decided_by": "auto",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto-assigned",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "unconfirmed": true,
+      "assigned_fr": "FR-01.86",
+      "created_fr": true,
+      "note": "new requirement FR-01.86 \"Chat with Claude inside a task\" for the new criterion \"Given a task, when a chat is requested while its terminal is running, or a terminal launch is requested while its chat is running, then the second one is ref...\"",
+      "decided_by": "auto",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto-assigned",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "unconfirmed": true,
+      "assigned_fr": "FR-01.86",
+      "created_fr": true,
+      "note": "new requirement FR-01.86 \"Chat with Claude inside a task\" for the new criterion \"Given a task that belongs to an assistant, runs on Codex, is done, sits in a folder Claude has not been trusted in, or does not exist, or a request from a we...\"",
+      "decided_by": "auto",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto-assigned",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "unconfirmed": true,
+      "assigned_fr": "FR-01.86",
+      "created_fr": true,
+      "note": "new requirement FR-01.86 \"Chat with Claude inside a task\" for the new criterion \"Given running chats, when the server shuts down, a chat process ends on its own, or a chat sits unused with no browser attached past the idle limit, then the...\"",
+      "decided_by": "auto",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto-assigned",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "unconfirmed": true,
+      "assigned_fr": "FR-01.86",
+      "created_fr": true,
+      "note": "new requirement FR-01.86 \"Chat with Claude inside a task\" for the new criterion \"Given the installed Claude Code program, when the maintainer runs the chat contract check, then it proves two turns in one process, an allowed and a denied p...\"",
+      "decided_by": "auto",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto-assigned",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "unconfirmed": true,
+      "assigned_fr": "FR-01.86",
+      "created_fr": true,
+      "note": "new requirement FR-01.86 \"Chat with Claude inside a task\" for the new criterion \"Given a running chat, when Claude Code prints a line the server does not understand, then the chat keeps running and the line is kept as a short diagnostic n...\"",
+      "decided_by": "auto",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto-assigned",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "unconfirmed": true,
+      "assigned_fr": "FR-01.86",
+      "created_fr": true,
+      "note": "new requirement FR-01.86 \"Chat with Claude inside a task\" for the new criterion \"Given a chat, when the user attaches an image, then the image is stored with the same size limit, the same file type check and in the same place as an image ...\"",
+      "decided_by": "auto",
+      "confirmed": false
+    }
+  ],
+  "counts": {
+    "total": 13,
+    "auto": 13,
+    "asked": 0,
+    "exempt": 0,
+    "restore": 0,
+    "unchanged": 0,
+    "answered_inline": 0,
+    "unconfirmed": 13,
+    "exempt_share": 0.0,
+    "restore_share": 0.0
+  },
+  "unconfirmed_assignments": [
+    "Assignments made without you (auto-assigned, unconfirmed):",
+    "1. new requirement FR-01.86 \"Chat with Claude inside a task\" for the new criterion \"Given the task view setting is absent or set to terminal, when a browser asks to open a chat for a task, then the server refuses and starts no Claude process.\" (decided_by=auto, confirmed=false, requirement created)",
+    "2. new requirement FR-01.86 \"Chat with Claude inside a task\" for the new criterion \"Given the task view setting is chat and a task that was never launched, when the first chat message is sent, then the server starts exactly one Claude proces...\" (decided_by=auto, confirmed=false, requirement created)",
+    "3. new requirement FR-01.86 \"Chat with Claude inside a task\" for the new criterion \"Given a running chat, when Claude writes an answer, then the text reaches the browser piece by piece as one growing message and the end of the turn is announ...\" (decided_by=auto, confirmed=false, requirement created)",
+    "4. new requirement FR-01.86 \"Chat with Claude inside a task\" for the new criterion \"Given Claude asks for permission to use a tool, when the user allows or denies it, then Claude receives exactly that decision, the request is shown as decide...\" (decided_by=auto, confirmed=false, requirement created)",
+    "5. new requirement FR-01.86 \"Chat with Claude inside a task\" for the new criterion \"Given Claude asks the user a question with options or presents a plan for approval, when the user answers, then Claude receives the chosen options or typed t...\" (decided_by=auto, confirmed=false, requirement created)",
+    "6. new requirement FR-01.86 \"Chat with Claude inside a task\" for the new criterion \"Given a running chat, when a browser connects or reconnects, then it first receives the whole conversation so far, including requests and questions that are ...\" (decided_by=auto, confirmed=false, requirement created)",
+    "7. new requirement FR-01.86 \"Chat with Claude inside a task\" for the new criterion \"Given a running chat, when the user stops the current turn or changes the model or the permission mode, then the turn is interrupted and the chat stays usabl...\" (decided_by=auto, confirmed=false, requirement created)",
+    "8. new requirement FR-01.86 \"Chat with Claude inside a task\" for the new criterion \"Given a task, when a chat is requested while its terminal is running, or a terminal launch is requested while its chat is running, then the second one is ref...\" (decided_by=auto, confirmed=false, requirement created)",
+    "9. new requirement FR-01.86 \"Chat with Claude inside a task\" for the new criterion \"Given a task that belongs to an assistant, runs on Codex, is done, sits in a folder Claude has not been trusted in, or does not exist, or a request from a we...\" (decided_by=auto, confirmed=false, requirement created)",
+    "10. new requirement FR-01.86 \"Chat with Claude inside a task\" for the new criterion \"Given running chats, when the server shuts down, a chat process ends on its own, or a chat sits unused with no browser attached past the idle limit, then the...\" (decided_by=auto, confirmed=false, requirement created)",
+    "11. new requirement FR-01.86 \"Chat with Claude inside a task\" for the new criterion \"Given the installed Claude Code program, when the maintainer runs the chat contract check, then it proves two turns in one process, an allowed and a denied p...\" (decided_by=auto, confirmed=false, requirement created)",
+    "12. new requirement FR-01.86 \"Chat with Claude inside a task\" for the new criterion \"Given a running chat, when Claude Code prints a line the server does not understand, then the chat keeps running and the line is kept as a short diagnostic n...\" (decided_by=auto, confirmed=false, requirement created)",
+    "13. new requirement FR-01.86 \"Chat with Claude inside a task\" for the new criterion \"Given a chat, when the user attaches an image, then the image is stored with the same size limit, the same file type check and in the same place as an image ...\" (decided_by=auto, confirmed=false, requirement created)"
+  ],
+  "status": "ok",
+  "ac_mode": {
+    "mode": "auto",
+    "source": "--ac-mode"
+  },
+  "run_id": "iterate-2026-12-19-chat-engine-server",
+  "bind_id": "iterate-2026-12-19-chat-engine-server",
+  "exemption_check": "tested against the current diff (5 file(s), 5 not observable)",
+  "surface": {
+    "observable": false,
+    "files": [],
+    "ignored": 5
+  }
+}
