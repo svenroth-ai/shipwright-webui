@@ -1,0 +1,139 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-19-chat-engine-server",
+    "date": "2026-12-19",
+    "unit": {
+      "status": "passed",
+      "passed": 7466,
+      "skipped": 54,
+      "total": 7520
+    },
+    "integration": {
+      "status": "not_run"
+    },
+    "pgtap": {
+      "status": "not_run"
+    },
+    "e2e": {
+      "status": "passed",
+      "passed": 2,
+      "skipped": 0,
+      "total": 2
+    },
+    "design_fidelity": {
+      "status": "not_run"
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "AC-1 chat is refused while the setting is off; a settings save validates taskView",
+          "disposition": "tested",
+          "evidence": "server/src/chat/routes.test.ts, chat-guard.test.ts, server/src/routes/settings-taskview.test.ts (PASSED)"
+        },
+        {
+          "behavior": "AC-2 one argv-array child per task with session, title, folders and plugin dirs; a second client joins it",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-argv.test.ts, chat-manager.test.ts, server/src/core/launcher-argv.test.ts (PASSED)"
+        },
+        {
+          "behavior": "AC-3 streamed text grows one item with a stable id; turn end carries usage",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-session.test.ts, chat-protocol.test.ts (PASSED)"
+        },
+        {
+          "behavior": "AC-4 permission allow and deny reach the CLI exactly once and are shown to every client",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-session.requests.test.ts (PASSED)"
+        },
+        {
+          "behavior": "AC-5 questions and plan approval are answered through updatedInput",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-session.requests.test.ts (PASSED)"
+        },
+        {
+          "behavior": "AC-6 a connecting client gets one snapshot incl. pending items, then live frames; budget eviction",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-ws.test.ts, chat-budget.test.ts, routes.test.ts (PASSED)"
+        },
+        {
+          "behavior": "AC-7 stop interrupts, mode and model change, bypassPermissions is always refused",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-manager.fixes.test.ts, chat-session.safety.test.ts, chat-manager.final.test.ts (PASSED)"
+        },
+        {
+          "behavior": "AC-8 chat and terminal refuse each other at every entry point",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-terminal-entry.test.ts, chat-wiring.test.ts, chat-manager.refusals.test.ts (PASSED)"
+        },
+        {
+          "behavior": "AC-9 refusals: unknown task, untrusted folder, foreign origin, assistant, Codex and done tasks",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-manager.refusals.test.ts, chat-guard.test.ts, routes.test.ts (PASSED)"
+        },
+        {
+          "behavior": "AC-10 shutdown, own exit, idle and task lifecycle end the process tree and tell clients",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-process.test.ts, chat-manager.lifecycle.test.ts, chat-manager.test.ts (PASSED)"
+        },
+        {
+          "behavior": "AC-12 unknown or broken CLI lines become bounded diagnostics, the stream continues",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-protocol.test.ts, chat-session.test.ts (PASSED)"
+        },
+        {
+          "behavior": "AC-13 image paste goes through the shared helper and returns a path; attached paths are checked",
+          "disposition": "tested",
+          "evidence": "server/src/chat/routes.test.ts, chat-manager.lifecycle.test.ts (PASSED)"
+        },
+        {
+          "behavior": "E-1..E-22 engineering criteria: single-flight start, launch mark, env, version gate, caps, pipes, request ids, frame cap",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-manager.fixes.test.ts, chat-manager.final.test.ts, chat-cli-version.test.ts, chat-fixture-sanitize.test.ts, server/src/external/launch/launch-mark.test.ts (PASSED)"
+        },
+        {
+          "behavior": "Composition over a real server: WebSocket upgrade, snapshot, a turn, a permission, the end frame (engine + routes + guard + fake CLI)",
+          "disposition": "tested",
+          "category": "integration",
+          "evidence": "client/e2e/flows/chat-engine-ws.spec.ts through client/e2e/isolated-stack.mjs, 2 passed (F0.5)"
+        },
+        {
+          "behavior": "AC-11 contract against the installed Claude CLI (two turns, allow, deny, question, plan, interrupt, mode, model, slash command)",
+          "disposition": "untestable",
+          "reason_code": "requires-external-nondeterministic-service",
+          "reason": "needs the logged-in Claude CLI and the model service; server/src/chat/chat-cli-contract.live.test.ts is gated and was run by hand during the build (11 of 11 steps, CLI 2.1.353); its recorded fixtures are replayed by the unit tests"
+        }
+      ],
+      "counts": {
+        "testable": 14,
+        "tested": 14,
+        "untestable": 1,
+        "untested_testable": 0
+      },
+      "enumeration_basis": {
+        "acs": 13,
+        "covered_acs": 13
+      }
+    },
+    "surface_verification": {
+      "surface": "web",
+      "runner": "node client/e2e/isolated-stack.mjs --project=chromium e2e/flows/chat-engine-ws.spec.ts",
+      "exit_code": 0,
+      "tests_run": 2,
+      "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\chat-engine-server\\.shipwright\\runs\\iterate-2026-12-19-chat-engine-server\\surface_verification.log",
+      "timestamp": "2026-12-19T09:39:13.970Z",
+      "attempts": 1
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-19-chat-engine-server",
+    "commit": "339917c2486edb39440751d89518adb0418e8061",
+    "dirty": true,
+    "base": null,
+    "release": null
+  }
+}

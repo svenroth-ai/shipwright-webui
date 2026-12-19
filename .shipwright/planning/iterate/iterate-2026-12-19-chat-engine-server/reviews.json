@@ -34,57 +34,48 @@
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 4,
+      "findings_count": 3,
       "findings": [
         {
           "severity": "low",
           "category": "correctness",
-          "file": "server/src/chat/chat-ws.ts",
-          "line": 92,
-          "finding": "This fix lets `stop` overtake a `send` that was queued earlier. `chain.then` runs its callback in a later microtask, so when a `send` and then a `stop` arrive in the same tick (both frames in one TCP chunk), the `stop` reaches handleClientFrame first. The status is still idle, so it does nothing and returns. The `send` then starts a turn, and the user's stop is lost. A `send` that is still awaiting a start on the chain (status `starting`) is handled correctly, because that `stop` ends the chat. The normal UI can hardly reach this case; a scripted client can. `end` is not affected: overtaking a queued send is the intended result, and the send is then refused with session_ended.",
-          "suggestion": "Send `stop` beside the chain only when the session status is `starting` (the cancel case the fix exists for). Otherwise queue it on the chain like any other frame. `end` can stay beside the chain unconditionally.",
+          "file": "server/src/chat/chat-manager.ts",
+          "line": 165,
+          "finding": "A resumed start now sends two status frames in the same tick to attached clients: `revive()` emits `status` with `idle` (chat-session.ts:238), then `setStatus(\"starting\")` emits `starting`. For a moment a client sees an ended chat as `idle` (ready), not `starting`. No state goes wrong because the second frame follows straight away, but a client that turns the composer on or clears an 'ended' banner on `idle` will flicker.",
+          "suggestion": "Let `revive()` take the status to move to (for example `revive(\"starting\")`) and emit once, or skip the emit in `revive()` when the caller sets the status right after.",
           "source": "code-reviewer"
         },
         {
           "severity": "low",
           "category": "correctness",
-          "file": "server/src/chat/chat-ws.ts",
-          "line": 82,
-          "finding": "The frame-cap check runs before the end/stop check. If a socket has 16 frames queued behind its own awaiting start, an `end` closes the socket and is never handled. The start already in ensureProcess goes on and spawns a child that no client is attached to, which stays until the idle reaper ends it. That is exactly the 'cancel my own start' case the new path was added for.",
-          "suggestion": "Parse the frame and handle end/stop before the MAX_FRAMES_IN_FLIGHT check, or let an `end` through even at the cap.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "performance",
-          "file": "server/src/chat/chat-ws.ts",
-          "line": 91,
-          "finding": "Two problems with the end/stop path. First, it skips the in-flight cap and is not idempotent as the new comment says: while a turn runs, every `stop` writes one more interrupt control_request to stdin and adds an entry to `controls`. The controls map is cleared only on revive, and ChatProcess.queue has no bound while stdin is backpressured. Second, every frame is now parsed twice: once on line 91, then again inside the chain on line 103.",
-          "suggestion": "Parse once and pass the parsed frame (or the parse error) into the chain. Make `stop` a no-op while an interrupt is already outstanding (an `interrupt` entry exists in `controls`). Fix the comment: only `end` is idempotent.",
+          "file": "server/src/chat/chat-manager.ts",
+          "line": 267,
+          "finding": "The kill retry only covers entries that `endTask` ended (`discardOnExit`). A child killed from `onLine` (fatal signal: bypass_detected, chat_cli_incompatible) or from `onFault` leaves the session ended, but `discardOnExit` stays false. If that kill has no effect while a client stays attached, the sweep never tries again, and `isLive` keeps the terminal locked until the client detaches and the idle timeout runs `endTask`.",
+          "suggestion": "Retry for any live child behind an ended session (`live && (e.discardOnExit || e.session.isEnded)`), or mark the entry when `onLine` or `onFault` kills.",
           "source": "code-reviewer"
         },
         {
           "severity": "low",
           "category": "readability",
-          "file": "server/src/chat/chat-reducer.ts",
-          "line": 112,
-          "finding": "The reset() docstring is stale after this change: it still says '(result, interrupt, end)', but interrupt no longer resets. A related comment from an earlier round is wrong in the same file: line 188 says queued user messages 'clear on their replay, on interrupt, on end', and interrupt() has never called clearQueued().",
-          "suggestion": "Change the reset() docstring to '(result, end)'. Fix line 188 to match the real behaviour, or have interrupt() clear the queued flags if that is what the CLI does.",
+          "file": "server/src/chat/chat-manager.ts",
+          "line": 268,
+          "finding": "Once the idle limit has passed, an entry that is being ended gets two tree kills in the same sweep: line 267 kills it, then line 268 calls `endTask` again (its sockets are already closed, so `listenerCount` is 0), and that kills again. On Windows each tree kill starts a separate `taskkill` process. No harm, but wasteful and unclear.",
+          "suggestion": "`continue` after the retry on line 267, or leave `discardOnExit` entries out of the idle branch.",
           "source": "code-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-19T09:23:44.201545+00:00",
+      "completed_at": "2026-12-19T09:38:16.152085+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": "structured",
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "c49f1efd2ebc8c50cb5ca942573b90e4db8425ad",
-      "reviewer_notes": "Round-3 findings: (1) HIGH interrupt reset: closed. interrupt() no longer resets the reducer. The late assistant line finalises the streamed item in place, and the result then marks open items done, expires pending requests, resets and sets idle. The new fixture test in chat-session.safety.test.ts pins a single, complete, done answer. A child that never sends a result is covered by end() -> reducer.reset(). An interrupted turn followed by a new message works: the new message_start gets its own curMsg key, so no state leaks between the two turns. (2) Duplicate request ids: closed. The `if (this.s.getItem(id)) return` check keeps ids unique whether the earlier request is pending or decided, and a test covers it. (3) end/stop queued behind the socket's own start: closed. end/stop run beside the chain, the bound-session check in manager.handle still applies, a closed socket is skipped through `!closed`, and the new lifecycle test shows send-while-starting then end spawns no ch […truncated]",
-      "payload_sha256": "bb5cb2394ee4680cc9f9bcda388c32711c8bf433535d28d8b681286a0b952cf7",
-      "payload_reviewed_commit": "c49f1efd2ebc8c50cb5ca942573b90e4db8425ad",
+      "reviewed_commit": "339917c2486edb39440751d89518adb0418e8061",
+      "reviewer_notes": "Checked and correct. (1) Moving `revive()` to the top of `start()`: a refused resume goes back to `ended` with its old reason. The old proc has exited, so `!e.proc || e.proc.hasExited` holds, because `launch()` assigns `e.proc` only after a successful spawn. A start cancelled by `endTask` keeps the reason `stopped`, because `end()` does nothing on a session that is already ended. While the resume is awaiting, `stop` and `end` reach `endTask` and set `cancelled`, and `launch()` refuses. The reducer is reset in `end()`, and the failed-resume path resets it again, so no half-built state crosses processes. `revive()` clears the controls. (2) The retryable kill: `ended` is set only by `exit` (or by `error` when there is no pid), so `kill()` does nothing after an exit. Before `exit`, libuv still holds the child (an unreaped zombie on POSIX, an open process handle on Windows), so the direct pid cannot have been reused. Pid reuse among the descendants that tree-kill finds was alre […truncated]",
+      "payload_sha256": "75fb22de15ea177fbbff5250bf0a4b4b9ef64ae603ef4b1b3e303f0506b0f917",
+      "payload_reviewed_commit": "339917c2486edb39440751d89518adb0418e8061",
       "superseded": [
         {
           "review_type": "code",
@@ -278,6 +269,61 @@
           "payload_sha256": "920ff1948fd247babb6d563542127c4b063074594476cd93a84dfafa46505d12",
           "payload_reviewed_commit": "d32adfce6c3bb006c61cb186f13a14b1d85d378e",
           "rejection_reply": "{\"section\":\"iterate-2026-12-19-chat-engine-server\",\"reviewed_commit\":\"d32adfce6c3bb006c61cb186f13a14b1d85d378e\",\"review\":[{\"severity\":\"high\",\"category\":\"correctness\",\"file\":\"server/src/chat/chat-session.ts\",\"line\":192,\"finding\":\"interrupt() calls reducer.reset() as soon as the interrupt line is written, but the CLI keeps printing the interrupted turn afterwards. The project's own live recording fixtures/interrupt.ndjson proves it: our interrupt is written around line 13, and line 15 is a complete `assistant` line (aborted:true) for the streamed message msg_011CiAj1..., followed by content_block_stop on line 16. After the reset, `streamed` is empty, so onAssistant finds no open item and adds a fallback item `<msgId>:a0` holding the full text. The streamed item `<msgId>:0` also stays (it is marked done only by the result). The interrupted answer therefore appears twice on every Stop during streaming, which is the main Stop use case. Deltas still in the pipe are also dropped, because the blockItem lookup misses. No test feeds the interrupt fixture with session.interrupt() between its lines, so the suite stays green.\",\"suggestion\":\"Remove the reset from interrupt(). The result that always follows an interrupt (error_during_execution) already calls reset(), and end() covers a child that never answers. Add a test that feeds interrupt.ndjson lines 1-13, calls interrupt(), feeds the rest, and asserts exactly one assistant_text item. Change the 'an interrupt clears the reducer's assembly buffers' case in chat-budget.test.ts to match.\"},{\"severity\":\"low\",\"category\":\"correctness\",\"file\":\"server/src/chat/chat-reducer.ts\",\"line\":160,\"finding\":\"onRequest now skips a duplicate only while the earlier item is still pending. A repeated request id whose item is already decided or expired goes through s.add() with an id that already exists. byId is overwritten, items then holds two entries with the same id, and SessionBudget.track replaces the old size (sum += next - old) while the old item is still retained, so retainedBytes undercounts. evict/apply find the item by id and always hit the first entry. Clients also get item_added for an id they already have. The old code dropped every duplicate, so item ids were unique.\",\"suggestion\":\"Drop every duplicate (`if (this.s.getItem(id)) return;`). If a re-asked request must be shown, give it a distinct id (for example `req:<id>#2`) so items keep unique ids.\"},{\"severity\":\"low\",\"category\":\"correctness\",\"file\":\"server/src/chat/chat-ws.ts\",\"line\":89,\"finding\":\"A socket's frames run one at a time on `chain`, so a `send` that triggers a start holds that socket's queue until ensureProcess settles (checkStart, findSession, markLaunched). An `end` or `stop` from the same client cannot cancel its own start while it awaits; it runs only after the child exists, then kills it. The new lifecycle test 'the end frame while the start is still awaiting cancels it: no child' calls mgr.handle concurrently and skips the socket chain, so it shows behaviour the real path only gets from a second socket. A start whose await hangs also blocks the socket's Stop.\",\"suggestion\":\"Either handle `end` (and `stop` while starting) outside the chain, for example by checking the parsed type in onMessage and calling the manager directly, or narrow the test name and spec wording to 'from another connection' and add a chatWsEvents-level test of the same-socket order.\"},{\"severity\":\"low\",\"category\":\"readability\",\"file\":\"server/src/chat/chat-reducer.ts\",\"line\":10,\"finding\":\"The file header still says 'A pending permission, question or plan keeps its CLI request id as its item id.' Since this round the item id is `req:<request_id>` (chat-requests.ts).\",\"suggestion\":\"Update the header: request items are keyed `req:<request_id>`; the stdin answer carries the raw id.\"},{\"severity\":\"low\",\"category\":\"readability\",\"file\":\"server/src/chat/chat-limits.ts\",\"line\":340,\"finding\":\"The clientBufferBytes comment says the relation is 'pinned by chat-limits.test.ts', but the pin is in chat-budget.test.ts ('the client buffer relation (D1)'). There is no chat-limits.test.ts in the diff.\",\"suggestion\":\"Point the comment at chat-budget.test.ts.\"},{\"severity\":\"low\",\"category\":\"readability\",\"file\":\"server/src/chat/chat-budget.test.ts\",\"line\":134,\"finding\":\"The snapshot-fits test builds its text as `\\\"\\\\\\\\${\\\"\\\\n\\\".repeat(0)}${big(chunk)}`. `\\\"\\\\n\\\".repeat(0)` is an empty string, so the expression adds a quote and a backslash in an obscure way. The reader cannot tell that the point is JSON-escape growth.\",\"suggestion\":\"Use a plain, named escape-heavy payload (for example `const escapeHeavy = '\\\"\\\\\\\\'.repeat(chunk / 2)`) with a comment that it measures the escaping overhead of the snapshot.\"},{\"severity\":\"low\",\"category\":\"readability\",\"file\":\".shipwright/planning/iterate/2026-12-19-chat-engine-server.md\",\"line\":114,\"finding\":\"The E-11 rule in the spec body still reads 'Idle = no client attached AND no turn running AND no pending request'. That contradicts the deviation on line 90 and the code (chat-manager.ts sweepIdle, which reaps even with a pending request or a running turn).\",\"suggestion\":\"Amend line 114 to the new rule, or add an inline '(superseded, see Deviations)' marker, so the spec has one current statement of E-11.\"}],\"notes\":\"Architecture rules check: .shipwright/agent_docs/conventions.md has no shipwright:architecture-rules block, so no declared rules were checked. Checked and found sound: req: id mapping in both directions (rawId strips the prefix only on the stdin line; the client answers with the prefixed item id; control_response for our own set_mode, set_model and interrupt ids is unaffected); the idle sweep and endTask against start, exit and discard (a starting entry is not swept because proc is null; endTask sets cancelled while a start is in flight; discardOnExit plus the bound-session check in handle() refuse frames on a dying entry); the eviction pass for decided requests (pending requests are never stubbed; truncated guards against re-stubbing); the settings hook (validation rejects anything other than terminal or chat before the write; endAllChats runs after the write has resolved, so a reconnect reads the new setting and the guard refuses it); the frame cap (inFlight is decremented in finally; frames queued after the cap close are skipped); the version-cache identity (realpath|mtime|size, falls back to the path); image check (realpath plus relative through realPathGuard, the folder itself refused, isFile). The changed files I read stay under 300 lines (chat-manager.ts 277). No external LLM review was run.\"}"
+        },
+        {
+          "review_type": "code",
+          "status": "completed",
+          "findings_count": 4,
+          "findings": [
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "server/src/chat/chat-ws.ts",
+              "line": 92,
+              "finding": "This fix lets `stop` overtake a `send` that was queued earlier. `chain.then` runs its callback in a later microtask, so when a `send` and then a `stop` arrive in the same tick (both frames in one TCP chunk), the `stop` reaches handleClientFrame first. The status is still idle, so it does nothing and returns. The `send` then starts a turn, and the user's stop is lost. A `send` that is still awaiting a start on the chain (status `starting`) is handled correctly, because that `stop` ends the chat. The normal UI can hardly reach this case; a scripted client can. `end` is not affected: overtaking a queued send is the intended result, and the send is then refused with session_ended.",
+              "suggestion": "Send `stop` beside the chain only when the session status is `starting` (the cancel case the fix exists for). Otherwise queue it on the chain like any other frame. `end` can stay beside the chain unconditionally.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "server/src/chat/chat-ws.ts",
+              "line": 82,
+              "finding": "The frame-cap check runs before the end/stop check. If a socket has 16 frames queued behind its own awaiting start, an `end` closes the socket and is never handled. The start already in ensureProcess goes on and spawns a child that no client is attached to, which stays until the idle reaper ends it. That is exactly the 'cancel my own start' case the new path was added for.",
+              "suggestion": "Parse the frame and handle end/stop before the MAX_FRAMES_IN_FLIGHT check, or let an `end` through even at the cap.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "performance",
+              "file": "server/src/chat/chat-ws.ts",
+              "line": 91,
+              "finding": "Two problems with the end/stop path. First, it skips the in-flight cap and is not idempotent as the new comment says: while a turn runs, every `stop` writes one more interrupt control_request to stdin and adds an entry to `controls`. The controls map is cleared only on revive, and ChatProcess.queue has no bound while stdin is backpressured. Second, every frame is now parsed twice: once on line 91, then again inside the chain on line 103.",
+              "suggestion": "Parse once and pass the parsed frame (or the parse error) into the chain. Make `stop` a no-op while an interrupt is already outstanding (an `interrupt` entry exists in `controls`). Fix the comment: only `end` is idempotent.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "readability",
+              "file": "server/src/chat/chat-reducer.ts",
+              "line": 112,
+              "finding": "The reset() docstring is stale after this change: it still says '(result, interrupt, end)', but interrupt no longer resets. A related comment from an earlier round is wrong in the same file: line 188 says queued user messages 'clear on their replay, on interrupt, on end', and interrupt() has never called clearQueued().",
+              "suggestion": "Change the reset() docstring to '(result, end)'. Fix line 188 to match the real behaviour, or have interrupt() clear the queued flags if that is what the CLI does.",
+              "source": "code-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-19T09:23:44.201545+00:00",
+          "disposition": null,
+          "recorded_by": "code-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": null,
+          "model_tier": "opus",
+          "verdict": "pass",
+          "reviewed_commit": "c49f1efd2ebc8c50cb5ca942573b90e4db8425ad",
+          "reviewer_notes": "Round-3 findings: (1) HIGH interrupt reset: closed. interrupt() no longer resets the reducer. The late assistant line finalises the streamed item in place, and the result then marks open items done, expires pending requests, resets and sets idle. The new fixture test in chat-session.safety.test.ts pins a single, complete, done answer. A child that never sends a result is covered by end() -> reducer.reset(). An interrupted turn followed by a new message works: the new message_start gets its own curMsg key, so no state leaks between the two turns. (2) Duplicate request ids: closed. The `if (this.s.getItem(id)) return` check keeps ids unique whether the earlier request is pending or decided, and a test covers it. (3) end/stop queued behind the socket's own start: closed. end/stop run beside the chain, the bound-session check in manager.handle still applies, a closed socket is skipped through `!closed`, and the new lifecycle test shows send-while-starting then end spawns no ch […truncated]",
+          "payload_sha256": "bb5cb2394ee4680cc9f9bcda388c32711c8bf433535d28d8b681286a0b952cf7",
+          "payload_reviewed_commit": "c49f1efd2ebc8c50cb5ca942573b90e4db8425ad"
         }
       ]
     },
