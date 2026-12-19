@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-19-chat-ui",
+  "date": "2026-12-19",
+  "section": "Iterate — feature: chat screen for a task",
+  "title": "Chat screen: a message field returns, inside the chat folder and only in chat view (amends DO-NOT #3)",
+  "context": "The chat engine from the previous unit had no screen. ADR-034 removed the chat composer and DO-NOT #3 with guard spec 35 forbade any chat surface. The operator wants a chat like the Claude app, above all on a phone, and must never be blocked when it fails.",
+  "decision": "A chat screen is mounted in the terminal's place only when Settings taskView is chat and the task can run as a chat. The message field and every chat test id live only in client/src/components/chat/, imported by one mount file. The default page is unchanged and spec 35 keeps guarding it. A message carries an id made by the page and is written to Claude once.",
+  "consequences": "Launch, Resume, launch-failure recovery and the design-gate approval are inert for a chat task until the next unit routes them into the chat. After a server restart the page shows no earlier messages although Claude still knows them; a later unit reads them from the session file. Dictation and on-screen keyboard behaviour are not proven on a physical phone.",
+  "rationale": "Keeping the chat in one folder behind one mount point lets a guard test prove that the default page cannot gain a chat surface, which is what ADR-034 protects. Acknowledging a send by its own id, not by its text, is the only way two tabs and a lost connection do not clear or duplicate a message.",
+  "rejected": "A chat tab next to the terminal (two live views of one session are impossible: one process owns the session). Reusing the Mission transcript components (they read the session file once a second; the chat is a live socket with cards that need an answer). Dropping a send whose socket closed during the start (it left the chat in 'starting' for ever).",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-19-chat-ui-chat-screen.md",
+  "kind": "decision",
+  "supersedes_none": true
+}
