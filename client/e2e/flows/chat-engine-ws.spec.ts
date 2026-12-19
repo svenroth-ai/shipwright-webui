@@ -25,7 +25,7 @@ const taskViewOf = async (request: import("@playwright/test").APIRequestContext,
 
 /** Mark the folder as one Claude Code trusts (the server reads <home>/.claude.json). */
 async function trustFolder(cwd: string): Promise<void> {
-  assertHomeIsUnderTemp(); // never write a trust entry into a real home (the isolated stack sets an isolated one)
+  assertHomeIsUnderTemp(undefined, undefined, "the Claude trust file"); // never write a trust entry into a real home (the isolated stack sets an isolated one)
   const real = await fs.realpath(cwd);
   const file = path.join(os.homedir(), ".claude.json");
   let existing: { projects?: Record<string, unknown> } = {};
@@ -34,7 +34,7 @@ async function trustFolder(cwd: string): Promise<void> {
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw new Error(`refusing to overwrite ${file}: it cannot be read or parsed`); // never replace a file we could not read
   }
-  existing.projects = { ...(existing.projects ?? {}), [real]: { hasTrustDialogAccepted: true } };
+  existing.projects = { ...existing.projects, [real]: { hasTrustDialogAccepted: true } };
   await fs.writeFile(file, JSON.stringify(existing), "utf8");
 }
 
@@ -148,9 +148,20 @@ test.describe("chat engine over WebSocket", () => {
       await send(page, "a", { type: "send", text: "hello" });
       await expect.poll(() => turnEnds(page, "a")).toBe(6);
 
+      // The end frame stops the chat: the clients are told, their sockets close, a reconnect starts clean.
+      await send(page, "a", { type: "end" });
+      await expect.poll(() => state(page, "a")).toBe("closed");
+      expect((await frames(page, "a")).some((f) => f.type === "status" && (f.meta as { endedReason?: string }).endedReason === "stopped")).toBe(true);
+      // A reconnect may reach the dying entry first (its child has not exited yet) and is closed again; retry until it gets a fresh idle snapshot.
+      await expect.poll(async () => {
+        await open(page, "c", taskId);
+        await page.waitForTimeout(250);
+        return (await state(page, "c")) === "open" && ((await frames(page, "c"))[0]?.meta as { status?: string } | undefined)?.status === "idle";
+      }).toBe(true);
+
       // AC-10: deleting the task ends the process and tells the attached clients.
       await cleanupTask(request, taskId);
-      await expect.poll(async () => (await frames(page, "a")).some((f) => f.type === "status" && (f.meta as { status?: string }).status === "ended")).toBe(true);
+      await expect.poll(async () => (await frames(page, "c")).some((f) => f.type === "status" && (f.meta as { status?: string }).status === "ended")).toBe(true);
     } finally {
       await taskViewOf(request, "terminal").catch(() => undefined);
       await cleanupTask(request, taskId);

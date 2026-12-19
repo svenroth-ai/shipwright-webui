@@ -14,6 +14,8 @@ export interface ChatRuntimeProbe {
   isLive(taskId: string): boolean;
   /** End the task's chat, tell its clients why; never throws. */
   endTask(taskId: string, reason: ChatEndReason): void;
+  /** End every chat (the setting was switched away from chat). */
+  endAll?(reason: ChatEndReason): void;
 }
 
 let installed: ChatRuntimeProbe | null = null;
@@ -33,5 +35,14 @@ export function endChatForTask(taskId: string, reason: ChatEndReason): void {
     installed?.endTask(taskId, reason);
   } catch {
     /* a failed chat teardown never blocks the task operation */
+  }
+}
+
+/** The `taskView` setting left "chat": every live chat ends (E-12). */
+export function endAllChats(reason: ChatEndReason): void {
+  try {
+    installed?.endAll?.(reason);
+  } catch {
+    /* a failed chat teardown never blocks saving a setting */
   }
 }

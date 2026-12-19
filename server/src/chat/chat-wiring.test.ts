@@ -1,8 +1,10 @@
 /*
  * chat-wiring.test.ts — the one-writer rule at every entry point (FR-01.86, AC-8,
- * E-5, E-6, E-12): the gate composition in both orders, the launch/fork refusal,
- * the Claude-spawn routes that skip the gate, the lifecycle hooks, and the wiring
- * order in index.ts.
+ * E-5, E-6, E-12): the gate composition (the chat gate is installed FIRST, the
+ * assistant wiring second, and its gate is composed with the chat verdict; the
+ * reverse order is not supported and the index.ts source order is pinned), the
+ * launch/fork refusal, the Claude-spawn routes that skip the gate, and the
+ * lifecycle hooks.
  */
 import { readFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

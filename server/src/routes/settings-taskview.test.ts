@@ -5,6 +5,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { Hono } from "hono";
 
+import { installChatRuntime } from "../chat/chat-registry.js";
 import { readGlobalSettings } from "../core/settings-reader.js";
 import { createSettingsRoutes } from "./settings.js";
 
@@ -46,5 +47,22 @@ describe("taskView setting", () => {
       expect((await res.json()).error).toBe("invalid_task_view");
     }
     expect(storage["/tmp/settings.json"]).toBeUndefined();
+  });
+});
+
+describe("switching the setting away from chat ends every live chat", () => {
+  it("saving terminal ends all chats as stopped; saving chat or other keys does not", async () => { // @covers FR-01.86
+    const ended: string[] = [];
+    installChatRuntime({ isLive: () => true, endTask: () => undefined, endAll: (r) => void ended.push(r) });
+    try {
+      const { app } = setup();
+      await put(app, { taskView: "chat" });
+      await put(app, { maxConcurrent: 2 });
+      expect(ended).toEqual([]);
+      await put(app, { taskView: "terminal" });
+      expect(ended).toEqual(["stopped"]);
+    } finally {
+      installChatRuntime(null);
+    }
   });
 });

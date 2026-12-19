@@ -3,7 +3,7 @@
  * 409 terminal_still_running, nothing claimed, nothing spawned.
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { PtyStrandedError } from "../../terminal/pty-create-gate.js";
+import { PtyCreateRefusedError, PtyStrandedError } from "../../terminal/pty-create-gate.js";
 import { TASK_ID, makeLeadsFixture, type LeadsFixture } from "./assistant-start.test-fixtures.js";
 import { TOKEN, harness as harnessFor } from "./start-route.test-fixtures.js";
 
@@ -19,6 +19,14 @@ describe("start-in-terminal: a stranded task", () => {
     expect(res.status).toBe(409);
     expect(await res.json()).toMatchObject({ error: "terminal_still_running", detail: expect.stringContaining("may still be running") });
     expect(h.spawn).not.toHaveBeenCalled();
+  });
+
+  // @covers FR-01.86
+  it("a chat that came up before the spawn answers 409 chat_session_running, not a 500", async () => {
+    const h = harnessFor(fx, { spawnThrows: new PtyCreateRefusedError(TASK_ID, "chat_session_running") });
+    const res = await h.post({ "x-leadwright-daemon-token": TOKEN });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ error: "chat_session_running" });
   });
 
   it("an ordinary task is not delayed by the preflight", async () => {

@@ -31,10 +31,10 @@ function isUnder(parent: string, child: string): boolean {
 }
 
 /** Throws unless the harness marker is set and `home` is strictly under the OS temp dir. */
-export function assertHomeIsUnderTemp(home: string = homedir(), temp: string = tmpdir()): void {
+export function assertHomeIsUnderTemp(home: string = homedir(), temp: string = tmpdir(), what = "leads data"): void {
   const refuse = (why: string): never => {
     throw new Error(
-      `Refusing to touch leads data: ${why}. HOME/USERPROFILE=${home}, tmpdir=${temp}. ` +
+      `Refusing to touch ${what}: ${why}. HOME/USERPROFILE=${home}, tmpdir=${temp}. ` +
         "Run this spec through the isolated-stack harness (node e2e/isolated-stack.mjs ...), never against your real home.",
     );
   };
