@@ -5,11 +5,11 @@
  * type or store a command for it. The page and the server decide the view separately (the page
  * once per mount, the server per launch); the answer is the tie-breaker, in both directions.
  */
-import type { TaskViewValue } from "../contexts/TaskViewContext";
 import { CHAT_ERROR_CODES, type ChatErrorCode } from "../types/chatWire";
 import type { LaunchAnswer } from "../types/launchResult";
 import { errorText } from "./chatRefusalText";
 import type { CopyCommandForms, ExternalTask } from "./externalApi";
+import type { TaskViewValue } from "./taskViewMode";
 
 export type LaunchResult = LaunchAnswer<ExternalTask, CopyCommandForms>;
 export type ChatLaunchResult = Extract<LaunchResult, { target: "chat" }>;

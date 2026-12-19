@@ -35,3 +35,19 @@ export function emptyChatHint(task: Pick<ExternalTask, "state" | "launchedAt" | 
   const hasStartCommand = sendsText && !nothingSent;
   return hasStartCommand ? START_WAITING_HINT : NEUTRAL_EMPTY_HINT;
 }
+
+/** What the task page decided to show; declared here (not beside the React context) so plain modules can type against it. */
+export interface TaskViewValue {
+  view: TaskView;
+  /** The setting changed while the page was open: the pane does not swap, a notice asks for a reload (E-10). */
+  settingChanged: boolean;
+  /** The engine refused the task by design (codex, assistant): fall back to the terminal (E-11). */
+  fallBackToTerminal: () => void;
+  /** Shows the tab that holds the chat (desktop "Files & Chat", phone "Chat"): Start, "Open chat", the trust button (E-14). */
+  showWorkspace: () => void;
+  /** The server answered chat while this page shows the terminal: the reload notice appears, nothing is dispatched (E-3). */
+  requestReload: () => void;
+  /** A Start answered "nothing to send" for this page: the empty chat must not keep inviting a press (E-16). Optional so stubs need not set it. */
+  nothingSent?: boolean;
+  markNothingSent?: () => void;
+}
