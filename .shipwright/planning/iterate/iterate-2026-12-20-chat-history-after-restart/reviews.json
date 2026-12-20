@@ -4,107 +4,140 @@
   "reviews": {
     "self": {
       "review_type": "self",
-      "status": "pending",
+      "status": "completed",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-20T17:40:20.474563+00:00",
       "disposition": null,
-      "recorded_by": null,
+      "recorded_by": "self-review",
       "parse_status": null,
       "raw_excerpt": null
     },
     "plan": {
       "review_type": "plan",
-      "status": "pending",
+      "status": "not_applicable",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
-      "disposition": null,
-      "recorded_by": null,
+      "completed_at": "2026-12-20T17:40:20.675530+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "self-review",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
     },
     "code": {
       "review_type": "code",
-      "status": "not_run",
-      "findings_count": 4,
+      "status": "completed",
+      "findings_count": 1,
       "findings": [
         {
-          "severity": "high",
-          "category": "correctness",
-          "file": "server/src/chat/chat-history-retry.ts",
-          "line": 71,
-          "finding": "A retry timer survives a successful read, and it can wipe a loaded history. Sequence: the first read fails, so the warning is seeded and schedule() arms the 2 s timer. Within those 2 s a page attaches, and fresh() sees state failed and reads again; that read loads, and seed() puts the history in. Nothing clears the timer on a loaded or absent result, and the timer callback checks only mayRead(), not the state. So at 2 s the session is read again with the 10 s limit, which breaks the module's own rule 'A loaded session is never read again (E-8)'. If that read loads, every page gets a redundant second snapshot. If it fails (the same load that failed the first read makes this likely), `was` is loaded, so line 59 runs seed(warning): the shown history is replaced by 'could not be loaded', and the second retry is armed. The page flips between history and warning. After the retry budget is spent it can stay on the warning, although the file was read successfully. The new test 'a failed read is replaced by the fresh read of the next attach' never lets the pending timer fire, so it misses this.",
-          "suggestion": "Make a loaded result final. Clear `timer` when a read returns loaded or absent, and make the timer callback require `this.state === \"failed\"`. Never let a failed result replace a seed that came from a loaded read: in read(), seed the warning only when `was` is none or absent. Add a fake-timer test: first read fails, fresh read loads, the timer fires and fails, and the history is still shown with readTail called exactly twice.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "medium",
-          "category": "correctness",
-          "file": "server/src/chat/chat-manager.ts",
-          "line": 182,
-          "finding": "A start still waits for a retry read in flight, and that read now has a 10 s limit. If the user sends while the 2 s or 4 s retry is reading, ensureProcess sets `starting` and start() awaits `e.history.pending`. The result of that read is thrown away anyway, because mayRead() is false once `starting` is set. The message stays in the starting state for up to 10 s, waiting for a read nobody can use. In the same way, a page that attaches while a retry is in flight waits up to 10 s for its first snapshot (fresh() returns the in-flight read), where the first version capped this at 3 s. The test 'a start does not wait for a scheduled retry' covers only a timer that has not fired yet.",
-          "suggestion": "Wait in start() only for the first read (the AC-6 read that decides the seed), or give up on an in-flight retry once a start begins (resolve `pending` at once when spawned() is true; the read stays read-only, so overlapping a child is harmless). Cap what fresh() waits for a retry at the first-read limit. Add a test where a send arrives during a held retry read.",
-          "source": "code-reviewer"
-        },
-        {
           "severity": "low",
           "category": "correctness",
-          "file": "server/src/chat/chat-session.ts",
-          "line": 111,
-          "finding": "seed() calls each listener directly, without the try/catch that emit() uses for 'a dead socket must not break the session'. A listener that throws ends the loop: the remaining pages get no snapshot, and the exception rejects the promise of HistorySeeder.read(). That promise is fire-and-forget from start() and from the timer (`void this.read`), so the rejection is unhandled. Under Node's default unhandled-rejection mode that ends the server process. sendFrame swallows errors from ws.send, but closeIfTooSlow calls ws.close unguarded.",
-          "suggestion": "Wrap each `l(this.snapshot())` in the same try/catch as emit(). Also add `.catch(() => undefined)` to the two fire-and-forget read() calls.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": "server/src/core/session-watcher.ts",
-          "line": 118,
-          "finding": "Open and acknowledged by the coordinator: a failed stat of the matched file returns null, which HistorySeeder records as `absent`. Absent is not retried by the timer, so a page already open stays empty with no notice. This is the E-24 case (b) from round 2. Only the next attach re-reads.",
-          "suggestion": "Either let findByUuid rethrow a non-ENOENT stat error of the matched file (loadHistory then reports failed, and the retry path covers it), or retry absent once in the seeder when the task has been launched before (it should have a file). This can be a separate change; record it if deferred.",
+          "file": "server/src/chat/chat-history-retry.test.ts",
+          "line": 1,
+          "finding": "The two combinations the builder left untested behave correctly when traced through the code (see notes), so neither is a defect. They are, however, the only paths where an absent state turns into the warning, and where a page attaches with a bounded wait on a retry. A later edit to the `was` checks in read() could break them unnoticed.",
+          "suggestion": "Optional, non-blocking: add two fake-timer tests. (a) The first read is absent and the 2 s timer read fails: the warning is seeded once, a 4 s retry with the 10 s limit follows, and there are no more timer reads. (b) The first read is absent, a page attaches during the timer read: the attach resolves within the normal limit, and a late loaded result sends that page a replacing snapshot.",
           "source": "code-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-20T17:32:00.043067+00:00",
-      "disposition": "closed by reason_code stage-2-rejected",
+      "completed_at": "2026-12-20T17:40:20.230646+00:00",
+      "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": "structured",
-      "raw_excerpt": "{\"section\":\"iterate-2026-12-20-chat-history-after-restart\",\"reviewed_commit\":\"3734fe99e0bb8fd243c2cde7793733f5799b9cd5\",\"verdict\":\"reject\",\"review\":[{\"severity\":\"high\",\"category\":\"correctness\",\"file\":\"server/src/chat/chat-history-retry.ts\",\"line\":71,\"finding\":\"A retry timer survives a successful read, and it can wipe a loaded history. Sequence: the first read fails, so the warning is seeded and schedule() arms the 2 s timer. Within those 2 s a page attaches, and fresh() sees state failed and reads again; that read loads, and seed() puts the history in. Nothing clears the timer on a loaded or absent result, and the timer callback checks only mayRead(), not the state. So at 2 s the session is read again with the 10 s limit, which breaks the module's own rule 'A loaded session is never read again (E-8)'. If that read loads, every page gets a redundant second snapshot. If it fails (the same load that failed the first read makes this likely), `was` is loaded, so line 59 runs seed(warning): the shown history is replaced by 'could not be loaded', and the second retry is armed. The page flips between history and warning. After the retry budget is spent it can stay on the warning, although the file was read successfully. The new test 'a failed read is replaced by the fresh read of the next attach' never lets the pending timer fire, so it misses this.\",\"suggestion\":\"Make a loaded result final. Clear `timer` when a read returns loaded or absent, and make the timer callback require `this.state === \\\"failed\\\"`. Never let a failed result replace a seed that came from a loaded read: in read(), seed the warning only when `was` is none or absent. Add a fake-timer test: first read fails, fresh read loads, the timer fires and fails, and the history is still shown with readTail called exactly twice.\"},{\"severity\":\"medium\",\"category\":\"correctness\",\"file\":\"server/src/chat/chat-manager.ts\",\"line\":182,\"finding\":\"A start still waits for a retry read in flight, and that read now has a 10 s limit. If the user sends while the 2 s or 4 s retry is reading, ensureProcess sets `starting` and start() awaits `e.history.pending`. The result of that read is thrown away anyway, because mayRead() is false once `starting` is set. The message stays in the starting state for up to 10 s, waiting for a read nobody can use. In the same way, a page that attaches while a retry is in flight waits up to 10 s for its first snapshot (fresh() returns the in-flight read), where the first version capped this at 3 s. The test 'a start does not wait for a scheduled retry' covers only a timer that has not fired yet.\",\"suggestion\":\"Wait in start() only for the first read (the AC-6 read that decides the seed), or give up on an in-flight retry once a start begins (resolve `pending` at once when spawned() is true; the read stays read-only, so overlapping a child is harmless). Cap what fresh() waits for a retry at the first-read limit. Add a test where a send arrives during a held retry read.\"},{\"severity\":\"low\",\"category\":\"correctness\",\"file\":\"server/src/chat/chat-session.ts\",\"line\":111,\"finding\":\"seed() calls each listener directly, without the try/catch that emit() uses for 'a dead socket must not break the session'. A listener that throws ends the loop: the remaining pages get no snapshot, and the exception rejects the promise of HistorySeeder.read(). That promise is fire-and-forget from start() and from the timer (`void this.read`), so the rejection is unhandled. Under Node's default unhandled-rejection mode that ends the server process. sendFrame swallows errors from ws.send, but closeIfTooSlow calls ws.close unguarded.\",\"suggestion\":\"Wrap each `l(this.snapshot())` in the same try/catch as emit(). Also add `.catch(() => undefined)` to the two fire-and-forget read() calls.\"},{\"severity\":\"low\",\"category\":\"correctness\",\"file\":\"server/src/core/session-watcher.ts\",\"line\":118,\"finding\":\"Open and acknowledged by the coordinator: a failed stat of the matched file returns null […truncated]",
+      "raw_excerpt": null,
       "model_tier": "opus",
-      "reason_code": "stage-2-rejected",
-      "verdict": "reject",
-      "reviewed_commit": "3734fe99e0bb8fd243c2cde7793733f5799b9cd5",
-      "payload_sha256": "a9ee9abbd48be80d6492d6eb0cd0751087dcb5f8c0ad486676a632f50a23a99e",
-      "payload_reviewed_commit": "3734fe99e0bb8fd243c2cde7793733f5799b9cd5",
-      "rejection_reply": "{\"section\":\"iterate-2026-12-20-chat-history-after-restart\",\"reviewed_commit\":\"3734fe99e0bb8fd243c2cde7793733f5799b9cd5\",\"verdict\":\"reject\",\"review\":[{\"severity\":\"high\",\"category\":\"correctness\",\"file\":\"server/src/chat/chat-history-retry.ts\",\"line\":71,\"finding\":\"A retry timer survives a successful read, and it can wipe a loaded history. Sequence: the first read fails, so the warning is seeded and schedule() arms the 2 s timer. Within those 2 s a page attaches, and fresh() sees state failed and reads again; that read loads, and seed() puts the history in. Nothing clears the timer on a loaded or absent result, and the timer callback checks only mayRead(), not the state. So at 2 s the session is read again with the 10 s limit, which breaks the module's own rule 'A loaded session is never read again (E-8)'. If that read loads, every page gets a redundant second snapshot. If it fails (the same load that failed the first read makes this likely), `was` is loaded, so line 59 runs seed(warning): the shown history is replaced by 'could not be loaded', and the second retry is armed. The page flips between history and warning. After the retry budget is spent it can stay on the warning, although the file was read successfully. The new test 'a failed read is replaced by the fresh read of the next attach' never lets the pending timer fire, so it misses this.\",\"suggestion\":\"Make a loaded result final. Clear `timer` when a read returns loaded or absent, and make the timer callback require `this.state === \\\"failed\\\"`. Never let a failed result replace a seed that came from a loaded read: in read(), seed the warning only when `was` is none or absent. Add a fake-timer test: first read fails, fresh read loads, the timer fires and fails, and the history is still shown with readTail called exactly twice.\"},{\"severity\":\"medium\",\"category\":\"correctness\",\"file\":\"server/src/chat/chat-manager.ts\",\"line\":182,\"finding\":\"A start still waits for a retry read in flight, and that read now has a 10 s limit. If the user sends while the 2 s or 4 s retry is reading, ensureProcess sets `starting` and start() awaits `e.history.pending`. The result of that read is thrown away anyway, because mayRead() is false once `starting` is set. The message stays in the starting state for up to 10 s, waiting for a read nobody can use. In the same way, a page that attaches while a retry is in flight waits up to 10 s for its first snapshot (fresh() returns the in-flight read), where the first version capped this at 3 s. The test 'a start does not wait for a scheduled retry' covers only a timer that has not fired yet.\",\"suggestion\":\"Wait in start() only for the first read (the AC-6 read that decides the seed), or give up on an in-flight retry once a start begins (resolve `pending` at once when spawned() is true; the read stays read-only, so overlapping a child is harmless). Cap what fresh() waits for a retry at the first-read limit. Add a test where a send arrives during a held retry read.\"},{\"severity\":\"low\",\"category\":\"correctness\",\"file\":\"server/src/chat/chat-session.ts\",\"line\":111,\"finding\":\"seed() calls each listener directly, without the try/catch that emit() uses for 'a dead socket must not break the session'. A listener that throws ends the loop: the remaining pages get no snapshot, and the exception rejects the promise of HistorySeeder.read(). That promise is fire-and-forget from start() and from the timer (`void this.read`), so the rejection is unhandled. Under Node's default unhandled-rejection mode that ends the server process. sendFrame swallows errors from ws.send, but closeIfTooSlow calls ws.close unguarded.\",\"suggestion\":\"Wrap each `l(this.snapshot())` in the same try/catch as emit(). Also add `.catch(() => undefined)` to the two fire-and-forget read() calls.\"},{\"severity\":\"low\",\"category\":\"correctness\",\"file\":\"server/src/core/session-watcher.ts\",\"line\":118,\"finding\":\"Open and acknowledged by the coordinator: a failed stat of the matched file returns null, which HistorySeeder records as `absent`. Absent is not retried by the timer, so a page already open stays empty with no notice. This is the E-24 case (b) from round 2. Only the next attach re-reads.\",\"suggestion\":\"Either let findByUuid rethrow a non-ENOENT stat error of the matched file (loadHistory then reports failed, and the retry path covers it), or retry absent once in the seeder when the task has been launched before (it should have a file). This can be a separate change; record it if deferred.\"}],\"notes\":\"Checked and holding at the pin: (1) The seed replacement is consistent. splice(0, seeded) removes exactly the seeded prefix, because seeding happens only while no live item exists. Each removed item leaves byId and the budget through budget.drop, and the new items are tracked again. Reusing ids such as the first history id across a replace is safe: the old ones were deleted first, and the client replaces its whole list on the snapshot. The budget item_updated frames that enforceBudget emits before the replacing snapshot may patch the client's stale items with the same ids, but the snapshot right after overwrites them, which is harmless. seq is incremented before the snapshot, so the client's baseline moves forward correctly; a frame emitted later has a higher seq. seed() is synchronous, so no listener can attach in the middle of a replace. (2) No seed can follow a spawn. spawned() is proc not null or starting not null. `starting` is set synchronously in ensureProcess, and `proc` is never reset after exit. read() re-checks mayRead() when the result arrives, and seed() refuses once a live item exists. (3) stop() runs in discard(), the only exit from the registry. A read that resolves after stop() is dropped by mayRead(), and the cleared timer does nothing. A recreated entry gets its own seeder. A handover to the terminal goes through endTask, then discard, then stop. endTask without a child adds the end notice (a live item) and discards. (4) isEmpty is the negation of hasLiveItem, so an entry holding only the warning or only the cut notice is dropped on its last detach, and dropIfIdle then stops the seeder. (5) Nothing can show twice: a live user item blocks every later seed, sends queue behind the attach, and the start text from the server is added only after ensureProcess. A send during the retry window permanently stops history loading for that entry. That is consistent with E-8, but it means a user who types while the warning is shown never sees the earlier conversation until the entry is dropped (a judgement call, not a finding). The verdict is reject because of the first finding: the fix for the round-2 finding can itself replace a successfully loaded history with the warning, under the same load conditions it was meant to handle. The round-2 finding is otherwise closed for the timeout case. No tests were run (no shell tool). The architecture-rules block check still could not run: the worktree's conventions.md has no such block.\"}\n"
+      "verdict": "pass",
+      "reviewed_commit": "a53c5e8c06d3404b9f654e4145aa8e055578a894",
+      "reviewer_notes": "Round 3 findings, checked at the pin: (1) CLOSED. A loaded result is final. Line 78 clears the timer, mayRead() returns false once state is loaded, so neither the timer callback nor fresh() nor a late result can start a read or seed afterwards. Two reads are never in flight at once: read() returns the shared `inflight`. Line 75 re-checks mayRead() before every state change, so no failed or absent result can replace a loaded seed. (2) CLOSED. `pending` excludes a retry read (line 42), so a start waits at most for a normal-limit read (3 s). A retry result arriving after a spawn is dropped by mayRead(). fresh() waits for a retry in flight at most the normal limit, clears its own timer, and the page then attaches with what is there. (3) CLOSED. deliver() guards every listener for both emit() and seed(), and every read ends in a catch. (4) CLOSED within the module's scope. An absent first read is retried once by the timer with the normal limit, so a failed stat of the matched f […truncated]",
+      "payload_sha256": "8501a13c44b79b2236e01347ece6dab0fcbecebdb8249d4ad2f057cbe56fc028",
+      "payload_reviewed_commit": "a53c5e8c06d3404b9f654e4145aa8e055578a894",
+      "superseded": [
+        {
+          "review_type": "code",
+          "status": "not_run",
+          "findings_count": 4,
+          "findings": [
+            {
+              "severity": "high",
+              "category": "correctness",
+              "file": "server/src/chat/chat-history-retry.ts",
+              "line": 71,
+              "finding": "A retry timer survives a successful read, and it can wipe a loaded history. Sequence: the first read fails, so the warning is seeded and schedule() arms the 2 s timer. Within those 2 s a page attaches, and fresh() sees state failed and reads again; that read loads, and seed() puts the history in. Nothing clears the timer on a loaded or absent result, and the timer callback checks only mayRead(), not the state. So at 2 s the session is read again with the 10 s limit, which breaks the module's own rule 'A loaded session is never read again (E-8)'. If that read loads, every page gets a redundant second snapshot. If it fails (the same load that failed the first read makes this likely), `was` is loaded, so line 59 runs seed(warning): the shown history is replaced by 'could not be loaded', and the second retry is armed. The page flips between history and warning. After the retry budget is spent it can stay on the warning, although the file was read successfully. The new test 'a failed read is replaced by the fresh read of the next attach' never lets the pending timer fire, so it misses this.",
+              "suggestion": "Make a loaded result final. Clear `timer` when a read returns loaded or absent, and make the timer callback require `this.state === \"failed\"`. Never let a failed result replace a seed that came from a loaded read: in read(), seed the warning only when `was` is none or absent. Add a fake-timer test: first read fails, fresh read loads, the timer fires and fails, and the history is still shown with readTail called exactly twice.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "medium",
+              "category": "correctness",
+              "file": "server/src/chat/chat-manager.ts",
+              "line": 182,
+              "finding": "A start still waits for a retry read in flight, and that read now has a 10 s limit. If the user sends while the 2 s or 4 s retry is reading, ensureProcess sets `starting` and start() awaits `e.history.pending`. The result of that read is thrown away anyway, because mayRead() is false once `starting` is set. The message stays in the starting state for up to 10 s, waiting for a read nobody can use. In the same way, a page that attaches while a retry is in flight waits up to 10 s for its first snapshot (fresh() returns the in-flight read), where the first version capped this at 3 s. The test 'a start does not wait for a scheduled retry' covers only a timer that has not fired yet.",
+              "suggestion": "Wait in start() only for the first read (the AC-6 read that decides the seed), or give up on an in-flight retry once a start begins (resolve `pending` at once when spawned() is true; the read stays read-only, so overlapping a child is harmless). Cap what fresh() waits for a retry at the first-read limit. Add a test where a send arrives during a held retry read.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "server/src/chat/chat-session.ts",
+              "line": 111,
+              "finding": "seed() calls each listener directly, without the try/catch that emit() uses for 'a dead socket must not break the session'. A listener that throws ends the loop: the remaining pages get no snapshot, and the exception rejects the promise of HistorySeeder.read(). That promise is fire-and-forget from start() and from the timer (`void this.read`), so the rejection is unhandled. Under Node's default unhandled-rejection mode that ends the server process. sendFrame swallows errors from ws.send, but closeIfTooSlow calls ws.close unguarded.",
+              "suggestion": "Wrap each `l(this.snapshot())` in the same try/catch as emit(). Also add `.catch(() => undefined)` to the two fire-and-forget read() calls.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "server/src/core/session-watcher.ts",
+              "line": 118,
+              "finding": "Open and acknowledged by the coordinator: a failed stat of the matched file returns null, which HistorySeeder records as `absent`. Absent is not retried by the timer, so a page already open stays empty with no notice. This is the E-24 case (b) from round 2. Only the next attach re-reads.",
+              "suggestion": "Either let findByUuid rethrow a non-ENOENT stat error of the matched file (loadHistory then reports failed, and the retry path covers it), or retry absent once in the seeder when the task has been launched before (it should have a file). This can be a separate change; record it if deferred.",
+              "source": "code-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-20T17:32:00.043067+00:00",
+          "disposition": "closed by reason_code stage-2-rejected",
+          "recorded_by": "code-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": "{\"section\":\"iterate-2026-12-20-chat-history-after-restart\",\"reviewed_commit\":\"3734fe99e0bb8fd243c2cde7793733f5799b9cd5\",\"verdict\":\"reject\",\"review\":[{\"severity\":\"high\",\"category\":\"correctness\",\"file\":\"server/src/chat/chat-history-retry.ts\",\"line\":71,\"finding\":\"A retry timer survives a successful read, and it can wipe a loaded history. Sequence: the first read fails, so the warning is seeded and schedule() arms the 2 s timer. Within those 2 s a page attaches, and fresh() sees state failed and reads again; that read loads, and seed() puts the history in. Nothing clears the timer on a loaded or absent result, and the timer callback checks only mayRead(), not the state. So at 2 s the session is read again with the 10 s limit, which breaks the module's own rule 'A loaded session is never read again (E-8)'. If that read loads, every page gets a redundant second snapshot. If it fails (the same load that failed the first read makes this likely), `was` is loaded, so line 59 runs seed(warning): the shown history is replaced by 'could not be loaded', and the second retry is armed. The page flips between history and warning. After the retry budget is spent it can stay on the warning, although the file was read successfully. The new test 'a failed read is replaced by the fresh read of the next attach' never lets the pending timer fire, so it misses this.\",\"suggestion\":\"Make a loaded result final. Clear `timer` when a read returns loaded or absent, and make the timer callback require `this.state === \\\"failed\\\"`. Never let a failed result replace a seed that came from a loaded read: in read(), seed the warning only when `was` is none or absent. Add a fake-timer test: first read fails, fresh read loads, the timer fires and fails, and the history is still shown with readTail called exactly twice.\"},{\"severity\":\"medium\",\"category\":\"correctness\",\"file\":\"server/src/chat/chat-manager.ts\",\"line\":182,\"finding\":\"A start still waits for a retry read in flight, and that read now has a 10 s limit. If the user sends while the 2 s or 4 s retry is reading, ensureProcess sets `starting` and start() awaits `e.history.pending`. The result of that read is thrown away anyway, because mayRead() is false once `starting` is set. The message stays in the starting state for up to 10 s, waiting for a read nobody can use. In the same way, a page that attaches while a retry is in flight waits up to 10 s for its first snapshot (fresh() returns the in-flight read), where the first version capped this at 3 s. The test 'a start does not wait for a scheduled retry' covers only a timer that has not fired yet.\",\"suggestion\":\"Wait in start() only for the first read (the AC-6 read that decides the seed), or give up on an in-flight retry once a start begins (resolve `pending` at once when spawned() is true; the read stays read-only, so overlapping a child is harmless). Cap what fresh() waits for a retry at the first-read limit. Add a test where a send arrives during a held retry read.\"},{\"severity\":\"low\",\"category\":\"correctness\",\"file\":\"server/src/chat/chat-session.ts\",\"line\":111,\"finding\":\"seed() calls each listener directly, without the try/catch that emit() uses for 'a dead socket must not break the session'. A listener that throws ends the loop: the remaining pages get no snapshot, and the exception rejects the promise of HistorySeeder.read(). That promise is fire-and-forget from start() and from the timer (`void this.read`), so the rejection is unhandled. Under Node's default unhandled-rejection mode that ends the server process. sendFrame swallows errors from ws.send, but closeIfTooSlow calls ws.close unguarded.\",\"suggestion\":\"Wrap each `l(this.snapshot())` in the same try/catch as emit(). Also add `.catch(() => undefined)` to the two fire-and-forget read() calls.\"},{\"severity\":\"low\",\"category\":\"correctness\",\"file\":\"server/src/core/session-watcher.ts\",\"line\":118,\"finding\":\"Open and acknowledged by the coordinator: a failed stat of the matched file returns null […truncated]",
+          "model_tier": "opus",
+          "reason_code": "stage-2-rejected",
+          "verdict": "reject",
+          "reviewed_commit": "3734fe99e0bb8fd243c2cde7793733f5799b9cd5",
+          "payload_sha256": "a9ee9abbd48be80d6492d6eb0cd0751087dcb5f8c0ad486676a632f50a23a99e",
+          "payload_reviewed_commit": "3734fe99e0bb8fd243c2cde7793733f5799b9cd5",
+          "rejection_reply": "{\"section\":\"iterate-2026-12-20-chat-history-after-restart\",\"reviewed_commit\":\"3734fe99e0bb8fd243c2cde7793733f5799b9cd5\",\"verdict\":\"reject\",\"review\":[{\"severity\":\"high\",\"category\":\"correctness\",\"file\":\"server/src/chat/chat-history-retry.ts\",\"line\":71,\"finding\":\"A retry timer survives a successful read, and it can wipe a loaded history. Sequence: the first read fails, so the warning is seeded and schedule() arms the 2 s timer. Within those 2 s a page attaches, and fresh() sees state failed and reads again; that read loads, and seed() puts the history in. Nothing clears the timer on a loaded or absent result, and the timer callback checks only mayRead(), not the state. So at 2 s the session is read again with the 10 s limit, which breaks the module's own rule 'A loaded session is never read again (E-8)'. If that read loads, every page gets a redundant second snapshot. If it fails (the same load that failed the first read makes this likely), `was` is loaded, so line 59 runs seed(warning): the shown history is replaced by 'could not be loaded', and the second retry is armed. The page flips between history and warning. After the retry budget is spent it can stay on the warning, although the file was read successfully. The new test 'a failed read is replaced by the fresh read of the next attach' never lets the pending timer fire, so it misses this.\",\"suggestion\":\"Make a loaded result final. Clear `timer` when a read returns loaded or absent, and make the timer callback require `this.state === \\\"failed\\\"`. Never let a failed result replace a seed that came from a loaded read: in read(), seed the warning only when `was` is none or absent. Add a fake-timer test: first read fails, fresh read loads, the timer fires and fails, and the history is still shown with readTail called exactly twice.\"},{\"severity\":\"medium\",\"category\":\"correctness\",\"file\":\"server/src/chat/chat-manager.ts\",\"line\":182,\"finding\":\"A start still waits for a retry read in flight, and that read now has a 10 s limit. If the user sends while the 2 s or 4 s retry is reading, ensureProcess sets `starting` and start() awaits `e.history.pending`. The result of that read is thrown away anyway, because mayRead() is false once `starting` is set. The message stays in the starting state for up to 10 s, waiting for a read nobody can use. In the same way, a page that attaches while a retry is in flight waits up to 10 s for its first snapshot (fresh() returns the in-flight read), where the first version capped this at 3 s. The test 'a start does not wait for a scheduled retry' covers only a timer that has not fired yet.\",\"suggestion\":\"Wait in start() only for the first read (the AC-6 read that decides the seed), or give up on an in-flight retry once a start begins (resolve `pending` at once when spawned() is true; the read stays read-only, so overlapping a child is harmless). Cap what fresh() waits for a retry at the first-read limit. Add a test where a send arrives during a held retry read.\"},{\"severity\":\"low\",\"category\":\"correctness\",\"file\":\"server/src/chat/chat-session.ts\",\"line\":111,\"finding\":\"seed() calls each listener directly, without the try/catch that emit() uses for 'a dead socket must not break the session'. A listener that throws ends the loop: the remaining pages get no snapshot, and the exception rejects the promise of HistorySeeder.read(). That promise is fire-and-forget from start() and from the timer (`void this.read`), so the rejection is unhandled. Under Node's default unhandled-rejection mode that ends the server process. sendFrame swallows errors from ws.send, but closeIfTooSlow calls ws.close unguarded.\",\"suggestion\":\"Wrap each `l(this.snapshot())` in the same try/catch as emit(). Also add `.catch(() => undefined)` to the two fire-and-forget read() calls.\"},{\"severity\":\"low\",\"category\":\"correctness\",\"file\":\"server/src/core/session-watcher.ts\",\"line\":118,\"finding\":\"Open and acknowledged by the coordinator: a failed stat of the matched file returns null, which HistorySeeder records as `absent`. Absent is not retried by the timer, so a page already open stays empty with no notice. This is the E-24 case (b) from round 2. Only the next attach re-reads.\",\"suggestion\":\"Either let findByUuid rethrow a non-ENOENT stat error of the matched file (loadHistory then reports failed, and the retry path covers it), or retry absent once in the seeder when the task has been launched before (it should have a file). This can be a separate change; record it if deferred.\"}],\"notes\":\"Checked and holding at the pin: (1) The seed replacement is consistent. splice(0, seeded) removes exactly the seeded prefix, because seeding happens only while no live item exists. Each removed item leaves byId and the budget through budget.drop, and the new items are tracked again. Reusing ids such as the first history id across a replace is safe: the old ones were deleted first, and the client replaces its whole list on the snapshot. The budget item_updated frames that enforceBudget emits before the replacing snapshot may patch the client's stale items with the same ids, but the snapshot right after overwrites them, which is harmless. seq is incremented before the snapshot, so the client's baseline moves forward correctly; a frame emitted later has a higher seq. seed() is synchronous, so no listener can attach in the middle of a replace. (2) No seed can follow a spawn. spawned() is proc not null or starting not null. `starting` is set synchronously in ensureProcess, and `proc` is never reset after exit. read() re-checks mayRead() when the result arrives, and seed() refuses once a live item exists. (3) stop() runs in discard(), the only exit from the registry. A read that resolves after stop() is dropped by mayRead(), and the cleared timer does nothing. A recreated entry gets its own seeder. A handover to the terminal goes through endTask, then discard, then stop. endTask without a child adds the end notice (a live item) and discards. (4) isEmpty is the negation of hasLiveItem, so an entry holding only the warning or only the cut notice is dropped on its last detach, and dropIfIdle then stops the seeder. (5) Nothing can show twice: a live user item blocks every later seed, sends queue behind the attach, and the start text from the server is added only after ensureProcess. A send during the retry window permanently stops history loading for that entry. That is consistent with E-8, but it means a user who types while the warning is shown never sees the earlier conversation until the entry is dropped (a judgement call, not a finding). The verdict is reject because of the first finding: the fix for the round-2 finding can itself replace a successfully loaded history with the warning, under the same load conditions it was meant to handle. The round-2 finding is otherwise closed for the timeout case. No tests were run (no shell tool). The architecture-rules block check still could not run: the worktree's conventions.md has no such block.\"}\n"
+        }
+      ]
     },
     "doubt": {
       "review_type": "doubt",
-      "status": "pending",
+      "status": "not_applicable",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
-      "disposition": null,
-      "recorded_by": null,
+      "completed_at": "2026-12-20T17:40:21.446251+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "self-review",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
     },
     "external_code": {
       "review_type": "external_code",
-      "status": "pending",
+      "status": "not_applicable",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
-      "disposition": null,
-      "recorded_by": null,
+      "completed_at": "2026-12-20T17:40:21.659980+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "self-review",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
     },
     "spec": {
       "review_type": "spec",
@@ -125,27 +158,29 @@
     },
     "plan_internal": {
       "review_type": "plan_internal",
-      "status": "pending",
+      "status": "not_applicable",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
-      "disposition": null,
-      "recorded_by": null,
+      "completed_at": "2026-12-20T17:40:20.879351+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "self-review",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
     },
     "architecture_internal": {
       "review_type": "architecture_internal",
-      "status": "pending",
+      "status": "not_applicable",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
-      "disposition": null,
-      "recorded_by": null,
+      "completed_at": "2026-12-20T17:40:21.233175+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "self-review",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
     }
   }
 }
