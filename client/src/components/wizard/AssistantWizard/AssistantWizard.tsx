@@ -43,11 +43,11 @@ export function AssistantWizard({ firstAssistant = false }: { firstAssistant?: b
   if (create.isSuccess) {
     const running = !daemon.isError && (daemon.data ?? create.data.daemon)?.status === "running";
     return (
-      <div className="wz" data-testid="lead-setup-wizard">
+      <div className={watcher ? "wz !grid-cols-1 mx-auto max-w-3xl" : "wz"} data-testid="lead-setup-wizard">
         <div className="wz-left wz-block org-card" data-testid="assistant-wizard-created">
           <h1 className="wz-q">{create.data.name} {watcher ? "is ready to watch" : "is set up"}</h1>
           <div className="wz-hint" role="status">
-            It starts in {create.data.stage}. {running
+            It starts in {watcher ? "Watches" : create.data.stage}. {running
               ? "Leadwright will pick it up automatically." : daemonStatusLabel(daemon.isError ? undefined : daemon.data ?? create.data.daemon)}
           </div>
           <div className="org-actions">

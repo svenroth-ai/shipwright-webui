@@ -39,7 +39,7 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
           claude: granted ? [{ sessionId, project, at }] : [], codex: [],
         } });
       });
-      await page.route("**/api/org/assistants/daemon", (route) => route.fulfill({ json: { status: "stopped" } }));
+      await page.route("**/api/org/assistants/daemon", (route) => route.fulfill({ json: { status: created ? "running" : "stopped" } }));
       await page.route("**/api/org/assistants", async (route) => {
         if (route.request().method() !== "POST") return route.continue();
         expect(route.request().postDataJSON()).toMatchObject({ id: "release-watcher", watcher: true, startDaemon: true,
@@ -108,6 +108,7 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
       await shot("finish");
       await place.getByRole("button", { name: "Create watcher" }).click();
       await expect(page.getByRole("heading", { name: "Release watcher is ready to watch" })).toBeVisible();
+      await expect(page.getByText("Leadwright will pick it up automatically.", { exact: false })).toBeVisible();
       expect(created).toBe(1);
       await shot("created");
     } finally {
