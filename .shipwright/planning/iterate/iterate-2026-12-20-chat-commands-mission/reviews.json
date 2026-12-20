@@ -91,15 +91,66 @@
     },
     "doubt": {
       "review_type": "doubt",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "completed",
+      "findings_count": 5,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "concurrency & ordering",
+          "file": "server/src/chat/chat-confirm.ts:48-56, server/src/chat/chat-reducer.ts:194-207, server/src/chat/chat-session.ts:222-230",
+          "line": null,
+          "finding": "Claim under doubt: No message can stay waiting forever — Sequence: A sent while idle -> replay A -> user sends B while A runs (queued=true) -> user presses Stop -> result error_during_execution. The CLI drops B. The start line advertises the capability interrupt_cancel_queued_v1 (fixtures/compact.stream.txt:5), and the implementer's own test says so ('the interrupt makes the CLI drop it'). Nothing clears B's flag. ChatSession.interrupt() (chat-session.ts:222-230) does not touch the ledger. onResult (chat-reducer.ts:200-201) leaves queued messages flagged by design. ConfirmLedger.turnEnded (chat-confirm.ts:48-56) does nothing because confirmedThisTurn is true from A's replay. The chat is now idle, and B shows 'waiting' for as long as the user sends nothing else. A later local command (/context sent idle, result without local_command) does not clear it either: the head is B, B is queued, localCommand is null, so the call confirms nothing. Only a later replayed message clears B. chat-commands.replay.test.ts:95 asserts exactly this stuck state (`expect(queuedIds(s)).toEqual(['B'])` after the result) while the test title claims 'nothing waits forever'.",
+          "suggestion": "When the result arrives while an interrupt of ours is outstanding (check interruptOutstanding before clearInterrupts in onResult), unqueue every queued ledger entry (they lose their flag; nothing is confirmed). Then assert in the test that B is not queued after the interrupt result, and drive the test through s.interrupt() so the real path runs.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "boundary & contract",
+          "file": "server/src/chat/chat-cli-contract.live.test.ts:72-77, 232-260; server/src/chat/chat-commands.live.test.ts:170-192; server/src/chat/chat-manager.ts:230",
+          "line": null,
+          "finding": "Claim under doubt: Sending initialize changes nothing else; the full live contract passed with it in place — (a) The production engine writes initialize and then writes the first user message without waiting (chat-manager.ts:230; chat-server-start.ts:66 writes the start text right after ensureProcess). The contract run does not reproduce this. chat-cli-contract.live.test.ts:75-76 waits for the initialize answer BEFORE the first turn. Steps 10 and 10b (lines 232-260) spawn fresh children that never get initialize at all, yet they are exactly the production case 'slash command or plugin command as the first message of a fresh chat (server start)'. So 'the existing contract passes with initialize in place' does not hold for the server-start path, which is the main entry point of a launch. (b) The session-id checks of E-7 for resume and fork (chat-commands.live.test.ts:170-192) run only /context: a local command with zero model turns, no tool call and no permission request. Nothing proves that the start line of a real model turn after --resume, or after --resume <parent> --fork-session --session-id <new>, still carries the bound id, nor that a permission request still arrives in those modes after initialize. If either fails, the new check ends a healthy resumed or forked chat with session_switched on its first real turn.",
+          "suggestion": "In the live tests: send initialize in steps 10/10b without waiting for the answer, immediately followed by the slash message. In steps 6/7, after /context, run one real model turn (ideally one that triggers a denied tool request) and assert the start line's session id and the permission request.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "concurrency & ordering",
+          "file": "server/src/chat/chat-confirm.ts:43-54",
+          "line": null,
+          "finding": "Claim under doubt: No message is confirmed wrongly — The unmatched-echo fallback confirmAt(0) (chat-confirm.ts:44) and the idle-head rule in turnEnded (chat-confirm.ts:53) both pick the OLDEST ledger entry. Stale entries make that wrong. Sequence: A running; result -> status idle (chat-reducer.ts:206) while the CLI still owns queued B or starts a turn of its own; the user sends C, which counts as 'not queued' because status reads idle (chat-session.ts:202). That turn (no replay of ours) ends, and turnEnded confirms the head with no replay at all. The next unmatched replay (for example a typed command whose name differs in case: firstWord('/Context') !== '/context', chat-confirm.ts:43, case-sensitive) then falls back to index 0 and clears the flag of the next queued message D before D has started. The visible effect is only the waiting flag, so this is cosmetic, but it contradicts 'none is confirmed wrongly'.",
+          "suggestion": "Compare the command form case-insensitively. Either accept and document the 'cosmetic only' bound in the spec's Confidence Calibration, or let an unmatched echo confirm nothing when more than one entry is pending.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "hidden coupling",
+          "file": "client/src/components/chat/slashSuggest.ts:12-28",
+          "line": null,
+          "finding": "Claim under doubt: The list box cannot break sending, and Enter accepts the command the user means — Enter or Tab while the list is open always picks matches[active], and active is reset to 0 (ChatComposer.tsx:95, useSlashSuggest.ts:34). The 'starts with' group is sorted case-sensitively (slashSuggest.ts:12). With commands 'review' and 'Review-PR', typing '/review' sorts 'Review-PR' first ('R' < 'r'), so Enter turns an exact typed command into a different one. Sending still works: the second Enter sends, and the Send button sends with the list open. I found no way to block sending. Escape resets once the field is emptied after a send, a multi-line paste never opens the list, a restored '/x' draft only opens it, and a tap on Send sends.",
+          "suggestion": "Put an exact case-insensitive match first, or sort with localeCompare(…, {sensitivity:'base'}).",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "test quality",
+          "file": "server/src/chat/chat-commands.replay.test.ts:88-105",
+          "line": null,
+          "finding": "Claim under doubt: The interrupt test proves the interrupt case — chat-commands.replay.test.ts:88-105 never calls s.interrupt(). It feeds an error result, so it would pass unchanged whatever ChatSession.interrupt() or the interruptOutstanding/clearInterrupts path does. Its title ('nothing waits forever') is contradicted by its own assertion at line 95.",
+          "suggestion": "Drive the test through s.interrupt() and assert the state the fix for doubt 1 establishes.",
+          "source": "doubt-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-20T01:11:05.064457+00:00",
       "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "recorded_by": "doubt-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "2bc5b3c9cdc3e38120a5522aedf391f7d8f1fff9",
+      "payload_sha256": "bbf26072895c3c6e9e070436318dcd30b604af35cc7df990593fc866fa307919",
+      "payload_reviewed_commit": "2bc5b3c9cdc3e38120a5522aedf391f7d8f1fff9"
     },
     "external_code": {
       "review_type": "external_code",
@@ -115,15 +166,92 @@
     },
     "spec": {
       "review_type": "spec",
-      "status": "pending",
+      "status": "completed",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-20T00:48:50.082953+00:00",
       "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "d2b23f6ab60eeba0efee1e7218bc7ea582e65780",
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "client/src/components/chat/ChatComposer.tsx:639",
+          "reason": "A slash opens ChatCommandMenu directly before .chat-box with the commands from the initialize answer (only after a process has answered, or from folder memory), each carrying a built-in / project / skill label (slashSuggest.ts KIND_LABEL, chat-commands.ts kindOf).",
+          "weakens": false
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "client/src/components/chat/slashSuggest.ts:928",
+          "reason": "matchCommands filters case-insensitively by substring, names that start with the text first; SLASH_OPEN_RE closes the list on a space or line break and an empty result closes it.",
+          "weakens": false
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "client/src/components/chat/ChatComposer.tsx:629",
+          "reason": "Enter and Tab call pick(), which sets '/name ' and refocuses without calling onSend; a click or tap picks with mousedown prevented, so the focus stays and the list closes because the text no longer matches.",
+          "weakens": false
+        },
+        {
+          "ac": "item-4",
+          "verdict": "matches",
+          "diff_location": "client/src/components/chat/ChatComposer.tsx:628",
+          "reason": "The arrow keys move the highlight with wrap-around; Escape dismisses with the text kept, after which the normal Enter-to-send path runs.",
+          "weakens": false
+        },
+        {
+          "ac": "item-5",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-commands.ts:2357",
+          "reason": "Only the five proven built-ins pass the filter, so config, rename, doctor and the other built-ins are dropped, and clear, its aliases, reset and new are always excluded.",
+          "weakens": false
+        },
+        {
+          "ac": "item-6",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-frames.ts:27",
+          "reason": "assertNotClear refuses with session_clear_refused before ensureProcess or any write; the client keeps the draft and shows ERROR_TEXT naming the detach and the new-task route.",
+          "weakens": false
+        },
+        {
+          "ac": "item-7",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-reducer.ts:2911",
+          "reason": "compact_boundary adds one info notice 'Conversation compacted'; the summary user line is not a replay and never becomes an item, and the local echo is ignored by the ledger.",
+          "weakens": false
+        },
+        {
+          "ac": "item-8",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-manager-entry.ts:42",
+          "reason": "A new session seeds its list from the folder memory under the same key the first chat wrote, and the snapshot carries it before anything is sent.",
+          "weakens": false
+        },
+        {
+          "ac": "item-9",
+          "verdict": "matches",
+          "diff_location": "client/src/styles/chat.css:128",
+          "reason": "Rows are min-height 44px under the phone/coarse media query; the list is overflow-y auto with max-height min(280px, 36cqh) of the size-contained pane, so it scrolls inside itself and leaves the field visible, also with the keyboard up.",
+          "weakens": false
+        },
+        {
+          "ac": "item-10",
+          "verdict": "matches",
+          "diff_location": "client/src/components/external/TaskCenterPane.tsx:56",
+          "reason": "ChatPane, and with it the composer and the list, is mounted only when the view is chat; the diff does not touch the terminal path.",
+          "weakens": false
+        }
+      ],
+      "payload_sha256": "8dbe1520413866a558be96ba8f572b1f464308a8fabb8dd1e28fb0acae05f167",
+      "payload_reviewed_commit": "d2b23f6ab60eeba0efee1e7218bc7ea582e65780"
     },
     "plan_internal": {
       "review_type": "plan_internal",
