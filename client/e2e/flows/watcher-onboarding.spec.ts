@@ -28,6 +28,9 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
           ...(ready ? { watcherReady: true } : {}) } });
       });
       await page.route("**/api/org/assistants/create-availability", (route) => route.fulfill({ json: { availability: "cli_ready", reason: null } }));
+      await page.route("**/api/projects", (route) => route.fulfill({ json: { data: [
+        { id: "studio-fixture", name: "Studio project", path: project },
+      ] } }));
       await page.route("**/api/org/assistants/read-folder-check", (route) => route.fulfill({ json: { access: "protected" } }));
       await page.route("**/api/org/assistants/watcher-sources", (route) => {
         const granted = route.request().postDataJSON().protectedReadRoots.includes(project);
@@ -74,8 +77,12 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
         await page.keyboard.press("Enter");
       }
       const sources = page.getByTestId("watcher-sources");
-      await sources.getByLabel("Add a folder by its full path").fill(project);
-      await sources.getByRole("button", { name: "Add folder" }).click();
+      if (width === 390 || width === 1180) {
+        await sources.getByLabel("Choose a registered project").selectOption(project);
+      } else {
+        await sources.getByLabel("Add a folder by its full path").fill(project);
+        await sources.getByRole("button", { name: "Add folder" }).click();
+      }
       const claude = sources.getByRole("group", { name: "Claude Code" });
       const codex = sources.getByRole("group", { name: "Codex" });
       await claude.getByRole("combobox").selectOption("sessions");

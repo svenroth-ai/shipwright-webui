@@ -154,6 +154,23 @@ describe("organisation onboarding and daemon control", () => {
     expect(runOperatorCli.mock.calls.map(([, args]) => args)).toEqual([["state", "create", "observer"], ["state", "create", "observer"], ["daemon", "start"]]);
   });
 
+  it("uses the watcher contract and refuses a response with a different stage before attempting daemon start", async () => { // @covers FR-01.71
+    const { app, runOperatorCli } = setup();
+    const id = "release-watcher";
+    const input = { id, record: { ...record, watcherFocus: "Release reviews" }, watcher: true, startDaemon: true };
+    runOperatorCli.mockResolvedValueOnce(ok({ id, assistant: { name: "Release watcher", status: "active", stage: "proposes" } }))
+      .mockResolvedValueOnce(ok({ id, assistant: { name: "Release watcher", status: "active", stage: "watches" } }))
+      .mockResolvedValueOnce(ok({ status: "running" }));
+    expect((await app.request(base, post(input))).status).toBe(502);
+    expect(runOperatorCli).toHaveBeenCalledExactlyOnceWith("C:/lw", ["state", "create-watcher", id], expect.objectContaining({
+      requiredCommandUsage: "state create-watcher <id> --stdin", input: { record: input.record },
+    }));
+    expect(await (await app.request(base, post(input))).json()).toMatchObject({ id, stage: "watches", daemon: { status: "running" } });
+    expect(runOperatorCli.mock.calls.map(([, args]) => args)).toEqual([
+      ["state", "create-watcher", id], ["state", "create-watcher", id], ["daemon", "start"],
+    ]);
+  });
+
   // @covers FR-01.73
   it("requires an explicit stop confirmation and projects only daemon status", async () => {
     const { app, runOperatorCli, runCli } = setup();
