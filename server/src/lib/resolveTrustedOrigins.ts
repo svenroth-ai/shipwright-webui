@@ -231,13 +231,13 @@ function resolveTrustedOriginsRaw(
           },
           isOwnOrigin: exactOrigins(own),
           describe: () =>
-            `SHIPWRIGHT_NETWORK_PROFILE=tailscale → loopback + ${tailscaleIp} + *.ts.net accepted; operator routes without Sec-Fetch-Site: ${own.join(", ")}`,
+            `SHIPWRIGHT_NETWORK_PROFILE=tailscale → loopback + ${tailscaleIp} + *.ts.net accepted; operator routes, writes and the terminal connection without Sec-Fetch-Site: ${own.join(", ")}`,
           ...(dnsName
             ? {}
             : {
                 warning:
                   "[network-profile] WARNING: profile=tailscale but this machine's MagicDNS name could not be read " +
-                  "(`tailscale status --json --peers=false`); operator routes accept only the Tailscale IP and loopback " +
+                  "(`tailscale status --json --peers=false`); operator routes, writes and the terminal connection accept only the Tailscale IP and loopback " +
                   "origins without Sec-Fetch-Site, and the https://<name>.ts.net front is not an own origin until restart",
               }),
         };

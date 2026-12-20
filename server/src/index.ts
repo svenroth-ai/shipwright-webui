@@ -705,16 +705,12 @@ if (isMainModule) {
       // routes (REST + WS upgrade). scrollbackStore wires replay-on-attach
       // + Stop/Clear semantics + disabled-mode propagation.
       //
-      // ADR-084 (iterate v0.9.1) — pass the boot-time-resolved
-      // `corsOriginPolicy.isAllowed` as `allowedOrigins` so the WS
-      // upgrade gate uses the SAME policy as the HTTP CORS middleware.
-      // Without this wiring the gate falls back to `defaultAllowedOrigins`
-      // → `resolveTrustedOrigins(process.env)` WITHOUT exec → loopback
-      // only — which silently rejects every non-loopback Origin even
-      // when SHIPWRIGHT_NETWORK_PROFILE=tailscale was meant to widen the
-      // policy. Empirically reproduced via curl WS-upgrade probe with
-      // MagicDNS Origin (500 Internal Server Error) before this line
-      // was added; 101 Switching Protocols after.
+      // ADR-084 (iterate v0.9.1), FR-01.31 rule 7 — pass the own-page check built from the boot-time
+      // policy (`corsOriginPolicy`, same object as the HTTP gates) as `allowedOrigins`, so the WS upgrade
+      // uses the SAME policy as CORS and the write gate: a trusted origin that is not the WebUI's own page
+      // is refused. A route set built without it refuses every upgrade (fails closed).
+      // Without this wiring the terminal would not connect under
+      // SHIPWRIGHT_NETWORK_PROFILE=tailscale (MagicDNS Origin): the original ADR-084 bug, probed with curl.
       // ADR-089 (Iterate B) — resolve the currently-pinned
       // @xterm/headless version once at boot so the WS replay path can
       // version-gate snapshot envelopes. The Iterate-C boot probe

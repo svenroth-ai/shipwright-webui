@@ -36,7 +36,6 @@ import { stat as fsStat } from "node:fs/promises";
 
 import type { SdkSessionsStore } from "../core/sdk-sessions-store.js";
 import { pathGuard, realPathGuard } from "../core/path-guard.js";
-import { resolveTrustedOrigins } from "../lib/resolveTrustedOrigins.js";
 import { buildSpawnEnv } from "./spawn-env.js";
 import type { ExternalRouteProjectView } from "../external/_shared/helpers.js";
 import { chatRefusesPrewarm, registryChatPort } from "../external/launch/chat-target.js";
@@ -127,18 +126,9 @@ export interface TerminalRoutesDeps {
   scrollbackDirHint?: string;
 }
 
-// Iterate v0.8.4 — the WS upgrade Origin gate now defers to
-// `resolveTrustedOrigins(process.env)` so it widens consistently with
-// `HONO_HOST` / `WEBUI_TRUSTED_ORIGINS`. The default (no env vars set)
-// remains loopback-only, identical to the pre-iterate behaviour.
-//
-// External code-review F4 still binds: `null` / empty Origin is
-// rejected unconditionally (browsers always send an Origin header on
-// WS upgrades from a real page; absent = non-browser caller, which
-// falls outside the CORS contract regardless of policy mode).
-function defaultAllowedOrigins(origin: string | null): boolean {
-  return resolveTrustedOrigins(process.env).isAllowed(origin);
-}
+// FR-01.31 E-12: a route set built without `allowedOrigins` refuses every upgrade (fails closed); index.ts passes the
+// own-page check. A null / empty Origin is refused in every case.
+const defaultAllowedOrigins = (): boolean => false;
 
 /**
  * Probe the Windows shell fallback chain pwsh → powershell → cmd. Returns

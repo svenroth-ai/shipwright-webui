@@ -116,7 +116,8 @@ async function startClientProxy(clientPort, serverPort) {
   const upstreamHeaders = (headers) => ({
     ...headers,
     host: `127.0.0.1:${serverPort}`,
-    // What the Vite dev proxy does (`xfwd`): the browser-facing host survives in X-Forwarded-Host (FR-01.31 reads it under --vite-dev).
+    // Mirrors the '/api' proxy in client/vite.config.ts (FR-01.31): Host is rewritten to the server (changeOrigin) and the browser-facing host is
+    // set in X-Forwarded-Host on requests AND upgrades, overwriting a client's value; the server reads it under --vite-dev.
     "x-forwarded-host": headers.host,
   });
   const client = http.createServer((request, response) => {
