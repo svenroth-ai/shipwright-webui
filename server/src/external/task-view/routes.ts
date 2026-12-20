@@ -32,7 +32,8 @@ export interface TaskViewRouteDeps {
 export function registerTaskView(app: Hono, deps: TaskViewRouteDeps): void {
   app.post("/api/external/tasks/:id/view", deps.guard ?? chatOperatorGuard, async (c) => {
     if (!/^application\/json\b/i.test(c.req.header("content-type") ?? "")) return c.json({ error: "unsupported_media_type", detail: "send application/json" }, 415);
-    const body = (await c.req.json().catch(() => ({}))) as { view?: unknown; confirm?: unknown };
+    const parsed: unknown = await c.req.json().catch(() => ({}));
+    const body = (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) ? parsed : {}) as { view?: unknown; confirm?: unknown }; // null, [], "x", 5: no view, so 400 below
     if (body.view !== "chat" && body.view !== "terminal") return c.json({ error: "invalid_view", detail: 'view must be "chat" or "terminal".' }, 400);
     if (body.view === "chat" && !(await (deps.originAllows ?? chatOriginAllows)(c))) return c.json({ error: "origin_refused" }, 403);
     const res = await switchTaskView(

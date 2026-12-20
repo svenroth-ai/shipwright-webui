@@ -24,6 +24,7 @@ import type { SdkSessionsStore, ExternalTask } from "../../core/sdk-sessions-sto
 import { beginHandover, endHandover } from "../../chat/handover-set.js";
 import { chatAnswerOpenNow, chatSessionRefusal, chatViewFacts, endChatForTask, type ChatViewFacts } from "../../chat/chat-registry.js";
 import type { ChatEndReason } from "../../chat/chat-types.js";
+import { taskCanRunAsChat } from "../../chat/task-view.js";
 import { withLiveSession } from "../_shared/helpers.js";
 
 export interface HandoverChat {
@@ -116,6 +117,7 @@ async function writeView(store: HandoverDeps["store"], taskId: string, view: "te
 /** A pty that exists, is stopping, or may still run in the PTY host is "still there"; the probe itself is bounded by `ms`. */
 async function ptyGone(pty: HandoverPty, taskId: string, ms: number): Promise<boolean> {
   if (pty.get(taskId) !== undefined || (pty.stoppingSince?.(taskId) ?? null) !== null) return false;
+  if (ms <= 0) return false; // an expired deadline is no answer: never read as "gone" (a late preflight is TIMEOUT below)
   try {
     return (await within(pty.preflight?.(taskId), ms)) !== TIMEOUT;
   } catch {
@@ -134,7 +136,9 @@ export async function switchTaskView(deps: HandoverDeps, taskId: string, view: "
     if (!now) return NOT_FOUND;
     if (view === "chat" && !facts.settingChat) return refuse("chat_disabled");
     if (now.state === "done") return refuse("task_done");
+    // The task may have been claimed (or turned Codex) while the facts were read: the same eligibility rule on the fresh row (R-19a).
     if (facts.ineligible) return refuse(facts.ineligible);
+    if (!taskCanRunAsChat(now)) return refuse(now.runtime === "codex" ? "codex_task" : "assistant_task");
     return view === "terminal" ? await toTerminal(deps, taskId, facts, confirm) : await toChat(deps, taskId, confirm);
   } finally {
     endHandover(taskId);

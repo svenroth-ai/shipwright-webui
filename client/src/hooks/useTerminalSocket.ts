@@ -628,7 +628,7 @@ export function useTerminalSocket(opts: UseTerminalSocketOptions): UseTerminalSo
     connect();
 
     return () => {
-      cancelled = true;
+      cancelled = true; viewRef.current.stopResume?.(); // the listener of a view_switched close ends with the pane
       liveness.dispose();
       watchdog.clear();
       if (reconnectTimerRef.current) {

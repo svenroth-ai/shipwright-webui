@@ -3,7 +3,7 @@
  * (a reconnect would create a new shell while the stored view is the chat) and announces the switch so the task
  * is re-read; any other close still reconnects.
  */
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook } from "@testing-library/react";
 import { useTerminalSocket } from "./useTerminalSocket";
 
@@ -136,5 +136,26 @@ describe("a run of chat refusals ends when an attach reaches ready", () => {
     await act(async () => { third.fire("close", { code: 4001, reason: "chat_view" }); }); // back to 200 ms
     await act(async () => { await new Promise((r) => setTimeout(r, 350)); });
     expect(FakeWebSocket.instances).toHaveLength(4);
+  });
+});
+
+describe("the listener a view_switched close installs does not outlive the pane", () => {
+  // @covers FR-01.86
+  it("after unmount the still-terminal event does nothing and the listener was removed", async () => {
+    const add = vi.spyOn(window, "addEventListener");
+    const remove = vi.spyOn(window, "removeEventListener");
+    const view = renderHook(() => useTerminalSocket({ taskId: "t1" }));
+    await act(async () => {});
+    const ws = FakeWebSocket.instances[0]!;
+    await act(async () => { ws.fire("message", { data: JSON.stringify({ type: "ready", role: "writer", shellKind: "pwsh", cwd: "C:\\x", replayOnly: false }) }); });
+    await act(async () => { ws.fire("close", { code: 4001, reason: "view_switched" }); });
+    expect(add.mock.calls.filter(([t]) => t === "shipwright:task-view-still-terminal")).toHaveLength(1);
+    view.unmount();
+    expect(remove.mock.calls.filter(([t]) => t === "shipwright:task-view-still-terminal")).toHaveLength(1);
+    await act(async () => { window.dispatchEvent(new CustomEvent("shipwright:task-view-still-terminal", { detail: { taskId: "t1" } })); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
+    expect(FakeWebSocket.instances).toHaveLength(1);
+    add.mockRestore();
+    remove.mockRestore();
   });
 });

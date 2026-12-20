@@ -36,6 +36,14 @@ describe("POST /api/external/tasks/:id/view", () => {
   });
 
   // @covers FR-01.86
+  it.each([["null", "null"], ["an array", "[]"], ["a string", '"x"'], ["a number", "5"]])("a body that is %s is 400 invalid_view, not 500", async (_n, raw) => {
+    const { raw: send } = app();
+    const res = await send({ "content-type": "application/json" }, raw);
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: string }).error).toBe("invalid_view");
+  });
+
+  // @covers FR-01.86
   it("switches to the terminal and back, answering with the task", async () => {
     const { post, row } = app({ chatLive: true });
     const toTerminal = await post({ view: "terminal" });

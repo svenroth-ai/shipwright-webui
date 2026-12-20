@@ -79,7 +79,12 @@ export function useTaskView(task: ExternalTask | undefined, showWorkspaceFn?: ()
   }, [taskId, qc]);
   const dismissConfirm = useCallback(() => setConfirm(null), []);
   const adoptTask = useCallback((t: ExternalTask) => { if (taskId) qc.setQueryData(detailKey(taskId), t); }, [taskId, qc]);
-  const refreshTask = useCallback(async (): Promise<void> => { if (taskId) await qc.invalidateQueries({ queryKey: detailKey(taskId) }); }, [taskId, qc]);
+  const refreshTask = useCallback(async (): Promise<"chat" | "terminal" | void> => {
+    if (!taskId) return;
+    await qc.invalidateQueries({ queryKey: detailKey(taskId) });
+    const fresh = qc.getQueryData<ExternalTask>(detailKey(taskId));
+    return fresh ? (taskUsesChat(settingRef.current, fresh) ? "chat" : "terminal") : undefined; // the same function the page decides with
+  }, [taskId, qc]);
 
   // A terminal socket of this task was closed by a switch to the chat (it does not reconnect): re-read the task so this tab follows.
   useEffect(() => {

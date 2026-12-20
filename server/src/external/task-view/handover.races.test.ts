@@ -149,3 +149,39 @@ describe("the way to the terminal when the chat does not end (R-16d)", () => {
     expect(r.log.some((l) => l.startsWith("endChat"))).toBe(false);
   });
 });
+
+describe("R-19 final: the task changes while the facts are read; a probe that comes too late", () => {
+  // @covers FR-01.86
+  it.each([
+    ["claimedBy", { claimedBy: "a1" }, "assistant_task"],
+    ["runtime codex", { runtime: "codex" }, "codex_task"],
+  ])("a task that becomes %s while the facts read is pending: refused, nothing ended, nothing stored", async (_n, change, code) => {
+    for (const dir of ["terminal", "chat"] as const) {
+      const r = rig({ view: dir === "chat" ? "terminal" : undefined });
+      const facts = r.deps.chat.facts;
+      r.deps.chat.facts = async (t) => { const f = await facts(t); Object.assign(r.rows.get("t1")!, change); return f; };
+      const res = await switchTaskView(r.deps, "t1", dir, true);
+      expect(res).toMatchObject({ status: 409, body: { error: code } });
+      expect(r.log).toEqual([]); // no patch, persist, end or kill
+      expect(isHandingOver("t1")).toBe(false);
+    }
+  });
+
+  // @covers FR-01.86
+  it("a preflight that answers after the deadline is not read as 'pty gone'", async () => {
+    const r = rig({ preflight: () => new Promise<void>((res) => setTimeout(res, 300)) });
+    const res = await switchTaskView(r.deps, "t1", "chat", true);
+    expect(res).toMatchObject({ status: 409, body: { error: "terminal_still_running" } });
+    expect(r.rows.get("t1")?.view).toBeUndefined();
+    expect(r.log.some((l) => l.startsWith("patch"))).toBe(false);
+  });
+
+  // @covers FR-01.86
+  it("an expired deadline is not 'gone' even when the probe would answer at once", async () => {
+    const r = rig({ ptyLive: true, view: "terminal" }); // the kill answers at once
+    r.deps.waitMs = 0;
+    const res = await switchTaskView(r.deps, "t1", "chat", true);
+    expect(res).toMatchObject({ status: 409, body: { error: "terminal_still_running" } });
+    expect(r.rows.get("t1")?.view).toBe("terminal");
+  });
+});
