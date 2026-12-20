@@ -227,7 +227,7 @@ export class ChatManager {
       throw new ChatRefusal("spawn_failed", String((err as Error).message ?? err).slice(0, 200));
     }
     e.proc = proc;
-    try { proc.write(e.session.requestCommands()); } catch { /* a dead child shows on the first message; the list is only a convenience (E-1) */ }
+    try { proc.write(e.session.requestCommands()); } catch { e.session.cancelCommands(); /* a dead child shows on the first message; the list is only a convenience (E-1) */ }
     e.freshSpawn = planOf(plan.task, plan.sessionExists) === "fresh"; // a fork resumes the parent's history: no start text goes in
     e.kills = 0; // the cap is per child
     e.killNoticed = false;

@@ -34,9 +34,9 @@ export class ChatSession {
   private readonly listeners = new Set<FrameListener>();
   private readonly reducer = new CliEventReducer(this);
   /** Control requests we sent and still await an answer for: request id -> what they change. */
-  private readonly controls = new Map<string, "model" | "mode" | "interrupt" | "init">();
+  private readonly controls = new Map<string, "model" | "mode" | "interrupt">();
   /** The slash commands on offer (unit 3b). */
-  readonly cmds = new CommandState((commands) => this.emit({ type: "commands", commands }));
+  readonly cmds = new CommandState((commands) => this.emit({ type: "commands", commands }), () => this.now());
   private readonly ledger = new ConfirmLedger((id) => { const i = this.byId.get(id); if (i?.kind === "user" && i.queued) this.patch(id, { queued: false }); });
   /** The session id the task is bound to; a start line with another one ends the chat (E-7). */
   boundSessionId: string | null = null;
@@ -158,7 +158,7 @@ export class ChatSession {
   }
 
   /** The CLI's answer to a control request of ours; undefined when it was not one we track (the echo of a response). */
-  takeControl(requestId: string): "model" | "mode" | "interrupt" | "init" | undefined {
+  takeControl(requestId: string): "model" | "mode" | "interrupt" | undefined {
     const kind = this.controls.get(requestId);
     this.controls.delete(requestId);
     return kind;
@@ -169,11 +169,9 @@ export class ChatSession {
   turnEnded(): void { this.ledger.turnEnded(); }
 
   /** The `initialize` request that asks the CLI for its command list (E-1); its answer is read by the reducer. */
-  requestCommands(): string {
-    const id = `init-${randomUUID()}`;
-    this.controls.set(id, "init");
-    return encodeInitialize(id);
-  }
+  requestCommands(): string { return encodeInitialize(this.cmds.ask()); }
+  /** The write of that request failed: it is no longer pending. */
+  cancelCommands(): void { this.cmds.cancelAsked(); }
 
   clearQueued(): void {
     this.ledger.clear();

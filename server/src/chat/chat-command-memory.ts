@@ -3,7 +3,7 @@
  *
  * In memory only, at most MAX_FOLDERS folders, the oldest dropped first. A second task in the same folder
  * shows the list before its own first answer. The key is built by ONE function for writing and reading:
- * the task's real working directory plus its plugin folders, sorted.
+ * the task's real working directory plus its sorted plugin folders.
  */
 import type { ExternalTask } from "../core/sdk-sessions-store.js";
 import { realCwdOf } from "./chat-checks.js";
@@ -12,7 +12,7 @@ import type { CommandSet } from "./chat-commands.js";
 export const MAX_FOLDERS = 50;
 
 export function commandKey(task: Pick<ExternalTask, "cwd" | "pluginDirs">): string {
-  return [realCwdOf(task) ?? task.cwd, ...(task.pluginDirs ?? [])].sort().join("\n");
+  return JSON.stringify([realCwdOf(task) ?? task.cwd, [...(task.pluginDirs ?? [])].sort()]); // the cwd is its own field: only the plugin folders are sorted
 }
 
 export class CommandMemory {

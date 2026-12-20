@@ -174,13 +174,14 @@ export class CliEventReducer {
   }
 
   private onControlResponse(ev: Extract<CliEvent, { kind: "control_response" }>): void {
-    const kind = this.s.takeControl(ev.requestId); // anything else is the CLI echoing one of our own answers
-    if (kind === undefined || kind === "interrupt") return;
-    if (kind === "init") { // the command list (E-1, E-2): only a valid array counts, anything else means "no list" and changes nothing
-      const set = ev.ok ? readCommands(ev.response) : null;
+    const asked = this.s.cmds.take(ev.requestId); // the command list (E-1, E-2): only a valid array inside the window counts
+    if (asked !== "none") {
+      const set = asked === "ok" && ev.ok ? readCommands(ev.response) : null; // anything else means "no list" and changes nothing
       if (set) this.s.cmds.set(set, true);
       return;
     }
+    const kind = this.s.takeControl(ev.requestId); // anything else is the CLI echoing one of our own answers
+    if (kind === undefined || kind === "interrupt") return;
     if (!ev.ok) {
       this.s.addNotice(`The CLI did not accept the change of the ${kind}${ev.error ? `: ${ev.error}` : ""}.`, "warn");
       return;

@@ -78,6 +78,18 @@ describe("a message is confirmed exactly once (E-10)", () => {
   });
 
   // @covers FR-01.86
+  it("a hand-written /rename x sequence (title change, one assistant line, result; no replay) is confirmed by the end of its turn and leaves nothing unknown", () => {
+    const s = session();
+    s.addUserMessage("/rename x");
+    feed(s, { type: "system", subtype: "session_title_changed", title: "x" }, initLine());
+    s.addUserMessage("behind");
+    feed(s, assistantLine("Session renamed to: x"), resultLine());
+    expect(userItems(s).map((u) => [u.text, u.queued === true])).toEqual([["/rename x", false], ["behind", true]]);
+    expect(s.items.some((i) => i.kind === "assistant_text")).toBe(true);
+    expect(s.meta()).toMatchObject({ status: "idle", unknownLines: 0 });
+  });
+
+  // @covers FR-01.86
   it("the replayed command form of a typed command confirms it; a line that is not a replay confirms nothing", () => {
     const s = session();
     s.addUserMessage("first");

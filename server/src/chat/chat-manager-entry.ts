@@ -40,6 +40,7 @@ export function newEntry(deps: Pick<ChatDeps, "getTask" | "now">, memory: Comman
     const known = memory.recall(key);
     if (known) session.cmds.set(known, false);
     session.cmds.onLearned = (set) => memory.remember(key, set);
+    session.cmds.recall = () => memory.recall(key);
   }
   return { taskId, session, proc: null, starting: null, discardOnExit: false, lastActivity: deps.now(), cancelled: false, kills: 0, killNoticed: false, onDiscard: new Set(), freshSpawn: false };
 }

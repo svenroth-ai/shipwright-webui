@@ -1,0 +1,134 @@
+/*
+ * chat-commands.review.test.ts — the review round of unit 3b (FR-01.86): a start line without a session id,
+ * the window of the `initialize` answer, a failed write, the folder key, and a sibling chat that has no list
+ * of its own yet (E-1, E-6, E-7).
+ */
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { initLine, TASK_UUID, type FakeChatChild } from "./chat-fake-child.js";
+import { commandKey } from "./chat-command-memory.js";
+import { INITIALIZE_WINDOW_MS } from "./chat-command-state.js";
+import { ChatManager } from "./chat-manager.js";
+import { ChatProcess } from "./chat-process.js";
+import { parseCliLine } from "./chat-protocol.js";
+import { ChatSession } from "./chat-session.js";
+import { harness, makeTask, sendAs } from "./chat-test-deps.js";
+import type { ChatServerFrame } from "./chat-types.js";
+
+const tick = () => new Promise((r) => setTimeout(r, 15));
+const COMMANDS = [{ name: "context", description: "Show context", builtin: true }, { name: "my-skill", description: "A skill" }];
+const initId = (child: FakeChatChild): string =>
+  child.sentAll.find((m) => m.type === "control_request" && (m.request as { subtype: string }).subtype === "initialize")?.request_id as string;
+const answer = (child: FakeChatChild): void => child.line({ type: "control_response", response: { subtype: "success", request_id: initId(child), response: { commands: COMMANDS } } });
+const framesOf = (frames: ChatServerFrame[]) => frames.filter((f) => f.type === "commands");
+
+afterEach(() => vi.restoreAllMocks());
+
+describe("a start line and the bound session id (E-7)", () => {
+  const bound = () => { const s = new ChatSession("t1"); s.boundSessionId = TASK_UUID; return s; };
+
+  // @covers FR-01.86
+  it("a start line WITHOUT a session id stays chat_cli_incompatible, as before the unit", () => {
+    expect(bound().feed(parseCliLine(JSON.stringify(initLine({ session_id: null }))))).toMatchObject({ fatal: "chat_cli_incompatible" });
+  });
+
+  // @covers FR-01.86
+  it("a start line with a DIFFERENT session id is session_switched, the bound one passes", () => {
+    expect(bound().feed(parseCliLine(JSON.stringify(initLine({ session_id: "99999999-2222-4333-8444-555555555555" }))))).toMatchObject({ fatal: "session_switched" });
+    expect(bound().feed(parseCliLine(JSON.stringify(initLine())))).toBeNull();
+  });
+});
+
+describe("the window of the initialize answer", () => {
+  // @covers FR-01.86
+  it("an answer inside the window counts", async () => {
+    const h = harness();
+    const mgr = new ChatManager(h.deps);
+    const frames: ChatServerFrame[] = [];
+    mgr.attach("t1", (f) => frames.push(f));
+    await sendAs(mgr, "t1", { type: "send", text: "hello" });
+    h.state.clock += INITIALIZE_WINDOW_MS - 1;
+    answer(h.children[0]!);
+    await tick();
+    expect(framesOf(frames)).toHaveLength(1);
+  });
+
+  // @covers FR-01.86
+  it("an answer after the window is ignored: no frame, no list in the snapshot, nothing remembered for a sibling", async () => {
+    const h = harness();
+    const mgr = new ChatManager(h.deps);
+    const frames: ChatServerFrame[] = [];
+    mgr.attach("t1", (f) => frames.push(f));
+    await sendAs(mgr, "t1", { type: "send", text: "hello" });
+    h.state.clock += INITIALIZE_WINDOW_MS + 1;
+    answer(h.children[0]!);
+    await tick();
+    expect(framesOf(frames)).toHaveLength(0);
+    expect(mgr.sessionOf("t1")?.snapshot().commands).toBeUndefined();
+    h.tasks.set("t2", makeTask({ taskId: "t2", sessionUuid: "22222222-2222-4333-8444-555555555555" }, h.cwd));
+    expect(mgr.attach("t2", () => undefined).session.snapshot().commands).toBeUndefined();
+  });
+});
+
+describe("a failed write of the request", () => {
+  // @covers FR-01.86
+  it("leaves nothing pending: the request id is not accepted as an answer", async () => {
+    const h = harness();
+    const mgr = new ChatManager(h.deps);
+    mgr.attach("t1", () => undefined);
+    const ids: string[] = [];
+    const real = ChatSession.prototype.requestCommands;
+    vi.spyOn(ChatSession.prototype, "requestCommands").mockImplementation(function (this: ChatSession) {
+      const line = real.call(this);
+      ids.push((JSON.parse(line) as { request_id: string }).request_id);
+      return line;
+    });
+    vi.spyOn(ChatProcess.prototype, "write").mockImplementationOnce(() => { throw new Error("pipe closed"); });
+    await sendAs(mgr, "t1", { type: "send", text: "hello" }).catch(() => undefined);
+    expect(ids).toHaveLength(1);
+    expect(mgr.sessionOf("t1")?.cmds.take(ids[0]!)).toBe("none");
+  });
+});
+
+describe("the folder key", () => {
+  // @covers FR-01.86
+  it("keeps the working directory apart from the plugin folders: cwd /a + plugin /b is not cwd /b + plugin /a", () => {
+    const a = commandKey({ cwd: "/a", pluginDirs: ["/b"] });
+    const b = commandKey({ cwd: "/b", pluginDirs: ["/a"] });
+    expect(a).not.toBe(b);
+    expect(commandKey({ cwd: "/a", pluginDirs: ["/c", "/b"] })).toBe(commandKey({ cwd: "/a", pluginDirs: ["/b", "/c"] }));
+  });
+});
+
+describe("a chat without a list of its own and the folder memory (E-6)", () => {
+  // @covers FR-01.86
+  it("two siblings attached before either has sent: the first learns the list, the second gets it on its next snapshot", async () => {
+    const h = harness();
+    const mgr = new ChatManager(h.deps);
+    h.tasks.set("t2", makeTask({ taskId: "t2", sessionUuid: "22222222-2222-4333-8444-555555555555" }, h.cwd));
+    const second = mgr.attach("t2", () => undefined).session;
+    mgr.attach("t1", () => undefined);
+    expect(second.snapshot().commands).toBeUndefined();
+    await sendAs(mgr, "t1", { type: "send", text: "hello" });
+    answer(h.children[0]!);
+    await tick();
+    expect(second.snapshot().commands?.map((c) => c.name)).toEqual(["context", "my-skill"]);
+  });
+
+  // @covers FR-01.86
+  it("a chat with its own valid list, an empty one included, keeps it", async () => {
+    const h = harness();
+    const mgr = new ChatManager(h.deps);
+    h.tasks.set("t2", makeTask({ taskId: "t2", sessionUuid: "22222222-2222-4333-8444-555555555555" }, h.cwd));
+    const second = mgr.attach("t2", () => undefined).session;
+    mgr.attach("t1", () => undefined);
+    await sendAs(mgr, "t2", { type: "send", text: "hi" });
+    const own = h.children[0]!;
+    own.line({ type: "control_response", response: { subtype: "success", request_id: initId(own), response: { commands: [] } } });
+    await tick();
+    await sendAs(mgr, "t1", { type: "send", text: "hello" });
+    answer(h.children[1]!);
+    await tick();
+    expect(second.snapshot().commands).toBeUndefined();
+  });
+});
