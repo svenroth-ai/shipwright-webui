@@ -1,0 +1,134 @@
+{
+  "run_id": "iterate-2026-12-20-chat-commands-mission",
+  "date": "2026-12-20T01:25:02.522839Z",
+  "event_at": "2026-12-19T21:30:33.870284+00:00",
+  "type": "feature",
+  "complexity": "medium",
+  "branch": "iterate/chat-commands-mission",
+  "spec": ".shipwright/planning/iterate/2026-12-20-chat-commands-mission.md",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-20-chat-commands-mission",
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": [],
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "AC-1 typing a slash as first character opens the list above the field with skill, project and working built-in commands, each labelled",
+        "disposition": "tested",
+        "evidence": "server/src/chat/chat-commands.test.ts, server/src/chat/chat-commands.engine.test.ts, client/src/components/chat/ChatCommandMenu.test.tsx, client/e2e/flows/chat-commands.spec.ts (PASSED)"
+      },
+      {
+        "behavior": "AC-2 further characters narrow the list, names starting with the text first; no match, a space or a line break closes it",
+        "disposition": "tested",
+        "evidence": "client/src/components/chat/slashSuggest.test.ts, client/src/components/chat/useSlashSuggest.test.ts, client/e2e/flows/chat-commands.spec.ts (PASSED)"
+      },
+      {
+        "behavior": "AC-3 picking with Enter, Tab, click or tap fills slash, name and a space, keeps the focus, closes the list and sends nothing",
+        "disposition": "tested",
+        "evidence": "client/src/components/chat/ChatComposer.slash.test.tsx, client/e2e/flows/chat-commands.spec.ts (PASSED)"
+      },
+      {
+        "behavior": "AC-4 arrow keys move the highlight, Escape closes the list and keeps the text",
+        "disposition": "tested",
+        "evidence": "client/src/components/chat/ChatComposer.slash.test.tsx, client/e2e/flows/chat-commands.spec.ts (PASSED)"
+      },
+      {
+        "behavior": "AC-5 the list never contains terminal-only, settings-changing, rename or clearing commands",
+        "disposition": "tested",
+        "evidence": "server/src/chat/chat-commands.test.ts, server/src/chat/chat-commands.review.test.ts, client/e2e/flows/chat-commands.spec.ts (PASSED)"
+      },
+      {
+        "behavior": "AC-6 the clearing command and its aliases are refused before Claude, text kept, reason shown; harmless look-alikes pass",
+        "disposition": "tested",
+        "evidence": "server/src/chat/chat-commands.engine.test.ts, server/src/chat/chat-server-start.test.ts, client/e2e/flows/chat-commands.spec.ts (PASSED)"
+      },
+      {
+        "behavior": "AC-7 compact shows one quiet line and never the summary text; a local command shows its output as text",
+        "disposition": "tested",
+        "evidence": "server/src/chat/chat-commands.replay.test.ts, client/src/components/chat/chatReducer.commands.test.ts, client/e2e/flows/chat-commands.spec.ts (PASSED)"
+      },
+      {
+        "behavior": "AC-8 a second task in the same folder has the list before its first message, already without terminal-only names",
+        "disposition": "tested",
+        "evidence": "server/src/chat/chat-commands.engine.test.ts, server/src/chat/chat-commands.review.test.ts, client/e2e/flows/chat-commands.spec.ts (PASSED)"
+      },
+      {
+        "behavior": "AC-9 phone: rows at least 44 px, a long list scrolls inside itself, the field stays fully visible also on a short screen",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/chat-commands.spec.ts (PASSED)"
+      },
+      {
+        "behavior": "AC-10 a task shown as a terminal has no command list and no message field",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/chat-commands.spec.ts, client/e2e/flows/35-no-chat-panel.spec.ts (PASSED)"
+      },
+      {
+        "behavior": "E: only the commands array of the initialize answer is read; no account data is stored, forwarded or logged; bounds on count and length",
+        "disposition": "tested",
+        "evidence": "server/src/chat/chat-commands.test.ts (PASSED)"
+      },
+      {
+        "behavior": "E: no initialize answer within the window, or none at all, means no list and an unchanged chat",
+        "disposition": "tested",
+        "evidence": "server/src/chat/chat-commands.engine.test.ts, server/src/chat/chat-fake-claude.commands.test.ts, client/e2e/flows/chat-commands.spec.ts (PASSED)"
+      },
+      {
+        "behavior": "E-7 a start line with a foreign session id ends the chat with the reason session_switched",
+        "disposition": "tested",
+        "evidence": "server/src/chat/chat-commands.engine.test.ts (PASSED)"
+      },
+      {
+        "behavior": "E: a queued message survives an interrupt and is confirmed by its own replay; an unmatched replay never confirms a second message in one turn; command names compare without case",
+        "disposition": "tested",
+        "evidence": "server/src/chat/chat-commands.replay.test.ts (PASSED)"
+      },
+      {
+        "behavior": "E: an exact match sorts first and the order ignores case",
+        "disposition": "tested",
+        "evidence": "client/src/components/chat/slashSuggest.test.ts (PASSED)"
+      },
+      {
+        "behavior": "E: wire shapes of the commands frame stay identical in server and client",
+        "disposition": "tested",
+        "evidence": "server/src/test/chat-types-mirror.test.ts (PASSED)"
+      },
+      {
+        "behavior": "Integration: engine, socket, page and stand-in CLI compose in a real browser for the command list (first answer, sibling task, refusal, compact)",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/chat-commands.spec.ts, client/e2e/flows/chat-engine-ws.spec.ts (PASSED)",
+        "category": "integration"
+      },
+      {
+        "behavior": "The real CLI answers initialize in the production order, keeps the bound session id after resume and fork, and still sends a permission request",
+        "disposition": "untestable",
+        "reason_code": "requires-external-nondeterministic-service",
+        "evidence": "server/src/chat/chat-commands.live.test.ts and chat-cli-contract.live.test.ts, run by hand against CLI 2.1.353: 23 of 23 passed"
+      },
+      {
+        "behavior": "Enter on a real phone keyboard picks the highlighted entry",
+        "disposition": "untestable",
+        "reason_code": "requires-physical-device",
+        "evidence": "tap is the tested way on a phone (client/e2e/flows/chat-commands.spec.ts); the keyboard path is tested on desktop"
+      }
+    ],
+    "counts": {
+      "testable": 17,
+      "tested": 17,
+      "untestable": 2,
+      "untested_testable": 0
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "runner": "npm.cmd --prefix client run test:e2e:chromium -- e2e/flows/chat-commands.spec.ts e2e/flows/chat-start.spec.ts e2e/flows/chat-pane.spec.ts e2e/flows/chat-engine-ws.spec.ts e2e/flows/35-no-chat-panel.spec.ts",
+    "exit_code": 0,
+    "tests_run": 32,
+    "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\chat-commands-mission\\.shipwright\\runs\\iterate-2026-12-20-chat-commands-mission\\surface_verification.log",
+    "timestamp": "2026-12-20T01:21:26.654Z",
+    "attempts": 1
+  }
+}

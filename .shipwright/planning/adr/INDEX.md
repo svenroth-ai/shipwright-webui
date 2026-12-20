@@ -107,3 +107,4 @@ _Regenerate:_ `uv run {shared_root}/scripts/tools/rebuild_adr_index.py --project
 - [Chat engine: a headless Claude process per task, as a third exception to "the server never starts Claude"](iterate-2026-12-19-chat-engine-server-chat-engine.md)
 - [Chat start: the launch route decides terminal or chat on the server and sends the start command itself](iterate-2026-12-19-chat-task-integration-chat-start.md)
 - [Chat screen: a message field returns, inside the chat folder and only in chat view](iterate-2026-12-19-chat-ui-chat-screen.md)
+- [Slash commands in the chat: the list comes from Claude's own answer, and a command that would switch the session is refused](iterate-2026-12-20-chat-commands-mission-command-list.md)
