@@ -7,6 +7,13 @@ import { realpathSync, statSync } from "node:fs";
 import path from "node:path";
 
 import { realPathGuard } from "../core/path-guard.js";
+import type { ChatDeps } from "./chat-deps.js";
+
+/** `imageInPastes` against the pastes folder of the task, false for an unknown task. */
+export function taskImageOk(deps: Pick<ChatDeps, "getTask" | "pastesDir">, taskId: string, p: string): boolean {
+  const task = deps.getTask(taskId);
+  return task !== undefined && imageInPastes(deps.pastesDir(task).dir, p);
+}
 
 export function imageInPastes(pastesDir: string, p: string): boolean {
   if (!path.isAbsolute(p) || p.includes("\0")) return false;

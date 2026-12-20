@@ -41,6 +41,7 @@ export const ERROR_TEXT: Record<ChatErrorCode, string> = {
   view_switch_needs_confirm: "Something is still running for this task (an answer or a terminal). Stop it or use the View row to switch, then try again.",
   chat_still_running: "The chat did not stop in time, so nothing was changed. Try again in a moment.",
   terminal_still_running: "The terminal session did not stop in time. Wait a moment and try again.",
+  too_many_chats: "Too many chats are working at once. Wait for one to finish or stop one, then try again.",
 };
 
 export const END_TEXT: Record<ChatEndReason, string> = {
@@ -55,6 +56,8 @@ export const END_TEXT: Record<ChatEndReason, string> = {
   spawn_failed: "Claude could not be started. Try again in a moment.",
   session_switched: "Claude switched to another session, so this chat was stopped. The task keeps its history.",
   view_switched: "This task was switched to the terminal, so the chat was stopped.",
+  made_room: "This chat was stopped to make room for another one. Send a message to continue.",
+  task_taken: "An assistant took over this task, so the chat was stopped.",
 };
 
 export const PASTE_TEXT: Record<string, string> = {

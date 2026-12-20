@@ -8,6 +8,7 @@ import { chatIneligibility } from "./chat-checks.js";
 import type { ChatDeps } from "./chat-deps.js";
 import type { ChatManager } from "./chat-manager.js";
 import type { ChatLaunchFacts, ChatViewFacts } from "./chat-registry.js";
+import { answerOpenIn } from "./chat-room.js";
 import { settingAllowsChat, taskIsChat } from "./task-view.js";
 
 export function launchFactsOf(deps: ChatDeps, setting: () => Promise<"terminal" | "chat" | undefined>) {
@@ -21,8 +22,14 @@ export function launchFactsOf(deps: ChatDeps, setting: () => Promise<"terminal" 
 /** A turn runs (or is starting) or a permission, question or plan request is open - read synchronously, never cached. */
 export function answerOpenOf(manager: Pick<ChatManager, "sessionOf">, taskId: string): boolean {
   const session = manager.sessionOf(taskId);
-  const status = session?.meta().status;
-  return session !== undefined && (status === "running" || status === "starting" || session.hasPending() || session.hasUnconfirmedSend()); // a sent, not yet acknowledged message is a turn about to start (R-19b)
+  return session !== undefined && answerOpenIn(session); // the one definition lives in chat-room.ts (the room pick uses it too)
+}
+
+/** Why a live, resting chat must end now: its task is gone (`task_closed`) or the chat may no longer run it (`task_taken`); null otherwise. Reads the row fresh; an error propagates, so nothing ends. */
+export async function takenReasonOf(deps: ChatDeps, taskId: string): Promise<"task_taken" | "task_closed" | null> {
+  const task = (await deps.refreshTask?.(taskId)) ?? deps.getTask(taskId);
+  if (!task) return "task_closed";
+  return chatIneligibility(task, deps.classifyAssistant) ? "task_taken" : null;
 }
 
 /** The setting, why the chat never runs the task, and whether an answer is running or a request is open. */

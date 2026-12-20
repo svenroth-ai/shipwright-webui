@@ -14,13 +14,15 @@ import { buildChatArgv, planOf } from "./chat-argv.js";
 import { checkStart, type StartPlan } from "./chat-checks.js";
 import { endText } from "./chat-end-text.js";
 import { CommandMemory } from "./chat-command-memory.js";
-import { imageInPastes } from "./chat-image-check.js";
+import { taskImageOk } from "./chat-image-check.js";
 import { isLiveEntry, newEntry, type Entry } from "./chat-manager-entry.js";
 import { OwnExitLedger } from "./chat-own-exit.js";
 import type { ChatDeps } from "./chat-deps.js";
 import { parseCliLine } from "./chat-protocol.js";
 import { ChatProcess } from "./chat-process.js";
 import { IdleReaper, killEntry } from "./chat-reaper.js";
+import { makeRoom } from "./chat-room.js";
+import { takenReasonOf } from "./chat-facts.js";
 import { ChatSession, type FrameListener } from "./chat-session.js";
 import { settingAllowsChat, taskViewOf } from "./task-view.js";
 import { isHandingOver } from "./handover-set.js";
@@ -38,7 +40,7 @@ export class ChatManager {
 
   constructor(private readonly deps: ChatDeps) {
     this.ownExit = new OwnExitLedger(deps);
-    this.reaper = new IdleReaper(() => this.entries.values(), () => deps.now(), deps.idleMs, killEntry, (id) => this.endTask(id, "idle_timeout"));
+    this.reaper = new IdleReaper(() => this.entries.values(), () => deps.now(), deps.idleMs, killEntry, (id, reason) => this.endTask(id, reason), (id) => takenReasonOf(deps, id));
   }
 
   /** True from the start of a chat start until the child has exited (E-6). */
@@ -116,7 +118,7 @@ export class ChatManager {
         session: e.session,
         ensureProcess: () => this.ensureProcess(e),
         write: (line) => this.write(e, line),
-        imageOk: (p) => this.imageOk(taskId, p),
+        imageOk: (p) => taskImageOk(this.deps, taskId, p),
         end: () => this.endTask(taskId, "stopped"),
         hasProcess: () => e.proc !== null && !e.proc.hasExited,
       }, frame);
@@ -158,15 +160,12 @@ export class ChatManager {
     }
   }
 
-  private imageOk(taskId: string, p: string): boolean {
-    const task = this.deps.getTask(taskId);
-    return task !== undefined && imageInPastes(this.deps.pastesDir(task).dir, p);
-  }
-
   /** Single-flight start: a second caller waits for the first (AC-2). */
   private async ensureProcess(e: Entry): Promise<void> {
     if (e.proc && !e.proc.hasExited) return;
     if (!e.starting) {
+      // At the limit one resting chat ends or this start is refused; no await between that and the registration below (E-1).
+      makeRoom(this.entries.values(), e.taskId, this.deps.maxProcesses, (id) => this.endTask(id, "made_room"));
       // Registered before `start` runs a single line, so isLive is already true (race window 1, E-6).
       e.cancelled = false;
       e.starting = Promise.resolve().then(() => this.start(e)).finally(() => {
@@ -290,7 +289,7 @@ export class ChatManager {
   }
 
   /** E-11 (see chat-reaper.ts); public so tests and the timer drive one sweep. */
-  sweepIdle(): void { this.reaper.sweep(); }
+  sweepIdle(): Promise<void> { return this.reaper.sweep(); }
 
   /** Setting switched away from chat: every live chat ends (E-12). */
   endAll(reason: ChatEndReason): void {

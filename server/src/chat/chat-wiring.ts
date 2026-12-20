@@ -28,7 +28,7 @@ import { buildChatEnv, toSpawnEnv } from "./chat-env.js";
 import { chooseCli } from "./chat-cli.js";
 import { realCwdOf } from "./chat-checks.js";
 import type { ChatDeps } from "./chat-deps.js";
-import { DEFAULT_CHAT_IDLE_TIMEOUT_MS } from "./chat-limits.js";
+import { chatMaxProcesses, DEFAULT_CHAT_IDLE_TIMEOUT_MS } from "./chat-limits.js";
 import { ChatManager } from "./chat-manager.js";
 import { realSpawn } from "./chat-process.js";
 import { installChatRuntime } from "./chat-registry.js";
@@ -86,6 +86,7 @@ export function wireChat(w: ChatWiringDeps): ChatManager {
     env: () => toSpawnEnv(buildChatEnv(env)),
     now: () => Date.now(),
     idleMs: idleLimitMs(env),
+    maxProcesses: chatMaxProcesses(env), // SHIPWRIGHT_CHAT_MAX_PROCESSES
   };
   const manager = new ChatManager(deps);
   const setting = async () => (await readSettings()).taskView;

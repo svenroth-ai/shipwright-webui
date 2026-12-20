@@ -33,6 +33,16 @@ export const CHAT_LIMITS = {
 /** Default idle limit (no client, no turn, no pending request): the terminal's 12 h (E-11). */
 export const DEFAULT_CHAT_IDLE_TIMEOUT_MS = 12 * 60 * 60 * 1000;
 
+/** Default limit on chats running at once (unit 4c): each is one Claude process. */
+export const DEFAULT_CHAT_MAX_PROCESSES = 8;
+
+/** `SHIPWRIGHT_CHAT_MAX_PROCESSES`: a positive integer; anything else (missing, zero, negative, not a number) means the default (E-5). */
+export function chatMaxProcesses(env: NodeJS.ProcessEnv): number {
+  const raw = (env.SHIPWRIGHT_CHAT_MAX_PROCESSES ?? "").trim();
+  const n = /^\d+$/.test(raw) ? Number.parseInt(raw, 10) : 0;
+  return Number.isSafeInteger(n) && n > 0 ? n : DEFAULT_CHAT_MAX_PROCESSES;
+}
+
 export function clip(text: string, max: number): string {
   return text.length <= max ? text : `${text.slice(0, max)}...`;
 }
