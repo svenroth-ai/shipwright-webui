@@ -18,6 +18,12 @@ export const COMMAND_LIMITS = { read: 1000, offered: 500, name: 120, description
 
 const NAME_RE = /^[A-Za-z0-9][A-Za-z0-9_:.-]*$/;
 
+/** The `terminal_slash_commands` names of the CLI's start line: commands that only work in the terminal UI. Same strict name pattern, at most 100. */
+export function readTerminalNames(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((n): n is string => typeof n === "string" && n.length <= COMMAND_LIMITS.name && NAME_RE.test(n)).slice(0, 100).map((n) => n.toLowerCase());
+}
+
 /** What one valid answer teaches: the list to offer and the names that clear the conversation. */
 export interface CommandSet {
   commands: ChatCommand[];

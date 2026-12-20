@@ -65,6 +65,7 @@ export class CliEventReducer {
     // The task is bound to ONE session id (architecture rule 2): a start line with another one (after /clear, say) ends the chat (E-7).
     if (this.s.boundSessionId !== null && ev.sessionId !== this.s.boundSessionId) return { fatal: "session_switched", detail: SESSION_SWITCHED_TEXT };
     this.s.setConfirmed(ev.model, ev.permissionMode, ev.sessionId);
+    this.s.cmds.setTerminal(ev.terminalCommands ?? []); // the start line says which commands only work in the terminal
     this.s.setStatus("running");
     return null;
   }
@@ -197,7 +198,7 @@ export class CliEventReducer {
       else if (i.kind === "tool" && i.status === "running") this.s.patch(i.id, { status: "error" });
     }
     // Queued user messages stay flagged: the CLI has not started on them; they clear on their replay and on end.
-    this.s.turnEnded(); // a turn without a replayed user line confirms its own message (E-10)
+    this.s.turnEnded(ev.localCommand ?? null); // a turn without a replayed user line confirms its own message (E-10)
     this.s.expirePending(); // nothing can be answered once the turn is over
     this.reset();
     this.s.clearInterrupts();

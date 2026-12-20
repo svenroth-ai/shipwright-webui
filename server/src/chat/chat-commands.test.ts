@@ -115,3 +115,12 @@ describe("the folder memory (E-6)", () => {
     expect(m.recall("k3")?.commands[0]?.name).toBe("again");
   });
 });
+
+describe("commands that only work in the terminal are never offered (AC-5)", () => {
+  const TERMINAL = ["color", "focus", "reload-plugins", "logout", "login", "exit", "doctor", "config", "rename"];
+
+  // @covers FR-01.86
+  it.each(TERMINAL)("%s reported as a built-in is dropped by the filter", (name) => {
+    expect(names({ commands: [entry(name, { builtin: true }), entry("keep-me")] })).toEqual(["keep-me"]);
+  });
+});

@@ -71,6 +71,7 @@ export class ChatSession {
 
   /** Attach a listener; it gets the snapshot first, then every later frame. */
   subscribe(fn: FrameListener): () => void {
+    this.cmds.refresh(); // before the new listener: the tabs already open get the frame, the new one a snapshot that has the list
     this.listeners.add(fn);
     fn(this.snapshot());
     return () => void this.listeners.delete(fn);
@@ -166,7 +167,7 @@ export class ChatSession {
 
   /** A user line the CLI printed, and the end of a turn: which message of ours it confirms (E-10). */
   userLine(replay: boolean, text: string | null): void { this.ledger.userLine(replay, text); }
-  turnEnded(): void { this.ledger.turnEnded(); }
+  turnEnded(localCommand: string | null = null): void { this.ledger.turnEnded(localCommand); }
 
   /** The `initialize` request that asks the CLI for its command list (E-1); its answer is read by the reducer. */
   requestCommands(): string { return encodeInitialize(this.cmds.ask()); }
@@ -198,10 +199,12 @@ export class ChatSession {
     const clean = text.trim();
     const names = imagePaths.map((p) => p.replace(/^.*[\\/]/, ""));
     const id = `u-${randomUUID()}`;
-    this.add({ kind: "user", id, text: clean, ts: this.now(), ...(names.length > 0 ? { images: names } : {}), ...(clientId ? { clientId } : {}), ...(this.status === "running" ? { queued: true } : {}) });
+    const queued = this.status === "running";
+    this.add({ kind: "user", id, text: clean, ts: this.now(), ...(names.length > 0 ? { images: names } : {}), ...(clientId ? { clientId } : {}), ...(queued ? { queued: true } : {}) });
     const attach = imagePaths.map((p) => `[Attached image: ${p}]`).join("\n");
-    this.ledger.sentMessage(id);
-    return encodeUserMessage(attach === "" ? clean : `${clean}${clean === "" ? "" : "\n\n"}${attach}`);
+    const written = attach === "" ? clean : `${clean}${clean === "" ? "" : "\n\n"}${attach}`;
+    this.ledger.sentMessage(id, written, queued);
+    return encodeUserMessage(written);
   }
 
   decidePermission(id: string, decision: "allow" | "deny", message?: string, remember = false): string { return decidePermission(this, id, decision, message, remember); }

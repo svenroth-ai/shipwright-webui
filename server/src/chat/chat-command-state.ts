@@ -23,6 +23,8 @@ export class CommandState {
   /** True once Claude itself gave this session a valid list (an empty one included): the folder memory no longer overrides it. */
   private own = false;
   private readonly asked = new Map<string, number>();
+  private raw: CommandSet | null = null;
+  private terminal = new Set<string>();
 
   constructor(private readonly changed: (commands: ChatCommand[]) => void, private readonly now: () => number = Date.now) {}
 
@@ -47,21 +49,33 @@ export class CommandState {
 
   set(next: CommandSet, learned: boolean): void {
     if (learned) this.own = true;
+    this.raw = next;
     this.clearNames = next.clearNames;
-    if (JSON.stringify(next.commands) !== JSON.stringify(this.commands)) {
-      this.commands = next.commands;
-      this.changed(this.commands);
-    }
+    this.apply();
     if (learned) this.onLearned?.(next);
   }
 
-  /** The list for a snapshot; an absent list is an empty one. */
-  forSnapshot(): { commands?: ChatCommand[] } {
+  /** The start line's terminal-only names: dropped from what is offered, whichever of the two arrives first. */
+  setTerminal(names: readonly string[]): void {
+    this.terminal = new Set(names);
+    this.apply();
+  }
+
+  private apply(): void {
+    const next = (this.raw?.commands ?? []).filter((c) => !this.terminal.has(c.name.toLowerCase()));
+    if (JSON.stringify(next) === JSON.stringify(this.commands)) return;
+    this.commands = next;
+    this.changed(next);
+  }
+
+  /** A session without a list of its own adopts the folder's current one (through `set`: a change goes out as a frame). */
+  refresh(): void {
     const known = this.own ? undefined : this.recall?.();
-    if (known) { // taken silently: the snapshot itself is the news, a frame beside it would repeat it
-      this.commands = known.commands;
-      this.clearNames = known.clearNames;
-    }
+    if (known) this.set(known, false);
+  }
+
+  /** The list for a snapshot; an absent list is an empty one. A pure read. */
+  forSnapshot(): { commands?: ChatCommand[] } {
     return this.commands.length > 0 ? { commands: structuredClone(this.commands) } : {};
   }
 }

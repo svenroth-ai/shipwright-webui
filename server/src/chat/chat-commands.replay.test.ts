@@ -85,6 +85,74 @@ describe("a message is confirmed exactly once (E-10)", () => {
   });
 
   // @covers FR-01.86
+  it("an interrupt while a message is queued: the CLI never replays it, a new message is replayed and confirmed, nothing waits forever and nothing is confirmed twice", () => {
+    const s = session();
+    s.addUserMessage("A");
+    feed(s, initLine(), replay("A"));
+    s.addUserMessage("B"); // queued, the interrupt makes the CLI drop it
+    expect(queuedIds(s)).toEqual(["B"]);
+    feed(s, assistantLine("partial"), resultLine({ subtype: "error_during_execution", is_error: true }));
+    expect(queuedIds(s)).toEqual(["B"]); // no replay and no start yet: still waiting
+    s.addUserMessage("C"); // sent while idle
+    expect(queuedIds(s)).toEqual(["B"]);
+    feed(s, initLine(), replay("C"));
+    expect(queuedIds(s)).toEqual([]); // the dropped B only loses its flag, C is confirmed
+    feed(s, assistantLine("answer"), resultLine());
+    expect(userItems(s).map((u) => u.text)).toEqual(["A", "B", "C"]);
+    s.addUserMessage("D");
+    feed(s, initLine(), replay("D"), resultLine());
+    expect(queuedIds(s)).toEqual([]);
+  });
+
+  // @covers FR-01.86
+  it("a result without a replay confirms nothing while the queued message has not started (a turn the CLI began on its own)", () => {
+    const s = session();
+    s.addUserMessage("A");
+    feed(s, initLine(), replay("A"));
+    s.addUserMessage("B");
+    feed(s, resultLine());
+    expect(queuedIds(s)).toEqual(["B"]);
+    feed(s, initLine(), assistantLine("background task finished"), resultLine());
+    expect(queuedIds(s)).toEqual(["B"]);
+    feed(s, initLine(), replay("B"), resultLine());
+    expect(queuedIds(s)).toEqual([]);
+  });
+
+  // @covers FR-01.86
+  it("a queued local command is confirmed by a result that names it (local_command), not before", () => {
+    const s = session();
+    s.addUserMessage("A");
+    feed(s, initLine(), replay("A"));
+    s.addUserMessage("/context");
+    feed(s, resultLine());
+    expect(queuedIds(s)).toEqual(["/context"]);
+    feed(s, initLine(), assistantLine("Context: 12k"), resultLine({ local_command: "context" }));
+    expect(queuedIds(s)).toEqual([]);
+  });
+
+  // @covers FR-01.86
+  it("a typed command is matched by its command form, also behind an older message that is dropped", () => {
+    const s = session();
+    s.addUserMessage("A");
+    feed(s, initLine(), replay("A"));
+    s.addUserMessage("lost one");
+    s.addUserMessage("/my-skill topic");
+    feed(s, resultLine(), initLine(), replay("<command-message>my-skill</command-message>\n<command-name>/my-skill</command-name>\n<command-args>topic</command-args>"));
+    expect(queuedIds(s)).toEqual([]);
+  });
+
+  // @covers FR-01.86
+  it("a replay that matches nothing confirms the oldest message (degrades, never sticks)", () => {
+    const s = session();
+    s.addUserMessage("first");
+    feed(s, initLine(), replay("something rewritten"));
+    s.addUserMessage("second");
+    expect(queuedIds(s)).toEqual(["second"]);
+    feed(s, resultLine(), initLine(), replay("also rewritten"), resultLine());
+    expect(queuedIds(s)).toEqual([]);
+  });
+
+  // @covers FR-01.86
   it("a local command without a replayed line (/context) is confirmed by the end of its turn, not the message behind it", () => {
     const s = session();
     s.addUserMessage("/context");

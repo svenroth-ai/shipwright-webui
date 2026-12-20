@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { initLine, TASK_UUID, type FakeChatChild } from "./chat-fake-child.js";
 import { commandKey } from "./chat-command-memory.js";
+import { readCommands, readTerminalNames } from "./chat-commands.js";
 import { INITIALIZE_WINDOW_MS } from "./chat-command-state.js";
 import { ChatManager } from "./chat-manager.js";
 import { ChatProcess } from "./chat-process.js";
@@ -108,11 +109,34 @@ describe("a chat without a list of its own and the folder memory (E-6)", () => {
     h.tasks.set("t2", makeTask({ taskId: "t2", sessionUuid: "22222222-2222-4333-8444-555555555555" }, h.cwd));
     const second = mgr.attach("t2", () => undefined).session;
     mgr.attach("t1", () => undefined);
-    expect(second.snapshot().commands).toBeUndefined();
+    const snap = (): ChatServerFrame | undefined => { let first: ChatServerFrame | undefined; second.subscribe((f) => { first ??= f; })(); return first; };
+    expect(snap()).not.toHaveProperty("commands");
     await sendAs(mgr, "t1", { type: "send", text: "hello" });
     answer(h.children[0]!);
     await tick();
-    expect(second.snapshot().commands?.map((c) => c.name)).toEqual(["context", "my-skill"]);
+    expect((snap() as { commands?: { name: string }[] }).commands?.map((c) => c.name)).toEqual(["context", "my-skill"]);
+  });
+
+  // @covers FR-01.86
+  it("two tabs on one task get one commands frame when the folder learns a list, a third tab's snapshot carries it, and a read of the snapshot changes nothing", async () => {
+    const h = harness();
+    const mgr = new ChatManager(h.deps);
+    h.tasks.set("t2", makeTask({ taskId: "t2", sessionUuid: "22222222-2222-4333-8444-555555555555" }, h.cwd));
+    const a: ChatServerFrame[] = [];
+    const b: ChatServerFrame[] = [];
+    const c: ChatServerFrame[] = [];
+    const session = mgr.attach("t2", (f) => a.push(f)).session;
+    mgr.attach("t2", (f) => b.push(f));
+    mgr.attach("t1", () => undefined);
+    await sendAs(mgr, "t1", { type: "send", text: "hello" });
+    answer(h.children[0]!);
+    await tick();
+    expect(session.snapshot()).not.toHaveProperty("commands"); // a read has no side effect
+    mgr.attach("t2", (f) => c.push(f));
+    expect(framesOf(a)).toHaveLength(1);
+    expect(framesOf(b)).toHaveLength(1);
+    expect(framesOf(c)).toHaveLength(0);
+    expect((c[0] as { commands?: unknown[] }).commands).toHaveLength(2);
   });
 
   // @covers FR-01.86
@@ -129,6 +153,39 @@ describe("a chat without a list of its own and the folder memory (E-6)", () => {
     await sendAs(mgr, "t1", { type: "send", text: "hello" });
     answer(h.children[1]!);
     await tick();
-    expect(second.snapshot().commands).toBeUndefined();
+    let first: ChatServerFrame | undefined;
+    second.subscribe((f) => { first ??= f; })();
+    expect(first).not.toHaveProperty("commands");
+  });
+});
+
+describe("the start line's terminal-only names (AC-5)", () => {
+  const TERMINAL = ["color", "focus", "reload-plugins", "logout", "login", "exit"];
+  const answerSet = () => readCommands({ commands: [...TERMINAL.map((n) => ({ name: n, description: "x" })), { name: "keep-me", description: "y" }] })!;
+  const startLine = initLine({ terminal_slash_commands: [...TERMINAL, "has space", 7, "x".repeat(200)] });
+
+  // @covers FR-01.86
+  it("names the start line lists as terminal-only are dropped, whichever of the answer and the start line comes first", () => {
+    const sess = () => { const s = new ChatSession("t1"); s.boundSessionId = TASK_UUID; return s; };
+    const frames: ChatServerFrame[] = [];
+    const a = sess();
+    a.subscribe((f) => frames.push(f));
+    a.cmds.set(answerSet(), true);
+    expect(a.snapshot()).toHaveProperty("commands");
+    expect(((a.snapshot() as { commands: { name: string }[] }).commands).map((c) => c.name)).toContain("logout"); // without the start line nothing says they are terminal-only
+    a.feed(parseCliLine(JSON.stringify(startLine)));
+    expect(((a.snapshot() as { commands: { name: string }[] }).commands).map((c) => c.name)).toEqual(["keep-me"]);
+    expect(framesOf(frames)).toHaveLength(2); // the list, then the same list without them
+    const b = sess();
+    b.feed(parseCliLine(JSON.stringify(startLine)));
+    b.cmds.set(answerSet(), true);
+    expect(((b.snapshot() as { commands: { name: string }[] }).commands).map((c) => c.name)).toEqual(["keep-me"]);
+  });
+
+  // @covers FR-01.86
+  it("reads at most 100 well-formed names", () => {
+    const many = Array.from({ length: 150 }, (_, i) => `cmd${i}`);
+    expect(readTerminalNames([...many, "bad name", 3])).toHaveLength(100);
+    expect(readTerminalNames("x")).toEqual([]);
   });
 });

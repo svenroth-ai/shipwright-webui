@@ -15,6 +15,7 @@
  *   encode*()           one stdin line (LF-terminated) per message
  */
 import { CHAT_LIMITS, clip } from "./chat-limits.js";
+import { readTerminalNames } from "./chat-commands.js";
 import { isChatMode } from "./chat-types.js";
 
 type Json = Record<string, unknown>;
@@ -40,7 +41,7 @@ export interface CliUsage { inputTokens: number; outputTokens: number; cacheRead
 
 export type CliEvent =
   | { kind: "mode_status"; permissionMode: string }
-  | { kind: "init"; model: string | null; permissionMode: string | null; sessionId: string | null; capabilities: unknown }
+  | { kind: "init"; model: string | null; permissionMode: string | null; sessionId: string | null; capabilities: unknown; /** Names the start line lists as terminal-only (never offered in the chat). */ terminalCommands?: string[] }
   | { kind: "stream"; event: CliStreamEvent }
   | { kind: "assistant"; messageId: string; blocks: CliAssistantBlock[] }
   /** `isReplay` is true for a line the CLI echoes back (the text of a message it starts on); a summary or tool result is not a replay. Absent = a replay (hand-built test events). */
@@ -48,7 +49,7 @@ export type CliEvent =
   | { kind: "compact_boundary" }
   | { kind: "permission_request"; requestId: string; toolName: string; input: Record<string, unknown>; description?: string; suggestions?: unknown[]; toolUseId?: string }
   | { kind: "control_response"; requestId: string; ok: boolean; response: Json | null; error: string | null }
-  | { kind: "result"; subtype: string; isError: boolean; usage: CliUsage; costUsd: number | null; durationMs: number | null; text: string | null }
+  | { kind: "result"; subtype: string; isError: boolean; usage: CliUsage; costUsd: number | null; durationMs: number | null; text: string | null; /** The `local_command` field of a result for a command answered without a model turn (compact, clear, ...). */ localCommand?: string | null }
   | { kind: "ignored"; reason: string }
   | { kind: "diagnostic"; reason: string; sample: string };
 
@@ -169,6 +170,7 @@ function parseResult(m: Json): CliEvent {
     costUsd: typeof m.total_cost_usd === "number" ? m.total_cost_usd : null,
     durationMs: typeof m.duration_ms === "number" ? m.duration_ms : null,
     text: str(m.result),
+    localCommand: str(m.local_command),
   };
 }
 
@@ -185,7 +187,7 @@ export function parseCliLine(line: string): CliEvent {
     case "system":
       if (m.subtype === "status" && str(m.permissionMode) !== null) return { kind: "mode_status", permissionMode: str(m.permissionMode) as string };
       if (m.subtype === "compact_boundary") return { kind: "compact_boundary" };
-      if (m.subtype === "init") return { kind: "init", model: str(m.model), permissionMode: str(m.permissionMode), sessionId: str(m.session_id), capabilities: m.capabilities ?? null };
+      if (m.subtype === "init") return { kind: "init", model: str(m.model), permissionMode: str(m.permissionMode), sessionId: str(m.session_id), capabilities: m.capabilities ?? null, terminalCommands: readTerminalNames(m.terminal_slash_commands) };
       return typeof m.subtype === "string" && IGNORED_SYSTEM.has(m.subtype) ? { kind: "ignored", reason: `system:${m.subtype}` } : diag(`unknown system subtype ${str(m.subtype) ?? "?"}`, line);
     case "stream_event":
       if (m.parent_tool_use_id) return { kind: "ignored", reason: "subagent stream" };

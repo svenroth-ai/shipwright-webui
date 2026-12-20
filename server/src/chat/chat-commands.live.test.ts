@@ -53,6 +53,7 @@ describe.skipIf(!liveTestsRequested())("LIVE: the claude CLI keeps the command p
   const recorded = new Map<string, string[]>();
   const shapes: string[] = [];
   const facts: string[] = [];
+  let offeredNames: string[] = [];
   const note = (s: string): void => { facts.push(s); console.log(s); };
   const spawnChild = (uuid: string, over: { sessionExists?: boolean; parent?: string } = {}): LiveChild =>
     new LiveChild(exe, buildChatArgv({ task: { sessionUuid: uuid, cwd: work, title: "chat commands contract", pluginDirs: [], ...(over.parent ? { parentSessionUuid: over.parent } : {}) }, sessionExists: over.sessionExists ?? false, mode: "default", model: "haiku", extraAddDirs: [work] }), work, toSpawnEnv(buildChatEnv()));
@@ -113,6 +114,7 @@ describe.skipIf(!liveTestsRequested())("LIVE: the claude CLI keeps the command p
     const set = readCommands(response);
     expect(set, "the production reader accepts the real answer").not.toBeNull();
     const offered = set?.commands.map((c) => c.name) ?? [];
+    offeredNames = offered;
     expect(offered).toContain("chat-contract-ping");
     for (const name of ["compact", "context", "usage", "effort", "mcp"]) expect(offered).toContain(name);
     for (const name of ["clear", "reset", "new", "config", "rename", "doctor"]) expect(offered, `${name} is never offered`).not.toContain(name);
@@ -124,6 +126,11 @@ describe.skipIf(!liveTestsRequested())("LIVE: the claude CLI keeps the command p
     expect(initOf(events)?.sessionId, "fresh start: the start line's session id is the pre-bound one").toBe(sessionId);
     expect(resultOf(events).subtype).toBe("success");
     expect(assistantText(events)).toMatch(/ok/i);
+    // AC-5: nothing the start line calls terminal-only, and none of the known terminal or clearing commands, is offered. The engine itself drops the start line's names (chat-command-state.ts), so apply the same rule here.
+    const terminal = initOf(events)?.terminalCommands ?? [];
+    note(`LIVE-SHAPE start line lists ${terminal.length} terminal-only names`);
+    const stillOffered = offeredNames.filter((n) => !terminal.includes(n.toLowerCase()));
+    for (const n of ["logout", "login", "exit", "config", "rename", "clear", "reset", "new", ...terminal]) expect(stillOffered, `${n} is never offered`).not.toContain(n);
   }, TURN_MS + 10_000);
 
   it.each([["/context"], ["/usage"], ["/effort low"], ["/mcp"]])("step 3: %s ends in a successful result without a model turn", async (text) => { // @covers FR-01.86
