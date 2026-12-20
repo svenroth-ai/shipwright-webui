@@ -56,7 +56,7 @@ export interface LaunchRouterDeps {
   getCodexIntegrationMode?: () => Promise<"light" | "codextender" | undefined>;
   getCodextenderPort?: () => Promise<number | undefined>;
   /** WU 4A1 — the refusal code for a task the ordinary launch must not start (an assistant's, or Leadwright's state unusable), else null. */
-  launchRefusal?: (task: ExternalTask) => string | null;
+  launchRefusal?: (task: ExternalTask, ignoreLiveChat?: boolean) => string | null;
   /** FR-01.86 unit 3 - the chat engine seen from the launch route; defaults to the installed engine. */
   chatPort?: LaunchChatPort;
   /** FR-01.86 R-17 test seam: the handover to the terminal. */
@@ -109,7 +109,8 @@ export function createLaunchRouter(deps: LaunchRouterDeps): Hono {
     // FR-01.86 (E-2): the target is decided BEFORE the refusal check - a live chat is no refusal for a launch that goes to the chat.
     const chatPort = deps.chatPort ?? registryChatPort;
     const chatCandidate = await chatIsCandidate(chatPort, task, dryRunPeek, c);
-    const assistantRefusal = deps.launchRefusal?.(task) ?? null;
+    let assistantRefusal = deps.launchRefusal?.(task) ?? null;
+    if (chatCandidate && assistantRefusal === "chat_session_running") assistantRefusal = deps.launchRefusal?.(task, true) ?? "chat_session_running"; // R-19d: a live chat must not hide another refusal
     if (assistantRefusal !== null && !(chatCandidate && assistantRefusal === "chat_session_running")) {
       return c.json({ error: assistantRefusal }, 409);
     }

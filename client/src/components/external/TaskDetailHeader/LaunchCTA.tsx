@@ -112,7 +112,7 @@ export function LaunchCTA({ task, onError }: LaunchCTAProps) {
         if (issue) onError(issue);
       });
     } catch (err) {
-      onError(asChat ? launchErrorText(err) : err instanceof Error ? err.message : String(err));
+      onError(launchErrorText(err));
     }
   }, [launchMut, task.taskId, flashCopied, coord, onError, deciding, asChat, taskView]);
 

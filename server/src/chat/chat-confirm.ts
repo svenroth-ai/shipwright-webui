@@ -37,6 +37,11 @@ export class ConfirmLedger {
     this.sent.push({ id, text, queued });
   }
 
+  /** A message was sent and the CLI has not confirmed it yet (R-19b): its turn is about to start although the status may still say idle. */
+  get awaiting(): boolean {
+    return this.sent.length > 0;
+  }
+
   /** A line the CLI printed for a user message: `replay` is the parsed `isReplay`, `text` its text. */
   userLine(replay: boolean, text: string | null): void {
     if (!replay || isLocalCommandEcho(text)) return;

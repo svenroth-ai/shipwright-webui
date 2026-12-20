@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import { chatIneligibility } from "../chat/chat-checks.js";
+import { launchFactsOf } from "../chat/chat-facts.js";
 import { taskCanRunAsChat, taskShownAsChat } from "../chat/task-view.js";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
@@ -66,6 +67,27 @@ describe("a task the chat engine refuses for a static reason is never shown as a
     it(name, () => {
       expect(chatIneligibility(task as never, classify as never)).not.toBeNull();
       expect(taskShownAsChat("chat", task as never)).toBe(false);
+    });
+  }
+});
+
+describe("one eligibility rule (R-19a): a marked task is not a chat for the page, the gate, the launch facts and the start check", () => {
+  // Leadwright's state is absent, or names no such assistant: the classifier says "not an assistant" for a marked task.
+  const classifyNotAssistant = () => ({ kind: "not_assistant" }) as const;
+  const ROWS: Array<[string, object]> = [
+    ["claimedBy, Leadwright state absent", { claimedBy: "gone-assistant" }],
+    ["claimedBy naming no existing assistant", { claimedBy: "nobody" }],
+    ["leadTaskKind only", { leadTaskKind: "triage" }],
+    ["assistantSession only", { assistantSession: { startedAt: "x" } }],
+    ["claimToken only", { claimToken: "t" }],
+  ];
+  for (const [name, task] of ROWS) {
+    // @covers FR-01.86
+    it(name, async () => {
+      const facts = await launchFactsOf({ classifyAssistant: classifyNotAssistant, pty: { has: () => false, stoppingSince: () => null } } as never, async () => "chat")(task as never);
+      expect(taskShownAsChat("chat", task as never)).toBe(false); // the pty create gate and the page
+      expect(facts.ineligible).toBe(true); // the launch facts (chatIsCandidate)
+      expect(chatIneligibility(task as never, classifyNotAssistant as never)).not.toBeNull(); // the chat start check
     });
   }
 });

@@ -94,7 +94,7 @@ export interface AssistantStartWiringDeps {
 export interface AssistantStartWiring {
   router: ReturnType<typeof createStartRouter>;
   /** 409 code for the ordinary launch: an assistant's task, or a claimed task while Leadwright's state is unusable. */
-  launchRefusal: (task: ExternalTask) => string | null;
+  launchRefusal: (task: ExternalTask, ignoreLiveChat?: boolean) => string | null;
   /** The operator-route guard the start route uses; mounted by every other operator route (WU 14A). */
   operatorRouteGuard: MiddlewareHandler;
   /** WU 4A2 — the liveness read (GET .../start-in-terminal). */
@@ -158,8 +158,8 @@ export function wireAssistantStart(deps: AssistantStartWiringDeps): AssistantSta
   // Wake-session WU 4: the daemon-token-only close of a wake task (ends its terminal); the in-session `task done` uses /close.
   router.route("/", createWakeCloseRouter({ store: deps.store, ptyManager: deps.ptyManager, verifyToken: (presented) => verifyDaemonToken(presented) }));
   router.route("/", work.router);
-  const launchRefusal = (task: ExternalTask): string | null => {
-    const chat = chatSessionRefusal(task.taskId); // FR-01.86: one writer per session; also refuses a fork of the task
+  const launchRefusal = (task: ExternalTask, ignoreLiveChat = false): string | null => {
+    const chat = ignoreLiveChat ? null : chatSessionRefusal(task.taskId); // FR-01.86: one writer per session; also refuses a fork of the task (R-19d: the launch handover asks without it, to see every other refusal)
     if (chat !== null) return chat;
     const refused = work.launchRefusal(task);
     if (refused !== null) return refused;

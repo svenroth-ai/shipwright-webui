@@ -22,7 +22,7 @@ export function launchFactsOf(deps: ChatDeps, setting: () => Promise<"terminal" 
 export function answerOpenOf(manager: Pick<ChatManager, "sessionOf">, taskId: string): boolean {
   const session = manager.sessionOf(taskId);
   const status = session?.meta().status;
-  return session !== undefined && (status === "running" || status === "starting" || session.hasPending());
+  return session !== undefined && (status === "running" || status === "starting" || session.hasPending() || session.hasUnconfirmedSend()); // a sent, not yet acknowledged message is a turn about to start (R-19b)
 }
 
 /** The setting, why the chat never runs the task, and whether an answer is running or a request is open. */

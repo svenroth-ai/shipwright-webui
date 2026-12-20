@@ -33,7 +33,7 @@ import { useLaunchTask } from "../../../hooks/useLaunchTask";
 import { describePrewarmFailure } from "../../../lib/prewarmIssue";
 import { DROPPED_LAUNCH, useLaunchCoordinator } from "../../../contexts/LaunchCoordinatorContext";
 import { useTaskViewContext } from "../../../contexts/TaskViewContext";
-import { routeLaunchResult } from "../../../lib/launchResult";
+import { launchErrorText, routeLaunchResult } from "../../../lib/launchResult";
 
 export interface ResumeCTAProps {
   task: ExternalTask;
@@ -108,7 +108,7 @@ export function ResumeCTA({ task, onError, iconOnly = false }: ResumeCTAProps) {
         if (issue) onError(issue);
       });
     } catch (err) {
-      onError(err instanceof Error ? err.message : String(err));
+      onError(launchErrorText(err));
     }
   }, [launchMut, task.taskId, flashCopied, coord, onError, notTerminal, taskView]);
 

@@ -46,7 +46,7 @@ export function LaunchFailureRecovery({
         // The server's answer decides (E-3): in the chat "Start again" ends with the chat shown, nothing dispatched.
         if (routeLaunchResult(result, taskView) === "terminal" && "commands" in result) coord.dispatchAutoLaunch(result.commands, resume);
       } catch (err) {
-        onError?.(asChat ? launchErrorText(err) : err instanceof Error ? err.message : String(err));
+        onError?.(launchErrorText(err));
       }
     },
     [launchMut, coord, task.taskId, onError, deciding, asChat, taskView],

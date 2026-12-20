@@ -33,7 +33,7 @@ afterEach(() => { clearActionsCache(); for (const r of roots.splice(0)) rmSync(r
 const FLAGGED = "{cd.prefix}claude --session-id {task.uuid} --name {task.session_name} {plugin.dirs} --model haiku {task.initial_prompt}";
 const PLAIN = "{cd.prefix}claude --session-id {task.uuid} --name {task.session_name} {plugin.dirs} {task.initial_prompt}";
 
-async function rig(opts: { live?: boolean; answerOpen?: boolean; template?: string; subfolder?: boolean; refusal?: string; persistFailsAfterHandover?: boolean } = {}) {
+async function rig(opts: { live?: boolean; answerOpen?: boolean; template?: string; subfolder?: boolean; refusal?: string } = {}) {
   const store = new SdkSessionsStore("/store/sdk-sessions.json", memoryDeps());
   await store.load();
   const projectPath = mkdtempSync(path.join(tmpdir(), "launch-handover-"));
@@ -66,7 +66,7 @@ async function rig(opts: { live?: boolean; answerOpen?: boolean; template?: stri
     store, ptyManager, chatPort: port,
     getProjectById: (id) => (id === "p-1" ? { id: "p-1", name: "P", path: projectPath } : undefined),
     runConfigReader: async () => ({ status: "missing" }),
-    launchRefusal: () => opts.refusal ?? (live ? "chat_session_running" : null),
+    launchRefusal: (_t, ignoreLiveChat) => (live && !ignoreLiveChat ? "chat_session_running" : opts.refusal ?? null), // production order: a live chat first
     toTerminal: (id) => switchTaskView({ store, pty: ptyManager, chat }, id, "terminal", false),
   }));
   const task = store.create({ title: "A task", cwd, pluginDirs: [], projectId: "p-1" });
@@ -134,7 +134,7 @@ describe("a launch the chat cannot take, for a task shown as a chat", () => {
 
   // @covers FR-01.86
   it("a launch state that cannot be saved after the handover undoes the patch and answers 409 view_not_saved with the stored task", async () => {
-    const r = await rig({ persistFailsAfterHandover: true });
+    const r = await rig();
     let calls = 0;
     const realPersist = r.store.persist.bind(r.store);
     r.store.persist = async () => { calls++; if (calls >= 2) throw new Error("disk full"); return realPersist(); }; // 1st: the handover's write; 2nd: the launch state
@@ -156,5 +156,16 @@ describe("a launch the chat cannot take, for a task shown as a chat", () => {
     expect(stored(r).view).toBeUndefined();
     expect(stored(r).state).toBe("draft");
     expect(r.ended).toEqual([]);
+  });
+
+  // @covers FR-01.86
+  it("R-19d: a live chat does not hide another refusal: the other code is answered and nothing is handed over", async () => {
+    const r = await rig({ live: true, refusal: "assistant_task_uses_start_route" });
+    const res = await r.launch();
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as { error: string }).error).toBe("assistant_task_uses_start_route");
+    expect(stored(r).view).toBeUndefined();
+    expect(r.ended).toEqual([]);
+    expect(r.isLive()).toBe(true);
   });
 });

@@ -134,6 +134,24 @@ describe("LaunchCoordinatorProvider scopeKey (task switch)", () => {
       vi.useRealTimers();
     }
   });
+
+  // @covers FR-01.86
+  it("R-19e: a new launch clears the last cancel reason, so a second timeout in a row is a new event", () => {
+    vi.useFakeTimers();
+    try {
+      const { get } = setup("task-A");
+      const seen: Array<string | null> = [];
+      for (let i = 0; i < 2; i++) {
+        act(() => { get().dispatchAutoLaunch(COMMANDS, false); });
+        seen.push(get().lastCancelReason); // the click in between: the reason is reset
+        act(() => { vi.advanceTimersByTime(30_001); });
+        seen.push(get().lastCancelReason);
+      }
+      expect(seen).toEqual([null, "timeout", null, "timeout"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe("LaunchCoordinatorProvider consumeLaunch", () => {

@@ -139,12 +139,8 @@ export function LaunchCoordinatorProvider({
       tokenRef.current += 1;
       const token = tokenRef.current;
       pendingTokenRef.current = token;
-      setPendingLaunch({
-        launchToken: token,
-        commands,
-        resume,
-        expiresAt: Date.now() + pendingTimeoutMs,
-      });
+      setLastCancelReason((r) => (r === "timeout" ? null : r)); // R-19e: each timeout is its own event for the notice
+      setPendingLaunch({ launchToken: token, commands, resume, expiresAt: Date.now() + pendingTimeoutMs });
       return token;
     },
     [scope, pendingTimeoutMs],

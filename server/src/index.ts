@@ -19,7 +19,7 @@ import { cors } from "hono/cors";
 import { createStaticDelivery } from "./core/static-delivery.js";
 import { serve } from "@hono/node-server";
 import fs from "fs";
-import { readFile, writeFile } from "fs/promises";
+import { readFile, writeFile } from "fs/promises"; import { writeTextAtomic } from "./core/atomic-text-write.js";
 import { execSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { dirname as pathDirname } from "node:path";
@@ -289,7 +289,7 @@ if (isMainModule) {
       const settingsPath = `${config.registryDir}/settings.json`;
       const settingsDeps = {
         readFile: (p: string, e: string) => readFile(p, e as BufferEncoding),
-        writeFile: (p: string, d: string) => writeFile(p, d),
+        writeFile: (p: string, d: string) => writeTextAtomic(p, d),
         existsSync: (p: string) => fs.existsSync(p),
         mkdirSync: (p: string, o?: { recursive: boolean }) => fs.mkdirSync(p, o),
         lock: lockPath,
