@@ -159,11 +159,22 @@ function TaskDetailPageBody() {
   // Dispatch them here so the EmbeddedTerminal injection effect picks
   // up the auto-execute. Idempotent — sessionStorage entry removed
   // after first read.
+  // Unit 4: the view turning from chat to terminal on its own (the task was switched) must not dispatch a stored launch;
+  // only the fall-back this effect asked for below does.
+  const prevViewRef = useRef(taskView.view);
+  const fellBackByLaunchRef = useRef(false);
   useEffect(() => {
+    const prevView = prevViewRef.current;
+    prevViewRef.current = taskView.view;
     if (!taskId) return;
     if (typeof window === "undefined") return;
     if (taskView.view === "pending") return; // the entry survives until the terminal is there (FR-01.86, E-9)
     const key = `webui:pending-auto-launch:${taskId}`;
+    if (taskView.view === "terminal" && prevView === "chat" && !fellBackByLaunchRef.current) {
+      try { window.sessionStorage.removeItem(key); } catch { /* ignore */ }
+      return;
+    }
+    fellBackByLaunchRef.current = false;
     let raw: string | null;
     try {
       raw = window.sessionStorage.getItem(key);
@@ -186,6 +197,7 @@ function TaskDetailPageBody() {
       }
       if (parsed.commands && taskView.view === "chat") {
         // The server answered the terminal for this launch although the page shows the chat: follow the server (E-3). The entry stays for the next pass.
+        fellBackByLaunchRef.current = true;
         taskView.fallBackToTerminal();
         keepEntry = true;
       } else if (parsed.commands) {

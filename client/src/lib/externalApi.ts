@@ -75,6 +75,7 @@ export interface ExternalTask extends WorkSessionFields {
   state: ExternalTaskState;
   /** v4 sticky board-column override; canonical type/derive in lib/boardColumnApi.ts. */
   boardColumn?: "backlog" | "in_progress" | "done";
+  view?: "terminal"; // FR-01.86 unit 4: per-task switch to the terminal; absent follows Settings
   createdAt: string;
   launchedAt?: string;
   firstJsonlObservedAt?: string;

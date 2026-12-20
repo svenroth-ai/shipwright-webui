@@ -35,6 +35,10 @@ export interface ChatPaneProps {
   emptyHint?: string;
   /** Shows this task with the terminal, where Claude asks its own trust question (E-21). */
   onOpenInTerminal?: () => void;
+  /** The stored view of the task changed behind this tab (unit 4, R-8): re-read the task so the page follows it. */
+  onTaskViewStale?: () => void;
+  /** The task was just switched from the terminal (R-1): the "may be live elsewhere" refusal then says why. */
+  afterTerminal?: boolean;
 }
 
 /** Another tab answering first is not an error for this one. */
@@ -44,6 +48,7 @@ const QUIET = new Set(["already_decided", "unknown_item"]);
 const SEND_PARSE_ERRORS = new Set(["frame_too_large", "invalid_frame"]);
 
 const LOST_TEXT = "The connection was lost before Claude confirmed the message. It is still in the field; send it again once the chat is back.";
+const AFTER_TERMINAL_TEXT = "The terminal session of this task just ended. The chat can continue in a few seconds; your message is still in the field.";
 const WAIT_TEXT = "Claude may still be receiving your message. Wait a moment before sending it again.";
 
 /** Letters, digits and hyphen only, unique per send (the server echoes it on the user item). */
@@ -73,7 +78,7 @@ export function ChatPane(props: ChatPaneProps) {
   );
 }
 
-function ChatPaneBody({ taskId, taskState, active, place, livePlace, onUnsupported, emptyHint, onOpenInTerminal }: ChatPaneProps) {
+function ChatPaneBody({ taskId, taskState, active, place, livePlace, onUnsupported, emptyHint, onOpenInTerminal, onTaskViewStale, afterTerminal }: ChatPaneProps) {
   const sock = useChatSocket(taskId);
   const { state } = sock;
   const previews = useImagePreviews();
@@ -118,6 +123,7 @@ function ChatPaneBody({ taskId, taskState, active, place, livePlace, onUnsupport
     if (!err || err.nonce === handledError.current) return;
     handledError.current = err.nonce;
     if (err.code === "assistant_task" || err.code === "codex_task") { onUnsupported(); return; }
+    if (err.code === "task_view_terminal") { onTaskViewStale?.(); return; } // the task was switched to the terminal: the page follows the stored view
     if (QUIET.has(err.code)) return;
     // Only the refusal of THIS send ends it; an error from a card action or another tab's send leaves it pending (C-1).
     if (err.clientId !== undefined && err.clientId === pending?.clientId) setPending(null); // the send failed: the draft is still there
@@ -126,7 +132,7 @@ function ChatPaneBody({ taskId, taskState, active, place, livePlace, onUnsupport
       setPending(null);
     }
     if (err.clientId !== undefined && err.clientId === unconfirmed?.clientId) setUnconfirmed(null);
-    setProblem({ text: errorText(err.code), stopTerminal: err.code === "terminal_session_running", openTerminal: err.code === "folder_not_trusted" });
+    setProblem({ text: err.code === "session_maybe_live_elsewhere" && afterTerminal ? AFTER_TERMINAL_TEXT : errorText(err.code), stopTerminal: err.code === "terminal_session_running", openTerminal: err.code === "folder_not_trusted" });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs per error frame (nonce); pending / unconfirmed are read as they are then
   }, [state.lastError, onUnsupported]);
 
@@ -137,6 +143,14 @@ function ChatPaneBody({ taskId, taskState, active, place, livePlace, onUnsupport
     setPending(null);
     setProblem({ lost: true, text: LOST_TEXT });
   }, [connected, pending]);
+
+  // The stored view says terminal: at connect (a refused upgrade) or because this chat was ended for the switch (R-8).
+  const refusalCode = sock.refusal?.code;
+  const endedReason = state.meta?.endedReason;
+  useEffect(() => {
+    if (refusalCode === "task_view_terminal" || (status === "ended" && endedReason === "view_switched")) onTaskViewStale?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per change of the refusal or of the end reason
+  }, [refusalCode, status, endedReason]);
 
   useEffect(() => {
     if (status === "ended") setEndedNote(endText(state.meta?.endedReason));

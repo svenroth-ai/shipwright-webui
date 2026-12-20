@@ -39,7 +39,7 @@ interface Props {
 }
 
 export function TaskCenterPane({ task, phone, active, terminalRef, onReadyChange, fileLinks }: Props) {
-  const { view, settingChanged, fallBackToTerminal, showWorkspace, nothingSent } = useTaskViewContext();
+  const { view, settingChanged, fallBackToTerminal, showWorkspace, nothingSent, switchView, refreshTask, justLeftTerminal } = useTaskViewContext();
   const container = useChatSlotContainer(view === "chat");
   const homeRef = useChatSlotPlace("home", true);
   const place = useActiveChatPlace();
@@ -52,6 +52,15 @@ export function TaskCenterPane({ task, phone, active, terminalRef, onReadyChange
     fallBackToTerminal();
     if (fromMission) showWorkspace();
   }, [fallBackToTerminal, showWorkspace]);
+  // "Open in terminal" (unit 4, R-12) is the one switch of the info panel; a refusal engages the client-only fallback so the user is never stuck.
+  const openInTerminal = useCallback(() => {
+    const fromMission = placeRef.current === "mission";
+    const done = switchView ? switchView("terminal") : Promise.resolve(false);
+    void done.then((ok) => {
+      if (!ok) fallBackToTerminal();
+      if (fromMission) showWorkspace();
+    });
+  }, [switchView, fallBackToTerminal, showWorkspace]);
   const notice = settingChanged && (
     <div className="shrink-0 border-b border-[var(--line)] bg-[var(--inset)] px-3 py-2 text-[12px] text-[var(--ink)]" role="status" data-testid="task-view-reload-notice">
       The task view setting changed. Reload the page to apply it.
@@ -62,7 +71,7 @@ export function TaskCenterPane({ task, phone, active, terminalRef, onReadyChange
       {notice}
       <div id="task-center-panel-chat" className="relative min-h-0 flex-1" data-testid="task-detail-chat">
         <Suspense fallback={<div className="p-4 text-xs text-[var(--color-muted,#6b7280)]">Loading chat…</div>}>
-          <ChatPane taskId={task.taskId} taskState={task.state} active={place === "mission" ? true : active} place={place} livePlace={livePlace} onUnsupported={leaveChat} onOpenInTerminal={leaveChat} emptyHint={emptyChatHint(task, nothingSent)} />
+          <ChatPane taskId={task.taskId} taskState={task.state} active={place === "mission" ? true : active} place={place} livePlace={livePlace} onUnsupported={leaveChat} onOpenInTerminal={openInTerminal} onTaskViewStale={refreshTask} afterTerminal={justLeftTerminal} emptyHint={emptyChatHint(task, nothingSent)} />
         </Suspense>
       </div>
     </div>

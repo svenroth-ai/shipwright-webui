@@ -1,0 +1,193 @@
+/*
+ * useTaskView and the per-task switch (FR-01.86 unit 4: AC-2, AC-4, AC-5, AC-8, AC-9; R-2, R-10).
+ */
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("./useSettings", () => ({ useSettings: vi.fn() }));
+import { useSettings } from "./useSettings";
+import { useTaskView } from "./useTaskView";
+import { detailKey } from "./useExternalTasks";
+import type { ExternalTask } from "../lib/externalApi";
+
+const base = { taskId: "t1", sessionUuid: "u", title: "T", cwd: "/x", state: "draft", projectId: "p" } as unknown as ExternalTask;
+const settings = (v: unknown) => (useSettings as unknown as ReturnType<typeof vi.fn>).mockReturnValue(v);
+const chatSetting = () => settings({ data: { taskView: "chat" }, isError: false });
+
+let qc: QueryClient;
+const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
+const fetchMock = vi.fn();
+const reply = (status: number, body: object) => fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }));
+
+beforeEach(() => {
+  qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  vi.stubGlobal("fetch", fetchMock);
+  fetchMock.mockReset();
+  sessionStorage.clear();
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe("the view follows the stored field", () => {
+  // @covers FR-01.86
+  it("a task with view terminal opens as a terminal although Settings say chat", () => {
+    chatSetting();
+    const { result } = renderHook(() => useTaskView({ ...base, view: "terminal" }), { wrapper });
+    expect(result.current.view).toBe("terminal");
+    expect(result.current.canSwitch).toBe(true);
+  });
+
+  // @covers FR-01.86
+  it("follows a change of the field in both directions without a reload", () => {
+    chatSetting();
+    const { result, rerender } = renderHook(({ t }) => useTaskView(t), { wrapper, initialProps: { t: base } });
+    expect(result.current.view).toBe("chat");
+    rerender({ t: { ...base, view: "terminal" } });
+    expect(result.current.view).toBe("terminal");
+    expect(result.current.settingChanged).toBe(false);
+    rerender({ t: base });
+    expect(result.current.view).toBe("chat");
+  });
+
+  // @covers FR-01.86
+  it("Settings terminal offers no switch and nothing differs from today", () => {
+    settings({ data: { taskView: "terminal" }, isError: false });
+    const { result } = renderHook(() => useTaskView(base), { wrapper });
+    expect(result.current.view).toBe("terminal");
+    expect(result.current.canSwitch).toBe(false);
+  });
+
+  // @covers FR-01.86
+  it("a task the chat cannot run offers no switch", () => {
+    chatSetting();
+    const { result } = renderHook(() => useTaskView({ ...base, runtime: "codex" } as ExternalTask), { wrapper });
+    expect(result.current.canSwitch).toBe(false);
+  });
+
+  // @covers FR-01.86
+  it("the fallback is a separate client-only flag, cleared by a successful switch to the chat", async () => {
+    chatSetting();
+    const { result } = renderHook(() => useTaskView(base), { wrapper });
+    act(() => result.current.fallBackToTerminal());
+    expect(result.current.view).toBe("terminal");
+    reply(200, { task: base });
+    await act(async () => { await result.current.switchView?.("chat"); });
+    expect(result.current.view).toBe("chat");
+  });
+
+  // @covers FR-01.86
+  it("a setting that changes after mount still asks for a reload, and only when the shown view would differ", () => {
+    chatSetting();
+    const { result, rerender } = renderHook(() => useTaskView(base), { wrapper });
+    settings({ data: { taskView: "terminal" }, isError: false });
+    rerender();
+    expect(result.current.settingChanged).toBe(true);
+    // a task already switched to the terminal shows the same either way: no notice
+    chatSetting();
+    const sw = renderHook(() => useTaskView({ ...base, view: "terminal" }), { wrapper });
+    settings({ data: { taskView: "terminal" }, isError: false });
+    sw.rerender();
+    expect(sw.result.current.settingChanged).toBe(false);
+  });
+});
+
+describe("switchView", () => {
+  // @covers FR-01.86
+  it("posts the route, writes the returned task into the cache and the pane follows only after the 200", async () => {
+    chatSetting();
+    qc.setQueryData(detailKey("t1"), base);
+    const { result } = renderHook(() => useTaskView(qc.getQueryData<ExternalTask>(detailKey("t1"))), { wrapper });
+    reply(200, { task: { ...base, view: "terminal" } });
+    let ok = false;
+    await act(async () => { ok = (await result.current.switchView?.("terminal")) ?? false; });
+    expect(ok).toBe(true);
+    expect(fetchMock).toHaveBeenCalledWith("/api/external/tasks/t1/view", expect.objectContaining({ method: "POST", body: JSON.stringify({ view: "terminal" }) }));
+    expect(qc.getQueryData<ExternalTask>(detailKey("t1"))?.view).toBe("terminal");
+  });
+
+  // @covers FR-01.86
+  it("a confirmation request opens the inline question; confirming sends confirm true", async () => {
+    chatSetting();
+    const { result } = renderHook(() => useTaskView(base), { wrapper });
+    reply(409, { error: "view_switch_needs_confirm", running: "answer" });
+    await act(async () => { await result.current.switchView?.("terminal"); });
+    expect(result.current.confirmFor).toBe("answer");
+    expect(result.current.viewProblem).toBeNull();
+    reply(200, { task: { ...base, view: "terminal" } });
+    await act(async () => { await result.current.switchView?.("terminal", true); });
+    expect(fetchMock).toHaveBeenLastCalledWith("/api/external/tasks/t1/view", expect.objectContaining({ body: JSON.stringify({ view: "terminal", confirm: true }) }));
+    expect(result.current.confirmFor).toBeNull();
+  });
+
+  // @covers FR-01.86
+  it("a refusal names the reason, leaves the view and is cleared by the next attempt", async () => {
+    chatSetting();
+    const { result } = renderHook(() => useTaskView({ ...base, view: "terminal" }), { wrapper });
+    reply(409, { error: "terminal_still_running" });
+    await act(async () => { expect(await result.current.switchView?.("chat")).toBe(false); });
+    expect(result.current.viewProblem).toMatch(/terminal session did not stop/i);
+    expect(result.current.view).toBe("terminal");
+    reply(200, { task: base });
+    await act(async () => { await result.current.switchView?.("chat"); });
+    expect(result.current.viewProblem).toBeNull();
+  });
+
+  // @covers FR-01.86
+  it("a 409 that carries the stored task makes the page follow it (chat_still_running)", async () => {
+    chatSetting();
+    qc.setQueryData(detailKey("t1"), base);
+    const { result } = renderHook(() => useTaskView(qc.getQueryData<ExternalTask>(detailKey("t1"))), { wrapper });
+    reply(409, { error: "chat_still_running", task: { ...base, view: "terminal" } });
+    await act(async () => { await result.current.switchView?.("terminal"); });
+    expect(qc.getQueryData<ExternalTask>(detailKey("t1"))?.view).toBe("terminal");
+    expect(result.current.viewProblem).toMatch(/did not stop in time/i);
+  });
+
+  // @covers FR-01.86
+  it("a network failure is a line, never a throw", async () => {
+    chatSetting();
+    const { result } = renderHook(() => useTaskView(base), { wrapper });
+    fetchMock.mockRejectedValueOnce(new Error("offline"));
+    await act(async () => { expect(await result.current.switchView?.("terminal")).toBe(false); });
+    expect(result.current.viewProblem).toMatch(/connection/i);
+  });
+
+  // @covers FR-01.86
+  it("one switch at a time: a second call while one is in flight does nothing", async () => {
+    chatSetting();
+    const { result } = renderHook(() => useTaskView(base), { wrapper });
+    let release: (r: Response) => void = () => undefined;
+    fetchMock.mockReturnValueOnce(new Promise<Response>((r) => { release = r; }));
+    let first: Promise<boolean> | undefined;
+    act(() => { first = result.current.switchView?.("terminal"); });
+    await waitFor(() => expect(result.current.switching).toBe(true));
+    let second = true;
+    await act(async () => { second = (await result.current.switchView?.("terminal")) ?? true; });
+    expect(second).toBe(false);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    release(new Response(JSON.stringify({ task: { ...base, view: "terminal" } }), { status: 200 }));
+    await act(async () => { await first; });
+    expect(result.current.switching).toBe(false);
+  });
+
+  // @covers FR-01.86
+  it("a pending auto-launch of the view being left is dropped, never dispatched into the other view", async () => {
+    chatSetting();
+    sessionStorage.setItem("webui:pending-auto-launch:t1", JSON.stringify({ commands: { powershell: "a", cmd: "b", posix: "c" }, ts: Date.now() }));
+    const { result } = renderHook(() => useTaskView(base), { wrapper });
+    reply(200, { task: { ...base, view: "terminal" } });
+    await act(async () => { await result.current.switchView?.("terminal"); });
+    expect(sessionStorage.getItem("webui:pending-auto-launch:t1")).toBeNull();
+  });
+
+  // @covers FR-01.86
+  it("after a switch to the chat the just-left-terminal flag is set (R-1)", async () => {
+    chatSetting();
+    const { result } = renderHook(() => useTaskView({ ...base, view: "terminal" }), { wrapper });
+    expect(result.current.justLeftTerminal).toBe(false);
+    reply(200, { task: base });
+    await act(async () => { await result.current.switchView?.("chat"); });
+    expect(result.current.justLeftTerminal).toBe(true);
+  });
+});

@@ -80,8 +80,15 @@ export const ORIGIN_REASON_TEXT: Record<string, string> = {
 
 const FALLBACK = "The chat cannot be opened right now.";
 
+/** Codes only the view switch answers with (not part of the mirrored chat codes). */
+const VIEW_SWITCH_TEXT: Record<string, string> = {
+  view_not_saved: "The change could not be saved. Try again in a moment.",
+  invalid_view: "That view is not available.",
+  origin_refused: "This page is not allowed to switch the view from where it is served.",
+};
+
 export function errorText(code: string): string {
-  return (ERROR_TEXT as Record<string, string>)[code] ?? FALLBACK;
+  return (ERROR_TEXT as Record<string, string>)[code] ?? VIEW_SWITCH_TEXT[code] ?? FALLBACK;
 }
 export function endText(reason: string | undefined): string {
   return reason ? (END_TEXT as Record<string, string>)[reason] ?? "The chat has ended." : "The chat has ended.";
@@ -91,7 +98,7 @@ export function pasteText(code: string): string {
 }
 
 /** Refusals of the WebSocket upgrade that never change by waiting: the reconnect schedule stops on them (E-3). */
-const FINAL_UPGRADE = new Set(["task_not_found", "task_cwd_unresolvable", "folder_not_trusted", "chat_disabled", "operator_route_refused"]);
+const FINAL_UPGRADE = new Set(["task_not_found", "task_cwd_unresolvable", "folder_not_trusted", "chat_disabled", "operator_route_refused", "task_view_terminal"]);
 
 export interface UpgradeRefusal { code: string; text: string; final: boolean }
 

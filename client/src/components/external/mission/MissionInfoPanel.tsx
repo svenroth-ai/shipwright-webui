@@ -1,8 +1,10 @@
 /*
  * MissionInfoPanel — the "Info" segment of the Mission right sidebar (M3):
- * Environment · Context · Outputs. READ-ONLY (DO-NOT #1); no composer, no
- * chat-* surface (spec 35). Context shows tokens + model, never a percentage.
- * Remote Control is an informational pill (On / Off / unknown). States: loading,
+ * Environment · Context · Outputs. READ-ONLY (DO-NOT #1) apart from the
+ * View switch; no composer, no chat-* surface (spec 35). Context shows tokens + model, never a percentage.
+ * Remote Control is an informational pill (On / Off / unknown). The one control is the
+ * "View" row (chat <-> terminal, FR-01.86 unit 4), which only talks to the task-view context.
+ * States: loading,
  * error (non-blocking, keeps the last data, pill falls back to unknown),
  * no-session ({status:"missing"}) and ok. No timer: manual Refresh button.
  */
@@ -16,6 +18,7 @@ import { formatTokens, shortModel } from "../../../lib/sessionInfoFormat";
 import type { ViewerTarget } from "../../../lib/viewerTarget";
 import type { MissionAgents } from "../../../hooks/useMissionAgents";
 import { AgentsPill } from "./AgentsPill";
+import { ViewRow } from "./ViewRow";
 import { MissionInfoOutputs } from "./MissionInfoOutputs";
 
 interface Props {
@@ -102,6 +105,7 @@ export function MissionInfoPanel({ task, onOpenOutput, active = true, agents }: 
             </span>
           )}
         </Row>
+        <ViewRow />
         {agents ? <AgentsPill controller={agents} /> : null}
       </section>
 
