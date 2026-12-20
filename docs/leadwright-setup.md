@@ -153,6 +153,8 @@ In the assistant's **Settings**, use **Reports to** to choose who it reports to.
 
 An approver on **Proposes** can recommend approving or rejecting an output. The Inbox shows the direction and reason. **Reject output** asks you to confirm a final rejection. **Dismiss recommendation** keeps the original output open. Existing approval trust covers approvals. Use **Trust …'s rejections** separately to allow a direct approver on **Acts** to reject without asking. A **Watches** assistant cannot review outputs.
 
+Update WebUI first so it can read the new Inbox entries. Then update Leadwright before using rejection recommendations or the separate trust control. An older Leadwright lets the configured approver reject directly.
+
 ## Read the skill overview
 
 On the assistant page, **Its job** shows the assigned skill’s purpose and

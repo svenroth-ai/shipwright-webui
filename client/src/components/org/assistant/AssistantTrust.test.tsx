@@ -68,6 +68,7 @@ it("asks before enabling direct rejection and leaves the approval switch alone",
   rejectTrust.mockResolvedValue(reply());
   renderTrust(view({ trustsRejections: false }));
   const rejection = screen.getByRole("switch", { name: "Trust Content planner's rejections" });
+  expect(screen.getByText(/Older versions let the approver reject directly/)).toBeVisible();
   fireEvent.click(rejection);
   fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
   expect(rejectTrust).not.toHaveBeenCalled();
