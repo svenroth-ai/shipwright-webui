@@ -165,7 +165,8 @@ for (const m of MODES) {
       expect(await reasonOf(res)).toBe("origin_not_own");
       expect(handler).not.toHaveBeenCalled();
       const u = new URL(m.trustedNotOwn);
-      expect((await send(app, { origin: m.trustedNotOwn, host: u.host })).status).toBe(200);
+      const proto = u.protocol === "https:" ? "https" : "http"; // scheme-aware since round 4: the browser's scheme must equal the Origin's
+      expect((await send(app, { origin: m.trustedNotOwn, host: u.host, "x-forwarded-proto": proto })).status).toBe(200);
     });
 
     it("E-4: X-Forwarded-Host never counts without viteDev", async () => {
@@ -182,7 +183,7 @@ for (const m of MODES) {
       const vite = m.make(true);
       const { app } = makeApp(vite, true);
       const u = new URL(m.trustedNotOwn);
-      expect((await send(app, { origin: m.trustedNotOwn, host: "localhost:3847", "x-forwarded-host": u.host })).status).toBe(200);
+      expect((await send(app, { origin: m.trustedNotOwn, host: "localhost:3847", "x-forwarded-host": u.host, "x-forwarded-proto": u.protocol === "https:" ? "https" : "http" })).status).toBe(200);
       expect((await send(app, { origin: m.trustedNotOwn, host: "localhost:3847", "x-forwarded-host": "other.example:1" })).status).toBe(403);
     });
 

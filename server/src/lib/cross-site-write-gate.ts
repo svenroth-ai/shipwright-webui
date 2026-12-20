@@ -14,8 +14,12 @@
  *   3. An `Origin` the policy does not trust (`policy.isAllowed`; `null`, empty, malformed): `origin_untrusted`.
  *   4. A trusted Origin must also be the WebUI's own page: `Sec-Fetch-Site: same-origin` (else `not_same_origin`);
  *      without `Sec-Fetch-Site` (plain http from another device) an own origin (`policy.isOwnOrigin`) or an Origin
- *      whose host and port equal `Host` (else `origin_not_own`). With the Vite dev server in front (`viteDev`) the
- *      proxy rewrites `Host` and keeps the original in `X-Forwarded-Host`, which counts then and only then.
+ *      whose scheme, host and port equal the browser's (else `origin_not_own`): `Host`, and with the Vite dev server in
+ *      front (`viteDev`) also `X-Forwarded-Host` (the proxy rewrites `Host`; client/vite.config.ts sets that header on
+ *      requests and upgrades). The browser's scheme is the first value of `X-Forwarded-Proto` (ws = http, wss = https,
+ *      anything else no match), `http` when absent (Hono serves no TLS). Without it a page of another app at
+ *      http://<name> would pass for the WebUI behind https://<name>. A browser page cannot set either header: a
+ *      WebSocket handshake and a simple request carry none, and a preflight asking for one is refused (rule 5).
  *   5. A CORS preflight asking to send an `x-forwarded-*` header is refused BEFORE cors answers it
  *      (`forwarded_header_requested`), so a foreign page can never send that header.
  * A refusal is 403 `{ error: "cross_site_write_refused", reason }` before any handler, and in the request log.
@@ -37,6 +41,7 @@ export interface WriteRequestHeaders {
   secFetchSite?: string | undefined;
   host?: string | undefined;
   forwardedHost?: string | undefined;
+  forwardedProto?: string | undefined;
 }
 
 function hostParts(value: string): { hostname: string; port: string } | null {
@@ -48,13 +53,24 @@ function hostParts(value: string): { hostname: string; port: string } | null {
   }
 }
 
-function originMatchesHost(origin: string, hosts: readonly (string | undefined)[]): boolean {
+/** The scheme the browser used, from X-Forwarded-Proto (http when absent); null when the value is not usable. */
+function browserScheme(forwardedProto: string | undefined): "http" | "https" | null {
+  if (forwardedProto === undefined) return "http";
+  const first = forwardedProto.split(",")[0]!.trim().toLowerCase();
+  if (first === "http" || first === "ws") return "http";
+  if (first === "https" || first === "wss") return "https";
+  return null;
+}
+
+function originMatchesHost(origin: string, hosts: readonly (string | undefined)[], forwardedProto: string | undefined): boolean {
   let o: URL;
   try {
     o = new URL(origin);
   } catch {
     return false;
   }
+  const scheme = browserScheme(forwardedProto);
+  if (scheme === null || o.protocol !== `${scheme}:`) return false;
   return hosts.some((h) => {
     if (h === undefined || h === "") return false;
     const parts = hostParts(h);
@@ -69,7 +85,7 @@ function decideOwnPage(headers: WriteRequestHeaders, policy: TrustedOriginPolicy
   if (!policy.isAllowed(origin)) return "origin_untrusted";
   if (site !== undefined) return site === "same-origin" ? undefined : "not_same_origin";
   if (policy.isOwnOrigin(origin)) return undefined;
-  return originMatchesHost(origin, [headers.host, viteDev ? headers.forwardedHost : undefined]) ? undefined : "origin_not_own";
+  return originMatchesHost(origin, [headers.host, viteDev ? headers.forwardedHost : undefined], headers.forwardedProto) ? undefined : "origin_not_own";
 }
 
 /** Pure decision for an HTTP request: `undefined` passes, otherwise the closed-vocabulary reason. */
@@ -80,7 +96,7 @@ export function decideCrossSiteWrite(method: string, headers: WriteRequestHeader
 }
 
 function readHeaders(c: Context): WriteRequestHeaders {
-  return { origin: c.req.header("origin"), secFetchSite: c.req.header("sec-fetch-site"), host: c.req.header("host"), forwardedHost: c.req.header("x-forwarded-host") };
+  return { origin: c.req.header("origin"), secFetchSite: c.req.header("sec-fetch-site"), host: c.req.header("host"), forwardedHost: c.req.header("x-forwarded-host"), forwardedProto: c.req.header("x-forwarded-proto") };
 }
 
 const refuse = (c: Context, reason: CrossSiteWriteRefusal) => c.json({ error: "cross_site_write_refused", reason }, 403);
