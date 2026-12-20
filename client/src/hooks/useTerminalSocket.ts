@@ -484,7 +484,7 @@ export function useTerminalSocket(opts: UseTerminalSocketOptions): UseTerminalSo
         setReady(false);
         socketRef.current = null;
         liveness.onDisconnected();
-        if (onViewClose(evt, taskId, viewRef.current, (n) => { attemptsRef.current = n; })) return; // FR-01.86: switched to the chat: never reconnect (a new shell); a chat refusal backs off
+        if (onViewClose(evt, taskId, viewRef.current, (n) => { attemptsRef.current = n; }, () => scheduleReconnect())) return; // FR-01.86: switched to the chat: never reconnect (a new shell); a chat refusal backs off
         // Replay-only attaches are one-shot by server contract: after
         // delivering `ready` + `replay_snapshot` the server closes the
         // WS with code 1000 (server/src/terminal/routes.ts replay-only

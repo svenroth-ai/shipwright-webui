@@ -292,3 +292,22 @@ describe("a terminal refused for a chat reason drops a frozen terminal setting (
     expect(same.result.current.view).toBe("terminal");
   });
 });
+
+describe("after a view_switched close the tab re-reads the task", () => {
+  // @covers FR-01.86
+  it("announces that the task is still a terminal when the stored view says so, and stays silent when it is a chat now", async () => {
+    chatSetting();
+    const seen: string[] = [];
+    const on = (e: Event) => seen.push((e as CustomEvent<{ taskId: string }>).detail.taskId);
+    window.addEventListener("shipwright:task-view-still-terminal", on);
+    qc.setQueryData(detailKey("t1"), { ...base, view: "terminal" });
+    renderHook(() => useTaskView({ ...base, view: "terminal" }), { wrapper });
+    await act(async () => { window.dispatchEvent(new CustomEvent("shipwright:task-view-switched", { detail: { taskId: "t1" } })); });
+    await waitFor(() => expect(seen).toEqual(["t1"]));
+    qc.setQueryData(detailKey("t1"), base);
+    await act(async () => { window.dispatchEvent(new CustomEvent("shipwright:task-view-switched", { detail: { taskId: "t1" } })); });
+    await new Promise((r) => setTimeout(r, 100));
+    window.removeEventListener("shipwright:task-view-still-terminal", on);
+    expect(seen).toEqual(["t1"]);
+  });
+});

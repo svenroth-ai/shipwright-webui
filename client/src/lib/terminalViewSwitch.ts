@@ -7,6 +7,8 @@
 export const VIEW_SWITCHED_CLOSE_CODE = 4001;
 export const VIEW_SWITCHED_CLOSE_REASON = "view_switched";
 export const VIEW_SWITCHED_EVENT = "shipwright:task-view-switched";
+/** Raised by `useTaskView` when the re-read after a `view_switched` close says the task is still shown as a terminal (another tab flipped it back). */
+export const VIEW_STILL_TERMINAL_EVENT = "shipwright:task-view-still-terminal";
 
 /** True (and the switch announced) when this close event is the server's `view_switched` close: the caller must not reconnect. */
 export function handleViewSwitchedClose(evt: unknown, taskId: string | null): boolean {
@@ -22,6 +24,7 @@ export const CHAT_REFUSAL_REASONS = ["chat_view", "chat_session_running", "view_
 /** Per-mount state of the view closes: `latched` after the switch to the chat (no revive path may open a socket), `refused` counts refusals so the retry backs off. */
 export interface ViewCloseState {
   latched: boolean;
+  stopResume?: () => void;
   refused: number;
 }
 export const freshViewCloseState = (): ViewCloseState => ({ latched: false, refused: 0 });
@@ -32,9 +35,19 @@ export const freshViewCloseState = (): ViewCloseState => ({ latched: false, refu
  * backoff escalates instead of restarting at 200 ms each time (the socket opened before the server closed it); the task is re-read
  * and the tab drops a frozen terminal setting (event `refused`).
  */
-export function onViewClose(evt: unknown, taskId: string | null, state: ViewCloseState, setAttempt: (n: number) => void): boolean {
+export function onViewClose(evt: unknown, taskId: string | null, state: ViewCloseState, setAttempt: (n: number) => void, resume?: () => void): boolean {
   if (handleViewSwitchedClose(evt, taskId)) {
     state.latched = true;
+    state.stopResume?.();
+    // The re-read said the task is still a terminal: unlatch and let the ordinary backoff reconnect (the pane is not dead).
+    const on = (e: Event) => {
+      if ((e as CustomEvent<{ taskId?: string }>).detail?.taskId !== taskId) return;
+      state.stopResume?.();
+      state.latched = false;
+      resume?.();
+    };
+    window.addEventListener(VIEW_STILL_TERMINAL_EVENT, on);
+    state.stopResume = () => { window.removeEventListener(VIEW_STILL_TERMINAL_EVENT, on); state.stopResume = undefined; };
     return true;
   }
   const e = evt as { code?: number; reason?: string } | undefined;

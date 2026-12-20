@@ -7,11 +7,11 @@ import type { ExternalTask } from "./externalApi";
 
 export type TaskView = "pending" | "terminal" | "chat";
 
-type EligibilityFields = Pick<ExternalTask, "runtime" | "claimedBy" | "leadTaskKind" | "assistantSession"> & { view?: ExternalTask["view"] };
+type EligibilityFields = Pick<ExternalTask, "runtime" | "claimToken" | "claimedBy" | "leadTaskKind" | "assistantSession"> & { view?: ExternalTask["view"] };
 
 /** Tasks the chat engine refuses by design keep the terminal even when the setting says chat (E-11). */
 export function taskCanRunAsChat(task: EligibilityFields): boolean {
-  if (task.runtime === "codex") return false;
+  if (task.runtime === "codex" || task.claimToken) return false; // as the server's chatIneligibility: a claimed task is the assistant's
   return task.claimedBy === undefined && task.leadTaskKind === undefined && task.assistantSession === undefined;
 }
 

@@ -7,6 +7,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
+import { chatIneligibility } from "../chat/chat-checks.js";
 import { taskCanRunAsChat, taskShownAsChat } from "../chat/task-view.js";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
@@ -34,6 +35,7 @@ const CASES: Array<[string, string | undefined, object]> = [
   ["lead task", "chat", { leadTaskKind: "run" }],
   ["assistant session", "chat", { assistantSession: {} }],
   ["claim token only", "chat", { claimToken: "x" }],
+  ["empty claim token", "chat", { claimToken: "" }],
   ["terminal + switched", "terminal", { view: "terminal" }],
 ];
 
@@ -44,6 +46,26 @@ describe("shown-as-chat: server and client agree", () => {
     it(name, () => {
       expect(taskShownAsChat(setting as never, task as never)).toBe(client.usesChat(setting, task));
       expect(taskCanRunAsChat(task)).toBe(client.canRun(task));
+    });
+  }
+});
+
+describe("a task the chat engine refuses for a static reason is never shown as a chat (the pty gate cannot strand it)", () => {
+  // The classifier as it answers once Leadwright's state is readable: any marked task is an assistant's.
+  const classify = (t: { claimedBy?: unknown; leadTaskKind?: unknown; assistantSession?: unknown }) =>
+    t.claimedBy !== undefined || t.leadTaskKind !== undefined || t.assistantSession !== undefined ? ({ kind: "assistant", assistant: null } as const) : ({ kind: "not_assistant" } as const);
+  const STATIC: Array<[string, object]> = [
+    ["claim token", { claimToken: "x" }],
+    ["codex", { runtime: "codex" }],
+    ["claimedBy", { claimedBy: "a" }],
+    ["leadTaskKind", { leadTaskKind: "k" }],
+    ["assistantSession", { assistantSession: {} }],
+  ];
+  for (const [name, task] of STATIC) {
+    // @covers FR-01.86
+    it(name, () => {
+      expect(chatIneligibility(task as never, classify as never)).not.toBeNull();
+      expect(taskShownAsChat("chat", task as never)).toBe(false);
     });
   }
 });

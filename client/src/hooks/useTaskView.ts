@@ -18,7 +18,7 @@ import { errorText } from "../lib/chatRefusalText";
 import type { ExternalTask } from "../lib/externalApi";
 import { taskCanRunAsChat, taskUsesChat } from "../lib/taskViewMode";
 import { postTaskView } from "../lib/taskViewApi";
-import { VIEW_SWITCHED_EVENT } from "../lib/terminalViewSwitch";
+import { VIEW_STILL_TERMINAL_EVENT, VIEW_SWITCHED_EVENT } from "../lib/terminalViewSwitch";
 import { detailKey } from "./useExternalTasks";
 import { useSettings } from "./useSettings";
 
@@ -30,6 +30,8 @@ export function useTaskView(task: ExternalTask | undefined, showWorkspaceFn?: ()
   const taskId = task?.taskId;
   const [frozen, setFrozen] = useState<{ taskId: string; setting: string | undefined; failed: boolean; closedAtLoad: boolean } | null>(null);
   const current = frozen && frozen.taskId === taskId ? frozen : null;
+  const settingRef = useRef(current?.setting);
+  settingRef.current = current?.failed ? undefined : current?.setting;
   if (!current && task && taskId && (settings.isError || settings.data !== undefined)) {
     setFrozen({ taskId, setting: settings.data?.taskView, failed: settings.isError, closedAtLoad: task.state === "done" });
   }
@@ -82,14 +84,22 @@ export function useTaskView(task: ExternalTask | undefined, showWorkspaceFn?: ()
   useEffect(() => {
     const onSwitched = (e: Event) => {
       const d = (e as CustomEvent<{ taskId?: string; refused?: boolean }>).detail;
-      if (d?.taskId !== taskId) return;
-      refreshTask();
+      if (!taskId || d?.taskId !== taskId) return;
+      if (d.refused) refreshTask();
+      else {
+        // The terminal was closed by a switch to the chat: re-read, and when the task is still shown as a terminal (another tab flipped it back) tell the socket to come back.
+        void qc.invalidateQueries({ queryKey: detailKey(taskId) }).then(() => {
+          const t = qc.getQueryData<ExternalTask>(detailKey(taskId));
+          if (t && !taskUsesChat(settingRef.current, t)) window.dispatchEvent(new CustomEvent(VIEW_STILL_TERMINAL_EVENT, { detail: { taskId } }));
+        });
+        return;
+      }
       // Refused for a chat reason although this tab froze the terminal setting: read the setting afresh and drop the freeze if it differs.
       if (d.refused) void settings.refetch().then((r) => setFrozen((prev) => (prev && r.data && r.data.taskView !== prev.setting ? null : prev)));
     };
     window.addEventListener(VIEW_SWITCHED_EVENT, onSwitched);
     return () => window.removeEventListener(VIEW_SWITCHED_EVENT, onSwitched);
-  }, [taskId, refreshTask, settings]);
+  }, [taskId, refreshTask, settings, qc]);
 
   const handlers = { showWorkspace, requestReload, markNothingSent, switching, viewProblem: problem && problem.taskId === taskId ? problem.text : null, switchView, dismissConfirm, refreshTask };
   if (!current || !task) return { view: "pending", settingChanged: false, confirmFor: null, ...handlers };

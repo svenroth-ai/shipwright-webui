@@ -105,3 +105,17 @@ describe("a close refused for a chat reason backs off instead of reconnecting at
     expect(seen).toEqual([{ taskId: "t1", refused: true }, { taskId: "t1", refused: true }]);
   });
 });
+
+describe("the latch after view_switched is released when the task is still a terminal", () => {
+  // @covers FR-01.86
+  it("the still-terminal event unlatches and reconnects on the ordinary backoff; another task's event does nothing", async () => {
+    const ws = await liveSocket();
+    await act(async () => { ws.fire("close", { code: 4001, reason: "view_switched" }); });
+    await act(async () => { window.dispatchEvent(new CustomEvent("shipwright:task-view-still-terminal", { detail: { taskId: "other" } })); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
+    expect(FakeWebSocket.instances).toHaveLength(1);
+    await act(async () => { window.dispatchEvent(new CustomEvent("shipwright:task-view-still-terminal", { detail: { taskId: "t1" } })); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
+    expect(FakeWebSocket.instances).toHaveLength(2);
+  });
+});
