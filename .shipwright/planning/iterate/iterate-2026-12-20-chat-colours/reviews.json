@@ -62,7 +62,14 @@
       "reviewed_commit": "4fff5938c471a1602e7906b93de957df67c3dfd8",
       "reviewer_notes": "Round-1 findings verified in code: (H1) plan Markdown closed via :is(.chat-text, .chat-plan-body) (browser proof only for replies, see the low finding); (H2) table headers closed in chat.css:44-45. The chat's table wrapper .mc-table-wrap is only skinned under .mc-feed-card, so nothing overrides it, and index.css tr:nth-child(2n) is a neutral 8% tint. (M) The header band sets --focus, --g100, --ink, --muted, --faint, --line and --card on .ft-head only (specificity 0,3,0 beats files-terminal.css 0,2,0 and the on-photo/mission-a11y resets on .ft-card). Both band buttons are .ft-maximize and read only those tokens, so nothing leaks outside the band. (M) The queued bubble has no opacity and marks its state with a dashed border. (M) The highlight cue on .chat-menu-item[data-highlighted] and .chat-cmd[data-active] is an inset box-shadow: no layout shift, and it cannot be clipped by the overflow of .chat-cmds. (M) The contrast test now covers the pairs actually drawn (muted on bub […truncated]",
       "payload_sha256": "89d5c3a1958c0ca3ab4a689556691a617762bd52129f1d88b51d3aa59a70b846",
-      "payload_reviewed_commit": "4fff5938c471a1602e7906b93de957df67c3dfd8"
+      "payload_reviewed_commit": "4fff5938c471a1602e7906b93de957df67c3dfd8",
+      "misfit_verdicts": [
+        {
+          "kind": "verdict",
+          "scope": "client/src/components/chat/ChatPane.test.tsx::feed and field sit in a reading column of at most 900 px, controls are 44 px on touch, and the sheet uses tokens only::FR-01.86",
+          "reason_code": "accept"
+        }
+      ]
     },
     "doubt": {
       "review_type": "doubt",
