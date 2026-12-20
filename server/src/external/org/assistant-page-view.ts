@@ -45,8 +45,8 @@ function budgetView(a: LeadwrightAssistant): Pick<AssistantPageView, "budgetUsd"
 }
 
 /** `trustApprovals[approver]` of an assistant record: the operator's "Trust its approvals" switch for that approver. */
-function trustFlag(a: LeadwrightAssistant, approver: string): boolean {
-  const trust = a.trustApprovals;
+function trustFlag(a: LeadwrightAssistant, approver: string, field: "trustApprovals" | "trustRejections" = "trustApprovals"): boolean {
+  const trust = a[field];
   return typeof trust === "object" && trust !== null && Object.hasOwn(trust, approver) && (trust as Record<string, unknown>)[approver] === true;
 }
 
@@ -91,6 +91,7 @@ export function toAssistantPageView(state: LeadwrightState, id: string): Assista
     output: a.output.name,
     approver,
     trustsApprover: approver !== null && trustFlag(a, approver.id),
+    ...(approver === null ? {} : { trustsRejections: trustFlag(a, approver.id, "trustRejections") }),
     approvedInARow: stage === "proposes" && state.itemsInvalid === undefined ? approvedInARow(state.items ?? {}, id) : null,
     readRoots: stringList(a.readRoots),
     ...(Array.isArray(a.protectedReadRoots) ? { protectedReadRoots: stringList(a.protectedReadRoots) } : {}),

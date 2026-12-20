@@ -24,6 +24,7 @@ import { editErrorText, isConflict } from "../../../lib/assistantEditApi";
 import { SegmentedControl } from "../../common/SegmentedControl";
 import { EditButton, Sheet } from "./assistantBits";
 import { AssistantApprovedRun } from "./AssistantApprovedRun";
+import { ReportingLineDialog } from "./ReportingLineDialog";
 import { AssistantTrust } from "./AssistantTrust";
 import { SettingsEditDialog, useSaveSettings, type SettingsGroup } from "./AssistantEditDialog";
 
@@ -170,11 +171,12 @@ function StatusActions({ view }: { view: AssistantPageView }) {
 }
 
 export function AssistantSettings({ view }: { view: AssistantPageView }) {
-  const [editing, setEditing] = useState<SettingsGroup | null>(null);
+  const [editing, setEditing] = useState<SettingsGroup | "reporting" | null>(null);
   const watches = view.stage === "watches";
-  const open = (group: SettingsGroup) => () => setEditing(group);
+  const open = (group: SettingsGroup | "reporting") => () => setEditing(group);
   return (
     <Sheet title="Settings" caption="each Edit opens that wizard step" testId="assistant-settings" rows="settings-rows">
+      <Row label="Reports to" value={view.reportsTo?.name ?? "You"} edit="reports to" onEdit={open("reporting")} />
       <Row label="Wakes" value={wakeText(view.wake)} edit="wakes" onEdit={open("wake-output")} />
       <Row label="Hands on" value={<b>{view.output}</b>} edit="hands on" onEdit={open("wake-output")} />
       <Row
@@ -206,7 +208,8 @@ export function AssistantSettings({ view }: { view: AssistantPageView }) {
       <Row label="Writes" value={rootsText(view.writeRoots, "Only its own folder")} edit="writes" onEdit={open("roots")} />
       <Row label="Budget" value={view.budgetUsd === null ? "No limit set" : view.budgetUsd === 0 ? "$0 · starts stopped" : `$${view.budgetUsd} per 7 days${view.budgetModel ? ` · ${view.budgetModel}` : ""}`} edit="budget" onEdit={open("budget")} />
       <Row label="Status" value={<StatusActions view={view} />} />
-      {editing !== null && <SettingsEditDialog key={editing} group={editing} view={view} onClose={() => setEditing(null)} />}
+      {editing === "reporting" ? <ReportingLineDialog view={view} onClose={() => setEditing(null)} /> :
+        editing !== null && <SettingsEditDialog key={editing} group={editing} view={view} onClose={() => setEditing(null)} />}
     </Sheet>
   );
 }

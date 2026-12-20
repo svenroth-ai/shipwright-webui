@@ -25,7 +25,7 @@ import { ApiError } from "../../lib/externalApi";
 import { cliErrorText } from "../../lib/assistantApi";
 import type { AssistantItemView } from "../../lib/itemsApi";
 
-const APPROVE_KINDS = new Set(["output_approval", "assistant_approval", "message", "card_proposal", "watcher_answer", "task_proposal"]);
+const APPROVE_KINDS = new Set(["output_approval", "assistant_approval", "assistant_rejection", "message", "card_proposal", "watcher_answer", "task_proposal"]);
 /** A held message is approved only when its text was read: fail closed on anything that is not a non-empty string (a missing field under a client/server version mismatch must not give a blind Approve). */
 export const messageUnreadable = (item: AssistantItemView): boolean => item.kind === "message" && (typeof item.messageText !== "string" || !item.messageText.trim() || typeof item.messageToName !== "string" || !item.messageToName.trim());
 /**
@@ -72,8 +72,16 @@ export const decidedInSession = (item: AssistantItemView): boolean => typeof ite
  * What Approve executes, as the button reads (WU 5): the Inbox says it, so the operator never approves blind.
  * "Approve" stays for a kind with no named effect (a loop brake, a notice that only closes).
  */
+export function isOutputRecommendation(item: AssistantItemView): boolean {
+  return item.kind === "assistant_approval" || item.kind === "assistant_rejection";
+}
+
+export const declineLabel = (item: AssistantItemView): string => isOutputRecommendation(item) ? "Dismiss recommendation" : "Decline";
+
 export function approveLabel(item: AssistantItemView): string {
   switch (item.kind) {
+    case "assistant_rejection":
+      return "Reject output";
     case "task_proposal":
       return isWorkProposal(item) ? "Start session" : "Create task";
     case "message":
@@ -131,7 +139,9 @@ export function itemChip(item: AssistantItemView): string {
   }
   switch (item.kind) {
     case "assistant_approval":
-      return "assistant approved";
+      return "recommends approval";
+    case "assistant_rejection":
+      return "recommends rejection";
     case "message":
       return "assistant message";
     case "task_proposal":
@@ -162,6 +172,7 @@ export function itemTitle(item: AssistantItemView): string {
   switch (item.kind) {
     case "output_approval":
     case "assistant_approval":
+    case "assistant_rejection":
       return item.outputName ?? "An output";
     case "message":
       return "A message to another assistant";
@@ -205,7 +216,9 @@ export function itemSentence(item: AssistantItemView, { above = false }: { above
     case "output_approval":
       return `proposes ${what} for your approval.`;
     case "assistant_approval":
-      return `${what} was approved by an assistant and waits for your confirm.`;
+      return `recommends approving ${what}. Dismissing this recommendation leaves the output open for your decision.`;
+    case "assistant_rejection":
+      return `recommends rejecting ${what}. Dismissing this recommendation leaves the output open for your decision.`;
     case "watcher_answer":
       return "proposes an answer to a session it watches.";
     case "message":

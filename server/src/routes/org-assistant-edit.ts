@@ -67,7 +67,7 @@ import { requireChartLead } from "./org-chart-lead-guard.js";
 import { CONTROL_RE, REASON_SLUG, SKILL_NAME_RE } from "./org-assistant-wizard.js";
 import { orgWriteGuard } from "./org-write-guard.js";
 
-export const EDIT_GROUPS: readonly AssistantEditGroup[] = ["skill", "approver", "wake-output", "stage", "roots", "budget", "status"];
+export const EDIT_GROUPS: readonly AssistantEditGroup[] = ["skill", "approver", "reporting", "wake-output", "stage", "roots", "budget", "status"];
 const STAGES = ["watches", "proposes", "acts"] as const;
 const STATUSES = ["active", "inactive", "archived"] as const;
 /** Leadwright's fixed wake events (the state schema's enum) besides `output_approved`. */
@@ -125,6 +125,11 @@ function buildChange(group: AssistantEditGroup, change: Record<string, unknown>,
       if (typeof skill !== "string" || !SKILL_NAME_RE.test(skill)) return bad("invalid_skill");
       if (!ledger.has(skill)) return { ok: false, status: 409, error: "skill_not_checked" };
       return { ok: true, change: { skill } };
+    }
+    case "reporting": {
+      const parent = change.reportsTo;
+      if (Object.keys(change).length !== 1 || (parent !== null && (typeof parent !== "string" || !LEAD_ID_RE.test(parent)))) return bad("invalid_reporting_line");
+      return { ok: true, change: { reports_to: parent } };
     }
     case "approver": {
       const approver = change.approver;
@@ -242,7 +247,7 @@ export function registerAssistantEditRoutes(app: Hono, deps: AssistantEditRouteD
 
     const run = deps.runOperatorCli ?? runLeadwrightOperatorCli;
     const args = ["state", "update", id, "--group", group, "--if-match", String(rev)];
-    const outcome = await run(deps.leadwrightCheckoutRoot, args, { leadsRoot: deps.leadsRoot, input: { change: built.change } });
+    const outcome = await run(deps.leadwrightCheckoutRoot, args, { leadsRoot: deps.leadsRoot, input: { change: built.change }, ...(group === "reporting" ? { requiredCommandUsage: "state update <id> --group reporting --if-match <rev> --stdin" } : {}) });
     if (outcome.kind !== "ok") {
       const http = leadwrightCliHttp(outcome);
       if (outcome.kind === "refused") console.warn(`[assistant-edit] leadwright state update --group ${group} refused (${outcome.exit}): ${String(outcome.reply.error?.message ?? "").slice(0, 300)}`);

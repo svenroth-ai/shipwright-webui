@@ -72,6 +72,21 @@ const saved = (id: string, rev: number, changed = true) => ({
 
 describe("POST /api/org/leads/:id/settings/:group — `leadwright state update --group --if-match`", () => {
   // @covers FR-01.71
+  it("negotiates reporting support and forwards an explicit move to You with the displayed revision", async () => { // @covers FR-01.71
+    const contract = contractReply();
+    const { runOperatorCli, calls } = scripted([
+      { ...contract, stdout: { ...contract.stdout, commands: ["state update <id> --group reporting --if-match <rev> --stdin"] } },
+      saved("writer", 2),
+    ]);
+    const url = "/api/org/leads/writer/settings/reporting";
+    const route = app({ runOperatorCli });
+    expect((await route.request(url, post({ rev: 1, change: { reportsTo: "../folder" } }))).status).toBe(400);
+    expect(calls).toHaveLength(0);
+    expect((await route.request(url, post({ rev: 1, change: { reportsTo: null } }))).status).toBe(200);
+    expect(calls[1].args.slice(1)).toEqual(["state", "update", "writer", "--group", "reporting", "--if-match", "1", "--stdin"]);
+    expect(JSON.parse(calls[1].stdin).change).toEqual({ reports_to: null });
+  });
+
   it("saves the wake with the shown rev as If-Match and the secret on stdin only; the output keeps its check", async () => {
     const { runOperatorCli, calls } = scripted([contractReply(), saved("planner", 4)]);
     const res = await app({ runOperatorCli }).request(

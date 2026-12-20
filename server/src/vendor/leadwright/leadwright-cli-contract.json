@@ -23,6 +23,7 @@
     "state list": "every assistant; read; communication settings visible only to the verified operator via --stdin",
     "state get <id>": "one assistant with the ones reporting to it (manages) and the ones waking on its output (subscribers); read; communication settings visible only to the verified operator via --stdin",
     "state create <id> --stdin": "operator only; stdin.record is the assistant without rev; one call stores it and prepares its working folder <leadsRoot>/<id>/work (workDir), a folder that is a link or lies outside the leads root refuses the create",
+    "state update <id> --group reporting --if-match <rev> --stdin": "operator only; change.reports_to is a direct superior id or null for the operator; a move clears direct decision trust and returns approval to the operator; no cycles or archived superiors",
     "state update <id> --group communication --if-match <rev> --stdin": "operator only; change.communication contains enabled and recipients; empty recipients with enabled permits only authorized direct replies",
     "state update <id> --group <skill|approver|wake-output|stage|roots|budget|status> --if-match <rev> --stdin": "operator only; one edit dialog: stdin.change may name only that group's fields (skill; approver; wake and output; stage; readRoots, writeRoots and writeRootExceptions; budget; status), anything else is validation; status follows set-status's rules; a stale revision is a conflict carrying the record as it is now",
     "wake options <id>": "read; the wake picker: one output_approved event per other assistant that is not archived (label 'output approved - assistant', its status) and the fixed events; never the assistant's own output",
@@ -65,10 +66,13 @@
     "message list [--unread] [--assistant <id>]": "read; --assistant: messages it sent or received; --unread: only delivered, not yet read messages addressed to it (or to anyone); inside a session only the calling assistant's own messages (--assistant naming another is denied, a refused caller is denied), and there --unread lists the oldest ten at most, marks them read (how a task reads its messages) and says in more how many are left; outside a session listing marks nothing read",
     "inbox list": "read; the open items, oldest first",
     "output approve <id> [--reason <text>]": "the operator (operator secret) or the assistant named as approver of the output's creator, from its own task; never the creator itself (denied and audited). The operator's approve sets approved; an assistant's approve opens one assistant_approval item for the operator and the output stays proposed (result awaiting-operator), unless the operator trusts that approver for that assistant and the approver is in stage acts (then approved; below acts a trusted approval still waits for the confirm). A fourth approve or reject of one pair without an approval in between opens a brake item instead (result braked). Approved appends an output_approved event to the daemon config's eventJournalPath (event; eventSkipped when there is none, audited as output_approved_event_skipped on the creator's log), from which every assistant waking on that output is woken once; a missing event (a failed append, no journal at the time, a process killed after the state write) is appended by the daemon's next tick",
-    "output reject <id> --reason <text>": "the operator, or the creator's approver from its own task; sets rejected with the reason and closes the output's open items; counts a round like approve",
+    "output reject <id> --reason <text>": "the operator rejects directly; the creator's direct approver recommends rejection with a reason, unless explicit rejection trust and effective Acts permit a final rejection; counts a round like approve",
     "output confirm <id> [--reason <text>]": "operator only; confirms the open assistant_approval item of that output: the output becomes approved (approvedBy the approving assistant) and the output_approved event is appended",
     "item approve <item id> --if-match <rev> [--reason <text>]": "operator only; --if-match <rev>: the item's revision as read (inbox list, proposal show); a stale one is a conflict and nothing changes; a missing one is a usage error (wake-session 5: the Inbox sends it); a watcher_answer item carries answerLength (UTF-16 code units of the full answer) and answerSha256 (sha256 hex of its UTF-8 bytes) and notice (true: it only tells the operator something, approving it sends nothing); a decided item may carry decidedBy operator-turn:<turn> and consentText; output_approval: approves the output; assistant_approval: confirms it; message: the held message is delivered and its recipient woken (it counts one round; past the round brake its pair and topic start again at one; a reply marks the message it answers answered); card_proposal: creates the card a proposes beat asked for, under the acts rules (at most 5 per beat, budget gate, the assistant's action and working folder); task_proposal and watcher_answer (not a notice): approved, and the daemon executes it on its next tick, once, outside the lock (state executing, then done or failed with the reason; the item id is the idempotency key, a task proposal creates its task, a proposes watcher's answer goes through the answer route); other kinds are refused (validation)",
-    "item decline <item id> --reason <text> --if-match <rev>": "operator only; --if-match as for item approve (required); output_approval: rejects the output; assistant_approval: declines the item, the output stays proposed; message: refused (it counts no round); card_proposal: closed, no card; task_proposal: declined, no task",
+    "item decline <item id> --reason <text> --if-match <rev>": "operator only; --if-match as for item approve (required); output_approval: rejects the output; assistant_approval and assistant_rejection: dismisses the recommendation, the output stays proposed; message: refused (it counts no round); card_proposal: closed, no card; task_proposal: declined, no task",
+    "item confirm-rejection <item id> --if-match <rev> [--reason <text>]": "operator only; explicitly confirms an open, current assistant rejection recommendation and rejects the output; never an alias of item approve",
+    "state trust-rejections set <id> --approver <approver> --if-match <rev>": "operator only; separately trusts final rejection by the current approver in effective Acts",
+    "state trust-rejections clear <id> --approver <approver> --if-match <rev>": "operator only; revokes direct rejection trust",
     "state trust set <id> --approver <approver>": "operator only; the operator trusts that approver's approvals of this assistant's outputs (they no longer wait for a confirm); the approver must be the assistant's approver; succeeds with a warning when fewer than 10 of its approvals were confirmed unchanged",
     "state trust clear <id> --approver <approver>": "operator only; switches the trust off again",
     "task-launch-spec <taskId> --webui-checkout <folder>": "the launcher only (denied inside an assistant session); for a task claimed by an active assistant: writes the task's guard settings into <leadsRoot>/.task-settings/ (a task, skill-check or wake task: the stage perimeter, i.e. the shell gate, tool fence and file guard of unit 2A, with no bare Bash, Write or Edit in allowedTools, and shimPath; a wake task only when runtime.wakeTasks, and a skill-check task only when runtime.skillCheckTasks, records its id for its claimer; the launch is refused while an enabled plugin carries a PreToolUse hook not listed in the daemon config approvedHooks, and while dist/ is missing or built from other source) and returns the launch (kind task, skill-check or wake; cwd, settingsPath, tools, allowedTools, permissionMode default, extraArgs, pluginDirs, env, claudeOnlyEnv, firstPromptLine; when the operator granted the assistant MCP tools (daemon config mcpServers and mcpGrants; never for a watches assistant or a skill-check task) also mcpConfigPath: the absolute per-launch server file inside settingsDir, holding only the granted servers (name, type http, url), which the launcher passes as --mcp-config <path> after --strict-mcp-config, and a launch is refused with a plain message when that assistant's grants are not usable; for an acts assistant's task also controlHint: the stored answer of control.py check with its freshness; the launch never runs or waits for the check, a missing or stale answer starts one background refresh per assistant, and the hint never refuses the launch); an unclaimed task, a claimedBy that is not an active assistant, or a skill that does not resolve under skillRoots is refused and no guard file is written",
@@ -3862,6 +3866,189 @@
           "kind",
           "item",
           "event"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 2
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "item confirm-rejection"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "item": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "output": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "result": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "answered": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "card": {
+            "type": "string"
+          },
+          "event": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "eventSkipped": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "id",
+          "kind",
+          "item",
+          "event"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 2
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "state trust-rejections set"
+          },
+          "id": {
+            "type": "string"
+          },
+          "approver": {
+            "type": "string"
+          },
+          "trusted": {
+            "type": "boolean"
+          },
+          "changed": {
+            "type": "boolean"
+          },
+          "assistant": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "confirmedUnchanged": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "warning": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "id",
+          "approver",
+          "trusted",
+          "changed",
+          "assistant",
+          "confirmedUnchanged"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 2
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "state trust-rejections clear"
+          },
+          "id": {
+            "type": "string"
+          },
+          "approver": {
+            "type": "string"
+          },
+          "trusted": {
+            "type": "boolean"
+          },
+          "changed": {
+            "type": "boolean"
+          },
+          "assistant": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "confirmedUnchanged": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "warning": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "id",
+          "approver",
+          "trusted",
+          "changed",
+          "assistant",
+          "confirmedUnchanged"
         ],
         "additionalProperties": {}
       },

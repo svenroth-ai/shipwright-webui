@@ -16,7 +16,8 @@ import { formatRelativeTime } from "../../lib/formatTime";
 import type { AssistantItemView } from "../../lib/itemsApi";
 import { useDraft, useForgetDraftsWith } from "../../lib/useDraft";
 import { AssistantItemActions, useDiscuss } from "./AssistantItemActions";
-import { approveLabel, canApprove, canDecline, canDiscuss, hasActions, itemChip, itemSentence, itemTitle, showsReason } from "./assistantItemModel";
+import { useConfirmItemAction } from "./useConfirmItemAction";
+import { approveLabel, declineLabel, canApprove, canDecline, canDiscuss, hasActions, itemChip, itemSentence, itemTitle, showsReason } from "./assistantItemModel";
 import { ConsentLine } from "./ConsentLine";
 import { DeclineDialog, useSeeDecline } from "./DeclineReason";
 import { ItemDecisionNotes } from "./ItemDecisionNotes";
@@ -45,12 +46,14 @@ export function AssistantItemRow({ profile = false, item, onOpen, selected = fal
   const seeDecline = useSeeDecline(item);
   const noteId = useId();
   const blocked = decision.pending || decision.held;
+  const rejection = item.kind === "assistant_rejection";
+  const action = useConfirmItemAction(item, decision, `inbox-assistant-item-reject-${key}`);
   const actions: RowAction[] = hasActions(item)
     ? [
-        { id: "approve", label: approveLabel(item), icon: <Check size={18} />, tone: "strong", disabled: blocked || !canApprove(item), onSelect: () => decision.approve(item.rev) },
+        { id: "approve", label: approveLabel(item), icon: rejection ? <X size={18} /> : <Check size={18} />, tone: "strong", danger: rejection, disabled: blocked || !canApprove(item), onSelect: action.act },
         {
           id: "decline",
-          label: "Decline…",
+          label: `${declineLabel(item)}…`,
           icon: <X size={18} />,
           disabled: blocked || !canDecline(item),
           onSelect: () => {
@@ -65,6 +68,7 @@ export function AssistantItemRow({ profile = false, item, onOpen, selected = fal
 
   return (
     <>
+      {action.dialog}
       <RowCard
         idPrefix="inbox-row"
         rowKey={key}

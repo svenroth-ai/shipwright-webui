@@ -8,6 +8,19 @@ import { registerAssistantItemsRoute } from "../org-approvals.js";
 import { SECRET, contractReply, refusal } from "../../core/leadwright-cli-client.test-fixtures.js";
 import { AT, output, item, leadsRoot, write, scripted, app, post, trustReply } from "./org-approvals.fixtures.js";
 
+it("confirms rejection through the dedicated CLI verb and verifies the rejected output", async () => { // @covers FR-01.71
+  write();
+  const command = "item confirm-rejection";
+  const { runOperatorCli, calls } = scripted([contractReply(), { stdout: {
+    ok: true, contractVersion: 2, command, id: "review-1", kind: "assistant_rejection",
+    item: { state: "approved" }, output: { status: "rejected" }, result: "rejected",
+  }, code: 0 }]);
+  const response = await post(app(runOperatorCli).hono, "/api/org/items/review-1/confirm-rejection", { rev: 1 });
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ outputStatus: "rejected", result: "rejected" });
+  expect(calls[1].args.slice(1)).toEqual(["item", "confirm-rejection", "review-1", "--if-match", "1", "--stdin"]);
+});
+
 describe("POST /api/org/leads/:leadId/trust — `leadwright state trust set|clear`", () => {
   // @covers FR-01.71
   it("switches trust on with fewer than 10 confirmed approvals: the warning is passed on and the call still succeeds", async () => {
@@ -22,6 +35,18 @@ describe("POST /api/org/leads/:leadId/trust — `leadwright state trust set|clea
   });
 
   // @covers FR-01.71
+  it("binds direct rejection trust to its own command and the displayed revision", async () => { // @covers FR-01.71
+    write();
+    const { runOperatorCli, calls } = scripted([contractReply(), { stdout: trustReply("state trust set", { command: "state trust-rejections set", confirmedUnchanged: 0 }), code: 0 }]);
+    const route = app(runOperatorCli).hono;
+    const url = "/api/org/leads/writer/trust-rejections";
+    expect((await post(route, url, { approver: "planner", trusted: true })).status).toBe(400);
+    expect(calls).toHaveLength(0);
+    const response = await post(route, url, { approver: "planner", trusted: true, rev: 3 });
+    expect(response.status).toBe(200);
+    expect(calls[1].args.slice(1)).toEqual(["state", "trust-rejections", "set", "writer", "--approver", "planner", "--if-match", "3", "--stdin"]);
+  });
+
   it("switches trust off: `state trust clear`, no warning", async () => {
     write();
     const { runOperatorCli, calls } = scripted([contractReply(), { stdout: trustReply("state trust clear"), code: 0 }]);

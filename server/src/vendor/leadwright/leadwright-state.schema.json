@@ -599,6 +599,15 @@
               "additionalProperties": false,
               "default": {}
             },
+            "trustRejections": {
+              "type": "object",
+              "patternProperties": {
+                "^(?!you$)[a-z0-9][a-z0-9-]*$": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false
+            },
             "learnings_path": {
               "type": "string",
               "minLength": 1,
@@ -1178,6 +1187,15 @@
               "additionalProperties": false,
               "default": {}
             },
+            "trustRejections": {
+              "type": "object",
+              "patternProperties": {
+                "^(?!you$)[a-z0-9][a-z0-9-]*$": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false
+            },
             "learnings_path": {
               "type": "string",
               "minLength": 1,
@@ -1570,6 +1588,7 @@
               "enum": [
                 "output_approval",
                 "assistant_approval",
+                "assistant_rejection",
                 "watcher_answer",
                 "message",
                 "brake",
@@ -1656,6 +1675,7 @@
               "enum": [
                 "output_approval",
                 "assistant_approval",
+                "assistant_rejection",
                 "watcher_answer",
                 "message",
                 "brake",

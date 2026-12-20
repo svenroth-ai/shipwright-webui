@@ -1599,6 +1599,9 @@ write surface; gated, path-guarded, and concurrency-safe.
 
 ### FR-01.71 Organization overview for AI leads
 
+- (E) Given an assistant already exists, when the operator edits Reports to in Settings, then the operator can choose You or an eligible superior. Saving a move returns approval to the operator and leaves Approved by as a separate choice.
+- (E) Given the direct approver recommends approving or rejecting an output, when the operator opens the Inbox item, then it shows the proposed direction and reason. Confirming rejection leaves the output rejected. Dismissing the recommendation leaves its original output open. Direct rejection trust requires a separate confirmation.
+
 - (A) **(iterate-2026-08-26-org-page)** The Org page renders, in fixed
   order: chart (PO node + one card per lead + a disabled "add lead" ghost
   card) → shared-documents block (GET/view-only: `org-chart.json`,

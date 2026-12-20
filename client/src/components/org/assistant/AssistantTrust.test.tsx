@@ -12,11 +12,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { AssistantTrust, trustErrorText } from "./AssistantTrust";
 import { assistantKeys, type AssistantPageView } from "../../../lib/assistantApi";
 import { ApiError } from "../../../lib/externalApi";
-import { setApproverTrust, type TrustView } from "../../../lib/itemsApi";
+import { setApproverTrust, setRejectionTrust, type TrustView } from "../../../lib/itemsApi";
 
 vi.mock("../../../lib/itemsApi", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../../lib/itemsApi")>();
-  return { ...actual, setApproverTrust: vi.fn() };
+  return { ...actual, setApproverTrust: vi.fn(), setRejectionTrust: vi.fn() };
 });
 
 const setTrust = vi.mocked(setApproverTrust);
@@ -61,6 +61,30 @@ function renderTrust(v: AssistantPageView) {
 
 afterEach(() => {
   vi.clearAllMocks();
+});
+
+it("asks before enabling direct rejection and leaves the approval switch alone", async () => { // @covers FR-01.71
+  const rejectTrust = vi.mocked(setRejectionTrust);
+  rejectTrust.mockResolvedValue(reply());
+  renderTrust(view({ trustsRejections: false }));
+  const rejection = screen.getByRole("switch", { name: "Trust Content planner's rejections" });
+  expect(screen.getByText(/Older versions let the approver reject directly/)).toBeVisible();
+  fireEvent.click(rejection);
+  fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+  expect(rejectTrust).not.toHaveBeenCalled();
+  fireEvent.click(rejection);
+  fireEvent.click(await screen.findByRole("button", { name: "Allow direct rejections" }));
+  await waitFor(() => expect(rejectTrust).toHaveBeenCalledWith("writer", "planner", true, 2));
+  expect(setTrust).not.toHaveBeenCalled();
+});
+
+it("revokes direct rejection without toggling approval trust", async () => { // @covers FR-01.71
+  const rejectTrust = vi.mocked(setRejectionTrust);
+  rejectTrust.mockResolvedValue(reply({ trusted: false }));
+  renderTrust(view({ trustsRejections: true, trustsApprover: true }));
+  fireEvent.click(screen.getByRole("switch", { name: "Trust Content planner's rejections" }));
+  await waitFor(() => expect(rejectTrust).toHaveBeenCalledWith("writer", "planner", false, 2));
+  expect(screen.getByTestId("assistant-trust-switch")).toHaveAttribute("aria-checked", "true");
 });
 
 describe("AssistantTrust — Trust its approvals (WU 6)", () => {

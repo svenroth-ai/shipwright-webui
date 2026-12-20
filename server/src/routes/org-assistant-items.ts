@@ -85,7 +85,7 @@ export async function assistantItems(c: Context, deps: AssistantItemsDeps): Prom
     if (item.kind === "learning_fold") continue;
     const inSession = isDecidedInSession(item);
     if (item.state !== "open" && !inSession) continue;
-    const output = (item.kind === "output_approval" || item.kind === "assistant_approval") && item.ref !== undefined && Object.hasOwn(outputs, item.ref) ? outputs[item.ref] : undefined;
+    const output = (item.kind === "output_approval" || item.kind === "assistant_approval" || item.kind === "assistant_rejection") && item.ref !== undefined && Object.hasOwn(outputs, item.ref) ? outputs[item.ref] : undefined;
     if (item.kind === "message" && item.ref !== undefined) messageRefs.set(itemId, item.ref);
     if (item.kind === "task_proposal" && item.answerSha256 !== undefined) proposals.set(itemId, { requestId: item.ref, answerSha256: item.answerSha256, reason: item.reason });
     if (item.kind === "watcher_answer") {
