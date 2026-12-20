@@ -2,7 +2,7 @@
   "capture": {
     "schema_version": 1,
     "run_id": "iterate-2026-12-20-chat-mission-tab",
-    "revision": "cf1a95508c8568465977f650cbd9e538695a5529793ec653379e51bde389d62b",
+    "revision": "a0f88bc9e22c35e08d21e4ba1d632ddfd429d878cfa7f56f96dee1b47e6b1f5b",
     "screens": [
       {
         "id": "mission-chat-empty",
@@ -12,12 +12,12 @@
         "shots": {
           "desktop": {
             "width": 1440,
-            "built": "89c764967a8b44ae296101b07bd2940dca392c364c2b890ecbcdc1de1f2c7b46",
+            "built": "58541ff401f09cd35f8ff3e0cec477c6facea268786192955211958ba140fab3",
             "console_errors": 0
           },
           "phone": {
             "width": 390,
-            "built": "4a85dd6973abbf587cb1ad237e1b8e91b1721363c135e4c49ebff45985ab1b99",
+            "built": "a5ee109a880b0d0fd825dff3f943ff39226d4dfef91cdd9e81b4160c686c25ad",
             "console_errors": 0
           }
         }
@@ -30,12 +30,12 @@
         "shots": {
           "desktop": {
             "width": 1440,
-            "built": "f875ad380a3244c455e48d58cccc63ea1216de947e080ff16f4cf8059afc7090",
+            "built": "5119c718ef2804ca63a3192e4a1a6bbd2e91e316dc35ebdddeb17a2b4b232029",
             "console_errors": 0
           },
           "phone": {
             "width": 390,
-            "built": "e86dbb85efd1399d00334d60bcfa17f3d54c1538574d8c567233c3b141d31f45",
+            "built": "0b1b7107b4b91dc2649d7f3370d2c07169723015e87b1921ca838620b9d294da",
             "console_errors": 0
           }
         }
@@ -43,28 +43,28 @@
     ]
   },
   "review": {
-    "digest": "f6a8cc06cb80dc24c0f3fe5bd1988d786aa0750d369e1d8e4aa6e4d1572030cb",
+    "digest": "d95a9bf8449f288c01a00b543ac047311fb56127f4214f94e9c8fb58e6879b60",
     "verdict": "approve",
-    "scope": "The diff swaps the Mission middle column for the chat on a non-phone screen when the task is shown as a chat (criterion 1). The phone Mission tab stays unchanged (criterion 7). Both states, empty and conversation, are captured at 1440 px and 390 px. The terminal view (criterion 8) and the design-gate card (criterion 6) render the previous markup and are guarded by baselines and flows. Not inspected visually: the compact tablet Activity panel, because the bundle has no tablet width.",
+    "scope": "The visible change is the new chat card (.ft-card.ft-term.mc-chat-place, MissionChatMiddle.tsx) in the Mission middle. Both its states (empty, conversation) are captured on desktop, and phone shows criterion 7 (Mission unchanged). Criteria 6 and 8 render existing markup, guarded by the Mission baselines (E-10). Not captured: the compact tablet Activity panel (<1024 px full-width rule). The harness only shoots two widths, and the R-13 tablet browser flow covers it.",
     "screens": {
       "mission-chat-empty": {
         "desktop": {
-          "layout": "Three columns, top edges aligned at about y170 and bottom edges at about y877. The gaps to the left and right cards look the same, about 16 px. The chat card has the same light beige surface as the reading cards and no header row (design notes). The empty hint is centred near the top and the message dock sits at the bottom inside the card. Nothing is clipped, overlapping or overflowing horizontally.",
-          "usability": "Dark text on the light surface, so the R-8 light-on-light defect is absent. The grey hint 'Ask Claude anything about this task.' is legible. The message field, send arrow, attach (+), mic, and the model and permission dropdowns are visible and reachable. There is no viewer toggle or maximise button (E-11)."
+          "layout": "Three columns with equal ~16 px gaps. The chat card's top (~170) and bottom (~878) line up with the overview and info cards. The beige reading surface has no header row, as the Design Notes ask. The placeholder is near the top and the message field is pinned at the bottom. The read-only feed is gone (criterion 1) and the neighbouring cards are unchanged. No clipping, overlap or horizontal overflow.",
+          "usability": "Dark text on a beige surface, high contrast. The light-on-light case that R-8 warns about does not occur. The message field is visible with send, +, mic, the 'Default' model dropdown and the 'Ask before edits' dropdown, all inside the card and reachable. There is no viewer toggle or maximise button (E-11)."
         },
         "phone": {
-          "layout": "As specified: the Mission tab shows the 'Where it stands' card above the dark activity card, and there is no chat. The tabs Mission, Chat, Files and Info are intact. The first bubble is cut off at the top edge of the feed's scroll window, which is normal scroll position. The repeated 'hello' and 'code' bubbles are known leftovers from the test session. No horizontal overflow.",
-          "usability": "Light text on the dark card, legible. The Chat tab is one tap away and fully visible, so the chat stays reachable. 'Waiting for reliable evidence' is small but legible. No primary action is expected in this view."
+          "layout": "The Mission tab shows the 'Where it stands' summary and the dark activity card, unchanged as criterion 7 requires. No chat card and no message field. The Chat tab is in the tab bar. No horizontal overflow. The top 'code' bubble is cut off at the top edge of the feed's scroll area, which is normal scrolling, not a layout defect.",
+          "usability": "Light text on the dark card is legible. The tabs Mission/Chat/Files/Info and the expand button are reachable at the top. The repeated 'code' bubbles are existing feed content from earlier capture runs (known, out of scope)."
         }
       },
       "mission-chat-conversation": {
         "desktop": {
-          "layout": "Same alignment as the empty state. The user bubble sits on the right, the answer is plain text on the left, and the code block spans the column width with its Copy control. The dock stays at the bottom. The card height matches its neighbours and the gaps are unchanged. No clipping or overlap.",
-          "usability": "White text on the teal user bubble and dark answer text on beige are both readable. The code block is a dark panel with syntax colours, readable, and its Copy button is visible. The message field and controls are reachable. The model chip now reads 'claude-fake-1' and still fits in the dock without wrapping."
+          "layout": "Same geometry as the empty state, with matching heights and gaps. The user bubble 'code' is right-aligned in teal. The answer text and the dark ts code block with Copy fit the card with padding, in the existing chat look. The code line fits without horizontal scroll. The message field stays pinned at the bottom. The neighbouring cards are identical to the empty state. Nothing is clipped or overlapping.",
+          "usability": "Body text is dark on beige. The code block uses light syntax colours on near-black and is legible. White on teal in the bubble reads well. The model dropdown shows 'claude-fake-1' and fits next to 'Ask before edits'. Send and attach are reachable. Only one exchange is visible, so the duplicate-message issue is not visible here."
         },
         "phone": {
-          "layout": "Identical structure to the empty phone shot: summary card above the dark activity card, Mission tab unchanged as criterion 7 requires. The only change is the status dot in the header, which is now orange (in progress). No overflow.",
-          "usability": "Legible. The chat lives in the Chat tab, which is visible and reachable in the tab bar. The repeated 'code' bubbles are known test-session residue and not part of this change."
+          "layout": "Identical to the empty phone shot apart from the title status dot (orange instead of blue). The Mission tab is unchanged with the summary and the dark activity card, and there is no chat or message field (criterion 7). No overflow or overlap. The top bubble is cut off at the scroll edge as in the empty shot.",
+          "usability": "The feed's light-on-dark text is legible. The Chat tab, where the conversation lives on the phone, is one tap away in the tab bar. The repeated 'code' bubbles are the known existing feed content from earlier captures."
         }
       }
     }

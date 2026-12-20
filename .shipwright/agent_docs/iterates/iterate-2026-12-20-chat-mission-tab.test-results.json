@@ -4,9 +4,9 @@
     "date": "2026-12-20",
     "unit": {
       "status": "passed",
-      "passed": 7669,
+      "passed": 7670,
       "skipped": 54,
-      "total": 7723
+      "total": 7724
     },
     "integration": {
       "status": "not_run"
@@ -115,14 +115,14 @@
       "exit_code": 0,
       "tests_run": 42,
       "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\chat-mission-tab\\.shipwright\\runs\\iterate-2026-12-20-chat-mission-tab\\surface_verification.log",
-      "timestamp": "2026-12-20T07:30:48.700Z",
+      "timestamp": "2026-12-20T07:38:12.949Z",
       "attempts": 1
     }
   },
   "source_state": {
     "run_id": "iterate-2026-12-20-chat-mission-tab",
-    "commit": "4760c41be9bded79729dd7f8a7934c36faa62027",
-    "dirty": false,
+    "commit": "e28f15d0adc3f672c245377f171701a2d38d35ae",
+    "dirty": true,
     "base": null,
     "release": null
   }
