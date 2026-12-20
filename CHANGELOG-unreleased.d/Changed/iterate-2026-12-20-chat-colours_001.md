@@ -1,0 +1,1 @@
+The task chat is dark by default, in the colours of the Mission activity card, and has a light variant with graded surfaces. It follows the Appearance setting under Settings, Terminal. Your own message is a neutral grey bubble, tool and command lines are small grey text without a dot, and the two pills in the message box show no arrow.

@@ -1,0 +1,72 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-20-chat-colours",
+    "revision": "86ce9ceb2458215488858a4bf77dfc4e7b0423cf205c6aefcc236fe5d37ca770",
+    "screens": [
+      {
+        "id": "chat-dark-conversation",
+        "route": "/tasks/dcfc9753-8cfc-4604-8682-be1ea70615b6",
+        "state": "task shown as a chat, the default dark appearance; user messages, a grey tool line, a reply with a code block, an open permission card and the message box",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "1ecee9f3dcb715b78334b1f709b8cd1dd6a766ff77e8ca837b45b8bc4c093026",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "a364d9ea4bd8db5e5c6223f732c82fa675016e036ed4a9a2f307ef2457f30b40",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "chat-light-conversation",
+        "route": "/tasks/47187dfd-6f9b-41e8-89d5-8bd20ec6573e",
+        "state": "task shown as a chat, light (the setting follows Claude's theme, which the fixture switches to light for this screen) appearance; user messages, a grey tool line, a reply with a code block, an open permission card and the message box",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "364cf1055e35f3331a4625a14d279c7bf78eb043567002a4344fd7a1a507bb50",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "82b522e4f44d8273dac7ca057226ed30f1c081e78e6735380884d61a7ad0a0df",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "4b1646ed8b0161bb2df10c6c6822cc6ee1df27ed05975d89a935b5adad1d9505",
+    "verdict": "approve",
+    "scope": "The diff changes only chat colours, the reading column and control sizes. Both appearances (dark default, light) are captured at 1440 and 390 with bubbles, the grey tool line, the permission card and the dock; the queued bubble shows on the phone. The code block with Copy is visible only on the phone. The bundle sets design:false, but I checked all four drafts in design/: colours, bubbles, tool line, code block and card match; the differences come from state or the pane layout.",
+    "screens": {
+      "chat-dark-conversation": {
+        "desktop": {
+          "layout": "Three-pane page. The chat pane is in the middle, about 470 px wide, so the 700 px column does not apply. Nothing overflows or is clipped. User bubbles are right-aligned, the tool line and replies left-aligned. The card spans the pane above the dock with even gaps. The code block is scrolled out; only its bottom border shows. Unlike the idle draft, the running state shows a stop button and a grey send button, plus an extra dashed 'accept edits' action.",
+          "usability": "Light text on near-black is clearly readable. The grey bubbles with a thin border do not look like buttons. The tool line is small grey text with no dot and stays readable. The teal-bordered card with the mint Allow button is the strongest element; Deny is a red outline. The pills have no arrows. They are dimmed while Claude works, which makes them faint but still legible. Colour treatment matches the approved draft."
+        },
+        "phone": {
+          "layout": "No page-level horizontal overflow. The code line is cut inside the block's right edge, which is normal for a code block. The queued bubble is right-aligned. The card and the dock fit within 12 px margins. The pills truncate to 'claude-fa...' and 'Ask' because the stop and send buttons share the row. The draft shows full labels at idle, so this depends on the running state.",
+          "usability": "Good contrast. The dark code block has a border and a visible Copy control. Deny, Allow, the dashed action, the dock icons and the pills are each about 40 px tall, so all are usable touch targets. The queued bubble's dashed border reads as pending, not as a button. The mode label shortened to 'Ask' loses a little meaning, which is minor and not a blocker."
+        }
+      },
+      "chat-light-conversation": {
+        "desktop": {
+          "layout": "Same geometry as dark, and nothing clipped. The chat ground is warm off-white with a beige header band. The bottom border of the dark code block shows at the top of the scroll area. Bubbles, tool line, card and dock are aligned as in dark. The running state shows a stop button and a grey send button instead of the draft's teal send button.",
+          "usability": "Dark text on off-white is clearly readable. The beige-grey user bubbles do not look like buttons. The tool line is grey and quiet but legible. The card stands out with its teal border and the solid dark-teal Allow button with white text; Deny is a red outline. The dimmed pills are legible. The colours match the light draft."
+        },
+        "phone": {
+          "layout": "No page-level horizontal overflow. The code line is clipped inside its dark block, as expected for code. The queued bubble, card and dock fit the width. The pills truncate to 'claude-fa...' and 'Ask', as in dark; this depends on the running state compared with the idle draft.",
+          "usability": "Good contrast everywhere. The code block stays dark in light mode, with Copy visible. Allow is solid dark teal and clearly the primary action. The touch targets are about 40 px. The queued beige bubble with a grey status line reads as a message, not a button."
+        }
+      }
+    }
+  }
+}

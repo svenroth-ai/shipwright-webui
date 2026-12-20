@@ -1,0 +1,23 @@
+{
+ "section": "iterate-2026-12-20-chat-colours",
+ "reviewed_commit": "4fff5938c471a1602e7906b93de957df67c3dfd8",
+ "review": [
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "client/src/lib/useAppearanceSignals.ts",
+   "line": 24,
+   "finding": "When the page goes from terminal to chat without a reload, the provider (useChatAppearance.tsx:34-36, TaskDetailPage.tsx:319) still holds the value it resolved when the page mounted. The re-resolve reapply() runs in a useEffect, which fires after the browser has painted. So if the Appearance setting or the OS theme changed while the page showed the terminal, the first frame of the chat card (section data-chat-appearance in TaskCenterPane.tsx:83, and the Mission place) paints the old palette, then flips. The chat body itself is lazy and probably not painted yet, but the card ground and header band are. This is not a loop and causes no extra terminal renders: the terminal callback in useTerminalAppearance.ts:51-58 returns early on an unchanged value, and setAppearance with the same string bails out.",
+   "suggestion": "Resolve before paint when enabled turns true: either run the initial reapply in a useLayoutEffect, or have ChatAppearanceProvider return resolveAppearanceNow() during the render where enabled just changed. Add a hook test that changes the setting while enabled=false, flips to true, and asserts the value on the first committed render."
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "client/e2e/flows/chat-colours.spec.ts",
+   "line": 49,
+   "finding": "Round-1 high #1 (plan-card Markdown kept light colours) is fixed in code: chat.css:37-46 now scopes every Markdown override to :is(.chat-text, .chat-plan-body), and ChatPlanCard.tsx:20 renders MarkdownText inside .chat-plan-body. But the only browser proof is for replies (.chat-text th, h2, h6, a). For plans, only the CSS-text regex in chat-colours.contrast.test.ts:121-128 checks it, which is the weaker kind of proof that check 1 asked about.",
+   "suggestion": "Add one computed-style assertion on a plan card (for example .chat-plan-body th background = chat-inline and h2 colour = chat-ink) in the existing dark and light conversation test."
+  }
+ ],
+ "notes": "Round-1 findings verified in code: (H1) plan Markdown closed via :is(.chat-text, .chat-plan-body) (browser proof only for replies, see the low finding); (H2) table headers closed in chat.css:44-45. The chat's table wrapper .mc-table-wrap is only skinned under .mc-feed-card, so nothing overrides it, and index.css tr:nth-child(2n) is a neutral 8% tint. (M) The header band sets --focus, --g100, --ink, --muted, --faint, --line and --card on .ft-head only (specificity 0,3,0 beats files-terminal.css 0,2,0 and the on-photo/mission-a11y resets on .ft-card). Both band buttons are .ft-maximize and read only those tokens, so nothing leaks outside the band. (M) The queued bubble has no opacity and marks its state with a dashed border. (M) The highlight cue on .chat-menu-item[data-highlighted] and .chat-cmd[data-active] is an inset box-shadow: no layout shift, and it cannot be clipped by the overflow of .chat-cmds. (M) The contrast test now covers the pairs actually drawn (muted on bubble, ink on warn tint, text on the highlighted row, focus ring on the row and the card). Provider behaviour: a terminal-view page gets a disabled provider with no listeners; TaskCenterPane's own reader is disabled because a provider exists. The terminal keeps its own unchanged useAppearanceSignals listener set, whose new initial reapply is a no-op when the value is unchanged. A chat mounted without a provider resolves for itself (useSharedChatAppearance); ChatChips menus get the value from ChatPaneBody's context through the portal. The motion-pulse animation changes only opacity, so it does not fight the 90-degree chevron rotation. chat.css reads no non-chat colour token (--mono, --sans and --motion-* are not colours). Every interactive chat-* control is in the 44 px touch rule set (.chat-btn and .chat-jump are 44 px at all widths). File sizes: all changed files are under 300 lines (chat.css 207, chat-colours.contrast.test.ts 172, ChatPane.tsx 262, MissionBody.tsx 250, chat-colours.spec.ts 201, TaskCenterPane.tsx 128) except TaskDetailPage.tsx (about 390), which is grandfathered in shipwright_bloat_baseline.json at 560. Architecture-rules check: .shipwright/agent_docs/conventions.md has no shipwright:architecture-rules block, so no declared rules were checked. No external LLM review was run: this reviewer has no shell."
+}

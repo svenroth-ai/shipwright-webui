@@ -3,7 +3,7 @@
 - **Run ID:** iterate-2026-12-20-chat-colours
 - **Type:** feature (look of an existing screen; Spec Impact MODIFY on FR-01.86)
 - **Complexity:** small (classifier: small; one stylesheet, one small hook, two label functions, markup of one line; no server change)
-- **Status:** in progress
+- **Status:** done
 - **Series:** native-chat feature, after unit 4 (PR #782). Serial iterates, one PR each.
 
 ## Goal
@@ -69,7 +69,27 @@ Layout changes beyond the draft, the terminal's own colours, a separate chat app
 
 ## Confidence Calibration
 
-- **Boundaries touched:** `localStorage` key of the appearance preference (read only), the Claude-theme endpoint the terminal already calls (read only).
-- **Empirical probes run:** to be filled at build.
-- **Test Completeness Ledger:** to be filled at build.
-- **Confidence-pattern check:** to be filled at build.
+- **Boundaries touched:** the `localStorage` key of the appearance preference and the Claude-theme endpoint the terminal already calls, both read only.
+- **Empirical probes run:** the browser flow reads the computed colours of ground, dock, card, header band, bubble, tool line, link, code block, table header and headings in dark and in light, at desktop, tablet (900 px) and phone width, and in the Mission place; a live switch of the preference keeps typed text and scroll position. Finding: after the first build a plan card and table headers kept light colours on the dark chat (code review round 1); fixed.
+- **Test Completeness Ledger:** ten behaviours, all tested (`.shipwright/runs/iterate-2026-12-20-chat-colours/ledger.json`); 0 untested-testable.
+- **Confidence-pattern check:** depth: two code review rounds on Opus, the second without a high or medium finding. Breadth: every place the chat draws (pane, card, header band, portalled menus, Mission place, notice, loading line) is on chat tokens; a fence test refuses a literal colour in `chat.css`.
+
+## Reviews
+
+- **Code review round 1 (5b6cda8da):** two high (plan-card Markdown and table headers stayed light on a dark chat), four medium (header-band focus and tablet ground, queued-bubble opacity, keyboard highlight in menus and the command list, contrast-test coverage), six low. All twelve fixed (d18dc92c7, 6d4aaf1d6, 4fff5938c).
+- **Code review round 2 (4fff5938c):** pass; two low, both accepted below.
+- **Spec review (4fff5938c):** pass.
+
+## Departures from the draft (accepted)
+
+- Small text is 12 px, not 12.5 px: the repo allows the sizes 12, 14 and 16 only.
+- Code highlighting keeps the app-wide dark theme instead of the draft's three colours.
+- The narrow-screen model label stays the family name; the full pill carries the version.
+- The token blocks live in `chat-tokens.css`, imported before `chat.css`, not inside `chat.css` (E-1 by intent: one place, two blocks).
+- The accent on the light dock is 4.28:1; it is used there as a border only (3:1 tested) and as text only on the card (4.5:1 tested).
+
+## Accepted findings (judgement calls for the operator)
+
+1. When a task flips from terminal to chat without a reload and the appearance changed in between, the chat card paints the old palette for one frame.
+2. The colours of a plan card's Markdown, the highlighted menu and command item and the view-changed notice are proven by tests on the stylesheet text, not in a browser.
+3. Setting the feed's scroll position from code can be undone by the feed's own auto-scroll (seen in about one of four test runs; a real wheel scroll is stable). Not caused by this unit; a candidate for its own check.
