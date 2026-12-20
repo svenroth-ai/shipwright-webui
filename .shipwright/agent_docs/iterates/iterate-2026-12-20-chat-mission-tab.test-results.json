@@ -113,16 +113,16 @@
       "surface": "web",
       "runner": "npm.cmd --prefix client run test:e2e:chromium -- chat-mission-tab.spec.ts chat-mission-tab-scroll.spec.ts chat-pane.spec.ts chat-start.spec.ts chat-commands.spec.ts 35-no-chat-panel.spec.ts M5-mission-desktop-chat.spec.ts",
       "exit_code": 0,
-      "tests_run": 42,
+      "tests_run": 41,
       "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\chat-mission-tab\\.shipwright\\runs\\iterate-2026-12-20-chat-mission-tab\\surface_verification.log",
-      "timestamp": "2026-12-20T07:38:12.949Z",
+      "timestamp": "2026-12-20T07:48:57.297Z",
       "attempts": 1
     }
   },
   "source_state": {
     "run_id": "iterate-2026-12-20-chat-mission-tab",
-    "commit": "e28f15d0adc3f672c245377f171701a2d38d35ae",
-    "dirty": true,
+    "commit": "c749a48ccf707519a5e752e751c2375f5062e809",
+    "dirty": false,
     "base": null,
     "release": null
   }

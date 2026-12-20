@@ -1,6 +1,6 @@
 {
   "run_id": "iterate-2026-12-20-chat-mission-tab",
-  "date": "2026-12-20T07:41:50.100659Z",
+  "date": "2026-12-20T07:48:58.423866Z",
   "event_at": "2026-12-20T07:31:10.496525+00:00",
   "type": "feature",
   "complexity": "medium",
@@ -99,9 +99,9 @@
     "surface": "web",
     "runner": "npm.cmd --prefix client run test:e2e:chromium -- chat-mission-tab.spec.ts chat-mission-tab-scroll.spec.ts chat-pane.spec.ts chat-start.spec.ts chat-commands.spec.ts 35-no-chat-panel.spec.ts M5-mission-desktop-chat.spec.ts",
     "exit_code": 0,
-    "tests_run": 42,
+    "tests_run": 41,
     "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\chat-mission-tab\\.shipwright\\runs\\iterate-2026-12-20-chat-mission-tab\\surface_verification.log",
-    "timestamp": "2026-12-20T07:38:12.949Z",
+    "timestamp": "2026-12-20T07:48:57.297Z",
     "attempts": 1
   }
 }
