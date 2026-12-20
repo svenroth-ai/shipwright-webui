@@ -19,7 +19,7 @@ One gate in front of every state-changing API request (`/api/*`, every method ot
 3. A request with an `Origin` the policy does not trust (`policy.isAllowed`) is refused.
 4. A trusted `Origin` is not enough, because the policy trusts whole families (every port on this computer, every `*.ts.net` host, under `any` everything). The request must also come from the WebUI's own page:
    - `Sec-Fetch-Site` present: it must be `same-origin`.
-   - `Sec-Fetch-Site` absent (plain http from another device, an old browser): the `Origin` must be one of the WebUI's own origins (`policy.isOwnOrigin`), or its host and port must equal the request's `Host`. With the development server in front (`--vite-dev`) the proxy rewrites `Host` and records the original in `X-Forwarded-Host`, so that value counts too, and only then. The development proxy sets that header itself on every request and on the WebSocket upgrade, overwriting whatever the client sent (`client/vite.config.ts`; the proxy library sets it on plain requests only and keeps a client's value).
+   - `Sec-Fetch-Site` absent (plain http from another device, an old browser): the `Origin` must be one of the WebUI's own origins (`policy.isOwnOrigin`), or its scheme, host and port must equal what the browser used for this server: host and port from the request's `Host`, the scheme from `X-Forwarded-Proto` when a front sets it (`https`/`wss` or `http`/`ws`) and `http` otherwise (the server itself serves no TLS). With the development server in front (`--vite-dev`) the proxy rewrites `Host` and records the original in `X-Forwarded-Host`, so that value counts too, and only then. The development proxy sets that header itself on every request and on the WebSocket upgrade, overwriting whatever the client sent (`client/vite.config.ts`; the proxy library sets it on plain requests only and keeps a client's value).
 5. A refusal is `403` with `{ "error": "cross_site_write_refused", "reason": <closed vocabulary> }` before any handler runs, and it appears in the request log.
 6. A CORS preflight that asks to send an `X-Forwarded-*` header is refused before CORS answers it, so a foreign page can never send that header.
 7. **The terminal's WebSocket upgrade obeys rules 2 to 4** (it is a GET, but it gives keyboard input to a shell). It keeps refusing a missing Origin. The chat's WebSocket is already behind the operator guard.
@@ -53,13 +53,15 @@ Rejected: guarding only the terminal routes with the operator guard (leaves abou
 - **E-10** The terminal WebSocket: a handshake whose Origin is trusted but not the WebUI's own (another local port) is refused; the WebUI's own page connects. Record in the browser flow which `Sec-Fetch-*` headers the browser really sends on the handshake.
 - **E-11** The header shapes the real stacks send are each pinned by a unit case for every mode: production (Origin equals Host), the development proxy for a request and for a WebSocket upgrade (Host rewritten to the server, `X-Forwarded-Host` carrying the browser's host), also under `any`. The browser-test harness sends exactly what the development proxy sends.
 - **E-12** A terminal route set built without an origin check refuses every upgrade (fails closed).
+- **E-13** The comparison is scheme-aware: behind an https front, a page at `http://<same name>` (another app on the plain port) is refused for a request and for the terminal connection; the https page passes; an unknown forwarded scheme is no match.
+- **E-14** A test pins that the development proxy sets the forwarded host on requests and on upgrades.
 
 ## Known residuals (not closed by this change)
 
 - Under the mode `any` without `Sec-Fetch-Site` (plain http), a DNS-rebinding page passes the Origin-equals-Host check. The operator chose to trust every origin in that mode.
 - `GET /api/org/assistants/skill-check` starts a check process and has no site guard (GET is outside this gate).
 - No audit file for refusals; the request log carries them.
-- Remote access: without `Sec-Fetch-Site` (every WebSocket handshake) the https front passes as an own origin only on the default port 443 and only when the MagicDNS name was readable at server start; otherwise it passes only if the front forwards the browser's `Host`. What `tailscale serve` forwards was not verified. The boot warning names the terminal.
+- Remote access: without `Sec-Fetch-Site` (every WebSocket handshake) the https front passes as an own origin only on the default port 443 and only when the MagicDNS name was readable at server start; otherwise it passes only if the front forwards the browser's `Host`. `server/src/core/setup-access.ts` already relies on the `tailscale serve` front sending `X-Forwarded-Proto: https` and an `X-Forwarded-Host` equal to `Host`; a real browser over that front was not run in this change. The boot warning names the terminal.
 - Chrome sends no `Sec-Fetch-*` headers on a WebSocket handshake (measured, Chrome 147), so the terminal check always decides by own origin or Host.
 
 ## Constraints
