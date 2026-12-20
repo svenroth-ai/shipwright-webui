@@ -122,6 +122,49 @@ describe("what an earlier conversation shows", () => {
   });
 });
 
+describe("what the terminal and the chat write as user lines", () => {
+  // @covers FR-01.86
+  it("a message sent from the chat with images shows clean text and the image names, as the live item does", () => {
+    const items = mapHistory([
+      user("look at these\n\n[Attached image: C:\\data\\pastes\\one.png]\n[Attached image: /home/x/pastes/two.png]"),
+      user("[Attached image: /home/x/pastes/three.png]"),
+      user("a line that mentions [Attached image: x.png] in the middle"),
+    ]);
+    expect(items[0]).toMatchObject({ text: "look at these", images: ["one.png", "two.png"] });
+    expect(items[1]).toMatchObject({ text: "", images: ["three.png"] });
+    expect(items[2]).toMatchObject({ text: "a line that mentions [Attached image: x.png] in the middle" });
+    expect(items[2]).not.toHaveProperty("images");
+    expect(JSON.stringify(items)).not.toContain("pastes");
+  });
+
+  // @covers FR-01.86
+  it("a message that only mentions the command tag in its middle stays as typed (E-2)", () => {
+    const items = mapHistory([user("why does <command-name>/x</command-name> show up in my log?")]);
+    expect(items[0]).toMatchObject({ text: "why does <command-name>/x</command-name> show up in my log?" });
+  });
+
+  // @covers FR-01.86
+  it("shows bash input as !command and drops bash output, task notices and memory notes", () => {
+    const items = mapHistory([
+      user("<bash-input>ls -la</bash-input>"),
+      user("<bash-stdout>files</bash-stdout><bash-stderr></bash-stderr>"),
+      user("<task-notification>\n<task-id>abc</task-id>\n</task-notification>"),
+      user("<user-memory-input>remember this</user-memory-input>"),
+      user("<local-command-stderr>oops</local-command-stderr>"),
+    ]);
+    expect(items.map((i) => (i.kind === "user" ? i.text : i.kind))).toEqual(["!ls -la"]);
+  });
+
+  // @covers FR-01.86
+  it("a local command written as a system line shows the typed command, its output stays hidden (E-2)", () => {
+    const items = mapHistory([
+      { type: "system", subtype: "local_command", isMeta: false, content: "<command-name>/rename</command-name>\n<command-message>rename</command-message>\n<command-args>new name</command-args>" },
+      { type: "system", subtype: "local_command", isMeta: false, content: "<local-command-stdout>Renamed</local-command-stdout>" },
+    ]);
+    expect(items.map((i) => (i.kind === "user" ? i.text : i.kind))).toEqual(["/rename new name"]);
+  });
+});
+
 describe("how much of it shows (AC-3)", () => {
   const many = (n: number) => Array.from({ length: n }, (_, i) => user(`message ${i}`));
 
@@ -142,8 +185,9 @@ describe("how much of it shows (AC-3)", () => {
   });
 
   // @covers FR-01.86
-  it("shows no notice at all when nothing could be read", () => {
-    expect(mapHistory([], { olderCut: true })).toEqual([]);
+  it("says older messages are not shown even when nothing in the tail could be read, and shows nothing when nothing was cut", () => {
+    expect(mapHistory([], { olderCut: true })).toMatchObject([{ kind: "notice", text: OLDER_NOT_SHOWN }]);
+    expect(mapHistory([])).toEqual([]);
   });
 
   // @covers FR-01.86

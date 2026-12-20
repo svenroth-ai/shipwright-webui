@@ -16,7 +16,7 @@ export const HISTORY_TAIL_BYTES = 2 * 1024 * 1024;
 export const HISTORY_TIMEOUT_MS = 3000;
 export const HISTORY_FAILED_TEXT = "The earlier conversation could not be loaded.";
 
-export type HistoryDeps = Pick<ChatDeps, "findSession" | "readTail" | "historyTimeoutMs">;
+export type HistoryDeps = Pick<ChatDeps, "findSession" | "readTail" | "historyTimeoutMs" | "now">;
 
 const warning = (): ChatItem[] => [{ kind: "notice", id: "h-failed", text: HISTORY_FAILED_TEXT, level: "warn" }];
 
@@ -49,7 +49,7 @@ async function read(deps: HistoryDeps, sessionUuid: string): Promise<ChatItem[]>
     if ((err as NodeJS.ErrnoException)?.code === "ENOENT") return []; // the file is gone: nothing to show
     throw err;
   }
-  return mapHistory(parseTail(tail.bytes, from), { olderCut: from > 0 });
+  return mapHistory(parseTail(tail.bytes, from), { olderCut: from > 0, now: deps.now() });
 }
 
 /** The earlier conversation of the session as items. Never rejects. */

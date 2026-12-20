@@ -10,7 +10,7 @@ import { initLine, resultLine } from "./chat-fake-child.js";
 import { HISTORY_FAILED_TEXT } from "./chat-history-load.js";
 import { ChatManager } from "./chat-manager.js";
 import { harness, sendAs, type Harness } from "./chat-test-deps.js";
-import { chatWsEvents } from "./chat-ws.js";
+import { chatWsEvents, MAX_FRAMES_IN_FLIGHT } from "./chat-ws.js";
 import type { ChatItem, ChatServerFrame } from "./chat-types.js";
 
 const tick = (ms = 15) => new Promise((r) => setTimeout(r, ms));
@@ -21,12 +21,12 @@ const FILE = [
 ].map((o) => JSON.stringify(o)).join("\n") + "\n";
 
 /** A harness whose session file exists; `gate` holds the tail read until it opens. */
-function withFile(over: { gate?: Promise<void>; timeoutMs?: number; fail?: boolean } = {}) {
+function withFile(over: { gate?: Promise<void>; timeoutMs?: number; fail?: boolean; file?: () => string } = {}) {
   const h = harness();
   const readTail = vi.fn(async (): Promise<TailRead> => {
     if (over.gate) await over.gate;
     if (over.fail) throw Object.assign(new Error("denied"), { code: "EISDIR" });
-    const bytes = Buffer.from(FILE);
+    const bytes = Buffer.from(over.file ? over.file() : FILE);
     return { bytes, size: bytes.length };
   });
   h.deps.findSession = async () => ({ mtimeMs: 5, sizeBytes: FILE.length, path: "/x/s.jsonl" });
@@ -81,6 +81,27 @@ describe("the first snapshot holds the earlier conversation (AC-1)", () => {
     await tick(40);
     expect(h.children).toHaveLength(1);
     expect(texts(mgr.sessionOf("t1")!.items)).toEqual(["an earlier question", "an earlier answer", "tool", "hi"]);
+    events.onClose?.({} as never, ws as never);
+  });
+
+  // @covers FR-01.86
+  it("an end that arrives while the file is read is not crowded out by a full queue of sends and acts once the read is over", async () => {
+    let open!: () => void;
+    const { h, mgr } = withFile({ gate: new Promise<void>((r) => { open = r; }) });
+    const sent: { type: string; code?: string }[] = [];
+    const ws = { raw: { readyState: 1, bufferedAmount: 0 }, send: (t: string) => sent.push(JSON.parse(t)), close: () => undefined };
+    const events = chatWsEvents(mgr, "t1");
+    events.onOpen?.({} as never, ws as never);
+    for (let i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) events.onMessage?.({ data: JSON.stringify({ type: "send", text: `m${i}` }) } as never, ws as never);
+    events.onMessage?.({ data: JSON.stringify({ type: "end" }) } as never, ws as never);
+    await tick();
+    expect(sent).toHaveLength(0);
+    open();
+    await tick(60);
+    expect(sent.some((f) => f.type === "error" && f.code === "too_many_frames")).toBe(false);
+    expect(h.children).toHaveLength(0);
+    expect(mgr.isLive("t1")).toBe(false);
+    expect(sent.some((f) => f.type === "status")).toBe(true);
     events.onClose?.({} as never, ws as never);
   });
 
@@ -157,14 +178,16 @@ describe("one read per session (E-7, E-8)", () => {
 
   // @covers FR-01.86
   it("a new entry after the chat was stopped reads the file again and shows what the first chat wrote", async () => {
-    const { mgr, readTail } = withFile();
+    let written = "";
+    const { mgr, readTail } = withFile({ file: () => FILE + written });
     const off = await mgr.attachWhenReady("t1", () => undefined);
+    written = `${JSON.stringify({ type: "user", message: { role: "user", content: "written by the first chat" } })}\n`;
     mgr.endTask("t1", "stopped");
     off();
     const frames: ChatServerFrame[] = [];
     await mgr.attachWhenReady("t1", (f) => frames.push(f));
     expect(readTail).toHaveBeenCalledTimes(2);
-    expect(snapshotItems(frames)).toHaveLength(3);
+    expect(texts(snapshotItems(frames))).toEqual(["an earlier question", "an earlier answer", "tool", "written by the first chat"]);
   });
 });
 
@@ -218,6 +241,16 @@ describe("a read that fails or is slow does not hold the chat (AC-5, E-11)", () 
     const frames: ChatServerFrame[] = [];
     await mgr.attachWhenReady("t1", (f) => frames.push(f));
     expect(snapshotItems(frames)).toMatchObject([{ kind: "notice", text: HISTORY_FAILED_TEXT }]);
+  });
+
+  // @covers FR-01.86
+  it("a result that arrives after the limit never seeds the session", async () => {
+    let open!: () => void;
+    const { mgr } = withFile({ gate: new Promise<void>((r) => { open = r; }), timeoutMs: 20 });
+    await mgr.attachWhenReady("t1", () => undefined);
+    open();
+    await tick(30);
+    expect(texts(mgr.sessionOf("t1")!.items)).toEqual([HISTORY_FAILED_TEXT]);
   });
 
   // @covers FR-01.86

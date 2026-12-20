@@ -99,6 +99,12 @@ export function chatWsEvents(manager: ChatManager, taskId: string): WSEvents {
       // so it runs beside it, before the in-flight cap. `stop` runs beside it only while the chat is `starting`
       // (no turn to interrupt, the chat is ended); otherwise it queues like any frame, so it acts on the turn a
       // `send` ahead of it started.
+      // `end` before the attach is done (the earlier conversation is still being read) waits for it outside the in-flight count, so a burst of sends cannot crowd it out.
+      if (parsed?.type === "end" && !session && !closed) {
+        const frame = parsed;
+        void ready.then(() => (session && !closed ? manager.handle(taskId, frame, session) : null)).then((refusal) => { if (refusal) sendFrame(ws, errorFrame(refusal)); }, () => undefined);
+        return;
+      }
       const beside = parsed !== null && session && !closed && (parsed.type === "end" || (parsed.type === "stop" && session.meta().status === "starting"));
       if (parsed && beside && session) {
         void manager.handle(taskId, parsed, session).then((refusal) => { if (refusal) sendFrame(ws, errorFrame(refusal)); }, () => undefined);
