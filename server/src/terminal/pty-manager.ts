@@ -526,7 +526,7 @@ export class PtyManager {
   /** Re-adoption (PTY host): register a pty that outlived the previous server. Null if the task has one or the program is not allowed. */
   adopt(taskId: string, pty: PtyHandleApi, i: { program: string; cwd: string; cols: number; rows: number; kind: "shell" | "claude" }): PtyHandleMeta | null {
     const isClaude = i.kind === "claude";
-    if (this.entries.has(taskId) || (isClaude ? !isClaudeProgram(i.program) : !isWhitelistedShell(i.program) || this.createGate?.(taskId))) return null; // same create gate as spawn (rule 17)
+    if (this.entries.has(taskId) || (isClaude ? !isClaudeProgram(i.program) : !isWhitelistedShell(i.program) || this.createGate?.(taskId, true))) return null; // same create gate as spawn (rule 17); adopting: an attach, not a create
     const meta: PtyHandleMeta = { taskId, cwd: i.cwd, shell: i.program, shellKind: inferShellKind(i.program) };
     // The previous server's mirror died with it; its persisted output is the only history left. Read BEFORE register() subscribes (the host handle flushes buffered output into onData synchronously, and register() logs it).
     const m = this.register(taskId, meta, pty, { cols: i.cols, rows: i.rows, inputReady: undefined, adopted: true, history: currentLifetime(this.scrollbackStore?.readSync(taskId)) }, true); // outlived a server: never "fresh" (ptyReused guard, DO-NOT #5)

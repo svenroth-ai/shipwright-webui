@@ -119,3 +119,22 @@ describe("the latch after view_switched is released when the task is still a ter
     expect(FakeWebSocket.instances).toHaveLength(2);
   });
 });
+
+describe("a run of chat refusals ends when an attach reaches ready", () => {
+  // @covers FR-01.86
+  it("after a ready the next refusal starts at 200 ms again", async () => {
+    const ws = await liveSocket(); // ready arrived on the first socket
+    await act(async () => { ws.fire("close", { code: 4001, reason: "chat_view" }); }); // refusal 1 -> 200 ms
+    await act(async () => { await new Promise((r) => setTimeout(r, 350)); });
+    const second = FakeWebSocket.instances[1]!;
+    await act(async () => { second.fire("close", { code: 4001, reason: "chat_view" }); }); // refusal 2 -> 400 ms
+    await act(async () => { await new Promise((r) => setTimeout(r, 300)); });
+    expect(FakeWebSocket.instances).toHaveLength(2);
+    await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
+    const third = FakeWebSocket.instances[2]!;
+    await act(async () => { third.fire("message", { data: JSON.stringify({ type: "ready", role: "writer", shellKind: "pwsh", cwd: "C:\\x", replayOnly: false }) }); });
+    await act(async () => { third.fire("close", { code: 4001, reason: "chat_view" }); }); // back to 200 ms
+    await act(async () => { await new Promise((r) => setTimeout(r, 350)); });
+    expect(FakeWebSocket.instances).toHaveLength(4);
+  });
+});

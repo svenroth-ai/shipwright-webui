@@ -35,3 +35,15 @@ export function viewFactsOf(manager: Pick<ChatManager, "sessionOf">, deps: ChatD
     };
   };
 }
+
+/**
+ * The terminal upgrade's question: why may no shell be created for this task (chat live, handover, shown as a chat), else null. The
+ * setting is read afresh so the verdict is current; when that read fails the verdict is still answered from the last known setting, so a
+ * chat reason never falls into the replay-only clean close (R-16c).
+ */
+export function createRefusalOf(setting: () => Promise<unknown>, gateVerdict: (taskId: string) => string | null) {
+  return async (task: { taskId: string }): Promise<string | null> => {
+    await setting().catch(() => undefined);
+    return gateVerdict(task.taskId);
+  };
+}

@@ -34,7 +34,7 @@ import { realSpawn } from "./chat-process.js";
 import { installChatRuntime } from "./chat-registry.js";
 import { createChatGuard, createChatOriginVerdict } from "./chat-guard.js";
 import { createChatRoutes } from "./routes.js";
-import { answerOpenOf, launchFactsOf, viewFactsOf } from "./chat-facts.js";
+import { answerOpenOf, createRefusalOf, launchFactsOf, viewFactsOf } from "./chat-facts.js";
 import { lastKnownTaskViewSetting, noteTaskViewSetting, taskShownAsChat } from "./task-view.js";
 
 export interface ChatWiringDeps {
@@ -98,7 +98,7 @@ export function wireChat(w: ChatWiringDeps): ChatManager {
     operatorGuard: createOperatorRouteGuard({ policy: w.policy, audit }), // POST /api/external/tasks/:id/view
   }));
   const gateVerdict = composeChatGate(w.ptyManager as never, manager, (id) => taskShownAsChat(lastKnownTaskViewSetting(), w.store.get(id)));
-  Object.assign(manager, { createRefusal: async (task: { taskId: string }) => { await setting(); return gateVerdict(task.taskId); } });
+  Object.assign(manager, { createRefusal: createRefusalOf(setting, gateVerdict) });
   createChatRoutes({
     manager,
     deps,

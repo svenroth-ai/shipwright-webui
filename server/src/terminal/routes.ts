@@ -47,7 +47,7 @@ import type {
   ShellKind,
 } from "./pty-manager.js";
 import { PtySpawnFailedError, quotePathForShell } from "./pty-manager.js";
-import { PtyCreateRefusedError, PtyStrandedError } from "./pty-create-gate.js";
+import { isChatGateReason, PtyCreateRefusedError, PtyStrandedError } from "./pty-create-gate.js";
 import { chatRefusedUpgrade } from "./chat-refused-upgrade.js";
 import {
   appendGitignoreLine,
@@ -209,7 +209,7 @@ export function createTerminalRoutes(deps: TerminalRoutesDeps) {
       if (!task) return c.json({ error: "task_not_found" }, 404);
       const trustedCwd = resolveTrustedCwd(task.cwd);
       if (!trustedCwd) return c.json({ error: "task_cwd_unresolvable" }, 404);
-      if (await chatRefusesPrewarm(registryChatPort, task, getProjectById)) return c.json({ error: "chat_target" }, 409); // FR-01.86 E-11: no terminal behind a chat
+      if (await chatRefusesPrewarm(registryChatPort, task)) return c.json({ error: "chat_target" }, 409); // FR-01.86 E-11: no terminal behind a chat
 
       try {
         await ptyManager.preflight(taskId);
@@ -239,7 +239,7 @@ export function createTerminalRoutes(deps: TerminalRoutesDeps) {
         // vanished cwd (267/ENOENT/ENOTDIR) → 409 task_cwd_unusable; anything
         // else (EMFILE/EPERM) → neutral 500 pty_spawn_failed.
         if (err instanceof PtyStrandedError) return c.json({ error: err.code, detail: err.message }, 409);
-        if (err instanceof PtyCreateRefusedError && (err.reason === "chat_session_running" || err.reason === "view_switching")) return c.json({ error: err.reason }, 409); // FR-01.86
+        if (err instanceof PtyCreateRefusedError && isChatGateReason(err.reason)) return c.json({ error: err.reason }, 409); // FR-01.86
         if (err instanceof PtySpawnFailedError) {
           return err.isLikelyCwdError
             ? c.json({ error: "task_cwd_unusable", detail: err.message }, 409)
@@ -363,7 +363,7 @@ export function createTerminalRoutes(deps: TerminalRoutesDeps) {
                   : undefined,
             });
           } catch (e) {
-            if (e instanceof PtyStrandedError || (e instanceof PtyCreateRefusedError && (e.reason === "chat_session_running" || e.reason === "view_switching"))) throw e; // 409 below: a terminal (or the chat) of this task may still run
+            if (e instanceof PtyStrandedError || (e instanceof PtyCreateRefusedError && isChatGateReason(e.reason))) throw e; // 409 below: a terminal (or the chat) of this task may still run
             meta = undefined; // other spawn failures are non-fatal: the file save succeeds, ptyWritten=false
           }
         }

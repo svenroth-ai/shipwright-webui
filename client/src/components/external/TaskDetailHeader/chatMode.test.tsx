@@ -6,7 +6,7 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 
-import { LaunchCoordinatorProvider } from "../../../contexts/LaunchCoordinatorContext";
+import { LaunchCoordinatorProvider, useLaunchCoordinator } from "../../../contexts/LaunchCoordinatorContext";
 import { TaskViewContext } from "../../../contexts/TaskViewContext";
 import type { ExternalTask } from "../../../lib/externalApi";
 import { LaunchCTA } from "./LaunchCTA";
@@ -142,5 +142,49 @@ describe("the stop entry of the header menu (E-24)", () => {
     const mk = (chat: boolean): HeaderMenuItemsProps => ({ ...props(chat), task: started });
     expect(headerMenuEntries(mk(false)).some((e) => e.id === "copy-resume-command")).toBe(true);
     expect(headerMenuEntries(mk(true)).some((e) => e.id === "copy-resume-command")).toBe(false);
+  });
+});
+
+describe("a launch the chat cannot take (FR-01.86 unit 4, R-17)", () => {
+  function Probe({ seen }: { seen: number[] }) {
+    const coord = useLaunchCoordinator();
+    const token = coord.pendingLaunch?.launchToken;
+    if (token !== undefined && !seen.includes(token)) seen.push(token);
+    return <span data-testid="pending">{coord.pendingLaunch ? String(coord.pendingLaunch.commands.posix) : ""}</span>;
+  }
+  const answer = (viewOfTask?: "terminal") => vi.fn(async () => new Response(JSON.stringify({ target: "terminal", task: { ...task, ...(viewOfTask ? { view: viewOfTask } : {}) }, commands: { powershell: "a", cmd: "b", posix: "run-this" } }), { status: 200 }));
+
+  // @covers FR-01.86
+  it("the answer made the task a terminal task: it is adopted and this click's commands are dispatched exactly once", async () => {
+    globalThis.fetch = answer("terminal") as unknown as typeof fetch;
+    const adoptTask = vi.fn();
+    const seen: number[] = [];
+    render(
+      <MemoryRouter><QueryClientProvider client={new QueryClient()}><LaunchCoordinatorProvider scopeKey="t1">
+        <TaskViewContext.Provider value={{ view: "chat", settingChanged: false, showWorkspace: () => undefined, requestReload: () => undefined, adoptTask }}>
+          <LaunchCTA task={task} onError={() => undefined} /><Probe seen={seen} />
+        </TaskViewContext.Provider>
+      </LaunchCoordinatorProvider></QueryClientProvider></MemoryRouter>,
+    );
+    fireEvent.click(screen.getByTestId("cta-start-task"));
+    await vi.waitFor(() => expect(screen.getByTestId("pending")).toHaveTextContent("run-this"));
+    expect(adoptTask).toHaveBeenCalledTimes(1);
+    expect(seen).toHaveLength(1);
+  });
+
+  // @covers FR-01.86
+  it("the task is still shown as a chat afterwards: a visible notice is raised and nothing is dispatched", async () => {
+    globalThis.fetch = answer() as unknown as typeof fetch;
+    const requestReload = vi.fn();
+    render(
+      <MemoryRouter><QueryClientProvider client={new QueryClient()}><LaunchCoordinatorProvider scopeKey="t1">
+        <TaskViewContext.Provider value={{ view: "chat", settingChanged: false, showWorkspace: () => undefined, requestReload, adoptTask: vi.fn() }}>
+          <LaunchCTA task={task} onError={() => undefined} /><Probe seen={[]} />
+        </TaskViewContext.Provider>
+      </LaunchCoordinatorProvider></QueryClientProvider></MemoryRouter>,
+    );
+    fireEvent.click(screen.getByTestId("cta-start-task"));
+    await vi.waitFor(() => expect(requestReload).toHaveBeenCalledTimes(1));
+    expect(screen.getByTestId("pending")).toHaveTextContent("");
   });
 });

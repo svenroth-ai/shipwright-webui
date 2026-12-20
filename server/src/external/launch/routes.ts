@@ -31,6 +31,7 @@ import { dispatchLaunchBranches } from "./branch-dispatch.js";
 import { checkClaimHolderGate } from "./claim-holder-gate.js";
 import { commandsCarryPermissionPerimeter } from "./claim-permission-perimeter-assert.js";
 import { chatIsCandidate, registryChatPort, runChatLaunch, type LaunchChatPort } from "./chat-target.js";
+import { handOverToTerminalIfChat, type ToTerminalDeps } from "./terminal-handover.js";
 import { checkMixedLaunchIntents } from "./mixed-intents-guard.js";
 import {
   applyRuntimeChokepoint,
@@ -58,6 +59,8 @@ export interface LaunchRouterDeps {
   launchRefusal?: (task: ExternalTask) => string | null;
   /** FR-01.86 unit 3 - the chat engine seen from the launch route; defaults to the installed engine. */
   chatPort?: LaunchChatPort;
+  /** FR-01.86 R-17 test seam: the handover to the terminal. */
+  toTerminal?: ToTerminalDeps["toTerminal"];
 }
 
 export function createLaunchRouter(deps: LaunchRouterDeps): Hono {
@@ -229,6 +232,9 @@ export function createLaunchRouter(deps: LaunchRouterDeps): Hono {
       // Pure command-string build — no state mutation, no persist.
       return c.json({ target: "terminal", task: withLiveSession(task, ptyManager), commands, ...readinessNotice });
     }
+    // R-17: a launch the chat cannot take makes the task a terminal task BEFORE the launch state is patched; a refusal changes nothing.
+    const handover = await handOverToTerminalIfChat({ store, ptyManager, chatPort, toTerminal: deps.toTerminal }, task);
+    if (handover !== null && handover.status !== 200) return c.json(handover.body, handover.status);
     const updated = store.patch(task.taskId, taskUpdate);
     await store.persist();
     return c.json({

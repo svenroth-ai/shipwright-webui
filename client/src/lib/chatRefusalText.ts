@@ -36,8 +36,9 @@ export const ERROR_TEXT: Record<ChatErrorCode, string> = {
   too_many_frames: "Too many things were sent at once. Wait a moment and try again.",
   session_clear_refused: "That command would detach this task from its history, so it was not sent. To start over, start a new task.",
   task_view_terminal: "This task is shown as a terminal. Use View in the info panel to switch it back to the chat.",
+  chat_view: "This task is shown as a chat, so no terminal is opened for it. Use Open in terminal to switch it.",
   view_switching: "This task is being switched between chat and terminal. Try again in a moment.",
-  view_switch_needs_confirm: "Something is still running for this task. Confirm to stop it and switch.",
+  view_switch_needs_confirm: "Something is still running for this task (an answer or a terminal). Stop it or use the View row to switch, then try again.",
   chat_still_running: "The chat did not stop in time. The task is set to the terminal; try again in a moment.",
   terminal_still_running: "The terminal session did not stop in time. Wait a moment and try again.",
 };

@@ -5,7 +5,9 @@
  */
 import { test, expect, type Page } from "@playwright/test";
 
-import { idle, say, serverBase, setView, withChatTask } from "../helpers/chat-task";
+import { idle, say, serverBase, setView, trustFolder, withChatTask } from "../helpers/chat-task";
+import { cleanupProject, seedProject } from "../helpers/fixtures";
+import { cleanupTask } from "../helpers/task-fixture";
 
 const phone = () => test.info().project.name === "mobile-chromium";
 const url = (taskId: string) => `${serverBase()}/tasks/${taskId}`;
@@ -198,6 +200,38 @@ test.describe("one task, chat and terminal", () => {
       expect(await liveSession(page, taskId)).toBe(false);
       expect(await storedView(page, taskId)).toBeUndefined();
     });
+  });
+
+  // @covers FR-01.86
+  test("a launch the chat cannot reproduce makes the task a terminal task: Start shows the terminal with the command and the View row offers the way back (R-17)", async ({ page, request }) => {
+    test.skip(phone(), "desktop flow");
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const actions = JSON.stringify({
+      schemaVersion: 1, defaults: { autonomy: "guided" }, phases: [{ id: "p", label: "P" }], preview: { enabled: false },
+      actions: [{ id: "flagged", label: "Flagged", kind: "external_launch", slash_command: "/x-tool", command_template: "{cd.prefix}claude --session-id {task.uuid} --name {task.session_name} {plugin.dirs} --model haiku {task.initial_prompt}", modal_fields: ["title", "description"] }],
+    });
+    const project = await seedProject(request, { name: "handover flagged", adopted: true, files: { ".shipwright-webui/actions.json": actions } });
+    let taskId = "";
+    try {
+      const res = await request.post("/api/external/tasks", { data: { title: "Flagged launch", cwd: project.path, description: "do it", projectId: project.projectId, actionId: "flagged" } });
+      expect(res.ok(), await res.text()).toBe(true);
+      taskId = ((await res.json()) as { task: { taskId: string } }).task.taskId;
+      await trustFolder(project.path);
+      await setView(request, "chat");
+      await page.goto(url(taskId));
+      await expect(page.getByTestId("chat-pane")).toBeVisible({ timeout: 20_000 });
+      await page.getByTestId("cta-start-task").click();
+      await expect(page.getByTestId("task-detail-terminal")).toBeAttached({ timeout: 30_000 });
+      await expect.poll(() => storedView(page, taskId), { timeout: 20_000 }).toBe("terminal");
+      await expect(page.locator(".xterm-rows")).toContainText("haiku", { timeout: 30_000 }); // this click's command reached the shell
+      await expect(row(page)).toContainText("Terminal");
+      await expect(control(page)).toContainText("chat");
+    } finally {
+      await setView(request, "terminal").catch(() => undefined);
+      if (taskId) await cleanupTask(request, taskId);
+      await cleanupProject(request, project);
+    }
   });
 
   // @covers FR-01.86

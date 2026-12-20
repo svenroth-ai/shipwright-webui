@@ -377,7 +377,7 @@ export function useTerminalSocket(opts: UseTerminalSocketOptions): UseTerminalSo
         liveness.noteInbound();
         if (env.type === "ready") {
           const r = parseReadyEnvelope(env);
-          if (r.role) setRole(r.role);
+          viewRef.current.refused = 0; if (r.role) setRole(r.role); // an attach that reached ready ends a run of chat refusals
           if (r.shellKind) setShellKind(r.shellKind);
           setReplayOnly(r.replayOnly);
           replayOnlyRef.current = r.replayOnly;

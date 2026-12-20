@@ -71,32 +71,18 @@ describe("the prewarm route and the chat target (E-11)", () => {
     }
   });
 
-  it("a stored action whose template the chat cannot reproduce launches in the terminal, so the prewarm is allowed; a reproducible one is refused", async () => {
+  it("a task shown as a chat is refused whatever its stored action says (the gate agrees: no shell behind a chat)", async () => {
     const custom = "{cd.prefix}claude --session-id {task.uuid} --name {task.session_name} {plugin.dirs} --model haiku {task.initial_prompt}";
     const reproducible = "{cd.prefix}claude --session-id {task.uuid} --name {task.session_name} {plugin.dirs} {task.initial_prompt}";
-    const a: string[] = [];
-    const appA = build(a, custom);
-    install(facts({}));
-    const resA = await appA.request(`/api/terminal/${ID}/spawn`, { method: "POST" });
-    expect(((await resA.json()) as { error?: string }).error).not.toBe("chat_target");
-    expect(a).toEqual(["pty"]);
-    fs.rmSync(cwd, { recursive: true, force: true });
-    const b: string[] = [];
-    const appB = build(b, reproducible);
-    install(facts({}));
-    const resB = await appB.request(`/api/terminal/${ID}/spawn`, { method: "POST" });
-    expect(resB.status).toBe(409);
-    expect(b).toEqual([]);
-  });
-
-  // @covers FR-01.86
-  it("a task whose folder is a subfolder of the project launches in the terminal, so the prewarm is allowed (review round 3)", async () => {
-    const reproducible = "{cd.prefix}claude --session-id {task.uuid} --name {task.session_name} {plugin.dirs} {task.initial_prompt}";
-    const spawned: string[] = [];
-    const app = build(spawned, reproducible, true);
-    install(facts({}));
-    const res = await app.request(`/api/terminal/${ID}/spawn`, { method: "POST" });
-    expect(((await res.json()) as { error?: string }).error).not.toBe("chat_target");
-    expect(spawned).toEqual(["pty"]);
+    for (const [template, subfolder] of [[custom, false], [reproducible, false], [reproducible, true]] as const) {
+      const spawned: string[] = [];
+      const app = build(spawned, template, subfolder);
+      install(facts({}));
+      const res = await app.request(`/api/terminal/${ID}/spawn`, { method: "POST" });
+      expect(res.status).toBe(409);
+      expect(((await res.json()) as { error?: string }).error).toBe("chat_target");
+      expect(spawned).toEqual([]);
+      fs.rmSync(cwd, { recursive: true, force: true });
+    }
   });
 });

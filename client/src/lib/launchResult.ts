@@ -19,12 +19,20 @@ export type TerminalLaunchResult = Extract<LaunchResult, { target: "terminal" }>
 export type LaunchRoute = "terminal" | "chat" | "reload";
 
 /**
- * Follows the server's answer. Terminal while the page shows chat: re-read the task and dispatch nothing (the user starts again). Chat while the page shows the terminal: nothing to dispatch, the page asks for a reload.
+ * Follows the server's answer. Terminal while the page shows chat: the task is now a terminal task, so it is adopted and the commands are dispatched; if it is still shown as a chat, a visible notice and nothing is dispatched. Chat while the page shows the terminal: nothing to dispatch, the page asks for a reload.
  */
-export function routeLaunchResult(result: LaunchResult, view: Pick<TaskViewValue, "view" | "showWorkspace" | "requestReload"> & Partial<Pick<TaskViewValue, "markNothingSent" | "refreshTask">>): LaunchRoute {
+export function routeLaunchResult(result: LaunchResult, view: Pick<TaskViewValue, "view" | "showWorkspace" | "requestReload"> & Partial<Pick<TaskViewValue, "markNothingSent" | "refreshTask" | "adoptTask">>): LaunchRoute {
   if (result.target !== "chat") { // an answer without `target` is a terminal answer (older server, test stub)
-    if (view.view === "chat") { // the server decided the terminal for a page that shows the chat: re-read the task, type nothing into a view the user does not see
+    if (view.view === "chat") {
+      // The server made the task a terminal task for this launch (R-17: the chat cannot take it): follow the task it sent, so the terminal
+      // mounts, and let the caller dispatch this click's commands (the coordinator holds them until the fresh socket is ready).
+      if (result.task?.view === "terminal" && view.adoptTask) {
+        view.adoptTask(result.task);
+        return "terminal";
+      }
+      // Still shown as a chat: say so, visibly, and type nothing into a view the user does not see.
       view.refreshTask?.();
+      view.requestReload();
       return "reload";
     }
     return "terminal";

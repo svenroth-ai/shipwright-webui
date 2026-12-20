@@ -30,7 +30,7 @@ describe("criterion 6: a task switched to the terminal starts in the terminal", 
 
     const task = () => h.tasks.get("t1")!;
     expect(await chatIsCandidate(registryChatPort, task(), false)).toBe(true);
-    expect(await chatRefusesPrewarm(registryChatPort, task(), undefined)).toBe(true); // a chat task: no shell is prewarmed
+    expect(await chatRefusesPrewarm(registryChatPort, task())).toBe(true); // a chat task: no shell is prewarmed
 
     expect((await switchTaskView(deps, "t1", "terminal", false)).status).toBe(200);
     expect(await chatRefusesPrewarm(registryChatPort, task(), undefined)).toBe(false); // switched: the prewarm of its terminal is allowed

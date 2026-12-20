@@ -78,6 +78,7 @@ export function useTaskView(task: ExternalTask | undefined, showWorkspaceFn?: ()
     }
   }, [taskId, qc]);
   const dismissConfirm = useCallback(() => setConfirm(null), []);
+  const adoptTask = useCallback((t: ExternalTask) => { if (taskId) qc.setQueryData(detailKey(taskId), t); }, [taskId, qc]);
   const refreshTask = useCallback(() => { if (taskId) void qc.invalidateQueries({ queryKey: detailKey(taskId) }); }, [taskId, qc]);
 
   // A terminal socket of this task was closed by a switch to the chat (it does not reconnect): re-read the task so this tab follows.
@@ -101,11 +102,11 @@ export function useTaskView(task: ExternalTask | undefined, showWorkspaceFn?: ()
     return () => window.removeEventListener(VIEW_SWITCHED_EVENT, onSwitched);
   }, [taskId, refreshTask, settings, qc]);
 
-  const handlers = { showWorkspace, requestReload, markNothingSent, switching, viewProblem: problem && problem.taskId === taskId ? problem.text : null, switchView, dismissConfirm, refreshTask };
+  const handlers = { showWorkspace, requestReload, markNothingSent, switching, viewProblem: problem && problem.taskId === taskId ? problem.text : null, switchView, dismissConfirm, refreshTask, adoptTask };
   if (!current || !task) return { view: "pending", settingChanged: false, confirmFor: null, ...handlers };
   const decisionChat = !current.failed && taskUsesChat(current.setting, task);
   const now = settings.isError ? current.setting : settings.data?.taskView;
-  // Compares what would be shown with what is shown (the decision, not the client-only fallback): a switched or ineligible task shows the same either way.
+  // Compares what would be shown now with what was decided at mount: a switched or ineligible task shows the same either way.
   const changed = settings.data !== undefined && taskUsesChat(now, task) !== decisionChat;
   const view = decisionChat ? "chat" : "terminal";
   const askedNow = confirm && confirm.taskId === taskId && confirm.to === (view === "chat" ? "terminal" : "chat") ? { to: confirm.to, running: confirm.running } : null;

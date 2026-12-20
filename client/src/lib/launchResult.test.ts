@@ -77,3 +77,28 @@ describe("emptyChatHint (E-16)", () => {
     expect(v.markNothingSent).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("a launch that made the task a terminal task (R-17)", () => {
+  // @covers FR-01.86
+  it("a terminal answer carrying view terminal is adopted and the caller dispatches", () => {
+    const v = { ...view("chat"), adoptTask: vi.fn() };
+    const answer = { ...terminal, task: { view: "terminal" } } as unknown as LaunchResult;
+    expect(routeLaunchResult(answer, v)).toBe("terminal");
+    expect(v.adoptTask).toHaveBeenCalledWith({ view: "terminal" });
+    expect(v.requestReload).not.toHaveBeenCalled();
+  });
+
+  // @covers FR-01.86
+  it("a terminal answer for a task that is still shown as a chat raises the visible notice, never a silent return", () => {
+    const v = { ...view("chat"), adoptTask: vi.fn() };
+    expect(routeLaunchResult(terminal, v)).toBe("reload");
+    expect(v.requestReload).toHaveBeenCalledTimes(1);
+    expect(v.adoptTask).not.toHaveBeenCalled();
+  });
+
+  // @covers FR-01.86
+  it("a refusal of the launch by the handover has a plain text", () => {
+    const err = new Error('HTTP 409 /launch: {"error":"view_switch_needs_confirm"}');
+    expect(launchErrorText(err)).toContain("still running");
+  });
+});

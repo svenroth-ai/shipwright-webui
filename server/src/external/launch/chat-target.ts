@@ -10,11 +10,7 @@
  * not claim-authorized, and the resolved launch can be reproduced as a chat start.
  */
 import type { Context } from "hono";
-import { sameRealFolder } from "./same-folder.js";
 import { launchMarkPatch } from "./launch-mark.js";
-import { loadActionsForProjectRecord } from "../../core/project-actions-loader.js";
-import { templateIsChatReproducible } from "../../core/action-start-text.js";
-import type { ExternalRouteProjectView } from "../_shared/helpers.js";
 import type { ExternalTask, SdkSessionsStore } from "../../core/sdk-sessions-store.js";
 import { chatLaunchFacts, chatOriginAllows, startChatFromServer, type ChatLaunchFacts } from "../../chat/chat-registry.js";
 import type { ServerStartResult } from "../../chat/chat-server-start.js";
@@ -42,20 +38,12 @@ export async function chatIsCandidate(port: LaunchChatPort, task: ExternalTask, 
 }
 
 /**
- * The terminal prewarm has no request body, so it can only know the task's STORED action: when that action's template is not the shape
- * the chat reproduces, a launch of the task goes to the terminal and the prewarm is allowed. A launch intent that arrives only with the
- * request (campaign, master run, phase task) cannot be known here; for those the prewarm of a chat-selected task stays refused.
+ * The terminal prewarm for a task that is SHOWN as a chat is refused, whatever its stored action says: the pty create gate refuses a
+ * shell for such a task too (R-16), so the two agree. A launch the chat cannot take makes the task a terminal task first (R-17,
+ * ./terminal-handover.ts); only then is a terminal created.
  */
-export async function chatRefusesPrewarm(
-  port: LaunchChatPort,
-  task: ExternalTask,
-  getProjectById: ((id: string) => ExternalRouteProjectView | undefined) | undefined,
-): Promise<boolean> {
-  if (!(await chatIsCandidate(port, task, false))) return false;
-  const project = task.actionId ? getProjectById?.(task.projectId) : undefined;
-  const template = project ? loadActionsForProjectRecord(project).actions.actions.find((a) => a.id === task.actionId)?.command_template : undefined;
-  // A launch of such a task goes to the terminal when its template is not reproducible or its folder is not the project folder.
-  return !(template && (!templateIsChatReproducible(template) || !sameRealFolder(project!.path, task.cwd)));
+export async function chatRefusesPrewarm(port: LaunchChatPort, task: ExternalTask): Promise<boolean> {
+  return chatIsCandidate(port, task, false);
 }
 
 type Resolved = Extract<LaunchBranchResult, { commands: unknown }>;
