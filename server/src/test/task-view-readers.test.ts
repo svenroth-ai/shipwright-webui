@@ -34,8 +34,8 @@ describe("readers of the taskView setting", () => {
 
   // @covers FR-01.86
   it("the pattern catches the forms used before this change", () => {
-    expect(COMPARES.test('if ((await deps.taskView().catch(() => undefined)) !== "chat") throw')).toBe(true);
-    expect(COMPARES.test('chatSelected: (await w.readSettings()).taskView === "chat",')).toBe(true);
-    expect(COMPARES.test('taskViewOf(setting, task) !== "chat"')).toBe(false);
+    expect('if ((await deps.taskView().catch(() => undefined)) !== "chat") throw').toMatch(COMPARES);
+    expect('chatSelected: (await w.readSettings()).taskView === "chat",').toMatch(COMPARES);
+    expect('taskViewOf(setting, task) !== "chat"').not.toMatch(COMPARES);
   });
 });

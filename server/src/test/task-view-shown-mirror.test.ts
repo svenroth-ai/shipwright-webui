@@ -40,6 +40,7 @@ const CASES: Array<[string, string | undefined, object]> = [
   ["terminal + switched", "terminal", { view: "terminal" }],
 ];
 
+// @covers FR-01.86
 describe("shown-as-chat: server and client agree", () => {
   const client = clientFunctions();
   for (const [name, setting, task] of CASES) {
@@ -51,6 +52,7 @@ describe("shown-as-chat: server and client agree", () => {
   }
 });
 
+// @covers FR-01.86
 describe("a task the chat engine refuses for a static reason is never shown as a chat (the pty gate cannot strand it)", () => {
   // The classifier as it answers once Leadwright's state is readable: any marked task is an assistant's.
   const classify = (t: { claimedBy?: unknown; leadTaskKind?: unknown; assistantSession?: unknown }) =>
@@ -71,6 +73,7 @@ describe("a task the chat engine refuses for a static reason is never shown as a
   }
 });
 
+// @covers FR-01.86
 describe("one eligibility rule (R-19a): a marked task is not a chat for the page, the gate, the launch facts and the start check", () => {
   // Leadwright's state is absent, or names no such assistant: the classifier says "not an assistant" for a marked task.
   const classifyNotAssistant = () => ({ kind: "not_assistant" }) as const;
