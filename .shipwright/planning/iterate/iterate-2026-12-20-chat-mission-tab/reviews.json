@@ -1,0 +1,108 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-20-chat-mission-tab",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-20T06:22:39.287337+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "unstructured",
+      "raw_excerpt": "[glm] ## Findings\n\n- **Category: risk / Severity: medium** — The DOM-move ordering race: on desktop, `MissionBody` unmounts when the Mission tab is deselected. The plan correctly calls for moving the container home in a layout-effect cleanup, but the cleanup ordering between `MissionBody`'s effect and the registry's must be verified — if React removes the Mission place's box before the cleanup runs (it does; cleanup runs before DOM removal for that component, but the box is a child React rendered), the chat's DOM is destroyed with it. The registry must read the box in the *cleanup*, not rely on the ref still being attached later. Make the initial browser test include \"switch away from Mission while an answer is streaming\" specifically.\n- **Category: edge-case / Severity: medium** — Initial mount directly on the Mission tab. All the tests described exercise *switching*; the first render can already be Mission-tab-with-chat-view (deep link, task opened from Mission). Then the container must be created, portal attached, and attached to the mission place in the same commit without a flash through the home slot. Add an e2e case for first-paint-on-Mission.\n- **Category: edge-case / Severity: low** — Task switching on the same page mount: the spec says \"per page mount **and task**\". If the page component stays mounted while the task id changes, the container must be recreated and the socket with it. The plan should state explicitly who observes the task-id change and tears down/recreates the container — otherwise a stale chat (draft, socket) for the previous task could be shown.\n- **Category: edge-case / Severity: low** — Focus restore (E-6) requires the target to be focusable at restore time. Moving the container into the Mission slot while the Mission tab is shown is fine, but the reverse move (Mission → home) can happen while the workspace row is `display:none` (desktop, Mission selected). `focus()` on an element in a hidden subtree silently fails. That's accepta […truncated]\n\n[openai] 1. **Category** risk · **Severity** high  \n   **Finding** The move has no defined ordering relative to React hiding or removing the outgoing host. A ref callback or layout-effect cleanup can run after the outgoing chat has lost focus or usable layout measurements. A stable portal preserves React state, but the registry can still lose the information it needs to restore scroll and selection.  \n   **Suggestion** Define the switch as a two-phase operation. Capture scroll and any focus still owned by the chat before changing the outgoing host’s visibility. Move the container and restore state once the destination is visible and sized, before paint. Add a browser test where the outgoing Mission host unmounts, and verify that clicking a tab leaves focus on that tab.\n\n2. **Category** edge-case · **Severity** medium  \n   **Finding** Restoring the same `scrollTop` can land on a different message when text wraps differently in the two columns. This can fail the same-message acceptance criterion even if the offset is restored exactly.  \n   **Suggestion** For a reader who has scrolled up, capture the first visible message’s identifier and its offset from the viewport top. Restore that anchor after the move, with the previous pixel offset as a fallback. Keep the explicit bottom-pinning behavior and test with columns of different widths.\n\n3. **Category** edge-case · **Severity** medium  \n   **Finding** The plan says the narrow non-phone layout places chat in Activity, but it leaves the host’s `shown` condition unspecified when Overview or Info is selected. Mission can stay mounted while Activity is hidden, so registration and top-level Mission selection alone can give `ChatPane` an incorrect `active` value.  \n   **Suggestion** Include the selected Mission subtab in the host’s visibility condition. Browser-test Activity → Info → Activity at a narrow non-phone width, and verify that the same chat and draft return without reconnecting.\n\n4. **Category** risk · **Severity […truncated]",
+      "verdicts": {
+        "glm": "approve",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-20T06:27:12.380613+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-20T06:22:47.387246+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}
