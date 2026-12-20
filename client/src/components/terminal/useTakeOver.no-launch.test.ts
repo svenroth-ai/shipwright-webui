@@ -3,16 +3,15 @@
  * make useAutoLaunch type anything. The two hooks run together on ONE socket stand-in,
  * as in EmbeddedTerminal.
  *
- * What is pinned: with no explicit launch pending, no `data` frame leaves the tab on a
- * reader -> writer change. A launch the person clicked within the last 30 seconds
- * (pendingLaunch) is a different matter and unchanged by this feature: that is an
- * explicit click, and useAutoLaunch already sends it on ANY role gain (for example the
- * previous writer closing). See the report of iterate-2026-12-20-terminal-take-over.
+ * Pinned: no `data` frame leaves the tab on a reader -> writer change by take over,
+ * and a launch still pending in this tab is CANCELLED by the request, not typed into a
+ * session where a program may already run.
  */
 
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+import * as coordModule from "../../contexts/LaunchCoordinatorContext";
 import { useAutoLaunch } from "./useAutoLaunch";
 import { useTakeOver } from "./useTakeOver";
 import type { UseAutoLaunchOptions } from "./useAutoLaunch";
@@ -28,6 +27,42 @@ function gate() {
 }
 
 describe("take over never launches", () => {
+  // @covers FR-01.28
+  it("a fresh pending launch is cancelled by the request and no data frame is ever sent", () => {
+    const send = vi.fn();
+    const g = gate();
+    const coord = {
+      pendingLaunch: {
+        launchToken: 1,
+        commands: { powershell: "claude p", cmd: "claude c", posix: "claude x" },
+        resume: false,
+        expiresAt: Date.now() + 30_000,
+      } as unknown,
+      consumeLaunch: vi.fn(),
+      cancelLaunch: vi.fn((reason: string) => {
+        void reason;
+        coord.pendingLaunch = null;
+      }),
+    };
+    vi.spyOn(coordModule, "useLaunchCoordinator").mockReturnValue(coord as never);
+    const render = (role: "reader" | "writer") => {
+      const socket = { ready: true, role, shellKind: "bash", terminalReset: false, ptyReused: false, replayOnly: false, send };
+      const take = useTakeOver(socket as never, () => true);
+      useAutoLaunch({ taskId: "t1", socket, coord, gate: g } as unknown as UseAutoLaunchOptions);
+      return take;
+    };
+    const { result, rerender } = renderHook(({ role }: { role: "reader" | "writer" }) => render(role), {
+      initialProps: { role: "reader" as "reader" | "writer" },
+    });
+    act(() => result.current.run());
+    expect(coord.cancelLaunch).toHaveBeenCalledWith("role-not-writer");
+    rerender({ role: "writer" });
+    const sent = send.mock.calls.map((c) => c[0] as { type: string });
+    expect(sent.map((m) => m.type)).toEqual(["take-writer", "redraw"]);
+    expect(coord.consumeLaunch).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
+  });
+
   // @covers FR-01.28
   it("reader -> writer by take over: no data frame, no launch command, only take-writer and redraw", () => {
     const send = vi.fn();

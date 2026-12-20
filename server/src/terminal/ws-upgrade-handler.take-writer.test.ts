@@ -68,12 +68,24 @@ describe("take-writer wire message", () => {
 
   // @covers FR-01.28
   it("a demoted connection's data frames are refused with read_only (existing gate)", () => {
-    const pm = makePtyManager({ attachResult: { role: "reader", hadPriorWriter: false } });
+    // The connection starts as writer; the manager's role view flips to reader once
+    // ANOTHER connection's take-writer has been handled (as the real manager does).
+    const pm = makePtyManager({ attachResult: { role: "writer", hadPriorWriter: false } });
+    let role: "writer" | "reader" = "writer";
+    pm.__mocks.getRole.mockImplementation(() => role);
+    pm.__mocks.takeWriter.mockImplementation(() => {
+      role = "reader";
+      return "taken";
+    });
     const handlers = buildWsHandlers(makeCtx({ ptyManager: pm }));
-    const ws = makeWs();
-    handlers.onOpen?.({} as Event, ws as never);
-    handlers.onMessage?.({ data: JSON.stringify({ type: "data", payload: "x" }) } as MessageEvent, ws as never);
-    expect(pm.__mocks.write).not.toHaveBeenCalled();
-    expect(readSent(ws).map((m) => (m as { type: string }).type)).toContain("read_only");
+    const first = makeWs();
+    const second = makeWs();
+    handlers.onOpen?.({} as Event, first as never);
+    handlers.onMessage?.({ data: JSON.stringify({ type: "data", payload: "before" }) } as MessageEvent, first as never);
+    expect(pm.__mocks.write).toHaveBeenCalledTimes(1);
+    handlers.onMessage?.({ data: TAKE } as MessageEvent, second as never); // the other tab's request
+    handlers.onMessage?.({ data: JSON.stringify({ type: "data", payload: "after" }) } as MessageEvent, first as never);
+    expect(pm.__mocks.write).toHaveBeenCalledTimes(1);
+    expect(readSent(first).map((m) => (m as { type: string }).type)).toContain("read_only");
   });
 });

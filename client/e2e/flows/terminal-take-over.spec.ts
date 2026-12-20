@@ -89,7 +89,8 @@ test.describe("terminal take over (FR-01.28)", () => {
       await expect(roleOf(pageB)).toHaveAttribute("data-role", "writer", { timeout: 10_000 });
       await expect(roleOf(page)).toHaveAttribute("data-role", "reader", { timeout: 10_000 });
       await expect(pageB.getByTestId("embedded-terminal-readonly")).toHaveCount(0);
-      await expect(page.getByTestId("terminal-take-over")).toBeVisible({ timeout: 10_000 });
+      // A demotion arms the notice at once (no 1500 ms attach grace).
+      await expect(page.getByTestId("terminal-take-over")).toBeVisible({ timeout: 1_200 });
 
       // AC-2: B's typing reaches the pty and shows on both pages.
       await typeLine(pageB, "echo TOOK_B_MARK");
