@@ -59,7 +59,7 @@ describe("view switch texts (unit 4, R-8, R-14)", () => {
   // @covers FR-01.86
   it("the chat limit has its own texts: made room, taken by an assistant, too many chats", () => {
     expect(endText("made_room")).toMatch(/make room.*Send a message to continue/);
-    expect(endText("task_taken")).toMatch(/assistant took over/);
+    expect(endText("task_taken")).toMatch(/no longer run as a chat \(an assistant or another runtime took it over\)/);
     expect(errorText("too_many_chats")).toMatch(/wait for one to finish or stop one/i);
   });
 

@@ -42,10 +42,10 @@ const open = async (page: Page, taskId: string) => {
 };
 
 test.describe("a limit on chats running at once", () => {
-  test.skip(process.env.SHIPWRIGHT_CHAT_MAX_PROCESSES !== "1", "needs SHIPWRIGHT_CHAT_MAX_PROCESSES=1 in the environment of the command that starts the isolated stack");
+  test.skip(process.env.SHIPWRIGHT_CHAT_MAX_PROCESSES !== "1", "skipped: run with SHIPWRIGHT_CHAT_MAX_PROCESSES=1 in the environment of the command that starts the isolated stack");
 
   // @covers FR-01.86
-  test("with the limit at 1, the second task's chat makes room: the first page says so and a message there continues it", async ({ browser, request }) => {
+  test("with the limit at 1, the second task's chat makes room: the first page keeps saying so, also after a reload, and a message there continues it", async ({ browser, request }) => {
     test.setTimeout(150_000);
     const cwdA = await makeTaskCwd("chat-limit-a-");
     const cwdB = await makeTaskCwd("chat-limit-b-");
@@ -66,21 +66,25 @@ test.describe("a limit on chats running at once", () => {
 
       // The second chat starts at the limit: the resting chat of A ends to make room.
       await open(pageB, taskB);
-      // The page of A shows the notice only until it has reconnected to the new session: watch for it from before the start.
-      const sawMadeRoom = pageA.getByTestId("chat-ended").filter({ hasText: /stopped to make room for another one/i }).waitFor({ timeout: 30_000 });
       await say(pageB, "hello");
       await expect(pageB.getByTestId("chat-text").last()).toContainText("Hello from the stand-in", { timeout: 20_000 });
-      await sawMadeRoom;
-      await expect(pageB.getByTestId("chat-ended")).toHaveCount(0);
+      const madeRoom = /stopped to make room for another one/i;
+      // The hint stays: on the open page of A after B has answered, and after a reload of A's page, below the earlier conversation.
+      await expect(pageA.getByText(madeRoom)).toHaveCount(1, { timeout: 20_000 });
+      await expect(pageA.getByTestId("chat-user")).toHaveCount(1);
+      await pageA.reload();
+      await expect(pageA.getByTestId("chat-pane")).toBeVisible();
+      await expect(pageA.getByTestId("chat-user")).toHaveCount(1, { timeout: 20_000 });
+      await expect(pageA.getByText(madeRoom)).toHaveCount(1, { timeout: 20_000 });
+      await expect(pageB.getByText(madeRoom)).toHaveCount(0);
 
       // A message in A continues A, and now B is the one that makes room.
-      await expect(pageA.getByTestId("chat-ended")).toHaveCount(0, { timeout: 20_000 });
-      await expect(pageA.getByTestId("chat-user")).toHaveCount(1, { timeout: 20_000 });
+      await expect(pageA.getByTestId("chat-input")).toBeEnabled({ timeout: 15_000 });
       await say(pageA, "second question");
       await expect(pageA.getByTestId("chat-text").last()).toContainText("echo: second question", { timeout: 20_000 });
       await expect(pageA.getByTestId("chat-user")).toHaveCount(2);
-      // B's chat was ended in its turn; its page has reconnected to a new session that still shows its conversation.
-      await expect(pageB.getByTestId("chat-user")).toHaveCount(1, { timeout: 20_000 });
+      await expect(pageB.getByText(madeRoom)).toHaveCount(1, { timeout: 20_000 });
+      await expect(pageB.getByTestId("chat-user")).toHaveCount(1);
       await expect(pageB.getByTestId("chat-text")).toHaveCount(1);
     } finally {
       await ctx.close().catch(() => undefined);

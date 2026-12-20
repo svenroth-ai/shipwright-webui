@@ -15,7 +15,8 @@ import { checkStart, type StartPlan } from "./chat-checks.js";
 import { endText } from "./chat-end-text.js";
 import { CommandMemory } from "./chat-command-memory.js";
 import { taskImageOk } from "./chat-image-check.js";
-import { isLiveEntry, newEntry, type Entry } from "./chat-manager-entry.js";
+import { EndedHints } from "./chat-ended-hint.js";
+import { isLiveEntry, newEntry, writeLine, type Entry } from "./chat-manager-entry.js";
 import { OwnExitLedger } from "./chat-own-exit.js";
 import type { ChatDeps } from "./chat-deps.js";
 import { parseCliLine } from "./chat-protocol.js";
@@ -37,6 +38,8 @@ export class ChatManager {
   private readonly reaper: IdleReaper;
   /** The last command list per folder (unit 3b, E-6). */
   private readonly memory = new CommandMemory();
+  /** Why a chat was ended from outside (made room, idle), until its next spawn: the next entry shows it (AC-2). Not kept across a restart. */
+  private readonly hints = new EndedHints();
 
   constructor(private readonly deps: ChatDeps) {
     this.ownExit = new OwnExitLedger(deps);
@@ -100,7 +103,7 @@ export class ChatManager {
   private entry(taskId: string): Entry {
     let e = this.entries.get(taskId);
     if (!e) {
-      e = newEntry(this.deps, this.memory, taskId);
+      e = newEntry(this.deps, this.memory, taskId, () => this.hints.itemOf(taskId));
       this.entries.set(taskId, e);
     }
     return e;
@@ -117,7 +120,7 @@ export class ChatManager {
       await handleClientFrame({
         session: e.session,
         ensureProcess: () => this.ensureProcess(e),
-        write: (line) => this.write(e, line),
+        write: (line) => writeLine(e, line),
         imageOk: (p) => taskImageOk(this.deps, taskId, p),
         end: () => this.endTask(taskId, "stopped"),
         hasProcess: () => e.proc !== null && !e.proc.hasExited,
@@ -144,20 +147,10 @@ export class ChatManager {
       busy: () => (e.proc !== null && !e.proc.hasExited) || e.starting !== null,
       ensureProcess: () => this.ensureProcess(e),
       freshSpawn: () => e.freshSpawn,
-      write: (line) => this.write(e, line),
+      write: (line) => writeLine(e, line),
       end: () => this.endTask(taskId, "stopped"),
       tidy: () => this.dropIfIdle(e),
     }, text);
-  }
-
-  private write(e: Entry, line: string): void {
-    if (!e.proc) throw new ChatRefusal("process_ended");
-    try {
-      e.proc.write(line);
-    } catch (err) {
-      e.session.end("process_ended", "The Claude process is gone.");
-      throw err;
-    }
   }
 
   /** Single-flight start: a second caller waits for the first (AC-2). */
@@ -242,6 +235,7 @@ export class ChatManager {
       throw new ChatRefusal("spawn_failed", String((err as Error).message ?? err).slice(0, 200));
     }
     e.proc = proc;
+    this.hints.forget(e.taskId);
     try { proc.write(e.session.requestCommands()); } catch { e.session.cancelCommands(); /* a dead child shows on the first message; the list is only a convenience (E-1) */ }
     e.freshSpawn = planOf(plan.task, plan.sessionExists) === "fresh"; // a fork resumes the parent's history: no start text goes in
     e.kills = 0; // the cap is per child
@@ -271,6 +265,7 @@ export class ChatManager {
 
   /** End the chat of a task: tell its clients why, kill the process tree (E-12). Safe when there is none. */
   endTask(taskId: string, reason: ChatEndReason): void {
+    this.hints.note(taskId, reason);
     const e = this.entries.get(taskId);
     if (!e) return;
     e.session.end(reason, endText(reason));

@@ -57,7 +57,7 @@ export const END_TEXT: Record<ChatEndReason, string> = {
   session_switched: "Claude switched to another session, so this chat was stopped. The task keeps its history.",
   view_switched: "This task was switched to the terminal, so the chat was stopped.",
   made_room: "This chat was stopped to make room for another one. Send a message to continue.",
-  task_taken: "An assistant took over this task, so the chat was stopped.",
+  task_taken: "This task is no longer run as a chat (an assistant or another runtime took it over), so the chat was stopped.",
 };
 
 export const PASTE_TEXT: Record<string, string> = {

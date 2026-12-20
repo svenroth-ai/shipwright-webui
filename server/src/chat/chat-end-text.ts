@@ -11,7 +11,7 @@ export function endText(reason: ChatEndReason): string | undefined {
     case "view_switched": return "The task was switched to the terminal, so the chat was stopped.";
     case "session_switched": return SESSION_SWITCHED_TEXT;
     case "made_room": return "This chat was stopped to make room for another one. Send a message to continue.";
-    case "task_taken": return "An assistant took over this task, so the chat was stopped.";
+    case "task_taken": return "This task is no longer run as a chat (an assistant or another runtime took it over), so the chat was stopped.";
     default: return undefined;
   }
 }
