@@ -74,7 +74,7 @@ export interface TerminalRoutesDeps {
   ptyManager: PtyManager;
   upgradeWebSocket: UpgradeWebSocket<WebSocket, { onError: (err: unknown) => void }>;
   /** Allowed Origin header values for the WS upgrade. */
-  allowedOrigins?: (origin: string | null) => boolean;
+  allowedOrigins?: (origin: string | null, c: import("hono").Context) => boolean;
   /**
    * Shell resolver — defaults to pwsh.exe on win32, $SHELL || /bin/bash
    * elsewhere. Can be overridden for tests. Returned value MUST be on
@@ -473,7 +473,7 @@ export function createTerminalRoutes(deps: TerminalRoutesDeps) {
         const taskId = c.req.param("taskId");
         if (!taskId) throw new Error("missing_task_id");
         const origin = c.req.header("origin") ?? null;
-        if (!allowedOrigins(origin)) {
+        if (!allowedOrigins(origin, c)) {
           throw new Error("origin_not_allowed"); // upgrade rejection: the client sees the socket close at once
         }
         const task = store.get(taskId);

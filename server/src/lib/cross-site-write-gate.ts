@@ -1,36 +1,33 @@
 /*
- * cross-site-write-gate.ts - the gate in front of every state-changing API
- * request (FR-01.31, iterate-2026-12-20-terminal-routes-same-origin).
+ * cross-site-write-gate.ts - the gates in front of every state-changing API request and the terminal's WebSocket
+ * upgrade (FR-01.31, iterate-2026-12-20-terminal-routes-same-origin).
  *
- * Why: CORS decides who may READ an answer and blocks requests that need a
- * preflight. A "simple" request (a body-less POST, a text/plain body, a form
- * or multipart body) needs none, so a page of another site reaches the
- * handler. Most handlers do not look at the caller, so the gate does it once.
+ * Why: CORS decides who may READ an answer and blocks requests that need a preflight. A "simple" request (a
+ * body-less POST, a text/plain body, a form or multipart body) needs none, so a page of another site reaches the
+ * handler. The trusted-origin policy trusts whole families (every port on this computer, every *.ts.net host, under
+ * `any` everything), so "trusted" is not "the WebUI's own page". Most handlers do not look at the caller; this does.
  *
- * Rule (only for a method other than GET, HEAD, OPTIONS; mounted after CORS,
- * decided with the SAME trusted-origin policy object CORS uses):
- *   1. Neither `Origin` nor `Sec-Fetch-Site`: PASS. A browser sends `Origin`
- *      on every such request of a page, so this is a local program (a
- *      script, the Leadwright service, a test). No header check can stop a
- *      program that can set headers, so refusing it would only break callers.
+ * Rule (a method other than GET, HEAD, OPTIONS, compared exactly, so a custom or odd-cased method is gated):
+ *   1. Neither `Origin` nor `Sec-Fetch-Site`: PASS. A browser sends `Origin` on every such request of a page, so this
+ *      is a local program (script, Leadwright service, test); no header check can stop a program that sets headers.
  *   2. `Sec-Fetch-Site` but no `Origin`: refused (`origin_missing`).
- *   3. An `Origin` passes only when `policy.isAllowed(origin)` (`null`, the
- *      empty value and a malformed value are not trusted: `origin_untrusted`).
- *   4. Under the policy mode `any` the Origin proves nothing, so the request
- *      must also be same-origin: `Sec-Fetch-Site: same-origin`
- *      (else `not_same_origin`), or, when the browser sent no
- *      `Sec-Fetch-Site` (plain http from another device), the Origin's host
- *      and port equal the request's `Host` (else `origin_host_mismatch`).
- *      The Vite dev proxy rewrites `Host` (`changeOrigin`) and records the
- *      original in `X-Forwarded-Host` (`xfwd`), so that value counts too.
- * A refusal is 403 `{ error: "cross_site_write_refused", reason }` before any
- * handler runs. Not an authentication: a deliberate caller can set any header.
+ *   3. An `Origin` the policy does not trust (`policy.isAllowed`; `null`, empty, malformed): `origin_untrusted`.
+ *   4. A trusted Origin must also be the WebUI's own page: `Sec-Fetch-Site: same-origin` (else `not_same_origin`);
+ *      without `Sec-Fetch-Site` (plain http from another device) an own origin (`policy.isOwnOrigin`) or an Origin
+ *      whose host and port equal `Host` (else `origin_not_own`). With the Vite dev server in front (`viteDev`) the
+ *      proxy rewrites `Host` and keeps the original in `X-Forwarded-Host`, which counts then and only then.
+ *   5. A CORS preflight asking to send an `x-forwarded-*` header is refused BEFORE cors answers it
+ *      (`forwarded_header_requested`), so a foreign page can never send that header.
+ * A refusal is 403 `{ error: "cross_site_write_refused", reason }` before any handler, and in the request log.
+ * The terminal upgrade (a GET that gives keyboard input to a shell) applies rules 2 to 4 and still refuses a missing
+ * Origin. Not an authentication: a deliberate caller can set any header.
  */
-import type { MiddlewareHandler } from "hono";
+import { Hono, type Context, type MiddlewareHandler } from "hono";
+import { cors } from "hono/cors";
 
 import type { TrustedOriginPolicy } from "./resolveTrustedOrigins.js";
 
-export const CROSS_SITE_WRITE_REFUSALS = ["origin_missing", "origin_untrusted", "not_same_origin", "origin_host_mismatch"] as const;
+export const CROSS_SITE_WRITE_REFUSALS = ["origin_missing", "origin_untrusted", "not_same_origin", "origin_not_own", "forwarded_header_requested"] as const;
 export type CrossSiteWriteRefusal = (typeof CROSS_SITE_WRITE_REFUSALS)[number];
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
@@ -42,7 +39,6 @@ export interface WriteRequestHeaders {
   forwardedHost?: string | undefined;
 }
 
-/** `host:port` of a Host header value, normalised to hostname + port (scheme default port is ""), or null when unreadable. */
 function hostParts(value: string): { hostname: string; port: string } | null {
   try {
     const u = new URL(`http://${value.trim()}`);
@@ -66,31 +62,67 @@ function originMatchesHost(origin: string, hosts: readonly (string | undefined)[
   });
 }
 
-/** Pure decision: `undefined` passes, otherwise the closed-vocabulary reason. */
-export function decideCrossSiteWrite(method: string, headers: WriteRequestHeaders, policy: TrustedOriginPolicy): CrossSiteWriteRefusal | undefined {
-  if (SAFE_METHODS.has(method.toUpperCase())) return undefined;
+/** Rules 2 to 4 for a request that carries an Origin or Sec-Fetch-Site: `undefined` = the WebUI's own page. */
+function decideOwnPage(headers: WriteRequestHeaders, policy: TrustedOriginPolicy, viteDev: boolean): CrossSiteWriteRefusal | undefined {
   const { origin, secFetchSite: site } = headers;
-  if (origin === undefined && site === undefined) return undefined;
   if (origin === undefined) return "origin_missing";
   if (!policy.isAllowed(origin)) return "origin_untrusted";
-  if (policy.mode !== "any") return undefined;
   if (site !== undefined) return site === "same-origin" ? undefined : "not_same_origin";
-  return originMatchesHost(origin, [headers.host, headers.forwardedHost]) ? undefined : "origin_host_mismatch";
+  if (policy.isOwnOrigin(origin)) return undefined;
+  return originMatchesHost(origin, [headers.host, viteDev ? headers.forwardedHost : undefined]) ? undefined : "origin_not_own";
 }
 
-export function createCrossSiteWriteGate(policy: TrustedOriginPolicy): MiddlewareHandler {
+/** Pure decision for an HTTP request: `undefined` passes, otherwise the closed-vocabulary reason. */
+export function decideCrossSiteWrite(method: string, headers: WriteRequestHeaders, policy: TrustedOriginPolicy, viteDev: boolean): CrossSiteWriteRefusal | undefined {
+  if (SAFE_METHODS.has(method)) return undefined;
+  if (headers.origin === undefined && headers.secFetchSite === undefined) return undefined;
+  return decideOwnPage(headers, policy, viteDev);
+}
+
+function readHeaders(c: Context): WriteRequestHeaders {
+  return { origin: c.req.header("origin"), secFetchSite: c.req.header("sec-fetch-site"), host: c.req.header("host"), forwardedHost: c.req.header("x-forwarded-host") };
+}
+
+const refuse = (c: Context, reason: CrossSiteWriteRefusal) => c.json({ error: "cross_site_write_refused", reason }, 403);
+
+export function createCrossSiteWriteGate(policy: TrustedOriginPolicy, viteDev: boolean): MiddlewareHandler {
   return async (c, next) => {
-    const reason = decideCrossSiteWrite(
-      c.req.method,
-      {
-        origin: c.req.header("origin"),
-        secFetchSite: c.req.header("sec-fetch-site"),
-        host: c.req.header("host"),
-        forwardedHost: c.req.header("x-forwarded-host"),
-      },
-      policy,
-    );
-    if (reason !== undefined) return c.json({ error: "cross_site_write_refused", reason }, 403);
+    const reason = decideCrossSiteWrite(c.req.method, readHeaders(c), policy, viteDev);
+    return reason === undefined ? next() : refuse(c, reason);
+  };
+}
+
+/** Rule 5: a preflight that asks to send an x-forwarded-* header never reaches cors. */
+export function createForwardedPreflightGuard(): MiddlewareHandler {
+  return async (c, next) => {
+    if (c.req.method === "OPTIONS" && (c.req.header("access-control-request-headers") ?? "").toLowerCase().includes("x-forwarded-")) {
+      return refuse(c, "forwarded_header_requested");
+    }
     return next();
   };
+}
+
+/**
+ * Rule 7: the terminal upgrade's origin check, `(origin, context) => allowed`. A missing Origin is refused (as
+ * before); otherwise rules 2 to 4 decide with the handshake's own headers.
+ */
+export function createTerminalUpgradeOriginCheck(policy: TrustedOriginPolicy, viteDev: boolean): (origin: string | null, c: Context) => boolean {
+  return (origin, c) => origin !== null && decideOwnPage({ ...readHeaders(c), origin }, policy, viteDev) === undefined;
+}
+
+export interface CrossSiteGateOptions {
+  viteDev: boolean;
+  /** The request logger, mounted first so a refusal (also a refused preflight) is logged. */
+  requestLogger: MiddlewareHandler;
+}
+
+/**
+ * The ONE wiring (index.ts calls it, the tests call it): request log, the x-forwarded preflight guard, cors (the
+ * same policy decides who may read), then the gate. Routes are registered after it.
+ */
+export function mountCrossSiteGates(app: Hono, policy: TrustedOriginPolicy, options: CrossSiteGateOptions): void {
+  app.use("*", options.requestLogger);
+  app.use("/api/*", createForwardedPreflightGuard());
+  app.use("*", cors({ origin: (origin) => (origin && policy.isAllowed(origin) ? origin : null) }));
+  app.use("/api/*", createCrossSiteWriteGate(policy, options.viteDev));
 }

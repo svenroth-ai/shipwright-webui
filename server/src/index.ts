@@ -15,7 +15,6 @@
  */
 
 import { Hono } from "hono";
-import { cors } from "hono/cors";
 import { createStaticDelivery } from "./core/static-delivery.js";
 import { serve } from "@hono/node-server";
 import fs from "fs";
@@ -30,7 +29,7 @@ import { selectPtySpawn } from "./pty-host/select-pty-spawn.js";
 import { formatBindError } from "./lib/bind-errors.js";
 import { resolveHonoHost } from "./lib/resolveHonoHost.js";
 import { resolveTrustedOrigins } from "./lib/resolveTrustedOrigins.js";
-import { createCrossSiteWriteGate } from "./lib/cross-site-write-gate.js";
+import { createTerminalUpgradeOriginCheck, mountCrossSiteGates } from "./lib/cross-site-write-gate.js";
 import { errorHandler } from "./middleware/error-handler.js";
 import { requestLogger } from "./middleware/logger.js";
 import { ProjectManager, type ProjectManagerDeps } from "./core/project-manager.js";
@@ -110,9 +109,7 @@ const corsOriginPolicy = resolveTrustedOrigins(
   tailscaleExecForOrigin,
   { viteDev: process.argv.includes("--vite-dev") }, // WU 4A3: only `npm run dev` (Vite in front) passes it; unlike an env var, .env.local and child processes cannot set it
 );
-app.use("*", cors({ origin: (origin) => (origin && corsOriginPolicy.isAllowed(origin) ? origin : null) }));
-app.use("/api/*", createCrossSiteWriteGate(corsOriginPolicy)); // FR-01.31: after CORS, before any route
-app.use("*", requestLogger);
+mountCrossSiteGates(app, corsOriginPolicy, { viteDev: process.argv.includes("--vite-dev"), requestLogger }); // FR-01.31: log, x-forwarded preflight guard, CORS, cross-site gate (lib/cross-site-write-gate.ts)
 app.onError(errorHandler);
 
 app.get("/api/health", (c) =>
@@ -765,7 +762,7 @@ if (isMainModule) {
         // Iterate v0.8.2 AC-9 — retention + dir surfaced in `ready`.
         retentionDays: config.terminalScrollbackTtlDays,
         scrollbackDirHint: config.terminalScrollbackDir,
-        allowedOrigins: corsOriginPolicy.isAllowed,
+        allowedOrigins: createTerminalUpgradeOriginCheck(corsOriginPolicy, process.argv.includes("--vite-dev")), // FR-01.31 rule 7: the handshake must come from the WebUI's own page
         centralRootFor: (t) => centralRootForTask(t, () => projectManager.getAll()),
         getProjectById: (id) => { const p = projectManager.getById(id); return p && !p.synthesized ? { id: p.id, name: p.name, path: p.path, profile: p.profile, shared: p.shared } : undefined; }, // FR-01.86 E-11: the prewarm reads the task's stored action
       })(app);
