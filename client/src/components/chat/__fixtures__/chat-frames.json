@@ -36,6 +36,42 @@
    "seq": 2
   },
   {
+   "type": "commands",
+   "commands": [
+    {
+     "name": "compact",
+     "description": "Summarise the conversation",
+     "argumentHint": "[focus]",
+     "kind": "builtin"
+    },
+    {
+     "name": "context",
+     "description": "Show the context usage",
+     "argumentHint": "",
+     "kind": "builtin"
+    },
+    {
+     "name": "demo:review",
+     "description": "A plugin command",
+     "argumentHint": "",
+     "kind": "skill"
+    },
+    {
+     "name": "my-skill",
+     "description": "A skill with a hint",
+     "argumentHint": "<topic>",
+     "kind": "skill"
+    },
+    {
+     "name": "project-cmd",
+     "description": "The project's own command",
+     "argumentHint": "",
+     "kind": "project"
+    }
+   ],
+   "seq": 3
+  },
+  {
    "type": "status",
    "meta": {
     "taskId": "t1",
@@ -45,7 +81,7 @@
     "sessionId": 0,
     "unknownLines": 0
    },
-   "seq": 3
+   "seq": 4
   },
   {
    "type": "status",
@@ -57,7 +93,7 @@
     "sessionId": 0,
     "unknownLines": 0
    },
-   "seq": 4
+   "seq": 5
   },
   {
    "type": "item_added",
@@ -67,36 +103,27 @@
     "text": "",
     "done": false
    },
-   "seq": 5
-  },
-  {
-   "type": "item_updated",
-   "id": "msg_0001:0",
-   "kind": "assistant_text",
-   "appendText": "Hello fr",
    "seq": 6
   },
   {
    "type": "item_updated",
    "id": "msg_0001:0",
    "kind": "assistant_text",
-   "appendText": "om the s",
+   "appendText": "Hello fr",
    "seq": 7
   },
   {
    "type": "item_updated",
    "id": "msg_0001:0",
    "kind": "assistant_text",
-   "appendText": "tand-in",
+   "appendText": "om the s",
    "seq": 8
   },
   {
    "type": "item_updated",
    "id": "msg_0001:0",
    "kind": "assistant_text",
-   "patch": {
-    "done": true
-   },
+   "appendText": "tand-in",
    "seq": 9
   },
   {
@@ -107,6 +134,15 @@
     "done": true
    },
    "seq": 10
+  },
+  {
+   "type": "item_updated",
+   "id": "msg_0001:0",
+   "kind": "assistant_text",
+   "patch": {
+    "done": true
+   },
+   "seq": 11
   },
   {
    "type": "turn_end",
@@ -120,7 +156,7 @@
    },
    "costUsd": 0.001,
    "durationMs": 0,
-   "seq": 11
+   "seq": 12
   },
   {
    "type": "status",
@@ -132,7 +168,7 @@
     "sessionId": 0,
     "unknownLines": 0
    },
-   "seq": 12
+   "seq": 13
   },
   {
    "type": "item_added",
@@ -142,7 +178,7 @@
     "text": "write",
     "ts": 0
    },
-   "seq": 13
+   "seq": 14
   },
   {
    "type": "status",
@@ -154,7 +190,7 @@
     "sessionId": 0,
     "unknownLines": 0
    },
-   "seq": 14
+   "seq": 15
   },
   {
    "type": "status",
@@ -166,7 +202,7 @@
     "sessionId": 0,
     "unknownLines": 0
    },
-   "seq": 15
+   "seq": 16
   },
   {
    "type": "item_added",
@@ -187,7 +223,7 @@
      }
     ]
    },
-   "seq": 16
+   "seq": 17
   },
   {
    "type": "item_updated",
@@ -196,7 +232,7 @@
    "patch": {
     "state": "allowed"
    },
-   "seq": 17
+   "seq": 18
   },
   {
    "type": "item_added",
@@ -210,7 +246,7 @@
     },
     "status": "running"
    },
-   "seq": 18
+   "seq": 19
   },
   {
    "type": "item_updated",
@@ -220,7 +256,7 @@
     "status": "done",
     "result": "File created"
    },
-   "seq": 19
+   "seq": 20
   },
   {
    "type": "item_added",
@@ -230,36 +266,27 @@
     "text": "",
     "done": false
    },
-   "seq": 20
-  },
-  {
-   "type": "item_updated",
-   "id": "msg_0006:0",
-   "kind": "assistant_text",
-   "appendText": "wri",
    "seq": 21
   },
   {
    "type": "item_updated",
    "id": "msg_0006:0",
    "kind": "assistant_text",
-   "appendText": "tte",
+   "appendText": "wri",
    "seq": 22
   },
   {
    "type": "item_updated",
    "id": "msg_0006:0",
    "kind": "assistant_text",
-   "appendText": "n",
+   "appendText": "tte",
    "seq": 23
   },
   {
    "type": "item_updated",
    "id": "msg_0006:0",
    "kind": "assistant_text",
-   "patch": {
-    "done": true
-   },
+   "appendText": "n",
    "seq": 24
   },
   {
@@ -270,6 +297,15 @@
     "done": true
    },
    "seq": 25
+  },
+  {
+   "type": "item_updated",
+   "id": "msg_0006:0",
+   "kind": "assistant_text",
+   "patch": {
+    "done": true
+   },
+   "seq": 26
   },
   {
    "type": "turn_end",
@@ -283,7 +319,7 @@
    },
    "costUsd": 0.001,
    "durationMs": 0,
-   "seq": 26
+   "seq": 27
   },
   {
    "type": "status",
@@ -295,7 +331,7 @@
     "sessionId": 0,
     "unknownLines": 0
    },
-   "seq": 27
+   "seq": 28
   },
   {
    "type": "item_added",
@@ -305,7 +341,7 @@
     "text": "ask",
     "ts": 0
    },
-   "seq": 28
+   "seq": 29
   },
   {
    "type": "status",
@@ -317,7 +353,7 @@
     "sessionId": 0,
     "unknownLines": 0
    },
-   "seq": 29
+   "seq": 30
   },
   {
    "type": "status",
@@ -329,7 +365,7 @@
     "sessionId": 0,
     "unknownLines": 0
    },
-   "seq": 30
+   "seq": 31
   },
   {
    "type": "item_added",
@@ -355,7 +391,7 @@
     ],
     "state": "pending"
    },
-   "seq": 31
+   "seq": 32
   },
   {
    "type": "item_updated",
@@ -367,7 +403,7 @@
      "Which colour?": "Green"
     }
    },
-   "seq": 32
+   "seq": 33
   },
   {
    "type": "item_added",
@@ -377,36 +413,27 @@
     "text": "",
     "done": false
    },
-   "seq": 33
-  },
-  {
-   "type": "item_updated",
-   "id": "msg_0009:0",
-   "kind": "assistant_text",
-   "appendText": "you chose {\"",
    "seq": 34
   },
   {
    "type": "item_updated",
    "id": "msg_0009:0",
    "kind": "assistant_text",
-   "appendText": "Which colour",
+   "appendText": "you chose {\"",
    "seq": 35
   },
   {
    "type": "item_updated",
    "id": "msg_0009:0",
    "kind": "assistant_text",
-   "appendText": "?\":\"Green\"}",
+   "appendText": "Which colour",
    "seq": 36
   },
   {
    "type": "item_updated",
    "id": "msg_0009:0",
    "kind": "assistant_text",
-   "patch": {
-    "done": true
-   },
+   "appendText": "?\":\"Green\"}",
    "seq": 37
   },
   {
@@ -419,6 +446,15 @@
    "seq": 38
   },
   {
+   "type": "item_updated",
+   "id": "msg_0009:0",
+   "kind": "assistant_text",
+   "patch": {
+    "done": true
+   },
+   "seq": 39
+  },
+  {
    "type": "turn_end",
    "ok": true,
    "subtype": "success",
@@ -430,7 +466,7 @@
    },
    "costUsd": 0.001,
    "durationMs": 0,
-   "seq": 39
+   "seq": 40
   },
   {
    "type": "status",
@@ -442,7 +478,7 @@
     "sessionId": 0,
     "unknownLines": 0
    },
-   "seq": 40
+   "seq": 41
   },
   {
    "type": "item_added",
@@ -452,7 +488,7 @@
     "text": "plan",
     "ts": 0
    },
-   "seq": 41
+   "seq": 42
   },
   {
    "type": "status",
@@ -464,7 +500,7 @@
     "sessionId": 0,
     "unknownLines": 0
    },
-   "seq": 42
+   "seq": 43
   },
   {
    "type": "status",
@@ -476,7 +512,7 @@
     "sessionId": 0,
     "unknownLines": 0
    },
-   "seq": 43
+   "seq": 44
   },
   {
    "type": "item_added",
@@ -489,7 +525,7 @@
     },
     "state": "pending"
    },
-   "seq": 44
+   "seq": 45
   },
   {
    "type": "item_updated",
@@ -498,7 +534,7 @@
    "patch": {
     "state": "approved"
    },
-   "seq": 45
+   "seq": 46
   },
   {
    "type": "item_added",
@@ -508,36 +544,27 @@
     "text": "",
     "done": false
    },
-   "seq": 46
-  },
-  {
-   "type": "item_updated",
-   "id": "msg_0012:0",
-   "kind": "assistant_text",
-   "appendText": "plan ",
    "seq": 47
   },
   {
    "type": "item_updated",
    "id": "msg_0012:0",
    "kind": "assistant_text",
-   "appendText": "appro",
+   "appendText": "plan ",
    "seq": 48
   },
   {
    "type": "item_updated",
    "id": "msg_0012:0",
    "kind": "assistant_text",
-   "appendText": "ved",
+   "appendText": "appro",
    "seq": 49
   },
   {
    "type": "item_updated",
    "id": "msg_0012:0",
    "kind": "assistant_text",
-   "patch": {
-    "done": true
-   },
+   "appendText": "ved",
    "seq": 50
   },
   {
@@ -548,6 +575,15 @@
     "done": true
    },
    "seq": 51
+  },
+  {
+   "type": "item_updated",
+   "id": "msg_0012:0",
+   "kind": "assistant_text",
+   "patch": {
+    "done": true
+   },
+   "seq": 52
   },
   {
    "type": "turn_end",
@@ -561,7 +597,7 @@
    },
    "costUsd": 0.001,
    "durationMs": 0,
-   "seq": 52
+   "seq": 53
   },
   {
    "type": "status",
@@ -573,11 +609,81 @@
     "sessionId": 0,
     "unknownLines": 0
    },
-   "seq": 53
+   "seq": 54
+  },
+  {
+   "type": "item_added",
+   "item": {
+    "kind": "user",
+    "id": "u-5",
+    "text": "/compact",
+    "ts": 0
+   },
+   "seq": 55
+  },
+  {
+   "type": "status",
+   "meta": {
+    "taskId": "t1",
+    "status": "idle",
+    "model": "claude-fake-1",
+    "mode": "default",
+    "sessionId": 0,
+    "unknownLines": 0
+   },
+   "seq": 56
+  },
+  {
+   "type": "status",
+   "meta": {
+    "taskId": "t1",
+    "status": "running",
+    "model": "claude-fake-1",
+    "mode": "default",
+    "sessionId": 0,
+    "unknownLines": 0
+   },
+   "seq": 57
+  },
+  {
+   "type": "item_added",
+   "item": {
+    "kind": "notice",
+    "id": "n-1",
+    "text": "Conversation compacted",
+    "level": "info"
+   },
+   "seq": 58
+  },
+  {
+   "type": "turn_end",
+   "ok": true,
+   "subtype": "success",
+   "usage": {
+    "inputTokens": 10,
+    "outputTokens": 5,
+    "cacheReadTokens": 0,
+    "cacheCreationTokens": 0
+   },
+   "costUsd": 0.001,
+   "durationMs": 0,
+   "seq": 59
+  },
+  {
+   "type": "status",
+   "meta": {
+    "taskId": "t1",
+    "status": "idle",
+    "model": "claude-fake-1",
+    "mode": "default",
+    "sessionId": 0,
+    "unknownLines": 0
+   },
+   "seq": 60
   },
   {
    "type": "snapshot",
-   "seq": 53,
+   "seq": 60,
    "meta": {
     "taskId": "t1",
     "status": "idle",
@@ -696,6 +802,50 @@
      "id": "msg_0012:0",
      "text": "plan approved",
      "done": true
+    },
+    {
+     "kind": "user",
+     "id": "u-5",
+     "text": "/compact",
+     "ts": 0
+    },
+    {
+     "kind": "notice",
+     "id": "n-1",
+     "text": "Conversation compacted",
+     "level": "info"
+    }
+   ],
+   "commands": [
+    {
+     "name": "compact",
+     "description": "Summarise the conversation",
+     "argumentHint": "[focus]",
+     "kind": "builtin"
+    },
+    {
+     "name": "context",
+     "description": "Show the context usage",
+     "argumentHint": "",
+     "kind": "builtin"
+    },
+    {
+     "name": "demo:review",
+     "description": "A plugin command",
+     "argumentHint": "",
+     "kind": "skill"
+    },
+    {
+     "name": "my-skill",
+     "description": "A skill with a hint",
+     "argumentHint": "<topic>",
+     "kind": "skill"
+    },
+    {
+     "name": "project-cmd",
+     "description": "The project's own command",
+     "argumentHint": "",
+     "kind": "project"
     }
    ]
   }

@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "openai": {
+      "feedback": "- **Category** spec\n  **Severity** medium\n  **File** `server/src/chat/chat-command-state.ts:53`\n  **Finding** The engine emits and caches the `initialize` list before it has received the terminal-only names. A user can open the list during that interval, and a sibling task can copy the unfiltered list into its initial snapshot. That sibling can keep showing the terminal-only entry until its next snapshot. This violates AC-5, and the review test explicitly expects the transient exposure.\n  **Suggestion** Stage the `initialize` response until the first valid start line supplies the terminal filter, then emit and cache the filtered list. Test both arrival orders and attach a sibling between the two events.\n\n- **Category** bug\n  **Severity** medium\n  **File** `server/src/chat/chat-confirm.ts:55`\n  **Finding** A command queued behind a running turn remains marked as waiting if its own turn has no confirming replay and its result omits `local_command`. The stand-in produces exactly this sequence for queued `/context` and `/compact`. The queued-local-command test adds `local_command` by hand, so it misses the failure against the stand-in.\n  **Suggestion** Track enough turn ownership to confirm a queued local command when its own turn completes without that optional field. Add an engine test that queues each command during a slow stand-in turn and verifies that its waiting flag clears after its own result.\n\n- **Category** edge-case\n  **Severity** low\n  **File** `client/src/styles/chat.css:133`\n  **Finding** A valid 120-character command name can overflow a phone-width row and overlap its kind label. The name and argument hint are both nonwrapping flex children with automatic minimum widths, while only the description can shrink and ellipsize.\n  **Suggestion** Let the name and hint shrink and truncate within the row, preserving the kind label and full accessible text. Cover a maximum-length name and hint in the phone browser test.\n\n**Overall assessment** Ship-with-fixes. The command picker is in place, but terminal-only entries can reach users and completed commands can still appear queued. This was a static review of the supplied diff because the workspace blocked command execution.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    },
+    "glm": {
+      "feedback": "## Findings\n\n- Category: edge-case\n- Severity: low\n- File: `server/src/chat/chat-clear-check.ts:14-16`\n- Finding: The clear-refusal tokenises with `/\\s/` and `trimStart()`, which match only ASCII whitespace. A message like `\"/clear\\u00A0\"` or `\"/clear\\u3000now\"` (non-breaking or ideographic space) yields the token `\"clear\\u00A0\"`/`\"clear\\u3000now\"`, fails the check on both lines of E-8, and is written to the CLI \u2014 which does its own tokenisation and would clear the session, silently ending the chat via the `session_switched` path rather than being refused. The spec calls the check \"the one command that would detach the task... is refused\"; a refusal that can be bypassed by an invisible whitespace character is a (narrow) hole. The damage is bounded: the session-id check (E-7) still ends the chat safely with the explanatory text, so this is a UX/spec gap, not data loss.\n- Suggestion: Split on `/[\\s\\u00A0\\u1680\\u180E\\u2000-\\u200B\\u202F\\u205F\\u3000\\uFEFF]+/` (or simply `/[^\\S]*\\s/`-equivalent Unicode-aware split) and trim with a Unicode-aware trim, so the first token is `/clear` in either case.\n\n- Category: bug\n- Severity: low\n- File: `server/src/chat/chat-frames.ts:27`\n- Finding: `assertNotClear` runs before the duplicate-`clientId` check. A retried send of a refused `/clear` (a client retrying after a lost acknowledgement) produces a fresh `session_clear_refused` error frame each time instead of being deduped silently like every other retried send. Cosmetic, but it breaks the \"same send arriving twice is dropped (D-1)\" invariant for this one code path and could re-show the refusal notice on a flaky socket.\n- Suggestion: Move `assertNotClear` after the `hasAccepted(frame.clientId)` dedupe check (it must stay before process-ensure and the busy check, which it does either way).\n\n- Category: edge-case\n- Severity: low\n- File: `client/src/components/chat/useSlashSuggest.ts:29-31`\n- Finding: `setCursor` is called during render (the render-phase-update pattern). This is legal React, but `move` is rebuilt every render from the current `matches`; if a `commands` frame from the server shrinks the list between the keydown dispatch and the state update there is no issue (React batches), so this is fine \u2014 noted only to confirm it was checked, not a defect. No change needed.\n\n## Checked and clean\n\n- E-7 ordering: a start line with `session_id: null` still yields `chat_cli_incompatible` (covered by `chat-commands.review.test.ts`), and the differing-id case ends with `session_switched`, kills the child, and carries the mirrored end text in both tables.\n- The `initialize` answer is the only source; `readCommands` reads only `response.commands`, and the leakage test (e-mail, path, pid, org, log spies) plus the fixture-sanitiser changes cover E-2/E-4/E-17.\n- The confirm ledger: non-replay lines and local-command echoes confirm nothing; turn-end confirms only an idle-sent head or a named local command; the \"matches nothing \u2192 oldest, only once per turn\" fallback is tested. The recorded fixture replays (compact, clear) and the interrupt probe are all exercised through the real parser.\n- Terminal-only names are dropped whichever of answer/start-line arrives first, and the folder memory stores the already-filtered list \u2014 both orderings tested.\n- Client: Escape is prevented and stopped, `aria` attributes match E-12 (no `aria-expanded`, no role switch), text is rendered literally (markup test), phone rows \u226544 px, and the short-screen test fails against a screen-relative height rule as designed.\n- No regressions found: the shared `initLine` session-id change is propagated (`TASK_UUID` re-exported, dedupe test updated), the fixture sequence numbers are consistently renumbered, and `ChatState` consumers all use `INITIAL_CHAT_STATE`.\n\nThe Unicode-whitespace bypass is the only finding with any behavioral consequence, and even it degrades to the safe `session_switched` end path rather than losing history. Everything else matches the acceptance criteria and engineering criteria as far as the diff can show.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "code",
+  "capture": {
+    "run_id": "iterate-2026-12-20-chat-commands-mission",
+    "at": "2026-12-20T01:27:53.677202+00:00"
+  },
+  "verdicts": {
+    "openai": "revise",
+    "glm": "approve"
+  },
+  "statuses": {
+    "openai": "success",
+    "glm": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=revise"
+  }
+}

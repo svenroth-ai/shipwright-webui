@@ -1,0 +1,49 @@
+{
+ "reviewer": "architecture-internal-reviewer",
+ "severity": "medium",
+ "findings": [
+  {
+   "category": "completeness",
+   "severity": "medium",
+   "finding": "setConfirmed overwrites the session id with whatever the start line reports (chat-session.ts:134-139); the refusal list covers only known names.",
+   "suggestion": "Make the session-id check firm; it is the actual guarantee."
+  },
+  {
+   "category": "smallest-option",
+   "severity": "medium",
+   "finding": "Option C was set aside without a probe; the engine already sends control requests on the same channel.",
+   "suggestion": "One live probe of an initialize request; if it answers with commands take C as source."
+  },
+  {
+   "category": "complexity-cost",
+   "severity": "low",
+   "finding": "A hand-kept list of built-in names goes stale with every CLI update.",
+   "suggestion": "Make the live contract detect unknown built-ins."
+  },
+  {
+   "category": "smallest-option",
+   "severity": "low",
+   "finding": "The per-folder memory is narrow but cheap.",
+   "suggestion": "Keep it; optionally seed from the project's action commands."
+  },
+  {
+   "category": "completeness",
+   "severity": "low",
+   "finding": "/model in the offered subset bypasses the model control.",
+   "suggestion": "Leave model out."
+  },
+  {
+   "category": "security",
+   "severity": "low",
+   "finding": "No authorization gap in the shape of A.",
+   "suggestion": "Keep names as text, with a test."
+  },
+  {
+   "category": "necessity",
+   "severity": "low",
+   "finding": "B, D and E are worse; the clear refusal and the session-id check are needed under every option.",
+   "suggestion": "Reject B, D, E."
+  }
+ ],
+ "summary": "Build it: option A is the right shape; the firm requirement is ending the chat on a foreign session id; probe option C first."
+}

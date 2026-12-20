@@ -8,15 +8,18 @@
  * Model and mode chips, the plus (image) button and the microphone each drop out without blocking
  * the conversation (E-21).
  */
-import { useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
 import { ArrowUp, Mic, Plus, Square, X } from "lucide-react";
 
-import type { ChatMeta, ChatMode } from "../../types/chatWire";
+import type { ChatCommand, ChatMeta, ChatMode } from "../../types/chatWire";
+import { ChatCommandMenu, optionId } from "./ChatCommandMenu";
 import { ChatChips } from "./ChatChips";
 import { ChatNotice } from "./ChatNotice";
 import { IMAGE_ACCEPT } from "./chatImages";
 import type { ChatDraft } from "./useChatDraft";
+import { pickedText } from "./slashSuggest";
 import { useChatSpeech, type SpeechEnv } from "./useChatSpeech";
+import { useSlashSuggest } from "./useSlashSuggest";
 
 export const START_CANCEL_AFTER_MS = 10_000;
 const MAX_FIELD_PX = 200;
@@ -24,6 +27,8 @@ const MAX_FIELD_PX = 200;
 interface Props {
   draft: ChatDraft;
   meta: ChatMeta | null;
+  /** The slash commands on offer (empty: no list is ever shown). */
+  commands?: ChatCommand[];
   /** The snapshot of the current socket was applied AND the socket is open. */
   ready: boolean;
   /** A message is on its way and the server has not confirmed it yet. */
@@ -48,7 +53,7 @@ function useCoarsePointer(): boolean {
   return coarse;
 }
 
-export function ChatComposer({ draft, meta, ready, sending, onSend, onStop, onCancelStart, onModel, onMode, speechEnv }: Props) {
+export function ChatComposer({ draft, meta, commands = [], ready, sending, onSend, onStop, onCancelStart, onModel, onMode, speechEnv }: Props) {
   const area = useRef<HTMLTextAreaElement | null>(null);
   const files = useRef<HTMLInputElement | null>(null);
   const coarse = useCoarsePointer();
@@ -75,7 +80,21 @@ export function ChatComposer({ draft, meta, ready, sending, onSend, onStop, onCa
   const canSend = ready && !sending && !draft.uploading && hasContent;
   const showStop = running || starting;
 
+  const listId = `${useId()}-cmds`;
+  const slash = useSlashSuggest(draft.text, commands);
+  const pick = (c: ChatCommand): void => {
+    draft.setText(pickedText(c));
+    area.current?.focus();
+  };
+
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>): void => {
+    // The list's keys come first, on every kind of pointer, and never while the input method is composing (E-14).
+    if (slash.open && !e.nativeEvent.isComposing) {
+      const chosen = slash.matches[slash.active];
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); slash.move(e.key === "ArrowDown" ? 1 : -1); return; }
+      if ((e.key === "Enter" || (e.key === "Tab" && !e.shiftKey)) && chosen) { e.preventDefault(); pick(chosen); return; }
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); slash.dismiss(); return; }
+    }
     if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing || coarse) return;
     e.preventDefault();
     if (canSend) onSend();
@@ -96,6 +115,7 @@ export function ChatComposer({ draft, meta, ready, sending, onSend, onStop, onCa
           Dictation uses your browser's speech recognition. The browser sends the audio to its vendor to turn it into text.
         </ChatNotice>
       )}
+      {slash.open && <ChatCommandMenu id={listId} matches={slash.matches} active={slash.active} onPick={pick} />}
       <div className="chat-box" data-listening={speech.listening ? "" : undefined}>
         {draft.attachments.length > 0 && (
           <div className="chat-thumbs" data-testid="chat-thumbs">
@@ -115,6 +135,8 @@ export function ChatComposer({ draft, meta, ready, sending, onSend, onStop, onCa
             value={draft.text}
             placeholder="Message Claude..."
             aria-label="Message Claude"
+            aria-autocomplete="list"
+            {...(slash.open ? { "aria-controls": listId, "aria-activedescendant": optionId(listId, slash.active) } : {})}
             enterKeyHint={coarse ? "enter" : "send"}
             onChange={(e) => draft.setText(e.target.value)}
             onKeyDown={onKeyDown}

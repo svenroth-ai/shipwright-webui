@@ -12,7 +12,10 @@
 import { randomUUID } from "node:crypto";
 
 import { CHAT_LIMITS, clip, clipBytes } from "./chat-limits.js";
-import { encodeInterrupt, encodeSetModel, encodeSetPermissionMode, encodeUserMessage, type CliEvent } from "./chat-protocol.js";
+import { assertNotClear } from "./chat-clear-check.js";
+import { CommandState } from "./chat-command-state.js";
+import { ConfirmLedger } from "./chat-confirm.js";
+import { encodeInitialize, encodeInterrupt, encodeSetModel, encodeSetPermissionMode, encodeUserMessage, type CliEvent } from "./chat-protocol.js";
 import { answerQuestion, decidePermission, decidePlan } from "./chat-requests.js";
 import { CliEventReducer, type SessionSignal } from "./chat-reducer.js";
 import { SessionBudget } from "./chat-budget.js";
@@ -21,7 +24,6 @@ import { ChatRefusal, isChatMode, type ChatEndReason, type ChatItem, type ChatMe
 export type FrameListener = (frame: ChatServerFrame) => void;
 type Without<T, K extends string> = T extends unknown ? Omit<T, K> : never;
 type FrameBody = Without<Exclude<ChatServerFrame, { type: "error" }>, "seq">;
-type Kind<K extends ChatItem["kind"]> = Extract<ChatItem, { kind: K }>;
 
 /** How many accepted client ids a session remembers. */
 const ACCEPTED_IDS = 200;
@@ -33,6 +35,11 @@ export class ChatSession {
   private readonly reducer = new CliEventReducer(this);
   /** Control requests we sent and still await an answer for: request id -> what they change. */
   private readonly controls = new Map<string, "model" | "mode" | "interrupt">();
+  /** The slash commands on offer (unit 3b). */
+  readonly cmds = new CommandState((commands) => this.emit({ type: "commands", commands }), () => this.now());
+  private readonly ledger = new ConfirmLedger((id) => { const i = this.byId.get(id); if (i?.kind === "user" && i.queued) this.patch(id, { queued: false }); });
+  /** The session id the task is bound to; a start line with another one ends the chat (E-7). */
+  boundSessionId: string | null = null;
   /** Client ids of the sends this session accepted (the last ACCEPTED_IDS): a send with a known id is a duplicate (D-1). */
   private readonly acceptedIds = new Set<string>();
   private seq = 0;
@@ -59,11 +66,12 @@ export class ChatSession {
   hasPending(): boolean { return this.items.some((i) => (i.kind === "permission" || i.kind === "question" || i.kind === "plan") && i.state === "pending"); }
 
   snapshot(): ChatServerFrame {
-    return { type: "snapshot", seq: this.seq, meta: this.meta(), items: structuredClone(this.items) };
+    return { type: "snapshot", seq: this.seq, meta: this.meta(), items: structuredClone(this.items), ...this.cmds.forSnapshot() };
   }
 
   /** Attach a listener; it gets the snapshot first, then every later frame. */
   subscribe(fn: FrameListener): () => void {
+    this.cmds.refresh(); // before the new listener: the tabs already open get the frame, the new one a snapshot that has the list
     this.listeners.add(fn);
     fn(this.snapshot());
     return () => void this.listeners.delete(fn);
@@ -157,40 +165,46 @@ export class ChatSession {
     return kind;
   }
 
-  dequeueUser(): void {
-    const q = this.items.find((i): i is Kind<"user"> => i.kind === "user" && i.queued === true);
-    if (q) this.patch(q.id, { queued: false });
-  }
+  /** A user line the CLI printed, and the end of a turn: which message of ours it confirms (E-10). */
+  userLine(replay: boolean, text: string | null): void { this.ledger.userLine(replay, text); }
+  turnEnded(localCommand: string | null = null): void { this.ledger.turnEnded(localCommand); }
+
+  /** The `initialize` request that asks the CLI for its command list (E-1); its answer is read by the reducer. */
+  requestCommands(): string { return encodeInitialize(this.cmds.ask()); }
+  /** The write of that request failed: it is no longer pending. */
+  cancelCommands(): void { this.cmds.cancelAsked(); }
 
   clearQueued(): void {
+    this.ledger.clear();
     for (const i of this.items) if (i.kind === "user" && i.queued) this.patch(i.id, { queued: false });
   }
 
   expirePending(): void {
-    for (const i of this.items) {
-      if ((i.kind === "permission" || i.kind === "question" || i.kind === "plan") && i.state === "pending") this.patch(i.id, { state: "expired" });
-    }
+    for (const i of this.items) if ((i.kind === "permission" || i.kind === "question" || i.kind === "plan") && i.state === "pending") this.patch(i.id, { state: "expired" });
   }
 
   /** The CLI reported one line; returns a signal when the session must be ended (bypass, incompatible CLI). */
-  feed(ev: CliEvent): SessionSignal | null {
-    return this.reducer.handle(ev);
-  }
+  feed(ev: CliEvent): SessionSignal | null { return this.reducer.handle(ev); }
 
   // ---- the user's side: each returns the stdin line the manager writes ----------------------------
   hasAccepted(clientId: string): boolean { return this.acceptedIds.has(clientId); }
 
   addUserMessage(text: string, imagePaths: string[] = [], clientId?: string): string {
     this.assertLive();
+    assertNotClear(text, this.cmds.clearNames); // the second line of E-8: nothing reaches the CLI that clears the conversation
     if (clientId) {
       this.acceptedIds.add(clientId);
       if (this.acceptedIds.size > ACCEPTED_IDS) this.acceptedIds.delete(this.acceptedIds.values().next().value as string); // oldest first
     }
     const clean = text.trim();
     const names = imagePaths.map((p) => p.replace(/^.*[\\/]/, ""));
-    this.add({ kind: "user", id: `u-${randomUUID()}`, text: clean, ts: this.now(), ...(names.length > 0 ? { images: names } : {}), ...(clientId ? { clientId } : {}), ...(this.status === "running" ? { queued: true } : {}) });
+    const id = `u-${randomUUID()}`;
+    const queued = this.status === "running";
+    this.add({ kind: "user", id, text: clean, ts: this.now(), ...(names.length > 0 ? { images: names } : {}), ...(clientId ? { clientId } : {}), ...(queued ? { queued: true } : {}) });
     const attach = imagePaths.map((p) => `[Attached image: ${p}]`).join("\n");
-    return encodeUserMessage(attach === "" ? clean : `${clean}${clean === "" ? "" : "\n\n"}${attach}`);
+    const written = attach === "" ? clean : `${clean}${clean === "" ? "" : "\n\n"}${attach}`;
+    this.ledger.sentMessage(id, written, queued);
+    return encodeUserMessage(written);
   }
 
   decidePermission(id: string, decision: "allow" | "deny", message?: string, remember = false): string { return decidePermission(this, id, decision, message, remember); }

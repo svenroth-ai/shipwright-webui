@@ -2229,6 +2229,16 @@ write surface; gated, path-guarded, and concurrency-safe.
 - (E) Given chat view and a task that can run as a chat, when a button would create a terminal for it in advance, then no terminal is created and the task page opens instead.
 - (E) Given the task view setting is terminal or absent, or a Codex task or a task an assistant has claimed, when a task is launched, then the command strings are the same as before and no chat is started.
 - (E) Given chat view, when Start is pressed twice or the same task is started from two tabs, then the start command is sent once.
+- (E) Given a chat in which Claude has answered at least once, when the user types a slash as the first character of the message field, then a list of commands appears directly above the field and shows the commands of skills and plugins, the commands of the project and the built-in commands that work in a chat, each with a small label saying which of the three it is.
+- (E) Given the open command list, when the user types further characters, then the list shows only commands whose name contains the typed text, names that start with it first, and when nothing matches or the text contains a space or a line break the list is gone.
+- (E) Given the open command list, when the user picks an entry with Enter, Tab, a click or a tap, then the field contains a slash, the command name and one space, the field still has the focus, the list is closed and no message was sent.
+- (E) Given the open command list, when the user presses the arrow keys, then the highlighted entry moves, and when the user presses Escape, then the list closes, the typed text stays and Enter sends the message again as usual.
+- (E) Given the command list of a chat, when it is shown, then it never contains a command that only works in a terminal, a command that changes settings outside the task, the command that renames the session, or the command that clears the conversation.
+- (E) Given a running or idle chat, when the user sends the command that clears the conversation, then the chat does not pass it to Claude, the field keeps the text and a message explains that this would detach the task from its history and that a new task is the way to start over.
+- (E) Given a chat with at least one finished answer, when the user sends the compact command, then the conversation shows one quiet line saying the conversation was compacted and shows no bubble containing the summary text.
+- (E) Given a project folder in which a chat has already answered since the server started, when the user opens the chat of another task in that folder and types a slash before sending anything, then the command list appears.
+- (E) Given a phone-sized screen, when the command list is open, then every entry is at least 44 pixels tall, a long list scrolls inside itself, and the message field stays fully visible below it.
+- (E) Given a task shown as a terminal, when the task page is open, then there is no command list and no message field, exactly as before.
 
 ## Quality Requirements
 

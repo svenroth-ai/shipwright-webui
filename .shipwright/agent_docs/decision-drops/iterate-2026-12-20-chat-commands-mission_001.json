@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-20-chat-commands-mission",
+  "date": "2026-12-20",
+  "section": "Iterate — feature: slash commands in the chat",
+  "title": "Chat command list: taken from Claude's own answer; a command that would switch the session is refused",
+  "context": "A plugin or skill command typed as a chat message already ran, but the user had to know and type its full name. It was unknown which built-in commands do anything in a chat. The operator asked for a suggestion list with built-in and plugin commands, built-ins only when a test against the real CLI shows they work.",
+  "decision": "The engine asks Claude for its commands with one initialize request at process start and reads only the commands array of the answer. Offered are plugin, skill and project commands plus compact, context, usage, effort and mcp. The clearing commands are refused before they reach Claude, and each process is bound to the task's session id.",
+  "consequences": "Unoffered commands such as config or rename can still be typed. After a server restart the list is missing until the first chat in that folder started. The initialize request is not a documented CLI contract; a CLI that does not answer costs only the list.",
+  "rationale": "Claude's own answer is the only source that matches what is loaded for this folder, and it costs no tokens. Clearing switches the session id while the process keeps running, which would detach the task from its session file.",
+  "rejected": "Reading the list from the start line of the first turn (arrives after the first message, names only). Reading plugin and skill folders from disk (a second source that drifts). Offering every built-in command (several change settings with no visible effect in a chat). Following the new session id after a clear (the task's id is bound at creation).",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-20-chat-commands-mission-command-list.md",
+  "kind": "decision",
+  "supersedes_none": true
+}

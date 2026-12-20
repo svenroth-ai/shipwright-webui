@@ -25,6 +25,7 @@ export const LIVE_TEST_FILES = [
   "server/src/external/assistant-answer/answer-route.live.test.ts",
   "server/src/external/assistant-start/start-route.wake.live.test.ts",
   "server/src/chat/chat-cli-contract.live.test.ts",
+  "server/src/chat/chat-commands.live.test.ts",
 ] as const;
 
 export interface LiveProof {
@@ -75,5 +76,10 @@ export const LIVE_PROOFS: readonly LiveProof[] = [
     requirement: "FR-01.86 chat engine (the installed claude CLI keeps the stream-json control protocol the engine relies on)",
     files: ["server/src/chat/chat-cli-contract.live.test.ts"],
     note: "A real claude -p child in an empty temp folder with every fixed flag of the engine's argv, driven through chat-protocol.ts: two turns in one process, a can_use_tool request answered allow and deny, AskUserQuestion answered through updatedInput, plan approval (ExitPlanMode), interrupt, set_permission_mode, set_model, a slash command sent as the first user message, and exit on stdin EOF. Each step is its own named test. The control subset of stream-json is not a documented CLI contract, so only a real CLI shows it still holds; run it after every Claude Code upgrade and before a release (docs/live-tests.md).",
+  },
+  {
+    requirement: "FR-01.86 chat slash commands (the installed claude CLI answers initialize with the command list, keeps the session id, and treats compact and clear the way the chat engine relies on)",
+    files: ["server/src/chat/chat-commands.live.test.ts"],
+    note: "A real claude -p child in an empty temp folder: the initialize answer lists the folder's own command (source project) and marks compact, context, usage, effort, mcp and clear as built-in; context, usage, effort and mcp end in a successful result without a model turn; compact after one turn prints the compact boundary; clear prints a reset line and a start line with a NEW session id; the start line carries the pre-bound session id on a fresh start, a resume and a fork; the user's Claude settings file is byte-identical afterwards. Only the compact and the clear exchange are recorded as fixtures. The initialize answer is never recorded or printed: it carries the operator's account. Run it after every Claude Code upgrade (docs/live-tests.md).",
   },
 ];

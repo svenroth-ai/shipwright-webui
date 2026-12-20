@@ -1,0 +1,352 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-20-chat-commands-mission",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-19T23:45:30.950246+00:00",
+      "disposition": "closed by reason_code independent-review-follows",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "independent-review-follows"
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 5,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "Commands like `/context`, `/usage`, `/mcp` are offered (AC-1) and sendable, but E-6 suppresses all non-replay user lines and `<local-command-stdout>` content from becoming bubbles. If their output arrives only in those suppressed forms, the user runs `/context`, sees nothing, and cannot tell whether it worked. The compact command gets a deliberate quiet line; the other proven built-ins get nothing.",
+          "suggestion": "During the live probe, verify how `/context`, `/usage`, `/mcp` output actually reaches the parser (result line vs. replayed stdout). If it's suppressed, render local-command-stdout as a quiet/system feed item (same treatment as the compact line) rather than dropping it entirely. Adjust E-6 before the build.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "E-6's rule \"a user line that is not a replay of a message this app sent never becomes a user bubble\" is broad. If the CLI ever emits a genuine user-attributable line the app didn't send for another reason, it disappears silently. The compact summary is the known case, but the rule is written as a catch-all.",
+          "suggestion": "Confirm the only observed producer of such lines is compact; consider scoping the suppression to lines following a `compact_boundary` or to `<local-command-stdout>`/`<command-message>` content specifically, so unknown future shapes surface (via the unknown-line path) rather than vanish.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "/rename`, `/config`, and `/model <name>` remain typable and change session/user state (renames the session, changes user settings). This is accepted by assumption 1 and AC-5 only excludes them from the list — but `session_title_changed` is explicitly ignored (E-7), so a `/rename` typed by hand renames the session and the UI never reflects it, leaving the app's notion of the session title stale.",
+          "suggestion": "Note this as a known, accepted gap in the spec (or handle `session_title_changed` later); no code change needed now, but it should be recorded so unit 4's history-after-restart work isn't surprised by a title mismatch.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "dependency",
+          "file": null,
+          "line": null,
+          "finding": "E-7's session-id-mismatch handling (\"verify what the engine does today and keep or add this\") is deferred to the builder. Since `/clear` is refused in-app, a mismatch can only come from external interference — but if the engine today silently follows the new id, that's a latent correctness bug that this unit would be the natural place to close.",
+          "suggestion": "Resolve this in step 2 of the mini-plan explicitly (the plan already says \"after reading what happens today\") — just ensure the outcome is a test, not a note.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "E-4's per-folder key is \"working directory plus plugin folders.\" If plugin folders change between sessions of the same task (or are reported in different order), the key differs and the remembered list misses. Minor, but the key should be normalized (sorted) before hashing/comparison.",
+          "suggestion": "Sort the folder components in the key derivation; one-line fix, one test.  Approach soundness: Solid. The alternative (folder scanning) is correctly rejected, the refusal-before-stdin ordering for `/clear` is the right place to enforce it, and the E-1 defensive parsing stance is right for an undocumented CLI field. Security posture is fine: names-only over the wire, rendered as text, never logged.  Overall: well-scoped, empirically grounded, with appropriately defensive parsing; the main open question is whether the offered read-only built-ins produce any visible output under the E-6 suppression rule — resolve that during the live probe.  SHIPWRIGHT_VERDICT: approve",
+          "source": "external-review"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-19T23:45:30.762325+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Review Findings\n\n**Category:** edge-case — **Severity:** medium\n**Finding:** Commands like `/context`, `/usage`, `/mcp` are offered (AC-1) and sendable, but E-6 suppresses all non-replay user lines and `<local-command-stdout>` content from becoming bubbles. If their output arrives only in those suppressed forms, the user runs `/context`, sees nothing, and cannot tell whether it worked. The compact command gets a deliberate quiet line; the other proven built-ins get nothing.\n**Suggestion:** During the live probe, verify how `/context`, `/usage`, `/mcp` output actually reaches the parser (result line vs. replayed stdout). If it's suppressed, render local-command-stdout as a quiet/system feed item (same treatment as the compact line) rather than dropping it entirely. Adjust E-6 before the build.\n\n**Category:** edge-case — **Severity:** low\n**Finding:** E-6's rule \"a user line that is not a replay of a message this app sent never becomes a user bubble\" is broad. If the CLI ever emits a genuine user-attributable line the app didn't send for another reason, it disappears silently. The compact summary is the known case, but the rule is written as a catch-all.\n**Suggestion:** Confirm the only observed producer of such lines is compact; consider scoping the suppression to lines following a `compact_boundary` or to `<local-command-stdout>`/`<command-message>` content specifically, so unknown future shapes surface (via the unknown-line path) rather than vanish.\n\n**Category:** risk — **Severity:** low\n**Finding:** `/rename`, `/config`, and `/model <name>` remain typable and change session/user state (renames the session, changes user settings). This is accepted by assumption 1 and AC-5 only excludes them from the *list* — but `session_title_changed` is explicitly ignored (E-7), so a `/rename` typed by hand renames the session and the UI never reflects it, leaving the app's notion of the session title stale.\n**Suggestion:** Note this as a known, accepted gap in t […truncated]\n\n[openai] 1. **Category** risk · **Severity** medium  \n   **Finding.** E-6 can regress normal message rendering if the reducer treats the CLI’s replay as the only evidence that a user message belongs to the app. Slash-command replays contain command markup in place of the submitted text, so a text-based match can miss the pending message or display the markup.  \n   **Suggestion.** Keep the submitted text as the source of the visible bubble and use the existing pending-message correlation to confirm it. Test an ordinary message and a command with arguments, then replay the full `/compact` exchange and assert that it adds exactly one compaction item and no summary bubble.\n\n2. **Category** edge-case · **Severity** medium  \n   **Finding.** E-1 maps missing or malformed command metadata to empty arrays. If every init updates the session and folder cache, an init with omitted metadata can wipe a working list. Conversely, treating an empty offer as “no list” would revive stale suggestions from the folder cache when the current session explicitly advertises zero commands.  \n   **Suggestion.** Carry a flag indicating whether the init supplied a valid `slash_commands` array. Update the session and cache only when that flag is set, and treat a valid empty array as authoritative. Test both cases.\n\n3. **Category** risk · **Severity** medium  \n   **Finding.** Step 3 promises refusal on both send paths, but the planned test only checks that stdin stays untouched. A running-chat guard could return the generic busy error first, or the server-side start path could create or mutate chat state before rejecting the message. Either path would miss part of the specified behavior.  \n   **Suggestion.** Apply one shared command check before busy handling and before start-side effects. Test the specific refusal code for idle and running socket sends and for a server-side start. Verify that a refused start leaves task and session state untouched.\n\n4. **Category** edge-case · **Severity** me […truncated]",
+      "verdicts": {
+        "glm": "approve",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-20T01:51:29.383103+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "ae39fbf573d95771175e6254112a78ee9b48f6ab",
+      "reviewer_notes": "Verdict: I confirm the whole change at ae39fbf57. I reviewed the two commits by reading the files at the pin; I have no shell, so I did not run `git diff 81dab19ac..ae39fbf57`. Layout fix in client/src/styles/chat.css:132-137 is correct. Every text element now has min-width 0, overflow hidden and an ellipsis, so it can shrink below its content. Flexbox shares out the missing space by shrink weight times natural width, so weights of 1 : 10000 : 100000000 make the description give way completely before the hint loses a pixel, and the hint before the name. With a width of at least a few pixels, no element can take over another's share. The kind label keeps flex-shrink 0, and .chat-cmd-main (flex 1 1 auto, min-width 0) takes all the shrinking inside the row, so the label always stays inside the row. Each priority step is explained in the comment on line 133. ChatCommandMenu.tsx:51: the title only adds the full name for mouse hover. The text node is unchanged, so the tests on c […truncated]",
+      "payload_sha256": "06b79a49abe89b48c7327e2e907b96151ae1456753b6f6b1ff11a20b75acdf40",
+      "payload_reviewed_commit": "ae39fbf573d95771175e6254112a78ee9b48f6ab"
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 5,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "concurrency & ordering",
+          "file": "server/src/chat/chat-confirm.ts:48-56, server/src/chat/chat-reducer.ts:194-207, server/src/chat/chat-session.ts:222-230",
+          "line": null,
+          "finding": "Claim under doubt: No message can stay waiting forever — Sequence: A sent while idle -> replay A -> user sends B while A runs (queued=true) -> user presses Stop -> result error_during_execution. The CLI drops B. The start line advertises the capability interrupt_cancel_queued_v1 (fixtures/compact.stream.txt:5), and the implementer's own test says so ('the interrupt makes the CLI drop it'). Nothing clears B's flag. ChatSession.interrupt() (chat-session.ts:222-230) does not touch the ledger. onResult (chat-reducer.ts:200-201) leaves queued messages flagged by design. ConfirmLedger.turnEnded (chat-confirm.ts:48-56) does nothing because confirmedThisTurn is true from A's replay. The chat is now idle, and B shows 'waiting' for as long as the user sends nothing else. A later local command (/context sent idle, result without local_command) does not clear it either: the head is B, B is queued, localCommand is null, so the call confirms nothing. Only a later replayed message clears B. chat-commands.replay.test.ts:95 asserts exactly this stuck state (`expect(queuedIds(s)).toEqual(['B'])` after the result) while the test title claims 'nothing waits forever'.",
+          "suggestion": "When the result arrives while an interrupt of ours is outstanding (check interruptOutstanding before clearInterrupts in onResult), unqueue every queued ledger entry (they lose their flag; nothing is confirmed). Then assert in the test that B is not queued after the interrupt result, and drive the test through s.interrupt() so the real path runs.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "boundary & contract",
+          "file": "server/src/chat/chat-cli-contract.live.test.ts:72-77, 232-260; server/src/chat/chat-commands.live.test.ts:170-192; server/src/chat/chat-manager.ts:230",
+          "line": null,
+          "finding": "Claim under doubt: Sending initialize changes nothing else; the full live contract passed with it in place — (a) The production engine writes initialize and then writes the first user message without waiting (chat-manager.ts:230; chat-server-start.ts:66 writes the start text right after ensureProcess). The contract run does not reproduce this. chat-cli-contract.live.test.ts:75-76 waits for the initialize answer BEFORE the first turn. Steps 10 and 10b (lines 232-260) spawn fresh children that never get initialize at all, yet they are exactly the production case 'slash command or plugin command as the first message of a fresh chat (server start)'. So 'the existing contract passes with initialize in place' does not hold for the server-start path, which is the main entry point of a launch. (b) The session-id checks of E-7 for resume and fork (chat-commands.live.test.ts:170-192) run only /context: a local command with zero model turns, no tool call and no permission request. Nothing proves that the start line of a real model turn after --resume, or after --resume <parent> --fork-session --session-id <new>, still carries the bound id, nor that a permission request still arrives in those modes after initialize. If either fails, the new check ends a healthy resumed or forked chat with session_switched on its first real turn.",
+          "suggestion": "In the live tests: send initialize in steps 10/10b without waiting for the answer, immediately followed by the slash message. In steps 6/7, after /context, run one real model turn (ideally one that triggers a denied tool request) and assert the start line's session id and the permission request.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "concurrency & ordering",
+          "file": "server/src/chat/chat-confirm.ts:43-54",
+          "line": null,
+          "finding": "Claim under doubt: No message is confirmed wrongly — The unmatched-echo fallback confirmAt(0) (chat-confirm.ts:44) and the idle-head rule in turnEnded (chat-confirm.ts:53) both pick the OLDEST ledger entry. Stale entries make that wrong. Sequence: A running; result -> status idle (chat-reducer.ts:206) while the CLI still owns queued B or starts a turn of its own; the user sends C, which counts as 'not queued' because status reads idle (chat-session.ts:202). That turn (no replay of ours) ends, and turnEnded confirms the head with no replay at all. The next unmatched replay (for example a typed command whose name differs in case: firstWord('/Context') !== '/context', chat-confirm.ts:43, case-sensitive) then falls back to index 0 and clears the flag of the next queued message D before D has started. The visible effect is only the waiting flag, so this is cosmetic, but it contradicts 'none is confirmed wrongly'.",
+          "suggestion": "Compare the command form case-insensitively. Either accept and document the 'cosmetic only' bound in the spec's Confidence Calibration, or let an unmatched echo confirm nothing when more than one entry is pending.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "hidden coupling",
+          "file": "client/src/components/chat/slashSuggest.ts:12-28",
+          "line": null,
+          "finding": "Claim under doubt: The list box cannot break sending, and Enter accepts the command the user means — Enter or Tab while the list is open always picks matches[active], and active is reset to 0 (ChatComposer.tsx:95, useSlashSuggest.ts:34). The 'starts with' group is sorted case-sensitively (slashSuggest.ts:12). With commands 'review' and 'Review-PR', typing '/review' sorts 'Review-PR' first ('R' < 'r'), so Enter turns an exact typed command into a different one. Sending still works: the second Enter sends, and the Send button sends with the list open. I found no way to block sending. Escape resets once the field is emptied after a send, a multi-line paste never opens the list, a restored '/x' draft only opens it, and a tap on Send sends.",
+          "suggestion": "Put an exact case-insensitive match first, or sort with localeCompare(…, {sensitivity:'base'}).",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "test quality",
+          "file": "server/src/chat/chat-commands.replay.test.ts:88-105",
+          "line": null,
+          "finding": "Claim under doubt: The interrupt test proves the interrupt case — chat-commands.replay.test.ts:88-105 never calls s.interrupt(). It feeds an error result, so it would pass unchanged whatever ChatSession.interrupt() or the interruptOutstanding/clearInterrupts path does. Its title ('nothing waits forever') is contradicted by its own assertion at line 95.",
+          "suggestion": "Drive the test through s.interrupt() and assert the state the fix for doubt 1 establishes.",
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-20T01:11:05.064457+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "2bc5b3c9cdc3e38120a5522aedf391f7d8f1fff9",
+      "payload_sha256": "bbf26072895c3c6e9e070436318dcd30b604af35cc7df990593fc866fa307919",
+      "payload_reviewed_commit": "2bc5b3c9cdc3e38120a5522aedf391f7d8f1fff9"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 3,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "server/src/chat/chat-clear-check.ts:14-16",
+          "line": null,
+          "finding": "The clear-refusal tokenises with `/\\s/` and `trimStart()`, which match only ASCII whitespace. A message like `\"/clear\\u00A0\"` or `\"/clear\\u3000now\"` (non-breaking or ideographic space) yields the token `\"clear\\u00A0\"`/`\"clear\\u3000now\"`, fails the check on both lines of E-8, and is written to the CLI — which does its own tokenisation and would clear the session, silently ending the chat via the `session_switched` path rather than being refused. The spec calls the check \"the one command that would detach the task... is refused\"; a refusal that can be bypassed by an invisible whitespace character is a (narrow) hole. The damage is bounded: the session-id check (E-7) still ends the chat safely with the explanatory text, so this is a UX/spec gap, not data loss.",
+          "suggestion": "Split on `/[\\s\\u00A0\\u1680\\u180E\\u2000-\\u200B\\u202F\\u205F\\u3000\\uFEFF]+/` (or simply `/[^\\S]\\s/`-equivalent Unicode-aware split) and trim with a Unicode-aware trim, so the first token is `/clear` in either case.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "bug",
+          "file": "server/src/chat/chat-frames.ts",
+          "line": 27,
+          "finding": "assertNotClear` runs before the duplicate-`clientId` check. A retried send of a refused `/clear` (a client retrying after a lost acknowledgement) produces a fresh `session_clear_refused` error frame each time instead of being deduped silently like every other retried send. Cosmetic, but it breaks the \"same send arriving twice is dropped (D-1)\" invariant for this one code path and could re-show the refusal notice on a flaky socket.",
+          "suggestion": "Move `assertNotClear` after the `hasAccepted(frame.clientId)` dedupe check (it must stay before process-ensure and the busy check, which it does either way).",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "client/src/components/chat/useSlashSuggest.ts:29-31",
+          "line": null,
+          "finding": "setCursor` is called during render (the render-phase-update pattern). This is legal React, but `move` is rebuilt every render from the current `matches`; if a `commands` frame from the server shrinks the list between the keydown dispatch and the state update there is no issue (React batches), so this is fine — noted only to confirm it was checked, not a defect. No change needed.",
+          "suggestion": null,
+          "source": "external-review"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-20T01:50:39.657797+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Findings\n\n- Category: edge-case\n- Severity: low\n- File: `server/src/chat/chat-clear-check.ts:14-16`\n- Finding: The clear-refusal tokenises with `/\\s/` and `trimStart()`, which match only ASCII whitespace. A message like `\"/clear\\u00A0\"` or `\"/clear\\u3000now\"` (non-breaking or ideographic space) yields the token `\"clear\\u00A0\"`/`\"clear\\u3000now\"`, fails the check on both lines of E-8, and is written to the CLI — which does its own tokenisation and would clear the session, silently ending the chat via the `session_switched` path rather than being refused. The spec calls the check \"the one command that would detach the task... is refused\"; a refusal that can be bypassed by an invisible whitespace character is a (narrow) hole. The damage is bounded: the session-id check (E-7) still ends the chat safely with the explanatory text, so this is a UX/spec gap, not data loss.\n- Suggestion: Split on `/[\\s\\u00A0\\u1680\\u180E\\u2000-\\u200B\\u202F\\u205F\\u3000\\uFEFF]+/` (or simply `/[^\\S]*\\s/`-equivalent Unicode-aware split) and trim with a Unicode-aware trim, so the first token is `/clear` in either case.\n\n- Category: bug\n- Severity: low\n- File: `server/src/chat/chat-frames.ts:27`\n- Finding: `assertNotClear` runs before the duplicate-`clientId` check. A retried send of a refused `/clear` (a client retrying after a lost acknowledgement) produces a fresh `session_clear_refused` error frame each time instead of being deduped silently like every other retried send. Cosmetic, but it breaks the \"same send arriving twice is dropped (D-1)\" invariant for this one code path and could re-show the refusal notice on a flaky socket.\n- Suggestion: Move `assertNotClear` after the `hasAccepted(frame.clientId)` dedupe check (it must stay before process-ensure and the busy check, which it does either way).\n\n- Category: edge-case\n- Severity: low\n- File: `client/src/components/chat/useSlashSuggest.ts:29-31`\n- Finding: `setCursor` is called during render (the render-phase-update pattern).  […truncated]\n\n[openai] - **Category** spec\n  **Severity** medium\n  **File** `server/src/chat/chat-command-state.ts:53`\n  **Finding** The engine emits and caches the `initialize` list before it has received the terminal-only names. A user can open the list during that interval, and a sibling task can copy the unfiltered list into its initial snapshot. That sibling can keep showing the terminal-only entry until its next snapshot. This violates AC-5, and the review test explicitly expects the transient exposure.\n  **Suggestion** Stage the `initialize` response until the first valid start line supplies the terminal filter, then emit and cache the filtered list. Test both arrival orders and attach a sibling between the two events.\n\n- **Category** bug\n  **Severity** medium\n  **File** `server/src/chat/chat-confirm.ts:55`\n  **Finding** A command queued behind a running turn remains marked as waiting if its own turn has no confirming replay and its result omits `local_command`. The stand-in produces exactly this sequence for queued `/context` and `/compact`. The queued-local-command test adds `local_command` by hand, so it misses the failure against the stand-in.\n  **Suggestion** Track enough turn ownership to confirm a queued local command when its own turn completes without that optional field. Add an engine test that queues each command during a slow stand-in turn and verifies that its waiting flag clears after its own result.\n\n- **Category** edge-case\n  **Severity** low\n  **File** `client/src/styles/chat.css:133`\n  **Finding** A valid 120-character command name can overflow a phone-width row and overlap its kind label. The name and argument hint are both nonwrapping flex children with automatic minimum widths, while only the description can shrink and ellipsize.\n  **Suggestion** Let the name and hint shrink and truncate within the row, preserving the kind label and full accessible text. Cover a maximum-length name and hint in the phone browser test.\n\n**Overall assessment** Ship-wi […truncated]",
+      "verdicts": {
+        "openai": "revise",
+        "glm": "approve"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-20T01:55:03.614178+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "d2b23f6ab60eeba0efee1e7218bc7ea582e65780",
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "client/src/components/chat/ChatComposer.tsx:639",
+          "reason": "A slash opens ChatCommandMenu directly before .chat-box with the commands from the initialize answer (only after a process has answered, or from folder memory), each carrying a built-in / project / skill label (slashSuggest.ts KIND_LABEL, chat-commands.ts kindOf).",
+          "weakens": false
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "client/src/components/chat/slashSuggest.ts:928",
+          "reason": "matchCommands filters case-insensitively by substring, names that start with the text first; SLASH_OPEN_RE closes the list on a space or line break and an empty result closes it.",
+          "weakens": false
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "client/src/components/chat/ChatComposer.tsx:629",
+          "reason": "Enter and Tab call pick(), which sets '/name ' and refocuses without calling onSend; a click or tap picks with mousedown prevented, so the focus stays and the list closes because the text no longer matches.",
+          "weakens": false
+        },
+        {
+          "ac": "item-4",
+          "verdict": "matches",
+          "diff_location": "client/src/components/chat/ChatComposer.tsx:628",
+          "reason": "The arrow keys move the highlight with wrap-around; Escape dismisses with the text kept, after which the normal Enter-to-send path runs.",
+          "weakens": false
+        },
+        {
+          "ac": "item-5",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-commands.ts:2357",
+          "reason": "Only the five proven built-ins pass the filter, so config, rename, doctor and the other built-ins are dropped, and clear, its aliases, reset and new are always excluded.",
+          "weakens": false
+        },
+        {
+          "ac": "item-6",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-frames.ts:27",
+          "reason": "assertNotClear refuses with session_clear_refused before ensureProcess or any write; the client keeps the draft and shows ERROR_TEXT naming the detach and the new-task route.",
+          "weakens": false
+        },
+        {
+          "ac": "item-7",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-reducer.ts:2911",
+          "reason": "compact_boundary adds one info notice 'Conversation compacted'; the summary user line is not a replay and never becomes an item, and the local echo is ignored by the ledger.",
+          "weakens": false
+        },
+        {
+          "ac": "item-8",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-manager-entry.ts:42",
+          "reason": "A new session seeds its list from the folder memory under the same key the first chat wrote, and the snapshot carries it before anything is sent.",
+          "weakens": false
+        },
+        {
+          "ac": "item-9",
+          "verdict": "matches",
+          "diff_location": "client/src/styles/chat.css:128",
+          "reason": "Rows are min-height 44px under the phone/coarse media query; the list is overflow-y auto with max-height min(280px, 36cqh) of the size-contained pane, so it scrolls inside itself and leaves the field visible, also with the keyboard up.",
+          "weakens": false
+        },
+        {
+          "ac": "item-10",
+          "verdict": "matches",
+          "diff_location": "client/src/components/external/TaskCenterPane.tsx:56",
+          "reason": "ChatPane, and with it the composer and the list, is mounted only when the view is chat; the diff does not touch the terminal path.",
+          "weakens": false
+        }
+      ],
+      "payload_sha256": "8dbe1520413866a558be96ba8f572b1f464308a8fabb8dd1e28fb0acae05f167",
+      "payload_reviewed_commit": "d2b23f6ab60eeba0efee1e7218bc7ea582e65780",
+      "superseded": [
+        {
+          "review_type": "spec",
+          "status": "not_run",
+          "findings_count": 1,
+          "findings": [
+            {
+              "severity": null,
+              "category": "unfaithful",
+              "file": "client/src/styles/chat.css:128",
+              "line": null,
+              "finding": "The list's height limit is tied to the screen size, not the chat pane: `max-height: min(280px, 36dvh)`. When the phone keyboard is up, keyboard-fit.css:14-16 shrinks the app shell to the visible area (`--app-vh`), but `dvh` still measures the full screen, so the limit does not shrink with it. On a typical phone with the keyboard open, the pane is about 250 px tall. The list alone can take up to 240 px, and the input box, chips and padding need about 100 px more. The dock then overflows the pane, and the message field is pushed out of view, which is exactly when the list is shown. The spec asked for a limit bound to the pane (the external plan review: 'the list is bounded by the space above the field'). The phone E2E (390x520, no keyboard) cannot catch this. A fix has to make the limit follow the pane: a container-relative unit on the pane, a calc on `--app-vh`, or a limit derived from the pane's own height. — spec: .shipwright/planning/iterate/2026-12-20-chat-commands-mission.md:L129 (E-12: 'with a maximum height tied to the pane (not absolutely positioned), so the dock grows, the conversation shrinks and the field and the \"jump to latest\" control stay visible') and :L49 (AC-9: 'the message field stays fully visible below it')",
+              "suggestion": ".shipwright/planning/iterate/2026-12-20-chat-commands-mission.md:L129 (E-12: 'with a maximum height tied to the pane (not absolutely positioned), so the dock grows, the conversation shrinks and the field and the \"jump to latest\" control stay visible') and :L49 (AC-9: 'the message field stays fully visible below it')",
+              "source": "spec-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-20T01:55:03.097860+00:00",
+          "disposition": "closed by reason_code stage-1-rejected",
+          "recorded_by": "spec-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": "{\n  \"stage\": \"spec-compliance\",\n  \"reviewed_commit\": \"264c55bbada37ff48372043849e448e751fd2492\",\n  \"verdict\": \"REJECT\",\n  \"spec_citations\": [\n    {\n      \"spec_ref\": \".shipwright/planning/iterate/2026-12-20-chat-commands-mission.md:L129 (E-12: 'with a maximum height tied to the pane (not absolutely positioned), so the dock grows, the conversation shrinks and the field and the \\\"jump to latest\\\" control stay visible') and :L49 (AC-9: 'the message field stays fully visible below it')\",\n      \"divergence\": \"The list's height limit is tied to the screen size, not the chat pane: `max-height: min(280px, 36dvh)`. When the phone keyboard is up, keyboard-fit.css:14-16 shrinks the app shell to the visible area (`--app-vh`), but `dvh` still measures the full screen, so the limit does not shrink with it. On a typical phone with the keyboard open, the pane is about 250 px tall. The list alone can take up to 240 px, and the input box, chips and padding need about 100 px more. The dock then overflows the pane, and the message field is pushed out of view, which is exactly when the list is shown. The spec asked for a limit bound to the pane (the external plan review: 'the list is bounded by the space above the field'). The phone E2E (390x520, no keyboard) cannot catch this. A fix has to make the limit follow the pane: a container-relative unit on the pane, a calc on `--app-vh`, or a limit derived from the pane's own height.\",\n      \"diff_location\": \"client/src/styles/chat.css:128\",\n      \"kind\": \"unfaithful\"\n    }\n  ],\n  \"ac_verdicts\": [\n    {\"ac\": \"item-1\", \"verdict\": \"matches\", \"diff_location\": \"client/src/components/chat/ChatComposer.tsx:598\", \"reason\": \"A slash opens the list box above .chat-box with the kinds from Claude's initialize answer and the labels built-in/project/skill. ChatComposer.slash.test.tsx and the E2E check this after the first answer.\", \"weakens\": false},\n    {\"ac\": \"item-2\", \"verdict\": \"matches\", \"diff_location\": \"client/src/components/chat/slashSuggest.ts:18\", \"reason\": \"Matching ignores case, names that start with the text come first, then names that contain it; a space, a line break or no match closes the list (unit test and E2E).\", \"weakens\": false},\n    {\"ac\": \"item-3\", \"verdict\": \"matches\", \"diff_location\": \"client/src/components/chat/ChatComposer.tsx:588\", \"reason\": \"Enter, Tab, a click or a tap sets '/name ', keeps the focus (mousedown is prevented, then focus()) and sends nothing; tested in unit, desktop E2E and phone E2E.\", \"weakens\": false},\n    {\"ac\": \"item-4\", \"verdict\": \"matches\", \"diff_location\": \"client/src/components/chat/ChatComposer.tsx:587\", \"reason\": \"The arrow keys move the highlight and wrap; Escape is prevented and stopped, the list closes, the text stays, and the next Enter sends.\", \"weakens\": false},\n    {\"ac\": \"item-5\", \"verdict\": \"matches\", \"diff_location\": \"server/src/chat/chat-commands.ts:65\", \"reason\": \"Built-ins are filtered to compact/context/usage/effort/mcp, so config, rename and doctor drop out; clear, reset, new and Claude's aliases for clear are never offered (unit, live and E2E).\", \"weakens\": false},\n    {\"ac\": \"item-6\", \"verdict\": \"matches\", \"diff_location\": \"server/src/chat/chat-frames.ts:27\", \"reason\": \"assertNotClear runs before the process is started on the browser path, the server-start path and inside the session. The field keeps the text and the ERROR_TEXT names 'detach this task from its history' and 'start a new task'.\", \"weakens\": false},\n    {\"ac\": \"item-7\", \"verdict\": \"matches\", \"diff_location\": \"server/src/chat/chat-reducer.ts:49\", \"reason\": \"compact_boundary adds one info notice 'Conversation compacted'. The summary line (no replay flag) and the local echo never become items, also against the recorded fixture.\", \"weakens\": false},\n    {\"ac\": \"item-8\", \"verdict\": \"matches\", \"diff_location\": \"server/src/chat/chat-manager-entry.ts:419\", \"reason\": \"A new entry takes its starting list from the folder memory (key: real cwd plus plugin folders), so the snapshot […truncated]",
+          "model_tier": "opus",
+          "reason_code": "stage-1-rejected",
+          "verdict": "reject",
+          "reviewed_commit": "264c55bbada37ff48372043849e448e751fd2492",
+          "payload_sha256": "f68f2efe99d1890b8f40adab273b564fe145ce40e66c376a33f4c5e85ef38352",
+          "payload_reviewed_commit": "264c55bbada37ff48372043849e448e751fd2492",
+          "rejection_reply": "{\n  \"stage\": \"spec-compliance\",\n  \"reviewed_commit\": \"264c55bbada37ff48372043849e448e751fd2492\",\n  \"verdict\": \"REJECT\",\n  \"spec_citations\": [\n    {\n      \"spec_ref\": \".shipwright/planning/iterate/2026-12-20-chat-commands-mission.md:L129 (E-12: 'with a maximum height tied to the pane (not absolutely positioned), so the dock grows, the conversation shrinks and the field and the \\\"jump to latest\\\" control stay visible') and :L49 (AC-9: 'the message field stays fully visible below it')\",\n      \"divergence\": \"The list's height limit is tied to the screen size, not the chat pane: `max-height: min(280px, 36dvh)`. When the phone keyboard is up, keyboard-fit.css:14-16 shrinks the app shell to the visible area (`--app-vh`), but `dvh` still measures the full screen, so the limit does not shrink with it. On a typical phone with the keyboard open, the pane is about 250 px tall. The list alone can take up to 240 px, and the input box, chips and padding need about 100 px more. The dock then overflows the pane, and the message field is pushed out of view, which is exactly when the list is shown. The spec asked for a limit bound to the pane (the external plan review: 'the list is bounded by the space above the field'). The phone E2E (390x520, no keyboard) cannot catch this. A fix has to make the limit follow the pane: a container-relative unit on the pane, a calc on `--app-vh`, or a limit derived from the pane's own height.\",\n      \"diff_location\": \"client/src/styles/chat.css:128\",\n      \"kind\": \"unfaithful\"\n    }\n  ],\n  \"ac_verdicts\": [\n    {\"ac\": \"item-1\", \"verdict\": \"matches\", \"diff_location\": \"client/src/components/chat/ChatComposer.tsx:598\", \"reason\": \"A slash opens the list box above .chat-box with the kinds from Claude's initialize answer and the labels built-in/project/skill. ChatComposer.slash.test.tsx and the E2E check this after the first answer.\", \"weakens\": false},\n    {\"ac\": \"item-2\", \"verdict\": \"matches\", \"diff_location\": \"client/src/components/chat/slashSuggest.ts:18\", \"reason\": \"Matching ignores case, names that start with the text come first, then names that contain it; a space, a line break or no match closes the list (unit test and E2E).\", \"weakens\": false},\n    {\"ac\": \"item-3\", \"verdict\": \"matches\", \"diff_location\": \"client/src/components/chat/ChatComposer.tsx:588\", \"reason\": \"Enter, Tab, a click or a tap sets '/name ', keeps the focus (mousedown is prevented, then focus()) and sends nothing; tested in unit, desktop E2E and phone E2E.\", \"weakens\": false},\n    {\"ac\": \"item-4\", \"verdict\": \"matches\", \"diff_location\": \"client/src/components/chat/ChatComposer.tsx:587\", \"reason\": \"The arrow keys move the highlight and wrap; Escape is prevented and stopped, the list closes, the text stays, and the next Enter sends.\", \"weakens\": false},\n    {\"ac\": \"item-5\", \"verdict\": \"matches\", \"diff_location\": \"server/src/chat/chat-commands.ts:65\", \"reason\": \"Built-ins are filtered to compact/context/usage/effort/mcp, so config, rename and doctor drop out; clear, reset, new and Claude's aliases for clear are never offered (unit, live and E2E).\", \"weakens\": false},\n    {\"ac\": \"item-6\", \"verdict\": \"matches\", \"diff_location\": \"server/src/chat/chat-frames.ts:27\", \"reason\": \"assertNotClear runs before the process is started on the browser path, the server-start path and inside the session. The field keeps the text and the ERROR_TEXT names 'detach this task from its history' and 'start a new task'.\", \"weakens\": false},\n    {\"ac\": \"item-7\", \"verdict\": \"matches\", \"diff_location\": \"server/src/chat/chat-reducer.ts:49\", \"reason\": \"compact_boundary adds one info notice 'Conversation compacted'. The summary line (no replay flag) and the local echo never become items, also against the recorded fixture.\", \"weakens\": false},\n    {\"ac\": \"item-8\", \"verdict\": \"matches\", \"diff_location\": \"server/src/chat/chat-manager-entry.ts:419\", \"reason\": \"A new entry takes its starting list from the folder memory (key: real cwd plus plugin folders), so the snapshot of the second task carries it (engine test and E2E).\", \"weakens\": false},\n    {\"ac\": \"item-9\", \"verdict\": \"diverges\", \"diff_location\": \"client/src/styles/chat.css:128\", \"reason\": \"Rows are 44 px under (max-width:640px),(pointer:coarse) and the list scrolls inside itself, but its height limit follows the screen, not the pane, so with the phone keyboard up the message field can be pushed out of view.\", \"weakens\": false},\n    {\"ac\": \"item-10\", \"verdict\": \"matches\", \"diff_location\": \"client/src/components/chat/ChatComposer.tsx:598\", \"reason\": \"The list exists only inside ChatComposer, which is mounted only in the chat view; the terminal-view E2E asserts that chat-pane, chat-input and chat-commands are absent.\", \"weakens\": false}\n  ],\n  \"summary\": \"One divergence (E-12 / AC-9): the list's height limit follows the screen, so on a phone with the keyboard up the field can be pushed out of view. Code-reviewer not invoked.\\n\\nEverything else was checked against the code and tests and holds:\\n- E-1: initialize is written right after the spawn, before the first message; a bad answer means no list and keeps an existing one; a valid empty list replaces it.\\n- E-2: the engine test feeds an e-mail address, home path, pid and organisation, and checks frames, snapshot, meta and every console method. console is the only logger in server/src/chat.\\n- E-3, E-4 hold.\\n- E-5: commands frame through emit with a sequence number; the snapshot replaces the list, an absent list is an empty one; ChatMeta is unchanged and the two wire type files match.\\n- E-6: memory module with 50 folders, one key function.\\n- E-7: bound id set in newEntry; session_switched has a text in chat-end-text.ts and in client END_TEXT; TASK_UUID is in chat-fake-child.ts; the live test covers fresh start, resume and fork.\\n- E-8: the clear check runs before the image check, ensureProcess and busy() on both paths, plus a second check in the session; the four required tests are present.\\n- E-9 holds.\\n- E-10: ConfirmLedger checked against the plugin, /context, /compact and /clear sequences, including a message queued behind /compact and the recorded fixture. /rename has the same shape as /context (no replay, ended by its result) and has no test of its own.\\n- E-11 holds.\\n- E-12 holds except the height limit cited above.\\n- E-13, E-14, E-15 hold.\\n- E-16: answer set, /context and /compact sequences, and the no-list switch (title '[no-commands]' or env SHIPWRIGHT_CHAT_FAKE_NO_INITIALIZE).\\n- E-17: ~/.claude/settings.json is hashed in beforeAll and compared in step 8. Only compact and clear are recorded; the sanitiser drops any initialize answer and empties the operator's name lists in the start line. Neither fixture carries account data.\\n- E-18: chat-manager.ts 283 lines, chat-session.ts 298, all touched files under 300.\\n- E-19: the assertion is removed, and the unit 3 spec (2026-12-19-chat-task-integration.md:74) now names the deferred low finding.\\n\\nTwo points that do not block:\\n- E-14's 'documented' note on Enter on a phone appears only in the spec, not in code or docs.\\n- A late initialize answer is still applied when it arrives (no timeout). I read that as consistent with E-1, which only forbids delaying the first message.\"\n}"
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-19T23:45:22.052726+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-19T23:45:22.527635+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

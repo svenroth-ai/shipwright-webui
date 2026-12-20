@@ -71,6 +71,16 @@ folder for the temp working directory) in the real home, as for any other run of
   `SHIPWRIGHT_CHAT_RECORD_FIXTURES=<dir>` (lines are sanitized: placeholder paths,
   synthetic UUIDs, trimmed text). When the installed CLI version changes and the
   run is green, raise `CHAT_VERIFIED_CLI` in `server/src/chat/chat-cli-version.ts`.
+- `chat-commands.live.test.ts` (FR-01.86, unit 3b): the contract of the chat's slash
+  command list. A real child in an empty temp folder: the `initialize` control request
+  is answered with the command list (the folder's own command as `project`, the proven
+  built-ins marked), `/context`, `/usage`, `/effort low` and `/mcp` end in a
+  successful result without a model turn, `/compact` prints the compact boundary,
+  `/clear` prints a reset line and a start line with a NEW session id, and the start
+  line carries the pre-bound session id on a fresh start, a resume and a fork. The
+  user's Claude settings file is hashed before and compared after. Only the compact and
+  the clear exchange are recorded as fixtures; the `initialize` answer carries the
+  operator's account and is never recorded or printed.
 
 Still to prove live (`PENDING_LIVE_PROOFS` in the manifest; carried-over items of the unit): `claude --resume
 <uuid>` with the full perimeter, the `waiting_for_you` screen cues on a real

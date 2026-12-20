@@ -5,9 +5,13 @@
 //   hello      one streamed text turn            write   a Write permission request, then a result
 //   ask        an AskUserQuestion request        plan    an ExitPlanMode request
 //   long       a slow stream, ends on interrupt  argv    a turn that prints this process's argv
+//   /context   a local command: one assistant line, a result, no echo of the message
+//   /compact   the compact sequence (status lines, boundary, summary line, local echo, result)
 //   garbage    unknown and non-JSON lines first  big     a 100 KB tool result
 //   die        exits with code 3 mid-turn        split   a text turn with a multi-byte character cut across two writes
-// Control requests (interrupt, set_model, set_permission_mode) are answered like the real CLI.
+// Control requests (interrupt, set_model, set_permission_mode, initialize) are answered like the real CLI.
+// `initialize` answers with a small fixed command list; it stays unanswered when the task title contains
+// "[no-commands]" or SHIPWRIGHT_CHAT_FAKE_NO_INITIALIZE=1 (the "no list" case).
 // stdin EOF ends the process with code 0.
 import { createInterface } from "node:readline";
 import { appendFileSync, mkdirSync } from "node:fs";
@@ -63,10 +67,53 @@ function ask(toolName, input) {
   return new Promise((resolve) => waiting.set(requestId, resolve));
 }
 
+// What `initialize` answers (unit 3b, E-16). Descriptions are plain text; the account data a real answer carries is not imitated.
+const COMMANDS = [
+  { name: "my-skill", description: "A skill with a hint", argumentHint: "<topic>" },
+  { name: "demo:review", description: "A plugin command" },
+  { name: "project-cmd", description: "The project's own command", source: "project" },
+  { name: "compact", description: "Summarise the conversation", argumentHint: "[focus]", builtin: true },
+  { name: "context", description: "Show the context usage", builtin: true },
+  { name: "clear", description: "Clear the conversation", builtin: true, aliases: ["reset", "new"] },
+  { name: "config", description: "Change settings", builtin: true },
+  { name: "rename", description: "Rename the session", builtin: true },
+  { name: "doctor", description: "Check the installation", builtin: true },
+];
+// A title with "[many-commands]" advertises 41 more skills (one with a very long name) (a list that has to scroll on a short screen).
+const MANY = (flag("--name") ?? "").includes("[many-commands]");
+if (MANY) for (let i = 1; i <= 40; i++) COMMANDS.push({ name: `bulk-${String(i).padStart(2, "0")}`, description: `Bulk skill number ${i}` });
+// ...and one name that does not fit a phone row, with a hint and a description (the name must win the space).
+if (MANY) COMMANDS.push({ name: "demo-plugin:a-very-long-command-name-for-phones", description: "A long description that has to give way first", argumentHint: "<some argument>" });
+const noInitialize = process.env.SHIPWRIGHT_CHAT_FAKE_NO_INITIALIZE === "1" || (flag("--name") ?? "").includes("[no-commands]");
+const isLocal = (text) => ["/context", "/compact"].includes(text.trim().split(/\s+/)[0]);
+const typedCommand = (text) => { const w = text.trim().split(/\s+/)[0]; return w.startsWith("/") ? COMMANDS.find((c) => !c.builtin && c.name === w.slice(1)) : undefined; };
+// The real CLI's echo of a typed command carries the arguments in a <command-args> element when there are any (recorded live, unit 3b).
+const commandEcho = (cmd, text) => {
+  const args = text.trim().split(/\s+/).slice(1).join(" ");
+  return `<command-message>${cmd.name}</command-message>\n<command-name>/${cmd.name}</command-name>${args ? `\n<command-args>${args}</command-args>` : ""}`;
+};
+
 async function turn(text) {
   interrupted = false;
-  init();
   const word = text.trim().split(/\s+/)[0];
+  if (word === "/compact") {
+    out({ type: "system", subtype: "status", status: "compacting" });
+    out({ type: "system", subtype: "status", status: null, compact_result: "success" });
+    init();
+    out({ type: "system", subtype: "compact_boundary", compact_metadata: { trigger: "manual", pre_tokens: 4321 } });
+    out({ type: "user", message: { role: "user", content: "This session is being continued from a previous conversation. SUMMARY-OF-THE-CONVERSATION" } });
+    out({ type: "user", message: { role: "user", content: "<local-command-stdout>Compacted </local-command-stdout>" }, parent_tool_use_id: null, isReplay: true });
+    return result();
+  }
+  init();
+  if (!isLocal(text)) { // the replay sits INSIDE the message's own turn, after its start line (probe, CLI 2.1.353); a local command prints none
+    const cmd = typedCommand(text);
+    out({ type: "user", message: { role: "user", content: cmd ? commandEcho(cmd, text) : text }, parent_tool_use_id: null, isReplay: true });
+  }
+  if (word === "/context") {
+    out({ type: "assistant", message: { id: id("msg"), role: "assistant", content: [{ type: "text", text: "Context usage: 12,000 of 200,000 tokens (6%)" }] } });
+    return result();
+  }
   if (word === "die") process.exit(3);
   if (word === "garbage") {
     process.stdout.write("this is not json\n");
@@ -117,13 +164,16 @@ createInterface({ input: process.stdin }).on("line", (line) => {
   if (m.type === "user") {
     const content = typeof m.message?.content === "string" ? m.message.content : "";
     record({ type: "user", message: { role: "user", content } });
-    out({ type: "user", message: { role: "user", content }, parent_tool_use_id: null, isReplay: true });
     chain = chain.then(() => turn(content));
   } else if (m.type === "control_response") {
     waiting.get(m.response?.request_id)?.(m.response?.response ?? {});
     waiting.delete(m.response?.request_id);
   } else if (m.type === "control_request") {
     const sub = m.request?.subtype;
+    if (sub === "initialize") {
+      if (!noInitialize) out({ type: "control_response", response: { subtype: "success", request_id: m.request_id, response: { commands: COMMANDS, models: [] } } });
+      return;
+    }
     if (sub === "interrupt") { interrupted = true; for (const [k, r] of waiting) { r({ behavior: "deny", message: "interrupted" }); waiting.delete(k); } }
     if (sub === "set_model") model = m.request.model;
     if (sub === "set_permission_mode") mode = m.request.mode;

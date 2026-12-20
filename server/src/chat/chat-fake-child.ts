@@ -46,9 +46,14 @@ export class FakeChatChild extends EventEmitter {
     this.stdout.write(`${typeof o === "string" ? o : JSON.stringify(o)}\n`);
   }
 
-  /** The lines written to stdin, parsed. */
-  get sent(): Record<string, unknown>[] {
+  /** Every line written to stdin, parsed (the `initialize` request included). */
+  get sentAll(): Record<string, unknown>[] {
     return this.written.join("").split("\n").filter((l) => l.trim() !== "").map((l) => JSON.parse(l) as Record<string, unknown>);
+  }
+
+  /** The lines written to stdin, parsed, without the `initialize` request every process gets first. */
+  get sent(): Record<string, unknown>[] {
+    return this.sentAll.filter((m) => !(m.type === "control_request" && (m.request as { subtype?: string } | undefined)?.subtype === "initialize"));
   }
 }
 
@@ -67,5 +72,7 @@ export function fakeSpawn(): { spawn: ChatSpawnFn; children: FakeChatChild[]; ca
 }
 
 /** What the real CLI prints at the start of a turn and at its end. */
-export const initLine = (over: Record<string, unknown> = {}) => ({ type: "system", subtype: "init", model: "claude-fake-1", permissionMode: "default", session_id: "00000000-0000-4000-8000-0000000000aa", ...over });
+/** The session id the test task is bound to: the start line carries it (unit 3b, E-7). */
+export const TASK_UUID = "11111111-2222-4333-8444-555555555555";
+export const initLine = (over: Record<string, unknown> = {}) => ({ type: "system", subtype: "init", model: "claude-fake-1", permissionMode: "default", session_id: TASK_UUID, ...over });
 export const resultLine = (over: Record<string, unknown> = {}) => ({ type: "result", subtype: "success", is_error: false, duration_ms: 1, total_cost_usd: 0, usage: { input_tokens: 1, output_tokens: 1 }, ...over });
