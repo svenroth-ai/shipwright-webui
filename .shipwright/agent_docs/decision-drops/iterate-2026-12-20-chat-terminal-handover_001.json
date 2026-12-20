@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-20-chat-terminal-handover",
+  "date": "2026-12-20",
+  "section": "Iterate - feature: switch one task between chat and terminal",
+  "title": "One task, one view: the switch between chat and terminal is stored on the task and enforced where a shell is created",
+  "context": "With Settings on Chat a task opens as a chat, but some work needs the terminal. A chat child and a Claude in the task's terminal must never run on one session at once. The only per-task way to the terminal lived in the browser tab.",
+  "decision": "A task carries an optional stored view field written only by the handover procedure (POST /api/external/tasks/:id/view), which ends the other side before storing. The composed pty create gate refuses to create a shell for a task shown as a chat; attach and re-adoption stay allowed. A launch the chat cannot take hands the task over first.",
+  "consequences": "A second tab follows the stored view. A new pty creator must pass the composed gate and a new chat-or-terminal decision must use the one eligibility function. Pty kill ending the shell's children is proven on Windows and Linux, not macOS.",
+  "rationale": "A server rule at the point of shell creation holds whatever a browser tab does; asking tabs not to reconnect left a new hole in every review round.",
+  "rejected": "Closing sockets and asking tabs not to reconnect; a shortcut skipping the confirmation for an unused shell; keeping the client-only fallback; refusing a launch with 'switch first'; a per-tab or process-wide view without a stored field.",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-20-chat-terminal-handover-view-handover.md",
+  "kind": "decision",
+  "supersedes_none": true
+}

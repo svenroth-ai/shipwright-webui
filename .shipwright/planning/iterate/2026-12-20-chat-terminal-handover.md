@@ -3,7 +3,7 @@
 - **Run ID:** iterate-2026-12-20-chat-terminal-handover
 - **Type:** feature
 - **Complexity:** medium (classifier: small with `touches_auth`; raised by the scout: the change touches the guard that keeps a chat and a terminal from running on one Claude session at the same time, adds a stored per-task field and a route that ends processes)
-- **Status:** draft
+- **Status:** done
 - **Series:** unit 4 of the native-chat feature (1 engine, PR #777; 2 chat screen, PR #778; 3 Settings switch and start, PR #779; 3b slash commands, PR #780; 3c chat in the Mission tab, PR #781; 4 this unit: switching one task between chat and terminal; 4b the earlier conversation in the chat after a server restart; 4c a limit on chats running at once)
 
 ## Goal
@@ -103,6 +103,8 @@ Scout findings (2026-12-20, this worktree):
   - **(e) Every launch timeout is announced**, also the second in a row; every launch error on the header buttons goes through the refusal texts (never a raw body).
   - **Accepted in writing:** a Settings change made by hand in the file or by a second server process does not end live chats in this process; the task page then shows a refused terminal until the chat idles out or Settings are saved through the UI. Hand edits and two servers on one store are out of scope (as under R-16).
 
+- **R-20 (accepted findings of the last reviews, no code).** (1) Known limit: when an assistant claims a task while its chat child is live, the page shows the terminal, the gate refuses the shell while the chat lives, and there is no View row; the way out is "Stop chat session" in the header menu or the chat's idle end. The fix (the server ends an idle chat of a task that became ineligible) is a criterion of unit 4c. (2) A failed re-read of the task while a handed-over launch waits shows the "setting changed, reload" notice: the cause is named wrongly, the launch has to be repeated either way. (3) The atomic settings write removes its temporary file with one attempt; after six failed renames and a failed removal a stray `settings.json.tmp-<uuid>` can remain. (4) No test pins the retried temporary WRITE (the rename retry is tested).
+
 ## Code Review Rounds and Doubt Review
 
 Round 1 (code-reviewer, two external models): no high finding; a missing route guard, stale reads across awaits, unkeyed confirmation state, focus, the pending auto-launch and test weaknesses: all fixed in `b162f5740`. Round 2 (code-reviewer) and the doubt review at `b162f5740`: the socket-close approach left ways for a shell to come back behind a chat view, a 409 swapped the pane, and a refused attach could loop: answered structurally by R-16. The doubt review found no interleaving with a chat child and a terminal pty live on one task inside one server process.
@@ -132,7 +134,7 @@ Adopted: server-side serialisation of handovers and blocking starts while one ru
 The earlier conversation after a server restart (unit 4b). A limit on chats running at once (unit 4c). A terminal in the Mission middle. Starting Claude automatically after a switch. Codex.
 
 ## Confidence Calibration
-- **Boundaries touched:** {filled before F0}
-- **Empirical probes run:** {filled before F0}
-- **Test Completeness Ledger:** {filled before F0}
-- **Confidence-pattern check:** {filled before F0}
+- **Boundaries touched:** the stored task row (`view` field, schema additive, mirror test both packages); the pty create gate and the adoption path; the chat engine's start check and its liveness facts; the launch route's target decision; the terminal WebSocket close codes; `settings.json` (now written atomically); the operator route guard.
+- **Empirical probes run:** a real pty with a real child process: killing the task's pty ends the child within 10 s (Windows locally, Linux in the WSL run); the two-tab browser flow (a second tab follows the stored view, no shell comes back on focus / online / visibility); a raw terminal WebSocket right after the way back to the chat closes with 4001 and creates no shell; a launch the chat cannot reproduce ends in the terminal with the command typed exactly once (counted in the buffer); send-then-switch before the CLI's first event asks for a confirmation (the test was red without the fix).
+- **Test Completeness Ledger:** 9 acceptance criteria and 8 engineering behaviours (R-15 to R-19), all `tested`; 0 untested-testable. Recorded in the run's entry. Not testable here and recorded as such: none.
+- **Confidence-pattern check:** depth: six code-review rounds, two doubt reviews and two external reviews; the severity of findings fell from high (rounds 2 and 3) to low. Breadth: both directions, every refusal, both timeouts, restart adoption, two tabs, phone. Composition: the handover integration test runs the real chat manager, the real composed gate and a real store together. Not covered: macOS pty kill semantics; real Safari; two server processes on one store (out of scope).
