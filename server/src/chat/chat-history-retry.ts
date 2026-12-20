@@ -1,12 +1,19 @@
 /*
  * chat-history-retry.ts — one entry's earlier conversation over time (FR-01.86).
  *
- * The first read starts when the entry is made. A read that FAILED (error or limit) is tried again by itself while
- * the session has no live item: after 2 s and again 4 s later, each with a longer limit. A page that attaches to
- * an entry whose last read failed or found no file reads once more before its snapshot. A result replaces the
- * seed only while no live item exists, so nothing can show twice; once a child has been spawned for the entry
- * (the CLI writes the file now) nothing seeds any more. A loaded session is never read again (E-8); simultaneous
- * callers share the one read in flight (E-7). `stop` clears the timer: a discarded entry is never revived.
+ * The first read starts when the entry is made. A read is `loaded`, `absent` (no session file; a failed stat
+ * of the file looks the same) or `failed` (error or limit). The rules:
+ *  - `loaded` is final: the timer is cleared and no read of any kind starts again (E-8); a failed read never
+ *    replaces a seed that came from a loaded one.
+ *  - After a `failed` first read the engine retries twice by itself (2 s, then 4 s later, limit 10 s each); after
+ *    an `absent` first read it retries once (after 2 s, normal limit). A retry runs only while the session has no
+ *    live item, no child is spawned or starting, and the entry is not stopped. At most two timer reads per entry.
+ *  - A page that attaches after a failed or absent read reads once more before its snapshot (normal limit). If a
+ *    RETRY is in flight it waits for it at most the normal limit, then attaches with what is there; a retry that
+ *    loads later replaces the seed and every attached page gets a fresh snapshot.
+ *  - A start (AC-6) waits only for a read with the normal limit that is in flight, never for a retry or a timer:
+ *    a retry's late result is dropped once a child exists. Simultaneous callers share one read (E-7).
+ *  - `stop` clears the timer: a discarded entry is never revived.
  */
 import { HISTORY_TIMEOUT_MS, loadHistory, type HistoryDeps } from "./chat-history-load.js";
 import type { ChatSession } from "./chat-session.js";
@@ -21,6 +28,7 @@ type State = "none" | "loaded" | "absent" | "failed";
 export class HistorySeeder {
   private state: State = "none";
   private inflight: Promise<void> | null = null;
+  private retrying = false; // the read in flight is a timer's (long limit)
   private timer: NodeJS.Timeout | null = null;
   private retries = 0;
   private stopped = false;
@@ -28,39 +36,56 @@ export class HistorySeeder {
   /** `spawned`: a child exists or is being started for the entry. */
   constructor(private readonly deps: HistoryDeps, private readonly session: ChatSession, private readonly uuid: string | undefined, private readonly spawned: () => boolean) {}
 
-  /** The read in flight right now, or nothing to wait for. A start waits for this and never for a scheduled retry (AC-6). */
-  get pending(): Promise<void> { return this.inflight ?? Promise.resolve(); }
+  private get normalMs(): number { return this.deps.historyTimeoutMs ?? HISTORY_TIMEOUT_MS; }
 
-  start(): void { void this.read(this.deps.historyTimeoutMs ?? HISTORY_TIMEOUT_MS); }
+  /** The read with the normal limit in flight right now, or nothing to wait for. A start waits for this, never for a retry (AC-6). */
+  get pending(): Promise<void> { return this.inflight && !this.retrying ? this.inflight : Promise.resolve(); }
 
-  /** What a page waits for before its snapshot: the read in flight, or one fresh read when the last one failed or found no file. */
+  start(): void { void this.read(this.normalMs, false); }
+
+  /** What a page waits for before its snapshot (see the header). */
   async fresh(): Promise<void> {
-    if (this.inflight) return this.inflight;
-    if ((this.state === "failed" || this.state === "absent") && this.mayRead()) return this.read(this.deps.historyTimeoutMs ?? HISTORY_TIMEOUT_MS);
+    if (this.inflight && !this.retrying) return this.inflight;
+    if (this.inflight) { // a retry: at most the normal limit, then the page attaches with what is there
+      let t: NodeJS.Timeout | undefined;
+      await Promise.race([this.inflight, new Promise<void>((r) => { t = setTimeout(r, this.normalMs); })]);
+      clearTimeout(t);
+      return;
+    }
+    if ((this.state === "failed" || this.state === "absent") && this.mayRead()) return this.read(this.normalMs, false);
   }
 
   stop(): void {
     this.stopped = true;
+    this.clearTimer();
+  }
+
+  private clearTimer(): void {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
   }
 
-  private mayRead(): boolean { return !this.stopped && !this.spawned() && !this.session.hasLiveItem; }
+  private mayRead(): boolean { return !this.stopped && this.state !== "loaded" && !this.spawned() && !this.session.hasLiveItem; }
 
-  private read(limitMs: number): Promise<void> {
+  private read(limitMs: number, retry: boolean): Promise<void> {
     if (this.inflight) return this.inflight;
     if (this.uuid === undefined) { this.state = "absent"; return Promise.resolve(); }
     const p: Promise<void> = loadHistory(this.deps, this.uuid, limitMs).then((r) => {
-      if (this.inflight === p) this.inflight = null;
+      if (this.inflight === p) { this.inflight = null; this.retrying = false; }
       if (!this.mayRead()) return;
       const was = this.state;
       this.state = r.status;
-      if (r.status === "failed") {
+      if (r.status === "loaded") { this.clearTimer(); this.session.seed(r.items); }
+      else if (r.status === "failed") {
         if (was !== "failed") this.session.seed(r.items); // a repeated failure leaves the warning as it is: no new snapshot
         this.schedule();
-      } else this.session.seed(r.items);
-    });
+      } else {
+        if (was !== "absent") this.session.seed(r.items); // [] (drops a warning); an absent again sends nothing
+        if (was === "none") this.schedule(); // the first read found no file: one more try, in case a failed stat looked like that
+      }
+    }).catch(() => undefined);
     this.inflight = p;
+    this.retrying = retry;
     return p;
   }
 
@@ -70,7 +95,7 @@ export class HistorySeeder {
     this.retries++;
     this.timer = setTimeout(() => {
       this.timer = null;
-      if (this.mayRead()) void this.read(HISTORY_RETRY_LIMIT_MS);
+      if (this.mayRead()) void this.read(this.state === "absent" ? this.normalMs : HISTORY_RETRY_LIMIT_MS, true);
     }, delay);
     this.timer.unref?.();
   }

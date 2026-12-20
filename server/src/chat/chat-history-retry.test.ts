@@ -19,8 +19,8 @@ afterEach(() => { vi.useRealTimers(); });
 /** `mode` decides what the next read does: `fail` throws, `ok` reads FILE, `absent` finds no file, `hang` never answers. */
 function setup(mode: "fail" | "ok" | "absent" | "hang" = "fail") {
   const h = harness();
-  const ctl = { mode, reads: 0, lateMs: 0 };
-  h.deps.findSession = async () => (ctl.mode === "absent" ? null : { mtimeMs: 1, sizeBytes: FILE.length, path: "/x/s.jsonl" });
+  const ctl = { mode, reads: 0, finds: 0, lateMs: 0 };
+  h.deps.findSession = async () => (++ctl.finds && ctl.mode === "absent" ? null : { mtimeMs: 1, sizeBytes: FILE.length, path: "/x/s.jsonl" });
   h.deps.readTail = async (): Promise<TailRead> => {
     ctl.reads++;
     if (ctl.mode === "fail") throw Object.assign(new Error("denied"), { code: "EISDIR" });
@@ -159,5 +159,91 @@ describe("a page that attaches after a failed or empty read reads once more", ()
     expect(ctl.reads).toBe(1);
     await mgr.attachWhenReady("t1", () => undefined);
     expect(ctl.reads).toBe(1);
+  });
+});
+
+describe("a loaded read is final", () => {
+  // @covers FR-01.86
+  it("a retry timer armed before a page's fresh read loaded reads nothing, and the history stays", async () => {
+    const { mgr, ctl } = setup("fail");
+    const first: ChatServerFrame[] = [];
+    await mgr.attachWhenReady("t1", (f) => first.push(f));
+    ctl.mode = "ok";
+    await mgr.attachWhenReady("t1", () => undefined); // the fresh read loads
+    expect(texts(lastSnapshot(first))).toEqual(["an earlier question", "an earlier answer"]);
+    ctl.mode = "fail"; // a read now would fail and replace the history by the warning
+    await vi.advanceTimersByTimeAsync(total + 60_000);
+    expect(ctl.reads).toBe(2);
+    expect(snapshots(first)).toBe(2);
+    expect(texts(mgr.sessionOf("t1")!.items)).toEqual(["an earlier question", "an earlier answer"]);
+  });
+});
+
+describe("a retry in flight holds nobody for long", () => {
+  // @covers FR-01.86
+  it("a send during a held retry starts the child at once, and the late result seeds nothing", async () => {
+    const { h, mgr, ctl } = setup("fail");
+    await mgr.attachWhenReady("t1", () => undefined);
+    ctl.mode = "ok";
+    ctl.lateMs = 5000;
+    await vi.advanceTimersByTimeAsync(HISTORY_RETRY_DELAYS_MS[0]! + 500); // the retry is in flight
+    expect(await sendAs(mgr, "t1", { type: "send", text: "hi" })).toBeNull();
+    expect(h.children).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(texts(mgr.sessionOf("t1")!.items)).toEqual([...WARNING, "hi"]);
+  });
+
+  // @covers FR-01.86
+  it("a page that attaches during a held retry waits the normal limit, then gets the history by a second snapshot", async () => {
+    const { mgr, ctl } = setup("fail");
+    await mgr.attachWhenReady("t1", () => undefined);
+    ctl.mode = "ok";
+    ctl.lateMs = 8000;
+    await vi.advanceTimersByTimeAsync(HISTORY_RETRY_DELAYS_MS[0]! + 100); // the retry is in flight, due about 8 s later
+    const frames: ChatServerFrame[] = [];
+    const attached = mgr.attachWhenReady("t1", (f) => frames.push(f));
+    await vi.advanceTimersByTimeAsync(3000);
+    await attached;
+    expect(snapshots(frames)).toBe(1);
+    expect(texts(lastSnapshot(frames))).toEqual(WARNING);
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(snapshots(frames)).toBe(2);
+    expect(texts(lastSnapshot(frames))).toEqual(["an earlier question", "an earlier answer"]);
+  });
+
+  // @covers FR-01.86
+  it("one listener that throws during a replace does not starve the others, and nothing rejects", async () => {
+    const { mgr, ctl } = setup("fail");
+    let armed = false;
+    await mgr.attachWhenReady("t1", () => { if (armed) throw new Error("dead socket"); });
+    const good: ChatServerFrame[] = [];
+    await mgr.attachWhenReady("t1", (f) => good.push(f));
+    armed = true;
+    ctl.mode = "ok";
+    await vi.advanceTimersByTimeAsync(HISTORY_RETRY_DELAYS_MS[0]!);
+    expect(texts(lastSnapshot(good))).toEqual(["an earlier question", "an earlier answer"]);
+  });
+});
+
+describe("a read that found no file is tried once more by itself", () => {
+  // @covers FR-01.86
+  it("the timer's read loads a file that was there after all, and the open page gets the history by snapshot", async () => {
+    const { mgr, ctl } = setup("absent");
+    const frames: ChatServerFrame[] = [];
+    await mgr.attachWhenReady("t1", (f) => frames.push(f));
+    ctl.mode = "ok";
+    await vi.advanceTimersByTimeAsync(HISTORY_RETRY_DELAYS_MS[0]!);
+    expect(snapshots(frames)).toBe(2);
+    expect(texts(lastSnapshot(frames))).toEqual(["an earlier question", "an earlier answer"]);
+  });
+
+  // @covers FR-01.86
+  it("absent twice means exactly two reads, no snapshot, and nothing scheduled after", async () => {
+    const { mgr, ctl } = setup("absent");
+    const frames: ChatServerFrame[] = [];
+    await mgr.attachWhenReady("t1", (f) => frames.push(f));
+    await vi.advanceTimersByTimeAsync(total + 60_000);
+    expect(ctl.finds).toBe(2);
+    expect(snapshots(frames)).toBe(1);
   });
 });

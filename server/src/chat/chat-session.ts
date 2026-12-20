@@ -83,13 +83,12 @@ export class ChatSession {
 
   emit(body: FrameBody): void {
     this.seq++;
-    const frame = { ...body, seq: this.seq } as ChatServerFrame;
+    this.deliver({ ...body, seq: this.seq } as ChatServerFrame);
+  }
+
+  private deliver(frame: ChatServerFrame): void {
     for (const l of this.listeners) {
-      try {
-        l(frame);
-      } catch {
-        /* a dead socket must not break the session */
-      }
+      try { l(frame); } catch { /* a dead socket must not break the session */ }
     }
   }
 
@@ -108,7 +107,7 @@ export class ChatSession {
     for (const old of this.items.splice(0, this.seeded)) { this.byId.delete(old.id); this.budget.drop(old.id); }
     for (const i of items) this.add(i, true);
     this.seeded = items.length; this.enforceBudget();
-    this.seq++; for (const l of this.listeners) l(this.snapshot());
+    this.seq++; this.deliver(this.snapshot());
   }
 
   /** Something beyond the earlier conversation exists: the session is in use. With only the seed it is as unused as an empty one (E-4). */
