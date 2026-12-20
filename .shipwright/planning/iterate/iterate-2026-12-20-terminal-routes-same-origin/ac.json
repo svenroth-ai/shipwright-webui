@@ -35,6 +35,16 @@
     "server/src/lib/cross-site-write-gate.ts",
     "server/src/index.ts"
    ]
+  },
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.31",
+   "new_text": "Given a web page that is not the WebUI's own page, also one on another port of this computer or on another *.ts.net host, when it opens the terminal connection of a task or sends a state-changing request, then it is refused; the WebUI's own terminal keeps working on this computer, through the development server and over the configured remote access.",
+   "files": [
+    "server/src/lib/cross-site-write-gate.ts",
+    "server/src/index.ts",
+    "server/src/terminal/routes.ts"
+   ]
   }
  ]
 }

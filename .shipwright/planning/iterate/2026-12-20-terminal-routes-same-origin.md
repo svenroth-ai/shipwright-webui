@@ -16,11 +16,17 @@ One gate in front of every state-changing API request (`/api/*`, every method ot
 
 1. A request that carries neither `Origin` nor `Sec-Fetch-Site` passes. A browser sends `Origin` on every such request of a page, so this is a local program (a script, the Leadwright service, a test), which no header check can stop anyway.
 2. A request that carries `Sec-Fetch-Site` but no `Origin` is refused.
-3. A request with an `Origin` passes only when the policy trusts that origin (`policy.isAllowed`). This makes simple requests obey the list that preflighted requests already obey.
-4. Under the policy mode `any` (every origin is trusted, so the Origin proves nothing) the request must in addition be same-origin: `Sec-Fetch-Site: same-origin`, or, when the browser sent no `Sec-Fetch-Site` (plain http from another device), the `Origin`'s host and port equal the request's `Host` or its `X-Forwarded-Host` (the development proxy rewrites `Host` and records the original there; a foreign page cannot set that header on a simple request).
-5. A refusal is `403` with `{ "error": "cross_site_write_refused", "reason": <closed vocabulary> }` before any handler runs.
+3. A request with an `Origin` the policy does not trust (`policy.isAllowed`) is refused.
+4. A trusted `Origin` is not enough, because the policy trusts whole families (every port on this computer, every `*.ts.net` host, under `any` everything). The request must also come from the WebUI's own page:
+   - `Sec-Fetch-Site` present: it must be `same-origin`.
+   - `Sec-Fetch-Site` absent (plain http from another device, an old browser): the `Origin` must be one of the WebUI's own origins (`policy.isOwnOrigin`), or its host and port must equal the request's `Host`. With the development server in front (`--vite-dev`) the proxy rewrites `Host` and records the original in `X-Forwarded-Host`, so that value counts too, and only then.
+5. A refusal is `403` with `{ "error": "cross_site_write_refused", "reason": <closed vocabulary> }` before any handler runs, and it appears in the request log.
+6. A CORS preflight that asks to send an `X-Forwarded-*` header is refused before CORS answers it, so a foreign page can never send that header.
+7. **The terminal's WebSocket upgrade obeys rules 2 to 4** (it is a GET, but it gives keyboard input to a shell). It keeps refusing a missing Origin. The chat's WebSocket is already behind the operator guard.
 
 The stricter `createOperatorRouteGuard` stays in front of its routes unchanged.
+
+Changed after review (code review and doubt review, both at 3552a2f56): rule 4 first trusted every origin the policy trusts, which leaves pages on other local ports and other `*.ts.net` hosts (public Funnel pages included) able to write; `X-Forwarded-Host` was honoured always and a preflighted request could set it; the terminal WebSocket was left out.
 
 Rejected: guarding only the terminal routes with the operator guard (leaves about ninety other writes open and breaks every scripted caller of those five); a JSON content-type requirement on every route (does not cover the body-less and multipart routes); refusing every request without an `Origin` (breaks the Leadwright service and scripted callers and stops no attacker who can run a program).
 
@@ -30,20 +36,31 @@ Rejected: guarding only the terminal routes with the operator guard (leaves abou
 - **AC-2** Given the WebUI's own pages (on this computer, through the development server, or over the configured remote access), when they send state-changing requests, then everything works as before.
 - **AC-3** Given a local program that sends no browser headers, when it calls a state-changing route, then the call works as before.
 - **AC-4** Given a server that is set to trust every origin, when a page of another origin sends a state-changing request, then it is refused, and the WebUI's own page still works, also over plain http.
+- **AC-5** Given a web page that is not the WebUI's own page, also one on another port of this computer or on another `*.ts.net` host, when it opens the terminal connection of a task or sends a state-changing request, then it is refused; the WebUI's own terminal keeps working on this computer, through the development server and over the configured remote access.
 
 ## Edge cases the tests must pin
 
 - **E-1** GET, HEAD and OPTIONS (the CORS preflight) are never refused by the gate; the terminal's WebSocket upgrade is untouched.
 - **E-2** `Origin: null` (sandboxed frame, file page) is refused.
-- **E-3** `Sec-Fetch-Site: cross-site` with a trusted Origin passes under the modes `loopback`, `allowlist` and `profile-tailscale` (a trusted origin may call across origins, as CORS allows today), and is refused under `any`.
-- **E-4** Under `any` without `Sec-Fetch-Site`: Origin host and port equal `Host` passes; a different host or port is refused; a malformed Origin is refused (the reason is not fixed).
+- **E-3** A trusted Origin with `Sec-Fetch-Site: cross-site` or `same-site` is refused in every mode (another local port, another `*.ts.net` host, an allowlisted origin calling across origins).
+- **E-4** Without `Sec-Fetch-Site`: an own origin passes; Origin host and port equal to `Host` passes; a different host or port that is not an own origin is refused; a malformed Origin is refused (the reason is not fixed); `X-Forwarded-Host` counts only with `--vite-dev`.
 - **E-5** A body-less `POST`, a `text/plain` `POST` carrying JSON, and a multipart `POST` from an untrusted origin are all refused (the three simple-request shapes).
 - **E-6** Routes outside `/api/` (static delivery) are untouched.
 - **E-7** The gate runs after CORS and before the request reaches a route, including routes registered later.
 
+- **E-8** A preflight asking for `x-forwarded-host` is refused. A POST with a foreign Origin, no `Sec-Fetch-Site` and `X-Forwarded-Host: <that foreign host>` is refused through the real wiring without `--vite-dev`.
+- **E-9** The tests exercise the SAME mount function `index.ts` calls, so a changed order or a removed gate fails a test.
+- **E-10** The terminal WebSocket: a handshake whose Origin is trusted but not the WebUI's own (another local port) is refused; the WebUI's own page connects. Record in the browser flow which `Sec-Fetch-*` headers the browser really sends on the handshake.
+
+## Known residuals (not closed by this change)
+
+- Under the mode `any` without `Sec-Fetch-Site` (plain http), a DNS-rebinding page passes the Origin-equals-Host check. The operator chose to trust every origin in that mode.
+- `GET /api/org/assistants/skill-check` starts a check process and has no site guard (GET is outside this gate).
+- No audit file for refusals; the request log carries them.
+
 ## Constraints
 
-- `server/src/index.ts` (957 lines, ceiling 958) and `server/src/terminal/routes.ts` (554, ceiling 554) must not grow past their recorded size; the bloat baseline stays untouched. The gate lives in its own file under `server/src/lib/`.
+- `server/src/index.ts` (ceiling 958) and `server/src/terminal/routes.ts` (ceiling 554) must not grow past their recorded size; the bloat baseline stays untouched. `routes.ts` may change only at the upgrade's origin check, without adding a line. The gate lives in its own file under `server/src/lib/`.
 - No audit file, no new environment variable, no client change.
 - Do not touch `.gitleaks.toml`, `.semgrepignore`, `scripts/ci/`, `.github/`.
 

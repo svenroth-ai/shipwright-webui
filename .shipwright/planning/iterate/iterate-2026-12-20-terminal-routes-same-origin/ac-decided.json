@@ -44,6 +44,18 @@
       ],
       "decided_by": "code",
       "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.31",
+      "new_text": "Given a web page that is not the WebUI's own page, also one on another port of this computer or on another *.ts.net host, when it opens the terminal connection of a task or sends a state-changing request, then it is refused; the WebUI's own terminal keeps working on this computer, through the development server and over the configured remote access.",
+      "files": [
+        "server/src/lib/cross-site-write-gate.ts",
+        "server/src/index.ts",
+        "server/src/terminal/routes.ts"
+      ],
+      "decided_by": "code",
+      "confirmed": false
     }
   ],
   "ac_decisions": [
@@ -82,11 +94,20 @@
       "answered_via": "none",
       "decided_by": "code",
       "confirmed": false
+    },
+    {
+      "ac": "FR-01.31.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
     }
   ],
   "counts": {
-    "total": 4,
-    "auto": 4,
+    "total": 5,
+    "auto": 5,
     "asked": 0,
     "exempt": 0,
     "restore": 0,
@@ -103,10 +124,15 @@
   },
   "run_id": "iterate-2026-12-20-terminal-routes-same-origin",
   "bind_id": "iterate-2026-12-20-terminal-routes-same-origin",
-  "exemption_check": "tested against the current diff (5 file(s), 5 not observable)",
+  "exemption_check": "tested against the current diff (14 file(s), 10 not observable)",
   "surface": {
-    "observable": false,
-    "files": [],
-    "ignored": 5
+    "observable": true,
+    "files": [
+      "client/e2e/flows/cross-site-write-refused.spec.ts",
+      "server/src/index.ts",
+      "server/src/lib/cross-site-write-gate.test.ts",
+      "server/src/lib/cross-site-write-gate.ts"
+    ],
+    "ignored": 10
   }
 }
