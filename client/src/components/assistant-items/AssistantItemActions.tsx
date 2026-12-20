@@ -35,7 +35,8 @@ import type { AssistantItemView } from "../../lib/itemsApi";
 import { buildTaskTerminalDeepLink } from "../../lib/taskDeepLink";
 import { useDraft } from "../../lib/useDraft";
 import { MENU_CONTENT } from "../triage/triageMenuStyles";
-import { approveLabel, canApprove, canDecline, canDiscuss, hasActions, unavailableNote } from "./assistantItemModel";
+import { useConfirmItemAction } from "./useConfirmItemAction";
+import { approveLabel, declineLabel, canApprove, canDecline, canDiscuss, hasActions, unavailableNote } from "./assistantItemModel";
 import { DeclineDialog, DeclineReasonForm, useSeeDecline } from "./DeclineReason";
 import { ItemDecisionNotes } from "./ItemDecisionNotes";
 import { useItemDecision, type ItemDecision } from "./useItemDecision";
@@ -109,6 +110,9 @@ function ItemActions({ item, tone, testIdBase, decision: d, declineAs = "popover
   const noteId = externalNoteId ?? ownNoteId;
   const note = unavailableNote(item);
   const label = approveLabel(item);
+  const rejection = item.kind === "assistant_rejection";
+  const Icon = rejection ? X : Check;
+  const action = useConfirmItemAction(item, d, `${testIdBase}-reject`);
 
   if (!hasActions(item)) return null; // the question was answered in the terminal: nothing to approve, decline or discuss
 
@@ -122,7 +126,7 @@ function ItemActions({ item, tone, testIdBase, decision: d, declineAs = "popover
       data-testid={`${testIdBase}-decline`}
     >
       <X size={14} aria-hidden="true" />
-      {d.pending && d.verb === "decline" ? "Declining…" : "Decline…"}
+      {d.pending && d.verb === "decline" ? "Saving…" : `${declineLabel(item)}…`}
     </button>
   );
 
@@ -131,15 +135,15 @@ function ItemActions({ item, tone, testIdBase, decision: d, declineAs = "popover
       <div className="ax-acts" role="group" aria-label={`Decide: ${item.assistantName}`} aria-busy={d.pending || undefined}>
         <button
           type="button"
-          className={look.primary}
+          className={rejection ? `${look.secondary} btn-outline--danger` : look.primary}
           disabled={d.pending || d.held || !canApprove(item)}
           aria-describedby={note !== null ? noteId : undefined}
-          aria-label={label === "Approve" ? undefined : `Approve: ${label}`}
-          onClick={() => d.approve(item.rev)}
+          aria-label={label === "Approve" || rejection ? undefined : `Approve: ${label}`}
+          onClick={action.act}
           data-testid={`${testIdBase}-approve`}
         >
-          <Check size={14} aria-hidden="true" />
-          {d.pending && d.verb === "approve" ? "Approving…" : label}
+          <Icon size={14} aria-hidden="true" />
+          {d.pending && d.verb === "approve" ? "Saving…" : label}
         </button>
         {asDialog ? (
           <>
@@ -174,6 +178,7 @@ function ItemActions({ item, tone, testIdBase, decision: d, declineAs = "popover
           Discuss
         </button>
       </div>
+      {action.dialog}
       {externalNoteId === undefined && <ItemDecisionNotes item={item} decision={d} tone={tone} testIdBase={testIdBase} noteId={noteId} hideError={declineOpen} />}
     </div>
   );

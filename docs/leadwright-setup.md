@@ -147,6 +147,12 @@ skill guidance through the checked skill editor. **Record review request** in
 the Inbox logs a plugin review request. You can inspect its observation evidence
 in the same Inbox entry. Implementing a plugin change needs separate approval.
 
+### Reporting lines and output decisions
+
+In the assistant's **Settings**, use **Reports to** to choose who it reports to. Choose **You** to move it to the top level. A move keeps the assistant and its history. Output approval returns to you, and the previous approver's trust and open recommendations end. Set **Approved by** separately if you want the new direct superior to review outputs.
+
+An approver on **Proposes** can recommend approving or rejecting an output. The Inbox shows the direction and reason. **Reject output** asks you to confirm a final rejection. **Dismiss recommendation** keeps the original output open. Existing approval trust covers approvals. Use **Trust …'s rejections** separately to allow a direct approver on **Acts** to reject without asking. A **Watches** assistant cannot review outputs.
+
 ## Read the skill overview
 
 On the assistant page, **Its job** shows the assigned skill’s purpose and

@@ -12,7 +12,7 @@ import { useId, type ReactNode } from "react";
 import { useDraft } from "../../lib/useDraft";
 import { FormDialog } from "../common/FormDialog";
 import type { AssistantItemView } from "../../lib/itemsApi";
-import { decisionErrorText } from "./assistantItemModel";
+import { decisionErrorText, declineLabel, isOutputRecommendation } from "./assistantItemModel";
 import type { ItemDecision } from "./useItemDecision";
 
 /** Leadwright's reason limit (the route refuses longer ones with 400). */
@@ -37,6 +37,7 @@ export function useSeeDecline(item: AssistantItemView): () => void {
 
 export function DeclineReasonForm({ item, decision, testIdBase, onDone, cancel }: FormProps) {
   const reasonId = useId();
+  const label = declineLabel(item);
   const [typed, setTyped] = useDraft(`decline:${item.itemId}`, "");
   const [typedFor, setTypedFor] = useDraft(`decline-rev:${item.itemId}`, "");
   // A reason written for an earlier revision is not sent for this one.
@@ -66,7 +67,7 @@ export function DeclineReasonForm({ item, decision, testIdBase, onDone, cancel }
     >
       <div className="decline-fields">
         <label htmlFor={reasonId} className="mb-1 block text-[13px] font-semibold text-[var(--color-text)]">
-          Why do you decline? {item.assistantName} reads this.
+          {isOutputRecommendation(item) ? "Why dismiss the recommendation? The output stays open." : `Why do you decline? ${item.assistantName} reads this.`}
         </label>
         <textarea
           id={reasonId}
@@ -96,7 +97,7 @@ export function DeclineReasonForm({ item, decision, testIdBase, onDone, cancel }
           </button>,
         )}
         <button type="submit" className="ax-btn2 ax-btn2-strong" disabled={blocked || trimmed === ""} data-testid={`${testIdBase}-decline-submit`}>
-          {decision.pending ? "Declining…" : "Decline"}
+          {decision.pending ? "Saving…" : label}
         </button>
       </div>
     </form>
@@ -123,8 +124,8 @@ export function DeclineDialog({
       onOpenChange={onOpenChange}
       testId={`${testIdBase}-decline-panel`}
       fit
-      title="Decline"
-      subtitle="Nothing is sent until you press Decline."
+      title={declineLabel(item)}
+      subtitle={isOutputRecommendation(item) ? "You can still decide the original output." : "Nothing is sent until you press Decline."}
       className="kbd-dialog fixed left-1/2 top-1/2 z-50 flex max-h-[85vh] w-[480px] max-w-[min(95vw,var(--safe-w))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[var(--radius-card)] bg-[var(--surface-form,#edeae7)] shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))]"
     >
       {/* A portaled dialog bubbles React events up to the row that rendered it. */}

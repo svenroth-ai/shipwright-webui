@@ -11,14 +11,14 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import InboxPage from "../InboxPage";
-import { approveItem, fetchAssistantItems, type AssistantItemView } from "../../lib/itemsApi";
+import { approveItem, confirmOutputRejection, declineItem, fetchAssistantItems, type AssistantItemView } from "../../lib/itemsApi";
 import { fetchFoldReminders } from "../../lib/learningsApi";
 import { ApiError } from "../../lib/externalApi";
 
 vi.mock("../../hooks/useReminderMail", () => { const r = { isPending: false, data: undefined }; return { useReminderMail: () => r }; });
 vi.mock("../../lib/itemsApi", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../lib/itemsApi")>();
-  return { ...actual, fetchAssistantItems: vi.fn(), approveItem: vi.fn(), declineItem: vi.fn() };
+  return { ...actual, fetchAssistantItems: vi.fn(), approveItem: vi.fn(), confirmOutputRejection: vi.fn(), declineItem: vi.fn() };
 });
 vi.mock("../../lib/learningsApi", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../lib/learningsApi")>();
@@ -129,12 +129,48 @@ describe("Inbox assistant items (WU 6)", () => {
   });
 
   // @covers FR-01.71
+  it("confirms a rejection only through the rejection action and lets Cancel abort it", async () => {
+    const confirm = vi.mocked(confirmOutputRejection);
+    folds.mockResolvedValue({ reminders: [] });
+    items.mockResolvedValue({ items: [item({ kind: "assistant_rejection", reason: "Needs a rollback owner." })] });
+    confirm.mockResolvedValue({ id: "item-1", kind: "assistant_rejection", state: "approved", result: "rejected", outputStatus: "rejected" });
+    renderInbox();
+    const row = await screen.findByTestId("inbox-assistant-item-item-1");
+    expect(row).toHaveTextContent("Needs a rollback owner.");
+    const trigger = within(row).getByRole("button", { name: "Reject output" });
+    fireEvent.click(trigger);
+    const dialog = await screen.findByRole("dialog", { name: "Reject this output?" });
+    expect(dialog).toHaveTextContent("It will no longer be open for approval.");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(confirm).not.toHaveBeenCalled();
+    fireEvent.click(trigger);
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "Reject this output?" })).getByRole("button", { name: "Reject output" }));
+    await waitFor(() => expect(confirm).toHaveBeenCalledWith("item-1", 1));
+    expect(approve).not.toHaveBeenCalled();
+  });
+
+  it("dismisses a rejection recommendation with the decline verb and keeps the original output visible", async () => { // @covers FR-01.71
+    const dismiss = vi.mocked(declineItem);
+    const original = item({ itemId: "original" });
+    folds.mockResolvedValue({ reminders: [] });
+    items.mockResolvedValueOnce({ items: [original, item({ kind: "assistant_rejection", reason: "Needs a rollback owner." })] }).mockResolvedValue({ items: [original] });
+    dismiss.mockResolvedValue({ id: "item-1", kind: "assistant_rejection", state: "declined", result: null, outputStatus: null });
+    renderInbox();
+    const row = await screen.findByTestId("inbox-assistant-item-item-1");
+    fireEvent.click(within(row).getByRole("button", { name: "Dismiss recommendation…" }));
+    const reason = await screen.findByLabelText(/Why dismiss the recommendation/);
+    fireEvent.change(reason, { target: { value: "I will decide the output." } });
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss recommendation", exact: true }));
+    await waitFor(() => expect(dismiss).toHaveBeenCalledWith("item-1", 1, "I will decide the output."));
+    expect(screen.getByTestId("inbox-assistant-item-original")).toBeVisible();
+  });
+
   it("the title opens the detail sheet with the same three actions in the light tone", async () => {
     folds.mockResolvedValue({ reminders: [] });
     items.mockResolvedValue({ items: [item({ kind: "assistant_approval", sessionTaskId: "task-1", reason: "Reads well." })] });
     renderInbox();
     const row = await screen.findByTestId("inbox-assistant-item-item-1");
-    expect(row.textContent).toContain("was approved by an assistant and waits for your confirm");
+    expect(row.textContent).toContain("recommends approving");
     fireEvent.click(screen.getByTestId("inbox-assistant-item-title-item-1"));
     const sheet = await screen.findByTestId("inbox-assistant-item-detail-item-1");
     expect(within(sheet).getByTestId("inbox-assistant-item-reason-item-1").textContent).toBe("Reads well.");

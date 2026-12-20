@@ -15,7 +15,7 @@ import { cliErrorText, type AssistantPageView } from "./assistantApi";
 import { NetworkError } from "./assistantWizardApi";
 
 /** One edit dialog: Leadwright's `state update --group` groups. */
-export type AssistantEditGroup = "skill" | "approver" | "wake-output" | "stage" | "roots" | "budget" | "status";
+export type AssistantEditGroup = "skill" | "approver" | "reporting" | "wake-output" | "stage" | "roots" | "budget" | "status";
 
 /** What a saved edit did: the record's new revision, and whether anything changed. */
 export interface AssistantSettingsSavedView {

@@ -132,15 +132,18 @@ export async function operatorCall<T>(
 }
 
 /** The item state each verb must leave: an approve that reads declined (or the reverse) is not trusted (502, re-read). */
-const DECIDED_STATE = { approve: "approved", decline: "declined" } as const;
+const DECIDED_STATE = { approve: "approved", decline: "declined", "confirm-rejection": "approved" } as const;
+type ItemVerb = keyof typeof DECIDED_STATE;
 
-function pickDecision(id: string, verb: "approve" | "decline"): (reply: LeadwrightCliReply) => ItemDecisionView | null {
+function pickDecision(id: string, verb: ItemVerb): (reply: LeadwrightCliReply) => ItemDecisionView | null {
   return (reply) => {
     const item = reply.item;
     const kind = str(reply.kind);
     const state = DECIDED_STATE[verb];
     if (reply.id !== id || kind === null || !isObject(item) || item.state !== state) return null;
-    return { id, kind, state, result: str(reply.result), outputStatus: isObject(reply.output) ? str(reply.output.status) : null };
+    const outputStatus = isObject(reply.output) ? str(reply.output.status) : null;
+    if (verb === "confirm-rejection" && (kind !== "assistant_rejection" || reply.result !== "rejected" || outputStatus !== "rejected")) return null;
+    return { id, kind, state, result: str(reply.result), outputStatus };
   };
 }
 
@@ -175,7 +178,7 @@ export function registerApprovalRoutes(app: Hono, deps: ApprovalRouterDeps): voi
   // while the CLI runs is answered 409. The key follows the child process, not the promise (`org-exclusive.ts`).
   const exclusive = createExclusive();
 
-  const decide = (verb: "approve" | "decline") =>
+  const decide = (verb: ItemVerb) =>
     app.post(`/api/org/items/:itemId/${verb}`, guards, async (c) => {
       const id = c.req.param("itemId");
       if (!RECORD_KEY_RE.test(id)) return c.json({ error: "invalid_item_id" }, 400);
@@ -193,6 +196,7 @@ export function registerApprovalRoutes(app: Hono, deps: ApprovalRouterDeps): voi
     });
   decide("approve");
   decide("decline");
+  decide("confirm-rejection");
 
   app.post("/api/org/outputs/:outputId/confirm", guards, async (c) => {
     const id = c.req.param("outputId");
@@ -207,7 +211,7 @@ export function registerApprovalRoutes(app: Hono, deps: ApprovalRouterDeps): voi
     return exclusive(c, `output:${id}`, (life) => operatorCall(c, deps, args, pickConfirm(id), life));
   });
 
-  app.post("/api/org/leads/:leadId/trust", guards, async (c) => {
+  const trust = (direction: "trust" | "trust-rejections") => app.post(`/api/org/leads/:leadId/${direction}`, guards, async (c) => {
     const id = c.req.param("leadId");
     // Without leadwright.json the switch is absent (404 `leadwright_absent`), like approve/decline/confirm (WU 14D).
     const absent = requireLeadwright(c, deps);
@@ -226,6 +230,14 @@ export function registerApprovalRoutes(app: Hono, deps: ApprovalRouterDeps): voi
       const refused = refuseWithoutFetchMetadata(c);
       if (refused !== undefined) return refused;
     }
-    return operatorCall(c, deps, ["state", "trust", trusted ? "set" : "clear", id, "--approver", approver], pickTrust(id, approver, trusted));
+    const args = ["state", direction, trusted ? "set" : "clear", id, "--approver", approver];
+    if (direction === "trust-rejections") {
+      const rev = readRev(c, body.value);
+      if (!rev.ok) return rev.response;
+      args.push("--if-match", String(rev.value));
+    }
+    return operatorCall(c, deps, args, pickTrust(id, approver, trusted));
   });
+  trust("trust");
+  trust("trust-rejections");
 }

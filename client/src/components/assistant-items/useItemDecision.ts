@@ -18,7 +18,7 @@ import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { useIsMutating, useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 
 import { assistantKeys } from "../../lib/assistantApi";
-import { approveItem, declineItem, itemKeys, type AssistantItemView, type AssistantItemsView } from "../../lib/itemsApi";
+import { approveItem, confirmOutputRejection, declineItem, itemKeys, type AssistantItemView, type AssistantItemsView } from "../../lib/itemsApi";
 import { mayHaveRun } from "./assistantItemModel";
 
 /** `rev` is the revision the person saw when they chose, not the one the list holds by now. */
@@ -86,7 +86,7 @@ export function useItemDecision(item: AssistantItemView) {
   const decidingElsewhere = useIsMutating({ mutationKey }) > 0;
   const decide = useMutation({
     mutationKey,
-    mutationFn: (d: Decision) => (d.verb === "approve" ? approveItem(item.itemId, d.rev) : declineItem(item.itemId, d.rev, d.reason)),
+    mutationFn: (d: Decision) => (d.verb === "approve" ? (item.kind === "assistant_rejection" ? confirmOutputRejection : approveItem)(item.itemId, d.rev) : declineItem(item.itemId, d.rev, d.reason)),
     onMutate: () => {
       setHeld(holds, item.itemId, null);
       setFailed(holds, item.itemId, null);

@@ -25,6 +25,8 @@ import {
   type AssistantEditGroup,
   type AssistantSettingsSnapshot,
 } from "../../../lib/assistantEditApi";
+import { ORG_CHART_QUERY_KEY } from "../../../hooks/useOrgChart";
+import { itemKeys } from "../../../lib/itemsApi";
 import { DialogHeader } from "../../common/DialogHeader";
 import { FormDialog } from "../../common/FormDialog";
 import { ModalScrollBody } from "../../common/ModalScrollBody";
@@ -42,7 +44,11 @@ export function useSaveSettings(id: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ group, rev, change }: { group: AssistantEditGroup; rev: number; change: Record<string, unknown> }) => saveAssistantSettings(id, group, rev, change),
-    onSettled: () => {
+    onSettled: (_reply, _error, { group }) => {
+      if (group === "reporting" || group === "approver") {
+        void qc.invalidateQueries({ queryKey: ORG_CHART_QUERY_KEY });
+        void qc.invalidateQueries({ queryKey: itemKeys.list });
+      }
       void qc.invalidateQueries({ queryKey: ["org-observation-catalog", id] });
       for (const queryKey of [assistantKeys.page(id), assistantKeys.skill(id), assistantKeys.overview(id)]) void qc.invalidateQueries({ queryKey });
     },
@@ -86,10 +92,11 @@ interface EditDialogFrameProps {
   onClose: () => void;
   children: ReactNode;
   footer: ReactNode;
+  fit?: boolean;
 }
 
 /** The dialog shell (phone: a sheet from the bottom), with focus back to the Edit button. */
-export function EditDialogFrame({ title, testId, onClose, children, footer }: EditDialogFrameProps) {
+export function EditDialogFrame({ title, testId, onClose, children, footer, fit }: EditDialogFrameProps) {
   useReturnFocus();
   return (
     <FormDialog
@@ -97,10 +104,11 @@ export function EditDialogFrame({ title, testId, onClose, children, footer }: Ed
       onOpenChange={(open) => !open && onClose()}
       testId={testId}
       title={title}
-      subtitle="Saved through Leadwright."
+      subtitle={fit ? "" : "Saved through Leadwright."}
+      fit={fit}
       ground="plain"
       className="shared-select-fields fixed left-1/2 top-1/2 z-50 flex max-h-[90vh] w-[min(640px,94vw,var(--safe-w))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[var(--radius-card,12px)] bg-[var(--color-surface,#ffffff)] shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))]"
-      header={<DialogHeader title={title} description="Saved through Leadwright." />}
+      header={<DialogHeader title={title} description={fit ? "" : "Saved through Leadwright."} />}
     >
       <form className="flex min-h-0 flex-1 flex-col" onSubmit={(e) => e.preventDefault()}>
         <div className="flex min-h-0 flex-1 flex-col">
