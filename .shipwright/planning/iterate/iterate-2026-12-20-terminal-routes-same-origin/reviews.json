@@ -68,16 +68,16 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-20T20:03:31.210449+00:00",
+      "completed_at": "2026-12-20T20:26:25.604611+00:00",
       "disposition": null,
       "recorded_by": "spec-reviewer",
       "parse_status": "structured",
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "3552a2f56ebcc373f037100be2931b919e656c26",
-      "payload_sha256": "51908c3072e18710fca5676605871402145a91953c9b084a5785d9c806e496ee",
-      "payload_reviewed_commit": "3552a2f56ebcc373f037100be2931b919e656c26"
+      "reviewed_commit": "635e0b2d74dbebf508662190f4f44573419b3095",
+      "payload_sha256": "5544104d5b2eb6b3d449bc6bed80d06e3072e652f16063738aaab503da48fd43",
+      "payload_reviewed_commit": "635e0b2d74dbebf508662190f4f44573419b3095"
     },
     "plan_internal": {
       "review_type": "plan_internal",
