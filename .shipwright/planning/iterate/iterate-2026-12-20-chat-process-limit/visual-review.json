@@ -1,0 +1,156 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-20-chat-process-limit",
+    "revision": "0cbdb24f3535495e69bd83e9e6f7721c351ec0b1ebd45a389ec7b9bab17fba34",
+    "screens": [
+      {
+        "id": "chat-a-running",
+        "route": "/tasks/47187dfd-6f9b-41e8-89d5-8bd20ec6573e",
+        "state": "chat A answered and rests (limit 1)",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "3b451cec84d89cfc5dd6016e37b4c5a0ade2253ef821e0681c6dad5d90ed5405",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "4ed37e0e82f1d7e3411e960591c62dd0f5df2c04a80de25b6b7d4be8d737541f",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "chat-b-started",
+        "route": "/tasks/a43adf63-2bea-49e7-9831-1830ef7a118a",
+        "state": "chat B started at the limit; chat A was ended to make room",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "8efab11466274b738acded1a964d842d7d4a241ff364fb8c14b5a465585ca1df",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "03461ee3cbc4171ad83efc089e7f82d7b6a71aa4d0bbd933e66d29c8a2abf0da",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "chat-a-made-room",
+        "route": "/tasks/47187dfd-6f9b-41e8-89d5-8bd20ec6573e",
+        "state": "chat A opened later: earlier conversation with the made-room notice at the end",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "23b85d1db3769d6c43ac81f04d7866e42148b70a9c9332a46be7a6b5f39d1af6",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "ada080faa7a26392dcc8fc2e6990ad4884ecac01a9cd90c13dcd42aa889f62f3",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "chat-q-working",
+        "route": "/tasks/39563a22-e7ee-42fa-b927-4fdeab0c86c6",
+        "state": "a chat with an open question holds the only place",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "eada6e8fc82e01068396ad45a2a49e80407aaf0ed436554bc540ce0e1da5fe4f",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "7de38f513485f8cb9f3e2347c7da9d42e00f43aca978c712668fa95fe2e86c13",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "chat-r-refused",
+        "route": "/tasks/d9ed1a3c-4726-4abc-8a32-fe55bb0b1235",
+        "state": "a start refused because every chat is working: the text names the count",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "9ddff9e5eba0de4919d128b3bbb3fb2f3f875fecd0b8d95db41b09da3f9f1070",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "4fa43543002f3375c2829c52ed66eb6e23c3fe7616594443f9c61deb0f15176d",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "330b44c3582a6b687f3553b5d8811dfd300af72a8c4ae7debeea57ed4bfd346d",
+    "verdict": "approve",
+    "scope": "The client diff has no layout change, only wire codes and texts. The five screens cover the effects: AC-2 via chat-a-made-room (notice at the end of the earlier conversation), AC-3 via chat-r-refused (server sentence with the count); the other three show context. task_taken (AC-4) is not captured. Not blocking: same info-notice path as made_room, only the wording differs, and a taken task's page shows the terminal.",
+    "screens": {
+      "chat-a-running": {
+        "desktop": {
+          "layout": "Three columns (Files, Chat, Info) with nothing clipped or overlapping and no horizontal overflow. The chat column shows earlier user bubbles and 'Hello from the stand-in' answers in light text on the dark background, which is easy to read. The composer is pinned at the bottom with stop and send buttons, and the mode chips are visible.",
+          "usability": "Baseline state: chat A has answered and is resting, and nothing about the limit is shown, which is correct here. The operator can continue typing in the composer. The send button is visible and reachable. The stop button is visible but greyed."
+        },
+        "phone": {
+          "layout": "Single column with the header, the Mission/Chat/Files/Info tabs and the expand button. Bubbles are right-aligned and the answers left-aligned, with nothing cut off sideways. The composer is pinned at the bottom. The model chip is truncated as 'claude-fa...', which is the existing chip behaviour and not part of this change.",
+          "usability": "Same resting state as on desktop. The composer and the send button are reachable with the thumb. Nothing suggests an error, which is correct for this state."
+        }
+      },
+      "chat-b-started": {
+        "desktop": {
+          "layout": "Same three-column layout. Chat B's short conversation (two hello/answer pairs) leaves empty space in the chat column, as expected. The composer is pinned and nothing overlaps.",
+          "usability": "Chat B started normally even though the limit was reached. No refusal banner is shown, which matches AC-1 (room was made instead of a refusal). The operator sees an ordinary working chat. Chat A having been ended is shown on chat A's page, not here, which is correct."
+        },
+        "phone": {
+          "layout": "Single column with readable bubbles and answers and no horizontal overflow. The composer is pinned at the bottom with chips visible. The large empty area below the messages is expected for a short conversation.",
+          "usability": "Starting at the limit looks like any normal start. The send button is visible and reachable. No confusing extra notice appears."
+        }
+      },
+      "chat-a-made-room": {
+        "desktop": {
+          "layout": "The earlier conversation of chat A is kept. Under the last answer there is a dashed-outline notice box across the chat width: 'This chat was stopped to make room for another one. Send a message to continue.' It wraps cleanly onto two lines in grey on the dark background, is readable and not clipped, and sits directly above the composer.",
+          "usability": "AC-2 is met. The notice is the last item, so it is what the operator reads on opening. It says what happened and what to do next. The info styling (dashed, neutral, not red) correctly shows that this is routine, not an error. The empty composer with the send button is right below, so the next step is clear."
+        },
+        "phone": {
+          "layout": "The notice box spans the full column width under the last answer and wraps onto two lines. Its text is fully visible, legible grey on dark, with no clipping or sideways overflow. It sits clearly above the pinned composer without overlapping it.",
+          "usability": "Same clear message as on desktop. The operator sees it without scrolling, because the transcript opens at the end. The composer placeholder 'Message Claude...' and the send button are directly below, so continuing takes one step."
+        }
+      },
+      "chat-q-working": {
+        "desktop": {
+          "layout": "An open 'Claude asks' question card (Which colour? Red/Green/Other, Send answer) has a teal outline and fits the chat column width. Earlier echo turns are above it. The composer has an active stop button. Nothing is clipped. The top line 'echo: question' is cut only by the scroll position, which is normal.",
+          "usability": "Shows the precondition for AC-3: this chat counts as working because a question is open, so it cannot be ended to make room. The question card is the obvious next action, and Send answer is prominent and reachable."
+        },
+        "phone": {
+          "layout": "The question card spans the column and the options, the Other field and the Send answer button all fit inside the width. The composer is pinned with the stop and send buttons side by side and nothing overlapping. No horizontal overflow.",
+          "usability": "The open question is clearly the pending action and Send answer is within thumb reach. This matches the 'working' definition that blocks making room."
+        }
+      },
+      "chat-r-refused": {
+        "desktop": {
+          "layout": "A red-tinted error banner sits above the composer inside the chat column: '1 chat is working and the limit is 1. Wait for one to finish or stop one, then try again.' It wraps onto two lines, the text is readable on the dark background, and the close (x) control is aligned right. It does not overlap the composer or the transcript.",
+          "usability": "AC-3 is met. The text gives the count and the limit and says what to do (wait, or stop one, then retry). The draft 'hello' is kept in the composer, and the send button stays active, so the operator can retry later without a reload. The banner can be dismissed."
+        },
+        "phone": {
+          "layout": "The banner spans the column width above the composer and wraps onto two lines. The count sentence is fully visible and legible, and the x is reachable at the right. No clipping, no sideways overflow, and the composer is still fully visible below.",
+          "usability": "Same clear refusal and next steps as on desktop. The kept draft and the reachable send button make the retry easy. The red tone correctly marks a refusal, in contrast to the neutral made-room notice."
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,83 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-20-chat-process-limit",
+    "date": "2026-12-20",
+    "unit": {
+      "status": "passed",
+      "passed": 7927,
+      "skipped": 54,
+      "total": 7981
+    },
+    "integration": {
+      "status": "not_run"
+    },
+    "pgtap": {
+      "status": "not_run"
+    },
+    "e2e": {
+      "status": "partial",
+      "passed": 59,
+      "skipped": 2,
+      "total": 61
+    },
+    "design_fidelity": {
+      "status": "not_run"
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "A start at the limit ends one resting chat (without a page first, longest without activity) and starts",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-room.test.ts; server/src/chat/chat-manager.limit.test.ts; client/e2e/flows/chat-process-limit.spec.ts"
+        },
+        {
+          "behavior": "A chat ended to make room says so on an open page and on a page opened later, and continues on the next message",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-ended-hint.test.ts; client/e2e/flows/chat-process-limit.spec.ts"
+        },
+        {
+          "behavior": "With every chat working the start is refused with the count, nothing is ended, and the start works later",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-manager.limit.test.ts; client/src/components/chat/ChatPane.limit.test.tsx; client/src/lib/launchResult.test.ts"
+        },
+        {
+          "behavior": "The sweep ends a resting chat of a task an assistant took and leaves a working one",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-manager.limit.test.ts"
+        },
+        {
+          "behavior": "Simultaneous starts never exceed the limit, including the restart of an ended chat",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-manager.limit.test.ts; server/src/chat/chat-room.test.ts"
+        }
+      ],
+      "counts": {
+        "testable": 5,
+        "tested": 5,
+        "untestable": 0,
+        "untested_testable": 0
+      }
+    },
+    "surface_verification": {
+      "surface": "web",
+      "runner": "npm.cmd --prefix client run test:e2e:chromium -- e2e/flows/chat-colours.spec.ts e2e/flows/chat-commands.spec.ts e2e/flows/chat-engine-ws.spec.ts e2e/flows/chat-history-after-restart.spec.ts e2e/flows/chat-mission-tab-scroll.spec.ts e2e/flows/chat-mission-tab.spec.ts e2e/flows/chat-pane.spec.ts e2e/flows/chat-process-limit.spec.ts e2e/flows/chat-start.spec.ts e2e/flows/chat-terminal-handover.spec.ts  e2e/flows/35-no-chat-panel.spec.ts",
+      "exit_code": 0,
+      "tests_run": 59,
+      "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\chat-process-limit\\.shipwright\\runs\\iterate-2026-12-20-chat-process-limit\\surface_verification.log",
+      "timestamp": "2026-12-20T18:49:31.301Z",
+      "attempts": 1
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-20-chat-process-limit",
+    "commit": "2e6da4fb93f7bf5f4a9bce912d4a12ae6cf0d454",
+    "dirty": false,
+    "base": null,
+    "release": null
+  }
+}

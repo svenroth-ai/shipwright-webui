@@ -1,0 +1,1 @@
+At most eight chats run at once (SHIPWRIGHT_CHAT_MAX_PROCESSES). When a ninth is started, one chat that is not working is stopped to make room; it says so and continues with its conversation on the next message. If every chat is working, the start is refused with a text that says how many are working.

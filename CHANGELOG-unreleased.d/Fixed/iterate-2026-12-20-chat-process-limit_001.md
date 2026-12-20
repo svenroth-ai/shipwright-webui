@@ -1,0 +1,1 @@
+When an assistant takes over a task whose chat is still alive but not working, the server now stops that chat by itself within a minute. A chat that was stopped for being idle now keeps its notice on the page until it is continued.
