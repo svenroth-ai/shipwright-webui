@@ -116,6 +116,8 @@ async function startClientProxy(clientPort, serverPort) {
   const upstreamHeaders = (headers) => ({
     ...headers,
     host: `127.0.0.1:${serverPort}`,
+    // What the Vite dev proxy does (`xfwd`): the browser-facing host survives in X-Forwarded-Host (FR-01.31 reads it under --vite-dev).
+    "x-forwarded-host": headers.host,
   });
   const client = http.createServer((request, response) => {
     const upstream = http.request({
@@ -386,7 +388,7 @@ export async function main(args = process.argv.slice(2)) {
       cwd: clientDir,
     });
     if (await exitCode(clientBuild) !== 0) throw new Error("Unable to build the isolated E2E client.");
-    server = run(process.execPath, ["dist/index.js"], {
+    server = run(process.execPath, ["dist/index.js", "--vite-dev"], { // Vite (here: the proxy below) is in front, as under `npm run dev`
       cwd: serverDir,
       env: { ...commonEnv, PORT: String(serverPort) },
       stdio: "ignore",
