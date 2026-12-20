@@ -5,12 +5,17 @@
  * (hooks/useTaskView.ts) the lazy ChatPane takes its place. While the setting loads neither
  * mounts. This is the ONE file outside components/chat/ that may import from it
  * (client/src/test/chat-folder-import-fence.test.ts).
+ *
+ * The chat is created ONCE, here, and portalled into the one container of chatSlot.tsx; the container
+ * sits in this card's (empty) home box or, while the Mission tab shows it, in the Mission middle.
  */
-import { Suspense, lazy, useState, type ComponentProps, type Ref } from "react";
+import { Suspense, lazy, useCallback, useRef, useState, type ComponentProps, type Ref } from "react";
+import { createPortal } from "react-dom";
 
 import { useTaskViewContext } from "../../contexts/TaskViewContext";
 import type { ExternalTask } from "../../lib/externalApi";
 import { emptyChatHint } from "../../lib/taskViewMode";
+import { useActiveChatPlace, useChatSlotContainer, useChatSlotPlace, useLiveChatPlace } from "./chatSlot";
 import { useTerminalNotices } from "./TerminalNotices";
 import { FocusModeToggle } from "./FocusModeToggle";
 import { ViewerToggle } from "./ViewerToggle";
@@ -34,7 +39,34 @@ interface Props {
 }
 
 export function TaskCenterPane({ task, phone, active, terminalRef, onReadyChange, fileLinks }: Props) {
-  const { view, settingChanged, fallBackToTerminal, nothingSent } = useTaskViewContext();
+  const { view, settingChanged, fallBackToTerminal, showWorkspace, nothingSent } = useTaskViewContext();
+  const container = useChatSlotContainer(view === "chat");
+  const homeRef = useChatSlotPlace("home", true);
+  const place = useActiveChatPlace();
+  const livePlace = useLiveChatPlace();
+  const placeRef = useRef(place);
+  placeRef.current = place;
+  // Leaving the chat from the Mission tab lands the user on the terminal (R-10).
+  const leaveChat = useCallback(() => {
+    const fromMission = placeRef.current === "mission";
+    fallBackToTerminal();
+    if (fromMission) showWorkspace();
+  }, [fallBackToTerminal, showWorkspace]);
+  const notice = settingChanged && (
+    <div className="shrink-0 border-b border-[var(--line)] bg-[var(--inset)] px-3 py-2 text-[12px] text-[var(--ink)]" role="status" data-testid="task-view-reload-notice">
+      The task view setting changed. Reload the page to apply it.
+    </div>
+  );
+  const chatColumn = (
+    <div className="flex h-full min-h-0 flex-col">
+      {notice}
+      <div id="task-center-panel-chat" className="relative min-h-0 flex-1" data-testid="task-detail-chat">
+        <Suspense fallback={<div className="p-4 text-xs text-[var(--color-muted,#6b7280)]">Loading chat…</div>}>
+          <ChatPane taskId={task.taskId} taskState={task.state} active={place === "mission" ? true : active} place={place} livePlace={livePlace} onUnsupported={leaveChat} onOpenInTerminal={leaveChat} emptyHint={emptyChatHint(task, nothingSent)} />
+        </Suspense>
+      </div>
+    </div>
+  );
   const notices = useTerminalNotices(task.taskId);
   const [terminalMeta, setTerminalMeta] = useState<{ replayOnly: boolean | null; scrollbackBytes: number | null; retentionDays: number | null; scrollbackDir: string | null }>({
     replayOnly: null, scrollbackBytes: null, retentionDays: null, scrollbackDir: null,
@@ -48,16 +80,10 @@ export function TaskCenterPane({ task, phone, active, terminalRef, onReadyChange
           <ViewerToggle /><FocusModeToggle />
         </div>
       )}
-      {settingChanged && (
-        <div className="shrink-0 border-b border-[var(--line)] bg-[var(--inset)] px-3 py-2 text-[12px] text-[var(--ink)]" role="status" data-testid="task-view-reload-notice">
-          The task view setting changed. Reload the page to apply it.
-        </div>
-      )}
+      {view !== "chat" && notice}
       {view === "chat" ? (
-        <div id="task-center-panel-chat" className="relative min-h-0 flex-1" data-testid="task-detail-chat">
-          <Suspense fallback={<div className="p-4 text-xs text-[var(--color-muted,#6b7280)]">Loading chat…</div>}>
-            <ChatPane taskId={task.taskId} taskState={task.state} active={active} onUnsupported={fallBackToTerminal} onOpenInTerminal={fallBackToTerminal} emptyHint={emptyChatHint(task, nothingSent)} />
-          </Suspense>
+        <div ref={homeRef} className="relative min-h-0 flex-1" data-testid="task-detail-chat-home">
+          {container ? null : chatColumn}
         </div>
       ) : view === "terminal" ? (
         <div id="task-center-panel-terminal" className="relative min-h-0 flex-1" data-testid="task-detail-terminal">
@@ -86,6 +112,7 @@ export function TaskCenterPane({ task, phone, active, terminalRef, onReadyChange
       ) : (
         <div className="min-h-0 flex-1" data-testid="task-detail-center-pending" aria-busy="true" />
       )}
+      {view === "chat" && container && createPortal(chatColumn, container)}
     </section>
   );
 }

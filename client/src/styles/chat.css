@@ -175,3 +175,13 @@ html[data-kbd-open] .chat-dock { padding-bottom: 8px; }
   .chat-input { min-height: 44px; }
 }
 @media (max-width: 640px) { .chat-chip-full { display: none; } .chat-chip-short { display: inline; } }
+
+/* ── the chat in the Mission tab's middle column (FR-01.86, R-8) ──
+   A reading-surface card (.ft-card.ft-term), NOT .mc-op: .mc-op re-points the text tokens to the light set of its dark card.
+   The width rules mirror the middle column's: flex 1 and min-width 0 from .ft-term; 360px from 1200px; full width below 1024px. */
+@media (min-width: 1200px) {
+  .on-photo .mc-body .mission-panel > .mc-chat-place { min-width: 360px; }
+}
+@media (max-width: 1023px) {
+  .on-photo .mission-panel > .mc-chat-place { width: 100%; min-width: 0; flex: 1; }
+}

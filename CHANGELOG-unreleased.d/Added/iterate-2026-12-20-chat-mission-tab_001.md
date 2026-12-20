@@ -1,0 +1,1 @@
+Chat in the Mission tab: when a task is opened as a chat, the Mission tab shows that same chat in its middle column between the overview and the info panel. Switching between the two tabs keeps the text being typed, attachments, open permission and question cards and the place you were reading. On a phone the Mission tab is unchanged and the chat stays in its own tab.

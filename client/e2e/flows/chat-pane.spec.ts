@@ -283,6 +283,8 @@ test.describe("chat pane", () => {
   test("a long reply streams while another tab is shown; coming back lands at the bottom (E-19)", async ({ page, request }) => {
     test.setTimeout(120_000);
     const phone = test.info().project.name === "mobile-chromium";
+    // Unit 3c: on a wide desktop the Mission tab SHOWS the chat. A tablet-wide window opens the Mission tab on its Overview panel, which still hides it.
+    if (!phone) await page.setViewportSize({ width: 900, height: 700 });
     await withTask(request, "Chat pane tab switch", true, async (taskId) => {
       await open(page, taskId);
       await expect(page.getByTestId("chat-input")).toBeEnabled({ timeout: 15_000 });
@@ -291,7 +293,7 @@ test.describe("chat pane", () => {
       await expect.poll(atBottom).toBe(true);
       await say(page, "long");
       await expect(page.getByTestId("chat-pane")).toHaveAttribute("data-status", "running", { timeout: 20_000 });
-      await page.getByTestId("mission-tab-mission").click(); // the chat is hidden while the reply streams
+      await page.getByTestId("mission-tab-mission").click(); // the chat is hidden while the reply streams (phone: the Mission tab; tablet width: its Overview panel)
       await expect(page.getByTestId("chat-pane")).toBeHidden();
       await expect(page.getByTestId("chat-pane")).toHaveAttribute("data-status", "idle", { timeout: 30_000 }); // the reply finished while hidden
       await page.getByTestId(phone ? "pane-tab-terminal" : "mission-tab-files").click();

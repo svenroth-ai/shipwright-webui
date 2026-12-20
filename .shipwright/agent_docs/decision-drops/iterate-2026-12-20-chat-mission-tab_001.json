@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-20-chat-mission-tab",
+  "date": "2026-12-20",
+  "section": "Iterate - feature: the chat in the Mission tab",
+  "title": "Chat in the Mission tab: one chat instance, portalled into one container that is moved between two places",
+  "context": "With the task view set to chat the operator wants the chat in both tabs of the task page. The chat keeps its connection, draft and reading position in component state, and only one file may import the chat folder.",
+  "decision": "TaskCenterPane creates the chat once and portals it into a container owned by components/external/chatSlot.tsx, which attaches it to the visible place (centre card or Mission middle). The chat keeps its own reading position across a move. The registry is for the chat only.",
+  "consequences": "The chat cannot be shown in both places at once. A hand-moved element inside a React tree is a new boundary with a written DOM contract. Unit 4 adds the terminal to the Mission middle through the same decision function.",
+  "rationale": "A single instance keeps the connection, draft, attachments, pending cards and reading position across tab switches without lifting state out of the chat folder or adding a second mount file.",
+  "rejected": "Two instances with a draft store (reconnect on every switch, two message fields on tablet); a CSS overlay of the centre card (copies the Mission width rules); a shared store above both tabs (rewrites the chat folder; kept as the way out); no chat in Mission (against the operator's decision; kept as fallback).",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-20-chat-mission-tab-chat-slot.md",
+  "kind": "decision",
+  "supersedes_none": true
+}

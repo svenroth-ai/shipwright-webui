@@ -68,6 +68,18 @@ describe("TaskDetailPage centre pane by task view", () => {
   });
 
   // @covers FR-01.86
+  it("the chat sits in the one slot container inside the centre card's home box, the box holds nothing else (unit 3c)", async () => {
+    setSettings({ data: { taskView: "chat" }, isError: false, isLoading: false });
+    const { container } = renderPage();
+    const chat = await screen.findByTestId("chat-pane");
+    const home = screen.getByTestId("task-detail-chat-home");
+    expect(home.contains(chat)).toBe(true);
+    expect(home.childElementCount).toBe(1);
+    expect(container.querySelectorAll("[data-chat-slot]")).toHaveLength(1);
+    expect(screen.getAllByTestId("chat-pane")).toHaveLength(1);
+  });
+
+  // @covers FR-01.86
   it.each([
     ["absent", {}],
     ["terminal", { taskView: "terminal" }],
@@ -77,6 +89,7 @@ describe("TaskDetailPage centre pane by task view", () => {
     expect(await screen.findByTestId("embedded-terminal-mock")).toBeInTheDocument();
     expect(container.querySelector('[data-testid^="chat-"]')).toBeNull();
     expect(container.querySelector("textarea")).toBeNull();
+    expect(container.querySelector("[data-chat-slot]")).toBeNull(); // the provider is mounted, the container is never created
   });
 
   // @covers FR-01.86

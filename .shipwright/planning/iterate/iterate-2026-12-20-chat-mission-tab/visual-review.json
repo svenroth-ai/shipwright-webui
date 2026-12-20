@@ -1,0 +1,72 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-20-chat-mission-tab",
+    "revision": "a0f88bc9e22c35e08d21e4ba1d632ddfd429d878cfa7f56f96dee1b47e6b1f5b",
+    "screens": [
+      {
+        "id": "mission-chat-empty",
+        "route": "/tasks/dcfc9753-8cfc-4604-8682-be1ea70615b6",
+        "state": "Mission tab of a task shown as a chat, nothing sent yet. Desktop: overview on the left, the chat card with its message field in the middle (instead of the read-only activity feed), info panel on the right. Phone: the Mission tab is unchanged (state summary and activity), no chat here.",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "58541ff401f09cd35f8ff3e0cec477c6facea268786192955211958ba140fab3",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "a5ee109a880b0d0fd825dff3f943ff39226d4dfef91cdd9e81b4160c686c25ad",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "mission-chat-conversation",
+        "route": "/tasks/dcfc9753-8cfc-4604-8682-be1ea70615b6",
+        "state": "the same task after one message and Claude's answer with a code block, then switched to the Mission tab. Desktop: the conversation is shown in the Mission middle, user bubble right, answer as plain text, message field at the bottom. Phone: the Mission tab without chat.",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "5119c718ef2804ca63a3192e4a1a6bbd2e91e316dc35ebdddeb17a2b4b232029",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "0b1b7107b4b91dc2649d7f3370d2c07169723015e87b1921ca838620b9d294da",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "d95a9bf8449f288c01a00b543ac047311fb56127f4214f94e9c8fb58e6879b60",
+    "verdict": "approve",
+    "scope": "The visible change is the new chat card (.ft-card.ft-term.mc-chat-place, MissionChatMiddle.tsx) in the Mission middle. Both its states (empty, conversation) are captured on desktop, and phone shows criterion 7 (Mission unchanged). Criteria 6 and 8 render existing markup, guarded by the Mission baselines (E-10). Not captured: the compact tablet Activity panel (<1024 px full-width rule). The harness only shoots two widths, and the R-13 tablet browser flow covers it.",
+    "screens": {
+      "mission-chat-empty": {
+        "desktop": {
+          "layout": "Three columns with equal ~16 px gaps. The chat card's top (~170) and bottom (~878) line up with the overview and info cards. The beige reading surface has no header row, as the Design Notes ask. The placeholder is near the top and the message field is pinned at the bottom. The read-only feed is gone (criterion 1) and the neighbouring cards are unchanged. No clipping, overlap or horizontal overflow.",
+          "usability": "Dark text on a beige surface, high contrast. The light-on-light case that R-8 warns about does not occur. The message field is visible with send, +, mic, the 'Default' model dropdown and the 'Ask before edits' dropdown, all inside the card and reachable. There is no viewer toggle or maximise button (E-11)."
+        },
+        "phone": {
+          "layout": "The Mission tab shows the 'Where it stands' summary and the dark activity card, unchanged as criterion 7 requires. No chat card and no message field. The Chat tab is in the tab bar. No horizontal overflow. The top 'code' bubble is cut off at the top edge of the feed's scroll area, which is normal scrolling, not a layout defect.",
+          "usability": "Light text on the dark card is legible. The tabs Mission/Chat/Files/Info and the expand button are reachable at the top. The repeated 'code' bubbles are existing feed content from earlier capture runs (known, out of scope)."
+        }
+      },
+      "mission-chat-conversation": {
+        "desktop": {
+          "layout": "Same geometry as the empty state, with matching heights and gaps. The user bubble 'code' is right-aligned in teal. The answer text and the dark ts code block with Copy fit the card with padding, in the existing chat look. The code line fits without horizontal scroll. The message field stays pinned at the bottom. The neighbouring cards are identical to the empty state. Nothing is clipped or overlapping.",
+          "usability": "Body text is dark on beige. The code block uses light syntax colours on near-black and is legible. White on teal in the bubble reads well. The model dropdown shows 'claude-fake-1' and fits next to 'Ask before edits'. Send and attach are reachable. Only one exchange is visible, so the duplicate-message issue is not visible here."
+        },
+        "phone": {
+          "layout": "Identical to the empty phone shot apart from the title status dot (orange instead of blue). The Mission tab is unchanged with the summary and the dark activity card, and there is no chat or message field (criterion 7). No overflow or overlap. The top bubble is cut off at the scroll edge as in the empty shot.",
+          "usability": "The feed's light-on-dark text is legible. The Chat tab, where the conversation lives on the phone, is one tap away in the tab bar. The repeated 'code' bubbles are the known existing feed content from earlier captures."
+        }
+      }
+    }
+  }
+}

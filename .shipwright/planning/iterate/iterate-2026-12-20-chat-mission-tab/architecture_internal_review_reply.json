@@ -1,0 +1,49 @@
+{
+  "reviewer": "architecture-internal-reviewer",
+  "severity": "medium",
+  "findings": [
+    {
+      "category": "necessity",
+      "severity": "low",
+      "finding": "The need is real and comes from the operator's own decision (brief constraint 5, spec Background). Nothing in the project can absorb it today: the brief says portals exist only for overlays, and the chat keeps all its state inside one component (the spec names useChatSocket, useChatDraft and ChatPane). Option E (a link instead of the chat) would leave the page working, but it overrides a decision that has already been made, so it is not a real option. It is only the fallback if A fails in the browser.",
+      "suggestion": "Build it. Keep E as the documented fallback if the DOM move proves unreliable during the build."
+    },
+    {
+      "category": "smallest-option",
+      "severity": "medium",
+      "finding": "A is the smallest option that meets every constraint. B means a second socket open per switch, a reconnect flash (the Design Notes forbid a 'connecting' notice), lost unconfirmed sends and lost scroll position, so it breaks criteria 3 to 5. C (laying the centre card over the Mission middle with CSS) would have to copy the Mission column width rules (min-width 360px from 1200px, the .mission-panel > .mc-op selectors) into a positioned overlay, and it breaks whenever the layout changes. D (one shared store above both tabs, two thin views) is the cleanest in React terms. It would most likely force a store or provider to be mounted above both tabs from a file other than TaskCenterPane.tsx, which breaks the one-mount-file rule (constraint 3, E-1). It also rewrites the chat folder for no change the user can see. A's one cost is the new boundary where React content sits inside a hand-moved element.",
+      "suggestion": "Take A. Name D in the decision record as the way out if the hand-moved element keeps causing bugs in later units, for example once unit 4 puts the terminal in the Mission middle."
+    },
+    {
+      "category": "completeness",
+      "severity": "medium",
+      "finding": "Moving the container element with appendChild/insertBefore means taking it out of the page and putting it back. That is why E-5 and E-6 exist: scroll positions are reset and the focused message field loses focus. Those two cover the message field and the conversation's scroll offset only. Two more things are not covered: (a) scroll offsets of any other scrolling box inside the chat (command menu list, long code blocks, card bodies), and (b) side effects of the lost focus inside React (a blur event on the message field and focus events bubbling up). Today no chat file outside the tests handles blur (grep for onBlur/blur in components/chat: no matches), so (b) is latent, not live. Separately, newer Chromium has Element.moveBefore, which moves an element without taking it out of the page and keeps focus and scroll by itself.",
+      "suggestion": "Write the move as one helper. It uses moveBefore when the browser has it and falls back to remove-and-insert plus the E-5/E-6 restore. Add a test that would fail if a blur handler or another scrolling box is added to the chat later."
+    },
+    {
+      "category": "completeness",
+      "severity": "medium",
+      "finding": "The rule for which place is active must follow what is visible, not what is mounted. On phone and tablet the Mission body stays mounted but hidden (spec Background). The narrow layout has an Activity sub-tab that can be mounted but not selected (assumption 4). A design gate can begin while the chat is in the Mission place (criterion 6), and the window can be resized across the phone breakpoint while the chat is there (criterion 7). Each of these must send the container back home before React removes or hides the Mission place. If the container sits under a React-owned element that is being removed, the container leaves the page with it. The next registration then finds it detached, and scroll and focus are already gone. E-4 states the goal but not this ordering.",
+      "suggestion": "Have each place report itself as 'visible' or 'not visible', with the visibility worked out by the pure function in E-9. Move the container home in a layout-effect cleanup of the Mission place, which runs before its parent element is removed. Unit-test each of the four transitions above."
+    },
+    {
+      "category": "completeness",
+      "severity": "low",
+      "finding": "The task page is reused when the task changes (E-3 says 'per page mount and task'). If the container is keyed only by page mount, the old task's chat could show for a moment inside the new task's place. A second gap: any menu that opens in its own overlay (Radix popover) while the chat is in one place stays anchored to the old position after a tab switch.",
+      "suggestion": "Key the container by task id. Close open overlay menus when the chat moves, or check that they close by themselves."
+    },
+    {
+      "category": "complexity-cost",
+      "severity": "low",
+      "finding": "Keeping this correct over time falls to the registry module and its tests alone. It is a small, self-contained mechanism with no server, file or network side, so the ongoing cost is in proportion. The risk is that later units copy the pattern, for example by registering the terminal the same way, and the shortcut quietly becomes a framework.",
+      "suggestion": "Keep the registry specific to the chat. Write one sentence in regression guard 3 / the ADR saying that a second component using it needs its own decision."
+    },
+    {
+      "category": "security",
+      "severity": "low",
+      "finding": "Moving the element itself adds no new check that could be skipped and no new input or credential. The one-connection rule (criterion 5) is the safety-relevant part: two sockets could send one prompt or one permission answer twice.",
+      "suggestion": "Make the browser test that counts chat sockets a hard check (criterion 5, E-3 under StrictMode), not a best-effort one."
+    }
+  ],
+  "summary": "Build it as option A: one chat, shown through a portal into one container element that is moved between the two places. It is the only option that keeps the one-mount-file rule while meeting the criteria on draft, scroll, cards and the one connection. The open points are the move mechanics (use moveBefore where available, and send the container home before React removes the Mission place) and an active-place rule based on what is visible, not what is mounted."
+}

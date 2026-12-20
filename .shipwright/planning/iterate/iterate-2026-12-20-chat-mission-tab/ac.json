@@ -1,0 +1,69 @@
+{
+ "items": [
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.86",
+   "new_text": "Given a task shown as a chat on a wide screen, when the user opens the Mission tab, then the middle column shows the chat with its message field, between the overview and the info panel, and the read-only activity feed is not shown.",
+   "files": [
+    "client/src/components/external/mission/MissionBody.tsx"
+   ]
+  },
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.86",
+   "new_text": "Given text typed into the message field and an image attached in one tab, when the user switches to the other tab and back, then the text and the attachment are still there in both places and nothing was sent.",
+   "files": [
+    "client/src/components/external/chatSlot.tsx"
+   ]
+  },
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.86",
+   "new_text": "Given a conversation scrolled up to an earlier message, when the user switches tabs, then the same message is still in view; and given the conversation was at its end, then it is at its end after the switch.",
+   "files": [
+    "client/src/components/external/chatSlot.tsx"
+   ]
+  },
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.86",
+   "new_text": "Given a running answer, a permission card or a question card, when the user switches tabs, then the answer keeps arriving, the card is shown in the other tab and can be answered there, and no message, card or notice appears twice.",
+   "files": [
+    "client/src/components/external/TaskCenterPane.tsx"
+   ]
+  },
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.86",
+   "new_text": "Given a task shown as a chat, when the page is open in either tab or switched between them any number of times, then the page holds exactly one message field and one connection to the chat.",
+   "files": [
+    "client/src/components/external/TaskCenterPane.tsx"
+   ]
+  },
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.86",
+   "new_text": "Given a task at a design gate shown as a chat, when the user opens the Mission tab, then the design-gate card is shown in the middle as before.",
+   "files": [
+    "client/src/components/external/mission/MissionBody.tsx"
+   ]
+  },
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.86",
+   "new_text": "Given a phone-sized screen and a task shown as a chat, when the user opens the Mission tab, then it shows the state summary and the activity as before, and the Chat tab shows the chat.",
+   "files": [
+    "client/src/components/external/mission/MissionBody.tsx"
+   ]
+  },
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.86",
+   "new_text": "Given a task shown as a terminal, when the user opens either tab, then the page is unchanged: the Mission tab shows the activity feed and no message field exists.",
+   "files": [
+    "client/src/components/external/mission/MissionBody.tsx",
+    "client/src/components/external/TaskCenterPane.tsx"
+   ]
+  }
+ ]
+}

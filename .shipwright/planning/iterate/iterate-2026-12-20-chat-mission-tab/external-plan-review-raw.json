@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "## Findings\n\n- **Category: risk / Severity: medium** \u2014 The DOM-move ordering race: on desktop, `MissionBody` unmounts when the Mission tab is deselected. The plan correctly calls for moving the container home in a layout-effect cleanup, but the cleanup ordering between `MissionBody`'s effect and the registry's must be verified \u2014 if React removes the Mission place's box before the cleanup runs (it does; cleanup runs before DOM removal for that component, but the box is a child React rendered), the chat's DOM is destroyed with it. The registry must read the box in the *cleanup*, not rely on the ref still being attached later. Make the initial browser test include \"switch away from Mission while an answer is streaming\" specifically.\n- **Category: edge-case / Severity: medium** \u2014 Initial mount directly on the Mission tab. All the tests described exercise *switching*; the first render can already be Mission-tab-with-chat-view (deep link, task opened from Mission). Then the container must be created, portal attached, and attached to the mission place in the same commit without a flash through the home slot. Add an e2e case for first-paint-on-Mission.\n- **Category: edge-case / Severity: low** \u2014 Task switching on the same page mount: the spec says \"per page mount **and task**\". If the page component stays mounted while the task id changes, the container must be recreated and the socket with it. The plan should state explicitly who observes the task-id change and tears down/recreates the container \u2014 otherwise a stale chat (draft, socket) for the previous task could be shown.\n- **Category: edge-case / Severity: low** \u2014 Focus restore (E-6) requires the target to be focusable at restore time. Moving the container into the Mission slot while the Mission tab is shown is fine, but the reverse move (Mission \u2192 home) can happen while the workspace row is `display:none` (desktop, Mission selected). `focus()` on an element in a hidden subtree silently fails. That's acceptable behavior (user isn't looking at home anyway), but the plan should state it: focus restore is best-effort, asserted only when the destination is visible.\n- **Category: edge-case / Severity: low** \u2014 Scroll restore when the conversation \"was at the end\" but new messages arrived during the move window. The move is synchronous within one effect, so this can't happen in practice, but the e2e test \"running answer carried across a switch\" should assert the end re-pin, not just non-duplication \u2014 that's the case where at-end detection is most likely to be subtly wrong (at-end read before move, messages appended, restore pins to old end).\n- **Category: risk / Severity: low** \u2014 Ref-callback vs effect ordering: `useChatSlotHost` returns a ref callback, but attachment/move should happen in a layout effect keyed on `shown` and registration, not inside the ref callback (ref callbacks fire at unpredictable times relative to effects, and can be called with null mid-reconcile). The plan should pin the mechanism to layout effects reading registry state.\n- **Category: approach / Severity: low** \u2014 The selector-string hand-off (E-2, \"data attribute set by the chat, passed in by TaskCenterPane\") is slightly over-engineered but justified by the import fence; keep it, but ensure the data attributes are also covered by a test so a rename in `components/chat/` doesn't silently break scroll/focus restore.\n- **Category: edge-case / Severity: low** \u2014 Tablet/phone keep `MissionBody` mounted-but-hidden: the mission place is registered but `shown=false`. Confirm `activePlace` treats a hidden-but-registered mission place as inactive so the container stays home on tablets where the user could toggle quickly. The plan implies this; make it an explicit unit test case.\n\n## Overall\n\nThe single-container portal-with-DOM-move approach is the right call given the constraints (one socket, one draft, no reconnect flash), and the engineering criteria cover the hard parts (scroll, focus, StrictMode, terminal byte-parity). The main gaps are initialization and teardown ordering \u2014 first-paint on Mission and the unmount race \u2014 which are testable additions rather than design changes.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "1. **Category** risk \u00b7 **Severity** high  \n   **Finding** The move has no defined ordering relative to React hiding or removing the outgoing host. A ref callback or layout-effect cleanup can run after the outgoing chat has lost focus or usable layout measurements. A stable portal preserves React state, but the registry can still lose the information it needs to restore scroll and selection.  \n   **Suggestion** Define the switch as a two-phase operation. Capture scroll and any focus still owned by the chat before changing the outgoing host\u2019s visibility. Move the container and restore state once the destination is visible and sized, before paint. Add a browser test where the outgoing Mission host unmounts, and verify that clicking a tab leaves focus on that tab.\n\n2. **Category** edge-case \u00b7 **Severity** medium  \n   **Finding** Restoring the same `scrollTop` can land on a different message when text wraps differently in the two columns. This can fail the same-message acceptance criterion even if the offset is restored exactly.  \n   **Suggestion** For a reader who has scrolled up, capture the first visible message\u2019s identifier and its offset from the viewport top. Restore that anchor after the move, with the previous pixel offset as a fallback. Keep the explicit bottom-pinning behavior and test with columns of different widths.\n\n3. **Category** edge-case \u00b7 **Severity** medium  \n   **Finding** The plan says the narrow non-phone layout places chat in Activity, but it leaves the host\u2019s `shown` condition unspecified when Overview or Info is selected. Mission can stay mounted while Activity is hidden, so registration and top-level Mission selection alone can give `ChatPane` an incorrect `active` value.  \n   **Suggestion** Include the selected Mission subtab in the host\u2019s visibility condition. Browser-test Activity \u2192 Info \u2192 Activity at a narrow non-phone width, and verify that the same chat and draft return without reconnecting.\n\n4. **Category** risk \u00b7 **Severity** medium  \n   **Finding** The browser flow exercises a permission card but omits the question card explicitly named in criterion 4. A text-area count also cannot establish socket continuity on its own.  \n   **Suggestion** Answer a pending question after switching tabs and verify that it resolves once. Track the original chat socket through the switch sequence and assert it stays open with no replacement connection.\n\nA single portal with a stable container is a sound way to preserve the existing chat instance, and the plan introduces no new authorization or data exposure surface. Specify the move ordering and narrow-layout visibility before implementation, and verify scroll anchoring in a real browser.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "iterate",
+  "capture": {
+    "run_id": "iterate-2026-12-20-chat-mission-tab",
+    "at": "2026-12-20T06:20:37.738400+00:00"
+  },
+  "verdicts": {
+    "glm": "approve",
+    "openai": "revise"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=revise"
+  }
+}

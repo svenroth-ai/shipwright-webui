@@ -1,0 +1,328 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-20-chat-mission-tab",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-20T06:55:30.462618+00:00",
+      "disposition": "closed by reason_code independent-review-follows",
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "independent-review-follows"
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-20T06:22:39.287337+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "unstructured",
+      "raw_excerpt": "[glm] ## Findings\n\n- **Category: risk / Severity: medium** — The DOM-move ordering race: on desktop, `MissionBody` unmounts when the Mission tab is deselected. The plan correctly calls for moving the container home in a layout-effect cleanup, but the cleanup ordering between `MissionBody`'s effect and the registry's must be verified — if React removes the Mission place's box before the cleanup runs (it does; cleanup runs before DOM removal for that component, but the box is a child React rendered), the chat's DOM is destroyed with it. The registry must read the box in the *cleanup*, not rely on the ref still being attached later. Make the initial browser test include \"switch away from Mission while an answer is streaming\" specifically.\n- **Category: edge-case / Severity: medium** — Initial mount directly on the Mission tab. All the tests described exercise *switching*; the first render can already be Mission-tab-with-chat-view (deep link, task opened from Mission). Then the container must be created, portal attached, and attached to the mission place in the same commit without a flash through the home slot. Add an e2e case for first-paint-on-Mission.\n- **Category: edge-case / Severity: low** — Task switching on the same page mount: the spec says \"per page mount **and task**\". If the page component stays mounted while the task id changes, the container must be recreated and the socket with it. The plan should state explicitly who observes the task-id change and tears down/recreates the container — otherwise a stale chat (draft, socket) for the previous task could be shown.\n- **Category: edge-case / Severity: low** — Focus restore (E-6) requires the target to be focusable at restore time. Moving the container into the Mission slot while the Mission tab is shown is fine, but the reverse move (Mission → home) can happen while the workspace row is `display:none` (desktop, Mission selected). `focus()` on an element in a hidden subtree silently fails. That's accepta […truncated]\n\n[openai] 1. **Category** risk · **Severity** high  \n   **Finding** The move has no defined ordering relative to React hiding or removing the outgoing host. A ref callback or layout-effect cleanup can run after the outgoing chat has lost focus or usable layout measurements. A stable portal preserves React state, but the registry can still lose the information it needs to restore scroll and selection.  \n   **Suggestion** Define the switch as a two-phase operation. Capture scroll and any focus still owned by the chat before changing the outgoing host’s visibility. Move the container and restore state once the destination is visible and sized, before paint. Add a browser test where the outgoing Mission host unmounts, and verify that clicking a tab leaves focus on that tab.\n\n2. **Category** edge-case · **Severity** medium  \n   **Finding** Restoring the same `scrollTop` can land on a different message when text wraps differently in the two columns. This can fail the same-message acceptance criterion even if the offset is restored exactly.  \n   **Suggestion** For a reader who has scrolled up, capture the first visible message’s identifier and its offset from the viewport top. Restore that anchor after the move, with the previous pixel offset as a fallback. Keep the explicit bottom-pinning behavior and test with columns of different widths.\n\n3. **Category** edge-case · **Severity** medium  \n   **Finding** The plan says the narrow non-phone layout places chat in Activity, but it leaves the host’s `shown` condition unspecified when Overview or Info is selected. Mission can stay mounted while Activity is hidden, so registration and top-level Mission selection alone can give `ChatPane` an incorrect `active` value.  \n   **Suggestion** Include the selected Mission subtab in the host’s visibility condition. Browser-test Activity → Info → Activity at a narrow non-phone width, and verify that the same chat and draft return without reconnecting.\n\n4. **Category** risk · **Severity […truncated]",
+      "verdicts": {
+        "glm": "approve",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-20T07:43:09.017524+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "e28f15d0adc3f672c245377f171701a2d38d35ae",
+      "reviewer_notes": "All four findings from the pass at 2dd74991b507cffdfc32a57f0742d219b016e85c are resolved. I found no new defects.\n\n1. High (stale listener), resolved. In client/src/components/chat/ChatFeed.tsx lines 122-137, `record` is created once (`useRef(fn).current`). It reads only refs: `scroller`, `now`, `detached` and `position`. `now.current` is reassigned on every render, so after Mission -> Files the listener sees the current `place`, `livePlace` and `active`. On the question about `detached` and `position`: `detached.current` is written on every render (line 117) and `position.current` is a ref, so the stable function always reads their current values. The dependency list `[active, record]` is complete: `record` never changes, `active` is the only value that should re-attach the listener, and the scroller element is always mounted. One cosmetic point that is not a finding: `useRef(() => ...)` builds a new arrow on every render and throws it away, which costs practically nothin […truncated]",
+      "payload_sha256": "055619b09ac85a590ea808b605ffe6202c500bfbbdbe406e54f0194f2bf7c286",
+      "payload_reviewed_commit": "e28f15d0adc3f672c245377f171701a2d38d35ae",
+      "superseded": [
+        {
+          "review_type": "code",
+          "status": "not_run",
+          "findings_count": 4,
+          "findings": [
+            {
+              "severity": "high",
+              "category": "correctness",
+              "file": "client/src/components/chat/ChatFeed.tsx",
+              "line": 129,
+              "finding": "The livePlace guard turns the scroll-event listener into a stale closure, and that breaks R-6 ('records ... on every scroll'). The listener effect depends only on [active]. Its `record` captures `place` and `livePlace` from the render in which `active` last became true. The eslint-disable comment on line 134 says 'record only reads refs and `active`', which is no longer true. Here is a concrete sequence on desktop and on tablet. Going Files -> Mission sets active false (terminalActive=false, place still home) and then true (place=mission), so the listener is rebound with place='mission'. Going Mission -> Files keeps `active` true across both renders: render N has terminalActive=true and place still 'mission', which TaskCenterPane.tsx:65 turns into true; render N+1 has place='home' and terminalActive=true. So the listener is never rebound and keeps place='mission'. Back home, every scroll event hits `livePlace() !== place` ('home' !== 'mission') and returns early. Recording then happens only through the after-render `useEffect(record)`, which runs only on re-renders (new content, an isAtBottom flip, socket state). Effect for the reader: back on Files, they scroll from the restored message to another mid-conversation message while nothing streams and without crossing the 64 px end band. The next switch to Mission restores the old position, the one recorded right after the restore, not where they are reading. This answers the first question: the after-render record never stays off for good (the store and useActiveChatPlace always converge; without a provider both are 'home'; the phone never has a mission place; the terminal fallback unmounts the feed). But the scroll listener stays off in the home place until `active` toggles. The same stale-capture shape also holds an old store's `getActive` after a scope change without a remount. The e2e flow misses this because, after `showFiles`, it only asserts the restored offset and then scrolls to the end. That flips isAtBottom, the re-render records, and the dead listener is masked.",
+              "suggestion": "Keep `place` and `livePlace` in refs that are updated on every render (`placeRef.current = place; livePlaceRef.current = livePlace;`) and have `record` read only refs, so the comment on line 134 becomes true again. The alternative is adding `place` and `livePlace` to the listener effect's deps. Add a unit test: render feed(true, 'mission', where), rerender feed(true, 'home', where) with live='home', stub, fireEvent.scroll at top 400, set top=0, rerender feed(true, 'mission', where) with live='mission', and expect top 400. It is red today. Extend the desktop e2e: after `showFiles`, call `readAt(page, 200)`, then `showMission`, and assert the anchor offset is about 200 before the at-end part.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "readability",
+              "file": "client/src/components/chat/ChatFeed.tsx",
+              "line": 134,
+              "finding": "The eslint-disable justification 'record only reads refs and `active`' is false since record also reads the `place` and `livePlace` props. That false comment hid the defect above.",
+              "suggestion": "Fix it together with the ref change above, so the comment is true again.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "client/src/components/chat/ChatFeed.scroll.test.tsx",
+              "line": 10,
+              "finding": "The new `detached` input of readPosition has no unit case. `useAutoScroll` is mocked with a constant `isAtBottom: true`, so `detached` is always false in this file. 'A reader the auto-scroll treats as scrolled away is never snapped back by a switch' (Doubt Review, low, adopted) is asserted nowhere, neither in jsdom nor in the browser flow, where the reader is always more than 64 px from the end or exactly at it.",
+              "suggestion": "Make the mock's `isAtBottom` controllable. Add a case: top=650 (within END_PX of 700), isAtBottom=false, scroll, move, and assert the anchor restore, not the end pin.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "client/src/components/external/chatSlot.test.tsx",
+              "line": 124,
+              "finding": "The changed fallback path, 'the fallback move keeps the selection direction' (chatSlot.tsx:84/88), has no assertion. The caret test checks only selectionStart and selectionEnd, and jsdom takes the appendChild path there, so a regression that drops `range[2]` would stay green.",
+              "suggestion": "In the caret test, call setSelectionRange(2, 5, 'backward') and also assert `field.selectionDirection === 'backward'`.",
+              "source": "code-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-20T07:42:30.267493+00:00",
+          "disposition": "closed by reason_code stage-2-rejected",
+          "recorded_by": "code-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": "{\n  \"section\": \"iterate-2026-12-20-chat-mission-tab\",\n  \"reviewed_commit\": \"2dd74991b507cffdfc32a57f0742d219b016e85c\",\n  \"review\": [\n    {\n      \"severity\": \"high\",\n      \"category\": \"correctness\",\n      \"file\": \"client/src/components/chat/ChatFeed.tsx\",\n      \"line\": 129,\n      \"finding\": \"The livePlace guard turns the scroll-event listener into a stale closure, and that breaks R-6 ('records ... on every scroll'). The listener effect depends only on [active]. Its `record` captures `place` and `livePlace` from the render in which `active` last became true. The eslint-disable comment on line 134 says 'record only reads refs and `active`', which is no longer true. Here is a concrete sequence on desktop and on tablet. Going Files -> Mission sets active false (terminalActive=false, place still home) and then true (place=mission), so the listener is rebound with place='mission'. Going Mission -> Files keeps `active` true across both renders: render N has terminalActive=true and place still 'mission', which TaskCenterPane.tsx:65 turns into true; render N+1 has place='home' and terminalActive=true. So the listener is never rebound and keeps place='mission'. Back home, every scroll event hits `livePlace() !== place` ('home' !== 'mission') and returns early. Recording then happens only through the after-render `useEffect(record)`, which runs only on re-renders (new content, an isAtBottom flip, socket state). Effect for the reader: back on Files, they scroll from the restored message to another mid-conversation message while nothing streams and without crossing the 64 px end band. The next switch to Mission restores the old position, the one recorded right after the restore, not where they are reading. This answers the first question: the after-render record never stays off for good (the store and useActiveChatPlace always converge; without a provider both are 'home'; the phone never has a mission place; the terminal fallback unmounts the feed). But the scroll listener stays off in the home place until `active` toggles. The same stale-capture shape also holds an old store's `getActive` after a scope change without a remount. The e2e flow misses this because, after `showFiles`, it only asserts the restored offset and then scrolls to the end. That flips isAtBottom, the re-render records, and the dead listener is masked.\",\n      \"suggestion\": \"Keep `place` and `livePlace` in refs that are updated on every render (`placeRef.current = place; livePlaceRef.current = livePlace;`) and have `record` read only refs, so the comment on line 134 becomes true again. The alternative is adding `place` and `livePlace` to the listener effect's deps. Add a unit test: render feed(true, 'mission', where), rerender feed(true, 'home', where) with live='home', stub, fireEvent.scroll at top 400, set top=0, rerender feed(true, 'mission', where) with live='mission', and expect top 400. It is red today. Extend the desktop e2e: after `showFiles`, call `readAt(page, 200)`, then `showMission`, and assert the anchor offset is about 200 before the at-end part.\"\n    },\n    {\n      \"severity\": \"low\",\n      \"category\": \"readability\",\n      \"file\": \"client/src/components/chat/ChatFeed.tsx\",\n      \"line\": 134,\n      \"finding\": \"The eslint-disable justification 'record only reads refs and `active`' is false since record also reads the `place` and `livePlace` props. That false comment hid the defect above.\",\n      \"suggestion\": \"Fix it together with the ref change above, so the comment is true again.\"\n    },\n    {\n      \"severity\": \"low\",\n      \"category\": \"correctness\",\n      \"file\": \"client/src/components/chat/ChatFeed.scroll.test.tsx\",\n      \"line\": 10,\n      \"finding\": \"The new `detached` input of readPosition has no unit case. `useAutoScroll` is mocked with a constant `isAtBottom: true`, so `detached` is always false in this file. 'A reader the auto-scroll treats as scrolled away is never snapped back by a switch' (Doubt Review, low, adopted) is asserted nowh […truncated]",
+          "model_tier": "opus",
+          "reason_code": "stage-2-rejected",
+          "verdict": "reject",
+          "reviewed_commit": "2dd74991b507cffdfc32a57f0742d219b016e85c",
+          "payload_sha256": "718be06e7c0afe4b8a93e9c25f565c5c7c19a0525711b9009cd16f0453e07183",
+          "payload_reviewed_commit": "2dd74991b507cffdfc32a57f0742d219b016e85c",
+          "rejection_reply": "{\n  \"section\": \"iterate-2026-12-20-chat-mission-tab\",\n  \"reviewed_commit\": \"2dd74991b507cffdfc32a57f0742d219b016e85c\",\n  \"review\": [\n    {\n      \"severity\": \"high\",\n      \"category\": \"correctness\",\n      \"file\": \"client/src/components/chat/ChatFeed.tsx\",\n      \"line\": 129,\n      \"finding\": \"The livePlace guard turns the scroll-event listener into a stale closure, and that breaks R-6 ('records ... on every scroll'). The listener effect depends only on [active]. Its `record` captures `place` and `livePlace` from the render in which `active` last became true. The eslint-disable comment on line 134 says 'record only reads refs and `active`', which is no longer true. Here is a concrete sequence on desktop and on tablet. Going Files -> Mission sets active false (terminalActive=false, place still home) and then true (place=mission), so the listener is rebound with place='mission'. Going Mission -> Files keeps `active` true across both renders: render N has terminalActive=true and place still 'mission', which TaskCenterPane.tsx:65 turns into true; render N+1 has place='home' and terminalActive=true. So the listener is never rebound and keeps place='mission'. Back home, every scroll event hits `livePlace() !== place` ('home' !== 'mission') and returns early. Recording then happens only through the after-render `useEffect(record)`, which runs only on re-renders (new content, an isAtBottom flip, socket state). Effect for the reader: back on Files, they scroll from the restored message to another mid-conversation message while nothing streams and without crossing the 64 px end band. The next switch to Mission restores the old position, the one recorded right after the restore, not where they are reading. This answers the first question: the after-render record never stays off for good (the store and useActiveChatPlace always converge; without a provider both are 'home'; the phone never has a mission place; the terminal fallback unmounts the feed). But the scroll listener stays off in the home place until `active` toggles. The same stale-capture shape also holds an old store's `getActive` after a scope change without a remount. The e2e flow misses this because, after `showFiles`, it only asserts the restored offset and then scrolls to the end. That flips isAtBottom, the re-render records, and the dead listener is masked.\",\n      \"suggestion\": \"Keep `place` and `livePlace` in refs that are updated on every render (`placeRef.current = place; livePlaceRef.current = livePlace;`) and have `record` read only refs, so the comment on line 134 becomes true again. The alternative is adding `place` and `livePlace` to the listener effect's deps. Add a unit test: render feed(true, 'mission', where), rerender feed(true, 'home', where) with live='home', stub, fireEvent.scroll at top 400, set top=0, rerender feed(true, 'mission', where) with live='mission', and expect top 400. It is red today. Extend the desktop e2e: after `showFiles`, call `readAt(page, 200)`, then `showMission`, and assert the anchor offset is about 200 before the at-end part.\"\n    },\n    {\n      \"severity\": \"low\",\n      \"category\": \"readability\",\n      \"file\": \"client/src/components/chat/ChatFeed.tsx\",\n      \"line\": 134,\n      \"finding\": \"The eslint-disable justification 'record only reads refs and `active`' is false since record also reads the `place` and `livePlace` props. That false comment hid the defect above.\",\n      \"suggestion\": \"Fix it together with the ref change above, so the comment is true again.\"\n    },\n    {\n      \"severity\": \"low\",\n      \"category\": \"correctness\",\n      \"file\": \"client/src/components/chat/ChatFeed.scroll.test.tsx\",\n      \"line\": 10,\n      \"finding\": \"The new `detached` input of readPosition has no unit case. `useAutoScroll` is mocked with a constant `isAtBottom: true`, so `detached` is always false in this file. 'A reader the auto-scroll treats as scrolled away is never snapped back by a switch' (Doubt Review, low, adopted) is asserted nowhere, neither in jsdom nor in the browser flow, where the reader is always more than 64 px from the end or exactly at it.\",\n      \"suggestion\": \"Make the mock's `isAtBottom` controllable. Add a case: top=650 (within END_PX of 700), isAtBottom=false, scroll, move, and assert the anchor restore, not the end pin.\"\n    },\n    {\n      \"severity\": \"low\",\n      \"category\": \"correctness\",\n      \"file\": \"client/src/components/external/chatSlot.test.tsx\",\n      \"line\": 124,\n      \"finding\": \"The changed fallback path, 'the fallback move keeps the selection direction' (chatSlot.tsx:84/88), has no assertion. The caret test checks only selectionStart and selectionEnd, and jsdom takes the appendChild path there, so a regression that drops `range[2]` would stay green.\",\n      \"suggestion\": \"In the caret test, call setSelectionRange(2, 5, 'backward') and also assert `field.selectionDirection === 'backward'`.\"\n    }\n  ],\n  \"notes\": \"Answers to the four questions. (1) livePlace guard: the after-render record cannot stay switched off. useSyncExternalStore and getActive read the same store field and converge on the next commit. Without a provider both sides are 'home'. The phone never registers a shown mission place. The terminal fallback unmounts ChatFeed. The scroll-event listener, however, does stay off at home after any Mission -> Files trip until `active` toggles (finding 1, high). (2) Binary search: rows are block-flow sibling wrappers inside `.chat-column` (in DOM order, no positioning), so the bottoms never decrease and the predicate `bottom > edge + 1` changes once. Rows with equal or zero height are handled. With zero rows, lo=0, rows[0] is undefined, the anchor is null and restore falls back to `pos.top`, which is correct. Rows that are not in position order cannot happen with this markup; it would take absolute positioning or negative margins on the wrapper, and none exist. (3) detached: a reader at the end has isAtBottom true (useAutoScroll only detaches on an upward move outside the 8 px rubber-band zone or beyond 64 px), so they get the end pin. A reader recorded as anchored is one the auto-scroll already treats as detached, and the 'Jump to latest' button shows in both places, which is consistent. `detached.current` lags the scroll event by one render, but setIsAtBottom forces that render and the after-render record corrects the entry. An end-pin restore into a shorter column moves scrollTop up, but within the rubber-band zone, so it does not detach. No visible misplacement found. (4) Tests: 'records nothing in the render between a move and its restore' fails without the guard (the stale render would record row 0 at offset 0) and passes with it, so it asserts what its name says. 'keeps part of the anchor message in view' checks 80 <= top < 120, which proves the 40 px row straddles the edge (the restore lands at 96). 'the container is not created while nobody wants it' asserts null and zero containers. The appendChild e2e variant proves the deletion took effect. None of them exercises a scroll after a return to home. Architecture rules check: no `shipwright:architecture-rules` block in .shipwright/agent_docs/conventions.md, so no rules are declared and there is nothing to check. useMissionState/designGateEnabled: a one-function extraction used by both hooks, no finding. No external LLM review run from here (no shell).\"\n}"
+        }
+      ]
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 3,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "concurrency & ordering",
+          "file": "client/src/components/chat/ChatFeed.tsx:118-137 together with client/src/components/external/chatSlot.tsx:27-37 and client/src/components/external/TaskCenterPane.tsx:64",
+          "line": null,
+          "finding": "Claim under doubt: Claim 3: the reading position survives every switch (R-6, AC-3) — Failing sequence, in any browser without Node.prototype.moveBefore (the appendChild branch, chatSlot.tsx:36; removing and re-inserting a scroller resets its scrollTop to 0). Desktop with a mouse, view chat, long conversation, the reader is at a middle message (or at the end) in the Mission tab, then clicks 'Files & Chat'. Commit 1: MissionBody is deleted. The layout cleanup of ChatMissionPlace runs in the mutation phase -> store.sync() -> appendChild moves the container into the home box, so scrollTop becomes 0 -> listeners are told. In this same commit TaskCenterPane re-renders with place still 'mission' (the stale useSyncExternalStore value), so ChatPane gets active = true (TaskCenterPane.tsx:64; terminalActive is now true as well). ChatPane and ChatFeed are not memoised, so ChatFeed re-renders and its no-deps `useEffect(record)` (ChatFeed.tsx:130) runs in commit 1's passive phase. React flushes that phase before the sync re-render scheduled from the layout phase. `record` sees active = true (its closure), a visible scroller (clientHeight > 0) and scrollTop 0, and overwrites `position.current` with {atEnd:false, anchor:<first row>} (ChatFeed.tsx:118-122, readPosition :32-47). Commit 2 (place = 'home'): the layout restore at :132-137 faithfully restores the corrupted position, so the reader lands at the TOP of the conversation. If the reader was at the end: no scroll event fired, so useAutoScroll's isAtBottom is still true, 'Jump to latest' is not shown, and the E-19 re-pin (:114-116) does not run because `active` stayed true. While idle the view stays at the top with no way back offered. The same thing happens on tablet (Mission kept mounted but hidden): `setShown(false)` in the layout effect moves the container after the workspace is already visible, and ChatFeed's commit-1 `record` reads the reset scroller. The opposite direction (Files -> Mission) and the compact Overview/Activity/Info cycle are safe, because commit 1 renders with active = false or a hidden scroller (clientHeight 0 guard). Chromium has moveBefore, which keeps the scroll offset, so this only shows on the fallback path. That path is R-4's declared fallback, and Safari is the obvious candidate for an operator on a Mac.",
+          "suggestion": "Do not let `record` run between a DOM move and the restore that follows it. Two ways: (a) the store bumps a move counter in sync() before moving and exposes it, and ChatFeed records only when the counter it rendered with equals the store's current one (the restore layout effect then takes the new counter); or (b) the store dispatches an event on the container just before the move, and ChatFeed freezes `position.current` until the next restore. Then add a browser test that deletes Element.prototype.moveBefore via page.addInitScript and runs the desktop Mission -> Files scroll steps, both at a middle message and at the end.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "boundary & contract",
+          "file": "client/e2e/flows/chat-mission-tab-scroll.spec.ts, client/e2e/flows/chat-mission-tab.spec.ts",
+          "line": null,
+          "finding": "Claim under doubt: Claim 6: the browser tests would fail if claims 1-3 were false — Every Playwright project is Chromium ('chromium', 'mobile-chromium', 'visual', 'quarantine', 'schema-isolated' in client/playwright.config.ts:98-181). Chromium has moveBefore, so chat-mission-tab-scroll.spec.ts never runs the appendChild branch of chatSlot.tsx:36. The only coverage of the fallback is jsdom (chatSlot.test.tsx), which has no layout and no scroll. The defect above therefore passes the whole suite. The flows also run against the server's own production bundle (helpers/chat-task.ts:13), so StrictMode, the case the double-mount comment in chatSlot.tsx:109 handles, is never exercised in a browser. Three of the brief's claim-1 sequences have no flow at all: (i) resizing across the phone, tablet and desktop breakpoints while the page is open with the chat in Mission; (ii) a design gate STARTING while the chat sits in Mission (the AC-6 flow at chat-mission-tab.spec.ts:106 routes the gate as active from page load); (iii) the tablet layout without compact tabs, where Mission stays mounted but hidden (the tablet flow uses 900 px, which is the compact layout).",
+          "suggestion": "Add one flow variant with moveBefore deleted (addInitScript). Add one flow that flips the routed design-gate answer from inactive to active and back while the chat is in Mission, asserting the textarea count, the socket count and the draft. Add one setViewportSize sweep from 1440 to 900 to 390 and back on the Mission tab with the same assertions. Alternatively, state the uncovered paths explicitly in the Confidence Calibration as accepted.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "hidden coupling & blast radius",
+          "file": "client/src/components/chat/ChatFeed.tsx:28-58; client/src/hooks/useAutoScroll.ts:97-134",
+          "line": null,
+          "finding": "Claim under doubt: Claim 3: the restore cannot fight useAutoScroll — Two thresholds and two rules disagree. readPosition counts 'at end' as distance <= 64 px (ChatFeed.tsx:28,35). useAutoScroll counts it as < 64 px and also detaches on ANY upward user scroll outside 8 px (useAutoScroll.ts:113-116). A reader who scrolled up 10-64 px is 'detached' for useAutoScroll ('Jump to latest' shown) but recorded as atEnd, so the switch snaps them back to the end. Also, restorePosition writes scrollTop without stamping lastProgrammaticScrollAt (ChatFeed.tsx:51,57). useAutoScroll counts the echo as a user scroll and sets lastUserScrollAt, so for 250 ms after a switch its layout and ResizeObserver re-pins are suppressed (useAutoScroll.ts:133-148, 196). If a streamed token arrives right after the switch, the bottom lags until the next tick. No loop, no jump back and forth: a small inconsistency only.",
+          "suggestion": "Take atEnd from useAutoScroll's isAtBottom (or the same rule) instead of a second 64 px threshold, and mark the restore write as programmatic (for example, expose a markProgrammatic() from useAutoScroll). Alternatively, write a short rebuttal accepting the 10-64 px snap.",
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-20T07:11:55.819019+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "e21deee0df12bc9e0d1eb673b50422b34b912497",
+      "payload_sha256": "24a1e2be2ebfd0f0790898bb76b013f4cdcd9dc9b23003d99543b1a9993711cf",
+      "payload_reviewed_commit": "e21deee0df12bc9e0d1eb673b50422b34b912497"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "spec |",
+          "file": "(absent from diff) — `client/src/test/chat-folder-import-fence.test.ts`, regression guard 3",
+          "line": null,
+          "finding": "E-1 and R-14 require the import-fence guard to gain \"one added sentence about the second display place\" and the ADR to record the registry-is-chat-only decision plus the shared-store fallback. Neither the fence test nor any ADR appears in the diff.",
+          "suggestion": "Add the sentence to guard 3 and the ADR entry (naming the shared-store variant and \"no chat in Mission\" as the fallback), or state where they live if committed separately.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "regression |",
+          "file": "client/src/components/chat/ChatFeed.tsx:138 (`<div key={r.key} data-row-key={r.key}>` wrapper)",
+          "line": null,
+          "finding": "Every `Row` was previously a direct flex child of `.chat-column`; the new plain wrapper `div` is now the flex child, so any flex-item classes on `Row`'s root (flex-grow/shrink/basis, `self-`) no longer take effect, and any `.chat-column > X` child selectors stop matching. If `Row` roots carry layout classes, the transcript's spacing/heights change — including in the other tab, violating E-10's \"no new element/class in the centre card\" for the chat view (the wrapper is a new element in the home place too).",
+          "suggestion": "Verify `Row`'s root carries no flex-item classes; if it does, move them onto the wrapper (and mirror any direct-child selectors), or use the row element itself with `data-row-key` instead of adding a wrapper.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case |",
+          "file": "client/src/components/external/mission/MissionChatMiddle.tsx:18 (`section.ft-card.ft-term.mc-chat-place` with inner `relative min-h-0 flex-1`)",
+          "line": null,
+          "finding": "E-8 requires each place to be a positioned box with a definite size. The inner `mission-chat-box` relies on `flex-1` inside the `section`, which only works if `.ft-card`/`.ft-term` make the section a flex column with a definite height — no unit test pins this (jsdom can't), and nothing in the diff shows the section's display/height. If the section is a plain block, the box collapses and `.chat-pane` (absolute inset 0) gets zero height.",
+          "suggestion": "Confirm `.ft-term` (or a shared class) sets `display:flex; flex-direction:column;` and a definite height; if not, add it to `.mc-chat-place` in chat.css. The e2e `toBeVisible` checks partially cover this, but only on the two tested widths.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case |",
+          "file": "client/src/components/chat/ChatFeed.tsx:28 (`END_PX = 64`) vs client/e2e/helpers/chat-task.ts:66 (`atEnd` threshold 80)",
+          "line": null,
+          "finding": "The feed treats ≤64 px from the bottom as \"at the end\"; the e2e helper uses <80 px. A position 65–79 px from the bottom is \"not at end\" to ChatFeed but reads as `atEnd` in the tests, so a restore-to-anchor could be masked by the browser's rubber-band/rounding in the flows that assert the end stays pinned.",
+          "suggestion": "Align the two thresholds (e.g., both 64 or both 80).",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "spec |",
+          "file": "(absent) — no visual baseline for the Mission-tab chat view",
+          "line": null,
+          "finding": "The Verification section requires a visual review of the Mission tab in chat view on desktop and phone. The diff adds a contrast test and e2e flows but no visual baseline capture for the new `mc-chat-place` card.",
+          "suggestion": "Either add the chat-view Mission baseline(s) or note explicitly that visual review was done by hand and baselines were deliberately not captured.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test |",
+          "file": "client/src/components/external/chatSlot.test.tsx:122–130 (`uses moveBefore where the browser has it`)",
+          "line": null,
+          "finding": "The stub replaces `HTMLElement.prototype.moveBefore` with `insertBefore`, so the test would also pass if the code used `insertBefore` directly — it only proves `moveBefore` was called, not that its focus/scroll-preserving semantics were relied on. Acceptable given jsdom limits, but the test title slightly oversells it.",
+          "suggestion": "Optional: also assert `appendChild` was not called on that path.  Checked and found sound: the container lifecycle (lazy creation, per-scope store, StrictMode reuse via `store.sync()` on remount, disposal on unmount), home-fallback on unregister with the layout-phase ordering, the R-10 leave-from-Mission path (including the one-commit portal-unmount case), the ChatFeed record/restore design and its jsdom tests (they assert real geometry math, not just that the function ran), the design-gate loading guard (R-11), and the e2e coverage of AC-1..AC-8 including socket counting from page load. No security issues; the `trustFolder` helper writes only under the temp-home guard.  Overall: solid, well-tested implementation of a genuinely tricky DOM move; needs the guard-3/ADR sentence, a check of the Row-wrapper flex impact, and confirmation of the Mission card's sizing before shipping.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-20T07:00:37.184315+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Findings\n\n- **Category: spec | Severity: medium**\n  File: (absent from diff) — `client/src/test/chat-folder-import-fence.test.ts`, regression guard 3\n  Finding: E-1 and R-14 require the import-fence guard to gain \"one added sentence about the second display place\" and the ADR to record the registry-is-chat-only decision plus the shared-store fallback. Neither the fence test nor any ADR appears in the diff.\n  Suggestion: Add the sentence to guard 3 and the ADR entry (naming the shared-store variant and \"no chat in Mission\" as the fallback), or state where they live if committed separately.\n\n- **Category: regression | Severity: medium**\n  File: client/src/components/chat/ChatFeed.tsx:138 (`<div key={r.key} data-row-key={r.key}>` wrapper)\n  Finding: Every `Row` was previously a direct flex child of `.chat-column`; the new plain wrapper `div` is now the flex child, so any flex-item classes on `Row`'s root (flex-grow/shrink/basis, `self-*`) no longer take effect, and any `.chat-column > X` child selectors stop matching. If `Row` roots carry layout classes, the transcript's spacing/heights change — including in the *other* tab, violating E-10's \"no new element/class in the centre card\" for the chat view (the wrapper is a new element in the home place too).\n  Suggestion: Verify `Row`'s root carries no flex-item classes; if it does, move them onto the wrapper (and mirror any direct-child selectors), or use the row element itself with `data-row-key` instead of adding a wrapper.\n\n- **Category: edge-case | Severity: low**\n  File: client/src/components/external/mission/MissionChatMiddle.tsx:18 (`section.ft-card.ft-term.mc-chat-place` with inner `relative min-h-0 flex-1`)\n  Finding: E-8 requires each place to be a positioned box with a definite size. The inner `mission-chat-box` relies on `flex-1` inside the `section`, which only works if `.ft-card`/`.ft-term` make the section a flex column with a definite height — no unit test pins this (jsdom can't), and nothin […truncated]\n\n[openai] - **Category** bug · **Severity** medium  \n  `client/src/components/chat/ChatFeed.tsx:48`  \n  **Finding** When the first visible message is partially above the viewport, the saved offset is negative. If that message wraps onto fewer lines in the wider pane and becomes shorter than the saved offset, restoring the offset scrolls the entire message out of view. This breaks AC-3. The reflow unit test only makes rows taller, so it cannot catch this case.  \n  **Suggestion** Clamp the restored offset so at least part of the anchor remains visible. Add a wide-pane test where the anchor shrinks below the amount previously scrolled past.\n\n- **Category** spec · **Severity** low  \n  `client/src/components/external/chatSlot.tsx:88`  \n  **Finding** The fallback move saves the selection endpoints but drops `selectionDirection`. A backward selection can lose its active end when focus is restored, changing how the next Shift+Arrow extends the selection. The focus test checks only the endpoints.  \n  **Suggestion** Capture and restore `selectionDirection` with the endpoints, and exercise a backward selection in the fallback test.\n\n- **Category** spec · **Severity** low  \n  `client/src/components/external/mission/MissionBody.tsx:190`  \n  **Finding** The production path splits the Mission middle decision between `MissionBody` and `missionMiddle`. The page bypasses `missionMiddle` for phone, pending, and terminal views, and builds the feed-or-gate branch separately. The pure-function tests for those states therefore do not exercise the decision the page actually uses, contrary to E-9.  \n  **Suggestion** Route all layouts and task views through `missionMiddle` and render its returned branch while preserving the existing terminal and phone markup.\n\n- **Category** test · **Severity** low  \n  `client/src/components/external/chatSlot.test.tsx:82`  \n  **Finding** The R-3 recovery test removes the container directly and leaves the Mission place mounted. Removing the Mission box wit […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-20T06:58:37.825851+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "31d06866affe805bd910db74bd393685f63d7819",
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "client/src/components/external/mission/MissionBody.tsx:190",
+          "reason": "On a wide screen in chat view the middle panel shows MissionChatMiddle. Its empty mission box receives the one moved container, and no MissionActivityFeed is rendered. chat-mission-tab.spec.ts:29-38 checks the box sits between .record and .mc-side, is at least 360px wide, and that no feed is present.",
+          "weakens": false
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "client/src/components/external/chatSlot.tsx:78",
+          "reason": "The single ChatPane instance is moved as one DOM element and never remounted, so the draft and the attachment stay in component state. The spec checks text, thumbnails and chat-user count 0 across ten switches.",
+          "weakens": false
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "client/src/components/chat/ChatFeed.tsx:109",
+          "reason": "ChatFeed records the end flag, or an anchor row plus its offset, while active and restores it in a layout effect when the place changes or the feed turns active again. Covered by ChatFeed.scroll.test.tsx and chat-mission-tab-scroll.spec.ts, both directions plus the end, desktop and tablet.",
+          "weakens": false
+        },
+        {
+          "ac": "item-4",
+          "verdict": "matches",
+          "diff_location": "client/src/components/external/TaskCenterPane.tsx:114",
+          "reason": "One portal means one socket and one feed. The flow answers a permission card in the Mission tab and a question card in the other tab, asserts count 1 for every card and text, and lets a long answer stream across switches.",
+          "weakens": false
+        },
+        {
+          "ac": "item-5",
+          "verdict": "matches",
+          "diff_location": "client/src/components/external/TaskCenterPane.tsx:28",
+          "reason": "ChatPane is created only in TaskCenterPane. The flow tracks chat sockets from page load and hard-asserts opened == 1 and open == 1 plus a single textarea over ten switches.",
+          "weakens": false
+        },
+        {
+          "ac": "item-6",
+          "verdict": "matches",
+          "diff_location": "client/src/components/external/mission/missionMiddle.ts:12",
+          "reason": "A design gate returns the designgate card first, and while the gate answer is loading the feed is returned (R-11). Asserted in the unit test and in a browser flow with a delayed design-gate route.",
+          "weakens": false
+        },
+        {
+          "ac": "item-7",
+          "verdict": "matches",
+          "diff_location": "client/src/components/external/mission/MissionBody.tsx:190",
+          "reason": "On a phone (`!phone` gate) the middle stays the feed. The phone flow asserts the feed is shown, there is no mission-chat-place, the chat is hidden in Mission and visible in the Chat tab.",
+          "weakens": false
+        },
+        {
+          "ac": "item-8",
+          "verdict": "matches",
+          "diff_location": "client/src/components/external/TaskCenterPane.tsx:83",
+          "reason": "In terminal view no home box registers and MissionChatMiddle is not mounted. The MissionBody outerHTML equals the provider-less render, and the browser flow finds no chat-* element, slot or textarea in either tab.",
+          "weakens": false
+        }
+      ],
+      "payload_sha256": "51b9f747aa0efede170eeb37a348833369abbd4725d44272b9044514e31d5ff9",
+      "payload_reviewed_commit": "31d06866affe805bd910db74bd393685f63d7819"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-20T06:27:12.380613+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-20T06:22:47.387246+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}
