@@ -26,6 +26,8 @@ const help: Record<string, string> = {
   "skill-check-root-unset": "The host configuration needs a trusted Shipwright Skill Check checkout.",
   "skill-check-root-unusable": "Install Shipwright Skill Check beside Leadwright or set its location in the host deployment.",
   "skill-check-python-missing": "Install Python 3.10 or later on the host to enable skill checks.",
+  "secrets-dir": "Leadwright needs a private credential folder outside the organisation, Claude Code, synced folders and assistant folders. Ask the host administrator to check where Leadwright stores its credentials.",
+  "secrets-dir-conflict": "A credential folder already exists on the host. Ask the host administrator which organisation owns it. If it belongs to this organisation, restore its original configuration and check again.",
   credentials: "The local operator and daemon credentials could not be verified.",
 };
 
