@@ -59,6 +59,7 @@ async function say(text, parts = 3) {
   }
   out({ type: "stream_event", event: { type: "content_block_stop", index: 0 } });
   out({ type: "assistant", message: { id: msg, role: "assistant", content: [{ type: "text", text }] } });
+  record({ type: "assistant", message: { id: msg, role: "assistant", content: [{ type: "text", text }] } }); // like the real CLI's transcript: the earlier conversation reads it back
   out({ type: "stream_event", event: { type: "message_stop" } });
 }
 function ask(toolName, input) {

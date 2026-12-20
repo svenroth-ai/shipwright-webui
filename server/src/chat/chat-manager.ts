@@ -64,6 +64,15 @@ export class ChatManager {
     return Object.assign(detach, { session: e.session });
   }
 
+  /** Like `attach`, once the earlier conversation is in the session: the first snapshot a page gets already holds it. */
+  async attachWhenReady(taskId: string, listener: FrameListener, onDiscard?: () => void): Promise<(() => void) & { session: ChatSession }> {
+    for (;;) {
+      const e = this.entry(taskId);
+      await e.history;
+      if (this.entries.get(taskId) === e) return this.attach(taskId, listener, onDiscard); // synchronous after the check: no gap
+    }
+  }
+
   /** The one way an entry leaves the registry; the sockets bound to it are told, so none stays on a dead session. */
   private discard(e: Entry): void {
     if (this.entries.get(e.taskId) === e) this.entries.delete(e.taskId);
@@ -125,7 +134,7 @@ export class ChatManager {
     const e = this.entry(taskId);
     return runServerStart({
       sessionUuid: () => this.deps.getTask(taskId)?.sessionUuid,
-      plan: async () => checkStart(this.deps, taskId, await this.ownExit.fingerprint(taskId)),
+      plan: async () => { await e.history; return checkStart(this.deps, taskId, await this.ownExit.fingerprint(taskId)); },
       session: e.session,
       ending: () => e.discardOnExit || this.entries.get(taskId) !== e,
       hasProcess: () => e.proc !== null && !e.proc.hasExited,
@@ -169,6 +178,7 @@ export class ChatManager {
   }
 
   private async start(e: Entry): Promise<void> {
+    await e.history; // the session file is only read, and the read is over before a child exists (AC-6)
     const wasEnded = e.session.isEnded;
     const priorReason = e.session.meta().endedReason;
     let plan: StartPlan;

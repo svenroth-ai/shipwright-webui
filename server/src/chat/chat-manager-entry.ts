@@ -4,6 +4,7 @@
 import { commandKey, type CommandMemory } from "./chat-command-memory.js";
 import type { ChatDeps } from "./chat-deps.js";
 import type { ChatProcess } from "./chat-process.js";
+import { loadHistory, type HistoryDeps } from "./chat-history-load.js";
 import { ChatSession } from "./chat-session.js";
 
 export interface Entry {
@@ -23,6 +24,8 @@ export interface Entry {
   onDiscard: Set<() => void>;
   /** The last spawn found no session file, i.e. it began a brand-new conversation (E-6). */
   freshSpawn: boolean;
+  /** The earlier conversation is in the session (or could not be loaded): settles once, never rejects. A page's first snapshot and a start wait for it. */
+  history: Promise<void>;
 }
 
 export const isLiveEntry = (e: Entry): boolean => e.starting !== null || (e.proc !== null && !e.proc.hasExited);
@@ -31,7 +34,7 @@ export const isLiveEntry = (e: Entry): boolean => e.starting !== null || (e.proc
  * A new entry. Its session is bound to the task's session id (unit 3b, E-7) and starts with the command list
  * the folder's last chat learned (E-6); a list Claude gives this session is remembered for the folder.
  */
-export function newEntry(deps: Pick<ChatDeps, "getTask" | "now">, memory: CommandMemory, taskId: string): Entry {
+export function newEntry(deps: Pick<ChatDeps, "getTask" | "now"> & HistoryDeps, memory: CommandMemory, taskId: string): Entry {
   const session = new ChatSession(taskId, deps.now);
   const task = deps.getTask(taskId);
   if (task) {
@@ -42,5 +45,7 @@ export function newEntry(deps: Pick<ChatDeps, "getTask" | "now">, memory: Comman
     session.cmds.onLearned = (set) => memory.remember(key, set);
     session.cmds.recall = () => memory.recall(key);
   }
-  return { taskId, session, proc: null, starting: null, discardOnExit: false, lastActivity: deps.now(), cancelled: false, kills: 0, killNoticed: false, onDiscard: new Set(), freshSpawn: false };
+  // The file is read once per session, when its entry is made (E-7); an entry held in memory is never read again (E-8).
+  const history = task ? loadHistory(deps, task.sessionUuid).then((items) => session.seed(items)) : Promise.resolve();
+  return { taskId, session, proc: null, starting: null, discardOnExit: false, lastActivity: deps.now(), cancelled: false, kills: 0, killNoticed: false, onDiscard: new Set(), freshSpawn: false, history };
 }

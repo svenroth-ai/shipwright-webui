@@ -7,6 +7,7 @@ import type { ExternalTask } from "../core/sdk-sessions-store.js";
 import type { AssistantTaskVerdict } from "../external/assistant-start/assistant-task.js";
 import type { FolderTrust } from "../external/assistant-start/folder-trust.js";
 import type { ClaudeVersionInfo } from "../core/cli-compat.js";
+import type { TailRead } from "../core/session-jsonl-io.js";
 import type { ChatSpawnFn } from "./chat-process.js";
 
 export interface ChatPtyView {
@@ -28,7 +29,11 @@ export interface ChatDeps {
   classifyAssistant(task: ExternalTask): AssistantTaskVerdict;
   folderTrust(realCwd: string): FolderTrust;
   /** The session JSONL of the uuid, filename-first (E-2, E-7). */
-  findSession(sessionUuid: string): Promise<{ mtimeMs: number; sizeBytes: number } | null>;
+  findSession(sessionUuid: string): Promise<{ mtimeMs: number; sizeBytes: number; path?: string } | null>;
+  /** The positional tail read of the earlier conversation (`[fromByte, EOF)`); absent: the real read of core/session-jsonl-io.ts. */
+  readTail?(path: string, fromByte: number): Promise<TailRead>;
+  /** The limit of that read in ms; absent: chat-history-load.ts's default. */
+  historyTimeoutMs?: number;
   /** Where the task's pasted images live (E-20); `create` makes the folder. */
   pastesDir(task: ExternalTask): { dir: string; central: boolean };
   /** The program and leading args of the CLI, or why there is none (E-18 seam inside). */

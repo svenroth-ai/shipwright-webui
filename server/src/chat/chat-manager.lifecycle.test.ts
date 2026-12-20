@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 
 import { initLine } from "./chat-fake-child.js";
 import { ChatManager } from "./chat-manager.js";
-import { harness, sendAs } from "./chat-test-deps.js";
+import { harness, holdAfterFirst, sendAs } from "./chat-test-deps.js";
 import { chatWsEvents, MAX_FRAMES_IN_FLIGHT } from "./chat-ws.js";
 import type { ChatServerFrame } from "./chat-types.js";
 
@@ -46,7 +46,7 @@ describe("end and stop while starting (D3c, D5)", () => {
     const { h, mgr } = setup();
     let release!: () => void;
     const gate = new Promise<void>((r) => { release = r; });
-    (h.deps as { findSession: unknown }).findSession = async () => { await gate; return null; };
+    (h.deps as { findSession: unknown }).findSession = holdAfterFirst(gate);
     const att = mgr.attach("t1", () => undefined, () => undefined);
     const sending = mgr.handle("t1", { type: "send", text: "hi" }, att.session);
     await tick();
@@ -94,7 +94,7 @@ describe("the inbound queue of a socket (D7, C4)", () => {
     const gate = new Promise<void>((r) => { release = r; });
     const session = {} as never;
     const manager = {
-      attach: () => Object.assign(() => undefined, { session }),
+      attachWhenReady: async () => Object.assign(() => undefined, { session }),
       handle: async (_t: string, frame: unknown) => { calls.push(frame); await gate; return null; },
     };
     const events = chatWsEvents(manager as never, "t1");
@@ -115,7 +115,7 @@ describe("the inbound queue of a socket (D7, C4)", () => {
   });
 
   it("a frame on a socket that has no session is refused with session_ended", async () => { // @covers FR-01.86
-    const manager = { attach: () => ({}), handle: async () => null };
+    const manager = { attachWhenReady: async () => ({}), handle: async () => null };
     const events = chatWsEvents(manager as never, "t1");
     const { ws, sent } = fakeWs();
     events.onOpen?.({} as never, ws as never);
@@ -130,7 +130,7 @@ describe("end on the socket that started the chat (chain)", () => {
     const { h, mgr } = setup();
     let release!: () => void;
     const gate = new Promise<void>((r) => { release = r; });
-    (h.deps as { findSession: unknown }).findSession = async () => { await gate; return null; };
+    (h.deps as { findSession: unknown }).findSession = holdAfterFirst(gate);
     const sent: unknown[] = [];
     const ws = { raw: { readyState: 1, bufferedAmount: 0 }, send: (t: string) => sent.push(JSON.parse(t)), close: () => undefined };
     const events = chatWsEvents(mgr, "t1");

@@ -60,6 +60,8 @@ export function chatWsEvents(manager: ChatManager, taskId: string): WSEvents {
   let chain: Promise<void> = Promise.resolve();
   let inFlight = 0;
   let closed = false;
+  /** The attach: it waits for the earlier conversation, so the first snapshot already holds it. Frames of the client queue behind it. */
+  let ready: Promise<void> = Promise.resolve();
   const cleanup = (): void => {
     closed = true;
     detach?.();
@@ -71,11 +73,13 @@ export function chatWsEvents(manager: ChatManager, taskId: string): WSEvents {
   };
   return {
     onOpen(_evt, ws) {
-      const att = manager.attach(taskId, (frame) => sendFrame(ws, frame), () => { try { ws.close(1000, "chat ended"); } catch { /* already closing */ } });
-      detach = att;
-      session = att.session;
       stopBeat = startWsHeartbeat(ws);
       stopWatch = startBufferWatch(ws);
+      ready = manager.attachWhenReady(taskId, (frame) => sendFrame(ws, frame), () => { try { ws.close(1000, "chat ended"); } catch { /* already closing */ } }).then((att) => {
+        if (closed) { att(); return; } // the socket went away while the file was read: leave nothing attached
+        detach = att;
+        session = att.session;
+      }).catch(() => undefined); // no session: a queued frame answers `session_ended`
     },
     onMessage(evt, ws) {
       const data = evt.data;
@@ -109,6 +113,7 @@ export function chatWsEvents(manager: ChatManager, taskId: string): WSEvents {
       inFlight++;
       chain = chain.then(async () => {
         try {
+          await ready;
           if (closed) return; // the socket is gone: nothing queued behind it may act
           if (!session) throw new ChatRefusal("session_ended", "no session");
           if (parsed === null) throw parseError;

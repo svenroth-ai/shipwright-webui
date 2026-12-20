@@ -60,3 +60,9 @@ export function harness(over: Partial<ExternalTask> = {}): Harness {
 export function sendAs(mgr: ChatManager, taskId: string, frame: ChatClientFrame): ReturnType<ChatManager["handle"]> {
   return mgr.handle(taskId, frame, mgr.sessionOf(taskId) ?? mgr.attach(taskId, () => undefined).session);
 }
+
+/** A `findSession` that answers the first call (the earlier conversation's read) at once and holds every later one (the start's check) until `gate` opens. */
+export function holdAfterFirst(gate: Promise<void>): () => Promise<null> {
+  let calls = 0;
+  return async () => { if (calls++ > 0) await gate; return null; };
+}

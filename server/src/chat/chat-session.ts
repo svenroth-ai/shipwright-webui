@@ -19,6 +19,7 @@ import { encodeInitialize, encodeInterrupt, encodeSetModel, encodeSetPermissionM
 import { answerQuestion, decidePermission, decidePlan } from "./chat-requests.js";
 import { CliEventReducer, type SessionSignal } from "./chat-reducer.js";
 import { SessionBudget } from "./chat-budget.js";
+import { checkMode, checkModel } from "./chat-value-check.js";
 import { ChatRefusal, isChatMode, type ChatEndReason, type ChatItem, type ChatMeta, type ChatMode, type ChatServerFrame, type ChatStatus } from "./chat-types.js";
 
 export type FrameListener = (frame: ChatServerFrame) => void;
@@ -51,6 +52,7 @@ export class ChatSession {
   private sessionId: string | null = null;
   private endedReason: ChatEndReason | undefined;
   private unknownLines = 0;
+  private seeded = 0;
 
   constructor(readonly taskId: string, private readonly now: () => number = Date.now) {}
 
@@ -92,17 +94,26 @@ export class ChatSession {
   }
 
   // ---- used by the reducer -------------------------------------------------------------------
-  add(item: ChatItem): void {
+  add(item: ChatItem, seeding = false): void {
     this.byId.set(item.id, item);
     this.items.push(item);
-    this.emit({ type: "item_added", item: structuredClone(item) });
+    if (!seeding) this.emit({ type: "item_added", item: structuredClone(item) }); // seeded items are in the first snapshot, no frame goes to anybody
     this.budget.track(item);
+    if (!seeding) this.enforceBudget();
+  }
+
+  /** Put the earlier conversation (chat-history.ts) in before any listener is served; only into a session that has no item (E-8). */
+  seed(items: ChatItem[]): void {
+    if (this.items.length > 0) return;
+    for (const i of items) this.add(i, true);
+    this.seeded = items.length;
     this.enforceBudget();
   }
 
-  get isEmpty(): boolean { return this.items.length === 0; }
+  /** Nothing but the earlier conversation: such a session is as unused as an empty one (E-4). */
+  get isEmpty(): boolean { return this.items.length <= this.seeded; }
 
-  /** A user message was accepted into this conversation (E-6: the start text goes only into one that has none). */
+  /** A user message is in this conversation, earlier ones included (E-6: the start text goes only into one that has none). */
   get hasUserMessage(): boolean { return this.items.some((i) => i.kind === "user"); }
 
   /** Retained bytes of the whole conversation (E-13). */
@@ -229,18 +240,7 @@ export class ChatSession {
     return encodeInterrupt(id);
   }
 
-  /** Pure checks, run BEFORE any state check so an unknown mode or model always answers the same code. */
-  static checkMode(mode: string): ChatMode {
-    if (!isChatMode(mode)) throw new ChatRefusal("invalid_mode", "mode must be one of default, acceptEdits, auto, plan");
-    return mode;
-  }
-
-  static checkModel(model: string): string {
-    const clean = model.trim();
-    if (clean === "" || clean.startsWith("-") || clean.length > 100 || !/^[A-Za-z0-9._:\-[\]]+$/.test(clean)) throw new ChatRefusal("invalid_model");
-    return clean;
-  }
-
+  static checkMode(mode: string): ChatMode { return checkMode(mode); } static checkModel(model: string): string { return checkModel(model); } // chat-value-check.ts
   setMode(raw: string): string {
     const mode = ChatSession.checkMode(raw);
     this.assertLive();

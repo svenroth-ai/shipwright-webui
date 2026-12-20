@@ -1,0 +1,70 @@
+/*
+ * chat-history-load.test.ts — reading the tail of the session file for the earlier conversation (FR-01.86, AC-5, AC-6, E-3, E-11).
+ */
+import { describe, expect, it, vi } from "vitest";
+
+import type { TailRead } from "../core/session-jsonl-io.js";
+import { HISTORY_FAILED_TEXT, HISTORY_TAIL_BYTES, loadHistory, parseTail } from "./chat-history-load.js";
+import { OLDER_NOT_SHOWN } from "./chat-history.js";
+
+const line = (o: unknown): string => `${JSON.stringify(o)}\n`;
+const userLine = (t: string) => line({ type: "user", message: { content: t } });
+const tail = (s: string | Buffer): TailRead => { const bytes = Buffer.isBuffer(s) ? s : Buffer.from(s, "utf8"); return { bytes, size: bytes.length }; };
+const found = (sizeBytes: number) => async () => ({ mtimeMs: 1, sizeBytes, path: "/x/s.jsonl" });
+
+describe("loading the earlier conversation", () => {
+  // @covers FR-01.86
+  it("reads the whole file when it is small and maps it", async () => {
+    const body = userLine("one") + userLine("two");
+    const readTail = vi.fn(async () => tail(body));
+    const items = await loadHistory({ findSession: found(body.length), readTail }, "uuid");
+    expect(readTail).toHaveBeenCalledWith("/x/s.jsonl", 0);
+    expect(items.map((i) => (i.kind === "user" ? i.text : i.kind))).toEqual(["one", "two"]);
+  });
+
+  // @covers FR-01.86
+  it("reads only the tail of a big file, drops the first partial line and says older messages are not shown (E-3)", async () => {
+    const size = HISTORY_TAIL_BYTES + 5000;
+    const readTail = vi.fn(async () => tail(`rtial","x":1}}\n${userLine("kept")}`));
+    const items = await loadHistory({ findSession: found(size), readTail }, "uuid");
+    expect(readTail).toHaveBeenCalledWith("/x/s.jsonl", size - HISTORY_TAIL_BYTES);
+    expect(items.map((i) => (i.kind === "user" ? i.text : i.kind === "notice" ? i.text : i.kind))).toEqual([OLDER_NOT_SHOWN, "kept"]);
+  });
+
+  // @covers FR-01.86
+  it("yields nothing, without a notice, when there is no session file", async () => {
+    expect(await loadHistory({ findSession: async () => null, readTail: vi.fn() }, "uuid")).toEqual([]);
+    const gone = Object.assign(new Error("gone"), { code: "ENOENT" });
+    expect(await loadHistory({ findSession: found(10), readTail: async () => { throw gone; } }, "uuid")).toEqual([]);
+  });
+
+  // @covers FR-01.86
+  it("opens with what could be read when a line cannot be understood (AC-5)", async () => {
+    const items = await loadHistory({ findSession: found(50), readTail: async () => tail(`${userLine("ok")}not json at all\n{"type":"user","mess`) }, "uuid");
+    expect(items).toHaveLength(1);
+  });
+
+  // @covers FR-01.86
+  it("yields one warning notice when the read fails (E-11)", async () => {
+    const items = await loadHistory({ findSession: found(10), readTail: async () => { throw Object.assign(new Error("denied"), { code: "EISDIR" }); } }, "uuid");
+    expect(items).toMatchObject([{ kind: "notice", level: "warn", text: HISTORY_FAILED_TEXT }]);
+    const lookup = await loadHistory({ findSession: async () => { throw new Error("walk failed"); } }, "uuid");
+    expect(lookup).toMatchObject([{ kind: "notice", level: "warn" }]);
+  });
+
+  // @covers FR-01.86
+  it("does not wait longer than the limit: a warning notice, no hang (E-11)", async () => {
+    const items = await loadHistory({ findSession: found(10), readTail: () => new Promise<TailRead>(() => undefined), historyTimeoutMs: 20 }, "uuid");
+    expect(items).toMatchObject([{ kind: "notice", level: "warn", text: HISTORY_FAILED_TEXT }]);
+  });
+});
+
+describe("the tail of the file", () => {
+  // @covers FR-01.86
+  it("drops the first partial line only when the read began inside the file", () => {
+    const whole = Buffer.from(userLine("a") + userLine("b"));
+    expect(parseTail(whole, 0)).toHaveLength(2);
+    expect(parseTail(whole, 7)).toHaveLength(1);
+    expect(parseTail(Buffer.from("no newline in here"), 7)).toEqual([]);
+  });
+});
