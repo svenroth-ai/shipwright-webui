@@ -1,0 +1,49 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,"Segoe UI",system-ui,sans-serif;background:linear-gradient(160deg,#6b7f8f,#c9a98a 55%,#3a2f2a);min-height:100vh;display:flex;justify-content:center;padding:28px}
+body.phone{padding:0}
+.pane{width:100%;max-width:980px;height:calc(100vh - 56px);border-radius:14px;display:flex;flex-direction:column;overflow:hidden;background:var(--ground);border:1px solid var(--line);color:var(--body)}
+body.phone .pane{height:100vh;border-radius:0;border:0}
+.dark{--ground:#131110;--dock:#131110;--ctl:#6f6b67;--card:#1a1817;--ink:#f2f0ec;--body:#d9d6d0;--muted:#a9a39b;--faint:#8f8981;--line:rgba(255,255,255,.14);--line-strong:rgba(255,255,255,.24);--accent:#5fc9b4;--accent-tint:rgba(95,201,180,.16);--accent-line:rgba(95,201,180,.45);--link:#7fdcca;--bubble:#2a2725;--btn:#5fc9b4;--btn-ink:#0c1a17;--code:#0b0a09;--code-line:rgba(255,255,255,.16);--err:#f08772;--inline:rgba(255,255,255,.1)}
+.light{--ground:#f4f2ee;--dock:#ebe8e3;--ctl:#85807a;--card:#ffffff;--ink:#1c1917;--body:#292524;--muted:#57534e;--faint:#6b645d;--line:#e7e5e4;--line-strong:#d6d3d1;--accent:#0e7a6b;--accent-tint:#e6f3f0;--accent-line:#9fd3ca;--link:#0b6355;--bubble:#d3cdc4;--btn:#0e7a6b;--btn-ink:#ffffff;--code:#1c1917;--code-line:#3a3531;--err:#b42318;--inline:#e9e6e1}
+.head{background:var(--dock);padding:10px 18px;font-size:12px;font-weight:600;letter-spacing:.06em;color:var(--muted);border-bottom:1px solid var(--line)}
+.feed{flex:1;overflow:hidden;padding:22px 18px 8px;display:flex;justify-content:center}
+.col{width:100%;max-width:700px;display:flex;flex-direction:column;gap:14px;font-size:14px;line-height:1.6}
+.me{align-self:flex-end;max-width:80%;background:var(--bubble);color:var(--ink);border:1px solid var(--line-strong);border-radius:16px;padding:9px 14px}
+.a p{margin:0 0 10px}.a b{color:var(--ink);font-weight:600}.a a{color:var(--link);text-underline-offset:3px}
+.a code{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;background:var(--inline);color:var(--ink);padding:1px 5px;border-radius:5px}
+.tool{font-size:12.5px;color:var(--muted);display:flex;gap:6px;align-items:center}
+.tool+.a{margin-top:-6px}.a+.tool,.codeb+.tool{margin-top:10px}.me+.tool{margin-top:6px}.a p:last-child{margin-bottom:0}.tool i{font-style:normal;color:var(--faint)}
+.codeb{border-radius:10px;overflow:hidden;background:var(--code);border:1px solid var(--code-line);color:#e7e5e4}
+.codeh{display:flex;justify-content:space-between;padding:6px 12px;font-size:12px;color:#a9a39b;border-bottom:1px solid rgba(255,255,255,.12)}
+.codeb pre{margin:0;padding:12px;font:12.5px/1.6 ui-monospace,Consolas,monospace;white-space:pre-wrap}
+.k{color:#f0a868}.f{color:#7fdcca}.s{color:#b7d98b}
+.dock{background:var(--dock);border-top:1px solid var(--line-strong);padding:10px 18px 14px;display:flex;justify-content:center}
+.dockc{width:100%;max-width:700px;display:flex;flex-direction:column;gap:10px}
+.card{border:1px solid var(--accent);border-radius:12px;background:var(--card);padding:12px 14px;display:grid;gap:10px}
+.card h4{margin:0;font-size:14px;color:var(--ink)}
+.prev{margin:0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font:12.5px/1.5 ui-monospace,Consolas,monospace;color:var(--body);background:var(--inline)}
+.row{display:flex;gap:12px}.btn{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--ctl);background:transparent;color:var(--ink);font:600 14px inherit}
+.btn.p{background:var(--btn);border-color:transparent;color:var(--btn-ink)}.btn.d{color:var(--err)}
+.box{border:1px solid var(--ctl);border-radius:16px;background:var(--card);padding:10px 12px 8px}
+.ph{color:var(--faint);font-size:14px;padding:2px 2px 10px}
+.chips{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--muted)}
+.ib{width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;color:var(--muted)}.ic{width:20px;height:20px}.chip{border:1px solid var(--ctl);border-radius:999px;padding:6px 12px}.sp{flex:1}
+.send{width:36px;height:36px;border-radius:50%;background:var(--btn);color:var(--btn-ink);display:flex;align-items:center;justify-content:center;font-weight:700}
+</style></head><body><div class="pane" id="p">
+<div class="head">CHAT</div>
+<div class="feed"><div class="col">
+<div class="me">Benenne das Label im Widget um und zeig mir die Änderung.</div>
+<div class="tool">Read 3 files, searched code <i>›</i></div>
+<div class="a"><p>Das Label steht in <code>WidgetHeader.tsx</code>. Ich ändere <b>nur den Anzeigetext</b>, die Test-ID bleibt gleich. Details stehen in der <a href="#">Spezifikation</a>.</p></div>
+<div class="codeb"><div class="codeh"><span>tsx</span><span>Copy</span></div><pre><span class="k">export const</span> <span class="f">label</span> = <span class="s">"Offene Aufgaben"</span>;</pre></div>
+<div class="tool">Edited WidgetHeader.tsx, ran 1 command <i>›</i></div>
+<div class="a"><p>Für den Test brauche ich deine Freigabe.</p></div>
+</div></div>
+<div class="dock"><div class="dockc">
+<div class="card"><h4>Claude wants to: run npm test</h4><pre class="prev">npm test -- WidgetHeader</pre><div class="row"><button class="btn d">Deny</button><button class="btn p">Allow</button></div></div>
+<div class="box"><div class="ph">Message Claude...</div><div class="chips"><span class="ib"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span><span class="ib"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span><span class="chip">Sonnet 5.5</span><span class="chip">Ask before edits</span><span class="sp"></span><span class="send"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg></span></div></div>
+</div></div></div>
+<script>const q=new URLSearchParams(location.search);document.getElementById("p").classList.add(q.get("t")||"dark");if(q.get("m"))document.body.classList.add("phone");</script>
+</body></html>

@@ -157,14 +157,14 @@ export function ChatComposer({ draft, meta, commands = [], ready, sending, onSen
                 {starting && canCancelStart ? <span className="chat-stop-text">Cancel start</span> : <Square size={14} aria-hidden="true" />}
               </button>
             )}
-            <button type="button" className="chat-send" disabled={!canSend} onClick={onSend} aria-label="Send" aria-busy={sending} data-testid="chat-send"><ArrowUp size={16} aria-hidden="true" /></button>
+            <button type="button" className="chat-send" disabled={!canSend} onClick={onSend} aria-label="Send" aria-busy={sending} data-testid="chat-send"><ArrowUp size={20} aria-hidden="true" /></button>
           </div>
         </div>
         <div className="chat-bar">
           <input ref={files} type="file" accept={IMAGE_ACCEPT} multiple hidden onChange={(e) => { draft.addFiles(Array.from(e.target.files ?? [])); e.target.value = ""; }} data-testid="chat-file-input" />
-          <button type="button" className="chat-icon-btn" onClick={() => files.current?.click()} aria-label="Add an image" data-testid="chat-attach"><Plus size={16} aria-hidden="true" /></button>
+          <button type="button" className="chat-icon-btn" onClick={() => files.current?.click()} aria-label="Add an image" data-testid="chat-attach"><Plus size={20} aria-hidden="true" /></button>
           {speech.supported && (
-            <button type="button" className="chat-icon-btn" data-active={speech.listening ? "" : undefined} onClick={speech.toggle} aria-label={speech.listening ? "Stop dictation" : "Dictate"} aria-pressed={speech.listening} data-testid="chat-mic"><Mic size={16} aria-hidden="true" /></button>
+            <button type="button" className="chat-icon-btn" data-active={speech.listening ? "" : undefined} onClick={speech.toggle} aria-label={speech.listening ? "Stop dictation" : "Dictate"} aria-pressed={speech.listening} data-testid="chat-mic"><Mic size={20} aria-hidden="true" /></button>
           )}
           <ChatChips meta={meta} disabled={!ready || running || starting} onModel={onModel} onMode={onMode} />
         </div>

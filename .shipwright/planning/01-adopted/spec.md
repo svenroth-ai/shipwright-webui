@@ -2259,6 +2259,16 @@ write surface; gated, path-guarded, and concurrency-safe.
 - (E) Given the chat refused a task because Claude does not trust its folder, when the user chooses "Open in terminal", then the task is switched to the terminal in the same stored way, and the info panel offers the way back.
 - (E) Given the switch cannot be completed (the terminal session does not end, the task is closed, an assistant's task, a Codex task), when the user confirms, then the view stays as it was and a line names the reason.
 - (E) Given Terminal selected in Settings, when a task page is open, then there is no "View" row and nothing else differs from today.
+- (E) Given the appearance setting resolves to dark, which is the default, when a task is shown as a chat, then the reading area, the header band of the chat card, the dock, the cards and the message box are dark, in both tabs and on the phone.
+- (E) Given the appearance setting resolves to light, when a task is shown as a chat, then reading area, dock and header are graded light greys and only the cards and the message box are white.
+- (E) Given an open chat, when the appearance changes in Settings or through the system or Claude theme it follows, then the chat changes its colours without a reload and keeps the typed text, the reading position and the connection.
+- (E) Given a message of the user, when it is shown, then it is a neutral grey bubble with dark-on-light or light-on-dark text and never in the accent colour.
+- (E) Given a group of tool calls, when it is shown, then its line is small muted text with a chevron and without a leading dot, a running group is recognisable as running and a failed group is in the error colour.
+- (E) Given a reply with a code block, when it is shown, then the block is dark in both variants with a visible border and its Copy control, and inline code and links are readable.
+- (E) Given the message box, when it is shown, then plus and microphone are 20 px icons in a 32 px target, the two pills show no arrow, the send button is 36 px, and Deny and Allow are 44 px high; on touch every target is 44 px.
+- (E) Given a model reported by Claude, when the model pill is shown, then it names family and version, for example Sonnet 5.5, derived from the reported id.
+- (E) Given both variants, when the colours are checked, then every text colour reaches 4.5 to 1 against its ground and the borders of the message box, the pills and Deny reach 3 to 1.
+- (E) Given a task shown as a terminal, when its page is open, then nothing changed: no chat style applies to the terminal, the Mission feed or another page.
 
 ## Quality Requirements
 

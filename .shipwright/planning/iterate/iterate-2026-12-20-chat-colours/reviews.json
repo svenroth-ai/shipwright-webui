@@ -1,0 +1,125 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-20-chat-colours",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-20T14:13:56.158352+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-20T14:13:29.356404+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-20T15:04:02.378826+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "e26e87ab292bf2c080f60be03b6150a06e4fc747",
+      "reviewer_notes": "1) Earlier finding closed. Searching the worktree for CHANGELOG-unreleased.d/**/iterate-2026-12-20-chat-colours* returns only Changed/iterate-2026-12-20-chat-colours_001.md and Changed/iterate-2026-12-20-chat-colours_002.md, so Fixed/_001 is gone. Without a shell I could not run git; that this deletion is the only change since be0e73b61 is taken from your `git diff --name-only`.\n2) Changed/_001 is still accurate against the code. It says the chat is dark by default with a graded light variant (chat-tokens.css:9-34) and follows the Appearance setting under Settings, Terminal (TerminalSettingsCard.tsx:141-144, resolveAppearanceNow.ts). It says the user's message is a neutral grey bubble (chat.css:30), tool and command lines are small grey text without a dot (chat.css:55), and the pills show no arrow (ChatChips.tsx:33-34, 50-51).\n3) Changed/_002 is still accurate. modelLabel builds family and version from the reported id by pattern (chatModelMode.ts:49-59), and the tests chec […truncated]",
+      "payload_sha256": "231f9ed0dc500c4ddbf54e718bd6b15920c79ea626a86a40e20c11df768c95a6",
+      "payload_reviewed_commit": "e26e87ab292bf2c080f60be03b6150a06e4fc747",
+      "misfit_verdicts": [
+        {
+          "kind": "verdict",
+          "scope": "client/src/components/chat/ChatPane.test.tsx::feed and field sit in a reading column of at most 900 px, controls are 44 px on touch, and the sheet uses tokens only::FR-01.86",
+          "reason_code": "accept"
+        }
+      ]
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-20T14:13:30.160753+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-20T14:13:30.366193+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-20T14:13:56.716167+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "4fff5938c471a1602e7906b93de957df67c3dfd8",
+      "payload_sha256": "27c60dcb0505b0d24408788ba0aae56df1d2878b56017ba32b3eb9737b2cc1b5",
+      "payload_reviewed_commit": "4fff5938c471a1602e7906b93de957df67c3dfd8"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-20T14:13:29.569082+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-20T14:13:29.954652+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    }
+  }
+}

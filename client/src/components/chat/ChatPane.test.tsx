@@ -1,12 +1,13 @@
 /*
  * ChatPane with a controllable socket (FR-01.86: AC-2, AC-3, AC-9, AC-10, AC-12, E-3, E-4, E-5, E-10, E-11).
  */
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { setAppearancePref } from "../../lib/terminalPrefs";
 import type { ChatClientFrame, ChatItem, ChatMeta } from "../../types/chatWire";
 import { INITIAL_CHAT_STATE, type ChatState } from "./chatReducer";
 import type { ChatSocket } from "./useChatSocket";
@@ -226,6 +227,33 @@ describe("refusals and ends (AC-10, E-3, E-10, E-11)", () => {
   });
 });
 
+describe("appearance (FR-01.86 colours, AC 1-3, E-3)", () => {
+  // @covers FR-01.86
+  it("the pane carries the resolved appearance as an attribute: dark by default, light when the setting says so", () => {
+    localStorage.clear();
+    setSock({ state: state() });
+    const first = view();
+    expect(screen.getByTestId("chat-pane")).toHaveAttribute("data-chat-appearance", "dark");
+    first.unmount();
+    localStorage.setItem("shipwright.terminal.appearance", "light");
+    view();
+    expect(screen.getByTestId("chat-pane")).toHaveAttribute("data-chat-appearance", "light");
+    localStorage.clear();
+  });
+
+  // @covers FR-01.86
+  it("a change of the setting re-colours the open pane and keeps the typed text", () => {
+    localStorage.clear();
+    setSock({ state: state() });
+    view();
+    fireEvent.change(screen.getByTestId("chat-input"), { target: { value: "half a sentence" } });
+    act(() => setAppearancePref("light"));
+    expect(screen.getByTestId("chat-pane")).toHaveAttribute("data-chat-appearance", "light");
+    expect(screen.getByTestId("chat-input")).toHaveValue("half a sentence");
+    localStorage.clear();
+  });
+});
+
 describe("layout fences (AC-12)", () => {
   const css = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "styles", "chat.css"), "utf8");
 
@@ -239,11 +267,11 @@ describe("layout fences (AC-12)", () => {
   });
 
   // @covers FR-01.86
-  it("feed and field sit in a reading column of at most 900 px, controls are 44 px on touch, and the sheet uses tokens only", () => {
+  it("feed and field sit in a reading column of at most 700 px, controls are 44 px on touch, and the sheet uses tokens only", () => {
     expect(css).toMatch(/\.markdown-body \.chat-codeblock > pre code\.hljs \{[^}]*background: transparent/);
     expect(css).toMatch(/\.markdown-body \.chat-codeblock > pre \{ margin: 0; padding: 12px;[^}]*background: transparent/); // beats `.markdown-body pre` // one dark block, no inner band
-    expect(css).toMatch(/\.chat-column \{[^}]*max-width: 900px/);
-    expect(css).toMatch(/\.chat-dock > \* \{[^}]*max-width: 900px/);
+    expect(css).toMatch(/\.chat-column \{[^}]*max-width: 700px/);
+    expect(css).toMatch(/\.chat-dock > \* \{[^}]*max-width: 700px/);
     expect(css).toMatch(/@media \(max-width: 640px\), \(pointer: coarse\) \{[\s\S]*\.chat-icon-btn \{ width: 44px; height: 44px; \}/);
     expect(css.replace(/\/\*[\s\S]*?\*\//g, "")).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     const sizes = Array.from(css.matchAll(/font-size: (\d+)px/g)).map((m) => m[1]);

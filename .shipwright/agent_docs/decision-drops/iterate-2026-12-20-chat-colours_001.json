@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-20-chat-colours",
+  "date": "2026-12-20",
+  "section": "Iterate - feature: chat colours",
+  "title": "The chat carries its own two colour sets and follows the terminal's appearance setting",
+  "context": "The built chat read the light tokens of its card and drew the user's message in the primary-button green. The operator wanted it dark like the Mission activity card and approved a design draft with a dark and a graded light variant.",
+  "decision": "All chat colours are custom properties in chat-tokens.css, two blocks scoped by data-chat-appearance on the pane, the card in both places and the portalled menus. One provider per task page resolves the appearance from the terminal's existing setting and signals. The model pill derives the version from the reported id by pattern.",
+  "consequences": "A new chat rule must use a --chat-* token (a fence test refuses a literal colour) and a new text and ground pair belongs in the contrast test. Anything the chat portals outside its card must carry the attribute itself.",
+  "rationale": "A chat-owned set scoped by one attribute changes nothing outside the chat and is what a contrast test can read.",
+  "rejected": "Re-pointing the card's shared tokens as the Mission card does; a separate appearance setting for the chat; a list of model versions in the code.",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": ".shipwright/planning/iterate/2026-12-20-chat-colours.md",
+  "kind": "decision",
+  "supersedes_none": true
+}

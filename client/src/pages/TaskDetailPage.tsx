@@ -35,6 +35,7 @@ import type { EmbeddedTerminalHandle } from "../components/terminal/EmbeddedTerm
 import { MissionBody } from "../components/external/mission/MissionBody";
 import { MissionTabRow } from "../components/external/mission/MissionTabRow";
 import { EditorHost } from "../components/external/SmartViewer/EditorHost";
+import { ChatAppearanceProvider } from "../hooks/useChatAppearance";
 import { ChatSlotProvider } from "../components/external/chatSlot";
 
 export default function TaskDetailPage() {
@@ -315,6 +316,7 @@ function TaskDetailPageBody() {
   }
 
   return (
+    <ChatAppearanceProvider enabled={taskView.view === "chat"}>
     <TaskViewContext.Provider value={taskView}>
     <div
       className="flex h-full min-h-0 flex-col"
@@ -382,5 +384,6 @@ function TaskDetailPageBody() {
       </div>
     </div>
     </TaskViewContext.Provider>
+    </ChatAppearanceProvider>
   );
 }

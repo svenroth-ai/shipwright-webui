@@ -13,6 +13,7 @@ import { Suspense, lazy, useCallback, useRef, useState, type ComponentProps, typ
 import { createPortal } from "react-dom";
 
 import { useTaskViewContext } from "../../contexts/TaskViewContext";
+import { ChatAppearanceContext, useSharedChatAppearance } from "../../hooks/useChatAppearance";
 import type { ExternalTask } from "../../lib/externalApi";
 import { emptyChatHint } from "../../lib/taskViewMode";
 import { useActiveChatPlace, useChatSlotContainer, useChatSlotPlace, useLiveChatPlace } from "./chatSlot";
@@ -40,6 +41,7 @@ interface Props {
 
 export function TaskCenterPane({ task, phone, active, terminalRef, onReadyChange, fileLinks }: Props) {
   const { view, settingChanged, showWorkspace, nothingSent, switchView, refreshTask, justLeftTerminal } = useTaskViewContext();
+  const appearance = useSharedChatAppearance(view === "chat"); // the page's one resolution, shared with the Mission place (FR-01.86, E-2, E-3)
   const container = useChatSlotContainer(view === "chat");
   const homeRef = useChatSlotPlace("home", true);
   const place = useActiveChatPlace();
@@ -57,26 +59,28 @@ export function TaskCenterPane({ task, phone, active, terminalRef, onReadyChange
     });
   }, [switchView, showWorkspace]);
   const notice = settingChanged && (
-    <div className="shrink-0 border-b border-[var(--line)] bg-[var(--inset)] px-3 py-2 text-[12px] text-[var(--ink)]" role="status" data-testid="task-view-reload-notice">
+    <div className="chat-view-notice shrink-0 border-b border-[var(--line)] bg-[var(--inset)] px-3 py-2 text-[12px] text-[var(--ink)]" role="status" data-testid="task-view-reload-notice">
       The task view setting changed. Reload the page to apply it.
     </div>
   );
   const chatColumn = (
+    <ChatAppearanceContext.Provider value={appearance}>
     <div className="flex h-full min-h-0 flex-col">
       {notice}
       <div id="task-center-panel-chat" className="relative min-h-0 flex-1" data-testid="task-detail-chat">
-        <Suspense fallback={<div className="p-4 text-xs text-[var(--color-muted,#6b7280)]">Loading chat…</div>}>
+        <Suspense fallback={<div className="chat-loading p-4 text-xs text-[var(--color-muted,#6b7280)]">Loading chat…</div>}>
           <ChatPane taskId={task.taskId} taskState={task.state} active={place === "mission" ? true : active} place={place} livePlace={livePlace} onUnsupported={openInTerminal} onOpenInTerminal={openInTerminal} onTaskViewStale={refreshTask} afterTerminal={justLeftTerminal} emptyHint={emptyChatHint(task, nothingSent)} />
         </Suspense>
       </div>
     </div>
+    </ChatAppearanceContext.Provider>
   );
   const notices = useTerminalNotices(task.taskId);
   const [terminalMeta, setTerminalMeta] = useState<{ replayOnly: boolean | null; scrollbackBytes: number | null; retentionDays: number | null; scrollbackDir: string | null }>({
     replayOnly: null, scrollbackBytes: null, retentionDays: null, scrollbackDir: null,
   });
   return (
-    <section className="ft-card ft-term flex h-full min-h-0 flex-col" data-testid="task-detail-center">
+    <section className="ft-card ft-term flex h-full min-h-0 flex-col" data-testid="task-detail-center" data-chat-appearance={view === "chat" ? appearance : undefined}>
       {/* The greyed .ft-head band stays for FocusModeToggle; role="tab" is deliberately NOT kept as a decorative one-item tablist. */}
       {!phone && (
         <div className="ft-head text-[12px]" data-testid="task-detail-center-header">

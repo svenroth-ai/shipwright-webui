@@ -5,6 +5,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import type { ChatMeta } from "../../types/chatWire";
+import { ChatAppearanceContext } from "../../hooks/useChatAppearance";
 import { ChatChips } from "./ChatChips";
 import { hasLiveProcess } from "./chatModelMode";
 
@@ -52,5 +53,28 @@ describe("the Default model item (R-6)", () => {
     open();
     fireEvent.click(item("Haiku"));
     expect(onModel).toHaveBeenCalledWith("haiku");
+  });
+});
+
+describe("the pills (FR-01.86 colours, AC 7, AC 8, E-3)", () => {
+  // @covers FR-01.86
+  it("show no arrow, and the model pill names family and version", () => {
+    render(<ChatChips meta={meta("idle", { model: "claude-sonnet-5-5-20261001" })} disabled={false} onModel={vi.fn()} onMode={vi.fn()} />);
+    for (const id of ["chat-chip-model", "chat-chip-mode"]) expect(screen.getByTestId(id).querySelector("svg")).toBeNull();
+    expect(screen.getByTestId("chat-chip-model")).toHaveTextContent("Sonnet 5.5");
+    expect(screen.getByTestId("chat-chip-model")).toHaveAttribute("aria-label", "Model: Sonnet 5.5");
+  });
+
+  // @covers FR-01.86
+  it("the portalled menus carry the appearance themselves, so a dark chat never opens a light menu", () => {
+    render(
+      <ChatAppearanceContext.Provider value="light">
+        <ChatChips meta={meta("idle")} disabled={false} onModel={vi.fn()} onMode={vi.fn()} />
+      </ChatAppearanceContext.Provider>,
+    );
+    open();
+    expect(screen.getByTestId("chat-menu-model")).toHaveAttribute("data-chat-appearance", "light");
+    fireEvent.keyDown(screen.getByTestId("chat-chip-mode"), { key: "Enter" });
+    expect(screen.getByTestId("chat-menu-mode")).toHaveAttribute("data-chat-appearance", "light");
   });
 });

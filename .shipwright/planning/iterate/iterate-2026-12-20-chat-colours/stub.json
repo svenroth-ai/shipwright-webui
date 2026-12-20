@@ -1,0 +1,7 @@
+{
+ "run_id": "iterate-2026-12-20-chat-colours",
+ "goal": "The task chat is dark by default in the Mission card's palette, with a graded light variant, a neutral user bubble, quiet tool lines and a model pill that names the version.",
+ "reason": "The operator approved a design draft after the built chat turned out light and with a green user bubble.",
+ "ref": ".shipwright/planning/iterate/2026-12-20-chat-colours.md",
+ "ac_decision": ".shipwright/planning/iterate/iterate-2026-12-20-chat-colours/ac-decided.json"
+}
