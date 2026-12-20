@@ -21,10 +21,22 @@ export interface ChatRuntimeProbe {
   endAll?(reason: ChatEndReason): void;
   /** The launch route's view of the chat (unit 3, E-1): the setting, the task kinds the chat never runs, a terminal beside it. */
   launchFacts?(task: ExternalTask): Promise<ChatLaunchFacts>;
+  /** What the view switch of a task (unit 4) needs to know about the chat side. */
+  viewFacts?(task: ExternalTask): Promise<ChatViewFacts>;
   /** Whether this HTTP request may start a chat: the chat guard's own origin verdict (review round 3). */
   originAllows?(c: Context): Promise<boolean>;
   /** Starts the chat of a task and sends the start text into a fresh conversation (E-6); throws `ChatRefusal`. */
   startFromServer?(taskId: string, text: string | undefined): Promise<ServerStartResult>;
+}
+
+/** What the chat engine says about a task, for the switch. */
+export interface ChatViewFacts {
+  /** Settings `taskView` is "chat". */
+  settingChat: boolean;
+  /** The refusal code when the chat never runs this task (assistant_task, codex_task), else null. */
+  ineligible: string | null;
+  /** The chat's status is running (or starting) or a permission, question or plan request is open. */
+  answerOpen: boolean;
 }
 
 export interface ChatLaunchFacts {
@@ -71,6 +83,15 @@ export async function chatLaunchFacts(task: ExternalTask): Promise<ChatLaunchFac
     return (await installed?.launchFacts?.(task)) ?? null;
   } catch {
     return null; // an unreadable setting never blocks a launch: the terminal path
+  }
+}
+
+/** The chat side of a view switch; null when no chat engine is installed. */
+export async function chatViewFacts(task: ExternalTask): Promise<ChatViewFacts | null> {
+  try {
+    return (await installed?.viewFacts?.(task)) ?? null;
+  } catch {
+    return null; // an unreadable setting never blocks the way out to the terminal
   }
 }
 

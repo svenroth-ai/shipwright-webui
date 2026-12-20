@@ -12,7 +12,7 @@ import path from "node:path";
 
 import type { ServerConfig } from "../config.js";
 import type { ProjectManager } from "../core/project-manager.js";
-import type { ExternalTask, SdkSessionsStore } from "../core/sdk-sessions-store.js";
+import type { SdkSessionsStore } from "../core/sdk-sessions-store.js";
 import type { SessionWatcher } from "../core/session-watcher.js";
 import { classifyAssistantTask } from "../external/assistant-start/assistant-task.js";
 import { markTaskLaunched } from "../external/launch/launch-mark.js";
@@ -26,7 +26,7 @@ import type { PtyManager } from "../terminal/pty-manager.js";
 import type { GlobalSettings } from "../types/settings.js";
 import { buildChatEnv, toSpawnEnv } from "./chat-env.js";
 import { chooseCli } from "./chat-cli.js";
-import { chatIneligibility, realCwdOf } from "./chat-checks.js";
+import { realCwdOf } from "./chat-checks.js";
 import type { ChatDeps } from "./chat-deps.js";
 import { DEFAULT_CHAT_IDLE_TIMEOUT_MS } from "./chat-limits.js";
 import { ChatManager } from "./chat-manager.js";
@@ -34,7 +34,7 @@ import { realSpawn } from "./chat-process.js";
 import { installChatRuntime } from "./chat-registry.js";
 import { createChatGuard, createChatOriginVerdict } from "./chat-guard.js";
 import { createChatRoutes } from "./routes.js";
-import { taskIsChat } from "./task-view.js";
+import { launchFactsOf, viewFactsOf } from "./chat-facts.js";
 
 export interface ChatWiringDeps {
   app: Hono;
@@ -80,21 +80,18 @@ export function wireChat(w: ChatWiringDeps): ChatManager {
     idleMs: idleLimitMs(env),
   };
   const manager = new ChatManager(deps);
+  const setting = async () => (await w.readSettings()).taskView;
   const audit = sharedOperatorRouteAudit(w.config.registryDir);
   installChatRuntime(Object.assign(manager, {
     originAllows: createChatOriginVerdict({ policy: w.policy, audit }),
-    // The launch route's view (unit 3, E-1): the same classification the start check uses.
-    launchFacts: async (task: ExternalTask) => ({
-      chatSelected: taskIsChat((await w.readSettings()).taskView, task), // the effective view of THIS task (unit 4)
-      ineligible: chatIneligibility(task, deps.classifyAssistant) !== null,
-      terminalBusy: deps.pty.has(task.taskId) || deps.pty.stoppingSince(task.taskId) !== null,
-    }),
+    launchFacts: launchFactsOf(deps, setting), // the launch route's view (unit 3, E-1)
+    viewFacts: viewFactsOf(manager, deps, setting), // the view switch (unit 4)
   }));
   composeChatGate(w.ptyManager as never, manager);
   createChatRoutes({
     manager,
     deps,
-    guard: createChatGuard({ policy: w.policy, audit, taskView: async () => (await w.readSettings()).taskView }),
+    guard: createChatGuard({ policy: w.policy, audit, taskView: setting }),
     upgradeWebSocket: w.upgradeWebSocket,
     centralRootFor,
     pastesKeepLast: w.config.claudePastesKeepLast,
