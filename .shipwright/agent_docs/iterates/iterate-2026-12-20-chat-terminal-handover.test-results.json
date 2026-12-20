@@ -1,0 +1,144 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-20-chat-terminal-handover",
+    "date": "2026-12-20",
+    "unit": {
+      "status": "passed",
+      "passed": 7798,
+      "skipped": 54,
+      "total": 7852
+    },
+    "integration": {
+      "status": "not_run"
+    },
+    "pgtap": {
+      "status": "not_run"
+    },
+    "e2e": {
+      "status": "partial",
+      "passed": 51,
+      "skipped": 2,
+      "total": 53
+    },
+    "design_fidelity": {
+      "status": "not_run"
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "AC-1 Given Chat selected in Settings and a task that can run as a chat, when the task page is open, then the Environment section of the info panel shows a row \"View\" with the current view and a control to switch to the other one, in every p",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/chat-terminal-handover.spec.ts (View row on desktop and phone); client/src/components/external/mission/ViewRow.test.tsx"
+        },
+        {
+          "behavior": "AC-2 Given a task shown as a chat with no answer running, when the user switches the view to Terminal, then the chat process of that task is ended, the page shows the terminal in the chat's place without a reload, and Launch and Resume in t",
+          "disposition": "tested",
+          "evidence": "chat-terminal-handover.spec.ts (chat to terminal without reload, Launch works); server/src/external/task-view/handover.integration.test.ts"
+        },
+        {
+          "behavior": "AC-3 Given a task shown as a chat while an answer is running or a permission request is open, when the user switches the view to Terminal, then a confirmation says that the running answer is stopped, and nothing happens until the user confi",
+          "disposition": "tested",
+          "evidence": "server/src/external/task-view/handover.test.ts (needs confirm, nothing changed); handover.integration.test.ts (sent but unacknowledged message); client/src/hooks/useTaskView.switch.test.tsx"
+        },
+        {
+          "behavior": "AC-4 Given a task switched to the terminal, when the page is reloaded or opened in another browser tab, then it opens as a terminal, and its Mission tab shows the read-only activity as in terminal mode.",
+          "disposition": "tested",
+          "evidence": "chat-terminal-handover.spec.ts (reload and second tab open as terminal); client/src/pages/TaskDetailPage.view.test.tsx"
+        },
+        {
+          "behavior": "AC-5 Given a task switched to the terminal with a terminal session running, when the user switches the view to Chat, then a confirmation says that the terminal session is stopped; after confirming, the terminal session is ended, the page sh",
+          "disposition": "tested",
+          "evidence": "chat-terminal-handover.spec.ts (way back with confirmation, same session continues); handover.test.ts (R-15: an existing pty always asks)"
+        },
+        {
+          "behavior": "AC-6 Given a task switched to the terminal, when anything starts work for it (header, board card, pipeline, campaign), then it starts in the terminal and never in the chat; and a chat connection for that task is refused by the server.",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-manager.view.test.ts (chat start refused for a terminal task); server/src/external/launch/__tests__/chat-target.handover.test.ts"
+        },
+        {
+          "behavior": "AC-7 Given the chat refused a task because Claude does not trust its folder, when the user chooses \"Open in terminal\", then the task is switched to the terminal in the same stored way, and the info panel offers the way back.",
+          "disposition": "tested",
+          "evidence": "chat-terminal-handover.spec.ts (untrusted folder, Open in terminal stores the switch); client/src/components/external/TaskCenterPane.view.test.tsx"
+        },
+        {
+          "behavior": "AC-8 Given the switch cannot be completed (the terminal session does not end, the task is closed, an assistant's task, a Codex task), when the user confirms, then the view stays as it was and a line names the reason.",
+          "disposition": "tested",
+          "evidence": "server/src/external/task-view/handover.races.test.ts and routes.test.ts (terminal still running, closed, assistant, codex, write failure, non-object body); client/src/lib/chatRefusalText.test.ts"
+        },
+        {
+          "behavior": "AC-9 Given Terminal selected in Settings, when a task page is open, then there is no \"View\" row and nothing else differs from today.",
+          "disposition": "tested",
+          "evidence": "chat-terminal-handover.spec.ts (Settings = Terminal: no View row); server/src/terminal/pty-gate-shown-as-chat.test.ts (nothing refused)"
+        },
+        {
+          "behavior": "R-16a the pty create gate refuses to create a shell for a task shown as a chat; attach and re-adoption stay allowed",
+          "disposition": "tested",
+          "evidence": "server/src/terminal/pty-gate-shown-as-chat.test.ts; terminal/chat-view-entry.test.ts"
+        },
+        {
+          "behavior": "R-16c a chat-reason refusal closes the terminal socket with 4001 and the client does not reconnect while the task is a chat",
+          "disposition": "tested",
+          "evidence": "server/src/terminal/chat-refused-upgrade.test.ts; client/src/hooks/useTerminalSocket.viewswitch.test.ts; chat-terminal-handover.spec.ts (two tabs, raw socket)"
+        },
+        {
+          "behavior": "R-16d a timeout on the way to the terminal puts the field back and changes nothing",
+          "disposition": "tested",
+          "evidence": "server/src/external/task-view/handover.races.test.ts; handover.test.ts"
+        },
+        {
+          "behavior": "R-16f killing the task's pty ends a process started inside the shell",
+          "disposition": "tested",
+          "evidence": "server/src/terminal/pty-kill-children.test.ts (real pty, Windows and Linux)"
+        },
+        {
+          "behavior": "R-17/R-18 a launch the chat cannot take makes the task a terminal task (idle chat ended, running answer asks) and the command is typed once",
+          "disposition": "tested",
+          "evidence": "server/src/external/launch/__tests__/chat-target.handover.test.ts; chat-terminal-handover.spec.ts (command counted once); client chatMode.test.tsx"
+        },
+        {
+          "behavior": "R-19a one eligibility rule on server and client",
+          "disposition": "tested",
+          "evidence": "server/src/test/task-view-shown-mirror.test.ts (drift table, one-rule table)"
+        },
+        {
+          "behavior": "R-19c settings.json is written atomically with a retry on transient Windows errors",
+          "disposition": "tested",
+          "evidence": "server/src/core/atomic-text-write.test.ts"
+        },
+        {
+          "behavior": "The handover route, the chat manager, the composed pty gate and the store compose: never a chat child and a pty on one task, the view stored only after the other side is gone",
+          "disposition": "tested",
+          "evidence": "server/src/external/task-view/handover.integration.test.ts (real chat manager, real gate, real store); client/e2e/flows/chat-terminal-handover.spec.ts against the real server",
+          "category": "integration"
+        }
+      ],
+      "counts": {
+        "testable": 17,
+        "tested": 17,
+        "untestable": 0,
+        "untested_testable": 0
+      }
+    },
+    "surface_verification": {
+      "surface": "web",
+      "runner": "npm.cmd --prefix client run test:e2e:chromium -- chat-terminal-handover.spec.ts chat-mission-tab.spec.ts chat-mission-tab-scroll.spec.ts chat-pane.spec.ts chat-start.spec.ts chat-commands.spec.ts 35-no-chat-panel.spec.ts M5-mission-desktop-chat.spec.ts",
+      "exit_code": 0,
+      "tests_run": 51,
+      "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\chat-terminal-handover\\.shipwright\\runs\\iterate-2026-12-20-chat-terminal-handover\\surface_verification.log",
+      "timestamp": "2026-12-20T12:58:40.241Z",
+      "attempts": 1
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-20-chat-terminal-handover",
+    "commit": "9251ede2ab76fffbdbd2926ec5d1cf4fa92c8d35",
+    "dirty": false,
+    "base": null,
+    "release": null
+  }
+}

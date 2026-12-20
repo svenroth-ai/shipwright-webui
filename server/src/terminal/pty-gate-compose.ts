@@ -19,7 +19,9 @@
  * pins that order and the composition.
  */
 import { PtyCreateRefusedError, type PtyCreateGate } from "./pty-create-gate.js";
+export { isChatGateReason } from "./pty-create-gate.js";
 import type { ChatEndReason } from "../chat/chat-types.js";
+import { isHandingOver } from "../chat/handover-set.js";
 
 /** The slice of PtyManager this module wraps. */
 export interface GateablePty {
@@ -30,14 +32,24 @@ export interface GateablePty {
 }
 
 export const CHAT_RUNNING = "chat_session_running";
+export const VIEW_SWITCHING = "view_switching";
+/** The task is shown as a chat (R-16): no shell is created behind it. */
+export const CHAT_VIEW = "chat_view";
 
-export function composeChatGate(pty: GateablePty, chat: { isLive(taskId: string): boolean; endTask(taskId: string, reason: ChatEndReason): void }): void {
+export function composeChatGate(
+  pty: GateablePty,
+  chat: { isLive(taskId: string): boolean; endTask(taskId: string, reason: ChatEndReason): void },
+  shownAsChat: (taskId: string) => boolean = () => false,
+): (taskId: string) => string | null {
   const setGate = pty.setCreateGate.bind(pty);
   const spawn = pty.spawn.bind(pty);
   const kill = pty.kill.bind(pty);
-  const chatVerdict: PtyCreateGate = (taskId) => (chat.isLive(taskId) ? CHAT_RUNNING : null);
+  // A handover of the task (chat <-> terminal) in progress refuses a new shell too (R-3).
+  // A task shown as a chat gets no new shell either (R-16): the chat is its terminal. Attaching to an existing pty is never refused here.
+  // Adopting a shell that outlived the server is an attach: the shown-as-chat verdict is skipped, chat-live and handover stay.
+  const chatVerdict: PtyCreateGate = (taskId, adopting) => (chat.isLive(taskId) ? CHAT_RUNNING : isHandingOver(taskId) ? VIEW_SWITCHING : !adopting && shownAsChat(taskId) ? CHAT_VIEW : null);
   let other: PtyCreateGate | null = null;
-  const composed: PtyCreateGate = (taskId) => chatVerdict(taskId) ?? other?.(taskId) ?? null;
+  const composed: PtyCreateGate = (taskId, adopting) => chatVerdict(taskId, adopting) ?? other?.(taskId, adopting) ?? null;
   // Whoever installs a gate later (the assistant wiring) is composed with the chat verdict, never the other way round.
   pty.setCreateGate = (gate) => {
     other = gate;
@@ -45,11 +57,15 @@ export function composeChatGate(pty: GateablePty, chat: { isLive(taskId: string)
   };
   setGate(composed);
   pty.spawn = ((taskId: string, opts: never) => {
-    if (pty.get(taskId) === undefined && chat.isLive(taskId)) throw new PtyCreateRefusedError(taskId, CHAT_RUNNING);
+    if (pty.get(taskId) === undefined) {
+      if (chat.isLive(taskId)) throw new PtyCreateRefusedError(taskId, CHAT_RUNNING);
+      if (isHandingOver(taskId)) throw new PtyCreateRefusedError(taskId, VIEW_SWITCHING);
+    }
     return spawn(taskId, opts);
   }) as GateablePty["spawn"];
   pty.kill = ((taskId: string) => {
     chat.endTask(taskId, "stopped"); // close/delete/backlog end the chat first with their own reason; this is any other kill
     return kill(taskId);
   }) as GateablePty["kill"];
+  return chatVerdict;
 }

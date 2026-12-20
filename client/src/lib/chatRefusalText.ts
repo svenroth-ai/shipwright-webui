@@ -35,6 +35,12 @@ export const ERROR_TEXT: Record<ChatErrorCode, string> = {
   start_cancelled: "The start was cancelled.",
   too_many_frames: "Too many things were sent at once. Wait a moment and try again.",
   session_clear_refused: "That command would detach this task from its history, so it was not sent. To start over, start a new task.",
+  task_view_terminal: "This task is shown as a terminal. Use View in the info panel to switch it back to the chat.",
+  chat_view: "This task is shown as a chat, so no terminal is opened for it. Use Open in terminal to switch it.",
+  view_switching: "This task is being switched between chat and terminal. Try again in a moment.",
+  view_switch_needs_confirm: "Something is still running for this task (an answer or a terminal). Stop it or use the View row to switch, then try again.",
+  chat_still_running: "The chat did not stop in time, so nothing was changed. Try again in a moment.",
+  terminal_still_running: "The terminal session did not stop in time. Wait a moment and try again.",
 };
 
 export const END_TEXT: Record<ChatEndReason, string> = {
@@ -48,6 +54,7 @@ export const END_TEXT: Record<ChatEndReason, string> = {
   stopped: "The chat session was stopped. Send a message to start a new one.",
   spawn_failed: "Claude could not be started. Try again in a moment.",
   session_switched: "Claude switched to another session, so this chat was stopped. The task keeps its history.",
+  view_switched: "This task was switched to the terminal, so the chat was stopped.",
 };
 
 export const PASTE_TEXT: Record<string, string> = {
@@ -74,8 +81,23 @@ export const ORIGIN_REASON_TEXT: Record<string, string> = {
 
 const FALLBACK = "The chat cannot be opened right now.";
 
+/** Codes only the view switch answers with (not part of the mirrored chat codes). */
+const VIEW_SWITCH_TEXT: Record<string, string> = {
+  view_not_saved: "The change could not be saved. Try again in a moment.",
+  invalid_view: "That view is not available.",
+  origin_refused: "This page is not allowed to switch the view from where it is served.",
+  operator_route_refused: "This page is not allowed to switch the view from where it is served.",
+  operator_route_unavailable: "The view cannot be switched right now. Try again in a moment.",
+  unsupported_media_type: "The view could not be switched (the request was not understood).",
+};
+
+/** True for a code this module has a text for (the chat codes and the view-switch route codes). */
+export function hasRefusalText(code: string): boolean {
+  return Object.hasOwn(ERROR_TEXT, code) || Object.hasOwn(VIEW_SWITCH_TEXT, code);
+}
+
 export function errorText(code: string): string {
-  return (ERROR_TEXT as Record<string, string>)[code] ?? FALLBACK;
+  return (ERROR_TEXT as Record<string, string>)[code] ?? VIEW_SWITCH_TEXT[code] ?? FALLBACK;
 }
 export function endText(reason: string | undefined): string {
   return reason ? (END_TEXT as Record<string, string>)[reason] ?? "The chat has ended." : "The chat has ended.";
@@ -85,7 +107,7 @@ export function pasteText(code: string): string {
 }
 
 /** Refusals of the WebSocket upgrade that never change by waiting: the reconnect schedule stops on them (E-3). */
-const FINAL_UPGRADE = new Set(["task_not_found", "task_cwd_unresolvable", "folder_not_trusted", "chat_disabled", "operator_route_refused"]);
+const FINAL_UPGRADE = new Set(["task_not_found", "task_cwd_unresolvable", "folder_not_trusted", "chat_disabled", "operator_route_refused", "task_view_terminal"]);
 
 export interface UpgradeRefusal { code: string; text: string; final: boolean }
 

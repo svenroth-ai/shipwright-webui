@@ -1,0 +1,1 @@
+Switch one task between chat and terminal: with Settings on Chat, the info panel of a task shows a row "View" that switches this task to the terminal and back. The switch is stored on the task, so a reload, another browser tab and the phone follow it. A running answer or a running terminal session asks before it is stopped.

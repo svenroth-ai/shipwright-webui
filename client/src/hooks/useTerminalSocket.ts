@@ -35,6 +35,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { attachWsLiveness } from "./wsLiveness";
+import { freshViewCloseState, onViewClose } from "../lib/terminalViewSwitch";
 import {
   BACKOFF_MS,
   createConnectWatchdog,
@@ -225,7 +226,7 @@ export function useTerminalSocket(opts: UseTerminalSocketOptions): UseTerminalSo
 
   const socketRef = useRef<WebSocket | null>(null);
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const attemptsRef = useRef(0);
+  const attemptsRef = useRef(0), viewRef = useRef(freshViewCloseState()); // viewRef: switch-to-chat latch + refusal count (lib/terminalViewSwitch)
   // Mirror of `replayOnly` from the most-recent `ready` envelope, read by
   // the close handler. A replay-only attach is one-shot by design: server
   // sends `ready` + `replay_snapshot`, then closes the WS with code 1000.
@@ -334,7 +335,7 @@ export function useTerminalSocket(opts: UseTerminalSocketOptions): UseTerminalSo
       // after every close, so this is belt-and-braces against any future
       // path that creates a socket without going through close-then-
       // schedule-reconnect.
-      replayOnlyRef.current = null;
+      replayOnlyRef.current = null; viewRef.current.latched = false;
       const url = urlOverride ?? defaultUrl(taskId);
       let ws: WebSocket;
       try {
@@ -376,7 +377,7 @@ export function useTerminalSocket(opts: UseTerminalSocketOptions): UseTerminalSo
         liveness.noteInbound();
         if (env.type === "ready") {
           const r = parseReadyEnvelope(env);
-          if (r.role) setRole(r.role);
+          viewRef.current.refused = 0; if (r.role) setRole(r.role); // an attach that reached ready ends a run of chat refusals
           if (r.shellKind) setShellKind(r.shellKind);
           setReplayOnly(r.replayOnly);
           replayOnlyRef.current = r.replayOnly;
@@ -483,6 +484,7 @@ export function useTerminalSocket(opts: UseTerminalSocketOptions): UseTerminalSo
         setReady(false);
         socketRef.current = null;
         liveness.onDisconnected();
+        if (onViewClose(evt, taskId, viewRef.current, (n) => { attemptsRef.current = n; }, () => scheduleReconnect())) return; // FR-01.86: switched to the chat: never reconnect (a new shell); a chat refusal backs off
         // Replay-only attaches are one-shot by server contract: after
         // delivering `ready` + `replay_snapshot` the server closes the
         // WS with code 1000 (server/src/terminal/routes.ts replay-only
@@ -499,10 +501,8 @@ export function useTerminalSocket(opts: UseTerminalSocketOptions): UseTerminalSo
         // shutdown / restart) still reconnects, because `replayOnlyRef`
         // is `false` for that case. Do NOT broaden to "any 1000 close"
         // — that would also suppress reconnect on graceful server
-        // restarts, which is regression-equivalent to the original bug
-        // for live sessions.
-        const closeCode =
-          (evt as { code?: number } | undefined)?.code;
+        // restarts, which is regression-equivalent to the original bug for live sessions.
+        const closeCode = (evt as { code?: number } | undefined)?.code;
         const wasReplayOnlyClean =
           replayOnlyRef.current === true && closeCode === 1000;
         replayOnlyRef.current = null;
@@ -577,7 +577,7 @@ export function useTerminalSocket(opts: UseTerminalSocketOptions): UseTerminalSo
     const liveness = attachWsLiveness({
       getSocket: () => socketRef.current,
       openState: WebSocket.OPEN,
-      isReplayOnly: () => sessionReplayOnlyRef.current,
+      isReplayOnly: () => sessionReplayOnlyRef.current || viewRef.current.latched, // a latched (switched-to-chat) socket is never revived
       isCancelled: () => cancelled,
       rearmBudget: () => { attemptsRef.current = 0; setReconnectAttempts(0); },
       reconnect: () => {
@@ -628,7 +628,7 @@ export function useTerminalSocket(opts: UseTerminalSocketOptions): UseTerminalSo
     connect();
 
     return () => {
-      cancelled = true;
+      cancelled = true; viewRef.current.stopResume?.(); // the listener of a view_switched close ends with the pane
       liveness.dispose();
       watchdog.clear();
       if (reconnectTimerRef.current) {

@@ -1,0 +1,709 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-20-chat-terminal-handover",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-20T09:01:48.602938+00:00",
+      "disposition": "closed by reason_code independent-review-follows",
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "independent-review-follows"
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "There is no server-side serialization of the handover. The `switching` flag (E-8, Risks) is client-context state; two browser tabs (or a phone plus desktop, which the spec itself says can be mounted simultaneously) can fire the route in opposite directions concurrently. The store's lock protects the field write, but the store→end→wait sequences of two opposite requests can interleave: tab A stores `terminal` and starts killing the chat, tab B stores nothing (its to-chat request may pass the checks before A's chat exit completes) and kills the pty — the outcome can be a stored `view: \"terminal\"` with a chat end in flight and a pty kill racing it.",
+          "suggestion": "Add a per-task in-flight handover guard on the server (a simple map keyed by taskId in `handover.ts`, second request gets 409 `switch_in_progress`). It's a few lines given the injected registry, and it makes the client flag a UX nicety rather than the correctness mechanism.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "The 409 `chat_still_running` path (E-2) leaves a stored `view: \"terminal\"` and a live chat process. The spec argues this is \"the safe side,\" and it is for exclusion — but the chat process is now orphaned from the UI: every mounted panel shows the terminal, and the terminal gate refuses while the chat lives. Nothing in the plan retries the end or reverts the field; the user's only recourse is a page reload, which does not help because the field is stored. The same applies to the symmetric `terminal_still_running` timeout.",
+          "suggestion": "Define recovery: either the route retries the end on the next switch attempt (the stored value plus a `problem` state that names it — E-10's refusal text already covers this), or the client polls/retries. At minimum state explicitly that a second switch-to-terminal attempt re-runs the end and does not no-op because the field already reads `terminal`.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "AC 8 lists \"the task is closed\" as a refusal, but E-3's refusal predicate is \"same as `checkStart`: assistant, Codex, done.\" Closed/cancelled tasks may not be in `checkStart`'s predicate (which runs on tasks being started). The route's refusal set and AC 8's refusal set are not asserted to be identical.",
+          "suggestion": "Make the route's refusal test enumerate exactly AC 8's list, so the test fails if the predicate and the criterion drift apart.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "approach",
+          "file": null,
+          "line": null,
+          "finding": "E-5's \"a write to the file after that moment restores the refusal\" is underspecified: the ledger is in-memory and records a snapshot; detecting a later write requires the refusal check to compare the file's current state against the recorded state, which is logic in `OwnExitLedger`'s consumer, not just a recording call in the handover. The mini-plan (step 4) only mentions the recording side.",
+          "suggestion": "State in step 4 that the ledger entry stores the identifying state (e.g. mtime/size) and the `session_maybe_live_elsewhere` check compares against it; the planned test (\"absence while the file is still written\") covers the probe side but add one for the later-write-restores-refusal case.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "E-11's \"on failure it falls back to the client-only view\" means `fallBackToTerminal` (one-way, lost on reload) is now reachable from two paths with different durability. A user who hits the fallback after a 409 will see a terminal that reverts to chat on reload while the stored field says whatever the server left. This is deliberate (\"never stuck\"), but nothing distinguishes the two states in the UI, so the reload behavior (AC 4 guarantees persistence) will look flaky in that one case.",
+          "suggestion": "When the server switch fails and the client fallback engages, show the `env-view-problem` line naming the failure; the row already exists for this — just make sure the fallback path sets it.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "security",
+          "file": null,
+          "line": null,
+          "finding": "The route is new write-capable surface on `external/tasks/:id`. The plan reuses the origin check and the store lock, which is right, but doesn't mention: 404 vs 409 for a nonexistent task id, and whether the route is registered for assistant-owned tasks in a way that AC 8's \"an assistant's task\" refusal actually guards (a malicious client could still set `view: \"terminal\"` on an assistant's task if the refusal only applies to the chat direction — harmless today, but it writes a field that unit 4b/4c will build on).",
+          "suggestion": "Apply the can-run-as-chat / exists checks to both directions in the route, not only to the chat direction in E-3.",
+          "source": "external-review"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-20T08:11:03.189487+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Review Findings\n\n**Category: edge-case — Severity: medium**\n**Finding:** There is no *server-side* serialization of the handover. The `switching` flag (E-8, Risks) is client-context state; two browser tabs (or a phone plus desktop, which the spec itself says can be mounted simultaneously) can fire the route in opposite directions concurrently. The store's lock protects the field write, but the store→end→wait sequences of two opposite requests can interleave: tab A stores `terminal` and starts killing the chat, tab B stores nothing (its to-chat request may pass the checks before A's chat exit completes) and kills the pty — the outcome can be a stored `view: \"terminal\"` with a chat end in flight and a pty kill racing it.\n**Suggestion:** Add a per-task in-flight handover guard on the server (a simple map keyed by taskId in `handover.ts`, second request gets 409 `switch_in_progress`). It's a few lines given the injected registry, and it makes the client flag a UX nicety rather than the correctness mechanism.\n\n**Category: edge-case — Severity: medium**\n**Finding:** The 409 `chat_still_running` path (E-2) leaves a stored `view: \"terminal\"` *and a live chat process*. The spec argues this is \"the safe side,\" and it is for exclusion — but the chat process is now orphaned from the UI: every mounted panel shows the terminal, and the terminal gate refuses while the chat lives. Nothing in the plan retries the end or reverts the field; the user's only recourse is a page reload, which does not help because the field is stored. The same applies to the symmetric `terminal_still_running` timeout.\n**Suggestion:** Define recovery: either the route retries the end on the next switch attempt (the stored value plus a `problem` state that names it — E-10's refusal text already covers this), or the client polls/retries. At minimum state explicitly that a second switch-to-terminal attempt re-runs the end and does not no-op because the field already reads `terminal`.\n\n**Catego […truncated]\n\n[openai] 1. **Category** risk · **Severity** high  \n   **Finding** The task-store lock protects the field write, but the handover spans several operations. While switching to Chat, another tab or a launch path can create a PTY after the route checks that it is gone and before it clears the override. Concurrent switches can also interleave. In the other direction, a chat spawn that already passed its final view check can race with shutdown.  \n   **Suggestion** Serialize handovers per task and coordinate them with the existing chat and PTY start gates. Keep new starts blocked until the transition settles, and account for starts already in progress before declaring success. Test opposing switch requests and a launch during handover.\n\n2. **Category** security · **Severity** high  \n   **Finding** E-5 treats a quiet session file after PTY shutdown as proof that this server ended the Claude process that last wrote it. The PTY may have been an idle shell while Claude was active elsewhere. Two matching probes can occur between writes from that other process, allowing the handover to bypass the existing session ownership safeguard.  \n   **Suggestion** Record an own exit only when the server can tie a Claude process in that PTY to the task’s session ID and confirm its exit. Otherwise retain the existing refusal and show a retry message. Test the affirmative case and an idle PTY with a recently written session file.\n\n3. **Category** edge-case · **Severity** medium  \n   **Finding** A `chat_still_running` response still commits the Terminal override. If the client invalidates the task query only on success, it keeps rendering Chat even though the server refuses chat requests. E-11 has the inverse problem when the write never happened. Its client-only fallback can display Terminal while automated launches still target Chat.  \n   **Suggestion** Define the response and UI behavior for both a committed switch with shutdown pending and an uncommitted switch. Reconcile the client w […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-20T12:52:23.695083+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "6170e0990ec590a8f26d9c2f16dd9b96c42fbe39",
+      "reviewer_notes": "Part 1: the three rewritten assertions in server/src/test/task-view-readers.test.ts:37-39 mean the same as before. COMPARES has no g or y flag, so RegExp.test keeps no lastIndex state and toMatch/not.toMatch is the same check. Checked by hand against the regex: line 37 matches through the first alternative (about 28 characters between taskView and !==, inside the 0-60 window). Line 38 matches directly. Line 39 correctly does not match: `taskViewOf` has no word boundary after `taskView`, and the reversed alternative has no `\"chat\" !==` to anchor on. The describe-level `// @covers FR-01.86` comments added in server/src/test/task-view-shown-mirror.test.ts:43,55,76 only add tags; no test changed behaviour. Architecture rules check: I did not read .shipwright/agent_docs/conventions.md for this test-only commit, so the rules-block check did not run here; the earlier full-diff review at 1fa6198a3 covered the code. One observation for the tag gate: server/src/terminal/terminal-pre […truncated]",
+      "payload_sha256": "fd3269642438298232b7a03539289584e74550a7d5822cd018030bfcaf44ea84",
+      "payload_reviewed_commit": "6170e0990ec590a8f26d9c2f16dd9b96c42fbe39",
+      "superseded": [
+        {
+          "review_type": "code",
+          "status": "not_run",
+          "findings_count": 6,
+          "findings": [
+            {
+              "severity": "high",
+              "category": "correctness",
+              "file": "server/src/external/launch/routes.ts",
+              "line": 222,
+              "finding": "A task can now get neither a chat nor a shell. The launch route still answers target 'terminal' for a task that is shown as a chat whenever the chat cannot reproduce that launch. Cases: start.reproducible !== true (any action template other than the one TEMPLATE_SHAPE in core/action-start-text.ts), the task folder is not the project folder, campaign / master-run / phase-task intents, the origin check fails, or the pty is still stopping (terminalBusy). Before answering it patches and persists taskUpdate (lines 232-233: state and launchedAt). The page shows the chat, so routeLaunchResult (client/src/lib/launchResult.ts:25-29) only calls refreshTask and returns 'reload'. LaunchCTA, ResumeCTA, LaunchFailureRecovery, DesignGateDecision and AnswerInTerminalButton then return silently. Even if the commands were dispatched, R-16a refuses the shell (chat_view, 4001 close). Result: the user clicks Launch and nothing happens, no message appears, and the task is stored as launched while nothing runs (later a stale or launch_failed state). chatRefusesPrewarm (chat-target.ts:44-58) still assumes this launch goes to the terminal and allows a shell, which the new gate then refuses, so the two server rules contradict each other. Before R-16 the client-only fallback covered this case.",
+              "suggestion": "Decide this on the server, before anything is persisted. When chatCandidate holds but the chat path is not taken (not reproducible, claim-authorized, origin refused), either (a) answer 409 with a dedicated code such as 'launch_needs_terminal', give it a refusal text ('This launch runs only in the terminal: switch View to Terminal'), and show that text in every routeLaunchResult caller; or (b) run the to-terminal procedure (store view:'terminal' through switchTaskView) before answering 'terminal', so the gate allows the shell and the page follows the returned task. (b) keeps one rule; (a) is the smaller change. Also make routeLaunchResult's 'reload' branch show a line instead of failing silently, and add a route test plus a browser test with a non-reproducible action under Settings = chat.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "high",
+              "category": "correctness",
+              "file": "server/src/terminal/pty-manager.ts",
+              "line": 529,
+              "finding": "Re-adoption after a server restart goes through the composed create gate, so the new chat_view verdict refuses to adopt a shell that ALREADY exists. That breaks R-16a ('Attaching to a pty that already exists is never refused'). Such a shell can exist, for example when the task had a terminal while Settings was 'terminal' and the user then switched Settings to 'chat'. The settings switch neither kills terminals nor sets view:'terminal'. On restart in keep mode, select-pty-spawn.ts:172 then calls pty.kill() on that terminal, which silently kills a running Claude session in it. On the on-demand path (select-pty-spawn.ts:73, adopt returns false) the session stays held on the link, so preflight keeps answering terminal_still_running: no new shell, a stranded chat start, and toChat times out. Whether the kill happens is also nondeterministic: lastKnownTaskViewSetting() is undefined until the boot priming started with `void readSettings()` in chat-wiring.ts:67 resolves, so the result depends on whether adoption or priming finishes first.",
+              "suggestion": "Re-adoption re-attaches an existing pty and is not a create. Exclude the chat_view verdict there, for example with a second gate entry point from composeChatGate (adoptGate = chat-live / handover / assistant gate, without shownAsChat) or an `{ adopting: true }` flag that skips shownAsChat. Add a test: lastKnown = 'chat', an eligible task without view, adopt() returns the meta and does not kill.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "medium",
+              "category": "correctness",
+              "file": "server/src/terminal/routes.ts",
+              "line": 242,
+              "finding": "The new gate code chat_view is not mapped where the other chat codes are. In the prewarm route, a PtyCreateRefusedError with reason chat_view (reachable when chatRefusesPrewarm says allow, see finding 1, or when lastKnown is stale) falls through to 400 'pty_spawn_rejected' with the internal error message as detail. That reads as a whitelist or security rejection, and describePrewarmFailure shows it as such. In paste-image (line 366) chat_view is not rethrown, so a refused create quietly gives ptyWritten=false. chatRefusalText / CHAT_ERROR_CODES have no text for chat_view either.",
+              "suggestion": "Map every chat-reason refusal the same way. Use one helper isChatGateReason(reason) built from CHAT_RUNNING, VIEW_SWITCHING and CHAT_VIEW (pty-gate-compose.ts), and use it at routes.ts:242, :366 and start-route.ts:324 (409 with { error: reason }). Add 'chat_view' to the client refusal texts.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "server/src/chat/chat-wiring.ts",
+              "line": 101,
+              "finding": "If the fresh settings read in createRefusal throws, chatCreateRefusal swallows the error and returns null. The upgrade then falls through to buildWsHandlers, whose synchronous gate still uses the last known setting ('chat'). refusesShellCreate is then true, so the client gets the replay-only clean close 1000 for a task that is not done. useTerminalSocket (wasReplayOnlyClean with sessionEnded === false) reconnects at once, which is the loop R-16c wanted to remove. The outage window is narrow, but the failure is the loop itself, not a backoff.",
+              "suggestion": "When the fresh read fails, still answer from the last known setting through the 4001 path: in createRefusal, catch the read error and return gateVerdict(task.taskId) anyway. Then a chat_view refusal is always the dedicated close.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "client/src/lib/terminalViewSwitch.ts",
+              "line": 55,
+              "finding": "ViewCloseState.refused is never reset for the life of the mount (viewRef is created once in useTerminalSocket:229, and only `latched` is reset in connect()). After a handover's short view_switching refusals and a later successful attach, the next chat refusal starts its backoff deep in the slow tail and shows reconnectStalled at once.",
+              "suggestion": "Reset state.refused = 0 when an attach reaches 'ready' (or opens and is not closed with 4001 within the same tick), next to attemptsRef.current = 0.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "readability",
+              "file": "client/src/hooks/useTaskView.ts",
+              "line": 108,
+              "finding": "Leftover comment from the removed fallback: 'Compares what would be shown with what is shown (the decision, not the client-only fallback)'. The client-only fallback no longer exists (R-16b), so the comment describes code that is gone (Osmani dead-code / obsolete-comment rule, catalog M).",
+              "suggestion": "Remove the parenthesis: 'Compares what would be shown with what is shown: a switched or ineligible task shows the same either way.'",
+              "source": "code-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-20T10:37:57.702901+00:00",
+          "disposition": "closed by reason_code stage-2-rejected",
+          "recorded_by": "code-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": "{\n  \"section\": \"iterate-2026-12-20-chat-terminal-handover (stage-2 code review, round 3)\",\n  \"reviewed_commit\": \"c58014d07fcb96f4fbb398af8cc3854ebf18f665\",\n  \"notes\": \"Architecture-rules check: .shipwright/agent_docs/conventions.md has no shipwright:architecture-rules block, so no declared rules were checked. CLAUDE.md rules 17, 20-22 and 29 were checked by hand. The replay, snapshot and redraw paths are untouched, and the new files are under 300 lines. Read-only review with no shell: behavior_snapshot was not run and no tests were run. Verified clean: the handover set is released on every path (a finally block in switchTaskView). The R-16d timeout puts the field back, and a repeated request re-runs the end. chatRefusedUpgrade can only return chat reasons, because it uses chatVerdict and not the composed gate. done and launch_failed keep their replay. No fallBackToTerminal caller is left. The pending-launch key is dropped only after a 200. toTerminal does not need a working chat (the facts fall back, endTask is a no-op when no chat runs, waitUntil passes), so untrusted folder, CLI too old, engine failure and Codextender mode all have a way out through the View route. Start-in-terminal and assistant-work spawn claude and are not affected by chat_view.\",\n  \"review\": [\n    {\n      \"severity\": \"high\",\n      \"category\": \"correctness\",\n      \"file\": \"server/src/external/launch/routes.ts\",\n      \"line\": 222,\n      \"finding\": \"A task can now get neither a chat nor a shell. The launch route still answers target 'terminal' for a task that is shown as a chat whenever the chat cannot reproduce that launch. Cases: start.reproducible !== true (any action template other than the one TEMPLATE_SHAPE in core/action-start-text.ts), the task folder is not the project folder, campaign / master-run / phase-task intents, the origin check fails, or the pty is still stopping (terminalBusy). Before answering it patches and persists taskUpdate (lines 232-233: state and launchedAt). The page shows the chat, so routeLaunchResult (client/src/lib/launchResult.ts:25-29) only calls refreshTask and returns 'reload'. LaunchCTA, ResumeCTA, LaunchFailureRecovery, DesignGateDecision and AnswerInTerminalButton then return silently. Even if the commands were dispatched, R-16a refuses the shell (chat_view, 4001 close). Result: the user clicks Launch and nothing happens, no message appears, and the task is stored as launched while nothing runs (later a stale or launch_failed state). chatRefusesPrewarm (chat-target.ts:44-58) still assumes this launch goes to the terminal and allows a shell, which the new gate then refuses, so the two server rules contradict each other. Before R-16 the client-only fallback covered this case.\",\n      \"suggestion\": \"Decide this on the server, before anything is persisted. When chatCandidate holds but the chat path is not taken (not reproducible, claim-authorized, origin refused), either (a) answer 409 with a dedicated code such as 'launch_needs_terminal', give it a refusal text ('This launch runs only in the terminal: switch View to Terminal'), and show that text in every routeLaunchResult caller; or (b) run the to-terminal procedure (store view:'terminal' through switchTaskView) before answering 'terminal', so the gate allows the shell and the page follows the returned task. (b) keeps one rule; (a) is the smaller change. Also make routeLaunchResult's 'reload' branch show a line instead of failing silently, and add a route test plus a browser test with a non-reproducible action under Settings = chat.\"\n    },\n    {\n      \"severity\": \"high\",\n      \"category\": \"correctness\",\n      \"file\": \"server/src/terminal/pty-manager.ts\",\n      \"line\": 529,\n      \"finding\": \"Re-adoption after a server restart goes through the composed create gate, so the new chat_view verdict refuses to adopt a shell that ALREADY exists. That breaks R-16a ('Attaching to a pty that already exists is never refused'). Such a shell can exist, for example when th […truncated]",
+          "model_tier": "opus",
+          "reason_code": "stage-2-rejected",
+          "verdict": "reject",
+          "reviewed_commit": "c58014d07fcb96f4fbb398af8cc3854ebf18f665",
+          "payload_sha256": "9180982d03366c6cb0c9b5442c919fa05fe7f21269a0ed71bc526867b6dbeab4",
+          "payload_reviewed_commit": "c58014d07fcb96f4fbb398af8cc3854ebf18f665",
+          "rejection_reply": "{\n  \"section\": \"iterate-2026-12-20-chat-terminal-handover (stage-2 code review, round 3)\",\n  \"reviewed_commit\": \"c58014d07fcb96f4fbb398af8cc3854ebf18f665\",\n  \"notes\": \"Architecture-rules check: .shipwright/agent_docs/conventions.md has no shipwright:architecture-rules block, so no declared rules were checked. CLAUDE.md rules 17, 20-22 and 29 were checked by hand. The replay, snapshot and redraw paths are untouched, and the new files are under 300 lines. Read-only review with no shell: behavior_snapshot was not run and no tests were run. Verified clean: the handover set is released on every path (a finally block in switchTaskView). The R-16d timeout puts the field back, and a repeated request re-runs the end. chatRefusedUpgrade can only return chat reasons, because it uses chatVerdict and not the composed gate. done and launch_failed keep their replay. No fallBackToTerminal caller is left. The pending-launch key is dropped only after a 200. toTerminal does not need a working chat (the facts fall back, endTask is a no-op when no chat runs, waitUntil passes), so untrusted folder, CLI too old, engine failure and Codextender mode all have a way out through the View route. Start-in-terminal and assistant-work spawn claude and are not affected by chat_view.\",\n  \"review\": [\n    {\n      \"severity\": \"high\",\n      \"category\": \"correctness\",\n      \"file\": \"server/src/external/launch/routes.ts\",\n      \"line\": 222,\n      \"finding\": \"A task can now get neither a chat nor a shell. The launch route still answers target 'terminal' for a task that is shown as a chat whenever the chat cannot reproduce that launch. Cases: start.reproducible !== true (any action template other than the one TEMPLATE_SHAPE in core/action-start-text.ts), the task folder is not the project folder, campaign / master-run / phase-task intents, the origin check fails, or the pty is still stopping (terminalBusy). Before answering it patches and persists taskUpdate (lines 232-233: state and launchedAt). The page shows the chat, so routeLaunchResult (client/src/lib/launchResult.ts:25-29) only calls refreshTask and returns 'reload'. LaunchCTA, ResumeCTA, LaunchFailureRecovery, DesignGateDecision and AnswerInTerminalButton then return silently. Even if the commands were dispatched, R-16a refuses the shell (chat_view, 4001 close). Result: the user clicks Launch and nothing happens, no message appears, and the task is stored as launched while nothing runs (later a stale or launch_failed state). chatRefusesPrewarm (chat-target.ts:44-58) still assumes this launch goes to the terminal and allows a shell, which the new gate then refuses, so the two server rules contradict each other. Before R-16 the client-only fallback covered this case.\",\n      \"suggestion\": \"Decide this on the server, before anything is persisted. When chatCandidate holds but the chat path is not taken (not reproducible, claim-authorized, origin refused), either (a) answer 409 with a dedicated code such as 'launch_needs_terminal', give it a refusal text ('This launch runs only in the terminal: switch View to Terminal'), and show that text in every routeLaunchResult caller; or (b) run the to-terminal procedure (store view:'terminal' through switchTaskView) before answering 'terminal', so the gate allows the shell and the page follows the returned task. (b) keeps one rule; (a) is the smaller change. Also make routeLaunchResult's 'reload' branch show a line instead of failing silently, and add a route test plus a browser test with a non-reproducible action under Settings = chat.\"\n    },\n    {\n      \"severity\": \"high\",\n      \"category\": \"correctness\",\n      \"file\": \"server/src/terminal/pty-manager.ts\",\n      \"line\": 529,\n      \"finding\": \"Re-adoption after a server restart goes through the composed create gate, so the new chat_view verdict refuses to adopt a shell that ALREADY exists. That breaks R-16a ('Attaching to a pty that already exists is never refused'). Such a shell can exist, for example when the task had a terminal while Settings was 'terminal' and the user then switched Settings to 'chat'. The settings switch neither kills terminals nor sets view:'terminal'. On restart in keep mode, select-pty-spawn.ts:172 then calls pty.kill() on that terminal, which silently kills a running Claude session in it. On the on-demand path (select-pty-spawn.ts:73, adopt returns false) the session stays held on the link, so preflight keeps answering terminal_still_running: no new shell, a stranded chat start, and toChat times out. Whether the kill happens is also nondeterministic: lastKnownTaskViewSetting() is undefined until the boot priming started with `void readSettings()` in chat-wiring.ts:67 resolves, so the result depends on whether adoption or priming finishes first.\",\n      \"suggestion\": \"Re-adoption re-attaches an existing pty and is not a create. Exclude the chat_view verdict there, for example with a second gate entry point from composeChatGate (adoptGate = chat-live / handover / assistant gate, without shownAsChat) or an `{ adopting: true }` flag that skips shownAsChat. Add a test: lastKnown = 'chat', an eligible task without view, adopt() returns the meta and does not kill.\"\n    },\n    {\n      \"severity\": \"medium\",\n      \"category\": \"correctness\",\n      \"file\": \"server/src/terminal/routes.ts\",\n      \"line\": 242,\n      \"finding\": \"The new gate code chat_view is not mapped where the other chat codes are. In the prewarm route, a PtyCreateRefusedError with reason chat_view (reachable when chatRefusesPrewarm says allow, see finding 1, or when lastKnown is stale) falls through to 400 'pty_spawn_rejected' with the internal error message as detail. That reads as a whitelist or security rejection, and describePrewarmFailure shows it as such. In paste-image (line 366) chat_view is not rethrown, so a refused create quietly gives ptyWritten=false. chatRefusalText / CHAT_ERROR_CODES have no text for chat_view either.\",\n      \"suggestion\": \"Map every chat-reason refusal the same way. Use one helper isChatGateReason(reason) built from CHAT_RUNNING, VIEW_SWITCHING and CHAT_VIEW (pty-gate-compose.ts), and use it at routes.ts:242, :366 and start-route.ts:324 (409 with { error: reason }). Add 'chat_view' to the client refusal texts.\"\n    },\n    {\n      \"severity\": \"low\",\n      \"category\": \"correctness\",\n      \"file\": \"server/src/chat/chat-wiring.ts\",\n      \"line\": 101,\n      \"finding\": \"If the fresh settings read in createRefusal throws, chatCreateRefusal swallows the error and returns null. The upgrade then falls through to buildWsHandlers, whose synchronous gate still uses the last known setting ('chat'). refusesShellCreate is then true, so the client gets the replay-only clean close 1000 for a task that is not done. useTerminalSocket (wasReplayOnlyClean with sessionEnded === false) reconnects at once, which is the loop R-16c wanted to remove. The outage window is narrow, but the failure is the loop itself, not a backoff.\",\n      \"suggestion\": \"When the fresh read fails, still answer from the last known setting through the 4001 path: in createRefusal, catch the read error and return gateVerdict(task.taskId) anyway. Then a chat_view refusal is always the dedicated close.\"\n    },\n    {\n      \"severity\": \"low\",\n      \"category\": \"correctness\",\n      \"file\": \"client/src/lib/terminalViewSwitch.ts\",\n      \"line\": 55,\n      \"finding\": \"ViewCloseState.refused is never reset for the life of the mount (viewRef is created once in useTerminalSocket:229, and only `latched` is reset in connect()). After a handover's short view_switching refusals and a later successful attach, the next chat refusal starts its backoff deep in the slow tail and shows reconnectStalled at once.\",\n      \"suggestion\": \"Reset state.refused = 0 when an attach reaches 'ready' (or opens and is not closed with 4001 within the same tick), next to attemptsRef.current = 0.\"\n    },\n    {\n      \"severity\": \"low\",\n      \"category\": \"readability\",\n      \"file\": \"client/src/hooks/useTaskView.ts\",\n      \"line\": 108,\n      \"finding\": \"Leftover comment from the removed fallback: 'Compares what would be shown with what is shown (the decision, not the client-only fallback)'. The client-only fallback no longer exists (R-16b), so the comment describes code that is gone (Osmani dead-code / obsolete-comment rule, catalog M).\",\n      \"suggestion\": \"Remove the parenthesis: 'Compares what would be shown with what is shown: a switched or ineligible task shows the same either way.'\"\n    }\n  ]\n}"
+        },
+        {
+          "review_type": "code",
+          "status": "completed",
+          "findings_count": 8,
+          "findings": [
+            {
+              "severity": "medium",
+              "category": "correctness",
+              "file": "server/src/external/launch/routes.ts",
+              "line": 229,
+              "finding": "The R-17 handover is never reached when the task's chat child is live. launchRefusal (assistant-start/wiring.ts:162) answers chat_session_running whenever isLive is true, and that includes an idle chat between turns, which stays alive until idle_timeout. For a task shown as a chat with a live chat, a launch the chat cannot take works like this: chatCandidate is true, so line 113 lets it pass; reproducible is false, so line 225 is skipped; line 229 then returns 409 chat_session_running before handOverToTerminalIfChat runs. Scenario: the user writes one message in the chat, then presses Resume or Start for a custom action (or the task is in a subfolder). The answer is 'A chat is already running for this task.' The user is not told that the launch needs the terminal or how to get there, and it stays this way until the chat idles out. R-17 says this handover 'ends a live chat' and that only a running answer needs a confirmation. So the documented launch answer view_switch_needs_confirm only happens in a race. The R-17 unit test hides this: chat-target.handover.test.ts:50-60 wires no launchRefusal and pairs isLive:false with answerOpen:true, a state production never has (an open answer means the chat is live).",
+              "suggestion": "When chatCandidate holds, assistantRefusal === 'chat_session_running', and the launch will not go to the chat (not reproducible, or claim-authorized), do not answer at line 229. Fall through to the handover. It ends an idle chat, waits until it is gone, and asks for a confirmation when an answer runs. Re-apply any other refusal as now. Extend the R-17 test rig with a launchRefusal that reads the same chat.isLive. Add two cases: (a) idle live chat: view becomes terminal, the chat ends with view_switched, launch state is patched; (b) running answer: 409 view_switch_needs_confirm, nothing changed.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "client/src/lib/chatRefusalText.ts",
+              "line": 42,
+              "finding": "The chat_still_running text says 'The task is set to the terminal; try again in a moment.' Since R-16d, handover.ts:151 puts the field back on timeout and answers chat_still_running without the task. The text is now false in the normal case, and it is shown both on the View row and (new in 9f98a5c) as a launch error.",
+              "suggestion": "Use 'The chat did not stop in time, so nothing was changed. Try again in a moment.' Keep the 'set to the terminal' wording only for the rare answer that carries the stored task (the put-back failed), or drop it.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "readability",
+              "file": "client/src/lib/prewarmIssue.ts",
+              "line": 10,
+              "finding": "The prewarm route now answers 409 chat_view, chat_session_running or view_switching when the create gate itself refuses (terminal/routes.ts:242). describePrewarmFailure maps only chat_target and terminal_still_running. Every LaunchCTA and ResumeCTA prewarm refusal therefore shows raw JSON in the CTA error region, for example 'prewarm 409: {\"error\":\"view_switching\"}'. This is reachable after an R-17 adoption when a second tab switches back at the same time.",
+              "suggestion": "For codes in the client's CHAT_REFUSAL_REASONS, return errorText(code) from chatRefusalText.ts. Add a test for each code.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "client/src/pages/TaskDetailPage.tsx",
+              "line": 195,
+              "finding": "When the page mounts with a cached task that still says chat while the server already made it a terminal task (R-17), the handed-off commands are lost without any notice. Lines 196-197 call refreshTask, and the finally block deletes the sessionStorage key. Line 172 also deletes it on the chat-to-terminal flip, so the re-read mounts an idle shell with nothing dispatched while the task is stored as launched. Today this needs a caller that hands off for an existing task without writing the detail cache (for example the ScopedIteratePromptbox retry), so it is rare. The comment at lines 162-163 ('only the fall-back this effect asked for below does') also describes the removed client-only fallback (catalog M).",
+              "suggestion": "Make every handoff caller write the returned task into the detail cache, as useLaunchTask does (ScopedIteratePromptbox, useNewIssueFormSubmit, useWizardLaunch, useLaunchCampaign, useLaunchMasterRun). Or, in the chat branch, show the reload notice (requestReload) instead of dropping the launch silently. Remove the obsolete half of the comment.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "server/src/external/launch/routes.ts",
+              "line": 239,
+              "finding": "After a successful handover (view terminal stored, any chat ended), store.persist() for the launch state is not caught. A lock failure throws a 500 out of the handler. The in-memory row then holds the patched launch state, the disk holds view terminal without it, and the client gets a generic error and keeps showing the chat until something re-reads the task. The pattern existed before, but before R-17 nothing had been ended or switched at that point. The caller asked specifically about 'an ended chat with an unpatched launch'.",
+              "suggestion": "Wrap patch and persist. On failure, undo the in-memory patch and answer 409 view_not_saved (or launch_not_saved) together with the stored task, so the page follows the now-terminal view (routeLaunchResult or adoptTask) and the user can press Launch again.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "client/src/contexts/LaunchCoordinatorContext.tsx",
+              "line": 175,
+              "finding": "After an R-17 adoption the coordinator holds the commands until the new terminal socket is ready. If that socket never gets there (the same race: another tab switched back to chat, so the 4001 chat_view close repeats on backoff), the pending launch is cancelled after 30 s with reason 'timeout'. Nothing reads lastCancelReason, so the user is never told, and the task stays stored as awaiting_external_start. The coordinator behaviour is old, but R-17 makes this path reachable from the chat view.",
+              "suggestion": "Show a line when lastCancelReason becomes 'timeout' while the CTA is mounted, for example 'The terminal did not open in time; press Launch again.' At minimum, test the timeout after adoption.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "architecture",
+              "file": "server/src/external/launch/terminal-handover.ts",
+              "line": 12,
+              "finding": "The launch module imports registryHandoverChat from another route module (external/task-view/routes.ts), so route modules now depend on each other. ToTerminalDeps also carries options nobody uses: `chat` is never passed by routes.ts:236, and closeTerminalSockets is passed to switchTaskView although toTerminal never calls it (only toChat does). This is catalog A, about 2 lines.",
+              "suggestion": "Move registryHandoverChat next to switchTaskView in task-view/handover.ts (or into chat-registry.ts) and import it from there in both routes. Drop the unused `chat` option and the closeTerminalSockets argument from the terminal-direction call. Tests stay green: the toTerminal seam covers the test.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "client/e2e/flows/chat-terminal-handover.spec.ts",
+              "line": 227,
+              "finding": "R-17 requires a test that 'the commands [are] dispatched once'. The browser flow only checks that .xterm-rows contains 'haiku', which still passes if the command is typed twice (for example a coordinator dispatch plus a sessionStorage handoff). No unit test counts dispatchAutoLaunch calls on the adoption path either (chatMode.test.tsx checks only adoptTask).",
+              "suggestion": "In the browser flow, assert that the stand-in CLI received exactly one start for the session id, or count occurrences of the command line in the buffer. In chatMode.test.tsx, assert coord.dispatchAutoLaunch was called exactly once after a terminal answer with task.view terminal.",
+              "source": "code-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-20T11:10:32.505911+00:00",
+          "disposition": null,
+          "recorded_by": "code-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": null,
+          "model_tier": "opus",
+          "verdict": "pass",
+          "reviewed_commit": "ccc65960cf42964b0c5da46618b1db30bd37352f",
+          "reviewer_notes": "Architecture rules: .shipwright/agent_docs/conventions.md has no shipwright:architecture-rules block, so no declared rules were checked. I checked CLAUDE.md rule 1, rule 19 and DO-NOT #5 by hand. This was a read-only review with no shell: no tests ran and behavior_snapshot was not run. Round-3 items I confirmed as fixed: (1) R-17 handover in the launch route; (2) adopt() passes adopting=true, which skips only the shown-as-chat verdict (chat-live and handover still apply); (3) chat_view is mapped through isChatGateReason in prewarm, paste-image and start-route, and chatWire and chatRefusalText carry it; (4) createRefusalOf still answers from the last known setting when the fresh read fails; (5) refused is reset on ready (useTerminalSocket.ts:380); (6) the useTaskView comment is reworded. No fallBackToTerminal, fellBackFor or prewarm carve-out is left. Things I checked and found sound: the adopting flag is set only by PtyManager.adopt(). spawn() and refusesShellCreate() neve […truncated]",
+          "payload_sha256": "b6a0b73b3d33d2034d8027ee98a32f37f5661596cfb5331eb07a08472ccddce2",
+          "payload_reviewed_commit": "ccc65960cf42964b0c5da46618b1db30bd37352f"
+        },
+        {
+          "review_type": "code",
+          "status": "completed",
+          "findings_count": 4,
+          "findings": [
+            {
+              "severity": "medium",
+              "category": "correctness",
+              "file": "client/src/hooks/useLaunchTimeoutNotice.ts",
+              "line": 14,
+              "finding": "A second launch timeout in a row is silent. The notice fires only when `lastCancelReason` changes. `dispatchAutoLaunch` (LaunchCoordinatorContext.tsx:133-151) never resets the reason, so after a first timeout it stays \"timeout\". Scenario: the terminal does not get ready, the notice shows, and the user presses Launch or Resume again. The click calls onError(null), which clears the notice, then dispatches. The pending launch times out again and `cancelLaunch(\"timeout\")` sets the same value, so React bails out, the effect does not run and no notice is shown. This breaks R-18 (a launch handed to the terminal is never dropped silently).",
+              "suggestion": "Make each timeout a distinct event. Either reset `lastCancelReason` to null in `dispatchAutoLaunch` (the existing coordinator tests cover the reason values), or expose a `timeoutSeq` counter that `cancelLaunch(\"timeout\")` increments and key the effect on it. Add a test: two timeouts in a row with a click in between show the notice twice.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "server/src/external/launch/routes.ts",
+              "line": 231,
+              "finding": "The R-18 bypass (`liveChatOnly`) assumes `chat_session_running` is the only refusal pending. But the production composer `launchRefusal` (external/assistant-start/wiring.ts:161-167) returns `chat_session_running` FIRST and stops there. It hides `assistant_work_session_running`, `assistant_task_uses_start_route` and `leadwright_state_unusable`. Today that is safe only because those tasks are chat-ineligible (chat-checks.ts:48-50), so `chatCandidate` is false. Any task that is eligible for the chat but still has an assistant-work refusal would be handed to the terminal, and the hidden refusal would never be answered. That runs against \"every other refusal still answers\".",
+              "suggestion": "Check the non-chat refusals on their own. For example, split the composer into a chat refusal and a work refusal (or add a `launchRefusalExceptChat`), and allow the bypass only when the non-chat part is null. Pin it with a test that has a live chat plus an assistant-work refusal and expects the assistant code.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "client/src/components/external/TaskDetailHeader/ResumeCTA.tsx",
+              "line": 111,
+              "finding": "ResumeCTA shows `err.message` raw. A `409 view_not_saved` launch answer now carries the full stored task, so the header alert would print `HTTP 409 <url>: {\"error\":\"view_not_saved\",\"task\":{...whole task JSON...}}`. This answer is reachable on Resume when the page shows the terminal but the server sees the task as a chat (the setting was flipped to chat since mount), the handover succeeds and the launch-state write fails. LaunchCTA and LaunchFailureRecovery use `launchErrorText` only in chat view, so they have the same gap in terminal view.",
+              "suggestion": "Use `launchErrorText(err)` unconditionally in the three catch blocks. It falls back to `err.message` for unknown codes, so terminal-view messages for other errors are unchanged.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "readability",
+              "file": "server/src/external/launch/__tests__/chat-target.handover.test.ts",
+              "line": 36,
+              "finding": "The rig option `persistFailsAfterHandover` is declared and passed (line 137) but never read. The persist failure is injected by hand at line 140, so the option is dead and misleading.",
+              "suggestion": "Remove the option from the rig signature and from the call at line 137 (saves about 1 LOC, and the test keeps its own injection).",
+              "source": "code-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-20T11:34:06.871192+00:00",
+          "disposition": null,
+          "recorded_by": "code-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": null,
+          "model_tier": "opus",
+          "verdict": "pass",
+          "reviewed_commit": "ccc62fc18214b8c7b4c633f9fe6ccb5cc72d7c50",
+          "reviewer_notes": "Round-4 items checked against ccc62fc18. (1) routes.ts: the only refusal that falls through is `chat_session_running`, and only when a chat would otherwise be the target (line 113). Every other refusal answers (lines 113, 232). A reproducible chat launch still goes through runChatLaunch. Nothing is patched before the handover result is known. Patch plus persist is wrapped with an undo and answers 409 view_not_saved with the stored task. The handover test rig now derives `launchRefusal` from the same `live` flag that `endTask` clears, so it matches production liveness. (2) Client: launchRefusalTask, hasRefusalText and the cache writes in useLaunchTask onError, ScopedIteratePromptbox:135 and useNewIssueFormSubmit:207 use the correct key (detailKey = [\"external-task\", id]). They write the server's fresh answer, so there is no stale overwrite. The TaskDetailPage stored-launch re-read dispatches at most once: the entry is removed in finally after dispatch, invalidateQueries doe […truncated]",
+          "payload_sha256": "1809f31879f75fd18e21aec5341b93aa6f063000b10af5a3ad728a0b4f553338",
+          "payload_reviewed_commit": "ccc62fc18214b8c7b4c633f9fe6ccb5cc72d7c50"
+        },
+        {
+          "review_type": "code",
+          "status": "completed",
+          "findings_count": 2,
+          "findings": [
+            {
+              "severity": "medium",
+              "category": "correctness",
+              "file": "server/src/core/atomic-text-write.ts",
+              "line": 19,
+              "finding": "R-19c rename does not retry a transient Windows lock. On Windows, fs.rename (MoveFileExW with REPLACE_EXISTING) fails with EPERM, EBUSY or EACCES when a process outside Node holds the just-written temp file or the target open without FILE_SHARE_DELETE. Defender scanning the fresh .tmp file is the classic case. The old path was writeFile in place, which did not hit this. Failure scenario: the user saves Settings (for example taskView chat to terminal), the rename meets an antivirus handle, and writeTextAtomic deletes the temp file and rethrows. rmw rejects inside the lock, and PUT /api/settings returns a generic 500 with the change lost. endAllChats and noteTaskViewSetting are skipped, which is consistent, but the save fails where it used to succeed. This is the primary platform.",
+              "suggestion": "Retry the rename (and the write) on EBUSY, EPERM and EACCES with the rule-6 budget (6 attempts, 50 to 1600 ms), as core/project-registry-io.ts withFsRetry already does for the same temp-file-plus-rename persist. Add a unit test with an injected io whose rename fails with EPERM once and then succeeds.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "architecture",
+              "file": "server/src/core/atomic-text-write.ts",
+              "line": 16,
+              "finding": "This is a second temp-file-plus-rename helper beside the established one in core/project-registry-io.ts (temp name <path>.tmp-<uuid>, rename retried on a transient lock, temp unlinked on a hard failure). The new copy drops both the retry and the UUID. Its temp name `${target}.tmp-${process.pid}-${Date.now()}` is unique only because the settings route holds proper-lockfile around the write. SettingsDeps.lock is optional, so two writes in the same millisecond without the lock share one temp name: one write's rename consumes the other's file, and the other rename fails with ENOENT.",
+              "suggestion": "Use randomUUID() for the temp suffix. Make atomic-text-write.ts the shared helper, with the retry, and have project-registry-io use it, or reuse project-registry-io's helper instead of adding a parallel one (catalog D, duplication).",
+              "source": "code-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-20T12:01:05.577283+00:00",
+          "disposition": null,
+          "recorded_by": "code-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": null,
+          "model_tier": "opus",
+          "verdict": "pass",
+          "reviewed_commit": "cc853e3320cd1ca53fb8ce0e8e2cda9a152fe69a",
+          "reviewer_notes": "Checked and found no defect. (1) R-19a: chatIneligibility is used only by chat-checks.checkStart, launchFactsOf and viewFactsOf. The assistant start route, assistant-work and the launch route's launchRefusal codes (assistant_task_uses_start_route, leadwright_state_unusable, assistant_work_*) do not depend on it. The only change is that a task with claimedBy, leadTaskKind or assistantSession, which the classifier calls not_assistant, now goes to the terminal path instead of the chat. That matches the client's taskCanRunAsChat and the pty create gate. No null-valued claimedBy, leadTaskKind or assistantSession writer was found in webui or leadwright, so the `=== undefined` test cannot strand a released task. (2) R-19b: ConfirmLedger.clear runs from ChatSession.end via clearQueued, so child exit, stop, server shutdown and idle timeout all clear `awaiting`. A send while idle is confirmed at turn end even without a replay, an interrupt keeps a queued message until its own replay […truncated]",
+          "payload_sha256": "d87f3f1c050b3ac318491a6b80d2f4e966d25c559adaaee299c770eb20965909",
+          "payload_reviewed_commit": "cc853e3320cd1ca53fb8ce0e8e2cda9a152fe69a"
+        },
+        {
+          "review_type": "code",
+          "status": "completed",
+          "findings_count": 2,
+          "findings": [
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "server/src/core/atomic-text-write.ts",
+              "line": 28,
+              "finding": "The cleanup `io.unlink(tmp)` runs once with no retry, and its error is swallowed. This fails in the same case the commit targets: antivirus or another process holds the new temp file, so rename fails EPERM 6 times, then unlink also fails EPERM. A `settings.json.tmp-<uuid>` file is then left in the registry dir. Because each name is a fresh UUID, every such failure leaves one more file. Settings never break, but the 'temp removed on failure' guarantee does not hold in exactly the Windows case it was written for.",
+              "suggestion": "Wrap the cleanup in the same budget: `await withFsRetry(() => io.unlink(tmp), io.sleep).catch(() => undefined);`. Add a test where unlink fails EPERM once and the dir ends up holding only settings.json.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "server/src/core/atomic-text-write.test.ts",
+              "line": 42,
+              "finding": "No test covers a retry of the temp WRITE. The retry tests only inject errors into rename (EPERM once, EPERM always). The writeFile path is tested only with a non-retryable ENOSPC. The question asked (a partial temp write retried with EPERM and rewritten cleanly) holds in production, because fs/promises writeFile defaults to flag 'w' and truncates. No test pins that: if someone switched to an append or an open-handle write, every test would still pass.",
+              "suggestion": "Add a test: writeFile writes a partial prefix and throws EPERM on the first call, then succeeds. Assert 2 calls, target content exactly equals the new data (no leftover prefix), and no temp file is left.",
+              "source": "code-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-20T12:07:22.155736+00:00",
+          "disposition": null,
+          "recorded_by": "code-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": null,
+          "model_tier": "opus",
+          "verdict": "pass",
+          "reviewed_commit": "e5ba58c5f038584d1842b6f79716cd979c800e6e",
+          "reviewer_notes": "Checked and correct. (1) Registry behaviour and budget are unchanged. withFsRetry (project-registry-io.ts:40-52) keeps the same codes (EBUSY/EPERM/EACCES), 6 attempts and 50 to 1600 ms backoff. The new `sleep` parameter defaults to the previous setTimeout, and the three registry call sites (101, 170, 218) pass no sleep. (2) Lock hold: worst case is 50+100+200+400+800 = 1550 ms per op, so about 3.1 s for write plus rename. settingsDeps.lock is lockClaimRecordFile(p, 3) (index.ts:174) with stale 10 000 ms; proper-lockfile refreshes the lock mtime at stale/2 while held, so a 3.1 s hold cannot be stolen as stale. A contending caller with retries: 3 on proper-lockfile's default backoff waits up to about 7 s, longer than the 3.1 s hold, so it gets the lock instead of an early ELOCKED. The same 3-retry lock guards sdk-sessions and the registry, which already allowed this kind of hold. No shorter timeout found. (3) The randomUUID temp name removes the shared-temp-name race between […truncated]",
+          "payload_sha256": "e89671274b1dd1edc5254fdaffbbeb7ad98b489e7eca039c735d54e0c5773deb",
+          "payload_reviewed_commit": "e5ba58c5f038584d1842b6f79716cd979c800e6e"
+        },
+        {
+          "review_type": "code",
+          "status": "completed",
+          "findings_count": 2,
+          "findings": [
+            {
+              "severity": "medium",
+              "category": "correctness",
+              "file": "server/src/external/task-view/handover.ts",
+              "line": 140,
+              "finding": "This check also applies to the switch TO the terminal, which is the user's way out of the chat. Failure scenario: a chat child runs for task T. Leadwright's daemon then writes `claimToken`/`claimedBy` to disk outside this server; `sdk-sessions-merge.ts` takes those fields from disk. After that, (1) the client's `taskUsesChat` turns false, so the page shows the terminal pane; (2) the pty create gate still refuses a shell because a chat is live (`createRefusalOf` -> 'chat live'); (3) POST /view {view:'terminal'} answers 409 `assistant_task` at lines 140-141 and never reaches `deps.chat.endTask`. The user is stuck with no chat pane, no terminal and no switch until the chat idles out. That breaks R-6's 'A broken chat must never block the way out' and R-19a's goal ('a task the page and the pty gate treat as a terminal task can never get a chat child'). R-6 also lists 'assistant, Codex: 409' for both directions, so the code follows the letter of the spec, but for this direction it is the wrong answer. The defect predates this commit: `facts.ineligible` already refused it, and the commit only narrows the race window.",
+              "suggestion": "Apply the eligibility refusals (lines 140-141) only when view === 'chat'. For view === 'terminal', keep 404 and `task_done` and run `toTerminal`, which stores `view: 'terminal'` (harmless on an ineligible task) and ends the chat. Amend R-6 in one sentence: 'the way to the terminal refuses only a missing or closed task'. Add a test: live chat, claimToken appears, view=terminal -> 200 and chat ended.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "client/src/hooks/useTaskView.ts",
+              "line": 84,
+              "finding": "`qc.invalidateQueries` does not reject when the refetch fails: TanStack's default `throwOnError: false` resolves and keeps the old cached data. So the `.catch` in TaskDetailPage.tsx:199 never fires for a network error. `refreshTask` then answers from the stale cached task, which still says chat, so TaskDetailPage calls `requestReload()` and shows the 'settings changed, reload' notice. The stored entry was already removed at line 210, so a reload does not type the launch either. The user is told something, but it is the wrong cause (a failed re-read, not a settings change), and acting on the notice does not recover the launch. R-18 asks the page to say that the handed-over launch could not be typed.",
+              "suggestion": "After the invalidate, check `qc.getQueryState(detailKey(taskId))?.status === 'error'` (or call `qc.fetchQuery` with `throwOnError`) and return undefined/throw. In TaskDetailPage, map that case to the existing 'launch could not be typed' notice rather than `requestReload`.",
+              "source": "code-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-20T12:31:37.570054+00:00",
+          "disposition": null,
+          "recorded_by": "code-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": null,
+          "model_tier": "opus",
+          "verdict": "pass",
+          "reviewed_commit": "1fa6198a382ba157075952f6e6f40ed6f0ea9826",
+          "reviewer_notes": "Checked with no finding: point 1 (null, array, scalar and invalid JSON all answer 400 `invalid_view`); point 2 (`stopResume` in the cleanup removes the VIEW_STILL_TERMINAL listener, so a late resume cannot call `scheduleReconnect` after cancel; `connect()` resets `latched`); point 4: the entry is read and removed synchronously in `finally`, so a StrictMode double effect, a re-run on the chat->terminal flip or a second dependency change finds no entry and dispatches at most once. The async dispatch goes through the scope-bound `dispatchAutoLaunch` (dropped on a task change) and the coordinator holds it until EmbeddedTerminal/useAutoLaunch consumes it on a ready writer socket (30 s timeout, reader cancel). A parallel CTA dispatch replaces the token as before. Point 5 (`ms <= 0` -> false, so the loop refuses `terminal_still_running`; an absent preflight still counts as gone). Architecture rules block in .shipwright/agent_docs/conventions.md was not read in this pass (read-onl […truncated]",
+          "payload_sha256": "1d91941bcf462c4a23ca8f60e531e2943243fc972e49cb265c60f436d717de1d",
+          "payload_reviewed_commit": "1fa6198a382ba157075952f6e6f40ed6f0ea9826"
+        }
+      ],
+      "misfit_verdicts": [
+        {
+          "kind": "verdict",
+          "scope": "client/src/components/external/TaskCenterPane.chatslot.test.tsx::falling back to the terminal with place and portal unmounting in one commit does not throw::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/src/components/external/TaskDetailHeader/chatMode.test.tsx::a terminal answer to Start in chat view falls back to the terminal (stale view, E-3)::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/src/lib/launchResult.test.ts::a terminal answer in chat view falls back to the terminal and asks the caller to dispatch::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/src/pages/TaskDetailPage.chat.test.tsx::in chat mode a pending launch that carries commands means the server answered terminal: the page falls back to the terminal and hands it over (E-3)::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/terminal/terminal-prewarm-chat.test.ts::a stored action whose template the chat cannot reproduce launches in the terminal, so the prewarm is allowed; a reproducible one is refused::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/terminal/terminal-prewarm-chat.test.ts::a task whose folder is a subfolder of the project launches in the terminal, so the prewarm is allowed (review round 3)::FR-01.86",
+          "reason_code": "accept"
+        }
+      ]
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 4,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "boundary & contract",
+          "file": "server/src/chat/chat-checks.ts:47, server/src/chat/task-view.ts:34, server/src/external/assistant-start/assistant-task.ts:29-41",
+          "line": null,
+          "finding": "Claim under doubt: C2 / C4: the gate, the launch route, the chat start and the page agree on whether a task is shown as a chat — The server has two definitions of which tasks a chat can run. The chat start, the launch route's target choice, shownAsChat in terminal-handover.ts and the View route all use chatIneligibility (server/src/chat/chat-checks.ts:47-52). That function delegates the assistant check to classifyAssistantTask (server/src/external/assistant-start/assistant-task.ts:27-41). The new pty gate uses taskShownAsChat -> taskCanRunAsChat (server/src/chat/task-view.ts:34-37, wired at chat-wiring.ts:100), and the client uses the same field-only rule. That rule refuses any task that has claimedBy, leadTaskKind or assistantSession set. classifyAssistantTask, however, returns not_assistant for a marked task when Leadwright's state file is absent (assistant-task.ts:33) or when claimedBy names an assistant that is no longer in state.assistants and no other mark is set (assistant-task.ts:36-41). Concrete case: a row has claimedBy='x', no claimToken, and assistant 'x' was removed from Leadwright. The page decides 'terminal' (taskCanRunAsChat is false) and the gate does not see the task as shown as a chat. A reproducible Launch, however, gets chatIsCandidate=true (chat-target.ts:35) and starts a chat child (routes.ts:225-227). The page shows the reload notice (launchResult.ts:40-42) and, after the reload, still mounts the terminal. That terminal socket is refused with 4001 chat_session_running for as long as the chat lives (pty-gate-compose.ts:50). canSwitch is false (useTaskView.ts:118 requires taskCanRunAsChat), so there is no View row and no chat pane: a live chat child for a session the user cannot see or stop from the task page. Only Settings -> terminal (endAllChats) or the idle timeout ends it. The comment at chat-checks.ts:43-46 says this is 'the one definition ... so the two cannot disagree'; R-16 added a second one on the server.",
+          "suggestion": "Make chatIneligibility also refuse any marked task (claimedBy / leadTaskKind / assistantSession defined), so that it is a superset of the rule in taskCanRunAsChat. Alternatively, derive taskShownAsChat from chatIneligibility. Then add one test row per divergence case (Leadwright state absent; claimedBy not among the assistants) that asserts the gate, the launch facts and the chat start all give the same verdict.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "concurrency & ordering",
+          "file": "server/src/chat/chat-facts.ts:22-26, server/src/external/task-view/handover.ts:146-153",
+          "line": null,
+          "finding": "Claim under doubt: R-18: the launch-route handover ends only an IDLE chat and asks for a confirmation whenever an answer runs — 'An answer runs' is answerOpenOf (chat-facts.ts:22-26): status running or starting, or a pending permission, question or plan. A send to an idle chat whose child is alive writes the user message straight to stdin (chat-frames.ts:31-33, chat-session.ts:192-206) and leaves the status at idle. The status becomes running only when the CLI emits system/init (chat-reducer.ts:69). In that window (CLI pickup plus UserPromptSubmit hooks, often hundreds of ms or more) the launch-route handover reads answerOpen=false before the write (handover.ts:146) and answerOpenNow=false after it (handover.ts:150). It then calls endTask (handover.ts:153) and kills the child in the middle of the user's just-accepted turn, with no confirmation. Interleaving: tab A sends 'fix the bug' in the chat; within that window tab B, or a board card or campaign button, POSTs a non-reproducible launch for the same task. The result is liveChatOnly (routes.ts:231), then handOverToTerminalIfChat (routes.ts:239), then the kill. The View route has the same gap, but there the user clicked the switch deliberately in the tab they are watching. R-18 extends it to every launch caller.",
+          "suggestion": "Count a sent user message that the CLI has not yet acknowledged (the ledger entry from sentMessage) as an open answer in answerOpenOf. Alternatively, set the status to running synchronously in addUserMessage when no turn is queued. Pin it with a test: send to an idle live chat, then launch-route handover before init, and expect 409 view_switch_needs_confirm.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "hidden coupling & blast radius",
+          "file": "server/src/routes/settings.ts:103, server/src/core/settings-reader.ts:55-61, server/src/chat/chat-wiring.ts:62-66",
+          "line": null,
+          "finding": "Claim under doubt: C4: the last-known setting copy can never make the gate and the fresh-read paths disagree — The settings PUT writes settings.json with a plain fs/promises writeFile (index.ts:292, settings.ts:103), which truncates the file and then writes it. No reader takes the lock. readGlobalSettings returns the defaults (taskView undefined) for an empty or partial file (settings-reader.ts:55, 60-61). So any chat-side read that runs during a PUT for an unrelated field notes undefined (chat-wiring.ts:62-66). That read can be one of the reads the create paths do right before the gate (createRefusalOf at chat-facts.ts:46, prewarm facts at chat-target.ts:34). Its continuation can also land after the PUT's own note (settings.ts:119), so lastKnown stays undefined until the next read. While it does, a chat-shown task gets a shell, and a launch is treated as terminal with no handover while the page shows the chat. The page answers with the reload notice (launchResult.ts:33-36), so the launch is not dropped silently, and the next read heals the state. That keeps the severity low, but 'cannot disagree' does not hold.",
+          "suggestion": "Write settings.json atomically (temp file plus rename inside the existing lock). Alternatively, when a read returns the defaults because of an empty or unparseable file, do not call noteTaskViewSetting with them.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "concurrency & ordering",
+          "file": "server/src/routes/settings.ts:118, client/src/hooks/useTaskView.ts:118, server/src/external/launch/routes.ts:231-232",
+          "line": null,
+          "finding": "Claim under doubt: C2: no reachable state leaves the user without a working control (Settings changed by hand or by a second server process) — endAllChats runs only inside the PUT handler of the process that wrote the setting (settings.ts:118). If taskView is changed from chat to terminal by hand in settings.json, or by a second server process sharing the registry dir, a live chat keeps running in this process. After a refused terminal socket (4001 chat_session_running) the page refetches the settings and drops its freeze (useTaskView.ts:99). It then shows the terminal pane, which stays refused on backoff while the chat lives. canSwitch is false because the setting is not chat (useTaskView.ts:118), so there is no View row and no chat pane from which to end it. The only ways out are a Settings round-trip (chat, then terminal through the UI) or the chat idle timeout. A launch answers 409 chat_session_running, because liveChatOnly needs chatCandidate (routes.ts:231) and chatSelected is now false.",
+          "suggestion": "Option 1: when the gate refuses for CHAT_RUNNING on a task whose fresh effective view is terminal, and the chat has no answer open, end the chat with view_switched. Option 2: treat 'live chat on a terminal-shown task' in the launch route like liveChatOnly. Option 3: document it as accepted, because hand edits and two servers are out of scope.",
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-20T11:36:17.235866+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "ccc62fc18214b8c7b4c633f9fe6ccb5cc72d7c50",
+      "payload_sha256": "bc72caf785f5f02c0a90e7527584be0718bff3000b882290a01312747370c900",
+      "payload_reviewed_commit": "ccc62fc18214b8c7b4c633f9fe6ccb5cc72d7c50"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 5,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "client/src/hooks/useTaskView.ts — `switchView` (the `sessionStorage.removeItem` line inside `try`)",
+          "line": null,
+          "finding": "The pending-auto-launch entry is deleted before the request is sent, unconditionally, including when the switch later fails and including a switch to the chat. If a terminal→chat switch fails (network error, `chat_disabled`, timeout), a stored terminal launch has already been destroyed even though the view stayed on the terminal — the launch will never dispatch. Same for a failed chat→terminal switch: the stored chat launch is gone but the page remains a chat, so the auto-launch silently disappears.",
+          "suggestion": "Remove the key only after the route answered 200 (or, on failure, keep it — the view being left is still the shown view, so the effect in `TaskDetailPage` won't dispatch it into the wrong pane anyway once the `prevView` guard is in place).",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "server/src/external-routes-wiring.test.ts:119-122",
+          "line": null,
+          "finding": "The new test asserts that `args.ptyManager.stoppingSince`/`preflight` return exactly what the mock two lines above returns. It validates the wiring object literal, not behaviour; the mock could stop forwarding these and the test still passes as long as the mock is set.",
+          "suggestion": "Have the mock return a sentinel (e.g. `stoppingSince → 12345`) so the assertion proves the value flows through `buildExternalRoutesArgs`, or assert the production `ptyManager` methods are the ones referenced.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test / spec",
+          "file": "client/src/components/external/mission/ViewRow.tsx:7 (comment) vs. no fence test in the diff",
+          "line": null,
+          "finding": "The header comment claims \"imports nothing from components/chat/ (fence test)\" but no such fence/meta test exists in the diff. R-11's fence property is therefore unenforced.",
+          "suggestion": "Add a small meta-test (pattern of `server/src/test/task-view-readers.test.ts`) that greps `ViewRow.tsx` for `components/chat/`.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "client/src/hooks/useTaskView.ts — `setConfirmFor(r.running ?? \"answer\")",
+          "line": null,
+          "finding": "If the server ever answers `view_switch_needs_confirm` without (or with an unexpected) `running`, the client silently shows the \"running answer is stopped\" question even when the true reason was the terminal (or vice versa). The server today always sends it, but the default masks protocol drift instead of surfacing it.",
+          "suggestion": "Default to `undefined` and hide the yes/no (or show a generic text) when `running` is absent, rather than guessing \"answer\".",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "security (verify)",
+          "file": "server/src/external/task-view/routes.ts:34-41",
+          "line": null,
+          "finding": "R-6 requires the way to the terminal to sit behind the ordinary operator route guard (same posture as `/api/terminal/:id/close`). The route itself applies no guard; it relies on whatever guards the `/api/external/tasks/` family upstream, which is not visible in this diff. The chat direction explicitly adds `chatOriginAllows`, so the terminal direction's protection is implicit.",
+          "suggestion": "Confirm (or add a route-level test proving) that `POST /api/external/tasks/:id/view` with `view:\"terminal\"` is refused without operator auth, mirroring the tests that exist for `/close`.  Everything else checks out against the revised criteria: the R-2/R-15 confirmation semantics (a pty that exists always asks), R-3 serialisation with the create-gate and spawn refusals, R-4/R-5 ordering with undo-on-persist-failure, R-7 reader consolidation plus the meta-test, R-9 field mirror and drift tests, R-10/R-11 client behaviour, and the R-14 test matrix are all present and the tests assert real behaviour (the handover tests inject seams and check ordering, refusal codes, and stored state). The `COMPARES` regex was checked against the actual `taskViewOf(...) !== \"chat\"` lines in `chat/routes.ts` — it correctly does not match them (`\\b` fails inside `taskViewOf`), so the meta-test is sound.  Overall assessment: ship-as-is; the findings are refinements — the pending-launch deletion on a failed switch is the only one with real user-visible data loss and is worth fixing, the rest are test-hardening and drift-guarding.  SHIPWRIGHT_VERDICT: approve",
+          "source": "external-review"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-20T09:23:55.022534+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Findings\n\n- Category: bug\n  Severity: medium\n  File: client/src/hooks/useTaskView.ts — `switchView` (the `sessionStorage.removeItem` line inside `try`)\n  Finding: The pending-auto-launch entry is deleted **before** the request is sent, unconditionally, including when the switch later fails and including a switch **to the chat**. If a terminal→chat switch fails (network error, `chat_disabled`, timeout), a stored terminal launch has already been destroyed even though the view stayed on the terminal — the launch will never dispatch. Same for a failed chat→terminal switch: the stored chat launch is gone but the page remains a chat, so the auto-launch silently disappears.\n  Suggestion: Remove the key only after the route answered 200 (or, on failure, keep it — the view being left is still the shown view, so the effect in `TaskDetailPage` won't dispatch it into the wrong pane anyway once the `prevView` guard is in place).\n\n- Category: test\n  Severity: low\n  File: server/src/external-routes-wiring.test.ts:119-122\n  Finding: The new test asserts that `args.ptyManager.stoppingSince`/`preflight` return exactly what the mock two lines above returns. It validates the wiring object literal, not behaviour; the mock could stop forwarding these and the test still passes as long as the mock is set.\n  Suggestion: Have the mock return a sentinel (e.g. `stoppingSince → 12345`) so the assertion proves the value flows through `buildExternalRoutesArgs`, or assert the production `ptyManager` methods are the ones referenced.\n\n- Category: test / spec\n  Severity: low\n  File: client/src/components/external/mission/ViewRow.tsx:7 (comment) vs. no fence test in the diff\n  Finding: The header comment claims \"imports nothing from components/chat/ (fence test)\" but no such fence/meta test exists in the diff. R-11's fence property is therefore unenforced.\n  Suggestion: Add a small meta-test (pattern of `server/src/test/task-view-readers.test.ts`) that greps `ViewRow.tsx` for `componen […truncated]\n\n[openai] - **Category** bug · **Severity** high  \n  **File** `server/src/chat/chat-facts.ts:25`  \n  **Finding** The confirmation check captures chat status before awaiting the settings read. An idle chat can begin answering while that read is pending. The handover then uses the stale status and stops the answer without confirmation, violating AC-3.  \n  **Suggestion** Read the live status and pending requests after the settings await, once the handover owns the task, and check them immediately before writing the override. Add a test that starts a turn while the settings read is pending.\n\n- **Category** spec · **Severity** medium  \n  **File** `server/src/chat/chat-manager.ts:183`  \n  **Finding** The final spawn check reads the effective view but skips the handover set. A chat start that passed `checkStart` before a handover began can resume after the final settings await and spawn during a handover to Chat. This can occur while `toChat` is awaiting preflight with no pty and no stored override, since the route accepts a request to switch an already-chat task to Chat.  \n  **Suggestion** Check `isHandingOver` immediately before `this.launch` and return `view_switching`. Test a start that reaches the final settings await before the handover takes the task.\n\n- **Category** bug · **Severity** medium  \n  **File** `server/src/external/task-view/handover.ts:120`  \n  **Finding** The 10-second deadline starts after `pty.kill` resolves, and the polling loop awaits each `preflight` probe before checking the clock. A slow kill or probe can exceed the deadline and keep the task in the handover set. A probe that eventually succeeds can even allow the switch after the deadline.  \n  **Suggestion** Apply one deadline to teardown and probing, and return `terminal_still_running` with the override intact if it expires. Test with an unresolved kill or preflight promise.\n\n- **Category** spec · **Severity** medium  \n  **File** `client/src/hooks/useTaskView.ts:88`  \n  **Finding** `canSwitc […truncated]",
+      "verdicts": {
+        "openai": "revise",
+        "glm": "approve"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-20T11:07:07.985753+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "ccc65960cf42964b0c5da46618b1db30bd37352f",
+      "payload_sha256": "e5561dbe7905d63ca4b6c46b0ec6d53666236cfb34e6cccbdcb4332d8c1fa09a",
+      "payload_reviewed_commit": "ccc65960cf42964b0c5da46618b1db30bd37352f",
+      "superseded": [
+        {
+          "review_type": "spec",
+          "status": "not_run",
+          "findings_count": 1,
+          "findings": [
+            {
+              "severity": null,
+              "category": "contradiction",
+              "file": "server/src/external/task-view/handover.ts:120",
+              "line": null,
+              "finding": "The spec names one signal (lastInputAt) and promises two results from it, and the code shows the signal delivers neither reliably. (a) An unused shell does get asked. pty-manager.ts:655 sets lastInputAt for every WS data frame from the operator path (ws-upgrade-handler.ts:687), and that includes xterm.js's automatic replies (cursor-position and device-attribute answers). Only mouse reports are kept out (writeMouseReport, pty-manager.ts:667). A fresh shell on ConPTY or PSReadLine is asked for its cursor position at start, so the 'unused shell needs none' case asks anyway. The builder's phone browser test admits this: it accepts both outcomes (chat-terminal-handover.spec.ts:175-177), so no browser test proves R-2's no-question case. (b) A Claude session started with Launch or Resume and never typed into counts as 'unused'. The auto-execute frame carries launch:true and is written with from='server' (ws-upgrade-handler.ts:687), which leaves lastInputAt alone (pty-manager.ts:655). Whether AC-5's confirmation appears for a running Claude therefore depends on terminal chatter, not on the session. When no auto-reply has happened, the switch to the chat kills a running Claude without asking. The code follows R-2's literal predicate, so this is a contradiction inside the spec, and the decision belongs to a person. Recommendation: amend R-2 to 'a pty exists -> confirmation' and drop the unused-shell exception. That is the safe side, it closes the launch gap, and it matches what the operator sees on Windows anyway. Alternative: keep the exception, but count launch frames as input and exclude terminal auto-replies. That needs a filter like the one for mouse reports. — spec: .shipwright/planning/iterate/2026-12-20-chat-terminal-handover.md:L69 (R-2: 'running: \"terminal\" when a pty exists that has received input (lastInputAt(taskId) !== null); an unused shell needs none') together with L46 (AC-5: 'with a terminal session running ... a confirmation says that the terminal session is stopped')",
+              "suggestion": ".shipwright/planning/iterate/2026-12-20-chat-terminal-handover.md:L69 (R-2: 'running: \"terminal\" when a pty exists that has received input (lastInputAt(taskId) !== null); an unused shell needs none') together with L46 (AC-5: 'with a terminal session running ... a confirmation says that the terminal session is stopped')",
+              "source": "spec-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-20T09:22:51.402280+00:00",
+          "disposition": "closed by reason_code stage-1-rejected",
+          "recorded_by": "spec-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": "{\n  \"stage\": \"spec-compliance\",\n  \"verdict\": \"REJECT\",\n  \"reviewed_commit\": \"c38addfb5a6c1bb1da9135d71cdf0bbf2e486892\",\n  \"spec_citations\": [\n    {\n      \"spec_ref\": \".shipwright/planning/iterate/2026-12-20-chat-terminal-handover.md:L69 (R-2: 'running: \\\"terminal\\\" when a pty exists that has received input (lastInputAt(taskId) !== null); an unused shell needs none') together with L46 (AC-5: 'with a terminal session running ... a confirmation says that the terminal session is stopped')\",\n      \"divergence\": \"The spec names one signal (lastInputAt) and promises two results from it, and the code shows the signal delivers neither reliably. (a) An unused shell does get asked. pty-manager.ts:655 sets lastInputAt for every WS data frame from the operator path (ws-upgrade-handler.ts:687), and that includes xterm.js's automatic replies (cursor-position and device-attribute answers). Only mouse reports are kept out (writeMouseReport, pty-manager.ts:667). A fresh shell on ConPTY or PSReadLine is asked for its cursor position at start, so the 'unused shell needs none' case asks anyway. The builder's phone browser test admits this: it accepts both outcomes (chat-terminal-handover.spec.ts:175-177), so no browser test proves R-2's no-question case. (b) A Claude session started with Launch or Resume and never typed into counts as 'unused'. The auto-execute frame carries launch:true and is written with from='server' (ws-upgrade-handler.ts:687), which leaves lastInputAt alone (pty-manager.ts:655). Whether AC-5's confirmation appears for a running Claude therefore depends on terminal chatter, not on the session. When no auto-reply has happened, the switch to the chat kills a running Claude without asking. The code follows R-2's literal predicate, so this is a contradiction inside the spec, and the decision belongs to a person. Recommendation: amend R-2 to 'a pty exists -> confirmation' and drop the unused-shell exception. That is the safe side, it closes the launch gap, and it matches what the operator sees on Windows anyway. Alternative: keep the exception, but count launch frames as input and exclude terminal auto-replies. That needs a filter like the one for mouse reports.\",\n      \"diff_location\": \"server/src/external/task-view/handover.ts:120\",\n      \"kind\": \"contradiction\"\n    }\n  ],\n  \"summary\": \"Everything else matches the spec. 8 of 9 criteria (AC-1 to AC-4 and AC-6 to AC-9) and R-1, R-3 to R-14 are present and faithful, and tests prove them. AC-5 and R-2 are blocked by the contradiction above, whose decision belongs to a person. Code-reviewer not invoked.\\n\\nCOVERAGE (implementation -> proving test):\\n- AC-1: ViewRow in MissionInfoPanel's Environment section (MissionInfoPanel.tsx:108). Tests: ViewRow.test.tsx 'three mounted panels show the same view...', e2e phone test (44 px check), e2e desktop test.\\n- AC-2: handover.ts toTerminal plus TaskCenterPane swapping panes. Tests: e2e 'a quiet chat goes to the terminal and back', TaskDetailPage.view.test 'swaps the chat for the terminal and back'. Header Launch and Resume read the context view (LaunchCTA.tsx:69, ResumeCTA.tsx:72), but no browser test clicks Launch after a switch.\\n- AC-3: chat-facts.ts:29 (answerOpen) and handover.ts:109. Tests: e2e 'a running answer asks first', handover.integration.test 'a running chat is a confirmation question'.\\n- AC-4: e2e (reload, second tab, Mission activity feed), TaskDetailPage.view.test.\\n- AC-5: see the citation. The e2e test proves only the typed-shell case.\\n- AC-6: launchFacts effective view (chat-facts.ts:15), checkStart:74, chat-manager.ts:183, chat routes 409 (routes.ts:49/57). Tests: handover.integration.test criterion 6, chat/routes.test '409 task_view_terminal before the upgrade', chat-manager.view.test.\\n- AC-7: TaskCenterPane.openInTerminal plus fallback. Tests: e2e AC-7, TaskCenterPane.view.test.\\n- AC-8: handover.ts:95-100, 123, 124. Tests: handover.test R-6 cases and timeouts, e2e closed task, useTaskView.switch.test 'a  […truncated]",
+          "model_tier": "opus",
+          "reason_code": "stage-1-rejected",
+          "verdict": "reject",
+          "reviewed_commit": "c38addfb5a6c1bb1da9135d71cdf0bbf2e486892",
+          "payload_sha256": "1b4cc17a8f73b90e89487861b7be350b9ced8ad740e0d32889ba6cdb2cd5a489",
+          "payload_reviewed_commit": "c38addfb5a6c1bb1da9135d71cdf0bbf2e486892",
+          "rejection_reply": "{\n  \"stage\": \"spec-compliance\",\n  \"verdict\": \"REJECT\",\n  \"reviewed_commit\": \"c38addfb5a6c1bb1da9135d71cdf0bbf2e486892\",\n  \"spec_citations\": [\n    {\n      \"spec_ref\": \".shipwright/planning/iterate/2026-12-20-chat-terminal-handover.md:L69 (R-2: 'running: \\\"terminal\\\" when a pty exists that has received input (lastInputAt(taskId) !== null); an unused shell needs none') together with L46 (AC-5: 'with a terminal session running ... a confirmation says that the terminal session is stopped')\",\n      \"divergence\": \"The spec names one signal (lastInputAt) and promises two results from it, and the code shows the signal delivers neither reliably. (a) An unused shell does get asked. pty-manager.ts:655 sets lastInputAt for every WS data frame from the operator path (ws-upgrade-handler.ts:687), and that includes xterm.js's automatic replies (cursor-position and device-attribute answers). Only mouse reports are kept out (writeMouseReport, pty-manager.ts:667). A fresh shell on ConPTY or PSReadLine is asked for its cursor position at start, so the 'unused shell needs none' case asks anyway. The builder's phone browser test admits this: it accepts both outcomes (chat-terminal-handover.spec.ts:175-177), so no browser test proves R-2's no-question case. (b) A Claude session started with Launch or Resume and never typed into counts as 'unused'. The auto-execute frame carries launch:true and is written with from='server' (ws-upgrade-handler.ts:687), which leaves lastInputAt alone (pty-manager.ts:655). Whether AC-5's confirmation appears for a running Claude therefore depends on terminal chatter, not on the session. When no auto-reply has happened, the switch to the chat kills a running Claude without asking. The code follows R-2's literal predicate, so this is a contradiction inside the spec, and the decision belongs to a person. Recommendation: amend R-2 to 'a pty exists -> confirmation' and drop the unused-shell exception. That is the safe side, it closes the launch gap, and it matches what the operator sees on Windows anyway. Alternative: keep the exception, but count launch frames as input and exclude terminal auto-replies. That needs a filter like the one for mouse reports.\",\n      \"diff_location\": \"server/src/external/task-view/handover.ts:120\",\n      \"kind\": \"contradiction\"\n    }\n  ],\n  \"summary\": \"Everything else matches the spec. 8 of 9 criteria (AC-1 to AC-4 and AC-6 to AC-9) and R-1, R-3 to R-14 are present and faithful, and tests prove them. AC-5 and R-2 are blocked by the contradiction above, whose decision belongs to a person. Code-reviewer not invoked.\\n\\nCOVERAGE (implementation -> proving test):\\n- AC-1: ViewRow in MissionInfoPanel's Environment section (MissionInfoPanel.tsx:108). Tests: ViewRow.test.tsx 'three mounted panels show the same view...', e2e phone test (44 px check), e2e desktop test.\\n- AC-2: handover.ts toTerminal plus TaskCenterPane swapping panes. Tests: e2e 'a quiet chat goes to the terminal and back', TaskDetailPage.view.test 'swaps the chat for the terminal and back'. Header Launch and Resume read the context view (LaunchCTA.tsx:69, ResumeCTA.tsx:72), but no browser test clicks Launch after a switch.\\n- AC-3: chat-facts.ts:29 (answerOpen) and handover.ts:109. Tests: e2e 'a running answer asks first', handover.integration.test 'a running chat is a confirmation question'.\\n- AC-4: e2e (reload, second tab, Mission activity feed), TaskDetailPage.view.test.\\n- AC-5: see the citation. The e2e test proves only the typed-shell case.\\n- AC-6: launchFacts effective view (chat-facts.ts:15), checkStart:74, chat-manager.ts:183, chat routes 409 (routes.ts:49/57). Tests: handover.integration.test criterion 6, chat/routes.test '409 task_view_terminal before the upgrade', chat-manager.view.test.\\n- AC-7: TaskCenterPane.openInTerminal plus fallback. Tests: e2e AC-7, TaskCenterPane.view.test.\\n- AC-8: handover.ts:95-100, 123, 124. Tests: handover.test R-6 cases and timeouts, e2e closed task, useTaskView.switch.test 'a refusal names the reason'.\\n- AC-9: canSwitch needs the frozen setting to be chat. Tests: e2e AC-9, ViewRow.test, useTaskView.switch.test.\\n- R-1: no ledger write; AFTER_TERMINAL_TEXT. Test: ChatPane.view.test.\\n- R-3: handover-set plus pty-gate-compose:41/53 plus checkStart:69. Tests: handover.test 'second switch gets view_switching', pty-gate-handover.test, chat-manager.view.test.\\n- R-4 and R-5: order, undo on a failed write, chat_still_running carrying the task, a repeat re-runs the end. Tests: handover.test (all cases).\\n- R-6: tested. R-7: meta-test task-view-readers.test plus the prewarm assertion in handover.integration.test:36.\\n- R-8: codes in both mirrors plus refusal texts, with a refresh on task_view_terminal or view_switched. Test: ChatPane.view.test.\\n- R-9: task-view-field.ts plus task-view-field-mirror.test.\\n- R-10: TaskDetailPage.view.test (the pending launch is not dispatched), useTaskView.switch.test.\\n- R-11 to R-14: tested.\\n\\nBUILDER DEPARTURES:\\n(1) terminal_still_running is named by R-5 itself. view_not_saved is a route-only code with text (chatRefusalText.ts:85). Both are consistent with the spec.\\n(2) Undoing the write on any persist failure matches R-14 ('persist failure leaves the view unchanged in both directions').\\n(3) A chat in 'starting' counting as a running answer is faithful: a start only follows a sent message.\\n(4) The way to the terminal is accepted when Settings say Terminal. R-5 limits chat_disabled to the way to the chat, and the row is hidden under Terminal (AC-9). Consistent with the spec.\\n(5) Confirmed as described, and it is the REJECT above. lastInputAt is set by terminal auto-replies, so 'an unused shell needs none' does not hold in practice. Launch and Resume frames do not set it at all.\\n\\nTESTS THAT ASSERT LESS THAN THEIR NAME (fix along with the REJECT):\\n- handover.integration.test.ts:69 uses `?? \\\"view_switched\\\"`, so the assertion passes vacuously when the session is gone. It does not prove the end reason.\\n- TaskCenterPane.view.test.tsx:74 'from the Mission tab a left chat still shows the workspace' renders place=home and asserts showWorkspace was NOT called. The Mission case is never exercised.\\n- handover.test.ts:68 'a message arriving between the store and the chat exit is refused' sends no message. It only checks that the field already says terminal when endTask runs. The refusal itself is proven separately in chat-manager.view.test.ts:36.\\n- chat-terminal-handover.spec.ts:175-177 (phone) accepts both 'asks' and 'does not ask'.\"\n}"
+        },
+        {
+          "review_type": "spec",
+          "status": "completed",
+          "findings_count": 0,
+          "findings": [],
+          "provider": null,
+          "completed_at": "2026-12-20T09:22:51.860448+00:00",
+          "disposition": null,
+          "recorded_by": "spec-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": null,
+          "model_tier": "opus",
+          "verdict": "pass",
+          "reviewed_commit": "493c90b129174c19da5a1e20f92dab1e866830d1",
+          "payload_sha256": "6a0f9c7154fdb2117159f9d2e87df4d58853f2d1f8efe884a0fb815844ced232",
+          "payload_reviewed_commit": "493c90b129174c19da5a1e20f92dab1e866830d1"
+        },
+        {
+          "review_type": "spec",
+          "status": "not_run",
+          "findings_count": 1,
+          "findings": [
+            {
+              "severity": null,
+              "category": "contradiction",
+              "file": "client/src/lib/launchResult.ts:26-29; server/src/terminal/pty-gate-compose.ts:48; server/src/external/launch/routes.ts:222-239; server/src/external/launch/chat-target.ts:49-59; server/src/terminal/routes.ts:212,242",
+              "line": null,
+              "finding": "The spec now contradicts itself, and the code follows R-16 literally into a dead end. 'Shown as a chat' is decided from the task fields only (setting, view, runtime, claim, lead and assistant markers). The launch target is decided per launch, and the server still sends a launch of such a task to the terminal when the chat cannot reproduce it: routes.ts:222 takes the chat only when branchResult.start?.reproducible === true. That excludes a custom action template that is not reproducible, and a task whose folder is not the project folder (action-substitution-branch.ts:197). The route then patches the task to state awaiting_external_start with launchedAt set (action-substitution-branch.ts:186-188) and answers target terminal with commands (routes.ts:232-239). The client no longer has a fallback: routeLaunchResult re-reads the task and types nothing (launchResult.ts:26-29). The task is still shown as a chat, and the create gate refuses every new shell for it with chat_view (pty-gate-compose.ts:48; the WS upgrade closes with 4001 via chat-refused-upgrade.ts). The launch therefore runs nowhere and the task stays 'Awaiting launch'. The prewarm route is affected the same way: chatRefusesPrewarm (chat-target.ts:44-58) still allows the prewarm for exactly these tasks, the gate then throws PtyCreateRefusedError('chat_view'), and terminal/routes.ts:242 does not map that reason, so the answer is 400 pty_spawn_rejected. Neither R-16 nor anything else in the spec says what should happen when the server picks the terminal for a task the page shows as a chat. Under E-7 that case went through the client fallback, which R-16 removed. Both obvious fixes collide with another binding line, so a person has to decide. Option 1: the launch route stores view: 'terminal' whenever it picks the terminal for a chat-shown task, which contradicts E-1 'the only code that writes the field'. Option 2: the launch route refuses such a launch with a named code instead of answering terminal, which changes unit 3's launch contract. The expected resolution is an R-17 that picks one, plus a server test for a non-reproducible launch of a chat-shown task. — spec: .shipwright/planning/iterate/2026-12-20-chat-terminal-handover.md:L86-L87 (R-16a 'refuses to CREATE a shell for a task that is shown as a chat', mirroring the client's taskUsesChat in full; R-16b 'fallBackToTerminal / fellBackFor are removed'), against L15 ('He must never be blocked when the chat fails for a task'), L58 (E-7: 'fallBackToTerminal stays for the launch-result tie-break') and the unit-3 launch rule still in force (server/src/external/launch/chat-target.ts:6-10: a caller 'cannot leave a task Awaiting launch with nothing running')",
+              "suggestion": ".shipwright/planning/iterate/2026-12-20-chat-terminal-handover.md:L86-L87 (R-16a 'refuses to CREATE a shell for a task that is shown as a chat', mirroring the client's taskUsesChat in full; R-16b 'fallBackToTerminal / fellBackFor are removed'), against L15 ('He must never be blocked when the chat fails for a task'), L58 (E-7: 'fallBackToTerminal stays for the launch-result tie-break') and the unit-3 launch rule still in force (server/src/external/launch/chat-target.ts:6-10: a caller 'cannot leave a task Awaiting launch with nothing running')",
+              "source": "spec-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-20T10:37:48.655879+00:00",
+          "disposition": "closed by reason_code stage-1-rejected",
+          "recorded_by": "spec-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": "{\n  \"stage\": \"spec-compliance\",\n  \"reviewed_commit\": \"c58014d07fcb96f4fbb398af8cc3854ebf18f665\",\n  \"verdict\": \"REJECT\",\n  \"spec_citations\": [\n    {\n      \"spec_ref\": \".shipwright/planning/iterate/2026-12-20-chat-terminal-handover.md:L86-L87 (R-16a 'refuses to CREATE a shell for a task that is shown as a chat', mirroring the client's taskUsesChat in full; R-16b 'fallBackToTerminal / fellBackFor are removed'), against L15 ('He must never be blocked when the chat fails for a task'), L58 (E-7: 'fallBackToTerminal stays for the launch-result tie-break') and the unit-3 launch rule still in force (server/src/external/launch/chat-target.ts:6-10: a caller 'cannot leave a task Awaiting launch with nothing running')\",\n      \"divergence\": \"The spec now contradicts itself, and the code follows R-16 literally into a dead end. 'Shown as a chat' is decided from the task fields only (setting, view, runtime, claim, lead and assistant markers). The launch target is decided per launch, and the server still sends a launch of such a task to the terminal when the chat cannot reproduce it: routes.ts:222 takes the chat only when branchResult.start?.reproducible === true. That excludes a custom action template that is not reproducible, and a task whose folder is not the project folder (action-substitution-branch.ts:197). The route then patches the task to state awaiting_external_start with launchedAt set (action-substitution-branch.ts:186-188) and answers target terminal with commands (routes.ts:232-239). The client no longer has a fallback: routeLaunchResult re-reads the task and types nothing (launchResult.ts:26-29). The task is still shown as a chat, and the create gate refuses every new shell for it with chat_view (pty-gate-compose.ts:48; the WS upgrade closes with 4001 via chat-refused-upgrade.ts). The launch therefore runs nowhere and the task stays 'Awaiting launch'. The prewarm route is affected the same way: chatRefusesPrewarm (chat-target.ts:44-58) still allows the prewarm for exactly these tasks, the gate then throws PtyCreateRefusedError('chat_view'), and terminal/routes.ts:242 does not map that reason, so the answer is 400 pty_spawn_rejected. Neither R-16 nor anything else in the spec says what should happen when the server picks the terminal for a task the page shows as a chat. Under E-7 that case went through the client fallback, which R-16 removed. Both obvious fixes collide with another binding line, so a person has to decide. Option 1: the launch route stores view: 'terminal' whenever it picks the terminal for a chat-shown task, which contradicts E-1 'the only code that writes the field'. Option 2: the launch route refuses such a launch with a named code instead of answering terminal, which changes unit 3's launch contract. The expected resolution is an R-17 that picks one, plus a server test for a non-reproducible launch of a chat-shown task.\",\n      \"diff_location\": \"client/src/lib/launchResult.ts:26-29; server/src/terminal/pty-gate-compose.ts:48; server/src/external/launch/routes.ts:222-239; server/src/external/launch/chat-target.ts:49-59; server/src/terminal/routes.ts:212,242\",\n      \"kind\": \"contradiction\"\n    }\n  ],\n  \"summary\": \"R-16 (a) to (f) are each present with a proving test. (a) taskShownAsChat (task-view.ts:43-48) mirrors the client's taskUsesChat and taskCanRunAsChat; task-view-shown-mirror.test.ts evaluates the client source on 12 cases, and pty-gate-shown-as-chat.test.ts covers refusal, an existing pty being attachable, Codex and assistant tasks, a switched task and the terminal setting. (b) No fallBackToTerminal remains (useTaskView.switch.test.tsx:72). Open in terminal and onUnsupported both call switchView (TaskCenterPane.tsx:52-58). (c) A chat-reason refusal gets close 4001 plus the reason (chat-refused-upgrade.ts, wired at terminal/routes.ts:503; done and launch_failed keep their replay). The client backs off via onViewClose, re-reads the task, and drops a frozen terminal setting when the server's s […truncated]",
+          "model_tier": "opus",
+          "reason_code": "stage-1-rejected",
+          "verdict": "reject",
+          "reviewed_commit": "c58014d07fcb96f4fbb398af8cc3854ebf18f665",
+          "payload_sha256": "7d4fce2a2a2d4e2e5dbb14bae06baeebe0c7dcf501f14a007b72a1099fc311a6",
+          "payload_reviewed_commit": "c58014d07fcb96f4fbb398af8cc3854ebf18f665",
+          "rejection_reply": "{\n  \"stage\": \"spec-compliance\",\n  \"reviewed_commit\": \"c58014d07fcb96f4fbb398af8cc3854ebf18f665\",\n  \"verdict\": \"REJECT\",\n  \"spec_citations\": [\n    {\n      \"spec_ref\": \".shipwright/planning/iterate/2026-12-20-chat-terminal-handover.md:L86-L87 (R-16a 'refuses to CREATE a shell for a task that is shown as a chat', mirroring the client's taskUsesChat in full; R-16b 'fallBackToTerminal / fellBackFor are removed'), against L15 ('He must never be blocked when the chat fails for a task'), L58 (E-7: 'fallBackToTerminal stays for the launch-result tie-break') and the unit-3 launch rule still in force (server/src/external/launch/chat-target.ts:6-10: a caller 'cannot leave a task Awaiting launch with nothing running')\",\n      \"divergence\": \"The spec now contradicts itself, and the code follows R-16 literally into a dead end. 'Shown as a chat' is decided from the task fields only (setting, view, runtime, claim, lead and assistant markers). The launch target is decided per launch, and the server still sends a launch of such a task to the terminal when the chat cannot reproduce it: routes.ts:222 takes the chat only when branchResult.start?.reproducible === true. That excludes a custom action template that is not reproducible, and a task whose folder is not the project folder (action-substitution-branch.ts:197). The route then patches the task to state awaiting_external_start with launchedAt set (action-substitution-branch.ts:186-188) and answers target terminal with commands (routes.ts:232-239). The client no longer has a fallback: routeLaunchResult re-reads the task and types nothing (launchResult.ts:26-29). The task is still shown as a chat, and the create gate refuses every new shell for it with chat_view (pty-gate-compose.ts:48; the WS upgrade closes with 4001 via chat-refused-upgrade.ts). The launch therefore runs nowhere and the task stays 'Awaiting launch'. The prewarm route is affected the same way: chatRefusesPrewarm (chat-target.ts:44-58) still allows the prewarm for exactly these tasks, the gate then throws PtyCreateRefusedError('chat_view'), and terminal/routes.ts:242 does not map that reason, so the answer is 400 pty_spawn_rejected. Neither R-16 nor anything else in the spec says what should happen when the server picks the terminal for a task the page shows as a chat. Under E-7 that case went through the client fallback, which R-16 removed. Both obvious fixes collide with another binding line, so a person has to decide. Option 1: the launch route stores view: 'terminal' whenever it picks the terminal for a chat-shown task, which contradicts E-1 'the only code that writes the field'. Option 2: the launch route refuses such a launch with a named code instead of answering terminal, which changes unit 3's launch contract. The expected resolution is an R-17 that picks one, plus a server test for a non-reproducible launch of a chat-shown task.\",\n      \"diff_location\": \"client/src/lib/launchResult.ts:26-29; server/src/terminal/pty-gate-compose.ts:48; server/src/external/launch/routes.ts:222-239; server/src/external/launch/chat-target.ts:49-59; server/src/terminal/routes.ts:212,242\",\n      \"kind\": \"contradiction\"\n    }\n  ],\n  \"summary\": \"R-16 (a) to (f) are each present with a proving test. (a) taskShownAsChat (task-view.ts:43-48) mirrors the client's taskUsesChat and taskCanRunAsChat; task-view-shown-mirror.test.ts evaluates the client source on 12 cases, and pty-gate-shown-as-chat.test.ts covers refusal, an existing pty being attachable, Codex and assistant tasks, a switched task and the terminal setting. (b) No fallBackToTerminal remains (useTaskView.switch.test.tsx:72). Open in terminal and onUnsupported both call switchView (TaskCenterPane.tsx:52-58). (c) A chat-reason refusal gets close 4001 plus the reason (chat-refused-upgrade.ts, wired at terminal/routes.ts:503; done and launch_failed keep their replay). The client backs off via onViewClose, re-reads the task, and drops a frozen terminal setting when the server's setting differs (useTaskView.ts:97-98). EmbeddedTerminal is keyed on task.view (TaskCenterPane.tsx:96). (d) On a timeout the field is put back and the answer is 409 without the task; the task is carried only when putting it back fails (handover.ts:148-151, handover.races.test.ts:120-139, handover.test.ts:88-97). (e) Sockets are untracked on close and error and empty keys are dropped (ws-sockets.ts:27-33, ws-sockets.test.ts:52-66). (f) A real pty with a real child is killed via PtyManager.kill, and the test fails in CI when the binary is missing (pty-kill-children.test.ts). The last-known setting copy is not stale in a harmful way. The settings PUT notes it after a successful write (routes/settings.ts:119). Every chat-side read notes it. The WS upgrade awaits a fresh read before it decides (chat-wiring.ts:101), and the prewarm reads fresh through the launch facts. Before the boot priming resolves, the copy is undefined, which fails open toward a shell only for that moment, and the upgrade path re-reads anyway. Under Terminal no task is shown as a chat, so AC-9 is unaffected. AC 1-9 and R-1 to R-15 still hold after b162f5740, 878c324ff and c58014d07; AC-7 now always goes through the route. No test asserts less than its name. REJECT for one contradiction inside the spec: R-16's removal of the launch tie-break, together with the shell refusal, leaves a non-reproducible launch of a task shown as a chat with nowhere to run. A person must decide; the code-reviewer is not invoked.\"\n}"
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-20T08:23:45.908512+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-20T08:11:10.486733+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

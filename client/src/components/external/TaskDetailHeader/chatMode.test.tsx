@@ -6,7 +6,7 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 
-import { LaunchCoordinatorProvider } from "../../../contexts/LaunchCoordinatorContext";
+import { LaunchCoordinatorProvider, useLaunchCoordinator } from "../../../contexts/LaunchCoordinatorContext";
 import { TaskViewContext } from "../../../contexts/TaskViewContext";
 import type { ExternalTask } from "../../../lib/externalApi";
 import { LaunchCTA } from "./LaunchCTA";
@@ -19,7 +19,7 @@ function wrap(view: "chat" | "terminal" | "pending", ui: React.ReactNode) {
   const qc = new QueryClient();
   return render(
     <MemoryRouter><QueryClientProvider client={qc}><LaunchCoordinatorProvider scopeKey="t1">
-      <TaskViewContext.Provider value={{ view, settingChanged: false, fallBackToTerminal: () => undefined, showWorkspace: () => undefined, requestReload: () => undefined }}>{ui}</TaskViewContext.Provider>
+      <TaskViewContext.Provider value={{ view, settingChanged: false, showWorkspace: () => undefined, requestReload: () => undefined }}>{ui}</TaskViewContext.Provider>
     </LaunchCoordinatorProvider></QueryClientProvider></MemoryRouter>,
   );
 }
@@ -43,7 +43,7 @@ describe("Start and Resume in chat mode (FR-01.86 unit 3)", () => {
     const showWorkspace = vi.fn();
     render(
       <MemoryRouter><QueryClientProvider client={new QueryClient()}><LaunchCoordinatorProvider scopeKey="t1">
-        <TaskViewContext.Provider value={{ view: "chat", settingChanged: false, fallBackToTerminal: () => undefined, showWorkspace, requestReload: () => undefined }}>
+        <TaskViewContext.Provider value={{ view: "chat", settingChanged: false, showWorkspace, requestReload: () => undefined }}>
           <LaunchCTA task={task} onError={() => undefined} />
         </TaskViewContext.Provider>
       </LaunchCoordinatorProvider></QueryClientProvider></MemoryRouter>,
@@ -56,19 +56,19 @@ describe("Start and Resume in chat mode (FR-01.86 unit 3)", () => {
   });
 
   // @covers FR-01.86
-  it("a terminal answer to Start in chat view falls back to the terminal (stale view, E-3)", async () => {
+  it("a terminal answer to Start in chat view re-reads the task (stale view, E-3)", async () => {
     const fetchSpy = vi.fn(async () => new Response(JSON.stringify({ target: "terminal", task: {}, commands: { powershell: "a", cmd: "b", posix: "c" } }), { status: 200 }));
     globalThis.fetch = fetchSpy as unknown as typeof fetch;
-    const fallBack = vi.fn();
+    const refresh = vi.fn();
     render(
       <MemoryRouter><QueryClientProvider client={new QueryClient()}><LaunchCoordinatorProvider scopeKey="t1">
-        <TaskViewContext.Provider value={{ view: "chat", settingChanged: false, fallBackToTerminal: fallBack, showWorkspace: () => undefined, requestReload: () => undefined }}>
+        <TaskViewContext.Provider value={{ view: "chat", settingChanged: false, showWorkspace: () => undefined, requestReload: () => undefined, refreshTask: refresh }}>
           <LaunchCTA task={task} onError={() => undefined} />
         </TaskViewContext.Provider>
       </LaunchCoordinatorProvider></QueryClientProvider></MemoryRouter>,
     );
     fireEvent.click(screen.getByTestId("cta-start-task"));
-    await vi.waitFor(() => expect(fallBack).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
   });
 
   // @covers FR-01.86
@@ -78,7 +78,7 @@ describe("Start and Resume in chat mode (FR-01.86 unit 3)", () => {
     const reload = vi.fn();
     render(
       <MemoryRouter><QueryClientProvider client={new QueryClient()}><LaunchCoordinatorProvider scopeKey="t1">
-        <TaskViewContext.Provider value={{ view: "terminal", settingChanged: false, fallBackToTerminal: () => undefined, showWorkspace: () => undefined, requestReload: reload }}>
+        <TaskViewContext.Provider value={{ view: "terminal", settingChanged: false, showWorkspace: () => undefined, requestReload: reload }}>
           <LaunchCTA task={task} onError={() => undefined} />
         </TaskViewContext.Provider>
       </LaunchCoordinatorProvider></QueryClientProvider></MemoryRouter>,
@@ -142,5 +142,65 @@ describe("the stop entry of the header menu (E-24)", () => {
     const mk = (chat: boolean): HeaderMenuItemsProps => ({ ...props(chat), task: started });
     expect(headerMenuEntries(mk(false)).some((e) => e.id === "copy-resume-command")).toBe(true);
     expect(headerMenuEntries(mk(true)).some((e) => e.id === "copy-resume-command")).toBe(false);
+  });
+});
+
+describe("a launch the chat cannot take (FR-01.86 unit 4, R-17)", () => {
+  function Probe({ seen }: { seen: number[] }) {
+    const coord = useLaunchCoordinator();
+    const token = coord.pendingLaunch?.launchToken;
+    if (token !== undefined && !seen.includes(token)) seen.push(token);
+    return <span data-testid="pending">{coord.pendingLaunch ? String(coord.pendingLaunch.commands.posix) : ""}</span>;
+  }
+  const answer = (viewOfTask?: "terminal") => vi.fn(async () => new Response(JSON.stringify({ target: "terminal", task: { ...task, ...(viewOfTask ? { view: viewOfTask } : {}) }, commands: { powershell: "a", cmd: "b", posix: "run-this" } }), { status: 200 }));
+
+  // @covers FR-01.86
+  it("the answer made the task a terminal task: it is adopted and this click's commands are dispatched exactly once", async () => {
+    globalThis.fetch = answer("terminal") as unknown as typeof fetch;
+    const adoptTask = vi.fn();
+    const seen: number[] = [];
+    render(
+      <MemoryRouter><QueryClientProvider client={new QueryClient()}><LaunchCoordinatorProvider scopeKey="t1">
+        <TaskViewContext.Provider value={{ view: "chat", settingChanged: false, showWorkspace: () => undefined, requestReload: () => undefined, adoptTask }}>
+          <LaunchCTA task={task} onError={() => undefined} /><Probe seen={seen} />
+        </TaskViewContext.Provider>
+      </LaunchCoordinatorProvider></QueryClientProvider></MemoryRouter>,
+    );
+    fireEvent.click(screen.getByTestId("cta-start-task"));
+    await vi.waitFor(() => expect(screen.getByTestId("pending")).toHaveTextContent("run-this"));
+    expect(adoptTask).toHaveBeenCalledTimes(1);
+    expect(seen).toEqual([1]); // one dispatch, token 1: the coordinator counts every dispatchAutoLaunch
+    expect(screen.getAllByTestId("pending")).toHaveLength(1);
+  });
+
+  // @covers FR-01.86
+  it("the task is still shown as a chat afterwards: a visible notice is raised and nothing is dispatched", async () => {
+    globalThis.fetch = answer() as unknown as typeof fetch;
+    const requestReload = vi.fn();
+    render(
+      <MemoryRouter><QueryClientProvider client={new QueryClient()}><LaunchCoordinatorProvider scopeKey="t1">
+        <TaskViewContext.Provider value={{ view: "chat", settingChanged: false, showWorkspace: () => undefined, requestReload, adoptTask: vi.fn() }}>
+          <LaunchCTA task={task} onError={() => undefined} /><Probe seen={[]} />
+        </TaskViewContext.Provider>
+      </LaunchCoordinatorProvider></QueryClientProvider></MemoryRouter>,
+    );
+    fireEvent.click(screen.getByTestId("cta-start-task"));
+    await vi.waitFor(() => expect(requestReload).toHaveBeenCalledTimes(1));
+    expect(screen.getByTestId("pending")).toHaveTextContent("");
+  });
+
+  // @covers FR-01.86
+  it("a launch that was never typed (the pending entry times out after an adoption) says so in the CTA's error line", async () => {
+    globalThis.fetch = answer("terminal") as unknown as typeof fetch;
+    const onError = vi.fn();
+    render(
+      <MemoryRouter><QueryClientProvider client={new QueryClient()}><LaunchCoordinatorProvider scopeKey="t1" pendingTimeoutMs={60}>
+        <TaskViewContext.Provider value={{ view: "chat", settingChanged: false, showWorkspace: () => undefined, requestReload: () => undefined, adoptTask: vi.fn() }}>
+          <LaunchCTA task={task} onError={onError} />
+        </TaskViewContext.Provider>
+      </LaunchCoordinatorProvider></QueryClientProvider></MemoryRouter>,
+    );
+    fireEvent.click(screen.getByTestId("cta-start-task"));
+    await vi.waitFor(() => expect(onError).toHaveBeenCalledWith("The terminal did not open in time. Press Launch or Resume again."), { timeout: 2000 });
   });
 });

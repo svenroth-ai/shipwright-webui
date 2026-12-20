@@ -8,6 +8,7 @@ export function endText(reason: ChatEndReason): string | undefined {
     case "task_closed": return "The task was closed.";
     case "stopped": return "The chat was stopped.";
     case "idle_timeout": return "The chat was idle for too long and has been stopped.";
+    case "view_switched": return "The task was switched to the terminal, so the chat was stopped.";
     case "session_switched": return SESSION_SWITCHED_TEXT;
     default: return undefined;
   }

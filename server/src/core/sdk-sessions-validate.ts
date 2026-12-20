@@ -15,6 +15,7 @@ import { isBoardColumn } from "./board-column.js";
 import { readFixNowTriageId, readPromoteTriageLink } from "./task-triage-link.js";
 import { readTaskLeadKindFields } from "./task-lead-kind.js";
 import { readTaskAssistantSession } from "./task-assistant-session.js";
+import { readTaskView } from "./task-view-field.js";
 import { isTaskStateId } from "./task-states.js";
 import { isMissionContextAssociation } from "./mission-context/types.js";
 import type {
@@ -293,6 +294,6 @@ export function validateExternalTask(
     ...readPromoteTriageLink(r),
     ...readFixNowTriageId(r),
     ...readTaskLeadKindFields(r),
-    ...readTaskAssistantSession(r),
+    ...readTaskAssistantSession(r), ...readTaskView(r),
   };
 }

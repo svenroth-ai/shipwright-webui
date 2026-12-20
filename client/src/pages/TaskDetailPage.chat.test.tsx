@@ -8,7 +8,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { forwardRef, useImperativeHandle } from "react";
 
-vi.mock("../hooks/useExternalTasks", () => ({ useExternalTask: vi.fn() }));
+vi.mock("../hooks/useExternalTasks", () => ({ useExternalTask: vi.fn(), detailKey: (id: string) => ["external-task", id] }));
 vi.mock("../hooks/useTaskTranscript", () => ({ useTaskTranscript: vi.fn() }));
 vi.mock("../hooks/useSettings", () => ({ useSettings: vi.fn() }));
 vi.mock("../components/external/TaskDetailHeader", () => ({ TaskDetailHeader: () => <div data-testid="task-detail-header-mock" /> }));
@@ -145,14 +145,35 @@ describe("TaskDetailPage centre pane by task view", () => {
   });
 
   // @covers FR-01.86
-  it("in chat mode a pending launch that carries commands means the server answered terminal: the page falls back to the terminal and hands it over (E-3)", async () => {
+  it("a stored handed-off launch with a stale chat task: the task is re-read first, and when it is a terminal task now the launch is dispatched (R-18)", async () => {
     sessionStorage.setItem("webui:pending-auto-launch:t-123", JSON.stringify({ commands: { powershell: "a", cmd: "b", posix: "run-this" }, resume: false, ts: Date.now() }));
     setSettings({ data: { taskView: "chat" }, isError: false, isLoading: false });
-    renderPage();
+    let view: ReturnType<typeof renderPage>;
+    // The fresh task is in the query cache at once; the page itself re-renders with it only LATER. The decision is made on the data
+    // (dispatch now), not on what the page happens to show right after the re-read (the old setTimeout(0) timing would have shown the notice).
+    const spy = vi.spyOn(qc, "invalidateQueries").mockImplementation(async () => {
+      qc.setQueryData(["external-task", "t-123"], { ...baseTask, view: "terminal" });
+      setTimeout(() => { setTask({ view: "terminal" }); act(() => view.rerender(tree())); }, 80);
+    });
+    view = renderPage();
     const terminal = await screen.findByTestId("embedded-terminal-mock");
     await waitFor(() => expect(terminal).toHaveAttribute("data-pending-launch", "run-this"));
-    expect(sessionStorage.getItem("webui:pending-auto-launch:t-123")).toBeNull();
+    expect(screen.queryByTestId("task-view-reload-notice")).toBeNull();
     expect(screen.queryByTestId("chat-pane")).toBeNull();
+    spy.mockRestore();
+  });
+
+  // @covers FR-01.86
+  it("a stored handed-off launch while the task is still shown as a chat after the re-read: the reload notice appears, nothing is typed, the entry is gone", async () => {
+    sessionStorage.setItem("webui:pending-auto-launch:t-123", JSON.stringify({ commands: { powershell: "a", cmd: "b", posix: "run-this" }, resume: false, ts: Date.now() }));
+    setSettings({ data: { taskView: "chat" }, isError: false, isLoading: false });
+    const spy = vi.spyOn(qc, "invalidateQueries").mockImplementation(async () => { qc.setQueryData(["external-task", "t-123"], { ...baseTask }); }); // fresh data: still a chat
+    renderPage();
+    await screen.findByTestId("chat-pane");
+    expect(await screen.findByTestId("task-view-reload-notice")).toBeInTheDocument();
+    expect(screen.queryByTestId("embedded-terminal-mock")).toBeNull();
+    expect(sessionStorage.getItem("webui:pending-auto-launch:t-123")).toBeNull();
+    spy.mockRestore();
   });
 
   // @covers FR-01.86

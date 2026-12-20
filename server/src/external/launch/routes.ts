@@ -31,6 +31,7 @@ import { dispatchLaunchBranches } from "./branch-dispatch.js";
 import { checkClaimHolderGate } from "./claim-holder-gate.js";
 import { commandsCarryPermissionPerimeter } from "./claim-permission-perimeter-assert.js";
 import { chatIsCandidate, registryChatPort, runChatLaunch, type LaunchChatPort } from "./chat-target.js";
+import { handOverToTerminalIfChat, type ToTerminalDeps } from "./terminal-handover.js";
 import { checkMixedLaunchIntents } from "./mixed-intents-guard.js";
 import {
   applyRuntimeChokepoint,
@@ -55,9 +56,11 @@ export interface LaunchRouterDeps {
   getCodexIntegrationMode?: () => Promise<"light" | "codextender" | undefined>;
   getCodextenderPort?: () => Promise<number | undefined>;
   /** WU 4A1 — the refusal code for a task the ordinary launch must not start (an assistant's, or Leadwright's state unusable), else null. */
-  launchRefusal?: (task: ExternalTask) => string | null;
+  launchRefusal?: (task: ExternalTask, ignoreLiveChat?: boolean) => string | null;
   /** FR-01.86 unit 3 - the chat engine seen from the launch route; defaults to the installed engine. */
   chatPort?: LaunchChatPort;
+  /** FR-01.86 R-17 test seam: the handover to the terminal. */
+  toTerminal?: ToTerminalDeps["toTerminal"];
 }
 
 export function createLaunchRouter(deps: LaunchRouterDeps): Hono {
@@ -106,7 +109,8 @@ export function createLaunchRouter(deps: LaunchRouterDeps): Hono {
     // FR-01.86 (E-2): the target is decided BEFORE the refusal check - a live chat is no refusal for a launch that goes to the chat.
     const chatPort = deps.chatPort ?? registryChatPort;
     const chatCandidate = await chatIsCandidate(chatPort, task, dryRunPeek, c);
-    const assistantRefusal = deps.launchRefusal?.(task) ?? null;
+    let assistantRefusal = deps.launchRefusal?.(task) ?? null;
+    if (chatCandidate && assistantRefusal === "chat_session_running") assistantRefusal = deps.launchRefusal?.(task, true) ?? "chat_session_running"; // R-19d: a live chat must not hide another refusal
     if (assistantRefusal !== null && !(chatCandidate && assistantRefusal === "chat_session_running")) {
       return c.json({ error: assistantRefusal }, 409);
     }
@@ -223,17 +227,34 @@ export function createLaunchRouter(deps: LaunchRouterDeps): Hono {
       const chat = await runChatLaunch({ port: chatPort, store, ptyManager, task, branch: branchResult, taskUpdate });
       return c.json(chat.body, chat.status);
     }
-    if (assistantRefusal !== null) return c.json({ error: assistantRefusal }, 409);
+    // R-18: a live chat is no refusal for a launch that cannot go to the chat but is about to make the task a terminal task; the handover
+    // below ends an idle chat and asks for a confirmation only when an answer runs. Every other refusal is answered.
+    const liveChatOnly = chatCandidate && assistantRefusal === "chat_session_running";
+    if (assistantRefusal !== null && !liveChatOnly) return c.json({ error: assistantRefusal }, 409);
 
     if (parsed.dryRun) {
       // Pure command-string build — no state mutation, no persist.
       return c.json({ target: "terminal", task: withLiveSession(task, ptyManager), commands, ...readinessNotice });
     }
-    const updated = store.patch(task.taskId, taskUpdate);
-    await store.persist();
+    // R-17: a launch the chat cannot take makes the task a terminal task BEFORE the launch state is patched; a refusal changes nothing.
+    const handover = await handOverToTerminalIfChat({ store, ptyManager, chatPort, toTerminal: deps.toTerminal }, task);
+    if (handover !== null && handover.status !== 200) return c.json(handover.body, handover.status);
+    // R-18: a failed write of the launch state undoes the in-memory patch and answers with the stored task (the handover is already stored),
+    // so the page follows the terminal view and the launch can be repeated.
+    const before = store.get(task.taskId) as Record<string, unknown> | undefined;
+    const undo = Object.fromEntries(Object.keys(taskUpdate).map((k) => [k, before?.[k]])) as Partial<ExternalTask>;
+    let updated: ExternalTask | undefined;
+    try {
+      updated = store.patch(task.taskId, taskUpdate);
+      await store.persist();
+    } catch {
+      store.patch(task.taskId, undo);
+      const stored = store.get(task.taskId);
+      return c.json({ error: "view_not_saved", ...(stored ? { task: withLiveSession(stored, ptyManager) } : {}) }, 409);
+    }
     return c.json({
       target: "terminal",
-      task: withLiveSession(updated, ptyManager),
+      task: withLiveSession(updated ?? task, ptyManager),
       commands,
       ...readinessNotice,
     });

@@ -1,0 +1,72 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-20-chat-terminal-handover",
+    "revision": "e628be27ca7eae923cae6ede721232e5b79c95bcc72bd7ee7a39b69b934f3800",
+    "screens": [
+      {
+        "id": "view-row-chat",
+        "route": "/tasks/dcfc9753-8cfc-4604-8682-be1ea70615b6",
+        "state": "task shown as a chat; info panel open; View row shows Chat and offers the terminal",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "63f138655d6d22e27122b502317713b6c9495e85153d7f400d47741fc9f53e6b",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "c3adda0fa14ee4bd3c1394249b14ef1c3bf1221175d5516f89fab6f821c2c01f",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "view-row-terminal",
+        "route": "/tasks/e804dc17-1d18-4ead-a896-c1109c5b1ec3",
+        "state": "task switched to the terminal; info panel open; View row shows Terminal and offers the chat",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "10e8c30341662c4cb8032cab1cd4b2126f53f746203e49de383bfc8a8be3bc2e",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "87dd8923f487fb0306883dbf924bbe8d929cb4430ccd21aa60c8b88ee303fdcd",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "1ff29a87c355eb0bc9d3d588bf90c6bd78b4327ee07381c971cfd2cc9aa0e7f4",
+    "verdict": "approve",
+    "scope": "The diff adds only the View row (ViewRow.tsx in MissionInfoPanel's Environment card). The two declared screens show both states of the row: a chat task offering the terminal, and a task stored as terminal offering the chat. Each is captured at 1440 and 390 width, with the Info tab open on the phone (AC1 phone; AC4 stored terminal view, shown as Files & Terminal). No mockup exists, so the yardstick is the Remote Control row. AC9 (no row) is unit-tested, not visual.",
+    "screens": {
+      "view-row-chat": {
+        "desktop": {
+          "layout": "The View row is the last row of the Environment card, below Remote Control. The label is left-aligned with Computer, Project folder and Remote Control. The value 'Chat' plus the pill 'Switch to terminal' are right-aligned to the same edge as the 'Off' pill, with the same row height and divider. The page has no overflow or clipping. The chat pane, the composer and the files pane are intact.",
+          "usability": "'Switch to terminal' uses the same pill style as the Remote Control 'Off' pill. It reads as a control because of its verb label. The label is fully visible and the text is dark on a light card with good contrast. The current view 'Chat' is shown as plain text beside it, so state and action are clearly separate."
+        },
+        "phone": {
+          "layout": "In the Info tab, the Environment card spans the full width. The View row sits under Remote Control with matching label alignment and dividers. 'Chat' plus 'Switch to terminal' fit on one line inside the card without wrapping, ellipsis or horizontal overflow. The row is below the fold of the first screen, but the Info tab scrolls to it.",
+          "usability": "The pill label is legible with good contrast. The pill looks about 24 px tall in this capture, which presumably emulates a fine pointer. mission-sidebar.css:62 sets min-height 44px for .env-pill-btn under pointer:coarse, so a real touch phone gets the 44 px target required by E-8. Its placement matches the Remote Control pill, so the control is easy to find."
+        }
+      },
+      "view-row-terminal": {
+        "desktop": {
+          "layout": "The task opens as Files & Terminal with a TERMINAL pane in the centre, which matches the stored terminal view (AC4). The View row shows 'Terminal' plus the pill 'Switch to chat', aligned with the 'Unknown' Remote Control pill above it. Row spacing and dividers are consistent and nothing is clipped. The 'No session recorded yet' note above the card is pre-existing panel copy, not part of this diff.",
+          "usability": "'Switch to chat' is a pill matching the neighbouring rows. It is readable and has good contrast. The header Launch button stays visible as the primary action and does not compete with the row. The current state 'Terminal' is clearly labelled."
+        },
+        "phone": {
+          "layout": "The Info tab shows the View row as the last Environment row with 'Terminal' plus 'Switch to chat' on one line, right-aligned with the 'Unknown' pill. There is no overflow at 390 px. The header shows a Terminal tab and the Launch button, consistent with the terminal view. The card header shows 'Refreshing...', a transient state of the existing Refresh link, not a defect of the row.",
+          "usability": "The label is legible and has good contrast. Its pill styling matches Remote Control. The touch target is 44 px under pointer:coarse (mission-sidebar.css:62), as for the chat state. The control is reachable by scrolling the Info tab."
+        }
+      }
+    }
+  }
+}

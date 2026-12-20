@@ -60,9 +60,9 @@ export class ChatSession {
   }
 
   get currentSeq(): number { return this.seq; }
-  get isEnded(): boolean { return this.status === "ended"; }
-  get isRunning(): boolean { return this.status === "running"; }
+  get isEnded(): boolean { return this.status === "ended"; } get isRunning(): boolean { return this.status === "running"; }
   getItem(id: string): ChatItem | undefined { return this.byId.get(id); }
+  hasUnconfirmedSend(): boolean { return this.ledger.awaiting; } // a written message the CLI has not confirmed: a turn is starting (R-19b)
   hasPending(): boolean { return this.items.some((i) => (i.kind === "permission" || i.kind === "question" || i.kind === "plan") && i.state === "pending"); }
 
   snapshot(): ChatServerFrame {

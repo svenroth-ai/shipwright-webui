@@ -12,12 +12,12 @@ import path from "node:path";
 
 import type { ServerConfig } from "../config.js";
 import type { ProjectManager } from "../core/project-manager.js";
-import type { ExternalTask, SdkSessionsStore } from "../core/sdk-sessions-store.js";
+import type { SdkSessionsStore } from "../core/sdk-sessions-store.js";
 import type { SessionWatcher } from "../core/session-watcher.js";
 import { classifyAssistantTask } from "../external/assistant-start/assistant-task.js";
 import { markTaskLaunched } from "../external/launch/launch-mark.js";
 import { checkFolderTrust } from "../external/assistant-start/folder-trust.js";
-import { sharedOperatorRouteAudit } from "../lib/operator-route-guard.js";
+import { createOperatorRouteGuard, sharedOperatorRouteAudit } from "../lib/operator-route-guard.js";
 import type { TrustedOriginPolicy } from "../lib/resolveTrustedOrigins.js";
 import { PASTES_DIR } from "../terminal/image-paste.js";
 import { centralRootForTask } from "../terminal/data-target.js";
@@ -26,7 +26,7 @@ import type { PtyManager } from "../terminal/pty-manager.js";
 import type { GlobalSettings } from "../types/settings.js";
 import { buildChatEnv, toSpawnEnv } from "./chat-env.js";
 import { chooseCli } from "./chat-cli.js";
-import { chatIneligibility, realCwdOf } from "./chat-checks.js";
+import { realCwdOf } from "./chat-checks.js";
 import type { ChatDeps } from "./chat-deps.js";
 import { DEFAULT_CHAT_IDLE_TIMEOUT_MS } from "./chat-limits.js";
 import { ChatManager } from "./chat-manager.js";
@@ -34,6 +34,8 @@ import { realSpawn } from "./chat-process.js";
 import { installChatRuntime } from "./chat-registry.js";
 import { createChatGuard, createChatOriginVerdict } from "./chat-guard.js";
 import { createChatRoutes } from "./routes.js";
+import { answerOpenOf, createRefusalOf, launchFactsOf, viewFactsOf } from "./chat-facts.js";
+import { lastKnownTaskViewSetting, noteTaskViewSetting, taskShownAsChat } from "./task-view.js";
 
 export interface ChatWiringDeps {
   app: Hono;
@@ -56,6 +58,13 @@ export function idleLimitMs(env: NodeJS.ProcessEnv): number {
 
 export function wireChat(w: ChatWiringDeps): ChatManager {
   const env = w.env ?? process.env;
+  // Every read of the setting by the chat side also notes it for the pty create gate, which needs it synchronously (R-16).
+  const readSettings = async () => {
+    const settings = await w.readSettings();
+    noteTaskViewSetting(settings.taskView);
+    return settings;
+  };
+  void readSettings().catch(() => undefined); // primed at boot
   const centralRootFor = (t: { projectId?: string; cwd?: string }) => centralRootForTask(t, () => w.projectManager.getAll());
   const deps: ChatDeps = {
     getTask: (id) => w.store.get(id),
@@ -71,29 +80,29 @@ export function wireChat(w: ChatWiringDeps): ChatManager {
       return central ? { dir: path.join(central, "pastes"), central: true } : { dir: path.join(realCwdOf(task) ?? task.cwd, PASTES_DIR), central: false };
     },
     resolveCli: () => chooseCli({ env, host: w.honoHost, warn: (m) => console.warn(`[chat] ${m}`) }),
-    taskView: async () => (await w.readSettings()).taskView,
-    chatDefaultMode: async () => (await w.readSettings()).chatDefaultMode,
+    taskView: async () => (await readSettings()).taskView,
+    chatDefaultMode: async () => (await readSettings()).chatDefaultMode,
     spawn: realSpawn,
     env: () => toSpawnEnv(buildChatEnv(env)),
     now: () => Date.now(),
     idleMs: idleLimitMs(env),
   };
   const manager = new ChatManager(deps);
+  const setting = async () => (await readSettings()).taskView;
   const audit = sharedOperatorRouteAudit(w.config.registryDir);
   installChatRuntime(Object.assign(manager, {
     originAllows: createChatOriginVerdict({ policy: w.policy, audit }),
-    // The launch route's view (unit 3, E-1): the same classification the start check uses.
-    launchFacts: async (task: ExternalTask) => ({
-      chatSelected: (await w.readSettings()).taskView === "chat",
-      ineligible: chatIneligibility(task, deps.classifyAssistant) !== null,
-      terminalBusy: deps.pty.has(task.taskId) || deps.pty.stoppingSince(task.taskId) !== null,
-    }),
+    launchFacts: launchFactsOf(deps, setting), // the launch route's view (unit 3, E-1)
+    viewFacts: viewFactsOf(manager, deps, setting), // the view switch (unit 4)
+    answerOpenNow: (id: string) => answerOpenOf(manager, id),
+    operatorGuard: createOperatorRouteGuard({ policy: w.policy, audit }), // POST /api/external/tasks/:id/view
   }));
-  composeChatGate(w.ptyManager as never, manager);
+  const gateVerdict = composeChatGate(w.ptyManager as never, manager, (id) => taskShownAsChat(lastKnownTaskViewSetting(), w.store.get(id)));
+  Object.assign(manager, { createRefusal: createRefusalOf(setting, gateVerdict) });
   createChatRoutes({
     manager,
     deps,
-    guard: createChatGuard({ policy: w.policy, audit, taskView: async () => (await w.readSettings()).taskView }),
+    guard: createChatGuard({ policy: w.policy, audit, taskView: setting }),
     upgradeWebSocket: w.upgradeWebSocket,
     centralRootFor,
     pastesKeepLast: w.config.claudePastesKeepLast,

@@ -18,7 +18,7 @@ const task = (state: string) => ({ taskId: "t1", sessionUuid: "u", cwd: "C:/x", 
 function wrap(view: "chat" | "terminal" | "pending", ui: React.ReactNode) {
   return render(
     <MemoryRouter><QueryClientProvider client={new QueryClient()}><LaunchCoordinatorProvider scopeKey="t1">
-      <TaskViewContext.Provider value={{ view, settingChanged: false, fallBackToTerminal: () => undefined, showWorkspace: () => undefined, requestReload: () => undefined }}>{ui}</TaskViewContext.Provider>
+      <TaskViewContext.Provider value={{ view, settingChanged: false, showWorkspace: () => undefined, requestReload: () => undefined }}>{ui}</TaskViewContext.Provider>
     </LaunchCoordinatorProvider></QueryClientProvider></MemoryRouter>,
   );
 }
@@ -65,7 +65,7 @@ describe("LaunchFailureRecovery", () => {
     const showWorkspace = vi.fn();
     render(
       <MemoryRouter><QueryClientProvider client={new QueryClient()}><LaunchCoordinatorProvider scopeKey="t1">
-        <TaskViewContext.Provider value={{ view: "chat", settingChanged: false, fallBackToTerminal: () => undefined, showWorkspace, requestReload: () => undefined }}>
+        <TaskViewContext.Provider value={{ view: "chat", settingChanged: false, showWorkspace, requestReload: () => undefined }}>
           <LaunchFailureRecovery task={task("launch_failed")} />
         </TaskViewContext.Provider>
       </LaunchCoordinatorProvider></QueryClientProvider></MemoryRouter>,
@@ -73,6 +73,18 @@ describe("LaunchFailureRecovery", () => {
     fireEvent.click(actionButtons()[0]);
     await vi.waitFor(() => expect(spy).toHaveBeenCalledTimes(1));
     await vi.waitFor(() => expect(showWorkspace).toHaveBeenCalledTimes(1));
+  });
+
+  // @covers FR-01.86
+  it("R-19e/low: in terminal view a 409 view_not_saved shows its sentence, not the raw JSON", async () => {
+    globalThis.fetch = vi.fn(async () => new Response(JSON.stringify({ error: "view_not_saved", task: task("launch_failed") }), { status: 409 })) as unknown as typeof fetch;
+    const onError = vi.fn();
+    wrap("terminal", <LaunchFailureRecovery task={task("launch_failed")} onError={onError} />);
+    fireEvent.click(actionButtons()[0]);
+    await vi.waitFor(() => expect(onError.mock.calls.length).toBeGreaterThan(1)); // the first call clears (null)
+    const shown = String(onError.mock.calls[onError.mock.calls.length - 1][0]);
+    expect(shown).not.toContain("{");
+    expect(shown.length).toBeGreaterThan(10);
   });
 
   // @covers FR-01.86
@@ -101,7 +113,7 @@ describe("DesignGateDecision Approve", () => {
     const showWorkspace = vi.fn();
     render(
       <MemoryRouter><QueryClientProvider client={new QueryClient()}><LaunchCoordinatorProvider scopeKey="t1">
-        <TaskViewContext.Provider value={{ view: "chat", settingChanged: false, fallBackToTerminal: () => undefined, showWorkspace, requestReload: () => undefined }}>
+        <TaskViewContext.Provider value={{ view: "chat", settingChanged: false, showWorkspace, requestReload: () => undefined }}>
           <DesignGateDecision task={task("in_progress")} savedRound={null} onRequestChanges={() => undefined} />
         </TaskViewContext.Provider>
       </LaunchCoordinatorProvider></QueryClientProvider></MemoryRouter>,

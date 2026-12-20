@@ -1,0 +1,1 @@
+A start the chat cannot take over (a custom command template, or a task whose folder is not the project folder) now opens the task in the terminal and runs there; the View row offers the way back to the chat. "Open in terminal" after a refused folder stores the switch the same way.

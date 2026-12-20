@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "openai": {
+      "feedback": "- **Category** bug \u00b7 **Severity** high  \n  **File** `server/src/chat/chat-facts.ts:25`  \n  **Finding** The confirmation check captures chat status before awaiting the settings read. An idle chat can begin answering while that read is pending. The handover then uses the stale status and stops the answer without confirmation, violating AC-3.  \n  **Suggestion** Read the live status and pending requests after the settings await, once the handover owns the task, and check them immediately before writing the override. Add a test that starts a turn while the settings read is pending.\n\n- **Category** spec \u00b7 **Severity** medium  \n  **File** `server/src/chat/chat-manager.ts:183`  \n  **Finding** The final spawn check reads the effective view but skips the handover set. A chat start that passed `checkStart` before a handover began can resume after the final settings await and spawn during a handover to Chat. This can occur while `toChat` is awaiting preflight with no pty and no stored override, since the route accepts a request to switch an already-chat task to Chat.  \n  **Suggestion** Check `isHandingOver` immediately before `this.launch` and return `view_switching`. Test a start that reaches the final settings await before the handover takes the task.\n\n- **Category** bug \u00b7 **Severity** medium  \n  **File** `server/src/external/task-view/handover.ts:120`  \n  **Finding** The 10-second deadline starts after `pty.kill` resolves, and the polling loop awaits each `preflight` probe before checking the clock. A slow kill or probe can exceed the deadline and keep the task in the handover set. A probe that eventually succeeds can even allow the switch after the deadline.  \n  **Suggestion** Apply one deadline to teardown and probing, and return `terminal_still_running` with the override intact if it expires. Test with an unresolved kill or preflight promise.\n\n- **Category** spec \u00b7 **Severity** medium  \n  **File** `client/src/hooks/useTaskView.ts:88`  \n  **Finding** `canSwitch` uses an eligibility helper that checks runtime and assistant fields but has no task-state check. An already-closed Claude task therefore shows the View control even though both directions always return `task_done`.  \n  **Suggestion** Include the task\u2019s closed state in the row\u2019s eligibility check. Preserve the server refusal and test the case where a task closes after the page has loaded.\n\n- **Category** test \u00b7 **Severity** medium  \n  **File** `client/e2e/flows/chat-terminal-handover.spec.ts:97`  \n  **Finding** The header launch test clicks a button and checks that the embedded terminal is visible. The switch already mounts that terminal, so the test can pass if the button never sends a command. The resume test types `echo hi` into the shell before switching back, so it also leaves the actual terminal-to-chat resume flow untested.  \n  **Suggestion** Assert that the stand-in receives the header launch or resume command in the terminal. Then switch back and verify that the next chat message resumes the same session, retrying after the ordinary recent-write refusal if it occurs.\n\n**Overall assessment \u2014 ship-with-fixes.** The handover design is viable, but confirmation and spawn checks need to hold across asynchronous boundaries. This assessment is based on the supplied diff because workspace command execution was blocked.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    },
+    "glm": {
+      "feedback": "## Findings\n\n- Category: bug\n  Severity: medium\n  File: client/src/hooks/useTaskView.ts \u2014 `switchView` (the `sessionStorage.removeItem` line inside `try`)\n  Finding: The pending-auto-launch entry is deleted **before** the request is sent, unconditionally, including when the switch later fails and including a switch **to the chat**. If a terminal\u2192chat switch fails (network error, `chat_disabled`, timeout), a stored terminal launch has already been destroyed even though the view stayed on the terminal \u2014 the launch will never dispatch. Same for a failed chat\u2192terminal switch: the stored chat launch is gone but the page remains a chat, so the auto-launch silently disappears.\n  Suggestion: Remove the key only after the route answered 200 (or, on failure, keep it \u2014 the view being left is still the shown view, so the effect in `TaskDetailPage` won't dispatch it into the wrong pane anyway once the `prevView` guard is in place).\n\n- Category: test\n  Severity: low\n  File: server/src/external-routes-wiring.test.ts:119-122\n  Finding: The new test asserts that `args.ptyManager.stoppingSince`/`preflight` return exactly what the mock two lines above returns. It validates the wiring object literal, not behaviour; the mock could stop forwarding these and the test still passes as long as the mock is set.\n  Suggestion: Have the mock return a sentinel (e.g. `stoppingSince \u2192 12345`) so the assertion proves the value flows through `buildExternalRoutesArgs`, or assert the production `ptyManager` methods are the ones referenced.\n\n- Category: test / spec\n  Severity: low\n  File: client/src/components/external/mission/ViewRow.tsx:7 (comment) vs. no fence test in the diff\n  Finding: The header comment claims \"imports nothing from components/chat/ (fence test)\" but no such fence/meta test exists in the diff. R-11's fence property is therefore unenforced.\n  Suggestion: Add a small meta-test (pattern of `server/src/test/task-view-readers.test.ts`) that greps `ViewRow.tsx` for `components/chat/`.\n\n- Category: edge-case\n  Severity: low\n  File: client/src/hooks/useTaskView.ts \u2014 `setConfirmFor(r.running ?? \"answer\")`\n  Finding: If the server ever answers `view_switch_needs_confirm` without (or with an unexpected) `running`, the client silently shows the \"running answer is stopped\" question even when the true reason was the terminal (or vice versa). The server today always sends it, but the default masks protocol drift instead of surfacing it.\n  Suggestion: Default to `undefined` and hide the yes/no (or show a generic text) when `running` is absent, rather than guessing \"answer\".\n\n- Category: security (verify)\n  Severity: low\n  File: server/src/external/task-view/routes.ts:34-41\n  Finding: R-6 requires the way to the terminal to sit behind the ordinary operator route guard (same posture as `/api/terminal/:id/close`). The route itself applies no guard; it relies on whatever guards the `/api/external/tasks/*` family upstream, which is not visible in this diff. The chat direction explicitly adds `chatOriginAllows`, so the terminal direction's protection is implicit.\n  Suggestion: Confirm (or add a route-level test proving) that `POST /api/external/tasks/:id/view` with `view:\"terminal\"` is refused without operator auth, mirroring the tests that exist for `/close`.\n\nEverything else checks out against the revised criteria: the R-2/R-15 confirmation semantics (a pty that exists always asks), R-3 serialisation with the create-gate and spawn refusals, R-4/R-5 ordering with undo-on-persist-failure, R-7 reader consolidation plus the meta-test, R-9 field mirror and drift tests, R-10/R-11 client behaviour, and the R-14 test matrix are all present and the tests assert real behaviour (the handover tests inject seams and check ordering, refusal codes, and stored state). The `COMPARES` regex was checked against the actual `taskViewOf(...) !== \"chat\"` lines in `chat/routes.ts` \u2014 it correctly does not match them (`\\b` fails inside `taskViewOf`), so the meta-test is sound.\n\nOverall assessment: ship-as-is; the findings are refinements \u2014 the pending-launch deletion on a failed switch is the only one with real user-visible data loss and is worth fixing, the rest are test-hardening and drift-guarding.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "code",
+  "capture": {
+    "run_id": "iterate-2026-12-20-chat-terminal-handover",
+    "at": "2026-12-20T09:23:08.076629+00:00"
+  },
+  "verdicts": {
+    "openai": "revise",
+    "glm": "approve"
+  },
+  "statuses": {
+    "openai": "success",
+    "glm": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=revise"
+  }
+}

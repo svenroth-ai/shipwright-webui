@@ -1,0 +1,78 @@
+{
+ "items": [
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.86",
+   "new_text": "Given Chat selected in Settings and a task that can run as a chat, when the task page is open, then the Environment section of the info panel shows a row \"View\" with the current view and a control to switch to the other one, in every place the info panel is shown, phone included.",
+   "files": [
+    "client/src/components/external/mission/MissionInfoPanel.tsx"
+   ]
+  },
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.86",
+   "new_text": "Given a task shown as a chat with no answer running, when the user switches the view to Terminal, then the chat process of that task is ended, the page shows the terminal in the chat's place without a reload, and Launch and Resume in the header work as in terminal mode.",
+   "files": [
+    "server/src/external/task-view/routes.ts",
+    "client/src/hooks/useTaskView.ts"
+   ]
+  },
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.86",
+   "new_text": "Given a task shown as a chat while an answer is running or a permission request is open, when the user switches the view to Terminal, then a confirmation says that the running answer is stopped, and nothing happens until the user confirms.",
+   "files": [
+    "client/src/components/external/mission/ViewRow.tsx"
+   ]
+  },
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.86",
+   "new_text": "Given a task switched to the terminal, when the page is reloaded or opened in another browser tab, then it opens as a terminal, and its Mission tab shows the read-only activity as in terminal mode.",
+   "files": [
+    "server/src/core/sdk-sessions-store.ts",
+    "client/src/hooks/useTaskView.ts"
+   ]
+  },
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.86",
+   "new_text": "Given a task switched to the terminal with a terminal session running, when the user switches the view to Chat, then a confirmation says that the terminal session is stopped; after confirming, the terminal session is ended, the page shows the chat without a reload, and the next message continues the same Claude session.",
+   "files": [
+    "server/src/external/task-view/handover.ts"
+   ]
+  },
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.86",
+   "new_text": "Given a task switched to the terminal, when anything starts work for it (header, board card, pipeline, campaign), then it starts in the terminal and never in the chat; and a chat connection for that task is refused by the server.",
+   "files": [
+    "server/src/chat/task-view.ts"
+   ]
+  },
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.86",
+   "new_text": "Given the chat refused a task because Claude does not trust its folder, when the user chooses \"Open in terminal\", then the task is switched to the terminal in the same stored way, and the info panel offers the way back.",
+   "files": [
+    "client/src/components/external/TaskCenterPane.tsx"
+   ]
+  },
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.86",
+   "new_text": "Given the switch cannot be completed (the terminal session does not end, the task is closed, an assistant's task, a Codex task), when the user confirms, then the view stays as it was and a line names the reason.",
+   "files": [
+    "server/src/external/task-view/handover.ts"
+   ]
+  },
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.86",
+   "new_text": "Given Terminal selected in Settings, when a task page is open, then there is no \"View\" row and nothing else differs from today.",
+   "files": [
+    "client/src/components/external/mission/ViewRow.tsx"
+   ]
+  }
+ ]
+}

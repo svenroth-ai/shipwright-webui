@@ -12,7 +12,7 @@ describe("refusal texts", () => {
 
   // @covers FR-01.86
   it("every end reason has a text, tested against the list the server defines", () => {
-    const reasons = ["process_ended", "closed", "idle_timeout", "server_shutdown", "bypass_detected", "chat_cli_incompatible", "task_closed", "stopped", "spawn_failed", "session_switched"];
+    const reasons = ["process_ended", "closed", "idle_timeout", "server_shutdown", "bypass_detected", "chat_cli_incompatible", "task_closed", "stopped", "spawn_failed", "session_switched", "view_switched"];
     expect(Object.keys(END_TEXT).sort()).toEqual([...reasons].sort());
     for (const r of reasons) expect(endText(r).length).toBeGreaterThan(10);
   });
@@ -44,5 +44,20 @@ describe("parseUpgradeRefusal (E-3)", () => {
     expect(parseUpgradeRefusal(500, { error: "internal_error" })).toBeNull();
     expect(parseUpgradeRefusal(503, null)).toBeNull();
     expect(parseUpgradeRefusal(400, "text")).toBeNull();
+  });
+});
+
+describe("view switch texts (unit 4, R-8, R-14)", () => {
+  // @covers FR-01.86
+  it("every code of the view switch has its own text, none the fallback", () => {
+    for (const code of ["task_view_terminal", "view_switching", "view_switch_needs_confirm", "chat_still_running", "terminal_still_running", "view_not_saved", "task_done", "assistant_task", "codex_task", "chat_disabled"]) {
+      expect(errorText(code)).not.toBe("The chat cannot be opened right now.");
+    }
+    expect(endText("view_switched")).toMatch(/switched to the terminal/);
+  });
+
+  // @covers FR-01.86
+  it("a refused upgrade for a switched task is final, so the reconnect schedule stops", () => {
+    expect(parseUpgradeRefusal(409, { error: "task_view_terminal" })).toMatchObject({ code: "task_view_terminal", final: true });
   });
 });

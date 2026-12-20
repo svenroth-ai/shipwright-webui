@@ -159,11 +159,20 @@ function TaskDetailPageBody() {
   // Dispatch them here so the EmbeddedTerminal injection effect picks
   // up the auto-execute. Idempotent — sessionStorage entry removed
   // after first read.
+  // Unit 4: the view turning from chat to terminal on its own (the task was switched) must not dispatch a stored launch;
+  // only a re-read this effect asked for below does (R-18: a stored launch is never dropped silently).
+  const prevViewRef = useRef(taskView.view);
   useEffect(() => {
+    const prevView = prevViewRef.current;
+    prevViewRef.current = taskView.view;
     if (!taskId) return;
     if (typeof window === "undefined") return;
     if (taskView.view === "pending") return; // the entry survives until the terminal is there (FR-01.86, E-9)
     const key = `webui:pending-auto-launch:${taskId}`;
+    if (taskView.view === "terminal" && prevView === "chat") {
+      try { window.sessionStorage.removeItem(key); } catch { /* ignore */ }
+      return;
+    }
     let raw: string | null;
     try {
       raw = window.sessionStorage.getItem(key);
@@ -171,7 +180,6 @@ function TaskDetailPageBody() {
       return;
     }
     if (!raw) return;
-    let keepEntry = false;
     try {
       const parsed = JSON.parse(raw) as {
         commands?: { powershell: string; cmd: string; posix: string };
@@ -185,9 +193,13 @@ function TaskDetailPageBody() {
         return;
       }
       if (parsed.commands && taskView.view === "chat") {
-        // The server answered the terminal for this launch although the page shows the chat: follow the server (E-3). The entry stays for the next pass.
-        taskView.fallBackToTerminal();
-        keepEntry = true;
+        // The page still shows the chat although the terminal was decided for this launch (a stale cached task): re-read the task first and
+        // decide on the fresh task itself. A terminal task: dispatch once; still a chat: the reload notice, nothing typed into a chat.
+        const { commands, resume } = parsed;
+        void Promise.resolve(taskView.refreshTask?.()).catch(() => undefined).then((fresh) => {
+          if (fresh === "terminal") coord.dispatchAutoLaunch(commands, resume === true);
+          else taskView.requestReload();
+        });
       } else if (parsed.commands) {
         coord.dispatchAutoLaunch(parsed.commands, parsed.resume === true);
       }
@@ -195,7 +207,7 @@ function TaskDetailPageBody() {
       // malformed entry — remove + skip
     } finally {
       try {
-        if (!keepEntry) window.sessionStorage.removeItem(key);
+        window.sessionStorage.removeItem(key); // read once: the closure above carries the launch from here (at most one dispatch)
       } catch {
         // ignore
       }

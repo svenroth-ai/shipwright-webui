@@ -37,7 +37,7 @@ const RETRYABLE_FS_CODES = new Set(["EBUSY", "EPERM", "EACCES"]);
  * replicated here (sdk-sessions-merge's copy is module-private). A non-transient
  * error, or exhaustion after 6 attempts, re-throws for the caller to handle.
  */
-async function withFsRetry<T>(op: () => Promise<T>): Promise<T> {
+export async function withFsRetry<T>(op: () => Promise<T>, sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms))): Promise<T> {
   let delay = 50;
   for (let attempt = 0; ; attempt++) {
     try {
@@ -45,7 +45,7 @@ async function withFsRetry<T>(op: () => Promise<T>): Promise<T> {
     } catch (err) {
       const code = (err as NodeJS.ErrnoException).code;
       if (attempt >= 5 || !code || !RETRYABLE_FS_CODES.has(code)) throw err;
-      await new Promise((r) => setTimeout(r, delay));
+      await sleep(delay);
       delay = Math.min(delay * 2, 1600);
     }
   }

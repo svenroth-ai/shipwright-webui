@@ -2247,6 +2247,15 @@ write surface; gated, path-guarded, and concurrency-safe.
 - (E) Given a task at a design gate shown as a chat, when the user opens the Mission tab, then the design-gate card is shown in the middle as before.
 - (E) Given a phone-sized screen and a task shown as a chat, when the user opens the Mission tab, then it shows the state summary and the activity as before, and the Chat tab shows the chat.
 - (E) Given a task shown as a terminal, when the user opens either tab, then the page is unchanged: the Mission tab shows the activity feed and no message field exists.
+- (E) Given Chat selected in Settings and a task that can run as a chat, when the task page is open, then the Environment section of the info panel shows a row "View" with the current view and a control to switch to the other one, in every place the info panel is shown, phone included.
+- (E) Given a task shown as a chat with no answer running, when the user switches the view to Terminal, then the chat process of that task is ended, the page shows the terminal in the chat's place without a reload, and Launch and Resume in the header work as in terminal mode.
+- (E) Given a task shown as a chat while an answer is running or a permission request is open, when the user switches the view to Terminal, then a confirmation says that the running answer is stopped, and nothing happens until the user confirms.
+- (E) Given a task switched to the terminal, when the page is reloaded or opened in another browser tab, then it opens as a terminal, and its Mission tab shows the read-only activity as in terminal mode.
+- (E) Given a task switched to the terminal with a terminal session running, when the user switches the view to Chat, then a confirmation says that the terminal session is stopped; after confirming, the terminal session is ended, the page shows the chat without a reload, and the next message continues the same Claude session.
+- (E) Given a task switched to the terminal, when anything starts work for it (header, board card, pipeline, campaign), then it starts in the terminal and never in the chat; and a chat connection for that task is refused by the server.
+- (E) Given the chat refused a task because Claude does not trust its folder, when the user chooses "Open in terminal", then the task is switched to the terminal in the same stored way, and the info panel offers the way back.
+- (E) Given the switch cannot be completed (the terminal session does not end, the task is closed, an assistant's task, a Codex task), when the user confirms, then the view stays as it was and a line names the reason.
+- (E) Given Terminal selected in Settings, when a task page is open, then there is no "View" row and nothing else differs from today.
 
 ## Quality Requirements
 

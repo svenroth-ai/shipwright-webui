@@ -29,6 +29,14 @@ describe("start-in-terminal: a stranded task", () => {
     expect(await res.json()).toMatchObject({ error: "chat_session_running" });
   });
 
+  // @covers FR-01.86
+  it("a task shown as a chat (chat_view) answers 409 chat_view, not a 500", async () => {
+    const h = harnessFor(fx, { spawnThrows: new PtyCreateRefusedError(TASK_ID, "chat_view") });
+    const res = await h.post({ "x-leadwright-daemon-token": TOKEN });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ error: "chat_view" });
+  });
+
   it("an ordinary task is not delayed by the preflight", async () => {
     let asked = 0;
     const h = harnessFor(fx, { preflight: async () => { asked++; } });

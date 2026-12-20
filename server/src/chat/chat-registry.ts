@@ -7,7 +7,7 @@
  * module. The wiring installs the manager once at boot; before that, and in
  * every test that does not install one, nobody is busy and ending is a no-op.
  */
-import type { Context } from "hono";
+import type { Context, MiddlewareHandler } from "hono";
 import type { ExternalTask } from "../core/sdk-sessions-store.js";
 import type { ServerStartResult } from "./chat-server-start.js";
 import type { ChatEndReason } from "./chat-types.js";
@@ -21,10 +21,28 @@ export interface ChatRuntimeProbe {
   endAll?(reason: ChatEndReason): void;
   /** The launch route's view of the chat (unit 3, E-1): the setting, the task kinds the chat never runs, a terminal beside it. */
   launchFacts?(task: ExternalTask): Promise<ChatLaunchFacts>;
+  /** What the view switch of a task (unit 4) needs to know about the chat side. */
+  viewFacts?(task: ExternalTask): Promise<ChatViewFacts>;
+  /** Why a shell must not be created for this task for a chat reason (chat live, handover running, shown as a chat), else null; reads the setting fresh. */
+  createRefusal?(task: ExternalTask): Promise<string | null>;
+  /** The synchronous answer to "is a turn running or a request open" for one task (the view switch re-reads it right before ending a chat). */
+  answerOpenNow?(taskId: string): boolean;
+  /** The operator route guard of this server (same policy and audit as the chat guard), for routes that are not chat routes. */
+  operatorGuard?: MiddlewareHandler;
   /** Whether this HTTP request may start a chat: the chat guard's own origin verdict (review round 3). */
   originAllows?(c: Context): Promise<boolean>;
   /** Starts the chat of a task and sends the start text into a fresh conversation (E-6); throws `ChatRefusal`. */
   startFromServer?(taskId: string, text: string | undefined): Promise<ServerStartResult>;
+}
+
+/** What the chat engine says about a task, for the switch. */
+export interface ChatViewFacts {
+  /** Settings `taskView` is "chat". */
+  settingChat: boolean;
+  /** The refusal code when the chat never runs this task (assistant_task, codex_task), else null. */
+  ineligible: string | null;
+  /** The chat's status is running (or starting) or a permission, question or plan request is open. */
+  answerOpen: boolean;
 }
 
 export interface ChatLaunchFacts {
@@ -73,6 +91,39 @@ export async function chatLaunchFacts(task: ExternalTask): Promise<ChatLaunchFac
     return null; // an unreadable setting never blocks a launch: the terminal path
   }
 }
+
+/** The chat side of a view switch; null when no chat engine is installed. */
+export async function chatViewFacts(task: ExternalTask): Promise<ChatViewFacts | null> {
+  try {
+    return (await installed?.viewFacts?.(task)) ?? null;
+  } catch {
+    return null; // an unreadable setting never blocks the way out to the terminal
+  }
+}
+
+/** The chat reason a shell must not be created for the task (R-16), else null; null when no chat engine is installed. */
+export async function chatCreateRefusal(task: ExternalTask): Promise<string | null> {
+  try {
+    return (await installed?.createRefusal?.(task)) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Synchronous "a turn runs or a request is open" for one task; false when no chat engine is installed. */
+export function chatAnswerOpenNow(taskId: string): boolean {
+  try {
+    return installed?.answerOpenNow?.(taskId) === true;
+  } catch {
+    return false;
+  }
+}
+
+/** The operator route guard for routes outside `/api/chat/*`; refuses (503) when no chat engine is installed, never passes unguarded. */
+export const chatOperatorGuard: MiddlewareHandler = async (c, next) => {
+  if (!installed?.operatorGuard) return c.json({ error: "operator_route_unavailable" }, 503);
+  return installed.operatorGuard(c, next);
+};
 
 /** The chat guard's verdict on a request that could start a chat; false when no engine is installed. */
 export async function chatOriginAllows(c: Context): Promise<boolean> {

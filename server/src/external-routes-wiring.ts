@@ -125,6 +125,8 @@ export function buildExternalRoutesArgs(deps: ExternalRoutesWiringDeps): CreateE
     ptyManager: {
       get: (taskId: string) => ptyManager.get(taskId),
       kill: (taskId: string) => ptyManager.kill(taskId), // D01/F01 — teardown before clears
+      stoppingSince: (taskId: string) => ptyManager.stoppingSince(taskId), // FR-01.86 unit 4: the view switch
+      preflight: (taskId: string) => ptyManager.preflight(taskId),
       peekTerminalText: (taskId: string) => ptyManager.peekTerminalText(taskId),
     },
     honoHost, // FR-04.38 org-directory route family

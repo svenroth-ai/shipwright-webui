@@ -11,6 +11,7 @@
  *   POST   /api/external/tasks/:id/backlog      (lifecycle.ts)
  *   POST   /api/external/tasks/:id/reopen       (lifecycle.ts)
  *   DELETE /api/external/tasks/:id              (lifecycle.ts)
+ *   POST   /api/external/tasks/:id/view         (../task-view/routes.ts)
  *
  * Per-endpoint handlers split into siblings to keep this shell ≤ 300 LOC.
  */
@@ -27,6 +28,7 @@ import { registerTasksListGet } from "./list-get.js";
 import { registerTasksPatch } from "./patch.js";
 import { registerTasksLifecycle } from "./lifecycle.js";
 import { registerTasksFork } from "./fork.js";
+import { registerTaskView } from "../task-view/routes.js";
 
 export interface TasksRouterDeps {
   store: SdkSessionsStore;
@@ -36,6 +38,9 @@ export interface TasksRouterDeps {
   ptyManager: {
     get(taskId: string): unknown;
     kill?(taskId: string): void | Promise<void>;
+    // FR-01.86 unit 4 - the view switch waits for the pty to be gone (optional like `kill`).
+    stoppingSince?(taskId: string): number | null;
+    preflight?(taskId: string): Promise<void>;
   };
   getKnownProjectIds?: () => Set<string>;
   getProjectById?: (id: string) => ExternalRouteProjectView | undefined;
@@ -78,6 +83,7 @@ export function createTasksRouter(deps: TasksRouterDeps): Hono {
     scrollbackClearBestEffort: deps.scrollbackClearBestEffort,
     snapshotClearBestEffort: deps.snapshotClearBestEffort,
   });
+  registerTaskView(app, { store: deps.store, ptyManager: deps.ptyManager }); // FR-01.86 unit 4: POST /tasks/:id/view
   registerTasksFork(app, {
     store: deps.store,
     ptyManager: deps.ptyManager,

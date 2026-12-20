@@ -22,7 +22,7 @@ import { setBoardColumn, type BoardColumn } from "../lib/boardColumnApi";
 import { currentMove, noteMove } from "../lib/columnMoveUndo";
 
 const LIST_KEY = ["external-tasks"] as const;
-const detailKey = (taskId: string) => ["external-task", taskId] as const;
+export const detailKey = (taskId: string) => ["external-task", taskId] as const;
 
 /**
  * List external tasks, optionally filtered by projectId (section 02).

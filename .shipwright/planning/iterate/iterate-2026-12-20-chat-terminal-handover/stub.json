@@ -1,0 +1,7 @@
+{
+ "run_id": "iterate-2026-12-20-chat-terminal-handover",
+ "goal": "With Chat selected in Settings, one task can be switched to the terminal and back from the right info panel; the switch is stored per task and never leaves a chat process and a terminal on the same Claude session at the same time.",
+ "reason": "The operator decided that Chat mode additionally gives access to the terminal, controlled from the info panel, so that a failing chat never blocks a task.",
+ "ref": ".shipwright/planning/iterate/2026-12-20-chat-terminal-handover.md",
+ "ac_decision": ".shipwright/planning/iterate/iterate-2026-12-20-chat-terminal-handover/ac-decided.json"
+}

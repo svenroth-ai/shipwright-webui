@@ -60,6 +60,7 @@ import { dispatchInitialPrompt } from "./initial-prompt.js";
 import { startCallerOf } from "./start-auth.js";
 import { PtyCreateRefusedError, PtyStrandedError } from "../../terminal/pty-create-gate.js";
 import { chatSessionRefusal } from "../../chat/chat-registry.js";
+import { isChatGateReason } from "../../terminal/pty-gate-compose.js";
 
 export const START_ROUTE = "/api/external/tasks/:id/start-in-terminal";
 
@@ -321,7 +322,7 @@ export function createStartRouter(deps: StartRouteDeps): Hono {
         if (came !== undefined) SPAWNED_RUNS.set(came, claim.record.runId);
         else await releaseStartSlot(deps.store, taskId, claim.record.runId, claim.prior).catch((e: unknown) => console.warn(`[assistant-start] task ${taskId}: failed start not taken back: ${(e as Error).message}`));
         if (err instanceof PtyStrandedError) return c.json({ error: err.code, detail: err.message }, 409);
-        if (err instanceof PtyCreateRefusedError && err.reason === "chat_session_running") return c.json({ error: err.reason }, 409); // FR-01.86
+        if (err instanceof PtyCreateRefusedError && isChatGateReason(err.reason)) return c.json({ error: err.reason }, 409); // FR-01.86
         if (err instanceof PtySpawnFailedError && err.isLikelyCwdError) {
           console.warn(`[assistant-start] ${err.message}`);
           return c.json({ error: "task_cwd_unusable" }, 409);

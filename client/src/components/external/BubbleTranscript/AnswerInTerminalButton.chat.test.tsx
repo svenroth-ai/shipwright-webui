@@ -17,7 +17,7 @@ describe("AnswerInTerminalButton in chat view (E-15)", () => {
     const showWorkspace = vi.fn();
     render(
       <MemoryRouter><QueryClientProvider client={new QueryClient()}>
-        <TaskViewContext.Provider value={{ view: "chat", settingChanged: false, fallBackToTerminal: () => undefined, showWorkspace, requestReload: () => undefined }}>
+        <TaskViewContext.Provider value={{ view: "chat", settingChanged: false, showWorkspace, requestReload: () => undefined }}>
           <AnswerInTerminalButton task={task} />
         </TaskViewContext.Provider>
       </QueryClientProvider></MemoryRouter>,

@@ -109,6 +109,17 @@ describe("upgrade refusals (AC-1, AC-9, E-8, E-9)", () => {
   });
 });
 
+describe("a task switched to the terminal (unit 4, R-7)", () => {
+  it("is 409 task_view_terminal before the upgrade, with no child; another task stays open", async () => { // @covers FR-01.86
+    const s = await boot({ over: { view: "terminal" } });
+    expect(await connect(s.port, "t1", s.origin)).toEqual({ refused: 409 });
+    expect(await code(s.port, "t1", s.origin)).toMatchObject({ status: 409, error: "task_view_terminal" });
+    expect(s.h.children).toHaveLength(0);
+    const open = await boot();
+    opened(await connect(open.port, "t1", open.origin));
+  });
+});
+
 describe("conversation over a real socket (AC-2, AC-6, AC-7)", () => {
   it("send starts the child, two sockets share it, a reconnect gets a snapshot with the conversation", async () => { // @covers FR-01.86
     const s = await boot();

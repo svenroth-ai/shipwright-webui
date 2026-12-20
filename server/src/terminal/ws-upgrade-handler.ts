@@ -30,6 +30,7 @@
  * dedicated neutral module like `terminal-reset.ts`.
  */
 
+import { trackTerminalSocket } from "./ws-sockets.js";
 import type { WSEvents } from "hono/ws";
 
 import type { ExternalTask, SdkSessionsStore } from "../core/sdk-sessions-store.js";
@@ -440,6 +441,7 @@ function buildLiveHandlers(
 
   return {
     onOpen(_evt, ws) {
+      trackTerminalSocket(taskId, ws as never); // FR-01.86: a view switch closes it with a reason
       startWsHeartbeat(ws); // reap a dead socket → free a pinned writer slot (read-only false-blocker, iterate-2026-05-31)
       // `hadPriorWriter` = atomic snapshot in attach() (iterate
       // 2026-05-27-fix-pty-reused-prewarm-race); feeds ready.ptyReused

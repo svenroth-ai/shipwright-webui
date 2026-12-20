@@ -34,7 +34,7 @@ import { ChatSlotProvider, useChatSlotPlace } from "./chatSlot";
 import { TaskCenterPane } from "./TaskCenterPane";
 
 const TASK = { taskId: "t1", state: "draft" } as unknown as ExternalTask;
-const value = (over: Partial<TaskViewValue> = {}): TaskViewValue => ({ view: "chat", settingChanged: false, fallBackToTerminal: () => undefined, showWorkspace: () => undefined, requestReload: () => undefined, ...over });
+const value = (over: Partial<TaskViewValue> = {}): TaskViewValue => ({ view: "chat", settingChanged: false, showWorkspace: () => undefined, requestReload: () => undefined, ...over });
 
 function MissionBox({ shown }: { shown: boolean }) {
   const ref = useChatSlotPlace("mission", shown);
@@ -89,28 +89,29 @@ describe("TaskCenterPane in chat view", () => {
   // @covers FR-01.86
   it("leaving the chat while the Mission place is active also shows the workspace tab (R-10)", async () => {
     const showWorkspace = vi.fn();
-    const fallBack = vi.fn();
-    render(<Page ctx={value({ showWorkspace, fallBackToTerminal: fallBack })} mission />);
+    const switchView = vi.fn(async () => true);
+    render(<Page ctx={value({ showWorkspace, switchView })} mission />);
     fireEvent.click(await screen.findByTestId("leave"));
-    expect(fallBack).toHaveBeenCalledTimes(1);
-    expect(showWorkspace).toHaveBeenCalledTimes(1);
+    expect(switchView).toHaveBeenCalledWith("terminal");
+    await vi.waitFor(() => expect(showWorkspace).toHaveBeenCalledTimes(1));
   });
 
   // @covers FR-01.86
   it("leaving the chat from the home place does not switch tabs", async () => {
     const showWorkspace = vi.fn();
-    const fallBack = vi.fn();
-    render(<Page ctx={value({ showWorkspace, fallBackToTerminal: fallBack })} mission={false} />);
+    const switchView = vi.fn(async () => true);
+    render(<Page ctx={value({ showWorkspace, switchView })} mission={false} />);
     fireEvent.click(await screen.findByTestId("leave"));
-    expect(fallBack).toHaveBeenCalledTimes(1);
+    expect(switchView).toHaveBeenCalledWith("terminal");
+    await Promise.resolve();
     expect(showWorkspace).not.toHaveBeenCalled();
   });
 
   // @covers FR-01.86
-  it("falling back to the terminal with place and portal unmounting in one commit does not throw", async () => {
+  it("switching to the terminal with place and portal unmounting in one commit does not throw", async () => {
     function Switch() {
       const [view, setView] = useState<TaskViewValue["view"]>("chat");
-      const ctx = value({ view, fallBackToTerminal: () => setView("terminal") });
+      const ctx = value({ view, switchView: async () => { setView("terminal"); return true; } });
       return <Page ctx={ctx} mission={view === "chat"} />;
     }
     render(<Switch />);

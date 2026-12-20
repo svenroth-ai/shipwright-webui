@@ -14,7 +14,13 @@
  */
 
 /** Returns null to allow a shell pty for `taskId`, else the refusal reason. */
-export type PtyCreateGate = (taskId: string) => string | null;
+/** `adopting`: a shell that already exists is being re-registered after a server restart; that is an attach, not a create (a shown-as-chat verdict must not refuse it). */
+export type PtyCreateGate = (taskId: string, adopting?: boolean) => string | null;
+
+/** The refusal reasons that come from the chat/terminal switch (one list for every route that maps them to a 409). */
+export function isChatGateReason(reason: string): boolean {
+  return reason === "chat_session_running" || reason === "view_switching" || reason === "chat_view";
+}
 
 export class PtyCreateRefusedError extends Error {
   readonly reason: string;

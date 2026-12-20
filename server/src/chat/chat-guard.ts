@@ -13,6 +13,7 @@ import type { Context, MiddlewareHandler } from "hono";
 
 import { createOperatorRouteGuard, type OperatorRouteAuditSink } from "../lib/operator-route-guard.js";
 import type { TrustedOriginPolicy } from "../lib/resolveTrustedOrigins.js";
+import { settingAllowsChat } from "./task-view.js";
 
 export interface ChatGuardDeps {
   policy: TrustedOriginPolicy;
@@ -29,7 +30,7 @@ export function createChatGuard(deps: ChatGuardDeps): MiddlewareHandler {
     let verdict: Response | undefined;
     const reply = await operator(c, async () => {
       // The operator guard passed; the setting decides next, still inside its context.
-      if ((await deps.taskView().catch(() => undefined)) !== "chat") {
+      if (!settingAllowsChat(await deps.taskView().catch(() => undefined))) {
         verdict = c.json({ error: "chat_disabled" }, 403);
         return;
       }

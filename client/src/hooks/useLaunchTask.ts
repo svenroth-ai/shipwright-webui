@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { forkTask, launchTask, type CopyCommandForms, type ExternalTask } from "../lib/externalApi";
-import type { LaunchResult } from "../lib/launchResult";
+import { launchRefusalTask, type LaunchResult } from "../lib/launchResult";
 
 export function useLaunchTask() {
   const qc = useQueryClient();
@@ -13,6 +13,11 @@ export function useLaunchTask() {
     onSuccess: ({ task }) => {
       qc.setQueryData(["external-task", task.taskId], task);
       void qc.invalidateQueries({ queryKey: ["external-tasks"] });
+    },
+    // view_not_saved (R-18): the task became a terminal task but the launch state was not saved: follow the stored task; the caller shows the text.
+    onError: (err, { taskId }) => {
+      const stored = launchRefusalTask(err);
+      if (stored) qc.setQueryData(["external-task", taskId], stored);
     },
   });
 }

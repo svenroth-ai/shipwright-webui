@@ -8,7 +8,7 @@ import type { TaskViewValue } from "../lib/taskViewMode";
 
 export type { TaskViewValue };
 
-const DEFAULT: TaskViewValue = { view: "terminal", settingChanged: false, fallBackToTerminal: () => undefined, showWorkspace: () => undefined, requestReload: () => undefined };
+const DEFAULT: TaskViewValue = { view: "terminal", settingChanged: false, showWorkspace: () => undefined, requestReload: () => undefined };
 
 export const TaskViewContext = createContext<TaskViewValue>(DEFAULT);
 export const useTaskViewContext = (): TaskViewValue => useContext(TaskViewContext);

@@ -7,17 +7,17 @@ import type { ExternalTask } from "./externalApi";
 
 export type TaskView = "pending" | "terminal" | "chat";
 
-type EligibilityFields = Pick<ExternalTask, "runtime" | "claimedBy" | "leadTaskKind" | "assistantSession">;
+type EligibilityFields = Pick<ExternalTask, "runtime" | "claimToken" | "claimedBy" | "leadTaskKind" | "assistantSession"> & { view?: ExternalTask["view"] };
 
 /** Tasks the chat engine refuses by design keep the terminal even when the setting says chat (E-11). */
 export function taskCanRunAsChat(task: EligibilityFields): boolean {
-  if (task.runtime === "codex") return false;
+  if (task.runtime === "codex" || task.claimToken) return false; // as the server's chatIneligibility: a claimed task is the assistant's
   return task.claimedBy === undefined && task.leadTaskKind === undefined && task.assistantSession === undefined;
 }
 
-/** Only a loaded `taskView === "chat"` on an eligible task is chat; everything else is the terminal. */
+/** Only a loaded `taskView === "chat"` on an eligible task that has not been switched to the terminal is chat; everything else is the terminal (unit 4). */
 export function taskUsesChat(taskView: string | undefined, task: EligibilityFields): boolean {
-  return taskView === "chat" && taskCanRunAsChat(task);
+  return taskView === "chat" && taskCanRunAsChat(task) && task.view !== "terminal";
 }
 
 /** What the empty chat of a task says. A never-started task that has a start command waits for Start (FR-01.86 unit 3, E-16). */
@@ -41,8 +41,6 @@ export interface TaskViewValue {
   view: TaskView;
   /** The setting changed while the page was open: the pane does not swap, a notice asks for a reload (E-10). */
   settingChanged: boolean;
-  /** The engine refused the task by design (codex, assistant): fall back to the terminal (E-11). */
-  fallBackToTerminal: () => void;
   /** Shows the tab that holds the chat (desktop "Files & Chat", phone "Chat"): Start, "Open chat", the trust button (E-14). */
   showWorkspace: () => void;
   /** The server answered chat while this page shows the terminal: the reload notice appears, nothing is dispatched (E-3). */
@@ -50,4 +48,23 @@ export interface TaskViewValue {
   /** A Start answered "nothing to send" for this page: the empty chat must not keep inviting a press (E-16). Optional so stubs need not set it. */
   nothingSent?: boolean;
   markNothingSent?: () => void;
+  /** The "View" row of the info panel (unit 4): the page decided chat (Settings) for a task the chat can run. Optional so stubs need not set it. */
+  canSwitch?: boolean;
+  /** A switch is in flight: every instance of the row is disabled. */
+  switching?: boolean;
+  /** The line under the row naming why the last switch did not happen; cleared by the next attempt. */
+  viewProblem?: string | null;
+  /** The server asked for a confirmation for the switch to `to`, naming what would be stopped (null: it did not say). Only set while `to` is still the direction the row would switch to. */
+  confirmFor?: { to: "chat" | "terminal"; running: "answer" | "terminal" | null } | null;
+  /** Switches this task to `to`; resolves true when the server answered 200. `confirm` repeats the request after a yes. */
+  switchView?: (to: "chat" | "terminal", confirm?: boolean) => Promise<boolean>;
+  /** Closes the inline yes/no without switching. */
+  dismissConfirm?: () => void;
+  /** Puts a task the server just answered (a launch that made it a terminal task) into the page, so the view follows at once. */
+  adoptTask?: (task: ExternalTask) => void;
+  /** The chat refused because the stored view is terminal (or ended for it): re-reads the task so this tab follows. */
+  /** Re-reads the task; answers the view the FRESH task is shown in (decided on the data itself, not on a render). */
+  refreshTask?: () => void | Promise<void | "chat" | "terminal">;
+  /** The terminal session of this task was just ended by a switch to the chat (R-1): a chat start can be refused for a few seconds. */
+  justLeftTerminal?: boolean;
 }
