@@ -3,7 +3,7 @@
 - **Run:** iterate-2026-12-20-chat-process-limit
 - **Type:** feature · **Complexity:** small (code review is mandatory: the change touches the chat engine's process lifecycle) · **Spec impact:** MODIFY FR-01.86 (task chat)
 - **Series:** unit 4c of the native-chat feature, the last of the series.
-- **Status:** in progress
+- **Status:** built, reviewed, verified
 
 ## Problem
 
@@ -53,6 +53,17 @@ A Settings field for the limit. A list of running chats. Codex.
 ## Confidence Calibration
 
 - **Boundaries touched:** the chat engine's start path, the idle sweep, the chat wire (two end reasons, one refusal code).
-- **Empirical probes run:** (filled at the end)
-- **Test Completeness Ledger:** (filled at the end)
-- **Confidence-pattern check:** (filled at the end)
+- **Empirical probes run:** the browser flow and the visual capture ran against a real server with the limit at 1: a second chat ended the first resting one, the first showed the notice after a reload, and a start beside a chat with an open question was refused with the count.
+- **Test Completeness Ledger:** five behaviours, one per acceptance criterion, all tested (chat-room.test.ts, chat-manager.limit.test.ts, chat-ended-hint.test.ts, the client text tests, the browser flow chat-process-limit.spec.ts); none untestable.
+- **Confidence-pattern check:** depth: both reviews rejected the first build (the count missing on the page; a restarting ended chat not counted) and passed the second; breadth: no run against the real CLI, and the memory one chat process needs on the operator's machine was not measured, so the default of 8 is a setting, not a finding.
+
+## Departures and notes
+
+- The environment variable `SHIPWRIGHT_CHAT_MAX_PROCESSES` (default 8) is documented in this run's decision record, beside where the chat engine's record documents `SHIPWRIGHT_CHAT_IDLE_TIMEOUT_MS`; there is no user documentation of either.
+- Beyond the plan: the reason of a made-room end and of an idle end is remembered per task and shown as a notice at the end of the earlier conversation on the next chat session, until a chat process is spawned again. It does not survive a server restart.
+- The refusal shows the server's sentence with the count on the chat page, in the launch result and in the pre-warm message.
+- `made_room` and `task_taken` end notices are info-level. The `task_taken` text is neutral because the same check also refuses other runtimes.
+- The sweep is asynchronous: it reads the task fresh and re-checks the chat before ending it.
+- Known limit (E-2): a chat that is being ended no longer counts. A process that ignores its kills can therefore outlive the count; the chat then says that the process may need to be ended by hand.
+- The browser flow skips itself unless the run sets the limit to 1; it ran that way as this run's browser evidence.
+- Code moved out of chat-manager.ts to keep it under 300 lines: the image check and the write helper.
