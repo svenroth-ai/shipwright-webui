@@ -226,7 +226,10 @@ export function createLaunchRouter(deps: LaunchRouterDeps): Hono {
       const chat = await runChatLaunch({ port: chatPort, store, ptyManager, task, branch: branchResult, taskUpdate });
       return c.json(chat.body, chat.status);
     }
-    if (assistantRefusal !== null) return c.json({ error: assistantRefusal }, 409);
+    // R-18: a live chat is no refusal for a launch that cannot go to the chat but is about to make the task a terminal task; the handover
+    // below ends an idle chat and asks for a confirmation only when an answer runs. Every other refusal is answered.
+    const liveChatOnly = chatCandidate && assistantRefusal === "chat_session_running";
+    if (assistantRefusal !== null && !liveChatOnly) return c.json({ error: assistantRefusal }, 409);
 
     if (parsed.dryRun) {
       // Pure command-string build — no state mutation, no persist.
@@ -235,11 +238,22 @@ export function createLaunchRouter(deps: LaunchRouterDeps): Hono {
     // R-17: a launch the chat cannot take makes the task a terminal task BEFORE the launch state is patched; a refusal changes nothing.
     const handover = await handOverToTerminalIfChat({ store, ptyManager, chatPort, toTerminal: deps.toTerminal }, task);
     if (handover !== null && handover.status !== 200) return c.json(handover.body, handover.status);
-    const updated = store.patch(task.taskId, taskUpdate);
-    await store.persist();
+    // R-18: a failed write of the launch state undoes the in-memory patch and answers with the stored task (the handover is already stored),
+    // so the page follows the terminal view and the launch can be repeated.
+    const before = store.get(task.taskId) as Record<string, unknown> | undefined;
+    const undo = Object.fromEntries(Object.keys(taskUpdate).map((k) => [k, before?.[k]])) as Partial<ExternalTask>;
+    let updated: ExternalTask | undefined;
+    try {
+      updated = store.patch(task.taskId, taskUpdate);
+      await store.persist();
+    } catch {
+      store.patch(task.taskId, undo);
+      const stored = store.get(task.taskId);
+      return c.json({ error: "view_not_saved", ...(stored ? { task: withLiveSession(stored, ptyManager) } : {}) }, 409);
+    }
     return c.json({
       target: "terminal",
-      task: withLiveSession(updated, ptyManager),
+      task: withLiveSession(updated ?? task, ptyManager),
       commands,
       ...readinessNotice,
     });

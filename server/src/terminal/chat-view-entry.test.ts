@@ -8,6 +8,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Hono } from "hono";
 
+import { beginHandover, endHandover } from "../chat/handover-set.js";
 import { lastKnownTaskViewSetting, noteTaskViewSetting, taskShownAsChat } from "../chat/task-view.js";
 import type { SdkSessionsStore } from "../core/sdk-sessions-store.js";
 import { createTerminalRoutes } from "./routes.js";
@@ -61,6 +62,14 @@ describe("adoption after a server restart is an attach, not a create (R-16, HIGH
   it("a live chat or a handover still refuses the adoption", () => {
     const { mgr } = build("chat", true);
     expect(mgr.adopt("t1", fakePty(), ADOPT)).toBeNull();
+    const second = build("terminal");
+    beginHandover("t1");
+    try {
+      expect(second.mgr.adopt("t1", fakePty(), ADOPT)).toBeNull(); // the handover arm
+    } finally {
+      endHandover("t1");
+    }
+    expect(second.mgr.adopt("t1", fakePty(), ADOPT)).not.toBeNull(); // and once it is over the adoption works again
   });
 
   // @covers FR-01.86

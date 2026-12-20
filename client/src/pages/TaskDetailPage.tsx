@@ -160,8 +160,11 @@ function TaskDetailPageBody() {
   // up the auto-execute. Idempotent — sessionStorage entry removed
   // after first read.
   // Unit 4: the view turning from chat to terminal on its own (the task was switched) must not dispatch a stored launch;
-  // only the fall-back this effect asked for below does.
+  // only a re-read this effect asked for below does (R-18: a stored launch is never dropped silently).
   const prevViewRef = useRef(taskView.view);
+  const viewNowRef = useRef(taskView.view);
+  viewNowRef.current = taskView.view;
+  const rereadForLaunchRef = useRef(false);
   useEffect(() => {
     const prevView = prevViewRef.current;
     prevViewRef.current = taskView.view;
@@ -169,7 +172,7 @@ function TaskDetailPageBody() {
     if (typeof window === "undefined") return;
     if (taskView.view === "pending") return; // the entry survives until the terminal is there (FR-01.86, E-9)
     const key = `webui:pending-auto-launch:${taskId}`;
-    if (taskView.view === "terminal" && prevView === "chat") {
+    if (taskView.view === "terminal" && prevView === "chat" && !rereadForLaunchRef.current) {
       try { window.sessionStorage.removeItem(key); } catch { /* ignore */ }
       return;
     }
@@ -180,6 +183,7 @@ function TaskDetailPageBody() {
       return;
     }
     if (!raw) return;
+    let keepEntry = false;
     try {
       const parsed = JSON.parse(raw) as {
         commands?: { powershell: string; cmd: string; posix: string };
@@ -193,16 +197,25 @@ function TaskDetailPageBody() {
         return;
       }
       if (parsed.commands && taskView.view === "chat") {
-        // The page shows the chat although the terminal was decided for this launch: re-read the task and type nothing into a view the user does not see.
-        taskView.refreshTask?.();
+        // The page still shows the chat although the terminal was decided for this launch (a stale cached task): re-read the task first. When
+        // it is a terminal task now, this effect runs again and dispatches; otherwise the reload notice says so. Nothing is typed into a chat.
+        rereadForLaunchRef.current = true;
+        keepEntry = true;
+        void Promise.resolve(taskView.refreshTask?.()).then(() => setTimeout(() => {
+          if (viewNowRef.current !== "chat") return;
+          rereadForLaunchRef.current = false;
+          try { window.sessionStorage.removeItem(key); } catch { /* ignore */ }
+          taskView.requestReload();
+        }, 0));
       } else if (parsed.commands) {
+        rereadForLaunchRef.current = false;
         coord.dispatchAutoLaunch(parsed.commands, parsed.resume === true);
       }
     } catch {
       // malformed entry — remove + skip
     } finally {
       try {
-        window.sessionStorage.removeItem(key);
+        if (!keepEntry) window.sessionStorage.removeItem(key);
       } catch {
         // ignore
       }

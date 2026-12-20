@@ -127,10 +127,12 @@ export function ScopedIteratePromptbox({ project }: { project: Project }) {
       }
       if (left.current) return settle();
       const { taskId } = created.current;
-      const commands = commandsOf(await launchExternalTask(taskId, {
+      const answer = await launchExternalTask(taskId, {
         actionId: iterateAction.id,
         description: text,
-      }));
+      });
+      const commands = commandsOf(answer);
+      if (answer.task) qc.setQueryData(["external-task", taskId], answer.task); // the launch may have made it a terminal task (R-17): the page must not open on a stale one
       void qc.invalidateQueries({ queryKey: ["external-tasks"] });
       if (left.current) return settle();
       clearTimeout(patience.current);

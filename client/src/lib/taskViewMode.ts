@@ -63,7 +63,7 @@ export interface TaskViewValue {
   /** Puts a task the server just answered (a launch that made it a terminal task) into the page, so the view follows at once. */
   adoptTask?: (task: ExternalTask) => void;
   /** The chat refused because the stored view is terminal (or ended for it): re-reads the task so this tab follows. */
-  refreshTask?: () => void;
+  refreshTask?: () => void | Promise<void>;
   /** The terminal session of this task was just ended by a switch to the chat (R-1): a chat start can be refused for a few seconds. */
   justLeftTerminal?: boolean;
 }

@@ -225,6 +225,10 @@ test.describe("one task, chat and terminal", () => {
       await expect(page.getByTestId("task-detail-terminal")).toBeAttached({ timeout: 30_000 });
       await expect.poll(() => storedView(page, taskId), { timeout: 20_000 }).toBe("terminal");
       await expect(page.locator(".xterm-rows")).toContainText("haiku", { timeout: 30_000 }); // this click's command reached the shell
+      // ... exactly once: give a duplicate time to show up, then count the command in the terminal buffer.
+      await page.waitForTimeout(4_000);
+      const typed = ((await page.locator(".xterm-rows").innerText()).replace(/\s+/g, "").match(/--modelhaiku/g) ?? []).length; // rows wrap a long command
+      expect(typed).toBe(1);
       await expect(row(page)).toContainText("Terminal");
       await expect(control(page)).toContainText("chat");
     } finally {

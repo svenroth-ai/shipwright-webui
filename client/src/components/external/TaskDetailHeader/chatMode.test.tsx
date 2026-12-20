@@ -169,7 +169,8 @@ describe("a launch the chat cannot take (FR-01.86 unit 4, R-17)", () => {
     fireEvent.click(screen.getByTestId("cta-start-task"));
     await vi.waitFor(() => expect(screen.getByTestId("pending")).toHaveTextContent("run-this"));
     expect(adoptTask).toHaveBeenCalledTimes(1);
-    expect(seen).toHaveLength(1);
+    expect(seen).toEqual([1]); // one dispatch, token 1: the coordinator counts every dispatchAutoLaunch
+    expect(screen.getAllByTestId("pending")).toHaveLength(1);
   });
 
   // @covers FR-01.86
@@ -186,5 +187,20 @@ describe("a launch the chat cannot take (FR-01.86 unit 4, R-17)", () => {
     fireEvent.click(screen.getByTestId("cta-start-task"));
     await vi.waitFor(() => expect(requestReload).toHaveBeenCalledTimes(1));
     expect(screen.getByTestId("pending")).toHaveTextContent("");
+  });
+
+  // @covers FR-01.86
+  it("a launch that was never typed (the pending entry times out after an adoption) says so in the CTA's error line", async () => {
+    globalThis.fetch = answer("terminal") as unknown as typeof fetch;
+    const onError = vi.fn();
+    render(
+      <MemoryRouter><QueryClientProvider client={new QueryClient()}><LaunchCoordinatorProvider scopeKey="t1" pendingTimeoutMs={60}>
+        <TaskViewContext.Provider value={{ view: "chat", settingChanged: false, showWorkspace: () => undefined, requestReload: () => undefined, adoptTask: vi.fn() }}>
+          <LaunchCTA task={task} onError={onError} />
+        </TaskViewContext.Provider>
+      </LaunchCoordinatorProvider></QueryClientProvider></MemoryRouter>,
+    );
+    fireEvent.click(screen.getByTestId("cta-start-task"));
+    await vi.waitFor(() => expect(onError).toHaveBeenCalledWith("The terminal did not open in time. Press Launch or Resume again."), { timeout: 2000 });
   });
 });

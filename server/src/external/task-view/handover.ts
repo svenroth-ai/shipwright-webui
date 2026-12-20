@@ -22,7 +22,7 @@
  */
 import type { SdkSessionsStore, ExternalTask } from "../../core/sdk-sessions-store.js";
 import { beginHandover, endHandover } from "../../chat/handover-set.js";
-import type { ChatViewFacts } from "../../chat/chat-registry.js";
+import { chatAnswerOpenNow, chatSessionRefusal, chatViewFacts, endChatForTask, type ChatViewFacts } from "../../chat/chat-registry.js";
 import type { ChatEndReason } from "../../chat/chat-types.js";
 import { withLiveSession } from "../_shared/helpers.js";
 
@@ -33,6 +33,14 @@ export interface HandoverChat {
   /** Synchronous "a turn runs or a request is open"; read right before the chat is ended. */
   answerOpenNow?(taskId: string): boolean;
 }
+
+/** The installed chat engine seen as a handover's chat (the production wiring; tests pass their own). */
+export const registryHandoverChat: HandoverChat = {
+  isLive: (taskId) => chatSessionRefusal(taskId) !== null,
+  endTask: endChatForTask,
+  facts: chatViewFacts,
+  answerOpenNow: chatAnswerOpenNow,
+};
 
 export interface HandoverPty {
   get(taskId: string): unknown;

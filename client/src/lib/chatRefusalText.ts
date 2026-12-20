@@ -39,7 +39,7 @@ export const ERROR_TEXT: Record<ChatErrorCode, string> = {
   chat_view: "This task is shown as a chat, so no terminal is opened for it. Use Open in terminal to switch it.",
   view_switching: "This task is being switched between chat and terminal. Try again in a moment.",
   view_switch_needs_confirm: "Something is still running for this task (an answer or a terminal). Stop it or use the View row to switch, then try again.",
-  chat_still_running: "The chat did not stop in time. The task is set to the terminal; try again in a moment.",
+  chat_still_running: "The chat did not stop in time, so nothing was changed. Try again in a moment.",
   terminal_still_running: "The terminal session did not stop in time. Wait a moment and try again.",
 };
 
@@ -90,6 +90,11 @@ const VIEW_SWITCH_TEXT: Record<string, string> = {
   operator_route_unavailable: "The view cannot be switched right now. Try again in a moment.",
   unsupported_media_type: "The view could not be switched (the request was not understood).",
 };
+
+/** True for a code this module has a text for (the chat codes and the view-switch route codes). */
+export function hasRefusalText(code: string): boolean {
+  return Object.hasOwn(ERROR_TEXT, code) || Object.hasOwn(VIEW_SWITCH_TEXT, code);
+}
 
 export function errorText(code: string): string {
   return (ERROR_TEXT as Record<string, string>)[code] ?? VIEW_SWITCH_TEXT[code] ?? FALLBACK;

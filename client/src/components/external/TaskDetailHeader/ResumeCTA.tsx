@@ -24,6 +24,7 @@
  * one mutation hook is alive at a time, behaviorally identical to the
  * pre-split shared instance.
  */
+import { useLaunchTimeoutNotice } from "../../../hooks/useLaunchTimeoutNotice";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Terminal as TerminalIcon } from "lucide-react";
 
@@ -69,6 +70,7 @@ async function prewarmPty(taskId: string): Promise<string | null> {
 export function ResumeCTA({ task, onError, iconOnly = false }: ResumeCTAProps) {
   const launchMut = useLaunchTask();
   const coord = useLaunchCoordinator();
+  useLaunchTimeoutNotice(onError); // a launch that was never typed says so (R-18)
   const taskView = useTaskViewContext();
   // A chat has no Resume (writing a message resumes the session): the header does not render this button for one.
   // The guard stays so a stale mount never builds a terminal beside a chat.

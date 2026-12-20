@@ -14,6 +14,7 @@
 
 import { useCallback, useRef, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 
 import {
   createTask,
@@ -79,6 +80,7 @@ export interface UseNewIssueFormSubmitInput {
 }
 
 export function useNewIssueFormSubmit(input: UseNewIssueFormSubmitInput) {
+  const qc = useQueryClient();
   const navigate = useNavigate();
   // Synchronous in-flight guard (Step 3.5 review OpenAI #3 —
   // duplicate-submit protection). The setSubmitting(true) below is async
@@ -200,7 +202,9 @@ export function useNewIssueFormSubmit(input: UseNewIssueFormSubmitInput) {
           );
           if (reviewModel) body.codexReviewModel = reviewModel;
         }
-        const commands = commandsOf(await launchExternalTask(task.taskId, body)); // null: the server started the chat
+        const answer = await launchExternalTask(task.taskId, body);
+        const commands = commandsOf(answer); // null: the server started the chat
+        if (answer.task) qc.setQueryData(["external-task", task.taskId], answer.task); // may now be a terminal task (R-17): never open the page on a stale one
         input.onTaskCreated?.();
 
         // ADR-068-A1 handoff: sessionStorage is the auto-launch channel.

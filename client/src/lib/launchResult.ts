@@ -5,9 +5,9 @@
  * type or store a command for it. The page and the server decide the view separately (the page
  * once per mount, the server per launch); the answer is the tie-breaker, in both directions.
  */
-import { CHAT_ERROR_CODES, type ChatErrorCode } from "../types/chatWire";
+import type { ChatErrorCode } from "../types/chatWire";
 import type { LaunchAnswer } from "../types/launchResult";
-import { errorText } from "./chatRefusalText";
+import { errorText, hasRefusalText } from "./chatRefusalText";
 import type { CopyCommandForms, ExternalTask } from "./externalApi";
 import type { TaskViewValue } from "./taskViewMode";
 
@@ -53,7 +53,20 @@ export function launchRefusalCode(err: unknown): ChatErrorCode | null {
   if (at < 0) return null;
   const rest = message.slice(at + '"error":"'.length);
   const code = rest.slice(0, rest.indexOf('"'));
-  return (CHAT_ERROR_CODES as readonly string[]).includes(code) ? (code as ChatErrorCode) : null;
+  return hasRefusalText(code) ? (code as ChatErrorCode) : null;
+}
+
+/** The task a refused launch carried (`view_not_saved`: the handover is stored, the launch state is not), or null. */
+export function launchRefusalTask(err: unknown): ExternalTask | null {
+  const message = err instanceof Error ? err.message : "";
+  const at = message.indexOf("{");
+  if (at < 0) return null;
+  try {
+    const body = JSON.parse(message.slice(at)) as { error?: unknown; task?: ExternalTask };
+    return body.error === "view_not_saved" && body.task && typeof body.task === "object" ? body.task : null;
+  } catch {
+    return null;
+  }
 }
 
 /** A failed launch in words: the chat's own texts for its refusals, the plain message for anything else. */

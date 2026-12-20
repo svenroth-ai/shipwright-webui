@@ -8,7 +8,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { forwardRef, useImperativeHandle } from "react";
 
-vi.mock("../hooks/useExternalTasks", () => ({ useExternalTask: vi.fn() }));
+vi.mock("../hooks/useExternalTasks", () => ({ useExternalTask: vi.fn(), detailKey: (id: string) => ["external-task", id] }));
 vi.mock("../hooks/useTaskTranscript", () => ({ useTaskTranscript: vi.fn() }));
 vi.mock("../hooks/useSettings", () => ({ useSettings: vi.fn() }));
 vi.mock("../components/external/TaskDetailHeader", () => ({ TaskDetailHeader: () => <div data-testid="task-detail-header-mock" /> }));
@@ -145,13 +145,29 @@ describe("TaskDetailPage centre pane by task view", () => {
   });
 
   // @covers FR-01.86
-  it("in chat mode a pending launch that carries commands is dropped: no client-only fallback, nothing is typed into a view the user does not see (E-3, R-16b)", async () => {
+  it("a stored handed-off launch with a stale chat task: the task is re-read first, and when it is a terminal task now the launch is dispatched (R-18)", async () => {
     sessionStorage.setItem("webui:pending-auto-launch:t-123", JSON.stringify({ commands: { powershell: "a", cmd: "b", posix: "run-this" }, resume: false, ts: Date.now() }));
     setSettings({ data: { taskView: "chat" }, isError: false, isLoading: false });
+    let view: ReturnType<typeof renderPage>;
+    const spy = vi.spyOn(qc, "invalidateQueries").mockImplementation(async () => { await new Promise((r) => setTimeout(r, 0)); setTask({ view: "terminal" }); act(() => view.rerender(tree())); });
+    view = renderPage();
+    const terminal = await screen.findByTestId("embedded-terminal-mock");
+    await waitFor(() => expect(terminal).toHaveAttribute("data-pending-launch", "run-this"));
+    expect(screen.queryByTestId("chat-pane")).toBeNull();
+    spy.mockRestore();
+  });
+
+  // @covers FR-01.86
+  it("a stored handed-off launch while the task is still shown as a chat after the re-read: the reload notice appears, nothing is typed, the entry is gone", async () => {
+    sessionStorage.setItem("webui:pending-auto-launch:t-123", JSON.stringify({ commands: { powershell: "a", cmd: "b", posix: "run-this" }, resume: false, ts: Date.now() }));
+    setSettings({ data: { taskView: "chat" }, isError: false, isLoading: false });
+    const spy = vi.spyOn(qc, "invalidateQueries").mockImplementation(async () => undefined);
     renderPage();
     await screen.findByTestId("chat-pane");
-    await waitFor(() => expect(sessionStorage.getItem("webui:pending-auto-launch:t-123")).toBeNull());
+    expect(await screen.findByTestId("task-view-reload-notice")).toBeInTheDocument();
     expect(screen.queryByTestId("embedded-terminal-mock")).toBeNull();
+    expect(sessionStorage.getItem("webui:pending-auto-launch:t-123")).toBeNull();
+    spy.mockRestore();
   });
 
   // @covers FR-01.86

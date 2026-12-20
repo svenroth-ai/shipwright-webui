@@ -12,18 +12,10 @@
  */
 import type { Context, Hono, MiddlewareHandler } from "hono";
 
-import { chatAnswerOpenNow, chatOperatorGuard, chatOriginAllows, chatSessionRefusal, chatViewFacts } from "../../chat/chat-registry.js";
-import { endChatForTask } from "../../chat/chat-registry.js";
+import { chatOperatorGuard, chatOriginAllows } from "../../chat/chat-registry.js";
 import type { SdkSessionsStore } from "../../core/sdk-sessions-store.js";
 import { closeTerminalSockets } from "../../terminal/ws-sockets.js";
-import { switchTaskView, type HandoverChat, type HandoverPty } from "./handover.js";
-
-export const registryHandoverChat: HandoverChat = {
-  isLive: (taskId) => chatSessionRefusal(taskId) !== null,
-  endTask: endChatForTask,
-  facts: chatViewFacts,
-  answerOpenNow: chatAnswerOpenNow,
-};
+import { registryHandoverChat, switchTaskView, type HandoverChat, type HandoverPty } from "./handover.js";
 
 export interface TaskViewRouteDeps {
   store: SdkSessionsStore;

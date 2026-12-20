@@ -22,6 +22,7 @@
  * by the shell's `ctaFor()` function, only one mutation hook is alive at
  * a time — behaviorally identical to the pre-split shared instance.
  */
+import { useLaunchTimeoutNotice } from "../../../hooks/useLaunchTimeoutNotice";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Play, Terminal as TerminalIcon } from "lucide-react";
 
@@ -66,6 +67,7 @@ async function prewarmPty(taskId: string): Promise<string | null> {
 export function LaunchCTA({ task, onError }: LaunchCTAProps) {
   const launchMut = useLaunchTask();
   const coord = useLaunchCoordinator();
+  useLaunchTimeoutNotice(onError); // a launch that was never typed says so (R-18)
   const taskView = useTaskViewContext();
   const view = taskView.view;
   const asChat = view === "chat";

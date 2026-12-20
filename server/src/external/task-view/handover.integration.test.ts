@@ -13,7 +13,7 @@ import { harness, sendAs } from "../../chat/chat-test-deps.js";
 import { initLine } from "../../chat/chat-fake-child.js";
 import { installChatRuntime } from "../../chat/chat-registry.js";
 import { endHandover } from "../../chat/handover-set.js";
-import { registryHandoverChat } from "./routes.js";
+import { registryHandoverChat } from "./handover.js";
 import { switchTaskView } from "./handover.js";
 
 afterEach(() => { installChatRuntime(null); endHandover("t1"); });
