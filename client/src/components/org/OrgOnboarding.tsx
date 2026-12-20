@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ORG_ONBOARDING_QUERY_KEY, setupAccessHelp, setupFindingText, useOrgOnboardingStatus } from "../../hooks/useOrgOnboardingStatus";
+import { ORG_SETUP_PRESENCE_QUERY_KEY } from "../../hooks/useShowOrg";
 import { ApiError } from "../../lib/externalApi";
 import { postOrgOnboarding } from "../../lib/assistantWizardApi";
 import { PrincipalEditorButton } from "./PrincipalEditor";
@@ -20,9 +21,15 @@ export function OrgOnboarding() {
   const [sync, setSync] = useState("");
   const [folderMode, setFolderMode] = useState<"protected" | "local">();
   const validFolders = folderMode === "local" || (folderMode === "protected" && lines(sync).length > 0);
-  const save = useMutation({ mutationFn: postOrgOnboarding, onSettled: () => void cache.invalidateQueries({ queryKey: ORG_ONBOARDING_QUERY_KEY }) });
+  const save = useMutation({ mutationFn: postOrgOnboarding, onSuccess: (result) => {
+    if (result.setup === "ready" && status.data) {
+      void cache.cancelQueries({ queryKey: ORG_SETUP_PRESENCE_QUERY_KEY });
+      cache.setQueryData(ORG_SETUP_PRESENCE_QUERY_KEY, true);
+      cache.setQueryData(ORG_ONBOARDING_QUERY_KEY, { ...status.data, ...result });
+    }
+  }, onSettled: () => void cache.invalidateQueries({ queryKey: ORG_ONBOARDING_QUERY_KEY }) });
   if (status.isPending) return <p className="org-note" data-testid="org-page-not-installed" role="status">Checking Leadwright setup…</p>;
-  if (status.data?.setup === "ready") return <Sheet title="Leadwright" testId="org-first-assistant-panel"><FirstAssistantLink /><div className="org-row"><PrincipalEditorButton afterSetup /></div></Sheet>;
+  if (status.data?.setup === "ready") return <Sheet title="Welcome to Org" testId="org-first-assistant-panel"><FirstAssistantLink /><div className="org-row"><PrincipalEditorButton afterSetup /></div></Sheet>;
   const setup = status.isError ? undefined : status.data;
   const findings = setup?.findings ?? ["setup-unavailable"];
   const saveFindings = save.data?.setup === "blocked" ? save.data.findings : [];
@@ -73,8 +80,8 @@ export function OrgOnboarding() {
           <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
             <label className="org-field" htmlFor="org-setup-skills">Additional skill folders {needsSkill ? "(required)" : "(optional)"}</label>
             <OrgSetupHelp topic="skill folders">
-              <p>{needsSkill ? "The bundled Observer is unavailable. Enter an existing skill folder." : "Leave blank to use the bundled Observer skill."} Adding a folder makes the skills in it available to select.</p>
-              <p className="mt-1">For example, a folder containing an Observer skill:</p>
+              <p>{needsSkill ? "Watcher support is unavailable. To set up other assistants, enter an existing skill folder." : "Leave blank if you are starting with a watcher."} Adding a folder makes the skills in it available to select.</p>
+              <p className="mt-1">For example, a folder containing your existing skills:</p>
               <code className="block [overflow-wrap:anywhere]">C:\Skills</code>
             </OrgSetupHelp>
             <textarea className="org-control col-span-full" id="org-setup-skills" required={needsSkill} value={skills} onChange={(e) => setSkills(e.target.value)} />

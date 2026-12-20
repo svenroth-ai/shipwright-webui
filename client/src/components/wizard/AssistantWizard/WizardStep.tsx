@@ -11,6 +11,7 @@ import { TOTAL_STEPS } from "./assistantWizardState";
 
 interface WizardStepProps {
   step: number;
+  total?: number;
   testId: string;
   question: string;
   hint?: ReactNode;
@@ -23,14 +24,14 @@ interface WizardStepProps {
   blocker?: string | null;
 }
 
-export function WizardStep({ step, testId, question, hint, children, onBack, onNext, nextLabel = "Next", nextDisabled, blocker }: WizardStepProps) {
+export function WizardStep({ step, total = TOTAL_STEPS, testId, question, hint, children, onBack, onNext, nextLabel = "Next", nextDisabled, blocker }: WizardStepProps) {
   return (
     <div className="wz-left wz-block org-card" data-testid={testId}>
       <span className="sr-only">
-        Step {step + 1} of {TOTAL_STEPS}
+        Step {step + 1} of {total}
       </span>
-      <StepDots total={TOTAL_STEPS} current={step} />
-      <h1 className="wz-q">{question}</h1>
+      <StepDots total={total} current={step} />
+      <h1 className="wz-q" tabIndex={total === TOTAL_STEPS ? undefined : -1}>{question}</h1>
       {hint ? <div className="wz-hint">{hint}</div> : null}
       {children}
       <div className="wz-foot">

@@ -22,7 +22,7 @@ const help: Record<string, string> = {
   "setup-prerequisites": "Leadwright could not finish checking host prerequisites.",
   "setup-publish": "Leadwright could not publish the new settings. Check the current setup before retrying.",
   "install-missing": "Install Leadwright and Shipwright Skill Check beside Command Center, then redeploy Command Center on the host.",
-  "observer-skill-missing": "The installed Leadwright is missing the Observer skill. Update the host installation or enter an existing skill folder.",
+  "observer-skill-missing": "Watcher support is missing. Update Leadwright on the host, or add an existing skill folder to finish setup for other assistants.",
   "skill-check-root-unset": "The host configuration needs a trusted Shipwright Skill Check checkout.",
   "skill-check-root-unusable": "Install Shipwright Skill Check beside Leadwright or set its location in the host deployment.",
   "skill-check-python-missing": "Install Python 3.10 or later on the host to enable skill checks.",

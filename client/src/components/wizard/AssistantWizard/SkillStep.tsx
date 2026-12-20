@@ -6,8 +6,6 @@
  * is shared with the assistant page's skill Edit (WU 9B).
  */
 import { WizardStep } from "./WizardStep";
-import { useQuery } from "@tanstack/react-query";
-import { fetchOrgOnboarding } from "../../../lib/assistantWizardApi";
 import { isAbsolutePath, type AssistantWizardAction, type AssistantWizardAnswers, type SkillChoice } from "./assistantWizardState";
 
 export interface ExistingAssistant {
@@ -103,8 +101,6 @@ export function SkillStep({
 }) {
   const choice = answers.skillChoice;
   const canNext = skillChoiceReady(choice);
-  const install = useQuery({ queryKey: ["org-onboarding"], queryFn: fetchOrgOnboarding, retry: false });
-  const observer = install.data?.observerSkill;
 
   return (
     <WizardStep
@@ -117,8 +113,7 @@ export function SkillStep({
       nextDisabled={!canNext}
       blocker={choice?.kind === "folder" && !canNext ? "The skill folder must be an absolute path." : null}
     >
-      {observer && <button type="button" className="btn-outline" onClick={() => dispatch({ t: "pickSkill", choice: { kind: "folder", folder: observer } })}>Use the installed Observer skill</button>}
-      <SkillPicker choice={choice} onPick={(c) => dispatch({ t: "pickSkill", choice: c })} assistants={assistants} />
+      <SkillPicker choice={choice} onPick={(c) => dispatch({ t: "pickSkill", choice: c })} assistants={assistants.filter((a) => a.skill !== "leadwright-observer")} />
       {canNext && choice && <button type="button" className="btn-outline mt-3"
         onClick={() => onTailor(choice.kind === "assistant" ? choice.skill : choice.folder.trim())}>Tailor a copy with Claude</button>}
     </WizardStep>

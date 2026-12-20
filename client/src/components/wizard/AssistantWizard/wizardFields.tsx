@@ -194,7 +194,7 @@ function ReadFolderRow({ folder, name, checked, toggle, remove }: {
 }
 
 /** External read folders are granted individually. Existing write access is edited separately. */
-export function RootsFields({ answers, set }: { answers: AssistantWizardAnswers; set: Set }) {
+export function RootsFields({ answers, set, readOnly = false }: { answers: AssistantWizardAnswers; set: Set; readOnly?: boolean }) {
   const [draft, setDraft] = useState("");
   const projects = useProjects();
   const folders = pathLines(answers.readRoots);
@@ -237,7 +237,7 @@ export function RootsFields({ answers, set }: { answers: AssistantWizardAnswers;
         {folders.some((folder) => answers.protectedReadRoots.includes(folder)) &&
           <p className="org-meta">For observation, approve the exact project or worktree folder. Acts can observe approved sources but cannot directly read their synced files.</p>}
       </fieldset>
-      <label className="aw-label" htmlFor="assistant-wizard-write-roots">
+      {!readOnly && <><label className="aw-label" htmlFor="assistant-wizard-write-roots">
         May write (one absolute folder per line)
       </label>
       <textarea
@@ -246,7 +246,7 @@ export function RootsFields({ answers, set }: { answers: AssistantWizardAnswers;
         data-testid="assistant-wizard-write-roots"
         value={answers.writeRoots}
         onChange={(e) => set({ writeRoots: e.target.value })}
-      />
+      /></>}
     </>
   );
 }

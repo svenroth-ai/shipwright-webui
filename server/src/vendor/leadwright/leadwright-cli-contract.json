@@ -19,9 +19,11 @@
     "setup status": "read local configuration and prerequisite status without returning credentials",
     "setup init --stdin": "local operator account; stdin.setup contains the selected folders and server settings; create only the previously absent pilot configuration and missing credentials",
     "setup extend --stdin": "local operator account; stdin.setup is {skillRoots: string[], readableProjects: string[]} of absolute local folders, at least one in total; append only the missing folders to the ready managed configuration, keeping every other entry, credential, approval and assistant; adding a synchronised project does not grant an assistant permission to observe it; takes effect when the daemon next starts",
+    "observation watcher-sources --stdin": "operator only; preview source identifiers under explicit stdin.record readRoots and protectedReadRoots without saving any grants",
     "observation sources --stdin": "operator only; list project paths and source identifiers within the configured extraction ceiling, without any session text; optional --assistant <id> uses saved read folders and protected exceptions; --folder <path> checks protection without scanning sessions",
     "state list": "every assistant; read; communication settings visible only to the verified operator via --stdin",
     "state get <id>": "one assistant with the ones reporting to it (manages) and the ones waking on its output (subscribers); read; communication settings visible only to the verified operator via --stdin",
+    "state create-watcher <id> --stdin": "operator only; validates the bundled Observer and explicit sources, creates one Watches assistant with optional watcherFocus and no external write roots",
     "state create <id> --stdin": "operator only; stdin.record is the assistant without rev; one call stores it and prepares its working folder <leadsRoot>/<id>/work (workDir), a folder that is a link or lies outside the leads root refuses the create",
     "state update <id> --group reporting --if-match <rev> --stdin": "operator only; change.reports_to is a direct superior id or null for the operator; a move clears direct decision trust and returns approval to the operator; no cycles or archived superiors",
     "state update <id> --group communication --if-match <rev> --stdin": "operator only; change.communication contains enabled and recipients; empty recipients with enabled permits only authorized direct replies",
@@ -323,6 +325,10 @@
           },
           "observerSkill": {
             "type": "string"
+          },
+          "watcherReady": {
+            "type": "boolean",
+            "const": true
           }
         },
         "required": [
@@ -365,6 +371,10 @@
           },
           "observerSkill": {
             "type": "string"
+          },
+          "watcherReady": {
+            "type": "boolean",
+            "const": true
           }
         },
         "required": [
@@ -407,6 +417,10 @@
           },
           "observerSkill": {
             "type": "string"
+          },
+          "watcherReady": {
+            "type": "boolean",
+            "const": true
           }
         },
         "required": [
@@ -432,6 +446,108 @@
           "command": {
             "type": "string",
             "const": "observation sources"
+          },
+          "projects": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "protectedProjects": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "incomplete": {
+            "type": "boolean"
+          },
+          "folderAccess": {
+            "type": "string",
+            "enum": [
+              "local",
+              "protected",
+              "blocked",
+              "unknown"
+            ]
+          },
+          "claude": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sessionId": {
+                  "type": "string"
+                },
+                "project": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "sessionId",
+                "project",
+                "at"
+              ],
+              "additionalProperties": {}
+            }
+          },
+          "codex": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "threadId": {
+                  "type": "string"
+                },
+                "rollout": {
+                  "type": "string"
+                },
+                "project": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "threadId",
+                "rollout",
+                "project",
+                "at"
+              ],
+              "additionalProperties": {}
+            }
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "projects",
+          "protectedProjects",
+          "incomplete",
+          "claude",
+          "codex"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 2
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "observation watcher-sources"
           },
           "projects": {
             "type": "array",
@@ -620,6 +736,49 @@
           "command": {
             "type": "string",
             "const": "state create"
+          },
+          "id": {
+            "type": "string"
+          },
+          "assistant": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "workDir": {
+            "type": "string"
+          },
+          "changed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "id",
+          "assistant",
+          "workDir",
+          "changed"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 2
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "state create-watcher"
           },
           "id": {
             "type": "string"

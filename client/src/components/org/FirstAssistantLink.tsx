@@ -24,7 +24,7 @@ export function FirstAssistantLink() {
   if (availability.data?.availability !== "cli_ready") return null;
   return (
     <div className="org-row">
-      <p className="org-row-main">Leadwright is ready to set up your first assistant.</p>
+      <p className="org-row-main">Create a watcher to learn how you work, or start with a skill for your first assistant.</p>
       <Link to="/org/new-lead" state={{ from: "/org" }} data-testid="org-first-assistant-link" className="btn-primary">
         Create the first assistant
       </Link>

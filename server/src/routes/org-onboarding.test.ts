@@ -6,6 +6,36 @@ const record = { name: "Observer", observationSources: { claude: { mode: "none" 
 const browserRead = { headers: { "sec-fetch-site": "same-origin" } };
 
 describe("organisation onboarding and daemon control", () => {
+  it("skips setup checks and project enumeration when the shell has no organisation config", async () => { // @covers FR-01.71
+    const { app, runCli } = setup({ leadwrightCheckoutRoot: undefined, setupAccess: async () => true,
+      setupProjects: () => { throw new Error("navigation must not list projects"); } });
+    const response = await app.request(base + "/setup-presence", browserRead);
+    expect(await response.json()).toEqual({ ready: false });
+    expect(runCli).not.toHaveBeenCalled();
+  });
+
+  it("previews only the supplied read permissions on a verified operator request", async () => { // @covers FR-01.71
+    const { app, runOperatorCli } = setup();
+    const route = base + "/watcher-sources";
+    const folder = "C:/sync/Studio";
+    const session = "12345678-1234-4123-8123-123456789abc";
+    const selection = { session, readRoots: [folder], protectedReadRoots: [folder] };
+    expect((await app.request(route, post(selection, { ...SAME_ORIGIN, origin: "https://foreign.example" }))).status).toBe(403);
+    expect((await app.request(route, post({ ...selection, readRoots: [] }))).status).toBe(400);
+    expect(runOperatorCli).not.toHaveBeenCalled();
+    runOperatorCli.mockResolvedValue(ok({ projects: [folder], protectedProjects: [folder], incomplete: false, codex: [],
+      claude: [{ sessionId: session, project: folder, at: "2026-12-20", rawTranscript: "private" }] }));
+    expect(await (await app.request(route, post(selection))).json()).toEqual({
+      projects: [folder], protectedProjects: [folder], incomplete: false, codex: [],
+      claude: [{ sessionId: session, project: folder, at: "2026-12-20" }],
+    });
+    expect(runOperatorCli).toHaveBeenCalledExactlyOnceWith("C:/lw", ["observation", "watcher-sources", session], expect.objectContaining({
+      requiredCommandUsage: "observation watcher-sources --stdin", input: { record: { readRoots: [folder], protectedReadRoots: [folder] } },
+    }));
+    runOperatorCli.mockResolvedValue({ kind: "transport_failed", code: "not_run", reason: "private", outcomeUnknown: false });
+    expect((await app.request(route, post(selection))).status).toBe(503);
+  });
+
   // @covers FR-01.73
   it("submits explicit registered and unregistered projects with the server's fixed setup settings", async () => {
     const { app, runCli } = setup({ setupPort: 5173, setupProjects: () => [{ id: "allowed", name: "Allowed", path: "C:/project" }] });

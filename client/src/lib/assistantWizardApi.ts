@@ -89,7 +89,7 @@ export interface ObservationCatalog {
   codex: (CodexObservation & { at: string })[];
   incomplete: boolean;
 }
-export interface SetupView { setup: "ready" | "missing" | "blocked"; findings: string[]; observerSkill?: string }
+export interface SetupView { setup: "ready" | "missing" | "blocked"; findings: string[]; observerSkill?: string; watcherReady?: true }
 export interface OnboardingView extends SetupView { canSetup: boolean; projects: { id: string; name: string }[] }
 export interface LeadwrightFolderInput { skillRoots: string[]; projectIds: string[]; projectFolders?: string[] }
 export interface OnboardingInput extends LeadwrightFolderInput { syncRoots: string[]; localOnly?: true }
@@ -165,8 +165,8 @@ export async function fetchSkillCheckTask(taskId: string): Promise<CheckTaskResu
   return json(await call(`${BASE}/skill-check-task/${encodeURIComponent(taskId)}`));
 }
 
-export async function postCreateAssistant(id: string, record: Record<string, unknown>, startDaemon = false): Promise<AssistantCreatedView> {
-  return json(await call(BASE, postJson({ id, record, ...(startDaemon ? { startDaemon } : {}) })));
+export async function postCreateAssistant(id: string, record: Record<string, unknown>, startDaemon = false, watcher = false): Promise<AssistantCreatedView> {
+  return json(await call(BASE, postJson({ id, record, ...(watcher ? { watcher: true } : {}), ...(startDaemon ? { startDaemon } : {}) })));
 }
 
 export const DAEMON_STATUS_QUERY_KEY = ["org-daemon"] as const;
@@ -177,6 +177,11 @@ export async function fetchDaemonStatus(signal?: AbortSignal): Promise<DaemonVie
 
 export async function postDaemonAction(action: "start" | "stop"): Promise<DaemonView> {
   return json(await call(`${BASE}/daemon/${action}`, postJson(action === "stop" ? { confirm: true } : {})));
+}
+
+export async function fetchOrgSetupPresence(): Promise<boolean> {
+  const result = await json<{ ready: boolean }>(await call(`${BASE}/setup-presence`));
+  return result.ready === true;
 }
 
 export async function fetchOrgOnboarding(): Promise<OnboardingView> {
@@ -193,6 +198,12 @@ export async function postOrgFolderAdditions(input: LeadwrightFolderInput): Prom
 
 export async function checkReadFolder(folder: string): Promise<{ access: "local" | "protected" | "blocked" | "unknown" }> {
   return json(await call(`${BASE}/read-folder-check`, postJson({ folder })));
+}
+
+export interface WatcherReadFolders { readRoots: string[]; protectedReadRoots: string[] }
+
+export async function previewWatcherSources(folders: WatcherReadFolders, session?: string, signal?: AbortSignal): Promise<ObservationCatalog> {
+  return json(await call(`${BASE}/watcher-sources`, { ...postJson({ ...folders, session }), signal }));
 }
 
 export async function fetchObservationCatalog(session?: string, assistant?: string): Promise<ObservationCatalog> {
