@@ -97,7 +97,7 @@ export function DeclineReasonForm({ item, decision, testIdBase, onDone, cancel }
           </button>,
         )}
         <button type="submit" className="ax-btn2 ax-btn2-strong" disabled={blocked || trimmed === ""} data-testid={`${testIdBase}-decline-submit`}>
-          {decision.pending ? "Saving…" : label}
+          {decision.pending ? (isOutputRecommendation(item) ? "Dismissing…" : "Declining…") : label}
         </button>
       </div>
     </form>

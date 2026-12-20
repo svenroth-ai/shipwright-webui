@@ -36,7 +36,7 @@ import { buildTaskTerminalDeepLink } from "../../lib/taskDeepLink";
 import { useDraft } from "../../lib/useDraft";
 import { MENU_CONTENT } from "../triage/triageMenuStyles";
 import { useConfirmItemAction } from "./useConfirmItemAction";
-import { approveLabel, declineLabel, canApprove, canDecline, canDiscuss, hasActions, unavailableNote } from "./assistantItemModel";
+import { approveLabel, declineLabel, isOutputRecommendation, canApprove, canDecline, canDiscuss, hasActions, unavailableNote } from "./assistantItemModel";
 import { DeclineDialog, DeclineReasonForm, useSeeDecline } from "./DeclineReason";
 import { ItemDecisionNotes } from "./ItemDecisionNotes";
 import { useItemDecision, type ItemDecision } from "./useItemDecision";
@@ -126,7 +126,7 @@ function ItemActions({ item, tone, testIdBase, decision: d, declineAs = "popover
       data-testid={`${testIdBase}-decline`}
     >
       <X size={14} aria-hidden="true" />
-      {d.pending && d.verb === "decline" ? "Saving…" : `${declineLabel(item)}…`}
+      {d.pending && d.verb === "decline" ? (isOutputRecommendation(item) ? "Dismissing…" : "Declining…") : `${declineLabel(item)}…`}
     </button>
   );
 
@@ -143,7 +143,7 @@ function ItemActions({ item, tone, testIdBase, decision: d, declineAs = "popover
           data-testid={`${testIdBase}-approve`}
         >
           <Icon size={14} aria-hidden="true" />
-          {d.pending && d.verb === "approve" ? "Saving…" : label}
+          {d.pending && d.verb === "approve" ? (rejection ? "Rejecting…" : "Approving…") : label}
         </button>
         {asDialog ? (
           <>
