@@ -82,7 +82,7 @@
   "interruptReasons": ["process_exited", "owner_gone", "owner_unknown"],
   "operatorRouteRefusalReasons": ["sec_fetch_site_not_same_origin", "sec_fetch_site_missing", "origin_missing", "origin_untrusted"],
   "operatorRouteRefusalReasonsNotAnsweredHere": {
-    "sec_fetch_site_missing": "answered only by the trust route (POST /api/org/leads/:leadId/trust, trust set) through refuseWithoutFetchMetadata; the start-in-terminal routes never answer it"
+    "sec_fetch_site_missing": "answered only when enabling approval or rejection trust (POST /api/org/leads/:leadId/trust or /trust-rejections) through refuseWithoutFetchMetadata. The start-in-terminal routes never answer it"
   },
   "consumerRules": [
     "already_started: the session runs; keep the claim, do not release or retry",

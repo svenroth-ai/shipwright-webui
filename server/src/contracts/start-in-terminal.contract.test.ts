@@ -76,18 +76,19 @@ describe("the refusal codes", () => {
     }
   });
 
-  // 3f-bis doubt review (low): sec_fetch_site_missing is in the guard's vocabulary but only the trust route answers it.
+  // The browser must send Fetch Metadata to increase decision trust.
   // @covers FR-01.71
-  it("sec_fetch_site_missing is marked as answered only by the trust route, and only org-approvals.ts calls refuseWithoutFetchMetadata", () => {
+  it("sec_fetch_site_missing is reserved for enabling approval or rejection trust", () => {
     const notHere = contract.operatorRouteRefusalReasonsNotAnsweredHere;
     expect(Object.keys(notHere)).toEqual(["sec_fetch_site_missing"]);
     expect(contract.operatorRouteRefusalReasons).toContain("sec_fetch_site_missing");
-    expect(notHere.sec_fetch_site_missing).toMatch(/only by the trust route/);
+    expect(notHere.sec_fetch_site_missing).toMatch(/only when enabling approval or rejection trust/);
     for (const file of ["external/assistant-start/start-route.ts", "external/assistant-start/liveness-route.ts", "external/assistant-start/start-auth.ts", "external/assistant-start/wiring.ts"]) {
       expect(readFileSync(path.join(SRC, file), "utf8"), file).not.toMatch(/refuseWithoutFetchMetadata/);
     }
     const approvals = readFileSync(path.join(SRC, "routes", "org-approvals.ts"), "utf8");
     expect(approvals.match(/refuseWithoutFetchMetadata\(c\)/g)).toHaveLength(1);
-    expect(approvals).toMatch(/app\.post\("\/api\/org\/leads\/:leadId\/trust"/);
+    expect(approvals).toContain('app.post(`/api/org/leads/:leadId/${direction}`');
+    expect(approvals.match(/^  trust\("[a-z-]+"\);(?=\r?$)/gm)).toEqual(['  trust("trust");', '  trust("trust-rejections");']);
   });
 });
