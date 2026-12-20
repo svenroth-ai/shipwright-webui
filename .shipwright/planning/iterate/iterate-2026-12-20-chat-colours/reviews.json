@@ -30,39 +30,20 @@
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 2,
-      "findings": [
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": "client/src/lib/useAppearanceSignals.ts",
-          "line": 24,
-          "finding": "When the page goes from terminal to chat without a reload, the provider (useChatAppearance.tsx:34-36, TaskDetailPage.tsx:319) still holds the value it resolved when the page mounted. The re-resolve reapply() runs in a useEffect, which fires after the browser has painted. So if the Appearance setting or the OS theme changed while the page showed the terminal, the first frame of the chat card (section data-chat-appearance in TaskCenterPane.tsx:83, and the Mission place) paints the old palette, then flips. The chat body itself is lazy and probably not painted yet, but the card ground and header band are. This is not a loop and causes no extra terminal renders: the terminal callback in useTerminalAppearance.ts:51-58 returns early on an unchanged value, and setAppearance with the same string bails out.",
-          "suggestion": "Resolve before paint when enabled turns true: either run the initial reapply in a useLayoutEffect, or have ChatAppearanceProvider return resolveAppearanceNow() during the render where enabled just changed. Add a hook test that changes the setting while enabled=false, flips to true, and asserts the value on the first committed render.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": "client/e2e/flows/chat-colours.spec.ts",
-          "line": 49,
-          "finding": "Round-1 high #1 (plan-card Markdown kept light colours) is fixed in code: chat.css:37-46 now scopes every Markdown override to :is(.chat-text, .chat-plan-body), and ChatPlanCard.tsx:20 renders MarkdownText inside .chat-plan-body. But the only browser proof is for replies (.chat-text th, h2, h6, a). For plans, only the CSS-text regex in chat-colours.contrast.test.ts:121-128 checks it, which is the weaker kind of proof that check 1 asked about.",
-          "suggestion": "Add one computed-style assertion on a plan card (for example .chat-plan-body th background = chat-inline and h2 colour = chat-ink) in the existing dark and light conversation test.",
-          "source": "code-reviewer"
-        }
-      ],
+      "findings_count": 0,
+      "findings": [],
       "provider": null,
-      "completed_at": "2026-12-20T14:13:56.986064+00:00",
+      "completed_at": "2026-12-20T15:00:14.633889+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": "structured",
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "4fff5938c471a1602e7906b93de957df67c3dfd8",
-      "reviewer_notes": "Round-1 findings verified in code: (H1) plan Markdown closed via :is(.chat-text, .chat-plan-body) (browser proof only for replies, see the low finding); (H2) table headers closed in chat.css:44-45. The chat's table wrapper .mc-table-wrap is only skinned under .mc-feed-card, so nothing overrides it, and index.css tr:nth-child(2n) is a neutral 8% tint. (M) The header band sets --focus, --g100, --ink, --muted, --faint, --line and --card on .ft-head only (specificity 0,3,0 beats files-terminal.css 0,2,0 and the on-photo/mission-a11y resets on .ft-card). Both band buttons are .ft-maximize and read only those tokens, so nothing leaks outside the band. (M) The queued bubble has no opacity and marks its state with a dashed border. (M) The highlight cue on .chat-menu-item[data-highlighted] and .chat-cmd[data-active] is an inset box-shadow: no layout shift, and it cannot be clipped by the overflow of .chat-cmds. (M) The contrast test now covers the pairs actually drawn (muted on bub […truncated]",
-      "payload_sha256": "89d5c3a1958c0ca3ab4a689556691a617762bd52129f1d88b51d3aa59a70b846",
-      "payload_reviewed_commit": "4fff5938c471a1602e7906b93de957df67c3dfd8",
+      "reviewed_commit": "e26e87ab292bf2c080f60be03b6150a06e4fc747",
+      "reviewer_notes": "1) Earlier finding closed. Searching the worktree for CHANGELOG-unreleased.d/**/iterate-2026-12-20-chat-colours* returns only Changed/iterate-2026-12-20-chat-colours_001.md and Changed/iterate-2026-12-20-chat-colours_002.md, so Fixed/_001 is gone. Without a shell I could not run git; that this deletion is the only change since be0e73b61 is taken from your `git diff --name-only`.\n2) Changed/_001 is still accurate against the code. It says the chat is dark by default with a graded light variant (chat-tokens.css:9-34) and follows the Appearance setting under Settings, Terminal (TerminalSettingsCard.tsx:141-144, resolveAppearanceNow.ts). It says the user's message is a neutral grey bubble (chat.css:30), tool and command lines are small grey text without a dot (chat.css:55), and the pills show no arrow (ChatChips.tsx:33-34, 50-51).\n3) Changed/_002 is still accurate. modelLabel builds family and version from the reported id by pattern (chatModelMode.ts:49-59), and the tests chec […truncated]",
+      "payload_sha256": "231f9ed0dc500c4ddbf54e718bd6b15920c79ea626a86a40e20c11df768c95a6",
+      "payload_reviewed_commit": "e26e87ab292bf2c080f60be03b6150a06e4fc747",
       "misfit_verdicts": [
         {
           "kind": "verdict",
