@@ -1,0 +1,1 @@
+A terminal tab that is read-only because another tab or device writes now has a "Take over here" button on its notice. One press makes this tab the writer and the terminal takes its size; the other tab becomes read-only at once and shows the same button to take it back. The session keeps running, and a tab that only reconnects never takes the terminal over.

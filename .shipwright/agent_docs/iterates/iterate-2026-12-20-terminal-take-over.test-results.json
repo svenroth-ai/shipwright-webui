@@ -1,0 +1,88 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-20-terminal-take-over",
+    "date": "2026-12-20",
+    "unit": {
+      "status": "passed",
+      "passed": 7819,
+      "skipped": 54,
+      "total": 7873
+    },
+    "integration": {
+      "status": "not_run"
+    },
+    "pgtap": {
+      "status": "not_run"
+    },
+    "e2e": {
+      "status": "partial",
+      "passed": 11,
+      "skipped": 1,
+      "total": 12
+    },
+    "design_fidelity": {
+      "status": "not_run"
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "Given a task's terminal with a writer tab and a read-only tab, when the read-only tab shows its notice, then the notice carries a \"Take over here\" button.",
+          "disposition": "tested",
+          "evidence": "client/src/components/terminal/TerminalBanners.take-over.test.tsx; client/e2e/flows/terminal-take-over.spec.ts (chromium, passed)"
+        },
+        {
+          "behavior": "Given the user presses \"Take over here\" in a read-only terminal tab, when the server accepts it, then this tab becomes the writer: the notice goes away, typing reaches the terminal, and the terminal takes this tab's size and repaints once.",
+          "disposition": "tested",
+          "evidence": "server/src/terminal/pty-manager.take-writer.test.ts; client/src/components/terminal/useTakeOver.test.ts; client/e2e/flows/terminal-take-over.spec.ts (passed)"
+        },
+        {
+          "behavior": "Given a tab was the terminal's writer and another tab took over, when that happens, then the former writer becomes read-only without reloading, shows the read-only notice with the button, and its typing no longer reaches the terminal.",
+          "disposition": "tested",
+          "evidence": "client/src/hooks/useTerminalSocket.take-over.test.ts; client/src/components/terminal/useTerminalShellEffects.demotion.test.ts; server/src/terminal/ws-upgrade-handler.take-writer.test.ts; browser flow (passed)"
+        },
+        {
+          "behavior": "Given a terminal take over, when it happens, then the session keeps running: nothing is stopped, nothing is typed into it, and no launch command is sent by either tab.",
+          "disposition": "tested",
+          "evidence": "server/src/terminal/pty-manager.take-writer.test.ts; client/src/components/terminal/useTakeOver.no-launch.test.ts (passed)"
+        },
+        {
+          "behavior": "Given a tab that is not connected to that task's terminal, or a finished task whose terminal is replay-only, when it asks to take over, then nothing changes.",
+          "disposition": "tested",
+          "evidence": "server/src/terminal/writer-handover.test.ts; server/src/terminal/ws-upgrade-handler.take-writer.test.ts; client/src/components/terminal/useTakeOver.test.ts (passed)"
+        },
+        {
+          "behavior": "Given a tab reconnects while another tab writes, when it attaches, then it is read-only as before; it never becomes the writer without the button or the writer leaving.",
+          "disposition": "tested",
+          "evidence": "server/src/terminal/pty-manager.take-writer.test.ts; client/e2e/flows/terminal-take-over.spec.ts reload case (passed)"
+        }
+      ],
+      "counts": {
+        "testable": 6,
+        "tested": 6,
+        "untestable": 0,
+        "untested_testable": 0
+      }
+    },
+    "surface_verification": {
+      "surface": "web",
+      "runner": "npm.cmd --prefix client run test:e2e:chromium -- e2e/flows/terminal-take-over.spec.ts e2e/flows/v0-9-6-live-pty-replay.spec.ts e2e/flows/96-terminal-post-replay-redraw.spec.ts e2e/flows/76-autolaunch-reader-writer-race.spec.ts e2e/flows/terminal-heartbeat-keepalive.spec.ts e2e/flows/82-v0.8.6-terminal-reattach-smoke.spec.ts",
+      "exit_code": 0,
+      "tests_run": 11,
+      "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\terminal-take-over\\.shipwright\\runs\\iterate-2026-12-20-terminal-take-over\\surface_verification.log",
+      "timestamp": "2026-12-20T16:05:50.955Z",
+      "attempts": 1
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-20-terminal-take-over",
+    "commit": "a9e67c752156d8ca2ebcb346a1c278a26c2ee2e3",
+    "dirty": false,
+    "base": null,
+    "release": null
+  }
+}
