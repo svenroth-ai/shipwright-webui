@@ -1,0 +1,44 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-20-terminal-routes-same-origin",
+    "revision": "d8ae822e0919c6e3cd3cf3f870fc50f6b6a03d692fe7ca92615de1302fb4b8a6",
+    "screens": [
+      {
+        "id": "task-terminal-connected",
+        "route": "/tasks/47187dfd-6f9b-41e8-89d5-8bd20ec6573e",
+        "state": "task page shown as terminal through the real development server: the embedded terminal has connected (the connection this change guards); no layout change is intended",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "63b3757c8ebef736fe6fc85b23ef35f993c818c08b1a9d89846d12b0ab394061",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "c34242a9431b8dc1b552091ecb57311116e7c9d3d605092932616c6950e76ad6",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "6f03b3de18148e7798775ffdb864cfd971278ffb09945690525ff0d822a6c2f6",
+    "verdict": "approve",
+    "scope": "No component, style or layout file changed. The only visible risk is the server refusing the WebUI's own page via the dev proxy, so requests or the terminal WebSocket fail. The inventory's one screen, the task page with the terminal connected through the dev server, at desktop and phone widths, shows this risk. Both captures exist, are in the right state and report 0 console errors. No design exists, so no comparison applies.",
+    "screens": {
+      "task-terminal-connected": {
+        "desktop": {
+          "layout": "The page is intact at 1440 px. The sidebar, header (breadcrumb, title 'Chat conversation', 'In progress' badge, Grade/Tests/Serves chips) and the Mission and Files & Terminal tabs are all present. The three panels (Files, Terminal, Info) sit side by side with no clipping and no horizontal overflow. The Files tree and Info cards are filled from the API, so reads through the proxy work.",
+          "usability": "The terminal is connected: it shows the 'PowerShell 7.6.11' banner and a live prompt with a cursor. No refusal, error banner or disconnected or read-only notice is visible. Text is legible. The primary action, Resume, is a green button at the top right of the header, visible and reachable."
+        },
+        "phone": {
+          "layout": "The page is intact at 390 px. The compact header (back arrow, title, status dot, terminal action, overflow menu) and the Mission/Terminal/Files/Info tab bar fit within the width. The Terminal tab is active and the terminal fills the body. Nothing is clipped or overflows horizontally, apart from the intended ellipsis on the path in the bottom notice.",
+          "usability": "The terminal is connected: it shows the PowerShell banner and a live prompt with a cursor, and long lines wrap legibly. The bottom notice is the normal information toast about how long scrollback is kept (info icon, dismissible). It is not an error or refusal. The primary action, the green terminal button at the top right, is visible and reachable."
+        }
+      }
+    }
+  }
+}

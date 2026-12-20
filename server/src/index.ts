@@ -15,7 +15,6 @@
  */
 
 import { Hono } from "hono";
-import { cors } from "hono/cors";
 import { createStaticDelivery } from "./core/static-delivery.js";
 import { serve } from "@hono/node-server";
 import fs from "fs";
@@ -30,6 +29,7 @@ import { selectPtySpawn } from "./pty-host/select-pty-spawn.js";
 import { formatBindError } from "./lib/bind-errors.js";
 import { resolveHonoHost } from "./lib/resolveHonoHost.js";
 import { resolveTrustedOrigins } from "./lib/resolveTrustedOrigins.js";
+import { createTerminalUpgradeOriginCheck, mountCrossSiteGates } from "./lib/cross-site-write-gate.js";
 import { errorHandler } from "./middleware/error-handler.js";
 import { requestLogger } from "./middleware/logger.js";
 import { ProjectManager, type ProjectManagerDeps } from "./core/project-manager.js";
@@ -109,16 +109,7 @@ const corsOriginPolicy = resolveTrustedOrigins(
   tailscaleExecForOrigin,
   { viteDev: process.argv.includes("--vite-dev") }, // WU 4A3: only `npm run dev` (Vite in front) passes it; unlike an env var, .env.local and child processes cannot set it
 );
-app.use(
-  "*",
-  cors({
-    origin: (origin) => {
-      if (origin && corsOriginPolicy.isAllowed(origin)) return origin;
-      return null;
-    },
-  }),
-);
-app.use("*", requestLogger);
+mountCrossSiteGates(app, corsOriginPolicy, { viteDev: process.argv.includes("--vite-dev"), requestLogger }); // FR-01.31: log, x-forwarded preflight guard, CORS, cross-site gate (lib/cross-site-write-gate.ts)
 app.onError(errorHandler);
 
 app.get("/api/health", (c) =>
@@ -714,16 +705,12 @@ if (isMainModule) {
       // routes (REST + WS upgrade). scrollbackStore wires replay-on-attach
       // + Stop/Clear semantics + disabled-mode propagation.
       //
-      // ADR-084 (iterate v0.9.1) — pass the boot-time-resolved
-      // `corsOriginPolicy.isAllowed` as `allowedOrigins` so the WS
-      // upgrade gate uses the SAME policy as the HTTP CORS middleware.
-      // Without this wiring the gate falls back to `defaultAllowedOrigins`
-      // → `resolveTrustedOrigins(process.env)` WITHOUT exec → loopback
-      // only — which silently rejects every non-loopback Origin even
-      // when SHIPWRIGHT_NETWORK_PROFILE=tailscale was meant to widen the
-      // policy. Empirically reproduced via curl WS-upgrade probe with
-      // MagicDNS Origin (500 Internal Server Error) before this line
-      // was added; 101 Switching Protocols after.
+      // ADR-084 (iterate v0.9.1), FR-01.31 rule 7 — pass the own-page check built from the boot-time
+      // policy (`corsOriginPolicy`, same object as the HTTP gates) as `allowedOrigins`, so the WS upgrade
+      // uses the SAME policy as CORS and the write gate: a trusted origin that is not the WebUI's own page
+      // is refused. A route set built without it refuses every upgrade (fails closed).
+      // Without this wiring the terminal would not connect under
+      // SHIPWRIGHT_NETWORK_PROFILE=tailscale (MagicDNS Origin): the original ADR-084 bug, probed with curl.
       // ADR-089 (Iterate B) — resolve the currently-pinned
       // @xterm/headless version once at boot so the WS replay path can
       // version-gate snapshot envelopes. The Iterate-C boot probe
@@ -771,7 +758,7 @@ if (isMainModule) {
         // Iterate v0.8.2 AC-9 — retention + dir surfaced in `ready`.
         retentionDays: config.terminalScrollbackTtlDays,
         scrollbackDirHint: config.terminalScrollbackDir,
-        allowedOrigins: corsOriginPolicy.isAllowed,
+        allowedOrigins: createTerminalUpgradeOriginCheck(corsOriginPolicy, process.argv.includes("--vite-dev")), // FR-01.31 rule 7: the handshake must come from the WebUI's own page
         centralRootFor: (t) => centralRootForTask(t, () => projectManager.getAll()),
         getProjectById: (id) => { const p = projectManager.getById(id); return p && !p.synthesized ? { id: p.id, name: p.name, path: p.path, profile: p.profile, shared: p.shared } : undefined; }, // FR-01.86 E-11: the prewarm reads the task's stored action
       })(app);

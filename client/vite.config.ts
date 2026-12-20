@@ -140,7 +140,11 @@ export default defineConfig(({ mode }) => {
                 /* socket may have torn down */
               }
             });
-            proxy.on('proxyReqWs', (_proxyReq, _req, socket) => {
+            // FR-01.31: the server decides on the browser-facing host (Host is rewritten by changeOrigin). The proxy library
+            // sets x-forwarded-host on plain requests only and keeps a client's value, so set it here on both, overwriting.
+            proxy.on('proxyReq', (proxyReq, req) => proxyReq.setHeader('x-forwarded-host', req.headers.host ?? ''));
+            proxy.on('proxyReqWs', (proxyReq, req, socket) => {
+              proxyReq.setHeader('x-forwarded-host', req.headers.host ?? '');
               socket.on('error', (err) => {
                 if (isExpectedDisconnect(err)) return;
                 console.warn(`[vite proxy] WS client socket: ${err.message}`);

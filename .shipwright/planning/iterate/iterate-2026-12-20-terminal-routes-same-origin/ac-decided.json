@@ -1,0 +1,138 @@
+{
+  "unattended": true,
+  "resolved_items": [
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.31",
+      "new_text": "Given a web page of an origin the server does not trust, when it sends a state-changing request to the API (for example ending a task's terminal session), then the request is refused with 403 before anything changes, and the terminal session keeps running.",
+      "files": [
+        "server/src/lib/cross-site-write-gate.ts",
+        "server/src/index.ts"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.31",
+      "new_text": "Given the WebUI's own pages (on this computer, through the development server, or over the configured remote access), when they send state-changing requests, then everything works as before.",
+      "files": [
+        "server/src/lib/cross-site-write-gate.ts",
+        "server/src/index.ts"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.31",
+      "new_text": "Given a local program that sends no browser headers, when it calls a state-changing route, then the call works as before.",
+      "files": [
+        "server/src/lib/cross-site-write-gate.ts",
+        "server/src/index.ts"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.31",
+      "new_text": "Given a server that is set to trust every origin, when a page of another origin sends a state-changing request, then it is refused, and the WebUI's own page still works, also over plain http.",
+      "files": [
+        "server/src/lib/cross-site-write-gate.ts",
+        "server/src/index.ts"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.31",
+      "new_text": "Given a web page that is not the WebUI's own page, also one on another port of this computer or on another *.ts.net host, when it opens the terminal connection of a task or sends a state-changing request, then it is refused; the WebUI's own terminal keeps working on this computer, through the development server and over the configured remote access.",
+      "files": [
+        "server/src/lib/cross-site-write-gate.ts",
+        "server/src/index.ts",
+        "server/src/terminal/routes.ts"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    }
+  ],
+  "ac_decisions": [
+    {
+      "ac": "FR-01.31.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.31.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.31.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.31.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.31.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    }
+  ],
+  "counts": {
+    "total": 5,
+    "auto": 5,
+    "asked": 0,
+    "exempt": 0,
+    "restore": 0,
+    "unchanged": 0,
+    "answered_inline": 0,
+    "unconfirmed": 0,
+    "exempt_share": 0.0,
+    "restore_share": 0.0
+  },
+  "status": "ok",
+  "ac_mode": {
+    "mode": "auto",
+    "source": "--ac-mode"
+  },
+  "run_id": "iterate-2026-12-20-terminal-routes-same-origin",
+  "bind_id": "iterate-2026-12-20-terminal-routes-same-origin",
+  "exemption_check": "tested against the current diff (14 file(s), 10 not observable)",
+  "surface": {
+    "observable": true,
+    "files": [
+      "client/e2e/flows/cross-site-write-refused.spec.ts",
+      "server/src/index.ts",
+      "server/src/lib/cross-site-write-gate.test.ts",
+      "server/src/lib/cross-site-write-gate.ts"
+    ],
+    "ignored": 10
+  }
+}

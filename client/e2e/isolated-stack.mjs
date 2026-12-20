@@ -113,9 +113,14 @@ async function startClientProxy(clientPort, serverPort) {
     // teardown from escaping as an unhandled Node error.
     void error;
   };
-  const upstreamHeaders = (headers) => ({
+  const upstreamHeaders = (headers, proto) => ({
     ...headers,
     host: `127.0.0.1:${serverPort}`,
+    // Mirrors the '/api' proxy in client/vite.config.ts (FR-01.31): Host is rewritten to the server (changeOrigin) and the browser-facing host is
+    // set in X-Forwarded-Host on requests AND upgrades, overwriting a client's value; the server reads it under --vite-dev.
+    "x-forwarded-host": headers.host,
+    // http-proxy `xfwd` adds the scheme: "http" on a plain request, "ws" on an upgrade (the server maps ws to http); the connection here is never TLS.
+    "x-forwarded-proto": proto,
   });
   const client = http.createServer((request, response) => {
     const upstream = http.request({
@@ -123,7 +128,7 @@ async function startClientProxy(clientPort, serverPort) {
       port: serverPort,
       method: request.method,
       path: request.url,
-      headers: upstreamHeaders(request.headers),
+      headers: upstreamHeaders(request.headers, "http"),
     }, (upstreamResponse) => {
       response.writeHead(upstreamResponse.statusCode ?? 502, upstreamResponse.headers);
       upstreamResponse.pipe(response);
@@ -141,7 +146,7 @@ async function startClientProxy(clientPort, serverPort) {
       port: serverPort,
       method: request.method,
       path: request.url,
-      headers: upstreamHeaders(request.headers),
+      headers: upstreamHeaders(request.headers, "ws"),
     });
     // A terminal route may deliberately reject an upgrade (for example a
     // missing cwd in the reconnect-outage probe). `upgrade` does not fire for
@@ -386,7 +391,7 @@ export async function main(args = process.argv.slice(2)) {
       cwd: clientDir,
     });
     if (await exitCode(clientBuild) !== 0) throw new Error("Unable to build the isolated E2E client.");
-    server = run(process.execPath, ["dist/index.js"], {
+    server = run(process.execPath, ["dist/index.js", "--vite-dev"], { // Vite (here: the proxy below) is in front, as under `npm run dev`
       cwd: serverDir,
       env: { ...commonEnv, PORT: String(serverPort) },
       stdio: "ignore",
