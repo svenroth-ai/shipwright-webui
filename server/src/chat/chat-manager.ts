@@ -22,6 +22,7 @@ import { parseCliLine } from "./chat-protocol.js";
 import { ChatProcess } from "./chat-process.js";
 import { IdleReaper, killEntry } from "./chat-reaper.js";
 import { ChatSession, type FrameListener } from "./chat-session.js";
+import { settingAllowsChat, taskViewOf } from "./task-view.js";
 import { ChatRefusal, type ChatEndReason, type ChatMode, type ChatClientFrame } from "./chat-types.js";
 import { handleClientFrame } from "./chat-frames.js";
 import { runServerStart, type ServerStartResult } from "./chat-server-start.js";
@@ -177,7 +178,9 @@ export class ChatManager {
       else e.session.setStatus("starting");
       plan = await checkStart(this.deps, e.taskId, await this.ownExit.fingerprint(e.taskId));
       // The setting is read once more directly before the spawn: it may have been switched off while the checks awaited (AC-13).
-      if ((await this.deps.taskView().catch(() => undefined)) !== "chat") throw new ChatRefusal("chat_disabled", "chat is switched off in the settings");
+      const setting = await this.deps.taskView().catch(() => undefined);
+      if (!settingAllowsChat(setting)) throw new ChatRefusal("chat_disabled", "chat is switched off in the settings");
+      if (taskViewOf(setting, this.deps.getTask(e.taskId)) !== "chat") throw new ChatRefusal("task_view_terminal", "this task is switched to the terminal");
       this.launch(e, plan);
     } catch (err) {
       if (!e.proc || e.proc.hasExited) {

@@ -10,6 +10,8 @@ import { PtyStrandedError } from "../terminal/pty-create-gate.js";
 import { verdictOf, type CliChoice } from "./chat-cli.js";
 import type { ChatDeps } from "./chat-deps.js";
 import { ChatRefusal, isChatMode } from "./chat-types.js";
+import { isHandingOver } from "./handover-set.js";
+import { settingAllowsChat, taskViewOf } from "./task-view.js";
 
 /** E-7: a session JSONL touched this recently by someone else may be live in the user's own terminal. */
 export const SESSION_BUSY_MS = 30_000;
@@ -64,9 +66,12 @@ export interface StartPlan {
 export async function checkStart(deps: ChatDeps, taskId: string, lastOwn: SessionFingerprint | null): Promise<StartPlan> {
   const refusal = upgradeRefusal(deps, taskId);
   if (refusal) throw refusal;
-  if ((await deps.taskView().catch(() => undefined)) !== "chat") throw new ChatRefusal("chat_disabled", "chat is switched off in the settings");
+  if (isHandingOver(taskId)) throw new ChatRefusal("view_switching", "this task is being switched between chat and terminal");
+  const setting = await deps.taskView().catch(() => undefined);
+  if (!settingAllowsChat(setting)) throw new ChatRefusal("chat_disabled", "chat is switched off in the settings");
   // Like the launch route: the in-memory row can be stale, so a claim another process wrote to disk is read fresh (D-3).
   const task = ((await deps.refreshTask?.(taskId).catch(() => undefined)) ?? deps.getTask(taskId)) as ExternalTask;
+  if (taskViewOf(setting, task) !== "chat") throw new ChatRefusal("task_view_terminal", "this task is switched to the terminal");
   const cwd = realCwdOf(task) as string;
   const ineligible = chatIneligibility(task, deps.classifyAssistant);
   if (ineligible) throw ineligible;

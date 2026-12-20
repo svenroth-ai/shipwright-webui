@@ -218,6 +218,8 @@ export interface ExternalTask extends ExternalTaskSideFields {
   readonly promotedFromTriageProjectId?: string;
   /** v4 — sticky user-owned board-column override (write-on-touch). */
   boardColumn?: BoardColumn;
+  /** FR-01.86 unit 4 - per-task override: show as the terminal although Settings says chat. Absent follows Settings. */
+  view?: "terminal";
   /** S1 — durable iterate association (see mission-context/association.ts); NOT `runId`. */
   missionContext?: MissionContextAssociation;
   createdAt: string;

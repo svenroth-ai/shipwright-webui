@@ -34,6 +34,7 @@ import { realSpawn } from "./chat-process.js";
 import { installChatRuntime } from "./chat-registry.js";
 import { createChatGuard, createChatOriginVerdict } from "./chat-guard.js";
 import { createChatRoutes } from "./routes.js";
+import { taskIsChat } from "./task-view.js";
 
 export interface ChatWiringDeps {
   app: Hono;
@@ -84,7 +85,7 @@ export function wireChat(w: ChatWiringDeps): ChatManager {
     originAllows: createChatOriginVerdict({ policy: w.policy, audit }),
     // The launch route's view (unit 3, E-1): the same classification the start check uses.
     launchFacts: async (task: ExternalTask) => ({
-      chatSelected: (await w.readSettings()).taskView === "chat",
+      chatSelected: taskIsChat((await w.readSettings()).taskView, task), // the effective view of THIS task (unit 4)
       ineligible: chatIneligibility(task, deps.classifyAssistant) !== null,
       terminalBusy: deps.pty.has(task.taskId) || deps.pty.stoppingSince(task.taskId) !== null,
     }),

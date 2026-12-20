@@ -35,6 +35,11 @@ export const ERROR_TEXT: Record<ChatErrorCode, string> = {
   start_cancelled: "The start was cancelled.",
   too_many_frames: "Too many things were sent at once. Wait a moment and try again.",
   session_clear_refused: "That command would detach this task from its history, so it was not sent. To start over, start a new task.",
+  task_view_terminal: "This task is shown as a terminal. Use View in the info panel to switch it back to the chat.",
+  view_switching: "This task is being switched between chat and terminal. Try again in a moment.",
+  view_switch_needs_confirm: "Something is still running for this task. Confirm to stop it and switch.",
+  chat_still_running: "The chat did not stop in time. The task is set to the terminal; try again in a moment.",
+  terminal_still_running: "The terminal session did not stop in time. Wait a moment and try again.",
 };
 
 export const END_TEXT: Record<ChatEndReason, string> = {
@@ -48,6 +53,7 @@ export const END_TEXT: Record<ChatEndReason, string> = {
   stopped: "The chat session was stopped. Send a message to start a new one.",
   spawn_failed: "Claude could not be started. Try again in a moment.",
   session_switched: "Claude switched to another session, so this chat was stopped. The task keeps its history.",
+  view_switched: "This task was switched to the terminal, so the chat was stopped.",
 };
 
 export const PASTE_TEXT: Record<string, string> = {
