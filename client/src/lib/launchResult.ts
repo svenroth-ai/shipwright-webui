@@ -19,12 +19,14 @@ export type TerminalLaunchResult = Extract<LaunchResult, { target: "terminal" }>
 export type LaunchRoute = "terminal" | "chat" | "reload";
 
 /**
- * Follows the server's answer. Terminal while the page shows chat: fall back to the terminal and dispatch as
- * before. Chat while the page shows the terminal: nothing to dispatch, the page asks for a reload.
+ * Follows the server's answer. Terminal while the page shows chat: re-read the task and dispatch nothing (the user starts again). Chat while the page shows the terminal: nothing to dispatch, the page asks for a reload.
  */
-export function routeLaunchResult(result: LaunchResult, view: Pick<TaskViewValue, "view" | "fallBackToTerminal" | "showWorkspace" | "requestReload"> & Partial<Pick<TaskViewValue, "markNothingSent">>): LaunchRoute {
+export function routeLaunchResult(result: LaunchResult, view: Pick<TaskViewValue, "view" | "showWorkspace" | "requestReload"> & Partial<Pick<TaskViewValue, "markNothingSent" | "refreshTask">>): LaunchRoute {
   if (result.target !== "chat") { // an answer without `target` is a terminal answer (older server, test stub)
-    if (view.view === "chat") view.fallBackToTerminal();
+    if (view.view === "chat") { // the server decided the terminal for a page that shows the chat: re-read the task, type nothing into a view the user does not see
+      view.refreshTask?.();
+      return "reload";
+    }
     return "terminal";
   }
   if (view.view === "terminal") {

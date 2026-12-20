@@ -26,7 +26,7 @@ import { ChatSlotProvider, useChatSlotPlace } from "./chatSlot";
 import { TaskCenterPane } from "./TaskCenterPane";
 
 const TASK = { taskId: "t1", state: "draft" } as unknown as ExternalTask;
-const ctx = (over: Partial<TaskViewValue> = {}): TaskViewValue => ({ view: "chat", settingChanged: false, fallBackToTerminal: vi.fn(), showWorkspace: vi.fn(), requestReload: vi.fn(), ...over });
+const ctx = (over: Partial<TaskViewValue> = {}): TaskViewValue => ({ view: "chat", settingChanged: false, showWorkspace: vi.fn(), requestReload: vi.fn(), ...over });
 function MissionPlace() { const ref = useChatSlotPlace("mission", true); return <div ref={ref} data-testid="mission-place" />; }
 const page = (c: TaskViewValue, inMission = false) => (
   <ChatSlotProvider scope="t1">
@@ -39,37 +39,30 @@ const page = (c: TaskViewValue, inMission = false) => (
 
 describe("Open in terminal uses the one switch", () => {
   // @covers FR-01.86
-  it("calls switchView terminal and does not touch the client-only fallback when it succeeds", async () => {
+  it("calls switchView terminal and nothing else when it succeeds", async () => {
     const c = ctx({ switchView: vi.fn(async () => true) });
     render(page(c));
     fireEvent.click(await screen.findByTestId("open-terminal"));
     await waitFor(() => expect(c.switchView).toHaveBeenCalledWith("terminal"));
-    expect(c.fallBackToTerminal).not.toHaveBeenCalled();
+    expect(c.showWorkspace).not.toHaveBeenCalled();
   });
 
   // @covers FR-01.86
-  it("falls back to the client-only terminal when the switch fails", async () => {
+  it("when the switch fails the chat stays (no client-only fallback): the view context decides, nothing else is called", async () => {
     const c = ctx({ switchView: vi.fn(async () => false) });
     render(page(c));
     fireEvent.click(await screen.findByTestId("open-terminal"));
-    await waitFor(() => expect(c.fallBackToTerminal).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(c.switchView).toHaveBeenCalledTimes(1));
+    expect(c.showWorkspace).not.toHaveBeenCalled();
+    expect(screen.getByTestId("chat-pane")).toBeInTheDocument();
   });
 
   // @covers FR-01.86
-  it("without a switch (a stub context) it is the client-only fallback at once", async () => {
-    const c = ctx();
-    render(page(c));
-    fireEvent.click(await screen.findByTestId("open-terminal"));
-    await waitFor(() => expect(c.fallBackToTerminal).toHaveBeenCalledTimes(1));
-  });
-
-  // @covers FR-01.86
-  it("a chat the engine refuses by design stays a client-only fallback, no request", async () => {
+  it("a chat the engine refuses by design goes through the same route (R-16b), not a client-only fallback", async () => {
     const c = ctx({ switchView: vi.fn(async () => true) });
     render(page(c));
     fireEvent.click(await screen.findByTestId("unsupported"));
-    expect(c.fallBackToTerminal).toHaveBeenCalledTimes(1);
-    expect(c.switchView).not.toHaveBeenCalled();
+    await waitFor(() => expect(c.switchView).toHaveBeenCalledWith("terminal"));
   });
 
   // @covers FR-01.86

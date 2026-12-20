@@ -3,6 +3,7 @@ import type { GlobalSettings } from "../types/settings.js";
 import { migrateLegacyRuntimeDefault, withoutRetiredSettings } from "../core/settings-reader.js";
 import { isValidCodextenderPort } from "../core/codextender-proxy-probe.js";
 import { endAllChats } from "../chat/chat-registry.js";
+import { noteTaskViewSetting } from "../chat/task-view.js";
 import { createTaskStatesRoutes } from "./task-states.js";
 
 export interface SettingsDeps {
@@ -115,6 +116,7 @@ export function createSettingsRoutes(
       merged = await rmw();
     }
     if ("taskView" in body && body.taskView !== "chat") endAllChats("stopped"); // FR-01.86: no chat outlives the switch
+    if ("taskView" in body) noteTaskViewSetting(merged.taskView); // the pty create gate reads it synchronously
     return c.json({ data: merged });
   });
 

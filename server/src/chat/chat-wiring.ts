@@ -35,6 +35,7 @@ import { installChatRuntime } from "./chat-registry.js";
 import { createChatGuard, createChatOriginVerdict } from "./chat-guard.js";
 import { createChatRoutes } from "./routes.js";
 import { answerOpenOf, launchFactsOf, viewFactsOf } from "./chat-facts.js";
+import { lastKnownTaskViewSetting, noteTaskViewSetting, taskShownAsChat } from "./task-view.js";
 
 export interface ChatWiringDeps {
   app: Hono;
@@ -57,6 +58,13 @@ export function idleLimitMs(env: NodeJS.ProcessEnv): number {
 
 export function wireChat(w: ChatWiringDeps): ChatManager {
   const env = w.env ?? process.env;
+  // Every read of the setting by the chat side also notes it for the pty create gate, which needs it synchronously (R-16).
+  const readSettings = async () => {
+    const settings = await w.readSettings();
+    noteTaskViewSetting(settings.taskView);
+    return settings;
+  };
+  void readSettings().catch(() => undefined); // primed at boot
   const centralRootFor = (t: { projectId?: string; cwd?: string }) => centralRootForTask(t, () => w.projectManager.getAll());
   const deps: ChatDeps = {
     getTask: (id) => w.store.get(id),
@@ -72,15 +80,15 @@ export function wireChat(w: ChatWiringDeps): ChatManager {
       return central ? { dir: path.join(central, "pastes"), central: true } : { dir: path.join(realCwdOf(task) ?? task.cwd, PASTES_DIR), central: false };
     },
     resolveCli: () => chooseCli({ env, host: w.honoHost, warn: (m) => console.warn(`[chat] ${m}`) }),
-    taskView: async () => (await w.readSettings()).taskView,
-    chatDefaultMode: async () => (await w.readSettings()).chatDefaultMode,
+    taskView: async () => (await readSettings()).taskView,
+    chatDefaultMode: async () => (await readSettings()).chatDefaultMode,
     spawn: realSpawn,
     env: () => toSpawnEnv(buildChatEnv(env)),
     now: () => Date.now(),
     idleMs: idleLimitMs(env),
   };
   const manager = new ChatManager(deps);
-  const setting = async () => (await w.readSettings()).taskView;
+  const setting = async () => (await readSettings()).taskView;
   const audit = sharedOperatorRouteAudit(w.config.registryDir);
   installChatRuntime(Object.assign(manager, {
     originAllows: createChatOriginVerdict({ policy: w.policy, audit }),
@@ -89,7 +97,8 @@ export function wireChat(w: ChatWiringDeps): ChatManager {
     answerOpenNow: (id: string) => answerOpenOf(manager, id),
     operatorGuard: createOperatorRouteGuard({ policy: w.policy, audit }), // POST /api/external/tasks/:id/view
   }));
-  composeChatGate(w.ptyManager as never, manager);
+  const gateVerdict = composeChatGate(w.ptyManager as never, manager, (id) => taskShownAsChat(lastKnownTaskViewSetting(), w.store.get(id)));
+  Object.assign(manager, { createRefusal: async (task: { taskId: string }) => { await setting(); return gateVerdict(task.taskId); } });
   createChatRoutes({
     manager,
     deps,

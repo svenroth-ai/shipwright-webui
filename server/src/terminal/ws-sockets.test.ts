@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { buildWsHandlers } from "./ws-upgrade-handler.js";
 import { makeCtx, makePtyManager, makeWs } from "./ws-upgrade-handler.fixtures.js";
-import { closeTerminalSockets, trackTerminalSocket, VIEW_SWITCHED_CLOSE_CODE, VIEW_SWITCHED_CLOSE_REASON } from "./ws-sockets.js";
+import { closeTerminalSockets, trackedTaskCount, trackTerminalSocket, VIEW_SWITCHED_CLOSE_CODE, VIEW_SWITCHED_CLOSE_REASON } from "./ws-sockets.js";
 
 const sock = (readyState = 1) => ({ readyState, close: vi.fn() });
 
@@ -46,5 +46,22 @@ describe("closeTerminalSockets", () => {
     buildWsHandlers(ctx).onOpen?.({} as Event, ws as never);
     expect(closeTerminalSockets("task-1")).toBeGreaterThanOrEqual(1);
     expect((ws as unknown as { close: ReturnType<typeof vi.fn> }).close).toHaveBeenCalledWith(4001, "view_switched");
+  });
+
+  // @covers FR-01.86
+  it("untracks a socket on close and on error and drops the empty key", () => {
+    const raw = new EventTarget();
+    const ws = { readyState: 1, close: vi.fn(), raw: raw as never };
+    const before = trackedTaskCount();
+    trackTerminalSocket("ws-t9", ws);
+    expect(trackedTaskCount()).toBe(before + 1);
+    raw.dispatchEvent(new Event("close"));
+    expect(trackedTaskCount()).toBe(before);
+    expect(closeTerminalSockets("ws-t9")).toBe(0);
+    const raw2 = new EventTarget();
+    const ws2 = { readyState: 1, close: vi.fn(), raw: raw2 as never };
+    trackTerminalSocket("ws-t9", ws2);
+    raw2.dispatchEvent(new Event("error"));
+    expect(trackedTaskCount()).toBe(before);
   });
 });

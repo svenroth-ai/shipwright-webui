@@ -39,28 +39,23 @@ interface Props {
 }
 
 export function TaskCenterPane({ task, phone, active, terminalRef, onReadyChange, fileLinks }: Props) {
-  const { view, settingChanged, fallBackToTerminal, showWorkspace, nothingSent, switchView, refreshTask, justLeftTerminal } = useTaskViewContext();
+  const { view, settingChanged, showWorkspace, nothingSent, switchView, refreshTask, justLeftTerminal } = useTaskViewContext();
   const container = useChatSlotContainer(view === "chat");
   const homeRef = useChatSlotPlace("home", true);
   const place = useActiveChatPlace();
   const livePlace = useLiveChatPlace();
   const placeRef = useRef(place);
   placeRef.current = place;
-  // Leaving the chat from the Mission tab lands the user on the terminal (R-10).
-  const leaveChat = useCallback(() => {
-    const fromMission = placeRef.current === "mission";
-    fallBackToTerminal();
-    if (fromMission) showWorkspace();
-  }, [fallBackToTerminal, showWorkspace]);
-  // "Open in terminal" (unit 4, R-12) is the one switch of the info panel; a refusal engages the client-only fallback so the user is never stuck.
+  // "Open in terminal" (unit 4, R-12) and the chat's own "this task cannot run as a chat" (R-10) both go through the route: there is no
+  // client-only fallback (R-16b). On a refusal the chat stays and the problem line under the View row says why; from the Mission tab a
+  // successful switch lands the user on the terminal.
   const openInTerminal = useCallback(() => {
     const fromMission = placeRef.current === "mission";
     const done = switchView ? switchView("terminal") : Promise.resolve(false);
     void done.then((ok) => {
-      if (!ok) fallBackToTerminal();
-      if (fromMission) showWorkspace();
+      if (ok && fromMission) showWorkspace();
     });
-  }, [switchView, fallBackToTerminal, showWorkspace]);
+  }, [switchView, showWorkspace]);
   const notice = settingChanged && (
     <div className="shrink-0 border-b border-[var(--line)] bg-[var(--inset)] px-3 py-2 text-[12px] text-[var(--ink)]" role="status" data-testid="task-view-reload-notice">
       The task view setting changed. Reload the page to apply it.
@@ -71,7 +66,7 @@ export function TaskCenterPane({ task, phone, active, terminalRef, onReadyChange
       {notice}
       <div id="task-center-panel-chat" className="relative min-h-0 flex-1" data-testid="task-detail-chat">
         <Suspense fallback={<div className="p-4 text-xs text-[var(--color-muted,#6b7280)]">Loading chat…</div>}>
-          <ChatPane taskId={task.taskId} taskState={task.state} active={place === "mission" ? true : active} place={place} livePlace={livePlace} onUnsupported={leaveChat} onOpenInTerminal={openInTerminal} onTaskViewStale={refreshTask} afterTerminal={justLeftTerminal} emptyHint={emptyChatHint(task, nothingSent)} />
+          <ChatPane taskId={task.taskId} taskState={task.state} active={place === "mission" ? true : active} place={place} livePlace={livePlace} onUnsupported={openInTerminal} onOpenInTerminal={openInTerminal} onTaskViewStale={refreshTask} afterTerminal={justLeftTerminal} emptyHint={emptyChatHint(task, nothingSent)} />
         </Suspense>
       </div>
     </div>
@@ -98,6 +93,7 @@ export function TaskCenterPane({ task, phone, active, terminalRef, onReadyChange
         <div id="task-center-panel-terminal" className="relative min-h-0 flex-1" data-testid="task-detail-terminal">
           <Suspense fallback={<div className="p-4 text-xs text-[var(--color-muted,#6b7280)]">Loading terminal…</div>}>
             <EmbeddedTerminal
+              key={task.view ?? "setting"} // a later return mounts a fresh socket (R-16c)
               ref={terminalRef}
               taskId={task.taskId}
               taskState={task.state}

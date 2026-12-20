@@ -145,14 +145,13 @@ describe("TaskDetailPage centre pane by task view", () => {
   });
 
   // @covers FR-01.86
-  it("in chat mode a pending launch that carries commands means the server answered terminal: the page falls back to the terminal and hands it over (E-3)", async () => {
+  it("in chat mode a pending launch that carries commands is dropped: no client-only fallback, nothing is typed into a view the user does not see (E-3, R-16b)", async () => {
     sessionStorage.setItem("webui:pending-auto-launch:t-123", JSON.stringify({ commands: { powershell: "a", cmd: "b", posix: "run-this" }, resume: false, ts: Date.now() }));
     setSettings({ data: { taskView: "chat" }, isError: false, isLoading: false });
     renderPage();
-    const terminal = await screen.findByTestId("embedded-terminal-mock");
-    await waitFor(() => expect(terminal).toHaveAttribute("data-pending-launch", "run-this"));
-    expect(sessionStorage.getItem("webui:pending-auto-launch:t-123")).toBeNull();
-    expect(screen.queryByTestId("chat-pane")).toBeNull();
+    await screen.findByTestId("chat-pane");
+    await waitFor(() => expect(sessionStorage.getItem("webui:pending-auto-launch:t-123")).toBeNull());
+    expect(screen.queryByTestId("embedded-terminal-mock")).toBeNull();
   });
 
   // @covers FR-01.86

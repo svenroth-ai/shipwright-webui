@@ -19,7 +19,7 @@ function wrap(view: "chat" | "terminal" | "pending", ui: React.ReactNode) {
   const qc = new QueryClient();
   return render(
     <MemoryRouter><QueryClientProvider client={qc}><LaunchCoordinatorProvider scopeKey="t1">
-      <TaskViewContext.Provider value={{ view, settingChanged: false, fallBackToTerminal: () => undefined, showWorkspace: () => undefined, requestReload: () => undefined }}>{ui}</TaskViewContext.Provider>
+      <TaskViewContext.Provider value={{ view, settingChanged: false, showWorkspace: () => undefined, requestReload: () => undefined }}>{ui}</TaskViewContext.Provider>
     </LaunchCoordinatorProvider></QueryClientProvider></MemoryRouter>,
   );
 }
@@ -43,7 +43,7 @@ describe("Start and Resume in chat mode (FR-01.86 unit 3)", () => {
     const showWorkspace = vi.fn();
     render(
       <MemoryRouter><QueryClientProvider client={new QueryClient()}><LaunchCoordinatorProvider scopeKey="t1">
-        <TaskViewContext.Provider value={{ view: "chat", settingChanged: false, fallBackToTerminal: () => undefined, showWorkspace, requestReload: () => undefined }}>
+        <TaskViewContext.Provider value={{ view: "chat", settingChanged: false, showWorkspace, requestReload: () => undefined }}>
           <LaunchCTA task={task} onError={() => undefined} />
         </TaskViewContext.Provider>
       </LaunchCoordinatorProvider></QueryClientProvider></MemoryRouter>,
@@ -56,19 +56,19 @@ describe("Start and Resume in chat mode (FR-01.86 unit 3)", () => {
   });
 
   // @covers FR-01.86
-  it("a terminal answer to Start in chat view falls back to the terminal (stale view, E-3)", async () => {
+  it("a terminal answer to Start in chat view re-reads the task (stale view, E-3)", async () => {
     const fetchSpy = vi.fn(async () => new Response(JSON.stringify({ target: "terminal", task: {}, commands: { powershell: "a", cmd: "b", posix: "c" } }), { status: 200 }));
     globalThis.fetch = fetchSpy as unknown as typeof fetch;
-    const fallBack = vi.fn();
+    const refresh = vi.fn();
     render(
       <MemoryRouter><QueryClientProvider client={new QueryClient()}><LaunchCoordinatorProvider scopeKey="t1">
-        <TaskViewContext.Provider value={{ view: "chat", settingChanged: false, fallBackToTerminal: fallBack, showWorkspace: () => undefined, requestReload: () => undefined }}>
+        <TaskViewContext.Provider value={{ view: "chat", settingChanged: false, showWorkspace: () => undefined, requestReload: () => undefined, refreshTask: refresh }}>
           <LaunchCTA task={task} onError={() => undefined} />
         </TaskViewContext.Provider>
       </LaunchCoordinatorProvider></QueryClientProvider></MemoryRouter>,
     );
     fireEvent.click(screen.getByTestId("cta-start-task"));
-    await vi.waitFor(() => expect(fallBack).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
   });
 
   // @covers FR-01.86
@@ -78,7 +78,7 @@ describe("Start and Resume in chat mode (FR-01.86 unit 3)", () => {
     const reload = vi.fn();
     render(
       <MemoryRouter><QueryClientProvider client={new QueryClient()}><LaunchCoordinatorProvider scopeKey="t1">
-        <TaskViewContext.Provider value={{ view: "terminal", settingChanged: false, fallBackToTerminal: () => undefined, showWorkspace: () => undefined, requestReload: reload }}>
+        <TaskViewContext.Provider value={{ view: "terminal", settingChanged: false, showWorkspace: () => undefined, requestReload: reload }}>
           <LaunchCTA task={task} onError={() => undefined} />
         </TaskViewContext.Provider>
       </LaunchCoordinatorProvider></QueryClientProvider></MemoryRouter>,

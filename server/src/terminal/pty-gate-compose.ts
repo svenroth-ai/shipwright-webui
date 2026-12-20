@@ -32,13 +32,20 @@ export interface GateablePty {
 
 export const CHAT_RUNNING = "chat_session_running";
 export const VIEW_SWITCHING = "view_switching";
+/** The task is shown as a chat (R-16): no shell is created behind it. */
+export const CHAT_VIEW = "chat_view";
 
-export function composeChatGate(pty: GateablePty, chat: { isLive(taskId: string): boolean; endTask(taskId: string, reason: ChatEndReason): void }): void {
+export function composeChatGate(
+  pty: GateablePty,
+  chat: { isLive(taskId: string): boolean; endTask(taskId: string, reason: ChatEndReason): void },
+  shownAsChat: (taskId: string) => boolean = () => false,
+): (taskId: string) => string | null {
   const setGate = pty.setCreateGate.bind(pty);
   const spawn = pty.spawn.bind(pty);
   const kill = pty.kill.bind(pty);
   // A handover of the task (chat <-> terminal) in progress refuses a new shell too (R-3).
-  const chatVerdict: PtyCreateGate = (taskId) => (chat.isLive(taskId) ? CHAT_RUNNING : isHandingOver(taskId) ? VIEW_SWITCHING : null);
+  // A task shown as a chat gets no new shell either (R-16): the chat is its terminal. Attaching to an existing pty is never refused here.
+  const chatVerdict: PtyCreateGate = (taskId) => (chat.isLive(taskId) ? CHAT_RUNNING : isHandingOver(taskId) ? VIEW_SWITCHING : shownAsChat(taskId) ? CHAT_VIEW : null);
   let other: PtyCreateGate | null = null;
   const composed: PtyCreateGate = (taskId) => chatVerdict(taskId) ?? other?.(taskId) ?? null;
   // Whoever installs a gate later (the assistant wiring) is composed with the chat verdict, never the other way round.
@@ -58,4 +65,5 @@ export function composeChatGate(pty: GateablePty, chat: { isLive(taskId: string)
     chat.endTask(taskId, "stopped"); // close/delete/backlog end the chat first with their own reason; this is any other kill
     return kill(taskId);
   }) as GateablePty["kill"];
+  return chatVerdict;
 }

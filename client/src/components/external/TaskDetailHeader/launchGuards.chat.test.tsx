@@ -18,7 +18,7 @@ const task = (state: string) => ({ taskId: "t1", sessionUuid: "u", cwd: "C:/x", 
 function wrap(view: "chat" | "terminal" | "pending", ui: React.ReactNode) {
   return render(
     <MemoryRouter><QueryClientProvider client={new QueryClient()}><LaunchCoordinatorProvider scopeKey="t1">
-      <TaskViewContext.Provider value={{ view, settingChanged: false, fallBackToTerminal: () => undefined, showWorkspace: () => undefined, requestReload: () => undefined }}>{ui}</TaskViewContext.Provider>
+      <TaskViewContext.Provider value={{ view, settingChanged: false, showWorkspace: () => undefined, requestReload: () => undefined }}>{ui}</TaskViewContext.Provider>
     </LaunchCoordinatorProvider></QueryClientProvider></MemoryRouter>,
   );
 }
@@ -65,7 +65,7 @@ describe("LaunchFailureRecovery", () => {
     const showWorkspace = vi.fn();
     render(
       <MemoryRouter><QueryClientProvider client={new QueryClient()}><LaunchCoordinatorProvider scopeKey="t1">
-        <TaskViewContext.Provider value={{ view: "chat", settingChanged: false, fallBackToTerminal: () => undefined, showWorkspace, requestReload: () => undefined }}>
+        <TaskViewContext.Provider value={{ view: "chat", settingChanged: false, showWorkspace, requestReload: () => undefined }}>
           <LaunchFailureRecovery task={task("launch_failed")} />
         </TaskViewContext.Provider>
       </LaunchCoordinatorProvider></QueryClientProvider></MemoryRouter>,
@@ -101,7 +101,7 @@ describe("DesignGateDecision Approve", () => {
     const showWorkspace = vi.fn();
     render(
       <MemoryRouter><QueryClientProvider client={new QueryClient()}><LaunchCoordinatorProvider scopeKey="t1">
-        <TaskViewContext.Provider value={{ view: "chat", settingChanged: false, fallBackToTerminal: () => undefined, showWorkspace, requestReload: () => undefined }}>
+        <TaskViewContext.Provider value={{ view: "chat", settingChanged: false, showWorkspace, requestReload: () => undefined }}>
           <DesignGateDecision task={task("in_progress")} savedRound={null} onRequestChanges={() => undefined} />
         </TaskViewContext.Provider>
       </LaunchCoordinatorProvider></QueryClientProvider></MemoryRouter>,

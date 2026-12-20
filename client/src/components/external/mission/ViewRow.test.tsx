@@ -12,7 +12,7 @@ import type { ExternalTask } from "../../../lib/externalApi";
 import { MissionInfoPanel } from "./MissionInfoPanel";
 import { ViewRow } from "./ViewRow";
 
-const base: TaskViewValue = { view: "chat", settingChanged: false, fallBackToTerminal: () => undefined, showWorkspace: () => undefined, requestReload: () => undefined, canSwitch: true, switchView: async () => true };
+const base: TaskViewValue = { view: "chat", settingChanged: false, showWorkspace: () => undefined, requestReload: () => undefined, canSwitch: true, switchView: async () => true };
 const withCtx = (v: Partial<TaskViewValue>, ui: React.ReactNode) => <TaskViewContext.Provider value={{ ...base, ...v }}>{ui}</TaskViewContext.Provider>;
 
 afterEach(() => cleanup());

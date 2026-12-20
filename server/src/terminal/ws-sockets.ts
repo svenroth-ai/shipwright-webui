@@ -11,6 +11,8 @@ export const VIEW_SWITCHED_CLOSE_REASON = "view_switched";
 interface TrackedSocket {
   readyState?: number;
   close(code?: number, reason?: string): void;
+  /** The underlying socket of Hono's WSContext; its close and error events untrack the socket. */
+  raw?: { addEventListener?(type: string, cb: () => void, opts?: { once?: boolean }): void };
 }
 
 const sockets = new Map<string, Set<TrackedSocket>>();
@@ -22,6 +24,18 @@ export function trackTerminalSocket(taskId: string, ws: TrackedSocket): void {
   if (!set) sockets.set(taskId, (set = new Set()));
   for (const s of set) if (s.readyState !== undefined && s.readyState > OPEN) set.delete(s);
   set.add(ws);
+  const untrack = () => {
+    const now = sockets.get(taskId);
+    now?.delete(ws);
+    if (now?.size === 0) sockets.delete(taskId); // no empty keys
+  };
+  ws.raw?.addEventListener?.("close", untrack, { once: true });
+  ws.raw?.addEventListener?.("error", untrack, { once: true });
+}
+
+/** Test seam: how many tasks have tracked sockets. */
+export function trackedTaskCount(): number {
+  return sockets.size;
 }
 
 /** Close every open terminal socket of the task with the reason the client treats as "do not reconnect". Never throws. */

@@ -67,3 +67,41 @@ describe("a close with the reason view_switched", () => {
     expect(seen).toEqual([]);
   });
 });
+
+describe("after the dedicated close no revive path opens a socket (R-16c)", () => {
+  // @covers FR-01.86
+  it("focus, pageshow, online and visibilitychange open nothing after view_switched", async () => {
+    const ws = await liveSocket();
+    await act(async () => { ws.fire("close", { code: 4001, reason: "view_switched" }); });
+    await act(async () => {
+      window.dispatchEvent(new Event("focus"));
+      window.dispatchEvent(new Event("pageshow"));
+      window.dispatchEvent(new Event("online"));
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await act(async () => { await new Promise((r) => setTimeout(r, 600)); });
+    expect(FakeWebSocket.instances).toHaveLength(1);
+  });
+});
+
+describe("a close refused for a chat reason backs off instead of reconnecting at once (R-16c)", () => {
+  // @covers FR-01.86
+  it("announces the refusal for its task and escalates the retry delay (200 ms, then 400 ms)", async () => {
+    const seen: Array<{ taskId: string; refused?: boolean }> = [];
+    const on = (e: Event) => seen.push((e as CustomEvent<{ taskId: string; refused?: boolean }>).detail);
+    window.addEventListener("shipwright:task-view-switched", on);
+    const ws = await liveSocket();
+    await act(async () => { ws.fire("close", { code: 4001, reason: "chat_view" }); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 80)); });
+    expect(FakeWebSocket.instances).toHaveLength(1); // not at once
+    await act(async () => { await new Promise((r) => setTimeout(r, 300)); });
+    expect(FakeWebSocket.instances).toHaveLength(2);
+    await act(async () => { FakeWebSocket.instances[1]!.fire("close", { code: 4001, reason: "chat_view" }); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 300)); });
+    expect(FakeWebSocket.instances).toHaveLength(2); // the second delay is longer than the first
+    await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
+    expect(FakeWebSocket.instances).toHaveLength(3);
+    window.removeEventListener("shipwright:task-view-switched", on);
+    expect(seen).toEqual([{ taskId: "t1", refused: true }, { taskId: "t1", refused: true }]);
+  });
+});

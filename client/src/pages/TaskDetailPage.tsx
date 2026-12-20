@@ -162,7 +162,6 @@ function TaskDetailPageBody() {
   // Unit 4: the view turning from chat to terminal on its own (the task was switched) must not dispatch a stored launch;
   // only the fall-back this effect asked for below does.
   const prevViewRef = useRef(taskView.view);
-  const fellBackByLaunchRef = useRef(false);
   useEffect(() => {
     const prevView = prevViewRef.current;
     prevViewRef.current = taskView.view;
@@ -170,11 +169,10 @@ function TaskDetailPageBody() {
     if (typeof window === "undefined") return;
     if (taskView.view === "pending") return; // the entry survives until the terminal is there (FR-01.86, E-9)
     const key = `webui:pending-auto-launch:${taskId}`;
-    if (taskView.view === "terminal" && prevView === "chat" && !fellBackByLaunchRef.current) {
+    if (taskView.view === "terminal" && prevView === "chat") {
       try { window.sessionStorage.removeItem(key); } catch { /* ignore */ }
       return;
     }
-    fellBackByLaunchRef.current = false;
     let raw: string | null;
     try {
       raw = window.sessionStorage.getItem(key);
@@ -182,7 +180,6 @@ function TaskDetailPageBody() {
       return;
     }
     if (!raw) return;
-    let keepEntry = false;
     try {
       const parsed = JSON.parse(raw) as {
         commands?: { powershell: string; cmd: string; posix: string };
@@ -196,10 +193,8 @@ function TaskDetailPageBody() {
         return;
       }
       if (parsed.commands && taskView.view === "chat") {
-        // The server answered the terminal for this launch although the page shows the chat: follow the server (E-3). The entry stays for the next pass.
-        fellBackByLaunchRef.current = true;
-        taskView.fallBackToTerminal();
-        keepEntry = true;
+        // The page shows the chat although the terminal was decided for this launch: re-read the task and type nothing into a view the user does not see.
+        taskView.refreshTask?.();
       } else if (parsed.commands) {
         coord.dispatchAutoLaunch(parsed.commands, parsed.resume === true);
       }
@@ -207,7 +202,7 @@ function TaskDetailPageBody() {
       // malformed entry — remove + skip
     } finally {
       try {
-        if (!keepEntry) window.sessionStorage.removeItem(key);
+        window.sessionStorage.removeItem(key);
       } catch {
         // ignore
       }

@@ -6,8 +6,9 @@
  * (neither pane mounts, so no flash and no terminal is created for a task that turns out to be a chat). A
  * failed settings request means terminal. A later change of the setting does not swap the pane;
  * `settingChanged` drives a reload notice. What follows live is the stored per-task `view`: a switch to the
- * terminal (or back) swaps the pane without a reload. `fallBackToTerminal` is a separate client-only flag
- * for the launch-result tie-break and for a chat the engine refused; a successful switch to the chat clears it.
+ * terminal (or back) swaps the pane without a reload. There is no client-only fallback: a refusal
+ * (an engine that cannot run the task, a launch that answered terminal) goes through the route or a re-read of the task, so the page and
+ * the server never disagree about the view. A terminal socket refused for a chat reason drops a frozen terminal setting (R-16c).
  */
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -32,8 +33,6 @@ export function useTaskView(task: ExternalTask | undefined, showWorkspaceFn?: ()
   if (!current && task && taskId && (settings.isError || settings.data !== undefined)) {
     setFrozen({ taskId, setting: settings.data?.taskView, failed: settings.isError, closedAtLoad: task.state === "done" });
   }
-  const [fellBackFor, setFellBackFor] = useState<string | null>(null);
-  const fallBackToTerminal = useCallback(() => setFellBackFor(taskId ?? null), [taskId]);
   // The server started a chat although this page decided the terminal: the setting changed behind its back (E-3).
   const [staleFor, setStaleFor] = useState<string | null>(null);
   const requestReload = useCallback(() => setStaleFor(taskId ?? null), [taskId]);
@@ -61,7 +60,7 @@ export function useTaskView(task: ExternalTask | undefined, showWorkspaceFn?: ()
         // A launch handed over for the view being left must not run in the view being entered: dropped once the server said yes, never earlier.
         try { window.sessionStorage.removeItem(`webui:pending-auto-launch:${taskId}`); } catch { /* ignore */ }
         qc.setQueryData(detailKey(taskId), r.task);
-        if (to === "chat") { setFellBackFor(null); setLeftTerminalAt({ taskId, at: Date.now() }); }
+        if (to === "chat") setLeftTerminalAt({ taskId, at: Date.now() });
         return true;
       }
       if (r.task) qc.setQueryData(detailKey(taskId), r.task); // a 409 that carries the stored state: follow it
@@ -81,18 +80,24 @@ export function useTaskView(task: ExternalTask | undefined, showWorkspaceFn?: ()
 
   // A terminal socket of this task was closed by a switch to the chat (it does not reconnect): re-read the task so this tab follows.
   useEffect(() => {
-    const onSwitched = (e: Event) => { if ((e as CustomEvent<{ taskId?: string }>).detail?.taskId === taskId) refreshTask(); };
+    const onSwitched = (e: Event) => {
+      const d = (e as CustomEvent<{ taskId?: string; refused?: boolean }>).detail;
+      if (d?.taskId !== taskId) return;
+      refreshTask();
+      // Refused for a chat reason although this tab froze the terminal setting: read the setting afresh and drop the freeze if it differs.
+      if (d.refused) void settings.refetch().then((r) => setFrozen((prev) => (prev && r.data && r.data.taskView !== prev.setting ? null : prev)));
+    };
     window.addEventListener(VIEW_SWITCHED_EVENT, onSwitched);
     return () => window.removeEventListener(VIEW_SWITCHED_EVENT, onSwitched);
-  }, [taskId, refreshTask]);
+  }, [taskId, refreshTask, settings]);
 
-  const handlers = { fallBackToTerminal, showWorkspace, requestReload, markNothingSent, switching, viewProblem: problem && problem.taskId === taskId ? problem.text : null, switchView, dismissConfirm, refreshTask };
+  const handlers = { showWorkspace, requestReload, markNothingSent, switching, viewProblem: problem && problem.taskId === taskId ? problem.text : null, switchView, dismissConfirm, refreshTask };
   if (!current || !task) return { view: "pending", settingChanged: false, confirmFor: null, ...handlers };
   const decisionChat = !current.failed && taskUsesChat(current.setting, task);
   const now = settings.isError ? current.setting : settings.data?.taskView;
   // Compares what would be shown with what is shown (the decision, not the client-only fallback): a switched or ineligible task shows the same either way.
   const changed = settings.data !== undefined && taskUsesChat(now, task) !== decisionChat;
-  const view = fellBackFor === taskId || !decisionChat ? "terminal" : "chat";
+  const view = decisionChat ? "chat" : "terminal";
   const askedNow = confirm && confirm.taskId === taskId && confirm.to === (view === "chat" ? "terminal" : "chat") ? { to: confirm.to, running: confirm.running } : null;
   return {
     view,

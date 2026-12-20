@@ -41,8 +41,6 @@ export interface TaskViewValue {
   view: TaskView;
   /** The setting changed while the page was open: the pane does not swap, a notice asks for a reload (E-10). */
   settingChanged: boolean;
-  /** The engine refused the task by design (codex, assistant): fall back to the terminal (E-11). */
-  fallBackToTerminal: () => void;
   /** Shows the tab that holds the chat (desktop "Files & Chat", phone "Chat"): Start, "Open chat", the trust button (E-14). */
   showWorkspace: () => void;
   /** The server answered chat while this page shows the terminal: the reload notice appears, nothing is dispatched (E-3). */

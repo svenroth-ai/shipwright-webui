@@ -66,14 +66,14 @@ describe("the view follows the stored field", () => {
   });
 
   // @covers FR-01.86
-  it("the fallback is a separate client-only flag, cleared by a successful switch to the chat", async () => {
+  it("there is no client-only fallback any more: a refused switch leaves the chat and shows the problem", async () => {
     chatSetting();
     const { result } = renderHook(() => useTaskView(base), { wrapper });
-    act(() => result.current.fallBackToTerminal());
-    expect(result.current.view).toBe("terminal");
-    reply(200, { task: base });
-    await act(async () => { await result.current.switchView?.("chat"); });
+    expect("fallBackToTerminal" in result.current).toBe(false);
+    reply(409, { error: "chat_still_running" });
+    await act(async () => { await result.current.switchView?.("terminal"); });
     expect(result.current.view).toBe("chat");
+    expect(result.current.viewProblem).toBeTruthy();
   });
 
   // @covers FR-01.86
@@ -272,5 +272,23 @@ describe("switchView", () => {
     expect(spy).not.toHaveBeenCalled();
     window.dispatchEvent(new CustomEvent("shipwright:task-view-switched", { detail: { taskId: "t1" } }));
     expect(spy).toHaveBeenCalledWith({ queryKey: detailKey("t1") });
+  });
+});
+
+describe("a terminal refused for a chat reason drops a frozen terminal setting (R-16c)", () => {
+  // @covers FR-01.86
+  it("a tab frozen as terminal follows a setting that is chat now; one whose setting did not change keeps its freeze", async () => {
+    settings({ data: { taskView: "terminal" }, isError: false, refetch: async () => ({ data: { taskView: "chat" } }) });
+    const { result } = renderHook(() => useTaskView(base), { wrapper });
+    expect(result.current.view).toBe("terminal");
+    // the server refuses a shell for this task: the setting is chat now
+    settings({ data: { taskView: "chat" }, isError: false, refetch: async () => ({ data: { taskView: "chat" } }) });
+    await act(async () => { window.dispatchEvent(new CustomEvent("shipwright:task-view-switched", { detail: { taskId: "t1", refused: true } })); });
+    await waitFor(() => expect(result.current.view).toBe("chat"));
+
+    settings({ data: { taskView: "terminal" }, isError: false, refetch: async () => ({ data: { taskView: "terminal" } }) });
+    const same = renderHook(() => useTaskView(base), { wrapper });
+    await act(async () => { window.dispatchEvent(new CustomEvent("shipwright:task-view-switched", { detail: { taskId: "t1", refused: true } })); });
+    expect(same.result.current.view).toBe("terminal");
   });
 });

@@ -26,3 +26,32 @@ export function taskIsChat(setting: "terminal" | "chat" | undefined, task: { vie
 export function taskOverridesToTerminal(task: { view?: "terminal" } | undefined): boolean {
   return task?.view === "terminal";
 }
+
+/**
+ * Whether the task can run as a chat at all. A verbatim mirror of the client's `taskCanRunAsChat` (client/src/lib/taskViewMode.ts):
+ * not Codex, not claimed by an assistant, not a lead task, not an assistant's session. Drift guard: test/task-view-shown-mirror.test.ts.
+ */
+export function taskCanRunAsChat(task: { runtime?: string; claimedBy?: unknown; leadTaskKind?: unknown; assistantSession?: unknown }): boolean {
+  if (task.runtime === "codex") return false;
+  return task.claimedBy === undefined && task.leadTaskKind === undefined && task.assistantSession === undefined;
+}
+
+/**
+ * "This task is shown as a chat": the setting is chat, the task has not been switched to the terminal and it can run as a chat.
+ * A verbatim mirror of the client's `taskUsesChat`. The pty create gate refuses to CREATE a shell for such a task (R-16).
+ */
+export function taskShownAsChat(
+  setting: "terminal" | "chat" | undefined,
+  task: { view?: "terminal"; runtime?: string; claimedBy?: unknown; leadTaskKind?: unknown; assistantSession?: unknown } | undefined,
+): boolean {
+  return task !== undefined && settingAllowsChat(setting) && taskCanRunAsChat(task) && task.view !== "terminal";
+}
+
+let lastSetting: "terminal" | "chat" | undefined;
+/** The last `taskView` setting any reader saw (the settings route and every chat read note it): the synchronous view the pty create gate needs. */
+export function noteTaskViewSetting(setting: "terminal" | "chat" | undefined): void {
+  lastSetting = setting;
+}
+export function lastKnownTaskViewSetting(): "terminal" | "chat" | undefined {
+  return lastSetting;
+}

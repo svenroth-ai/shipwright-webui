@@ -14,7 +14,7 @@ import { MissionTabRow } from "./MissionTabRow";
 
 const row = (view: "chat" | "terminal" | "pending") => render(
   <MemoryRouter>
-    <TaskViewContext.Provider value={{ view, settingChanged: false, fallBackToTerminal: () => undefined, showWorkspace: () => undefined, requestReload: () => undefined }}>
+    <TaskViewContext.Provider value={{ view, settingChanged: false, showWorkspace: () => undefined, requestReload: () => undefined }}>
       <MissionTabRow value="files" onChange={() => undefined} />
     </TaskViewContext.Provider>
   </MemoryRouter>,

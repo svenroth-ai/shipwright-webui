@@ -131,7 +131,7 @@ test.describe("one task, chat and terminal", () => {
   });
 
   // @covers FR-01.86
-  test("a tab left on the terminal does not bring a shell back: no pty after the way back, and the next chat message resumes the session (item 6, item 17)", async ({ page, request, context }) => {
+  test("a tab with an open terminal socket follows the stored view after the way back, and no shell comes back (item 6, item 17)", async ({ page, request, context }) => {
     test.skip(phone(), "desktop flow");
     test.setTimeout(240_000);
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -156,10 +156,47 @@ test.describe("one task, chat and terminal", () => {
       await expect(other.getByTestId("chat-pane")).toBeVisible({ timeout: 20_000 });
       await other.waitForTimeout(3_000);
       expect(await liveSession(page, taskId)).toBe(false);
+      // Bringing that tab to the front and a network-back event are the signals that used to revive a closed socket: still no shell.
+      await other.bringToFront();
+      await other.evaluate(() => { window.dispatchEvent(new Event("focus")); window.dispatchEvent(new Event("online")); document.dispatchEvent(new Event("visibilitychange")); });
+      await other.waitForTimeout(2_000);
+      expect(await liveSession(page, taskId)).toBe(false);
       // The first tab's next message is accepted and continues the same session, with no typing in the shell first.
       const uuid = await sessionOf(page, taskId);
       expect(await argvAnswer(page)).toContain(uuid);
       await other.close();
+    });
+  });
+
+  // @covers FR-01.86
+  test("a terminal upgrade right after the way back to the chat is refused with the dedicated close and creates no shell (R-16)", async ({ page, request }) => {
+    test.skip(phone(), "desktop flow");
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await withChatTask(request, "Handover late upgrade", true, async (taskId) => {
+      await page.goto(url(taskId));
+      await expect(page.getByTestId("chat-input")).toBeEnabled({ timeout: 15_000 });
+      await control(page).click();
+      await expect(page.getByTestId("task-detail-terminal")).toBeAttached({ timeout: 20_000 });
+      await control(page).click(); // no terminal exists yet or it is idle: back to the chat (a confirmation may be asked)
+      const yes = page.getByTestId("env-view-confirm-yes").first();
+      if (await yes.isVisible({ timeout: 1_500 }).catch(() => false)) await yes.click();
+      await expect(page.getByTestId("chat-pane")).toBeVisible({ timeout: 20_000 });
+      // What a second tab that still believed in the terminal does right now: open the terminal socket of this task.
+      const closed = await page.evaluate(
+        (id) => new Promise<{ code: number; reason: string; opened: boolean }>((resolve) => {
+          const ws = new WebSocket(`${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}/api/terminal/${encodeURIComponent(id)}/ws`);
+          let opened = false;
+          ws.addEventListener("open", () => { opened = true; });
+          ws.addEventListener("close", (e) => resolve({ code: e.code, reason: e.reason, opened }));
+          setTimeout(() => resolve({ code: -1, reason: "timeout", opened }), 10_000);
+        }),
+        taskId,
+      );
+      expect(closed.code).toBe(4001);
+      expect(closed.reason).toBe("chat_view");
+      expect(await liveSession(page, taskId)).toBe(false);
+      expect(await storedView(page, taskId)).toBeUndefined();
     });
   });
 

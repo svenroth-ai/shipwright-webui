@@ -11,14 +11,15 @@ import { switchTaskView, type HandoverChat, type HandoverDeps } from "./handover
 
 afterEach(() => endHandover("t1"));
 
-function rig(over: { view?: "terminal"; persist?: () => Promise<void>; kill?: () => Promise<void>; preflight?: () => Promise<void>; ptyLive?: boolean; chatStaysLive?: boolean } = {}) {
+function rig(over: { view?: "terminal"; persist?: () => Promise<void>; persistFailsFromCall?: number; kill?: () => Promise<void>; preflight?: () => Promise<void>; ptyLive?: boolean; chatStaysLive?: boolean } = {}) {
   const rows = new Map<string, ExternalTask>([["t1", { taskId: "t1", sessionUuid: "u", cwd: "/x", pluginDirs: [], state: "draft", title: "T", projectId: "p", runtime: "claude", ...(over.view ? { view: over.view } : {}) } as ExternalTask]]);
   const log: string[] = [];
   const st = { answerOpenNow: false, chatLive: true, ptyLive: over.ptyLive ?? false };
+  let persistCalls = 0;
   const store = {
     get: (id: string) => rows.get(id),
     patch: (id: string, p: Partial<ExternalTask>) => { const r = rows.get(id); if (r) Object.assign(r, p); log.push(`patch ${JSON.stringify(p)}`); return r; },
-    persist: over.persist ?? (async () => { log.push("persist"); }),
+    persist: over.persist ?? (async () => { log.push("persist"); persistCalls++; if (over.persistFailsFromCall !== undefined && persistCalls >= over.persistFailsFromCall) throw new Error("disk"); }),
   };
   const chat: HandoverChat = {
     isLive: () => st.chatLive,
@@ -113,5 +114,38 @@ describe("a task deleted during a wait", () => {
     const r = rig({ view: "terminal", ptyLive: true, kill: async () => { r.rows.delete("t1"); r.st.ptyLive = false; } });
     expect(await switchTaskView(r.deps, "t1", "chat", true)).toEqual({ status: 404, body: { error: "task_not_found" } });
     expect(isHandingOver("t1")).toBe(false);
+  });
+});
+
+describe("the way to the terminal when the chat does not end (R-16d)", () => {
+  // @covers FR-01.86
+  it("puts the field back and answers 409 chat_still_running without the task", async () => {
+    const r = rig({ chatStaysLive: true });
+    const res = await switchTaskView(r.deps, "t1", "terminal", true);
+    expect(res).toEqual({ status: 409, body: { error: "chat_still_running" } });
+    expect(r.rows.get("t1")?.view).toBeUndefined();
+    expect(r.log.filter((l) => l === "persist")).toHaveLength(2);
+    expect(isHandingOver("t1")).toBe(false);
+  });
+
+  // @covers FR-01.86
+  it("when putting the field back fails too (the store fails twice), the answer carries the stored task", async () => {
+    const r = rig({ chatStaysLive: true, persistFailsFromCall: 2 });
+    const res = await switchTaskView(r.deps, "t1", "terminal", true);
+    expect(res.status).toBe(409);
+    expect(res.body.error).toBe("chat_still_running");
+    expect((res.body.task as ExternalTask).view).toBe("terminal");
+    expect(r.rows.get("t1")?.view).toBe("terminal");
+  });
+
+  // @covers FR-01.86
+  it("a failed undo in the re-check before ending the chat also carries the stored task", async () => {
+    let calls = 0;
+    const r = rig({ persist: async () => { calls++; r.log.push("persist"); r.st.answerOpenNow = true; if (calls >= 2) throw new Error("disk"); } });
+    const res = await switchTaskView(r.deps, "t1", "terminal", false);
+    expect(res.status).toBe(409);
+    expect(res.body.error).toBe("view_not_saved");
+    expect((res.body.task as ExternalTask).view).toBe("terminal");
+    expect(r.log.some((l) => l.startsWith("endChat"))).toBe(false);
   });
 });

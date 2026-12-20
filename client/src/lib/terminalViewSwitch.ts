@@ -15,3 +15,31 @@ export function handleViewSwitchedClose(evt: unknown, taskId: string | null): bo
   if (taskId) window.dispatchEvent(new CustomEvent(VIEW_SWITCHED_EVENT, { detail: { taskId } }));
   return true;
 }
+
+/** The reasons of the same close code for a task whose terminal is refused for a chat reason (R-16c); mirror of server/src/terminal/pty-gate-compose.ts. */
+export const CHAT_REFUSAL_REASONS = ["chat_view", "chat_session_running", "view_switching"] as const;
+
+/** Per-mount state of the view closes: `latched` after the switch to the chat (no revive path may open a socket), `refused` counts refusals so the retry backs off. */
+export interface ViewCloseState {
+  latched: boolean;
+  refused: number;
+}
+export const freshViewCloseState = (): ViewCloseState => ({ latched: false, refused: 0 });
+
+/**
+ * One call for every close of the terminal socket. True: the caller must not schedule a reconnect now (the switch to the chat: latched
+ * until the pane is mounted afresh). A chat refusal returns false after raising the attempt counter (`setAttempt`), so the ordinary
+ * backoff escalates instead of restarting at 200 ms each time (the socket opened before the server closed it); the task is re-read
+ * and the tab drops a frozen terminal setting (event `refused`).
+ */
+export function onViewClose(evt: unknown, taskId: string | null, state: ViewCloseState, setAttempt: (n: number) => void): boolean {
+  if (handleViewSwitchedClose(evt, taskId)) {
+    state.latched = true;
+    return true;
+  }
+  const e = evt as { code?: number; reason?: string } | undefined;
+  if (e?.code !== VIEW_SWITCHED_CLOSE_CODE || !(CHAT_REFUSAL_REASONS as readonly string[]).includes(e.reason ?? "")) return false;
+  setAttempt(state.refused++);
+  if (taskId) window.dispatchEvent(new CustomEvent(VIEW_SWITCHED_EVENT, { detail: { taskId, refused: true } }));
+  return false;
+}

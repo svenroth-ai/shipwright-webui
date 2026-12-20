@@ -48,6 +48,7 @@ import type {
 } from "./pty-manager.js";
 import { PtySpawnFailedError, quotePathForShell } from "./pty-manager.js";
 import { PtyCreateRefusedError, PtyStrandedError } from "./pty-create-gate.js";
+import { chatRefusedUpgrade } from "./chat-refused-upgrade.js";
 import {
   appendGitignoreLine,
   ImagePasteError,
@@ -499,7 +500,7 @@ export function createTerminalRoutes(deps: TerminalRoutesDeps) {
         // it (removed / delete-pending), it throws PtySpawnFailedError. Reject
         // the upgrade deterministically instead of an uncaught 267 log line.
         try {
-          return buildWsHandlers(ctx);
+          return (await chatRefusedUpgrade(task, ptyManager.get(taskId) !== undefined)) ?? buildWsHandlers(ctx); // R-16c: a chat reason is a dedicated close, not a replay
         } catch (err) {
           if (err instanceof PtySpawnFailedError) {
             const reason = err.isLikelyCwdError

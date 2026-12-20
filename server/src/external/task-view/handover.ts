@@ -140,13 +140,21 @@ async function toTerminal(deps: HandoverDeps, taskId: string, facts: ChatViewFac
   if (!(await writeView(deps.store, taskId, "terminal"))) return refuse("view_not_saved");
   // A turn may have started while the write was pending: re-read synchronously, and without a confirmation undo and ask.
   if (!confirm && deps.chat.answerOpenNow?.(taskId) === true) {
-    return (await writeView(deps.store, taskId, before)) ? askAnswer() : refuse("view_not_saved");
+    return (await writeView(deps.store, taskId, before)) ? askAnswer() : withStoredTask(deps, taskId, "view_not_saved");
   }
   deps.chat.endTask(taskId, "view_switched"); // also on a repeated request: the field may say terminal while a chat still lives
   const gone = await waitUntil(() => !deps.chat.isLive(taskId), deps.waitMs ?? WAIT_MS, deps.pollMs ?? POLL_MS);
+  if (gone) return ok(deps, taskId);
+  // The chat did not end in time: put the field back so the pane is not swapped (a repeated request re-runs the end). Only when
+  // putting it back fails does the answer carry the stored task, so the page follows what is really stored.
+  if (!deps.store.get(taskId)) return NOT_FOUND;
+  return (await writeView(deps.store, taskId, before)) ? refuse("chat_still_running") : withStoredTask(deps, taskId, "chat_still_running");
+}
+
+/** A 409 that carries the task as it is stored now (404 when it is gone). */
+function withStoredTask(deps: HandoverDeps, taskId: string, error: string): HandoverResult {
   const res = ok(deps, taskId);
-  if (!gone && res.status === 200) return { status: 409, body: { error: "chat_still_running", task: res.body.task } };
-  return res;
+  return res.status === 200 ? { status: 409, body: { error, task: res.body.task } } : res;
 }
 
 async function toChat(deps: HandoverDeps, taskId: string, confirm: boolean): Promise<HandoverResult> {

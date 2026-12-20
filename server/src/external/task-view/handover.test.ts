@@ -85,14 +85,14 @@ describe("to the terminal (R-4)", () => {
   });
 
   // @covers FR-01.86
-  it("times out with chat_still_running, keeps the stored value terminal and carries the task", async () => {
+  it("times out with chat_still_running, puts the field back and answers without the task (the pane is not swapped)", async () => {
     const r = rig({}, { chatExitsAfterMs: null });
     r.setChatLive(true);
     const res = await switchTaskView(r.deps, "t1", "terminal", false);
     expect(res.status).toBe(409);
     expect(res.body.error).toBe("chat_still_running");
-    expect((res.body.task as ExternalTask).view).toBe("terminal");
-    expect(r.rows.get("t1")?.view).toBe("terminal");
+    expect(res.body.task).toBeUndefined();
+    expect(r.rows.get("t1")?.view).toBeUndefined();
     expect(isHandingOver("t1")).toBe(false);
   });
 

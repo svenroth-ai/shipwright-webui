@@ -5,21 +5,21 @@ import { emptyChatHint, NEUTRAL_EMPTY_HINT, START_WAITING_HINT } from "./taskVie
 
 const terminal = { target: "terminal", task: {}, commands: { powershell: "a", cmd: "b", posix: "c" } } as unknown as LaunchResult;
 const chat = { target: "chat", task: {}, started: true } as unknown as LaunchResult;
-const view = (v: "chat" | "terminal" | "pending") => ({ view: v, fallBackToTerminal: vi.fn(), showWorkspace: vi.fn(), requestReload: vi.fn() });
+const view = (v: "chat" | "terminal" | "pending") => ({ view: v, showWorkspace: vi.fn(), requestReload: vi.fn(), refreshTask: vi.fn() });
 
 describe("routeLaunchResult (E-3)", () => {
   // @covers FR-01.86
-  it("a terminal answer in chat view falls back to the terminal and asks the caller to dispatch", () => {
+  it("a terminal answer in chat view re-reads the task and dispatches nothing (no client-only fallback)", () => {
     const v = view("chat");
-    expect(routeLaunchResult(terminal, v)).toBe("terminal");
-    expect(v.fallBackToTerminal).toHaveBeenCalledTimes(1);
+    expect(routeLaunchResult(terminal, v)).toBe("reload");
+    expect(v.refreshTask).toHaveBeenCalledTimes(1);
   });
 
   // @covers FR-01.86
   it("a terminal answer in terminal view changes nothing", () => {
     const v = view("terminal");
     expect(routeLaunchResult(terminal, v)).toBe("terminal");
-    expect(v.fallBackToTerminal).not.toHaveBeenCalled();
+    expect(v.refreshTask).not.toHaveBeenCalled();
   });
 
   // @covers FR-01.86

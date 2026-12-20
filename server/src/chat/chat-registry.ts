@@ -23,6 +23,8 @@ export interface ChatRuntimeProbe {
   launchFacts?(task: ExternalTask): Promise<ChatLaunchFacts>;
   /** What the view switch of a task (unit 4) needs to know about the chat side. */
   viewFacts?(task: ExternalTask): Promise<ChatViewFacts>;
+  /** Why a shell must not be created for this task for a chat reason (chat live, handover running, shown as a chat), else null; reads the setting fresh. */
+  createRefusal?(task: ExternalTask): Promise<string | null>;
   /** The synchronous answer to "is a turn running or a request open" for one task (the view switch re-reads it right before ending a chat). */
   answerOpenNow?(taskId: string): boolean;
   /** The operator route guard of this server (same policy and audit as the chat guard), for routes that are not chat routes. */
@@ -96,6 +98,15 @@ export async function chatViewFacts(task: ExternalTask): Promise<ChatViewFacts |
     return (await installed?.viewFacts?.(task)) ?? null;
   } catch {
     return null; // an unreadable setting never blocks the way out to the terminal
+  }
+}
+
+/** The chat reason a shell must not be created for the task (R-16), else null; null when no chat engine is installed. */
+export async function chatCreateRefusal(task: ExternalTask): Promise<string | null> {
+  try {
+    return (await installed?.createRefusal?.(task)) ?? null;
+  } catch {
+    return null;
   }
 }
 

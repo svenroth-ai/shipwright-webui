@@ -33,7 +33,7 @@ import { MissionBody } from "./MissionBody";
 
 const TASK = { projectId: "p1", taskId: "t1", title: "Survey the hull" } as unknown as ExternalTask;
 const originalMatchMedia = window.matchMedia;
-const ctx = (view: TaskViewValue["view"]): TaskViewValue => ({ view, settingChanged: false, fallBackToTerminal: () => undefined, showWorkspace: () => undefined, requestReload: () => undefined });
+const ctx = (view: TaskViewValue["view"]): TaskViewValue => ({ view, settingChanged: false, showWorkspace: () => undefined, requestReload: () => undefined });
 
 function Probe() {
   useChatSlotContainer(true); // what TaskCenterPane does: ask for the one container
