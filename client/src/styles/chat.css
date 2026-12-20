@@ -130,10 +130,10 @@ html[data-kbd-open] .chat-dock { padding-bottom: 8px; }
 .chat-cmd { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 36px; padding: 4px 10px; border-radius: 8px; color: var(--body); cursor: pointer; min-width: 0; }
 .chat-cmd[data-active] { background: var(--inset); color: var(--ink); }
 .chat-cmd-main { display: flex; align-items: baseline; gap: 8px; min-width: 0; flex: 1 1 auto; }
-/* The name has priority: description, then hint give way first (shrink weights), the name ends in an ellipsis only when alone it does not fit. */
+/* The name has priority: the description gives way first, then the hint, then the name. The weights are far apart on purpose: with close weights the hint lost a few pixels to every shrink and its ellipsis ate whole characters. */
 .chat-cmd-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; color: var(--ink); white-space: nowrap; }
-.chat-cmd-hint { flex: 0 100 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12px; color: var(--muted); white-space: nowrap; }
-.chat-cmd-desc { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--muted); }
+.chat-cmd-hint { flex: 0 10000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.chat-cmd-desc { flex: 0 100000000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--muted); }
 .chat-cmd-kind { flex-shrink: 0; padding: 0 8px; border-radius: 999px; border: 1px solid var(--line-strong); font-size: 12px; font-weight: 600; color: var(--muted); }
 
 /* ── model / mode menus (portalled into the menu layer, outside the card) ── */
