@@ -21,3 +21,8 @@ export function taskViewOf(setting: "terminal" | "chat" | undefined, task: { vie
 export function taskIsChat(setting: "terminal" | "chat" | undefined, task: { view?: "terminal" } | undefined): boolean {
   return taskViewOf(setting, task) === "chat";
 }
+
+/** True when this task itself was switched to the terminal (the stored `view` field), whatever the setting says. */
+export function taskOverridesToTerminal(task: { view?: "terminal" } | undefined): boolean {
+  return task?.view === "terminal";
+}

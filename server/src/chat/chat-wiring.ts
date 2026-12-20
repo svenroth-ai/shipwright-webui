@@ -17,7 +17,7 @@ import type { SessionWatcher } from "../core/session-watcher.js";
 import { classifyAssistantTask } from "../external/assistant-start/assistant-task.js";
 import { markTaskLaunched } from "../external/launch/launch-mark.js";
 import { checkFolderTrust } from "../external/assistant-start/folder-trust.js";
-import { sharedOperatorRouteAudit } from "../lib/operator-route-guard.js";
+import { createOperatorRouteGuard, sharedOperatorRouteAudit } from "../lib/operator-route-guard.js";
 import type { TrustedOriginPolicy } from "../lib/resolveTrustedOrigins.js";
 import { PASTES_DIR } from "../terminal/image-paste.js";
 import { centralRootForTask } from "../terminal/data-target.js";
@@ -34,7 +34,7 @@ import { realSpawn } from "./chat-process.js";
 import { installChatRuntime } from "./chat-registry.js";
 import { createChatGuard, createChatOriginVerdict } from "./chat-guard.js";
 import { createChatRoutes } from "./routes.js";
-import { launchFactsOf, viewFactsOf } from "./chat-facts.js";
+import { answerOpenOf, launchFactsOf, viewFactsOf } from "./chat-facts.js";
 
 export interface ChatWiringDeps {
   app: Hono;
@@ -86,6 +86,8 @@ export function wireChat(w: ChatWiringDeps): ChatManager {
     originAllows: createChatOriginVerdict({ policy: w.policy, audit }),
     launchFacts: launchFactsOf(deps, setting), // the launch route's view (unit 3, E-1)
     viewFacts: viewFactsOf(manager, deps, setting), // the view switch (unit 4)
+    answerOpenNow: (id: string) => answerOpenOf(manager, id),
+    operatorGuard: createOperatorRouteGuard({ policy: w.policy, audit }), // POST /api/external/tasks/:id/view
   }));
   composeChatGate(w.ptyManager as never, manager);
   createChatRoutes({

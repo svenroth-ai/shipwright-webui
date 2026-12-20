@@ -35,6 +35,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { attachWsLiveness } from "./wsLiveness";
+import { handleViewSwitchedClose } from "../lib/terminalViewSwitch";
 import {
   BACKOFF_MS,
   createConnectWatchdog,
@@ -483,6 +484,7 @@ export function useTerminalSocket(opts: UseTerminalSocketOptions): UseTerminalSo
         setReady(false);
         socketRef.current = null;
         liveness.onDisconnected();
+        if (handleViewSwitchedClose(evt, taskId)) return; // FR-01.86: the task was switched to the chat; never reconnect (a new shell), follow the stored view
         // Replay-only attaches are one-shot by server contract: after
         // delivering `ready` + `replay_snapshot` the server closes the
         // WS with code 1000 (server/src/terminal/routes.ts replay-only
@@ -499,10 +501,8 @@ export function useTerminalSocket(opts: UseTerminalSocketOptions): UseTerminalSo
         // shutdown / restart) still reconnects, because `replayOnlyRef`
         // is `false` for that case. Do NOT broaden to "any 1000 close"
         // — that would also suppress reconnect on graceful server
-        // restarts, which is regression-equivalent to the original bug
-        // for live sessions.
-        const closeCode =
-          (evt as { code?: number } | undefined)?.code;
+        // restarts, which is regression-equivalent to the original bug for live sessions.
+        const closeCode = (evt as { code?: number } | undefined)?.code;
         const wasReplayOnlyClean =
           replayOnlyRef.current === true && closeCode === 1000;
         replayOnlyRef.current = null;

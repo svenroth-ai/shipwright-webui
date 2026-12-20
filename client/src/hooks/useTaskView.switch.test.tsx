@@ -112,7 +112,7 @@ describe("switchView", () => {
     const { result } = renderHook(() => useTaskView(base), { wrapper });
     reply(409, { error: "view_switch_needs_confirm", running: "answer" });
     await act(async () => { await result.current.switchView?.("terminal"); });
-    expect(result.current.confirmFor).toBe("answer");
+    expect(result.current.confirmFor).toEqual({ to: "terminal", running: "answer" });
     expect(result.current.viewProblem).toBeNull();
     reply(200, { task: { ...base, view: "terminal" } });
     await act(async () => { await result.current.switchView?.("terminal", true); });
@@ -189,5 +189,88 @@ describe("switchView", () => {
     reply(200, { task: base });
     await act(async () => { await result.current.switchView?.("chat"); });
     expect(result.current.justLeftTerminal).toBe(true);
+  });
+
+  // @covers FR-01.86
+  it("item 10: the pending auto-launch stays on a needs-confirm, a refusal and a network failure, and goes only after an ok", async () => {
+    chatSetting();
+    const key = "webui:pending-auto-launch:t1";
+    const put = () => sessionStorage.setItem(key, JSON.stringify({ commands: { powershell: "a", cmd: "b", posix: "c" }, ts: Date.now() }));
+    put();
+    const { result } = renderHook(() => useTaskView(base), { wrapper });
+    reply(409, { error: "view_switch_needs_confirm", running: "answer" });
+    await act(async () => { await result.current.switchView?.("terminal"); });
+    expect(sessionStorage.getItem(key)).not.toBeNull();
+    act(() => result.current.dismissConfirm?.()); // "No"
+    expect(sessionStorage.getItem(key)).not.toBeNull();
+    reply(409, { error: "terminal_still_running" });
+    await act(async () => { await result.current.switchView?.("terminal"); });
+    expect(sessionStorage.getItem(key)).not.toBeNull();
+    fetchMock.mockRejectedValueOnce(new Error("offline"));
+    await act(async () => { await result.current.switchView?.("terminal"); });
+    expect(sessionStorage.getItem(key)).not.toBeNull();
+    reply(200, { task: { ...base, view: "terminal" } });
+    await act(async () => { await result.current.switchView?.("terminal"); });
+    expect(sessionStorage.getItem(key)).toBeNull();
+  });
+
+  // @covers FR-01.86
+  it("item 9: a question for one direction disappears when the view flips meanwhile, and nothing is sent", async () => {
+    chatSetting();
+    const { result, rerender } = renderHook(({ t }) => useTaskView(t), { wrapper, initialProps: { t: base } });
+    reply(409, { error: "view_switch_needs_confirm", running: "answer" });
+    await act(async () => { await result.current.switchView?.("terminal"); });
+    expect(result.current.confirmFor).toEqual({ to: "terminal", running: "answer" });
+    const calls = fetchMock.mock.calls.length;
+    rerender({ t: { ...base, view: "terminal" } }); // another tab switched this task to the terminal
+    expect(result.current.confirmFor).toBeNull();
+    expect(fetchMock.mock.calls.length).toBe(calls);
+  });
+
+  // @covers FR-01.86
+  it("item 9: a question and a problem belong to their task and are not shown on another", async () => {
+    chatSetting();
+    const { result, rerender } = renderHook(({ t }) => useTaskView(t), { wrapper, initialProps: { t: base } });
+    reply(409, { error: "view_switch_needs_confirm", running: "answer" });
+    await act(async () => { await result.current.switchView?.("terminal"); });
+    reply(409, { error: "terminal_still_running" });
+    await act(async () => { await result.current.switchView?.("terminal"); });
+    expect(result.current.viewProblem).not.toBeNull();
+    rerender({ t: { ...base, taskId: "t2" } });
+    expect(result.current.confirmFor).toBeNull();
+    expect(result.current.viewProblem).toBeNull();
+  });
+
+  // @covers FR-01.86
+  it("item 9: a confirmation without a known running kind is kept as null, never guessed as an answer", async () => {
+    chatSetting();
+    const { result } = renderHook(() => useTaskView(base), { wrapper });
+    reply(409, { error: "view_switch_needs_confirm" });
+    await act(async () => { await result.current.switchView?.("terminal"); });
+    expect(result.current.confirmFor).toEqual({ to: "terminal", running: null });
+    reply(409, { error: "view_switch_needs_confirm", running: "something-new" });
+    await act(async () => { await result.current.switchView?.("terminal"); });
+    expect(result.current.confirmFor).toEqual({ to: "terminal", running: null });
+  });
+
+  // @covers FR-01.86
+  it("item 12: a task closed when the page loads offers no switch; one that closes after load keeps the row", () => {
+    chatSetting();
+    const closed = renderHook(() => useTaskView({ ...base, state: "done" } as ExternalTask), { wrapper });
+    expect(closed.result.current.canSwitch).toBe(false);
+    const later = renderHook(({ t }) => useTaskView(t), { wrapper, initialProps: { t: base } });
+    later.rerender({ t: { ...base, state: "done" } as ExternalTask });
+    expect(later.result.current.canSwitch).toBe(true);
+  });
+
+  // @covers FR-01.86
+  it("a view_switched close of this task's terminal socket re-reads the task; another task's does not", () => {
+    chatSetting();
+    renderHook(() => useTaskView(base), { wrapper });
+    const spy = vi.spyOn(qc, "invalidateQueries");
+    window.dispatchEvent(new CustomEvent("shipwright:task-view-switched", { detail: { taskId: "other" } }));
+    expect(spy).not.toHaveBeenCalled();
+    window.dispatchEvent(new CustomEvent("shipwright:task-view-switched", { detail: { taskId: "t1" } }));
+    expect(spy).toHaveBeenCalledWith({ queryKey: detailKey("t1") });
   });
 });

@@ -23,6 +23,7 @@ import { ChatProcess } from "./chat-process.js";
 import { IdleReaper, killEntry } from "./chat-reaper.js";
 import { ChatSession, type FrameListener } from "./chat-session.js";
 import { settingAllowsChat, taskViewOf } from "./task-view.js";
+import { isHandingOver } from "./handover-set.js";
 import { ChatRefusal, type ChatEndReason, type ChatMode, type ChatClientFrame } from "./chat-types.js";
 import { handleClientFrame } from "./chat-frames.js";
 import { runServerStart, type ServerStartResult } from "./chat-server-start.js";
@@ -210,6 +211,7 @@ export class ChatManager {
   private launch(e: Entry, plan: StartPlan): void {
     const { pty } = this.deps;
     if (e.cancelled) throw new ChatRefusal("start_cancelled", "the chat was ended while it was starting");
+    if (isHandingOver(e.taskId)) throw new ChatRefusal("view_switching", "this task is being switched between chat and terminal"); // a handover began after checkStart
     const current = this.deps.getTask(e.taskId);
     if (!current) throw new ChatRefusal("task_not_found");
     if (current.state === "done") throw new ChatRefusal("task_done", "a closed task has no chat; reopen it first");

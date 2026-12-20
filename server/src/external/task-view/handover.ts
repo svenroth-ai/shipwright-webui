@@ -12,6 +12,10 @@
  *   to the chat:     checks -> confirmation -> (take the task) -> kill the pty -> wait until it is gone
  *                    -> clear the field.
  *
+ * "Take the task" comes FIRST (before the chat facts or the pty are read): a decision is made on facts read
+ * while nothing else can start. A turn that starts during the awaits is re-read synchronously right before
+ * the chat is ended. The way to the chat has ONE deadline (kill, every probe and every wait together).
+ *
  * "Take the task" = the in-memory handover set (chat/handover-set.ts): a second switch of the same task
  * answers `view_switching`, and while the task is in the set the pty create gate and the chat start
  * refuse the same code.
@@ -26,6 +30,8 @@ export interface HandoverChat {
   isLive(taskId: string): boolean;
   endTask(taskId: string, reason: ChatEndReason): void;
   facts(task: ExternalTask): Promise<ChatViewFacts | null>;
+  /** Synchronous "a turn runs or a request is open"; read right before the chat is ended. */
+  answerOpenNow?(taskId: string): boolean;
 }
 
 export interface HandoverPty {
@@ -39,6 +45,8 @@ export interface HandoverDeps {
   store: Pick<SdkSessionsStore, "get" | "patch" | "persist">;
   pty: HandoverPty;
   chat: HandoverChat;
+  /** Closes the task's terminal sockets with the reason `view_switched`, so a tab left on the terminal stops reconnecting. */
+  closeTerminalSockets?: (taskId: string) => void;
   /** The bound of each wait (default 10 s) and the poll step (default 50 ms). */
   waitMs?: number;
   pollMs?: number;
@@ -51,16 +59,35 @@ export interface HandoverResult {
 
 const WAIT_MS = 10_000;
 const POLL_MS = 50;
+const TIMEOUT = Symbol("deadline");
 
 const refuse = (error: string, extra: Record<string, unknown> = {}): HandoverResult => ({ status: 409, body: { error, ...extra } });
-const ok = (deps: HandoverDeps, taskId: string): HandoverResult => ({ status: 200, body: { task: withLiveSession(deps.store.get(taskId) as ExternalTask, deps.pty) } });
+const NOT_FOUND: HandoverResult = { status: 404, body: { error: "task_not_found" } };
+/** The answer with the task as it is NOW; 404 when the task was deleted while we waited. */
+const ok = (deps: HandoverDeps, taskId: string): HandoverResult => {
+  const task = deps.store.get(taskId);
+  return task ? { status: 200, body: { task: withLiveSession(task, deps.pty) } } : NOT_FOUND;
+};
 
-async function waitUntil(cond: () => boolean | Promise<boolean>, waitMs: number, pollMs: number): Promise<boolean> {
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/** The value of `p`, or TIMEOUT once `ms` have passed. A rejection of `p` rejects. */
+async function within<T>(p: Promise<T> | T, ms: number): Promise<T | typeof TIMEOUT> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<typeof TIMEOUT>((r) => { timer = setTimeout(() => r(TIMEOUT), Math.max(0, ms)); });
+  try {
+    return await Promise.race([Promise.resolve(p), late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function waitUntil(cond: () => boolean, waitMs: number, pollMs: number): Promise<boolean> {
   const end = Date.now() + waitMs;
   for (;;) {
-    if (await cond()) return true;
+    if (cond()) return true;
     if (Date.now() >= end) return false;
-    await new Promise((r) => setTimeout(r, pollMs));
+    await sleep(pollMs);
   }
 }
 
@@ -78,26 +105,28 @@ async function writeView(store: HandoverDeps["store"], taskId: string, view: "te
   }
 }
 
-/** A pty that exists, is stopping, or may still run in the PTY host is "still there". */
-async function ptyGone(pty: HandoverPty, taskId: string): Promise<boolean> {
+/** A pty that exists, is stopping, or may still run in the PTY host is "still there"; the probe itself is bounded by `ms`. */
+async function ptyGone(pty: HandoverPty, taskId: string, ms: number): Promise<boolean> {
   if (pty.get(taskId) !== undefined || (pty.stoppingSince?.(taskId) ?? null) !== null) return false;
   try {
-    await pty.preflight?.(taskId);
-    return true;
+    return (await within(pty.preflight?.(taskId), ms)) !== TIMEOUT;
   } catch {
     return false;
   }
 }
 
 export async function switchTaskView(deps: HandoverDeps, taskId: string, view: "chat" | "terminal", confirm: boolean): Promise<HandoverResult> {
-  const task = deps.store.get(taskId);
-  if (!task) return { status: 404, body: { error: "task_not_found" } };
-  const facts = (await deps.chat.facts(task)) ?? { settingChat: false, ineligible: null, answerOpen: false };
-  if (view === "chat" && !facts.settingChat) return refuse("chat_disabled");
-  if (task.state === "done") return refuse("task_done");
-  if (facts.ineligible) return refuse(facts.ineligible);
-  if (!beginHandover(taskId)) return refuse("view_switching");
+  if (!deps.store.get(taskId)) return NOT_FOUND;
+  if (!beginHandover(taskId)) return refuse("view_switching"); // first: everything below is read while nothing else can start
   try {
+    const task = deps.store.get(taskId);
+    if (!task) return NOT_FOUND;
+    const facts = (await deps.chat.facts(task)) ?? { settingChat: false, ineligible: null, answerOpen: false };
+    const now = deps.store.get(taskId);
+    if (!now) return NOT_FOUND;
+    if (view === "chat" && !facts.settingChat) return refuse("chat_disabled");
+    if (now.state === "done") return refuse("task_done");
+    if (facts.ineligible) return refuse(facts.ineligible);
     return view === "terminal" ? await toTerminal(deps, taskId, facts, confirm) : await toChat(deps, taskId, confirm);
   } finally {
     endHandover(taskId);
@@ -105,21 +134,41 @@ export async function switchTaskView(deps: HandoverDeps, taskId: string, view: "
 }
 
 async function toTerminal(deps: HandoverDeps, taskId: string, facts: ChatViewFacts, confirm: boolean): Promise<HandoverResult> {
-  if (!confirm && facts.answerOpen) return refuse("view_switch_needs_confirm", { running: "answer" });
+  const askAnswer = () => refuse("view_switch_needs_confirm", { running: "answer" });
+  if (!confirm && facts.answerOpen) return askAnswer();
+  const before = deps.store.get(taskId)?.view;
   if (!(await writeView(deps.store, taskId, "terminal"))) return refuse("view_not_saved");
+  // A turn may have started while the write was pending: re-read synchronously, and without a confirmation undo and ask.
+  if (!confirm && deps.chat.answerOpenNow?.(taskId) === true) {
+    return (await writeView(deps.store, taskId, before)) ? askAnswer() : refuse("view_not_saved");
+  }
   deps.chat.endTask(taskId, "view_switched"); // also on a repeated request: the field may say terminal while a chat still lives
   const gone = await waitUntil(() => !deps.chat.isLive(taskId), deps.waitMs ?? WAIT_MS, deps.pollMs ?? POLL_MS);
-  if (!gone) return { status: 409, body: { error: "chat_still_running", task: ok(deps, taskId).body.task } };
-  return ok(deps, taskId);
+  const res = ok(deps, taskId);
+  if (!gone && res.status === 200) return { status: 409, body: { error: "chat_still_running", task: res.body.task } };
+  return res;
 }
 
 async function toChat(deps: HandoverDeps, taskId: string, confirm: boolean): Promise<HandoverResult> {
   const { pty } = deps;
+  const poll = deps.pollMs ?? POLL_MS;
+  const deadline = Date.now() + (deps.waitMs ?? WAIT_MS); // ONE bound for the kill and every probe
+  const left = () => deadline - Date.now();
   const hasPty = pty.get(taskId) !== undefined;
   if (!confirm && hasPty) return refuse("view_switch_needs_confirm", { running: "terminal" });
-  if (hasPty) await pty.kill?.(taskId);
-  const gone = await waitUntil(() => ptyGone(pty, taskId), deps.waitMs ?? WAIT_MS, deps.pollMs ?? POLL_MS);
-  if (!gone) return refuse("terminal_still_running");
+  if (hasPty) {
+    try {
+      if ((await within(pty.kill?.(taskId), left())) === TIMEOUT) return refuse("terminal_still_running");
+    } catch {
+      /* a failed kill shows up as a pty that is still there below */
+    }
+  }
+  while (!(await ptyGone(pty, taskId, left()))) {
+    if (left() <= 0) return refuse("terminal_still_running");
+    await sleep(Math.min(poll, Math.max(left(), 0)));
+  }
+  if (!deps.store.get(taskId)) return NOT_FOUND;
   if (!(await writeView(deps.store, taskId, undefined))) return refuse("view_not_saved");
+  deps.closeTerminalSockets?.(taskId); // after the field is cleared: a tab that refetches then sees the chat
   return ok(deps, taskId);
 }

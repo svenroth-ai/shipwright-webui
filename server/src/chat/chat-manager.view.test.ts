@@ -57,4 +57,17 @@ describe("a task switched to the terminal", () => {
     expect(await send(mgr)).toBeNull();
     expect(h.children).toHaveLength(1);
   });
+
+  // @covers FR-01.86
+  it("a start that passed checkStart before the handover began does not spawn during it", async () => {
+    const { h, mgr } = setup();
+    const orig = h.deps.taskView;
+    h.deps.taskView = async () => {
+      const v = await orig(); // the last await before the spawn
+      beginHandover("t1");
+      return v;
+    };
+    expect((await send(mgr))?.code).toBe("view_switching");
+    expect(h.children).toHaveLength(0);
+  });
 });

@@ -56,8 +56,8 @@ export interface TaskViewValue {
   switching?: boolean;
   /** The line under the row naming why the last switch did not happen; cleared by the next attempt. */
   viewProblem?: string | null;
-  /** The server asked for a confirmation: what would be stopped. The row shows an inline yes/no. */
-  confirmFor?: "answer" | "terminal" | null;
+  /** The server asked for a confirmation for the switch to `to`, naming what would be stopped (null: it did not say). Only set while `to` is still the direction the row would switch to. */
+  confirmFor?: { to: "chat" | "terminal"; running: "answer" | "terminal" | null } | null;
   /** Switches this task to `to`; resolves true when the server answered 200. `confirm` repeats the request after a yes. */
   switchView?: (to: "chat" | "terminal", confirm?: boolean) => Promise<boolean>;
   /** Closes the inline yes/no without switching. */

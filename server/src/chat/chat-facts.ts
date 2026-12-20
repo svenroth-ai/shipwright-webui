@@ -18,15 +18,20 @@ export function launchFactsOf(deps: ChatDeps, setting: () => Promise<"terminal" 
   });
 }
 
+/** A turn runs (or is starting) or a permission, question or plan request is open - read synchronously, never cached. */
+export function answerOpenOf(manager: Pick<ChatManager, "sessionOf">, taskId: string): boolean {
+  const session = manager.sessionOf(taskId);
+  const status = session?.meta().status;
+  return session !== undefined && (status === "running" || status === "starting" || session.hasPending());
+}
+
 /** The setting, why the chat never runs the task, and whether an answer is running or a request is open. */
 export function viewFactsOf(manager: Pick<ChatManager, "sessionOf">, deps: ChatDeps, setting: () => Promise<"terminal" | "chat" | undefined>) {
   return async (task: ExternalTask): Promise<ChatViewFacts> => {
-    const session = manager.sessionOf(task.taskId);
-    const status = session?.meta().status;
     return {
       settingChat: settingAllowsChat(await setting()),
       ineligible: chatIneligibility(task, deps.classifyAssistant)?.code ?? null,
-      answerOpen: session !== undefined && (status === "running" || status === "starting" || session.hasPending()),
+      answerOpen: answerOpenOf(manager, task.taskId),
     };
   };
 }

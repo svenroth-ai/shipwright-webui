@@ -10,13 +10,14 @@
  * for the launch-result tie-break and for a chat the engine refused; a successful switch to the chat clears it.
  */
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { TaskViewValue } from "../contexts/TaskViewContext";
 import { errorText } from "../lib/chatRefusalText";
 import type { ExternalTask } from "../lib/externalApi";
 import { taskCanRunAsChat, taskUsesChat } from "../lib/taskViewMode";
 import { postTaskView } from "../lib/taskViewApi";
+import { VIEW_SWITCHED_EVENT } from "../lib/terminalViewSwitch";
 import { detailKey } from "./useExternalTasks";
 import { useSettings } from "./useSettings";
 
@@ -26,10 +27,10 @@ export function useTaskView(task: ExternalTask | undefined, showWorkspaceFn?: ()
   const settings = useSettings();
   const qc = useQueryClient();
   const taskId = task?.taskId;
-  const [frozen, setFrozen] = useState<{ taskId: string; setting: string | undefined; failed: boolean } | null>(null);
+  const [frozen, setFrozen] = useState<{ taskId: string; setting: string | undefined; failed: boolean; closedAtLoad: boolean } | null>(null);
   const current = frozen && frozen.taskId === taskId ? frozen : null;
   if (!current && task && taskId && (settings.isError || settings.data !== undefined)) {
-    setFrozen({ taskId, setting: settings.data?.taskView, failed: settings.isError });
+    setFrozen({ taskId, setting: settings.data?.taskView, failed: settings.isError, closedAtLoad: task.state === "done" });
   }
   const [fellBackFor, setFellBackFor] = useState<string | null>(null);
   const fallBackToTerminal = useCallback(() => setFellBackFor(taskId ?? null), [taskId]);
@@ -44,50 +45,61 @@ export function useTaskView(task: ExternalTask | undefined, showWorkspaceFn?: ()
   // The switch (unit 4): one in flight per page; the shared context makes every mounted row show the same state.
   const [switching, setSwitching] = useState(false);
   const inFlight = useRef(false);
-  const [viewProblem, setViewProblem] = useState<string | null>(null);
-  const [confirmFor, setConfirmFor] = useState<"answer" | "terminal" | null>(null);
+  // Both are tied to the task and, for the question, to the direction it was asked for: a stale one is never shown (code review item 9).
+  const [problem, setProblem] = useState<{ taskId: string; text: string } | null>(null);
+  const [confirm, setConfirm] = useState<{ taskId: string; to: "chat" | "terminal"; running: "answer" | "terminal" | null } | null>(null);
   const [leftTerminalAt, setLeftTerminalAt] = useState<{ taskId: string; at: number } | null>(null);
-  const switchView = useCallback(async (to: "chat" | "terminal", confirm = false): Promise<boolean> => {
+  const switchView = useCallback(async (to: "chat" | "terminal", confirmed = false): Promise<boolean> => {
     if (!taskId || inFlight.current) return false;
     inFlight.current = true;
     setSwitching(true);
-    setViewProblem(null);
-    setConfirmFor(null);
+    setProblem(null);
+    setConfirm(null);
     try {
-      // A launch handed over for the view being left must not run in the view being entered (it is dropped, not dispatched).
-      try { window.sessionStorage.removeItem(`webui:pending-auto-launch:${taskId}`); } catch { /* ignore */ }
-      const r = await postTaskView(taskId, to, confirm);
+      const r = await postTaskView(taskId, to, confirmed);
       if (r.ok) {
+        // A launch handed over for the view being left must not run in the view being entered: dropped once the server said yes, never earlier.
+        try { window.sessionStorage.removeItem(`webui:pending-auto-launch:${taskId}`); } catch { /* ignore */ }
         qc.setQueryData(detailKey(taskId), r.task);
         if (to === "chat") { setFellBackFor(null); setLeftTerminalAt({ taskId, at: Date.now() }); }
         return true;
       }
       if (r.task) qc.setQueryData(detailKey(taskId), r.task); // a 409 that carries the stored state: follow it
-      if (r.code === "view_switch_needs_confirm") setConfirmFor(r.running ?? "answer");
-      else setViewProblem(errorText(r.code));
+      if (r.code === "view_switch_needs_confirm") setConfirm({ taskId, to, running: r.running ?? null });
+      else setProblem({ taskId, text: errorText(r.code) });
       return false;
     } catch {
-      setViewProblem(NO_CONNECTION);
+      setProblem({ taskId, text: NO_CONNECTION });
       return false;
     } finally {
       inFlight.current = false;
       setSwitching(false);
     }
   }, [taskId, qc]);
-  const dismissConfirm = useCallback(() => setConfirmFor(null), []);
+  const dismissConfirm = useCallback(() => setConfirm(null), []);
   const refreshTask = useCallback(() => { if (taskId) void qc.invalidateQueries({ queryKey: detailKey(taskId) }); }, [taskId, qc]);
 
-  const handlers = { fallBackToTerminal, showWorkspace, requestReload, markNothingSent, switching, viewProblem, confirmFor, switchView, dismissConfirm, refreshTask };
-  if (!current || !task) return { view: "pending", settingChanged: false, ...handlers };
+  // A terminal socket of this task was closed by a switch to the chat (it does not reconnect): re-read the task so this tab follows.
+  useEffect(() => {
+    const onSwitched = (e: Event) => { if ((e as CustomEvent<{ taskId?: string }>).detail?.taskId === taskId) refreshTask(); };
+    window.addEventListener(VIEW_SWITCHED_EVENT, onSwitched);
+    return () => window.removeEventListener(VIEW_SWITCHED_EVENT, onSwitched);
+  }, [taskId, refreshTask]);
+
+  const handlers = { fallBackToTerminal, showWorkspace, requestReload, markNothingSent, switching, viewProblem: problem && problem.taskId === taskId ? problem.text : null, switchView, dismissConfirm, refreshTask };
+  if (!current || !task) return { view: "pending", settingChanged: false, confirmFor: null, ...handlers };
   const decisionChat = !current.failed && taskUsesChat(current.setting, task);
   const now = settings.isError ? current.setting : settings.data?.taskView;
   // Compares what would be shown with what is shown (the decision, not the client-only fallback): a switched or ineligible task shows the same either way.
   const changed = settings.data !== undefined && taskUsesChat(now, task) !== decisionChat;
+  const view = fellBackFor === taskId || !decisionChat ? "terminal" : "chat";
+  const askedNow = confirm && confirm.taskId === taskId && confirm.to === (view === "chat" ? "terminal" : "chat") ? { to: confirm.to, running: confirm.running } : null;
   return {
-    view: fellBackFor === taskId || !decisionChat ? "terminal" : "chat",
+    view,
+    confirmFor: askedNow,
     settingChanged: changed || staleFor === taskId,
     nothingSent: nothingSentFor === taskId,
-    canSwitch: !current.failed && current.setting === "chat" && taskCanRunAsChat(task),
+    canSwitch: !current.failed && current.setting === "chat" && taskCanRunAsChat(task) && !(current.closedAtLoad && task.state === "done"),
     justLeftTerminal: leftTerminalAt !== null && leftTerminalAt.taskId === taskId && Date.now() - leftTerminalAt.at < 60_000,
     ...handlers,
   };

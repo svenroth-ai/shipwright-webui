@@ -18,7 +18,7 @@ import { realCwdOf, upgradeRefusal } from "./chat-checks.js";
 import type { ChatDeps } from "./chat-deps.js";
 import type { ChatManager } from "./chat-manager.js";
 import { chatWsEvents } from "./chat-ws.js";
-import { taskViewOf } from "./task-view.js";
+import { taskOverridesToTerminal } from "./task-view.js";
 
 export interface ChatRoutesDeps {
   manager: ChatManager;
@@ -46,7 +46,7 @@ export function createChatRoutes(d: ChatRoutesDeps) {
         const refusal = upgradeRefusal(d.deps, c.req.param("taskId") ?? "");
         if (refusal) return c.json({ error: refusal.code, ...(refusal.message ? { detail: refusal.message } : {}) }, UPGRADE_STATUS[refusal.code] ?? 403);
         // Unit 4 (R-7): the setting allowed it (the guard above), but THIS task was switched to the terminal.
-        if (taskViewOf("chat", d.deps.getTask(c.req.param("taskId") ?? "")) !== "chat") return c.json({ error: "task_view_terminal" }, 409);
+        if (taskOverridesToTerminal(d.deps.getTask(c.req.param("taskId") ?? ""))) return c.json({ error: "task_view_terminal" }, 409);
         await next();
       },
       d.upgradeWebSocket(async (c) => {
@@ -54,7 +54,7 @@ export function createChatRoutes(d: ChatRoutesDeps) {
         if (!taskId) throw new Error("missing_task_id");
         const refusal = upgradeRefusal(d.deps, taskId); // the folder may have changed since the check above
         if (refusal) throw new Error(refusal.code);
-        if (taskViewOf("chat", d.deps.getTask(taskId)) !== "chat") throw new Error("task_view_terminal"); // switched between the check above and now
+        if (taskOverridesToTerminal(d.deps.getTask(taskId))) throw new Error("task_view_terminal"); // switched between the check above and now
         return chatWsEvents(d.manager, taskId);
       }),
     );

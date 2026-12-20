@@ -85,6 +85,9 @@ const VIEW_SWITCH_TEXT: Record<string, string> = {
   view_not_saved: "The change could not be saved. Try again in a moment.",
   invalid_view: "That view is not available.",
   origin_refused: "This page is not allowed to switch the view from where it is served.",
+  operator_route_refused: "This page is not allowed to switch the view from where it is served.",
+  operator_route_unavailable: "The view cannot be switched right now. Try again in a moment.",
+  unsupported_media_type: "The view could not be switched (the request was not understood).",
 };
 
 export function errorText(code: string): string {

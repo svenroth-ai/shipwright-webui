@@ -7,7 +7,7 @@
  * module. The wiring installs the manager once at boot; before that, and in
  * every test that does not install one, nobody is busy and ending is a no-op.
  */
-import type { Context } from "hono";
+import type { Context, MiddlewareHandler } from "hono";
 import type { ExternalTask } from "../core/sdk-sessions-store.js";
 import type { ServerStartResult } from "./chat-server-start.js";
 import type { ChatEndReason } from "./chat-types.js";
@@ -23,6 +23,10 @@ export interface ChatRuntimeProbe {
   launchFacts?(task: ExternalTask): Promise<ChatLaunchFacts>;
   /** What the view switch of a task (unit 4) needs to know about the chat side. */
   viewFacts?(task: ExternalTask): Promise<ChatViewFacts>;
+  /** The synchronous answer to "is a turn running or a request open" for one task (the view switch re-reads it right before ending a chat). */
+  answerOpenNow?(taskId: string): boolean;
+  /** The operator route guard of this server (same policy and audit as the chat guard), for routes that are not chat routes. */
+  operatorGuard?: MiddlewareHandler;
   /** Whether this HTTP request may start a chat: the chat guard's own origin verdict (review round 3). */
   originAllows?(c: Context): Promise<boolean>;
   /** Starts the chat of a task and sends the start text into a fresh conversation (E-6); throws `ChatRefusal`. */
@@ -94,6 +98,21 @@ export async function chatViewFacts(task: ExternalTask): Promise<ChatViewFacts |
     return null; // an unreadable setting never blocks the way out to the terminal
   }
 }
+
+/** Synchronous "a turn runs or a request is open" for one task; false when no chat engine is installed. */
+export function chatAnswerOpenNow(taskId: string): boolean {
+  try {
+    return installed?.answerOpenNow?.(taskId) === true;
+  } catch {
+    return false;
+  }
+}
+
+/** The operator route guard for routes outside `/api/chat/*`; refuses (503) when no chat engine is installed, never passes unguarded. */
+export const chatOperatorGuard: MiddlewareHandler = async (c, next) => {
+  if (!installed?.operatorGuard) return c.json({ error: "operator_route_unavailable" }, 503);
+  return installed.operatorGuard(c, next);
+};
 
 /** The chat guard's verdict on a request that could start a chat; false when no engine is installed. */
 export async function chatOriginAllows(c: Context): Promise<boolean> {

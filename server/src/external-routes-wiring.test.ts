@@ -46,8 +46,8 @@ function deps(overrides: Partial<ExternalRoutesWiringDeps> = {}): ExternalRoutes
     get: vi.fn().mockReturnValue("pty-1"),
     kill: vi.fn(),
     peekTerminalText: vi.fn().mockReturnValue("hello"),
-    stoppingSince: vi.fn().mockReturnValue(null),
-    preflight: vi.fn().mockResolvedValue(undefined),
+    stoppingSince: vi.fn().mockReturnValue(1234),
+    preflight: vi.fn().mockResolvedValue("preflight-sentinel"),
   };
 
   return {
@@ -117,9 +117,13 @@ describe("buildExternalRoutesArgs", () => {
   });
 
   it("also hands the chat <-> terminal switch what it needs of the pty: stoppingSince, preflight", async () => { // @covers FR-01.86
-    const args = buildExternalRoutesArgs(deps());
-    expect(args.ptyManager.stoppingSince!("t1")).toBeNull();
-    await expect(args.ptyManager.preflight!("t1")).resolves.toBeUndefined();
+    const d = deps();
+    const args2 = buildExternalRoutesArgs(d);
+    expect(args2.ptyManager.stoppingSince!("t1")).toBe(1234);
+    await expect(args2.ptyManager.preflight!("t1")).resolves.toBe("preflight-sentinel");
+    const m = d.ptyManager as unknown as { stoppingSince: ReturnType<typeof vi.fn>; preflight: ReturnType<typeof vi.fn> };
+    expect(m.stoppingSince).toHaveBeenCalledWith("t1");
+    expect(m.preflight).toHaveBeenCalledWith("t1");
   });
 
   it("carries leadsRoot / leadsRouteSecret / leadwrightCheckoutRoot from config", () => { // @covers FR-01.73

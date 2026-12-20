@@ -25,6 +25,23 @@ async function typeInTerminal(page: Page, text: string) {
   await expect(page.locator(".xterm-rows")).toContainText(text, { timeout: 15_000 }); // the shell echoed it, so the input reached the pty
 }
 
+const liveSession = async (page: Page, taskId: string) => ((await (await page.request.get(`/api/external/tasks/${taskId}`)).json()) as { task: { liveSession?: boolean } }).task.liveSession === true;
+const sessionOf = async (page: Page, taskId: string) => ((await (await page.request.get(`/api/external/tasks/${taskId}`)).json()) as { task: { sessionUuid: string } }).task.sessionUuid;
+
+/** Sends "argv" and waits for the stand-in to print its arguments; one retry after the ordinary recent-write refusal. */
+async function argvAnswer(page: Page): Promise<string> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await expect(page.getByTestId("chat-input")).toBeEnabled({ timeout: 20_000 });
+    await say(page, "argv");
+    const answer = page.getByTestId("chat-text").filter({ hasText: "--resume" }).last();
+    const refusal = page.getByTestId("chat-refusal");
+    await expect(answer.or(refusal).first()).toBeVisible({ timeout: 40_000 });
+    if (await answer.isVisible()) return (await answer.textContent()) ?? "";
+    await page.waitForTimeout(3_000); // session_maybe_live_elsewhere clears with the recent-write window
+  }
+  throw new Error("the next chat message was refused twice");
+}
+
 const storedView = async (page: Page, taskId: string) => ((await (await page.request.get(`/api/external/tasks/${taskId}`)).json()) as { task: { view?: string } }).task.view;
 
 test.describe("one task, chat and terminal", () => {
@@ -61,7 +78,7 @@ test.describe("one task, chat and terminal", () => {
       await expect(other.locator("textarea:not(.xterm-helper-textarea)")).toHaveCount(0);
       await other.close();
 
-      // AC-5: something was typed into the terminal, so the way back asks first.
+      // R-15: a terminal session exists (here one that was also typed into), so the way back asks first.
       await typeInTerminal(page, "echo hi");
       await control(page).click();
       await expect(page.getByTestId("env-view-confirm").first()).toBeVisible();
@@ -96,18 +113,66 @@ test.describe("one task, chat and terminal", () => {
       await expect(cta).toBeEnabled({ timeout: 15_000 });
       await cta.click();
       await expect(page.getByTestId("embedded-terminal")).toBeVisible({ timeout: 20_000 });
+      // The click had an effect in the terminal: the shell exists and the launch command was typed into it (it names the session).
+      await expect.poll(() => liveSession(page, taskId), { timeout: 20_000 }).toBe(true);
+      await expect(page.locator(".xterm-rows")).toContainText(/claude/i, { timeout: 20_000 });
       await expect(page.getByTestId("chat-pane")).toHaveCount(0);
       await expect(page.locator('[data-testid^="chat-"]')).toHaveCount(0);
       expect(await storedView(page, taskId)).toBe("terminal");
       // Stop the terminal session from the header menu: no pty is left, so the way back asks nothing.
       await page.getByTestId("task-detail-menu-trigger").click();
       await page.getByTestId("task-detail-menu-stop-terminal").click();
-      await expect(async () => {
-        await control(page).click();
-        await expect(page.getByTestId("env-view-confirm")).toHaveCount(0);
-        await expect(page.getByTestId("chat-pane")).toBeVisible({ timeout: 3_000 });
-      }).toPass({ timeout: 20_000 });
+      await expect.poll(() => liveSession(page, taskId), { timeout: 20_000 }).toBe(false);
+      await control(page).click();
+      await expect(page.getByTestId("chat-pane")).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByTestId("env-view-confirm")).toHaveCount(0);
       expect(await storedView(page, taskId)).toBeUndefined();
+    });
+  });
+
+  // @covers FR-01.86
+  test("a tab left on the terminal does not bring a shell back: no pty after the way back, and the next chat message resumes the session (item 6, item 17)", async ({ page, request, context }) => {
+    test.skip(phone(), "desktop flow");
+    test.setTimeout(240_000);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await withChatTask(request, "Handover two tabs", true, async (taskId) => {
+      await page.goto(url(taskId));
+      await expect(page.getByTestId("chat-input")).toBeEnabled({ timeout: 15_000 });
+      await say(page, "hello");
+      await expect(page.getByTestId("chat-text").filter({ hasText: "Hello from the stand-in" })).toBeVisible({ timeout: 30_000 });
+      await idle(page);
+      await control(page).click();
+      await expect(page.getByTestId("task-detail-terminal")).toBeAttached({ timeout: 20_000 });
+      // A second tab stays on the terminal; the shell is opened, never typed into.
+      const other = await context.newPage();
+      await other.goto(url(taskId));
+      await expect(other.getByTestId("embedded-terminal")).toBeVisible({ timeout: 20_000 });
+      await expect.poll(() => liveSession(page, taskId), { timeout: 20_000 }).toBe(true);
+      // The way back, confirmed.
+      await control(page).click();
+      await page.getByTestId("env-view-confirm-yes").first().click();
+      await expect(page.getByTestId("chat-pane")).toBeVisible({ timeout: 20_000 });
+      // The tab that was left on the terminal follows the stored view and no shell comes back.
+      await expect(other.getByTestId("chat-pane")).toBeVisible({ timeout: 20_000 });
+      await other.waitForTimeout(3_000);
+      expect(await liveSession(page, taskId)).toBe(false);
+      // The first tab's next message is accepted and continues the same session, with no typing in the shell first.
+      const uuid = await sessionOf(page, taskId);
+      expect(await argvAnswer(page)).toContain(uuid);
+      await other.close();
+    });
+  });
+
+  // @covers FR-01.86
+  test("a task that is already closed when the page loads shows no View row (item 12)", async ({ page, request }) => {
+    test.skip(phone(), "desktop flow");
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await withChatTask(request, "Handover closed at load", true, async (taskId) => {
+      expect((await request.post(`/api/external/tasks/${taskId}/close`)).ok()).toBe(true);
+      await page.goto(url(taskId));
+      await expect(page.getByTestId("mission-info-panel").first()).toBeAttached({ timeout: 20_000 });
+      await expect(page.getByTestId("env-view")).toHaveCount(0);
     });
   });
 
@@ -199,6 +264,7 @@ test.describe("on a phone", () => {
       await expect(row(page)).toContainText("Terminal");
       await page.getByTestId("pane-tab-terminal").click();
       await expect(page.getByTestId("task-detail-terminal")).toBeAttached({ timeout: 20_000 });
+      await expect.poll(() => liveSession(page, taskId), { timeout: 30_000 }).toBe(true); // the shell exists: the question is certain
       await showInfo(page);
       await control(page).click();
       // R-15: a terminal that exists always asks, on the phone too.

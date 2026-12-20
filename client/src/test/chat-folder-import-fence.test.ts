@@ -38,6 +38,15 @@ describe("chat folder import fence", () => {
   });
 
   // @covers FR-01.86
+  it("the walk above covers the view switch files by glob: ViewRow.tsx and useTaskView.ts are inspected and clean", () => {
+    const walked = walk(SRC).map((f) => relative(SRC, f));
+    for (const rel of [join("components", "external", "mission", "ViewRow.tsx"), join("hooks", "useTaskView.ts")]) {
+      expect(walked).toContain(rel);
+      expect(importsFromChatFolder(readFileSync(join(SRC, rel), "utf-8"))).toBe(false);
+    }
+  });
+
+  // @covers FR-01.86
   it("the detector sees an import of the folder and ignores an unrelated one", () => {
     expect(importsFromChatFolder('import { ChatPane } from "../chat/ChatPane";')).toBe(true);
     expect(importsFromChatFolder('const x = lazy(() => import("../components/chat/ChatPane"));')).toBe(true);
