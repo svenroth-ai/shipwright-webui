@@ -1,0 +1,7 @@
+{
+ "run_id": "iterate-2026-12-20-terminal-take-over",
+ "goal": "A read-only viewer of a task's terminal can take over writing and sizing with one button; the former writer becomes read-only and can take it back.",
+ "reason": "The operator leaves a tab open on the computer and cannot continue on the phone.",
+ "ref": ".shipwright/planning/iterate/2026-12-20-terminal-take-over.md",
+ "ac_decision": ".shipwright/planning/iterate/iterate-2026-12-20-terminal-take-over/ac-decided.json"
+}

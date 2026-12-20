@@ -1,0 +1,170 @@
+{
+  "unattended": true,
+  "resolved_items": [
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.28",
+      "new_text": "Given a task's terminal with a writer tab and a read-only tab, when the read-only tab shows its notice, then the notice carries a \"Take over here\" button.",
+      "files": [
+        "server/src/terminal/writer-handover.ts",
+        "server/src/terminal/pty-manager.ts",
+        "server/src/terminal/ws-upgrade-handler.ts",
+        "client/src/hooks/useTerminalSocket.ts",
+        "client/src/components/terminal/TerminalBanners.tsx"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.28",
+      "new_text": "Given the user presses \"Take over here\" in a read-only terminal tab, when the server accepts it, then this tab becomes the writer: the notice goes away, typing reaches the terminal, and the terminal takes this tab's size and repaints once.",
+      "files": [
+        "server/src/terminal/writer-handover.ts",
+        "server/src/terminal/pty-manager.ts",
+        "server/src/terminal/ws-upgrade-handler.ts",
+        "client/src/hooks/useTerminalSocket.ts",
+        "client/src/components/terminal/TerminalBanners.tsx"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.28",
+      "new_text": "Given a tab was the terminal's writer and another tab took over, when that happens, then the former writer becomes read-only without reloading, shows the read-only notice with the button, and its typing no longer reaches the terminal.",
+      "files": [
+        "server/src/terminal/writer-handover.ts",
+        "server/src/terminal/pty-manager.ts",
+        "server/src/terminal/ws-upgrade-handler.ts",
+        "client/src/hooks/useTerminalSocket.ts",
+        "client/src/components/terminal/TerminalBanners.tsx"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.28",
+      "new_text": "Given a terminal take over, when it happens, then the session keeps running: nothing is stopped, nothing is typed into it, and no launch command is sent by either tab.",
+      "files": [
+        "server/src/terminal/writer-handover.ts",
+        "server/src/terminal/pty-manager.ts",
+        "server/src/terminal/ws-upgrade-handler.ts",
+        "client/src/hooks/useTerminalSocket.ts",
+        "client/src/components/terminal/TerminalBanners.tsx"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.28",
+      "new_text": "Given a tab that is not connected to that task's terminal, or a finished task whose terminal is replay-only, when it asks to take over, then nothing changes.",
+      "files": [
+        "server/src/terminal/writer-handover.ts",
+        "server/src/terminal/pty-manager.ts",
+        "server/src/terminal/ws-upgrade-handler.ts",
+        "client/src/hooks/useTerminalSocket.ts",
+        "client/src/components/terminal/TerminalBanners.tsx"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.28",
+      "new_text": "Given a tab reconnects while another tab writes, when it attaches, then it is read-only as before; it never becomes the writer without the button or the writer leaving.",
+      "files": [
+        "server/src/terminal/writer-handover.ts",
+        "server/src/terminal/pty-manager.ts",
+        "server/src/terminal/ws-upgrade-handler.ts",
+        "client/src/hooks/useTerminalSocket.ts",
+        "client/src/components/terminal/TerminalBanners.tsx"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    }
+  ],
+  "ac_decisions": [
+    {
+      "ac": "FR-01.28.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.28.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.28.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.28.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.28.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.28.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    }
+  ],
+  "counts": {
+    "total": 6,
+    "auto": 6,
+    "asked": 0,
+    "exempt": 0,
+    "restore": 0,
+    "unchanged": 0,
+    "answered_inline": 0,
+    "unconfirmed": 0,
+    "exempt_share": 0.0,
+    "restore_share": 0.0
+  },
+  "status": "ok",
+  "ac_mode": {
+    "mode": "auto",
+    "source": "--ac-mode"
+  },
+  "run_id": "iterate-2026-12-20-terminal-take-over",
+  "bind_id": "iterate-2026-12-20-terminal-take-over",
+  "exemption_check": "tested against the current diff (5 file(s), 5 not observable)",
+  "surface": {
+    "observable": false,
+    "files": [],
+    "ignored": 5
+  }
+}
