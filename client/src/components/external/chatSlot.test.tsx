@@ -126,10 +126,10 @@ describe("chat slot registry", () => {
     const field = view.getByTestId("field") as HTMLInputElement;
     field.value = "hello world";
     field.focus();
-    field.setSelectionRange(2, 5);
+    field.setSelectionRange(2, 5, "backward");
     view.rerender(<Harness shown />);
     expect(document.activeElement).toBe(field);
-    expect([field.selectionStart, field.selectionEnd]).toEqual([2, 5]);
+    expect([field.selectionStart, field.selectionEnd, field.selectionDirection]).toEqual([2, 5, "backward"]);
   });
 
   // @covers FR-01.86

@@ -63,6 +63,12 @@ test.describe("chat reading position across tabs", () => {
       await showFiles(page);
       await expect.poll(async () => Math.abs((await anchorOffset(page)) - inMission), { timeout: 5_000 }).toBeLessThanOrEqual(4);
       await expect(page.getByTestId("chat-jump")).toBeVisible(); // not at the end: the jump button is still offered
+      await readAt(page, 200); // moving on after coming back, with nothing streaming: this scroll must be recorded too
+      await expect.poll(() => anchorOffset(page)).toBeGreaterThan(180);
+      const movedOn = await anchorOffset(page);
+      await showMission(page);
+      await expect.poll(async () => Math.abs((await anchorOffset(page)) - movedOn), { timeout: 5_000 }).toBeLessThanOrEqual(4);
+      await showFiles(page);
 
       await page.getByTestId("chat-feed").evaluate((el) => { el.scrollTop = el.scrollHeight; });
       await expect.poll(() => atEnd(page)).toBe(true);

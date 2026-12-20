@@ -3,11 +3,12 @@
  * or the feed is active again. jsdom has no layout, so the scroller's geometry is stubbed.
  */
 import { fireEvent, render } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ChatItem } from "../../types/chatWire";
 
-vi.mock("../../hooks/useAutoScroll", () => ({ useAutoScroll: () => ({ isAtBottom: true, scrollToBottom: vi.fn() }) }));
+const auto = vi.hoisted(() => ({ atBottom: true }));
+vi.mock("../../hooks/useAutoScroll", () => ({ useAutoScroll: () => ({ isAtBottom: auto.atBottom, scrollToBottom: vi.fn() }) }));
 
 import { ChatFeed } from "./ChatFeed";
 
@@ -32,6 +33,39 @@ function stub(scroller: HTMLElement, state: { top: number; height: number }) {
 }
 
 describe("ChatFeed reading position", () => {
+  afterEach(() => { auto.atBottom = true; });
+
+  // @covers FR-01.86
+  it("still records a scroll after the place changed while the feed stayed active", () => {
+    let live = "mission";
+    const where = () => live;
+    const view = render(feed(true, "mission", where));
+    const scroller = view.getByTestId("chat-feed");
+    const geometry = { top: 0, height: 300 };
+    stub(scroller, geometry);
+    live = "home";
+    view.rerender(feed(true, "home", where)); // back in the other tab, `active` never turned false
+    geometry.top = 400;
+    fireEvent.scroll(scroller); // the reader moves on, nothing re-renders
+    live = "mission";
+    geometry.top = 0;
+    view.rerender(feed(true, "mission", where));
+    expect(geometry.top).toBe(400);
+  });
+
+  // @covers FR-01.86
+  it("does not snap a reader the auto-scroll treats as scrolled away back to the end", () => {
+    auto.atBottom = false;
+    const view = render(feed(true, "home"));
+    const scroller = view.getByTestId("chat-feed");
+    const geometry = { top: 650, height: 300 }; // 50px from the end: inside the end band, but the reader left the end
+    stub(scroller, geometry);
+    fireEvent.scroll(scroller);
+    geometry.top = 0;
+    view.rerender(feed(true, "mission"));
+    expect(geometry.top).toBe(650);
+  });
+
   // @covers FR-01.86
   it("puts the first visible message back at the same offset after the place changed", () => {
     const view = render(feed(true, "home"));

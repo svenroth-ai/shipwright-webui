@@ -119,21 +119,23 @@ export function ChatFeed({ items, running, ready, active, place, livePlace, empt
     if (active && wasAtBottom.current) scrollToBottom(); // E-19: back from another tab, at the bottom before
   }, [active, scrollToBottom]);
   const position = useRef<ReadingPosition>({ atEnd: true, anchor: null, offset: 0, top: 0 });
-  const record = (): void => {
+  const now = useRef({ active, place, livePlace }); // read by the scroll listener, which outlives a render
+  now.current = { active, place, livePlace };
+  const record = useRef((): void => {
     const el = scroller.current;
+    const at = now.current;
     // Just moved (the browser may have reset the offset) and not yet restored: what the scroller says now is not the reader's position.
-    if (livePlace && livePlace() !== place) return;
-    const pos = el && active ? readPosition(el, detached.current) : null;
+    if (at.livePlace && at.livePlace() !== at.place) return;
+    const pos = el && at.active ? readPosition(el, detached.current) : null;
     if (pos) position.current = pos;
-  };
+  }).current;
   useEffect(() => { // while active: on every scroll, and after the content changed
     const el = scroller.current;
     if (!el || !active) return undefined;
     el.addEventListener("scroll", record, { passive: true });
     return () => el.removeEventListener("scroll", record);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- record only reads refs and `active`
-  }, [active]);
-  useEffect(record); // eslint-disable-line react-hooks/exhaustive-deps -- after every render while active: the content may have moved the anchor
+  }, [active, record]);
+  useEffect(record); // after every render while active: the content may have moved the anchor
   const seen = useRef({ place, active });
   useLayoutEffect(() => { // the place changed or the feed is active again: put the reading position back
     const before = seen.current;
