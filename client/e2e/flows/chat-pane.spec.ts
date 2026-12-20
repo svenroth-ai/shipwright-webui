@@ -220,6 +220,7 @@ test.describe("chat pane", () => {
       // The server closes the socket on a stop and the page reconnects; the fresh session's snapshot (the earlier conversation, read back from the session file) marks it ready again.
       // Sending before that races the close and ends in "Not connected" (seen once on the phone project).
       await expect(page.getByTestId("chat-user")).toHaveCount(1, { timeout: 20_000 });
+      await expect(page.getByText("The earlier conversation could not be loaded.")).toHaveCount(0); // a timeout of the read must fail here as a timeout
       await expect(page.getByTestId("chat-disconnected")).toHaveCount(0, { timeout: 20_000 });
       await say(page, "hello");
       await expect(page.getByTestId("chat-ended")).toHaveCount(0, { timeout: 20_000 });

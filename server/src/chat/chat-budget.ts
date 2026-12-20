@@ -54,6 +54,12 @@ export class SessionBudget {
     this.sizes.set(item.id, next);
   }
 
+  /** The item left the conversation. */
+  drop(id: string): void {
+    this.sum -= this.sizes.get(id) ?? 0;
+    this.sizes.delete(id);
+  }
+
   /** Streaming path: the item grew by this text. */
   grow(id: string, text: string): void {
     const n = bytes(text);

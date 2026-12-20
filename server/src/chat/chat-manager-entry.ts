@@ -4,7 +4,8 @@
 import { commandKey, type CommandMemory } from "./chat-command-memory.js";
 import type { ChatDeps } from "./chat-deps.js";
 import type { ChatProcess } from "./chat-process.js";
-import { loadHistory, type HistoryDeps } from "./chat-history-load.js";
+import type { HistoryDeps } from "./chat-history-load.js";
+import { HistorySeeder } from "./chat-history-retry.js";
 import { ChatSession } from "./chat-session.js";
 
 export interface Entry {
@@ -24,8 +25,8 @@ export interface Entry {
   onDiscard: Set<() => void>;
   /** The last spawn found no session file, i.e. it began a brand-new conversation (E-6). */
   freshSpawn: boolean;
-  /** The earlier conversation is in the session (or could not be loaded): settles once, never rejects. A page's first snapshot and a start wait for it. */
-  history: Promise<void>;
+  /** The earlier conversation of the session: its read, retries and seeding (chat-history-retry.ts). A page's first snapshot waits for it, a start for a read in flight. */
+  history: HistorySeeder;
 }
 
 export const isLiveEntry = (e: Entry): boolean => e.starting !== null || (e.proc !== null && !e.proc.hasExited);
@@ -45,7 +46,10 @@ export function newEntry(deps: Pick<ChatDeps, "getTask" | "now"> & HistoryDeps, 
     session.cmds.onLearned = (set) => memory.remember(key, set);
     session.cmds.recall = () => memory.recall(key);
   }
-  // The file is read once per session, when its entry is made (E-7); an entry held in memory is never read again (E-8).
-  const history = task ? loadHistory(deps, task.sessionUuid).then((items) => session.seed(items)) : Promise.resolve();
-  return { taskId, session, proc: null, starting: null, discardOnExit: false, lastActivity: deps.now(), cancelled: false, kills: 0, killNoticed: false, onDiscard: new Set(), freshSpawn: false, history };
+  // The file is read once per session when its entry is made (E-7); a loaded session is never read again (E-8).
+  let entry: Entry;
+  const history = new HistorySeeder(deps, session, task?.sessionUuid, () => entry.proc !== null || entry.starting !== null);
+  entry = { taskId, session, proc: null, starting: null, discardOnExit: false, lastActivity: deps.now(), cancelled: false, kills: 0, killNoticed: false, onDiscard: new Set(), freshSpawn: false, history };
+  history.start();
+  return entry;
 }

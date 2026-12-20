@@ -36,9 +36,12 @@ export function parseTail(bytes: Buffer, from: number): unknown[] {
   return out;
 }
 
-async function read(deps: HistoryDeps, sessionUuid: string): Promise<ChatItem[]> {
+/** loaded: the file was read (items may be none); absent: there is no session file; failed: an error or the limit (items hold the warning). */
+export type HistoryResult = { status: "loaded"; items: ChatItem[] } | { status: "absent"; items: [] } | { status: "failed"; items: ChatItem[] };
+
+async function read(deps: HistoryDeps, sessionUuid: string): Promise<HistoryResult> {
   const loc = await deps.findSession(sessionUuid);
-  if (!loc?.path) return [];
+  if (!loc?.path) return { status: "absent", items: [] };
   const path = loc.path;
   const from = Math.max(0, loc.sizeBytes - HISTORY_TAIL_BYTES);
   const readTail = deps.readTail ?? ((p: string, f: number): Promise<TailRead> => readTailFromDisk(p, f));
@@ -46,21 +49,21 @@ async function read(deps: HistoryDeps, sessionUuid: string): Promise<ChatItem[]>
   try {
     tail = await readWithRetry(() => readTail(path, from), ENOENT_FATAL);
   } catch (err) {
-    if ((err as NodeJS.ErrnoException)?.code === "ENOENT") return []; // the file is gone: nothing to show
+    if ((err as NodeJS.ErrnoException)?.code === "ENOENT") return { status: "absent", items: [] }; // the file is gone: nothing to show
     throw err;
   }
-  return mapHistory(parseTail(tail.bytes, from), { olderCut: from > 0, now: deps.now() });
+  return { status: "loaded", items: mapHistory(parseTail(tail.bytes, from), { olderCut: from > 0, now: deps.now() }) };
 }
 
-/** The earlier conversation of the session as items. Never rejects. */
-export async function loadHistory(deps: HistoryDeps, sessionUuid: string): Promise<ChatItem[]> {
+/** The earlier conversation of the session. Never rejects; `limitMs` bounds the whole read, the file lookup included. */
+export async function loadHistory(deps: HistoryDeps, sessionUuid: string, limitMs: number = deps.historyTimeoutMs ?? HISTORY_TIMEOUT_MS): Promise<HistoryResult> {
   let timer: NodeJS.Timeout | undefined;
-  const limit = new Promise<"timeout">((resolve) => { timer = setTimeout(() => resolve("timeout"), deps.historyTimeoutMs ?? HISTORY_TIMEOUT_MS); });
+  const limit = new Promise<"timeout">((resolve) => { timer = setTimeout(() => resolve("timeout"), limitMs); });
   try {
     const got = await Promise.race([read(deps, sessionUuid), limit]);
-    return got === "timeout" ? warning() : got;
+    return got === "timeout" ? { status: "failed", items: warning() } : got;
   } catch {
-    return warning();
+    return { status: "failed", items: warning() };
   } finally {
     clearTimeout(timer);
   }

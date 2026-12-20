@@ -56,6 +56,7 @@ test.describe("chat history after a restart", () => {
       // The page reconnects to a new chat session: its first snapshot already holds the earlier conversation.
       await expect(page.getByTestId("chat-disconnected")).toHaveCount(0, { timeout: 20_000 });
       await expect(page.getByTestId("chat-ended")).toHaveCount(0, { timeout: 20_000 });
+      await expect(page.getByText("The earlier conversation could not be loaded.")).toHaveCount(0); // a timeout of the read must fail here as a timeout
       await expect(page.getByTestId("chat-user")).toHaveCount(1, { timeout: 20_000 });
       await expect(page.getByTestId("chat-user").first()).toContainText("hello");
       await expect(page.getByTestId("chat-text")).toHaveCount(1);
@@ -72,6 +73,7 @@ test.describe("chat history after a restart", () => {
       await page.reload();
       await expect(page.getByTestId("chat-pane")).toBeVisible();
       await expect(page.getByTestId("chat-user")).toHaveCount(2, { timeout: 20_000 });
+      await expect(page.getByText("The earlier conversation could not be loaded.")).toHaveCount(0);
       await expect(page.getByTestId("chat-text")).toHaveCount(2);
       await expect(page.getByTestId("chat-user").nth(0)).toContainText("hello");
       await expect(page.getByTestId("chat-user").nth(1)).toContainText("second question");

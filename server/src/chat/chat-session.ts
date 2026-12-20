@@ -102,16 +102,17 @@ export class ChatSession {
     if (!seeding) this.enforceBudget();
   }
 
-  /** Put the earlier conversation (chat-history.ts) in before any listener is served; only into a session that has no item (E-8). */
+  /** Put the earlier conversation (chat-history.ts) in, or swap the seed (a failed read's warning) for a later result; refused once a live item exists (E-8). Attached pages get a fresh snapshot. */
   seed(items: ChatItem[]): void {
-    if (this.items.length > 0) return;
+    if (this.hasLiveItem) return;
+    for (const old of this.items.splice(0, this.seeded)) { this.byId.delete(old.id); this.budget.drop(old.id); }
     for (const i of items) this.add(i, true);
-    this.seeded = items.length;
-    this.enforceBudget();
+    this.seeded = items.length; this.enforceBudget();
+    this.seq++; for (const l of this.listeners) l(this.snapshot());
   }
 
-  /** Nothing but the earlier conversation: such a session is as unused as an empty one (E-4). */
-  get isEmpty(): boolean { return this.items.length <= this.seeded; }
+  /** Something beyond the earlier conversation exists: the session is in use. With only the seed it is as unused as an empty one (E-4). */
+  get hasLiveItem(): boolean { return this.items.length > this.seeded; } get isEmpty(): boolean { return !this.hasLiveItem; }
 
   /** A user message is in this conversation, earlier ones included (E-6: the start text goes only into one that has none). */
   get hasUserMessage(): boolean { return this.items.some((i) => i.kind === "user"); }
@@ -190,9 +191,7 @@ export class ChatSession {
     for (const i of this.items) if (i.kind === "user" && i.queued) this.patch(i.id, { queued: false });
   }
 
-  expirePending(): void {
-    for (const i of this.items) if ((i.kind === "permission" || i.kind === "question" || i.kind === "plan") && i.state === "pending") this.patch(i.id, { state: "expired" });
-  }
+  expirePending(): void { for (const i of this.items) if ((i.kind === "permission" || i.kind === "question" || i.kind === "plan") && i.state === "pending") this.patch(i.id, { state: "expired" }); }
 
   /** The CLI reported one line; returns a signal when the session must be ended (bypass, incompatible CLI). */
   feed(ev: CliEvent): SessionSignal | null { return this.reducer.handle(ev); }
