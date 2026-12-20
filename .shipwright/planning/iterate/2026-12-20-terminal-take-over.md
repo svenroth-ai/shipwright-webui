@@ -2,7 +2,7 @@
 
 - **Run:** iterate-2026-12-20-terminal-take-over
 - **Type:** feature · **Complexity:** small · **Spec impact:** MODIFY FR-01.28 (embedded terminal)
-- **Status:** in progress
+- **Status:** built, reviewed (spec pass; code pass in round 3 after two fix rounds)
 
 ## Problem
 
@@ -49,6 +49,12 @@ Automatic take over, a "request" the writer has to grant, showing who the writer
 ## Confidence Calibration
 
 - **Boundaries touched:** terminal WebSocket contract (one inbound, one outbound message).
-- **Empirical probes run:** (filled at the end)
-- **Test Completeness Ledger:** (filled at the end)
-- **Confidence-pattern check:** (filled at the end)
+- **Empirical probes run:** two real browser contexts on one real pty (desktop and phone profile): text typed after the take over arrives in both screens, text from the former writer arrives nowhere, a reload of the read-only tab stays read-only. A visual capture with a second connection holding the writer slot shows the notice and button on desktop and phone. The pending-launch test was run red against the hook without the cancel.
+- **Test Completeness Ledger:** AC-1 `TerminalBanners.take-over.test.tsx` + browser flow; AC-2 `pty-manager.take-writer.test.ts`, `ws-upgrade-handler.take-writer.test.ts`, `useTakeOver.test.ts` + browser flow; AC-3 `useTerminalSocket.take-over.test.ts`, `useTerminalShellEffects.demotion.test.ts`, WS handler test + browser flow; AC-4 manager test (no write, resize or kill), `useTakeOver.no-launch.test.ts`; AC-5 manager, WS handler and hook tests; AC-6 manager test + browser flow. 0 untested.
+- **Confidence-pattern check:** depth: code review found a launch typed after a take over within 1.5 s of a launch click (fixed: the request cancels a pending launch) and, in the fix for the late notice, a notice flashing on every reconnect of the writer tab (fixed: the notice arms at once only on the server's `writer-demoted`, counted in the socket hook). Breadth: handover against detach, queued paste chunks, two takers at once, replay-only and unbound connections, reconnect paths that keep `ready`. Not proven: Safari, and the handover with the pty host process switched on (`SHIPWRIGHT_PTY_HOST=1`).
+
+## Departures and notes
+
+- E-5 as built: a role gained by take over sends no launch, and the take over request cancels a launch this tab still had pending from a click.
+- AC-3 as built: the former writer sees the notice at once; a reader at attach and any reconnect keep the existing 1500 ms grace.
+- The four ceiling files grew by 9, 16, 3 and 8 lines (calls, one message branch, one counter); the baseline carries a note for each.
