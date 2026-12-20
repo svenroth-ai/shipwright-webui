@@ -35,7 +35,7 @@ import { MarkdownEditorTools } from "./MarkdownEditorTools";
 import { MarkdownEditorHeader } from "./MarkdownEditorHeader";
 import { MarkdownEditorBanners } from "./MarkdownEditorBanners";
 import { MarkdownEditorFooter } from "./MarkdownEditorFooter";
-import { RawTextSurface } from "./RawTextSurface";
+import { RawMarkdownField } from "./RawMarkdownField";
 import { DraftStashBar } from "./DraftStashBar";
 import type { EditorSource } from "./editorSource";
 import { EditorLoadState } from "./EditorLoadState";
@@ -257,7 +257,7 @@ export function MarkdownEditorDialog<R>({ open, onOpenChange, source, onSaved, a
               ) : (
                 <div className={showEditor ? "h-full" : "hidden"}>
                   {raw ? (
-                    <RawTextSurface value={surface} readOnly={phase !== "editing"} label={source.title} onChange={setSurface} />
+                    <RawMarkdownField previewBodyOnly value={surface} readOnly={phase !== "editing"} label={source.rawLabel ?? source.title} onChange={setSurface} />
                   ) : (
                     <EditorContent editor={editor} className="h-full text-sm leading-relaxed" />
                   )}

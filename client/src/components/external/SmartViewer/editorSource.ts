@@ -9,6 +9,8 @@ import type { ReactNode } from "react";
 export interface EditorSource<R> {
   /** Shown in the dialog's header. */
   title: string;
+  /** A user-facing raw editor label when the filename is technical. */
+  rawLabel?: string;
   /** `rich`: the TipTap editor. `raw`: a plain text area that changes no byte the operator did not change. */
   mode: "rich" | "raw";
   /** The text and the version the save sends back as its precondition. */

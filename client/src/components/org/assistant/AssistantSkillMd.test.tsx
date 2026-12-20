@@ -186,6 +186,7 @@ describe("AssistantSkillMd", () => {
     await user.click(await screen.findByTestId("md-editor-draft-restore"));
     expect((await surface()).value).toContain("Weekly planner");
     await user.click(screen.getByTestId("md-editor-cancel"));
+    await user.click(screen.getByRole("button", { name: "Discard" }));
     await user.click(screen.getByTestId("assistant-skillmd-edit"));
     await surface();
     expect(screen.queryByTestId("md-editor-draft-bar")).toBeNull();
@@ -209,7 +210,7 @@ describe("AssistantSkillMd", () => {
   });
 
   // @covers FR-01.81
-  it("Escape does not throw away unsaved changes; Cancel still closes", async () => {
+  it("Escape keeps unsaved changes and Cancel asks before discarding them", async () => {
     fakeApi();
     const user = await openEditor();
     edit(await surface());
@@ -219,6 +220,10 @@ describe("AssistantSkillMd", () => {
     window.dispatchEvent(unload);
     expect(unload.defaultPrevented).toBe(true);
     await user.click(screen.getByTestId("md-editor-cancel"));
+    await user.click(screen.getByRole("button", { name: "Keep editing" }));
+    expect((await surface()).value).toContain("Weekly planner");
+    await user.click(screen.getByTestId("md-editor-cancel"));
+    await user.click(screen.getByRole("button", { name: "Discard" }));
     expect(screen.queryByTestId("markdown-editor-modal")).toBeNull();
   });
 

@@ -53,6 +53,34 @@ or choose registered and manually entered project folders. Each assistant uses
 one active skill. Switch it in the assistant's **Skill** setting in Org. If
 Leadwright is running, restart it from Org to load the added folders.
 
+### How setup handles credentials
+
+The wizard creates the private credential folder and its files on the Command
+Center host. On a standard Windows installation, that folder is
+`%USERPROFILE%\.leadwright-secrets`, beside the `.claude` folder. The wizard uses
+the host's folders even when you open it from a phone. Leave the credential
+folder out of the setup fields and let the wizard create it.
+
+If an older installation reported `secrets-dir` with the standard layout, open
+**Settings > Leadwright > Go to setup** after the host has been updated and
+redeployed. In Org, select **Check again**. If setup is still needed, submit
+**Set up Leadwright** again. If Settings shows a blocked status, select
+**Check again** there first.
+
+- **Credential location refused.** Ask the host administrator to check where
+  Leadwright stores its credentials and which folders overlap it. Keep
+  credentials outside the organisation, Claude Code, synced folders and any
+  folder an assistant may read or write.
+- **A credential folder already exists.** Ask the host administrator to identify
+  the organisation that owns it. If it belongs to this organisation, restore
+  its matching configuration from a trusted backup and use **Check again**.
+- **Setup was interrupted.** Use **Check again** first. If setup is ready, you
+  can continue. If setup is still needed, try once more. If the folder conflict
+  persists, leave the folder in place for the host administrator to review.
+
+Keep credential files private. Never delete, share or overwrite them to get
+past a setup error.
+
 ## Add a shared profile (optional)
 
 After setup, choose **Set up shared profile (optional)**. Later, open **Org >
@@ -61,7 +89,10 @@ and preferences every assistant should know. Assistants read the profile
 from their next session. It grants no permissions and imports no personal files.
 
 The editor creates `principal.md` on the first save if it is missing.
-The existing document viewer stays read-only. Approved learnings are
+Write in plain language, or use the optional Markdown buttons for headings, bold
+text and lists. **Preview** shows how the text reads, and **Compare changes**
+shows what you edited. Saving or creating the profile closes the editor once
+confirmed. The existing document viewer stays read-only. Approved learnings are
 shown separately and kept exactly as recorded. If the profile changes
 before you save, the editor keeps your draft so you can review it before
 loading the current profile.

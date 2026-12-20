@@ -15,6 +15,7 @@ for (const { width, height, touch } of sizes) {
     test("registers host project folders and adds more only on an operator connection", async ({ page }, info) => {
       await page.emulateMedia({ reducedMotion: "reduce" });
       let ready = false;
+      let credentialConflict = true;
       let local = true;
       let response: "invalid" | "uncertain" | "refused" | "ready" = "ready";
       const writes: { path: string; body: unknown }[] = [];
@@ -30,6 +31,9 @@ for (const { width, height, touch } of sizes) {
         if (pathname.endsWith("/onboarding") || pathname.endsWith("/onboarding/extend")) {
           expect(route.request().headers()["x-shipwright-client"]).toBe("wizard");
           writes.push({ path: pathname, body: route.request().postDataJSON() });
+          if (pathname.endsWith("/onboarding") && credentialConflict) {
+            return route.fulfill({ json: { setup: "blocked", findings: ["secrets-dir-conflict"] } });
+          }
           if (response === "refused") return route.fulfill({ status: 403, json: { error: "setup-access-required" } });
           if (pathname.endsWith("/extend") && response === "invalid") {
             return route.fulfill({ status: 400, json: { error: "invalid_setup" } });
@@ -62,8 +66,18 @@ for (const { width, height, touch } of sizes) {
       if (touch) expect((await init.boundingBox())?.height).toBeGreaterThanOrEqual(44);
       await page.screenshot({ path: info.outputPath("setup.png"), fullPage: true, animations: "disabled" });
       await init.click();
+      const conflict = page.getByRole("alert").filter({ hasText: "A credential folder already exists on the host." });
+      await expect(conflict).toBeVisible();
+      await conflict.scrollIntoViewIfNeeded();
+      await expect(conflict).toBeInViewport();
+      await page.screenshot({ path: info.outputPath("credential-conflict.png"), fullPage: true, animations: "disabled" });
+      credentialConflict = false;
+      await page.getByRole("button", { name: "Check again" }).click();
+      await init.click();
       await expect(page.getByRole("link", { name: "Create the first assistant" })).toBeVisible();
-      expect(writes).toEqual([{
+      expect(writes).toHaveLength(2);
+      expect(writes[0]).toEqual(writes[1]);
+      expect(writes.slice(1)).toEqual([{
         path: "/api/org/assistants/onboarding",
         body: { projectIds: ["known"], projectFolders: ["C:/Projects/Shipwright"], skillRoots: [], syncRoots: [], localOnly: true },
       }]);
@@ -85,7 +99,7 @@ for (const { width, height, touch } of sizes) {
       await additionalProjects.fill("C:/Projects/Handover");
       await form.getByRole("checkbox", { name: "Registered Studio" }).check();
       await expect(add).toBeEnabled();
-      expect(writes).toHaveLength(1);
+      expect(writes).toHaveLength(2);
       expect(await overflow(page)).toEqual([]);
       if (touch) {
         const box = await add.boundingBox();
@@ -114,7 +128,7 @@ for (const { width, height, touch } of sizes) {
         path: "/api/org/assistants/onboarding/extend",
         body: { skillRoots: ["C:/Skills/Studio"], projectIds: ["known"], projectFolders: ["C:/Projects/Handover"] },
       });
-      expect(writes).toHaveLength(touch ? 2 : 4);
+      expect(writes).toHaveLength(touch ? 3 : 5);
       await page.screenshot({ path: info.outputPath("saved.png"), fullPage: true, animations: "disabled" });
 
       await skillRoots.fill("C:/Skills/Next");
@@ -127,7 +141,7 @@ for (const { width, height, touch } of sizes) {
       await form.getByRole("button", { name: "Check again" }).click();
       await expect(skillRoots).toHaveValue("C:/Skills/Next");
       await expect(add).toBeEnabled();
-      expect(writes).toHaveLength(touch ? 3 : 5);
+      expect(writes).toHaveLength(touch ? 4 : 6);
     });
   });
 }

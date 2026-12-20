@@ -1968,6 +1968,7 @@ write surface; gated, path-guarded, and concurrency-safe.
   Leadwright’s promotion lock. A conflicting edit never replaces the
   current profile. Assistants see the profile from their next session.
   It grants no permissions and imports no personal files.
+- (E) **(leadwright-markdown-editors)** Given a shared profile draft, when the operator formats or previews either editable section, then the draft keeps its Markdown source and approved learnings stay separate and read-only. A successful create or save closes the editor. A refusal keeps the draft open, and comparing the changes is optional.
 
 ### FR-01.74 Codex CLI as an alternate task runtime ("Codex Light")
 
@@ -2123,6 +2124,8 @@ write surface; gated, path-guarded, and concurrency-safe.
 - (E) **(iterate-2026-12-07-skill-edit)** Given a save, when Leadwright answers, then the page shows its warnings, the result of the skill check or why it did not run, and that nothing was committed; given a refusal, then a plain sentence says why and the draft stays.
 - (E) **(iterate-2026-12-07-skill-edit)** Given the file changed after the editor was opened, when the operator saves, then nothing is overwritten, the current text can be loaded and the draft can still be copied or put back.
 - (E) **(iterate-2026-12-07-skill-edit)** Given learnings the assistant has not folded yet, when the editor is open, then they are listed beside it with a Copy button and cannot be changed there.
+
+- (E) **(leadwright-markdown-editors)** Given editable skill instructions, when the operator uses the optional formatting tools or previews the result, then only the chosen formatting edits the raw source. Preview loads no embedded resources and does not replace the required pre-save comparison.
 
 ### FR-01.82 Assistants start work sessions in listed projects
 

@@ -22,6 +22,7 @@ function skillSource(id: string, skill: string): EditorSource<SkillSaveResult> {
   let loaded = skill;
   return {
     title: `${skill}/SKILL.md`,
+    rawLabel: "Skill instructions",
     mode: "raw",
     draftKey: `skill:${id}:${skill}`,
     load: async () => {
