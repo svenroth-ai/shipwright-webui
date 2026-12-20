@@ -9,7 +9,7 @@
  */
 
 import { act, renderHook } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import * as coordModule from "../../contexts/LaunchCoordinatorContext";
 import { useAutoLaunch } from "./useAutoLaunch";
@@ -27,6 +27,10 @@ function gate() {
 }
 
 describe("take over never launches", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   // @covers FR-01.28
   it("a fresh pending launch is cancelled by the request and no data frame is ever sent", () => {
     const send = vi.fn();
@@ -60,7 +64,6 @@ describe("take over never launches", () => {
     const sent = send.mock.calls.map((c) => c[0] as { type: string });
     expect(sent.map((m) => m.type)).toEqual(["take-writer", "redraw"]);
     expect(coord.consumeLaunch).not.toHaveBeenCalled();
-    vi.restoreAllMocks();
   });
 
   // @covers FR-01.28

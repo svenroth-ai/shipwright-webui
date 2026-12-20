@@ -72,6 +72,20 @@ describe("useTerminalSocket — role changes by take over", () => {
   });
 
   // @covers FR-01.28
+  it("demotions counts only writer-demoted, not ready or writer-promoted", async () => {
+    const { result, ws } = await connect("writer");
+    await act(async () => {
+      ws.message({ type: "writer-promoted" });
+      ws.message({ type: "ready", role: "reader", shellKind: "bash", cwd: "/x" });
+    });
+    expect(result.current.demotions).toBe(0);
+    await act(async () => {
+      ws.message({ type: "writer-demoted" });
+    });
+    expect(result.current.demotions).toBe(1);
+  });
+
+  // @covers FR-01.28
   it("AC-2: writer-promoted turns a reader into a writer, and a later demotion turns it back", async () => {
     const { result, ws } = await connect("reader");
     await act(async () => {
