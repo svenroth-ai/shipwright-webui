@@ -66,6 +66,25 @@ describe("a message is confirmed exactly once (E-10)", () => {
   });
 
   // @covers FR-01.86
+  it("a second message written during the first turn (probe, CLI 2.1.353) stays queued through the first result and is confirmed at its own replay; the first is confirmed once", () => {
+    const s = session();
+    s.addUserMessage("first");
+    feed(s, initLine(), { type: "system", subtype: "status", status: "requesting" }, replay("first"));
+    expect(queuedIds(s)).toEqual([]);
+    s.addUserMessage("second"); // written to stdin while the first turn streams
+    expect(queuedIds(s)).toEqual(["second"]);
+    feed(s, { type: "assistant", message: { id: "m1", role: "assistant", content: [{ type: "thinking", thinking: "hm" }] } }, assistantLine("answer one"), { type: "rate_limit_event" }, resultLine());
+    expect(queuedIds(s)).toEqual(["second"]); // the first result confirms nothing more: the first message was already confirmed by its replay
+    feed(s, initLine(), { type: "system", subtype: "status", status: "requesting" });
+    expect(queuedIds(s)).toEqual(["second"]);
+    feed(s, replay("second"));
+    expect(queuedIds(s)).toEqual([]);
+    feed(s, assistantLine("answer two"), resultLine());
+    expect(userItems(s).map((u) => [u.text, u.queued === true])).toEqual([["first", false], ["second", false]]);
+    expect(s.meta()).toMatchObject({ status: "idle", unknownLines: 0 });
+  });
+
+  // @covers FR-01.86
   it("a local command without a replayed line (/context) is confirmed by the end of its turn, not the message behind it", () => {
     const s = session();
     s.addUserMessage("/context");

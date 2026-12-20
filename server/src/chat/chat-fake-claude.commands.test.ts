@@ -79,6 +79,22 @@ describe("the stand-in's command answers", () => {
   });
 
   // @covers FR-01.86
+  it("replays a message inside its own turn: a second message sent during a slow first turn is replayed only after the first result and a new start line", async () => {
+    const r = run();
+    r.send(encodeUserMessage("long"));
+    await r.until(() => r.events.some((e) => e.kind === "user_replay"));
+    r.send(encodeUserMessage("second one"));
+    await r.until(() => r.events.filter((e) => e.kind === "result").length === 2, 20_000);
+    const at = (pred: (e: CliEvent) => boolean) => r.events.findIndex(pred);
+    const firstResult = at((e) => e.kind === "result");
+    const secondReplay = at((e) => e.kind === "user_replay" && e.text === "second one");
+    expect(secondReplay).toBeGreaterThan(firstResult);
+    expect(r.events[firstResult + 1]?.kind).toBe("init");
+    expect(r.events.slice(firstResult, secondReplay).some((e) => e.kind === "init")).toBe(true);
+    expect(r.events.filter((e) => e.kind === "user_replay")).toHaveLength(2);
+  }, 30_000);
+
+  // @covers FR-01.86
   it("a typed command without arguments has no <command-args>, and a [many-commands] title advertises a long list", async () => {
     const r = run();
     r.send(encodeUserMessage("/my-skill"));

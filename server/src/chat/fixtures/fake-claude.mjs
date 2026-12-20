@@ -104,6 +104,10 @@ async function turn(text) {
     return result();
   }
   init();
+  if (!isLocal(text)) { // the replay sits INSIDE the message's own turn, after its start line (probe, CLI 2.1.353); a local command prints none
+    const cmd = typedCommand(text);
+    out({ type: "user", message: { role: "user", content: cmd ? commandEcho(cmd, text) : text }, parent_tool_use_id: null, isReplay: true });
+  }
   if (word === "/context") {
     out({ type: "assistant", message: { id: id("msg"), role: "assistant", content: [{ type: "text", text: "Context usage: 12,000 of 200,000 tokens (6%)" }] } });
     return result();
@@ -158,11 +162,6 @@ createInterface({ input: process.stdin }).on("line", (line) => {
   if (m.type === "user") {
     const content = typeof m.message?.content === "string" ? m.message.content : "";
     record({ type: "user", message: { role: "user", content } });
-    if (!isLocal(content)) { // a local command prints no echo of the message; a typed command comes back in its command form
-      const cmd = typedCommand(content);
-      const echoed = cmd ? commandEcho(cmd, content) : content;
-      out({ type: "user", message: { role: "user", content: echoed }, parent_tool_use_id: null, isReplay: true });
-    }
     chain = chain.then(() => turn(content));
   } else if (m.type === "control_response") {
     waiting.get(m.response?.request_id)?.(m.response?.response ?? {});
