@@ -160,7 +160,7 @@ describe("Inbox assistant items (WU 6)", () => {
     fireEvent.click(within(row).getByRole("button", { name: "Dismiss recommendation…" }));
     const reason = await screen.findByLabelText(/Why dismiss the recommendation/);
     fireEvent.change(reason, { target: { value: "I will decide the output." } });
-    fireEvent.click(screen.getByRole("button", { name: "Dismiss recommendation", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: /^Dismiss recommendation$/ }));
     await waitFor(() => expect(dismiss).toHaveBeenCalledWith("item-1", 1, "I will decide the output."));
     expect(screen.getByTestId("inbox-assistant-item-original")).toBeVisible();
   });
