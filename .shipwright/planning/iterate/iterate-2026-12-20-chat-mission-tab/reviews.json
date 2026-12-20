@@ -33,15 +33,67 @@
     },
     "code": {
       "review_type": "code",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "completed",
+      "findings_count": 5,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "performance",
+          "file": "client/src/components/chat/ChatFeed.tsx",
+          "line": 36,
+          "finding": "readPosition scans every [data-row-key] row from the top with getBoundingClientRect until it finds the first visible one. It runs on every scroll event and, through `useEffect(record)`, after every ChatFeed render while active. While the reader is scrolled up during a streaming answer, every token render forces a reflow and then reads about n rects, because the visible row is near the end of a long conversation. The at-end case returns early, so the common case is cheap, but cost grows with conversation length.",
+          "suggestion": "Rows are in vertical order: binary-search the NodeList for the first row whose bottom is below the edge (O(log n) rect reads). Alternatively, record after render only when `items` changed, not after every render.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/components/chat/ChatFeed.tsx",
+          "line": 48,
+          "finding": "The anchor keeps the pixel distance from the row's top (pos.offset). For a row taller than the viewport, such as one long answer (the 'long' stream is a single text row), this is effectively a pixel offset: in a column of a different width the row wraps differently, and the reader lands on different text inside the same message. AC-3 is met literally (the message stays in view). The E2E anchors on short user bubbles only, so it cannot see this.",
+          "suggestion": "Optional. When the anchor row is taller than clientHeight, record the offset as a fraction of the row's height and restore it proportionally. Or add one E2E step that reads in the middle of the 'long' answer and switches tabs at different column widths.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/components/external/chatSlot.test.tsx",
+          "line": 87,
+          "finding": "The test 'moves home before the mission place leaves the document' checks only the end state (field is inside home and connected). If the move ran after the mission box had been removed, the end state would be the same: the cleanup sync would still append the container to home. The name claims an order the assertions do not prove (R-3).",
+          "suggestion": "Prove the order. For example, put a MutationObserver on the mission box's parent and assert that the container had already left the mission box when the box was removed (record container.parentNode at the moment of the removal record). Or rename the test to what it checks.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "architecture",
+          "file": "client/src/hooks/useDesignGateLoading.ts",
+          "line": 9,
+          "finding": "The `enabled` rule (`task.state !== \"done\"`) restates useMissionState's `!isTerminal(task.state)`. Both observers share one query key. If the rules drift (the Mission state enables the query, this hook does not), a disabled observer reports isLoading=false. The chat would then show while the design-gate answer is still loading, the flash R-11 exists to prevent.",
+          "suggestion": "Use one source for the rule: export the gate-enabled predicate (or a `useDesignGateQuery(task)`) from useMissionState.ts and call it from both hooks.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "client/src/components/external/mission/MissionChatMiddle.tsx",
+          "line": 496,
+          "finding": "The 'ONE decision' (missionMiddle) is split across two places. MissionBody already filters on `taskView === \"chat\" && !phone` before mounting MissionChatMiddle. MissionChatMiddle then passes the constant `phone: false` and a `view` prop that can only be \"chat\". So the view and phone branches of missionMiddle can never run from its only call site; only the unit table exercises them.",
+          "suggestion": "Optional. Either drop the `view` prop and the view/phone inputs and let missionMiddle decide only gate/loading, or say in MissionBody that its guard is the view/phone half of the decision (it exists so the gate-loading hook and markup stay unchanged for other views).",
+          "source": "code-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-20T07:05:48.613154+00:00",
       "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "d0d17060ce847c9117562252032d652aae766275",
+      "reviewer_notes": "Checked and found sound: (1) Effect order. Place registration runs in layout effects after the ref-callback setState re-render. On deletion, a layout cleanup runs before React removes the topmost host node, so the container goes home before the Mission box is removed. useSyncExternalStore notifies during the commit, so the place/active change and ChatFeed's layout restore happen before paint. (2) StrictMode: under every double-invoke order, the provider's passive sync re-attaches the container after dispose. (3) Task change: a new store means a new portal container, so ChatPane remounts (intended). The old, empty container sits briefly in the home box until the passive dispose; it is invisible and harmless. (4) Chat to terminal while in the Mission place: the container ends detached with the removed home box, and the next sync recovers it through appendChild (covered by a test). (5) moveBefore is guarded by isConnected with an appendChild fallback. (6) `active` is forced t […truncated]",
+      "payload_sha256": "2cbf59a188d23f49fd252ce2d231e12699e4a35fcc16d403ca6fa39d3ab3b35f",
+      "payload_reviewed_commit": "d0d17060ce847c9117562252032d652aae766275"
     },
     "doubt": {
       "review_type": "doubt",
@@ -57,15 +109,74 @@
     },
     "external_code": {
       "review_type": "external_code",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "completed",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "spec |",
+          "file": "(absent from diff) — `client/src/test/chat-folder-import-fence.test.ts`, regression guard 3",
+          "line": null,
+          "finding": "E-1 and R-14 require the import-fence guard to gain \"one added sentence about the second display place\" and the ADR to record the registry-is-chat-only decision plus the shared-store fallback. Neither the fence test nor any ADR appears in the diff.",
+          "suggestion": "Add the sentence to guard 3 and the ADR entry (naming the shared-store variant and \"no chat in Mission\" as the fallback), or state where they live if committed separately.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "regression |",
+          "file": "client/src/components/chat/ChatFeed.tsx:138 (`<div key={r.key} data-row-key={r.key}>` wrapper)",
+          "line": null,
+          "finding": "Every `Row` was previously a direct flex child of `.chat-column`; the new plain wrapper `div` is now the flex child, so any flex-item classes on `Row`'s root (flex-grow/shrink/basis, `self-`) no longer take effect, and any `.chat-column > X` child selectors stop matching. If `Row` roots carry layout classes, the transcript's spacing/heights change — including in the other tab, violating E-10's \"no new element/class in the centre card\" for the chat view (the wrapper is a new element in the home place too).",
+          "suggestion": "Verify `Row`'s root carries no flex-item classes; if it does, move them onto the wrapper (and mirror any direct-child selectors), or use the row element itself with `data-row-key` instead of adding a wrapper.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case |",
+          "file": "client/src/components/external/mission/MissionChatMiddle.tsx:18 (`section.ft-card.ft-term.mc-chat-place` with inner `relative min-h-0 flex-1`)",
+          "line": null,
+          "finding": "E-8 requires each place to be a positioned box with a definite size. The inner `mission-chat-box` relies on `flex-1` inside the `section`, which only works if `.ft-card`/`.ft-term` make the section a flex column with a definite height — no unit test pins this (jsdom can't), and nothing in the diff shows the section's display/height. If the section is a plain block, the box collapses and `.chat-pane` (absolute inset 0) gets zero height.",
+          "suggestion": "Confirm `.ft-term` (or a shared class) sets `display:flex; flex-direction:column;` and a definite height; if not, add it to `.mc-chat-place` in chat.css. The e2e `toBeVisible` checks partially cover this, but only on the two tested widths.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case |",
+          "file": "client/src/components/chat/ChatFeed.tsx:28 (`END_PX = 64`) vs client/e2e/helpers/chat-task.ts:66 (`atEnd` threshold 80)",
+          "line": null,
+          "finding": "The feed treats ≤64 px from the bottom as \"at the end\"; the e2e helper uses <80 px. A position 65–79 px from the bottom is \"not at end\" to ChatFeed but reads as `atEnd` in the tests, so a restore-to-anchor could be masked by the browser's rubber-band/rounding in the flows that assert the end stays pinned.",
+          "suggestion": "Align the two thresholds (e.g., both 64 or both 80).",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "spec |",
+          "file": "(absent) — no visual baseline for the Mission-tab chat view",
+          "line": null,
+          "finding": "The Verification section requires a visual review of the Mission tab in chat view on desktop and phone. The diff adds a contrast test and e2e flows but no visual baseline capture for the new `mc-chat-place` card.",
+          "suggestion": "Either add the chat-view Mission baseline(s) or note explicitly that visual review was done by hand and baselines were deliberately not captured.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test |",
+          "file": "client/src/components/external/chatSlot.test.tsx:122–130 (`uses moveBefore where the browser has it`)",
+          "line": null,
+          "finding": "The stub replaces `HTMLElement.prototype.moveBefore` with `insertBefore`, so the test would also pass if the code used `insertBefore` directly — it only proves `moveBefore` was called, not that its focus/scroll-preserving semantics were relied on. Acceptable given jsdom limits, but the test title slightly oversells it.",
+          "suggestion": "Optional: also assert `appendChild` was not called on that path.  Checked and found sound: the container lifecycle (lazy creation, per-scope store, StrictMode reuse via `store.sync()` on remount, disposal on unmount), home-fallback on unregister with the layout-phase ordering, the R-10 leave-from-Mission path (including the one-commit portal-unmount case), the ChatFeed record/restore design and its jsdom tests (they assert real geometry math, not just that the function ran), the design-gate loading guard (R-11), and the e2e coverage of AC-1..AC-8 including socket counting from page load. No security issues; the `trustFolder` helper writes only under the temp-home guard.  Overall: solid, well-tested implementation of a genuinely tricky DOM move; needs the guard-3/ADR sentence, a check of the Row-wrapper flex impact, and confirmation of the Mission card's sizing before shipping.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-20T07:00:37.184315+00:00",
       "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Findings\n\n- **Category: spec | Severity: medium**\n  File: (absent from diff) — `client/src/test/chat-folder-import-fence.test.ts`, regression guard 3\n  Finding: E-1 and R-14 require the import-fence guard to gain \"one added sentence about the second display place\" and the ADR to record the registry-is-chat-only decision plus the shared-store fallback. Neither the fence test nor any ADR appears in the diff.\n  Suggestion: Add the sentence to guard 3 and the ADR entry (naming the shared-store variant and \"no chat in Mission\" as the fallback), or state where they live if committed separately.\n\n- **Category: regression | Severity: medium**\n  File: client/src/components/chat/ChatFeed.tsx:138 (`<div key={r.key} data-row-key={r.key}>` wrapper)\n  Finding: Every `Row` was previously a direct flex child of `.chat-column`; the new plain wrapper `div` is now the flex child, so any flex-item classes on `Row`'s root (flex-grow/shrink/basis, `self-*`) no longer take effect, and any `.chat-column > X` child selectors stop matching. If `Row` roots carry layout classes, the transcript's spacing/heights change — including in the *other* tab, violating E-10's \"no new element/class in the centre card\" for the chat view (the wrapper is a new element in the home place too).\n  Suggestion: Verify `Row`'s root carries no flex-item classes; if it does, move them onto the wrapper (and mirror any direct-child selectors), or use the row element itself with `data-row-key` instead of adding a wrapper.\n\n- **Category: edge-case | Severity: low**\n  File: client/src/components/external/mission/MissionChatMiddle.tsx:18 (`section.ft-card.ft-term.mc-chat-place` with inner `relative min-h-0 flex-1`)\n  Finding: E-8 requires each place to be a positioned box with a definite size. The inner `mission-chat-box` relies on `flex-1` inside the `section`, which only works if `.ft-card`/`.ft-term` make the section a flex column with a definite height — no unit test pins this (jsdom can't), and nothin […truncated]\n\n[openai] - **Category** bug · **Severity** medium  \n  `client/src/components/chat/ChatFeed.tsx:48`  \n  **Finding** When the first visible message is partially above the viewport, the saved offset is negative. If that message wraps onto fewer lines in the wider pane and becomes shorter than the saved offset, restoring the offset scrolls the entire message out of view. This breaks AC-3. The reflow unit test only makes rows taller, so it cannot catch this case.  \n  **Suggestion** Clamp the restored offset so at least part of the anchor remains visible. Add a wide-pane test where the anchor shrinks below the amount previously scrolled past.\n\n- **Category** spec · **Severity** low  \n  `client/src/components/external/chatSlot.tsx:88`  \n  **Finding** The fallback move saves the selection endpoints but drops `selectionDirection`. A backward selection can lose its active end when focus is restored, changing how the next Shift+Arrow extends the selection. The focus test checks only the endpoints.  \n  **Suggestion** Capture and restore `selectionDirection` with the endpoints, and exercise a backward selection in the fallback test.\n\n- **Category** spec · **Severity** low  \n  `client/src/components/external/mission/MissionBody.tsx:190`  \n  **Finding** The production path splits the Mission middle decision between `MissionBody` and `missionMiddle`. The page bypasses `missionMiddle` for phone, pending, and terminal views, and builds the feed-or-gate branch separately. The pure-function tests for those states therefore do not exercise the decision the page actually uses, contrary to E-9.  \n  **Suggestion** Route all layouts and task views through `missionMiddle` and render its returned branch while preserving the existing terminal and phone markup.\n\n- **Category** test · **Severity** low  \n  `client/src/components/external/chatSlot.test.tsx:82`  \n  **Finding** The R-3 recovery test removes the container directly and leaves the Mission place mounted. Removing the Mission box wit […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
     },
     "spec": {
       "review_type": "spec",

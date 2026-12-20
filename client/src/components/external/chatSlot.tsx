@@ -81,11 +81,11 @@ class SlotStore {
     const c = this.container;
     if (c && target && c.parentNode !== target) {
       const focused = document.activeElement instanceof HTMLElement && c.contains(document.activeElement) ? document.activeElement : null;
-      const range = focused instanceof HTMLTextAreaElement || focused instanceof HTMLInputElement ? [focused.selectionStart, focused.selectionEnd] as const : null;
+      const range = focused instanceof HTMLTextAreaElement || focused instanceof HTMLInputElement ? [focused.selectionStart, focused.selectionEnd, focused.selectionDirection] as const : null;
       moveInto(target, c);
       if (focused && document.activeElement !== focused) {
         focused.focus({ preventScroll: true });
-        if (range && range[0] !== null && range[1] !== null && (focused instanceof HTMLTextAreaElement || focused instanceof HTMLInputElement)) focused.setSelectionRange(range[0], range[1]);
+        if (range && range[0] !== null && range[1] !== null && (focused instanceof HTMLTextAreaElement || focused instanceof HTMLInputElement)) focused.setSelectionRange(range[0], range[1], range[2] ?? undefined);
       }
     }
     if (next !== this.active) {

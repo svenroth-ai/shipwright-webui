@@ -1,0 +1,47 @@
+{
+  "section": "iterate-2026-12-20-chat-mission-tab",
+  "reviewed_commit": "d0d17060ce847c9117562252032d652aae766275",
+  "review": [
+    {
+      "severity": "low",
+      "category": "performance",
+      "file": "client/src/components/chat/ChatFeed.tsx",
+      "line": 36,
+      "finding": "readPosition scans every [data-row-key] row from the top with getBoundingClientRect until it finds the first visible one. It runs on every scroll event and, through `useEffect(record)`, after every ChatFeed render while active. While the reader is scrolled up during a streaming answer, every token render forces a reflow and then reads about n rects, because the visible row is near the end of a long conversation. The at-end case returns early, so the common case is cheap, but cost grows with conversation length.",
+      "suggestion": "Rows are in vertical order: binary-search the NodeList for the first row whose bottom is below the edge (O(log n) rect reads). Alternatively, record after render only when `items` changed, not after every render."
+    },
+    {
+      "severity": "low",
+      "category": "correctness",
+      "file": "client/src/components/chat/ChatFeed.tsx",
+      "line": 48,
+      "finding": "The anchor keeps the pixel distance from the row's top (pos.offset). For a row taller than the viewport, such as one long answer (the 'long' stream is a single text row), this is effectively a pixel offset: in a column of a different width the row wraps differently, and the reader lands on different text inside the same message. AC-3 is met literally (the message stays in view). The E2E anchors on short user bubbles only, so it cannot see this.",
+      "suggestion": "Optional. When the anchor row is taller than clientHeight, record the offset as a fraction of the row's height and restore it proportionally. Or add one E2E step that reads in the middle of the 'long' answer and switches tabs at different column widths."
+    },
+    {
+      "severity": "low",
+      "category": "correctness",
+      "file": "client/src/components/external/chatSlot.test.tsx",
+      "line": 87,
+      "finding": "The test 'moves home before the mission place leaves the document' checks only the end state (field is inside home and connected). If the move ran after the mission box had been removed, the end state would be the same: the cleanup sync would still append the container to home. The name claims an order the assertions do not prove (R-3).",
+      "suggestion": "Prove the order. For example, put a MutationObserver on the mission box's parent and assert that the container had already left the mission box when the box was removed (record container.parentNode at the moment of the removal record). Or rename the test to what it checks."
+    },
+    {
+      "severity": "low",
+      "category": "architecture",
+      "file": "client/src/hooks/useDesignGateLoading.ts",
+      "line": 9,
+      "finding": "The `enabled` rule (`task.state !== \"done\"`) restates useMissionState's `!isTerminal(task.state)`. Both observers share one query key. If the rules drift (the Mission state enables the query, this hook does not), a disabled observer reports isLoading=false. The chat would then show while the design-gate answer is still loading, the flash R-11 exists to prevent.",
+      "suggestion": "Use one source for the rule: export the gate-enabled predicate (or a `useDesignGateQuery(task)`) from useMissionState.ts and call it from both hooks."
+    },
+    {
+      "severity": "low",
+      "category": "readability",
+      "file": "client/src/components/external/mission/MissionChatMiddle.tsx",
+      "line": 496,
+      "finding": "The 'ONE decision' (missionMiddle) is split across two places. MissionBody already filters on `taskView === \"chat\" && !phone` before mounting MissionChatMiddle. MissionChatMiddle then passes the constant `phone: false` and a `view` prop that can only be \"chat\". So the view and phone branches of missionMiddle can never run from its only call site; only the unit table exercises them.",
+      "suggestion": "Optional. Either drop the `view` prop and the view/phone inputs and let missionMiddle decide only gate/loading, or say in MissionBody that its guard is the view/phone half of the decision (it exists so the gate-loading hook and markup stay unchanged for other views)."
+    }
+  ],
+  "notes": "Checked and found sound: (1) Effect order. Place registration runs in layout effects after the ref-callback setState re-render. On deletion, a layout cleanup runs before React removes the topmost host node, so the container goes home before the Mission box is removed. useSyncExternalStore notifies during the commit, so the place/active change and ChatFeed's layout restore happen before paint. (2) StrictMode: under every double-invoke order, the provider's passive sync re-attaches the container after dispose. (3) Task change: a new store means a new portal container, so ChatPane remounts (intended). The old, empty container sits briefly in the home box until the passive dispose; it is invisible and harmless. (4) Chat to terminal while in the Mission place: the container ends detached with the removed home box, and the next sync recovers it through appendChild (covered by a test). (5) moveBefore is guarded by isConnected with an appendChild fallback. (6) `active` is forced true only while place is mission, and mission is active only while registered and feedShown, which matches R-5. (7) The row wrapper divs: .chat-column is a block box, no chat.css selector uses child, sibling, :first-child or :last-child relations on rows, and `[&>*]:shrink-0` on .chat-feed still has .chat-column as its only direct child (DO-NOT 24 holds). (8) .mc-chat-place rules mirror the .mc-op width rules exactly, and .ft-card gives the flex column the flex-1 box needs. DO-NOT 2 (no scroll library), 3 (no chat-* test id or text area outside components/chat; the new ids are mission-chat-*/task-detail-chat-home) and 27 hold. All touched files are under 300 lines (MissionBody 250). No production code is keyed on test ids (data-row-key, data-chat-slot). Tests mostly assert what their names claim; the exception is the ordering test above. The 4-line stale-comment removal in TaskDetailPage.tsx is trivial and unrelated; not flagged. Architecture rules check: .shipwright/agent_docs/conventions.md in the worktree has no shipwright:architecture-rules block, so no declared rules were checked. External LLM review: not run (no shell in this agent); Claude-only review. No blocking findings."
+}

@@ -26,6 +26,7 @@ type User = Extract<ChatItem, { kind: "user" }>;
 
 interface ReadingPosition { atEnd: boolean; anchor: string | null; offset: number; top: number }
 const END_PX = 64;
+const KEEP_PX = 24;
 
 /** The reading position of a visible scroller: at the end, else the first message in view and where it sits. */
 function readPosition(el: HTMLElement): ReadingPosition | null {
@@ -33,11 +34,16 @@ function readPosition(el: HTMLElement): ReadingPosition | null {
   const top = el.scrollTop;
   if (el.scrollHeight - top - el.clientHeight <= END_PX) return { atEnd: true, anchor: null, offset: 0, top };
   const edge = el.getBoundingClientRect().top;
-  for (const row of Array.from(el.querySelectorAll<HTMLElement>("[data-row-key]"))) {
-    const box = row.getBoundingClientRect();
-    if (box.bottom > edge + 1) return { atEnd: false, anchor: row.dataset.rowKey ?? null, offset: box.top - edge, top };
+  const rows = el.querySelectorAll<HTMLElement>("[data-row-key]");
+  let lo = 0;
+  let hi = rows.length; // rows are in vertical order: binary search for the first one that ends below the edge
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (rows[mid]!.getBoundingClientRect().bottom > edge + 1) hi = mid; else lo = mid + 1;
   }
-  return { atEnd: false, anchor: null, offset: 0, top };
+  const row = rows[lo];
+  if (!row) return { atEnd: false, anchor: null, offset: 0, top };
+  return { atEnd: false, anchor: row.dataset.rowKey ?? null, offset: row.getBoundingClientRect().top - edge, top };
 }
 
 function restorePosition(el: HTMLElement, pos: ReadingPosition): void {
@@ -45,7 +51,10 @@ function restorePosition(el: HTMLElement, pos: ReadingPosition): void {
   if (pos.atEnd) { el.scrollTop = el.scrollHeight; return; }
   const row = pos.anchor === null ? undefined : Array.from(el.querySelectorAll<HTMLElement>("[data-row-key]")).find((r) => r.dataset.rowKey === pos.anchor);
   if (!row) { el.scrollTop = pos.top; return; }
-  el.scrollTop += row.getBoundingClientRect().top - el.getBoundingClientRect().top - pos.offset;
+  const box = row.getBoundingClientRect();
+  // A message that wraps onto fewer lines in a wider column can be shorter than the part scrolled past: keep some of it in view.
+  const offset = Math.max(pos.offset, Math.min(0, KEEP_PX - box.height));
+  el.scrollTop += box.top - el.getBoundingClientRect().top - offset;
 }
 
 interface Props {

@@ -67,7 +67,7 @@ export async function openTracked(page: Page, url: string): Promise<{ open: () =
   return { open: () => live.size, opened: () => opened };
 }
 
-export const atEnd = (page: Page) => page.getByTestId("chat-feed").evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight < 80);
+export const atEnd = (page: Page) => page.getByTestId("chat-feed").evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight <= 64);
 
 export const showMission = (page: Page) => page.getByTestId("mission-tab-mission").click();
 export const showFiles = (page: Page) => page.getByTestId("mission-tab-files").click();

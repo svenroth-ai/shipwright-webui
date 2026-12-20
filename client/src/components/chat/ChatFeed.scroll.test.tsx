@@ -45,6 +45,21 @@ describe("ChatFeed reading position", () => {
   });
 
   // @covers FR-01.86
+  it("keeps part of the anchor message in view when it is shorter in the new place than what was scrolled past", () => {
+    const view = render(feed(true, "home"));
+    const scroller = view.getByTestId("chat-feed");
+    const geometry = { top: 280, height: 300 };
+    stub(scroller, geometry);
+    fireEvent.scroll(scroller); // message 2 is the first in view, 80px of it already above the edge
+    const rows = Array.from(scroller.querySelectorAll<HTMLElement>("[data-row-key]"));
+    rows.forEach((row, i) => { row.getBoundingClientRect = () => ({ top: i * 40 - geometry.top, bottom: (i + 1) * 40 - geometry.top, left: 0, right: 0, width: 0, height: 40, x: 0, y: 0, toJSON: () => ({}) }); }); // a wider column: shorter rows
+    geometry.top = 0;
+    view.rerender(feed(true, "mission"));
+    expect(geometry.top).toBeGreaterThanOrEqual(80); // message 2 starts at 80
+    expect(geometry.top).toBeLessThan(120); // and ends at 120: some of it is still below the edge
+  });
+
+  // @covers FR-01.86
   it("keeps the same message in view when the new place has other row heights", () => {
     const view = render(feed(true, "home"));
     const scroller = view.getByTestId("chat-feed");

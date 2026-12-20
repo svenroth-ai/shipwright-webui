@@ -31,6 +31,11 @@ function isTerminal(state: ExternalTaskState): boolean {
   return state === "done";
 }
 
+/** Whether this task polls the design gate at all: the ONE rule, shared with useDesignGateLoading. */
+export function designGateEnabled(task: ExternalTask | null | undefined): boolean {
+  return task ? !isTerminal(task.state) : false;
+}
+
 /**
  * The pure truth-table, exported for isolated unit testing. `designgate` beats
  * `live`; `active` (the in_progress session projection) is `live`; anything
@@ -49,7 +54,7 @@ export function missionStateFrom(input: {
 /** The Mission state for a task. Null/absent task → `done` (nothing to run). */
 export function useMissionState(task: ExternalTask | null | undefined): MissionState {
   const projectId = task?.projectId ?? null;
-  const gateEnabled = task ? !isTerminal(task.state) : false;
+  const gateEnabled = designGateEnabled(task);
   const gate = useDesignGate(projectId, gateEnabled);
   const designGateActive = gate.data?.active === true;
 

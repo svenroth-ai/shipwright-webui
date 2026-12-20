@@ -70,7 +70,7 @@ describe("chat slot registry", () => {
   });
 
   // @covers FR-01.86
-  it("moves home before the mission place leaves the document", () => {
+  it("is back in the home place, still connected, after the mission place unmounted", () => {
     const view = render(<Harness />);
     const field = view.getByTestId("field");
     view.rerender(<Harness mission={false} />);
