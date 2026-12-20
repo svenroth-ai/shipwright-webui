@@ -105,8 +105,18 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
       const start = place.getByRole("checkbox", { name: "Start Leadwright after saving" });
       await expect(start).not.toBeChecked();
       await start.check();
+      const finish = place.getByRole("button", { name: "Create watcher" });
+      if (compact) {
+        await finish.evaluate((button) => button.scrollIntoView({ block: "end" }));
+        const buttonBox = await finish.boundingBox();
+        const tabs = await page.getByTestId("tab-bar").boundingBox();
+        expect(buttonBox).not.toBeNull();
+        expect(tabs).not.toBeNull();
+        expect(buttonBox!.y + buttonBox!.height).toBeLessThan(tabs!.y);
+      }
       await shot("finish");
-      await place.getByRole("button", { name: "Create watcher" }).click();
+      if (touch) await finish.tap();
+      else await finish.click();
       await expect(page.getByRole("heading", { name: "Release watcher is ready to watch" })).toBeVisible();
       await expect(page.getByText("Leadwright will pick it up automatically.", { exact: false })).toBeVisible();
       expect(created).toBe(1);
