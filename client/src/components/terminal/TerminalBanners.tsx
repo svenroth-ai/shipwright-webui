@@ -128,7 +128,7 @@ export function TerminalBanners(props: TerminalBannersProps): ReactElement {
               type="button"
               onClick={takeOver.run}
               disabled={takeOver.busy}
-              className="shrink-0 rounded bg-[var(--color-warning,#9a3412)] px-2 py-0.5 font-semibold text-white hover:opacity-90 disabled:opacity-60 pointer-coarse:min-h-11 pointer-coarse:px-4"
+              className="shrink-0 rounded bg-[var(--color-warning,#9a3412)] px-2 py-0.5 font-semibold text-white hover:opacity-90 disabled:opacity-60 pointer-coarse:min-h-11 pointer-coarse:px-4 max-md:min-h-11 max-md:px-4"
               data-testid="terminal-take-over"
             >
               Take over here

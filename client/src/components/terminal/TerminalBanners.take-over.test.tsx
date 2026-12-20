@@ -66,6 +66,8 @@ describe("TerminalBanners — take over", () => {
     render(<TerminalBanners {...props({ takeOver: { run: vi.fn(), busy: false } })} />);
     const cls = screen.getByTestId("terminal-take-over").className;
     expect(cls).toMatch(/pointer-coarse:min-h-11/);
+    // a narrow window without a touch pointer (and the phone-width visual capture) gets the same height
+    expect(cls).toMatch(/max-md:min-h-11/);
     expect(cls).toMatch(/var\(--color-warning/);
     expect(cls).not.toMatch(/animate-|transition|opacity-0/);
   });
