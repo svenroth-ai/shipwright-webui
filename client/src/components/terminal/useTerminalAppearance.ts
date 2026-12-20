@@ -16,36 +16,15 @@
  *   4. OS light/dark change (`prefers-color-scheme` media query).
  */
 
-import { useEffect, useRef, type RefObject } from "react";
+import { useRef, type RefObject } from "react";
 import type { Terminal } from "@xterm/xterm";
 
 import type { ResolvedAppearance } from "./terminal-theme";
 import { buildXtermTheme } from "./xterm-theme-options";
-import {
-  getAppearancePref,
-  getCachedClaudeTheme,
-  setCachedClaudeTheme,
-  TERMINAL_PREFS_CHANGED_EVENT,
-} from "../../lib/terminalPrefs";
-import { resolveAppearance } from "../../lib/terminalAppearance";
-import { fetchClaudeTheme } from "../../lib/terminalAppearanceApi";
+import { resolveAppearanceNow } from "../../lib/resolveAppearanceNow";
+import { useAppearanceSignals } from "../../lib/useAppearanceSignals";
 
-function systemPrefersDark(): boolean {
-  return (
-    typeof window !== "undefined" &&
-    !!window.matchMedia?.("(prefers-color-scheme: dark)").matches
-  );
-}
-
-/** Synchronously resolve the appearance from the current prefs + cached
- *  Claude theme + OS signal. Used at mount (before the async fetch). */
-export function resolveAppearanceNow(): ResolvedAppearance {
-  return resolveAppearance({
-    pref: getAppearancePref(),
-    claudeTheme: getCachedClaudeTheme(),
-    systemPrefersDark: systemPrefersDark(),
-  });
-}
+export { resolveAppearanceNow };
 
 /** Reassign a FRESH ITheme (the WebGL addon repaints via onChangeColors);
  *  a full refresh is the belt-and-suspenders against the atlas-staleness
@@ -68,57 +47,13 @@ export function useTerminalAppearance(
 ): void {
   const currentRef = useRef<ResolvedAppearance>(resolveAppearanceNow());
 
-  useEffect(() => {
-    let cancelled = false;
-
-    const reapply = (): void => {
-      const term = termRef.current;
-      if (!term || disposedRef.current) return;
-      const next = resolveAppearanceNow();
-      if (next === currentRef.current) return;
-      currentRef.current = next;
-      applyAppearance(term, next);
-    };
-
-    const refreshClaudeTheme = (): void => {
-      void fetchClaudeTheme().then(({ theme }) => {
-        if (cancelled) return;
-        setCachedClaudeTheme(theme);
-        reapply();
-      });
-    };
-
-    // 1) Mirror Claude Code's persisted theme.
-    refreshClaudeTheme();
-
-    // 2/3) Settings toggle — same tab (custom event) + other tabs (storage).
-    const onPrefsChanged = (): void => reapply();
-    const onStorage = (e: StorageEvent): void => {
-      if (e.key === null || e.key.startsWith("shipwright.terminal.")) reapply();
-    };
-    window.addEventListener(TERMINAL_PREFS_CHANGED_EVENT, onPrefsChanged);
-    window.addEventListener("storage", onStorage);
-
-    // 4) OS light/dark change.
-    const mq = window.matchMedia?.("(prefers-color-scheme: dark)");
-    const onMq = (): void => reapply();
-    mq?.addEventListener?.("change", onMq);
-
-    // Re-check Claude's theme when the tab becomes visible again (the user
-    // may have switched it via `/theme` in the terminal meanwhile). Gated on
-    // `visibilitychange`→visible rather than raw `focus` to avoid a fetch +
-    // localStorage write on every window focus (chatter with N terminals).
-    const onVisible = (): void => {
-      if (document.visibilityState === "visible") refreshClaudeTheme();
-    };
-    document.addEventListener("visibilitychange", onVisible);
-
-    return () => {
-      cancelled = true;
-      window.removeEventListener(TERMINAL_PREFS_CHANGED_EVENT, onPrefsChanged);
-      window.removeEventListener("storage", onStorage);
-      mq?.removeEventListener?.("change", onMq);
-      document.removeEventListener("visibilitychange", onVisible);
-    };
-  }, [termRef, disposedRef]);
+  // The four signals are wired in lib/useAppearanceSignals.ts (shared with the chat).
+  useAppearanceSignals(() => {
+    const term = termRef.current;
+    if (!term || disposedRef.current) return;
+    const next = resolveAppearanceNow();
+    if (next === currentRef.current) return;
+    currentRef.current = next;
+    applyAppearance(term, next);
+  });
 }
