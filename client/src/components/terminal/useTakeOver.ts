@@ -9,10 +9,10 @@
  *   - the new writer sends its size and exactly ONE `redraw` (CLAUDE.md rule 29: the
  *     repaint is a `redraw`, never folded into `resize`), because the terminal still
  *     has the former writer's size and no replay settles on a take over;
- *   - nothing else. This hook never types into the pty and never touches the launch
- *     coordinator: a launch command goes out only after an explicit click on a
- *     launch control (CLAUDE.md rule 19), and `useAutoLaunch` reads the role for
- *     that, not this hook.
+ *   - nothing else. This hook never types into the pty and never consumes a launch;
+ *     its only call into the launch coordinator is the cancel described below.
+ *     `useAutoLaunch` stays the only sender of a launch command, and only after an
+ *     explicit click on a launch control (CLAUDE.md rule 19).
  *
  * A launch this tab still has pending (a click within the last ~1.5 s, before
  * TaskDetailPage's reader cancel fires) is cancelled with the SAME reason that
