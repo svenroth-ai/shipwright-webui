@@ -2,7 +2,7 @@
   "capture": {
     "schema_version": 1,
     "run_id": "iterate-2026-12-20-chat-commands-mission",
-    "revision": "f341f70f563a91a2a5bf5f222f01efab6abe3c99357780137518995eb7aa20a8",
+    "revision": "7bafba473678248c70dcb72e1d70a50e9add6bab33974c2ebc5786824a2fa112",
     "screens": [
       {
         "id": "chat-command-list",
@@ -12,12 +12,12 @@
         "shots": {
           "desktop": {
             "width": 1440,
-            "built": "d06c356886fd16ebedb899ce0e0f9a3c9899aeab700d1b68bab602981017d547",
+            "built": "091b6bfa5e153984949c6ac38c25555ae462ee0299cf19891b53d8bac3d61e6f",
             "console_errors": 0
           },
           "phone": {
             "width": 390,
-            "built": "81f0cbe91d8077702e07fc149a1ac04bac99090b24985821120aa1bb2e68103c",
+            "built": "5d283f80549a37bfefdc7b4e26bca52cca897629273ebe576c81cbef9506bcf6",
             "console_errors": 0
           }
         }
@@ -30,12 +30,12 @@
         "shots": {
           "desktop": {
             "width": 1440,
-            "built": "135fc39b5fe46a18dccc75cadb712ffb384b17116372994c95c4331184ad6022",
+            "built": "b30dd2f8d08c0fa379f30731cccc0aaa11972e9d3c6f69986c8ba86b4dbf1d61",
             "console_errors": 0
           },
           "phone": {
             "width": 390,
-            "built": "f0ea54954d9063ec47b947137ef80ed141d7b02f2f528aa4139a185320dac6cb",
+            "built": "d2967de6723b6872569b00a03ad845868d0a9713bdc32ad1866c3da186316463",
             "console_errors": 0
           }
         }
@@ -43,27 +43,27 @@
     ]
   },
   "review": {
-    "digest": "8c9ec7099b4a14a590cca56a246166043d948b5431540f522afd55ec146285f0",
+    "digest": "0a404c3a4ef52192d784b2536684691969f359277421d61ad805ba38ec44a00e",
     "verdict": "approve",
-    "scope": "The diff adds only the slash-command list above the chat composer. Both declared screens are its visible states: the full list on '/' (AC-1) and the narrowed list on '/co' (AC-2). Each was captured at desktop 1440 and phone 390, all four shots in the right state with 0 console errors. No design is declared, so AC-1, AC-2 and AC-9 are the reference. The long-list scroll of AC-9 cannot show with five commands. Repeated turns and the running turn come from the fixture.",
+    "scope": "The diff adds only the slash-command list and its row shrink order. The two screens cover its states: the full list on '/' (AC-1) and '/co' narrowing (AC-2), at 1440 and 390, with 0 console errors. There is no design; AC-1, AC-2 and AC-9 are the reference. The phone /compact row shows '[focus]' in full again. The repeated and running turns come from the fixture.",
     "screens": {
       "chat-command-list": {
         "desktop": {
-          "layout": "A white rounded card sits directly above the field with five rows. Each row has a bold slash name, a grey argument hint where one exists, a one-line description and a right-aligned built-in, skill or project pill. The first row is highlighted. Nothing is clipped and there is no horizontal overflow. The other panes are unchanged.",
+          "layout": "A white rounded card sits directly above the field with five rows. Each row has a bold slash name, a grey argument hint where one exists, a one-line description and a right-aligned built-in, skill or project pill. The first row is highlighted. Nothing is truncated or clipped and there is no horizontal overflow. It matches the earlier capture.",
           "usability": "Names are legible dark on white, and the grey hints and descriptions are readable in the light theme. The field showing '/' and the send button stay visible and reachable. The conversation keeps the quiet style: only the user's input is a bubble."
         },
         "phone": {
-          "layout": "The card spans the pane width and shows all five rows, about 44 px apart (AC-9). The first description is cut with an ellipsis so its pill still fits. There is no horizontal overflow and no label is clipped.",
-          "usability": "The rows are tap-sized. The field with '/', the send button and the fixture's stop button stay fully visible below the list. The ellipsis keeps AC-1's one-line description rule."
+          "layout": "Five rows about 44 px apart span the pane width (AC-9). The /compact row shows its name, the full '[focus]' hint at normal spacing, then 'Summarise the convers...' and the full built-in pill. The other rows fit in full. There is no overflow or clipping.",
+          "usability": "The rows are tap-sized and the hint is readable again. The field with '/', the send button and the fixture's stop button stay fully visible below the list. Only the description gives way, as AC-1's one-line rule allows."
         }
       },
       "chat-command-filter": {
         "desktop": {
           "layout": "After '/co' the card narrows to /compact and /context, both built-in, with the first highlighted. That matches AC-2. The card stays anchored above the field and the freed space goes back to the transcript. Nothing is clipped.",
-          "usability": "The field shows '/co' and the send button is visible. The text is legible and the highlight shows which entry would be picked. The header badge and the missing Start button come from the fixture's running session, not from this diff."
+          "usability": "The field shows '/co' and the send and stop buttons are visible. The text is legible and the highlight shows which entry would be picked. The dimmed chips and the In progress badge come from the fixture's running turn, not from this diff."
         },
         "phone": {
-          "layout": "Two rows at the same tap height sit above the composer, full width within the pane. There is no overflow or clipping.",
+          "layout": "Two tap-height rows sit above the composer. The /compact row keeps '[focus]' in full and only its description ends in an ellipsis. The pills are intact, with no overflow or clipping.",
           "usability": "The field with '/co' and the send and stop buttons stay fully visible below the list. The rows are readable and tap-sized. The dimmed model and mode chips belong to the running fixture turn."
         }
       }
