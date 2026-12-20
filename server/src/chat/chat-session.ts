@@ -286,7 +286,7 @@ export class ChatSession {
     this.clearQueued();
     this.reducer.reset();
     this.endedReason = reason;
-    if (detail) this.addNotice(detail, reason === "closed" || reason === "task_closed" || reason === "stopped" || reason === "server_shutdown" || reason === "idle_timeout" ? "info" : "error");
+    if (detail) this.addNotice(detail, reason === "closed" || reason === "task_closed" || reason === "stopped" || reason === "server_shutdown" || reason === "idle_timeout" || reason === "made_room" || reason === "task_taken" ? "info" : "error");
     this.status = "ended";
     this.emit({ type: "status", meta: this.meta() });
   }

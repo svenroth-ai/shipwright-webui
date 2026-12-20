@@ -1,0 +1,234 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-20-chat-process-limit",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-20T18:45:06.492955+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-20T18:45:06.701090+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-20T18:45:05.717800+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "2a9e7f4b837b1966575d8373d77a570f1f780f88",
+      "reviewer_notes": "Round 2. All five round-1 findings I re-checked are closed. (1) AC-3 count: closed. errorTextWith uses the server's sentence only for the code too_many_chats. That code comes from one place, makeRoom in chat-room.ts line 52, whose sentence holds only two numbers and fixed words. ChatPane, launchErrorText (through launchRefusalDetail, the detail field of the 409 body) and describePrewarmFailure all render it as a plain string, which React escapes. No code path brings user or child-process text to the page: every other code keeps its fixed client text, and an empty or non-string detail falls back to that text. (2) Ended-restart gap: closed. counts is now not-discardOnExit AND (a registered start OR a live process whose session is not ended), so a start a restarting ended chat registered counts at once. The new test (chat-manager.limit.test.ts lines 143-156) fits that case. I could not run it here (read-only, no shell), so I did not check that it fails on 16fbfff06. Whether i […truncated]",
+      "payload_sha256": "daa3698c724050a5d5b5211015bd2470f7cf27bf9ca587d26576a2e2fb185d78",
+      "payload_reviewed_commit": "2a9e7f4b837b1966575d8373d77a570f1f780f88",
+      "superseded": [
+        {
+          "review_type": "code",
+          "status": "not_run",
+          "findings_count": 7,
+          "findings": [
+            {
+              "severity": "medium",
+              "category": "correctness",
+              "file": "client/src/lib/chatRefusalText.ts",
+              "line": 44,
+              "finding": "AC-3 is not met on the page. AC-3 requires a refusal text that says how many chats are working. The server builds that count into the message (chat-room.ts line 49, and the launch route passes it on as detail in chat-target.ts line 71). But every client surface shows only errorText(code): ChatPane.tsx line 146, launchResult.ts line 75 and prewarmIssue.ts line 12. The fixed text 'Too many chats are working at once...' never gives the number, so the count is thrown away.",
+              "suggestion": "For too_many_chats, show the server's message or detail when it is there (it is plain text the server builds itself, with no user input in it), or pass the count as its own field and fill it into the client text. Add a client test that shows the count in the text.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "medium",
+              "category": "correctness",
+              "file": "server/src/chat/chat-room.ts",
+              "line": 27,
+              "finding": "Gap in E-1 and AC-5. `counts` leaves out an entry whose session isEnded even when its start is already registered (`starting !== null`). When an ended chat restarts (for example the process ended with a page still attached, and the next send restarts it), ensureProcess registers `e.starting` while the session is still 'ended'. The session only leaves 'ended' in start() after `await e.history.pending` (chat-manager.ts lines 174 and 181), which is at least one microtask later. Another task's makeRoom that runs in that window does not count the restarting chat. Both starts pass, so the limit is exceeded. No test covers a restart at the limit.",
+              "suggestion": "Count a registered start whatever the session status is: `!e.discardOnExit && (e.starting !== null || (e.proc !== null && !e.proc.hasExited && !e.session.isEnded))`. Add a test: limit 1, an ended chat with a page attached restarts, and another task starts in the same tick. Exactly one may pass.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "medium",
+              "category": "correctness",
+              "file": "server/src/chat/chat-manager.limit.test.ts",
+              "line": 136,
+              "finding": "The E-2 test would still pass with the feature broken. If `counts` did count an ending entry (discardOnExit), pickToMakeRoom would pick t1 again, because an ended session is 'resting' under isResting. endTask(made_room) would then leave endedReason as 'stopped', since session.end returns early when the session has already ended. The child count would still be 2. So the asserted endedReason cannot tell a correct engine from one that picks the entry again.",
+              "suggestion": "Assert something that the second pick would change: the kill count of the lingering child (a.child kill calls stay at 1), no status frame with endedReason 'made_room' on t1's page, or a hint lookup for t1 that stays empty. Or test pickToMakeRoom directly with a discardOnExit entry and an isEnded entry.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "server/src/chat/chat-reaper.ts",
+              "line": 72,
+              "finding": "The re-check after the asynchronous task read checks 'same entry, still resting' but not 'not being ended'. isResting is true for an ended entry that is dying (status 'ended', no answer open, proc still alive). If the chat is ended for made_room or idle while refreshRowFromDisk is pending, and the task is taken, endTask(task_taken) runs on the dying entry. hints.note('task_taken') deletes the made-room or idle hint the operator should still see, spends one more kill attempt against the cap, and closes the sockets again.",
+              "suggestion": "Also require `!e.discardOnExit && !e.session.isEnded` in the re-check (the same condition as `counts`). Better, export one predicate from chat-room.ts and use it in both places.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "readability",
+              "file": "server/src/chat/chat-session.ts",
+              "line": 289,
+              "finding": "made_room and task_taken are routine ends, but they are not in the list of reasons whose notice is 'info'. So the live page shows the made-room text as an error notice, while the hint the next entry seeds shows the same text as info (chat-ended-hint.ts line 34). The level of the same message depends on whether the page reloaded.",
+              "suggestion": "Add made_room (and probably task_taken) to the list of info-level reasons in session.end.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "server/src/chat/chat-limits.ts",
+              "line": 40,
+              "finding": "The spec constraint says to document SHIPWRIGHT_CHAT_MAX_PROCESSES where SHIPWRIGHT_CHAT_IDLE_TIMEOUT_MS is documented (mini-plan step 7). The idle variable is documented in .shipwright/planning/adr/iterate-2026-12-19-chat-engine-server-chat-engine.md, and the new variable appears in no doc outside the spec, the tests and the code comments.",
+              "suggestion": "Add the variable beside the idle timeout in the chat-engine ADR or architecture notes, or record in the finalization ADR that this is where it is documented.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "client/e2e/flows/chat-process-limit.spec.ts",
+              "line": 45,
+              "finding": "The only browser flow for AC-1 and AC-2 skips itself unless SHIPWRIGHT_CHAT_MAX_PROCESSES=1 is set in the environment that starts the isolated stack. No normal or smoke run sets it, so the flow guards nothing unless someone runs it by hand.",
+              "suggestion": "Record the manual run with the variable as F0.5 evidence for this iterate. Consider a per-spec stack option, or a test-only server-side override of the limit, so the flow can run in the regular suite.",
+              "source": "code-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-20T18:34:23.250235+00:00",
+          "disposition": "closed by reason_code stage-2-rejected",
+          "recorded_by": "code-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": "{\"section\":\"iterate-2026-12-20-chat-process-limit\",\"reviewed_commit\":\"16fbfff06335cb7e2d5d25da4217eed0d947b88e\",\"verdict\":\"reject\",\"review\":[{\"severity\":\"medium\",\"category\":\"correctness\",\"file\":\"client/src/lib/chatRefusalText.ts\",\"line\":44,\"finding\":\"AC-3 is not met on the page. AC-3 requires a refusal text that says how many chats are working. The server builds that count into the message (chat-room.ts line 49, and the launch route passes it on as detail in chat-target.ts line 71). But every client surface shows only errorText(code): ChatPane.tsx line 146, launchResult.ts line 75 and prewarmIssue.ts line 12. The fixed text 'Too many chats are working at once...' never gives the number, so the count is thrown away.\",\"suggestion\":\"For too_many_chats, show the server's message or detail when it is there (it is plain text the server builds itself, with no user input in it), or pass the count as its own field and fill it into the client text. Add a client test that shows the count in the text.\"},{\"severity\":\"medium\",\"category\":\"correctness\",\"file\":\"server/src/chat/chat-room.ts\",\"line\":27,\"finding\":\"Gap in E-1 and AC-5. `counts` leaves out an entry whose session isEnded even when its start is already registered (`starting !== null`). When an ended chat restarts (for example the process ended with a page still attached, and the next send restarts it), ensureProcess registers `e.starting` while the session is still 'ended'. The session only leaves 'ended' in start() after `await e.history.pending` (chat-manager.ts lines 174 and 181), which is at least one microtask later. Another task's makeRoom that runs in that window does not count the restarting chat. Both starts pass, so the limit is exceeded. No test covers a restart at the limit.\",\"suggestion\":\"Count a registered start whatever the session status is: `!e.discardOnExit && (e.starting !== null || (e.proc !== null && !e.proc.hasExited && !e.session.isEnded))`. Add a test: limit 1, an ended chat with a page attached restarts, and another task starts in the same tick. Exactly one may pass.\"},{\"severity\":\"medium\",\"category\":\"correctness\",\"file\":\"server/src/chat/chat-manager.limit.test.ts\",\"line\":136,\"finding\":\"The E-2 test would still pass with the feature broken. If `counts` did count an ending entry (discardOnExit), pickToMakeRoom would pick t1 again, because an ended session is 'resting' under isResting. endTask(made_room) would then leave endedReason as 'stopped', since session.end returns early when the session has already ended. The child count would still be 2. So the asserted endedReason cannot tell a correct engine from one that picks the entry again.\",\"suggestion\":\"Assert something that the second pick would change: the kill count of the lingering child (a.child kill calls stay at 1), no status frame with endedReason 'made_room' on t1's page, or a hint lookup for t1 that stays empty. Or test pickToMakeRoom directly with a discardOnExit entry and an isEnded entry.\"},{\"severity\":\"low\",\"category\":\"correctness\",\"file\":\"server/src/chat/chat-reaper.ts\",\"line\":72,\"finding\":\"The re-check after the asynchronous task read checks 'same entry, still resting' but not 'not being ended'. isResting is true for an ended entry that is dying (status 'ended', no answer open, proc still alive). If the chat is ended for made_room or idle while refreshRowFromDisk is pending, and the task is taken, endTask(task_taken) runs on the dying entry. hints.note('task_taken') deletes the made-room or idle hint the operator should still see, spends one more kill attempt against the cap, and closes the sockets again.\",\"suggestion\":\"Also require `!e.discardOnExit && !e.session.isEnded` in the re-check (the same condition as `counts`). Better, export one predicate from chat-room.ts and use it in both places.\"},{\"severity\":\"low\",\"category\":\"readability\",\"file\":\"server/src/chat/chat-session.ts\",\"line\":289,\"finding\":\"made_room and task_taken are routine ends, but they are not in the list of reasons  […truncated]",
+          "model_tier": "opus",
+          "reason_code": "stage-2-rejected",
+          "verdict": "reject",
+          "reviewed_commit": "16fbfff06335cb7e2d5d25da4217eed0d947b88e",
+          "payload_sha256": "30fda6676da6b374cb5539668b5339aa61b2c7aa3f053badafd31611d28fb972",
+          "payload_reviewed_commit": "16fbfff06335cb7e2d5d25da4217eed0d947b88e",
+          "rejection_reply": "{\"section\":\"iterate-2026-12-20-chat-process-limit\",\"reviewed_commit\":\"16fbfff06335cb7e2d5d25da4217eed0d947b88e\",\"verdict\":\"reject\",\"review\":[{\"severity\":\"medium\",\"category\":\"correctness\",\"file\":\"client/src/lib/chatRefusalText.ts\",\"line\":44,\"finding\":\"AC-3 is not met on the page. AC-3 requires a refusal text that says how many chats are working. The server builds that count into the message (chat-room.ts line 49, and the launch route passes it on as detail in chat-target.ts line 71). But every client surface shows only errorText(code): ChatPane.tsx line 146, launchResult.ts line 75 and prewarmIssue.ts line 12. The fixed text 'Too many chats are working at once...' never gives the number, so the count is thrown away.\",\"suggestion\":\"For too_many_chats, show the server's message or detail when it is there (it is plain text the server builds itself, with no user input in it), or pass the count as its own field and fill it into the client text. Add a client test that shows the count in the text.\"},{\"severity\":\"medium\",\"category\":\"correctness\",\"file\":\"server/src/chat/chat-room.ts\",\"line\":27,\"finding\":\"Gap in E-1 and AC-5. `counts` leaves out an entry whose session isEnded even when its start is already registered (`starting !== null`). When an ended chat restarts (for example the process ended with a page still attached, and the next send restarts it), ensureProcess registers `e.starting` while the session is still 'ended'. The session only leaves 'ended' in start() after `await e.history.pending` (chat-manager.ts lines 174 and 181), which is at least one microtask later. Another task's makeRoom that runs in that window does not count the restarting chat. Both starts pass, so the limit is exceeded. No test covers a restart at the limit.\",\"suggestion\":\"Count a registered start whatever the session status is: `!e.discardOnExit && (e.starting !== null || (e.proc !== null && !e.proc.hasExited && !e.session.isEnded))`. Add a test: limit 1, an ended chat with a page attached restarts, and another task starts in the same tick. Exactly one may pass.\"},{\"severity\":\"medium\",\"category\":\"correctness\",\"file\":\"server/src/chat/chat-manager.limit.test.ts\",\"line\":136,\"finding\":\"The E-2 test would still pass with the feature broken. If `counts` did count an ending entry (discardOnExit), pickToMakeRoom would pick t1 again, because an ended session is 'resting' under isResting. endTask(made_room) would then leave endedReason as 'stopped', since session.end returns early when the session has already ended. The child count would still be 2. So the asserted endedReason cannot tell a correct engine from one that picks the entry again.\",\"suggestion\":\"Assert something that the second pick would change: the kill count of the lingering child (a.child kill calls stay at 1), no status frame with endedReason 'made_room' on t1's page, or a hint lookup for t1 that stays empty. Or test pickToMakeRoom directly with a discardOnExit entry and an isEnded entry.\"},{\"severity\":\"low\",\"category\":\"correctness\",\"file\":\"server/src/chat/chat-reaper.ts\",\"line\":72,\"finding\":\"The re-check after the asynchronous task read checks 'same entry, still resting' but not 'not being ended'. isResting is true for an ended entry that is dying (status 'ended', no answer open, proc still alive). If the chat is ended for made_room or idle while refreshRowFromDisk is pending, and the task is taken, endTask(task_taken) runs on the dying entry. hints.note('task_taken') deletes the made-room or idle hint the operator should still see, spends one more kill attempt against the cap, and closes the sockets again.\",\"suggestion\":\"Also require `!e.discardOnExit && !e.session.isEnded` in the re-check (the same condition as `counts`). Better, export one predicate from chat-room.ts and use it in both places.\"},{\"severity\":\"low\",\"category\":\"readability\",\"file\":\"server/src/chat/chat-session.ts\",\"line\":289,\"finding\":\"made_room and task_taken are routine ends, but they are not in the list of reasons whose notice is 'info'. So the live page shows the made-room text as an error notice, while the hint the next entry seeds shows the same text as info (chat-ended-hint.ts line 34). The level of the same message depends on whether the page reloaded.\",\"suggestion\":\"Add made_room (and probably task_taken) to the list of info-level reasons in session.end.\"},{\"severity\":\"low\",\"category\":\"correctness\",\"file\":\"server/src/chat/chat-limits.ts\",\"line\":40,\"finding\":\"The spec constraint says to document SHIPWRIGHT_CHAT_MAX_PROCESSES where SHIPWRIGHT_CHAT_IDLE_TIMEOUT_MS is documented (mini-plan step 7). The idle variable is documented in .shipwright/planning/adr/iterate-2026-12-19-chat-engine-server-chat-engine.md, and the new variable appears in no doc outside the spec, the tests and the code comments.\",\"suggestion\":\"Add the variable beside the idle timeout in the chat-engine ADR or architecture notes, or record in the finalization ADR that this is where it is documented.\"},{\"severity\":\"low\",\"category\":\"correctness\",\"file\":\"client/e2e/flows/chat-process-limit.spec.ts\",\"line\":45,\"finding\":\"The only browser flow for AC-1 and AC-2 skips itself unless SHIPWRIGHT_CHAT_MAX_PROCESSES=1 is set in the environment that starts the isolated stack. No normal or smoke run sets it, so the flow guards nothing unless someone runs it by hand.\",\"suggestion\":\"Record the manual run with the variable as F0.5 evidence for this iterate. Consider a per-spec stack option, or a test-only server-side override of the limit, so the flow can run in the regular suite.\"}],\"notes\":\"No architecture-rules block was found in .shipwright/agent_docs/conventions.md, so no declared rules were checked. CLAUDE.md rules checked by hand: rule 1 holds (still one argv-array child per task, made room through endTask, no new spawn path). DO-NOT #5 and #7 hold (no resume side effect, client mirror only, no cross-package import). chat-manager.ts is at 293 lines and chat-room.ts is new and small. Verified as sound: the count, the pick, endTask(made_room) and the registration of e.starting run with no await between them in ensureProcess. Two simultaneous starts of different tasks cannot both take the last place, because the first registration counts for the second (except the ended-restart case above). A start in flight is never picked, because isResting needs starting === null. A start that is refused after it made room releases its place (starting is cleared, the session goes back to idle or ended), and the entry is discarded or dropped through the existing finally and dropIfIdle paths. closeSockets only calls ws.close, which runs no synchronous re-attach. makeRoom takes its snapshot with Array.from before endTask changes the map. The sweep catches errors per entry, overlapping sweeps are kept apart per task by the checking set, and a failed refreshTask ends nothing. A deleted row resolves to task_closed and an unreadable row falls back to the row in memory, so a task that only could not be read never becomes task_taken. answerOpenOf now delegates to the same expression. The hint map is bounded: it is written only for made_room and idle ends of existing entries, and every other end reason (close, delete, view switch, stop) and every spawn clears it. The tail item is added in every seed path, its id 'h-ended' cannot collide with the numbered 'h-N' ids, and isEmpty ignores seeded items, so an entry that holds only the tail is dropped (tested). taskImageOk and writeLine were moved without changing behaviour. Known by design (E-2): a chat that is being ended does not count, so a child that ignores the kill (cap of 3) can, over time, leave more live processes than the limit. Throughput note: every sweep reads the store row under the file lock for each resting chat (at most the limit, once per interval of 60 s or less). That is acceptable at the default of 8. No external LLM review was run from this reviewer.\"}"
+        }
+      ]
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-20T18:45:07.357891+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-20T18:45:07.572922+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-20T18:45:05.319239+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "2a9e7f4b837b1966575d8373d77a570f1f780f88",
+      "payload_sha256": "28f4f27e227a26f7e5f99b2434d8ed351d714b191394b2f7d7423c877c49b632",
+      "payload_reviewed_commit": "2a9e7f4b837b1966575d8373d77a570f1f780f88",
+      "superseded": [
+        {
+          "review_type": "spec",
+          "status": "not_run",
+          "findings_count": 1,
+          "findings": [
+            {
+              "severity": null,
+              "category": "unfaithful",
+              "file": "client/src/components/chat/ChatPane.tsx:146 (errorText(err.code) only) and client/src/lib/chatRefusalText.ts:44",
+              "line": null,
+              "finding": "The operator never sees the count. The server's refusal message carries it (chat-room.ts:49, '${n} chats are working and the limit is ${limit}...'), but the page throws that message away. ChatPane shows errorText(err.code), and the fixed client text for too_many_chats is 'Too many chats are working at once. Wait for one to finish or stop one, then try again.', with no number. The message does reach the client (chatReducer.ts:50 keeps lastError.message), so the count can be shown with a text change alone; the constraint 'No client layout change: only the wire mirror and texts' (L47) allows that. A fixed text without the count meets the 'what to do' part of AC-3 but not the 'how many chats are working' part. The builder's reported departure is therefore a divergence from the AC, not an allowed reading of it. — spec: .shipwright/planning/iterate/2026-12-20-chat-process-limit.md:L25 (AC-3: 'the start is refused with a text that says how many chats are working and what to do')",
+              "suggestion": ".shipwright/planning/iterate/2026-12-20-chat-process-limit.md:L25 (AC-3: 'the start is refused with a text that says how many chats are working and what to do')",
+              "source": "spec-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-20T18:32:26.507204+00:00",
+          "disposition": "closed by reason_code stage-1-rejected",
+          "recorded_by": "spec-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": "{\"stage\":\"spec-compliance\",\"verdict\":\"REJECT\",\"reviewed_commit\":\"16fbfff06335cb7e2d5d25da4217eed0d947b88e\",\"spec_citations\":[{\"spec_ref\":\".shipwright/planning/iterate/2026-12-20-chat-process-limit.md:L25 (AC-3: 'the start is refused with a text that says how many chats are working and what to do')\",\"divergence\":\"The operator never sees the count. The server's refusal message carries it (chat-room.ts:49, '${n} chats are working and the limit is ${limit}...'), but the page throws that message away. ChatPane shows errorText(err.code), and the fixed client text for too_many_chats is 'Too many chats are working at once. Wait for one to finish or stop one, then try again.', with no number. The message does reach the client (chatReducer.ts:50 keeps lastError.message), so the count can be shown with a text change alone; the constraint 'No client layout change: only the wire mirror and texts' (L47) allows that. A fixed text without the count meets the 'what to do' part of AC-3 but not the 'how many chats are working' part. The builder's reported departure is therefore a divergence from the AC, not an allowed reading of it.\",\"diff_location\":\"client/src/components/chat/ChatPane.tsx:146 (errorText(err.code) only) and client/src/lib/chatRefusalText.ts:44\",\"kind\":\"unfaithful\"}],\"summary\":\"REJECT on 1 item: AC-3. The refusal text the operator sees on the page does not say how many chats are working; only the server message has the count, and the page does not show it. Fix: for too_many_chats, show a text that contains the server's count, for example by using the message or building the text from it, and pin that in chatRefusalText.test.ts or a ChatPane test. Code-reviewer not invoked. Everything else checked and matching the spec: AC-1 (a chat without a page goes first, then the one longest without activity; chat-room.ts:38-40, tested); AC-2 (made_room text says a message continues the chat; the page that is open is told through endTask, and a page that opens later gets the seeded notice from EndedHints; the notice not surviving a server restart is acceptable, since a restart ends every chat as server_shutdown anyway); AC-4/E-6 (the sweep reads the task fresh through refreshTask and falls back to getTask, uses chatIneligibility only, treats a missing task as task_closed, ends nothing on an error, leaves a working chat until it rests, and re-checks that the chat still rests before ending it; the neutral task_taken text still says an assistant took it over and also covers the codex branch of chatIneligibility, so it is accepted); AC-5/E-1 (makeRoom runs synchronously right before e.starting is registered in ensureProcess; the simultaneous-start test passes); E-2 (counts() excludes discardOnExit and ended sessions; the brief moment of one process over the limit follows from E-2 itself); E-3 (the task's own entry is filtered out; an alive own process returns early); E-4 (starting is cleared in finally; tested with folder_not_trusted); E-5 (chatMaxProcesses; tested); E-7 (startFromServer goes through ensureProcess; the launch route maps ChatRefusal to 409 {error, detail} like any other refusal); E-8 (answerOpenIn includes hasUnconfirmedSend and is shared with answerOpenOf, so having no isResting parameter is fine); E-9 (made_room goes through endTask); E-10 (made_room, task_taken and too_many_chats are on chatWire.ts with texts in chatRefusalText.ts). Constraints: chat-manager.ts is 293 lines; the limit logic is in its own structural module, chat-room.ts. The browser flow skipping itself without SHIPWRIGHT_CHAT_MAX_PROCESSES=1 is not a spec item. Open item for finalization, not blocking: L46 requires the variable to be documented where SHIPWRIGHT_CHAT_IDLE_TIMEOUT_MS is documented. The builder says the idle variable is documented nowhere else, but it is documented in .shipwright/planning/adr/iterate-2026-12-19-chat-engine-server-chat-engine.md:43. So this iterate's decision drop (ADR) must name SHIPWRIGHT_CHAT_MAX_PROCESSES with its  […truncated]",
+          "model_tier": "opus",
+          "reason_code": "stage-1-rejected",
+          "verdict": "reject",
+          "reviewed_commit": "16fbfff06335cb7e2d5d25da4217eed0d947b88e",
+          "payload_sha256": "782f7a2c51472524dc1b3bd5591702811785e5723f6191fb8ccd259a551dac1f",
+          "payload_reviewed_commit": "16fbfff06335cb7e2d5d25da4217eed0d947b88e",
+          "rejection_reply": "{\"stage\":\"spec-compliance\",\"verdict\":\"REJECT\",\"reviewed_commit\":\"16fbfff06335cb7e2d5d25da4217eed0d947b88e\",\"spec_citations\":[{\"spec_ref\":\".shipwright/planning/iterate/2026-12-20-chat-process-limit.md:L25 (AC-3: 'the start is refused with a text that says how many chats are working and what to do')\",\"divergence\":\"The operator never sees the count. The server's refusal message carries it (chat-room.ts:49, '${n} chats are working and the limit is ${limit}...'), but the page throws that message away. ChatPane shows errorText(err.code), and the fixed client text for too_many_chats is 'Too many chats are working at once. Wait for one to finish or stop one, then try again.', with no number. The message does reach the client (chatReducer.ts:50 keeps lastError.message), so the count can be shown with a text change alone; the constraint 'No client layout change: only the wire mirror and texts' (L47) allows that. A fixed text without the count meets the 'what to do' part of AC-3 but not the 'how many chats are working' part. The builder's reported departure is therefore a divergence from the AC, not an allowed reading of it.\",\"diff_location\":\"client/src/components/chat/ChatPane.tsx:146 (errorText(err.code) only) and client/src/lib/chatRefusalText.ts:44\",\"kind\":\"unfaithful\"}],\"summary\":\"REJECT on 1 item: AC-3. The refusal text the operator sees on the page does not say how many chats are working; only the server message has the count, and the page does not show it. Fix: for too_many_chats, show a text that contains the server's count, for example by using the message or building the text from it, and pin that in chatRefusalText.test.ts or a ChatPane test. Code-reviewer not invoked. Everything else checked and matching the spec: AC-1 (a chat without a page goes first, then the one longest without activity; chat-room.ts:38-40, tested); AC-2 (made_room text says a message continues the chat; the page that is open is told through endTask, and a page that opens later gets the seeded notice from EndedHints; the notice not surviving a server restart is acceptable, since a restart ends every chat as server_shutdown anyway); AC-4/E-6 (the sweep reads the task fresh through refreshTask and falls back to getTask, uses chatIneligibility only, treats a missing task as task_closed, ends nothing on an error, leaves a working chat until it rests, and re-checks that the chat still rests before ending it; the neutral task_taken text still says an assistant took it over and also covers the codex branch of chatIneligibility, so it is accepted); AC-5/E-1 (makeRoom runs synchronously right before e.starting is registered in ensureProcess; the simultaneous-start test passes); E-2 (counts() excludes discardOnExit and ended sessions; the brief moment of one process over the limit follows from E-2 itself); E-3 (the task's own entry is filtered out; an alive own process returns early); E-4 (starting is cleared in finally; tested with folder_not_trusted); E-5 (chatMaxProcesses; tested); E-7 (startFromServer goes through ensureProcess; the launch route maps ChatRefusal to 409 {error, detail} like any other refusal); E-8 (answerOpenIn includes hasUnconfirmedSend and is shared with answerOpenOf, so having no isResting parameter is fine); E-9 (made_room goes through endTask); E-10 (made_room, task_taken and too_many_chats are on chatWire.ts with texts in chatRefusalText.ts). Constraints: chat-manager.ts is 293 lines; the limit logic is in its own structural module, chat-room.ts. The browser flow skipping itself without SHIPWRIGHT_CHAT_MAX_PROCESSES=1 is not a spec item. Open item for finalization, not blocking: L46 requires the variable to be documented where SHIPWRIGHT_CHAT_IDLE_TIMEOUT_MS is documented. The builder says the idle variable is documented nowhere else, but it is documented in .shipwright/planning/adr/iterate-2026-12-19-chat-engine-server-chat-engine.md:43. So this iterate's decision drop (ADR) must name SHIPWRIGHT_CHAT_MAX_PROCESSES with its default of 8; no ADR for this run exists yet.\"}\n"
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-20T18:45:06.921499+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-20T18:45:07.141929+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    }
+  }
+}

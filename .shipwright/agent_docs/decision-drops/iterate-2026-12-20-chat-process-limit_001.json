@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-20-chat-process-limit",
+  "date": "2026-12-20",
+  "section": "Iterate - feature: a limit on chats running at once",
+  "title": "At most SHIPWRIGHT_CHAT_MAX_PROCESSES chat processes run at once (default 8); a start at the limit ends one resting chat",
+  "context": "Every chat is one long-lived Claude process and nothing bounded their number until the 12 h idle end. A chat left alive on a task an assistant took over blocked that task until it was stopped by hand.",
+  "decision": "The environment variable SHIPWRIGHT_CHAT_MAX_PROCESSES (positive integer, default 8; documented here, beside SHIPWRIGHT_CHAT_IDLE_TIMEOUT_MS of the chat engine record) bounds the chats that are starting or alive. A start at the limit ends one resting chat (chat-room.ts, one synchronous step with the registration of the start) or is refused with too_many_chats when every chat works. The sweep ends a resting chat of a task the chat may no longer run.",
+  "consequences": "A working chat is never ended to make room. A chat that is being ended no longer counts, so a process that ignores its kills can outlive the count. The reason of a made-room or idle end is shown on the next chat session until a process is spawned again; it does not survive a server restart.",
+  "rationale": "Making room keeps the operator from hunting for a chat to stop, and the earlier conversation (unit 4b) makes an ended resting chat cheap to continue.",
+  "rejected": "Refusing at the limit without making room; ending the oldest chat even when it is working; a limit per project; a Settings field for the limit.",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": ".shipwright/planning/iterate/2026-12-20-chat-process-limit.md",
+  "kind": "decision",
+  "supersedes_none": true
+}

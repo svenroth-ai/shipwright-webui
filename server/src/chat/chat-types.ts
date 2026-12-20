@@ -81,7 +81,9 @@ export type ChatEndReason =
   | "stopped"
   | "spawn_failed"
   | "session_switched"
-  | "view_switched";
+  | "view_switched"
+  | "made_room"
+  | "task_taken";
 
 /** Server -> client frames. Every frame but `error` carries the session sequence number (E-13). */
 export type ChatServerFrame =
@@ -147,6 +149,7 @@ export const CHAT_ERROR_CODES = [
   "view_switch_needs_confirm",
   "chat_still_running",
   "terminal_still_running",
+  "too_many_chats",
 ] as const;
 export type ChatErrorCode = (typeof CHAT_ERROR_CODES)[number];
 

@@ -17,6 +17,7 @@
  */
 import { HISTORY_TIMEOUT_MS, loadHistory, type HistoryDeps } from "./chat-history-load.js";
 import type { ChatSession } from "./chat-session.js";
+import type { ChatItem } from "./chat-types.js";
 
 /** Waits before the first and the second retry. */
 export const HISTORY_RETRY_DELAYS_MS: readonly number[] = [2000, 4000];
@@ -34,14 +35,29 @@ export class HistorySeeder {
   private stopped = false;
 
   /** `spawned`: a child exists or is being started for the entry. */
-  constructor(private readonly deps: HistoryDeps, private readonly session: ChatSession, private readonly uuid: string | undefined, private readonly spawned: () => boolean) {}
+  constructor(
+    private readonly deps: HistoryDeps,
+    private readonly session: ChatSession,
+    private readonly uuid: string | undefined,
+    private readonly spawned: () => boolean,
+    /** An optional last item of every seed (why the chat was ended from outside); seeded, never live (E-4). */
+    private readonly tail: () => ChatItem | null = () => null,
+  ) {}
+
+  private seed(items: ChatItem[]): void {
+    const last = this.tail();
+    this.session.seed(last ? [...items, last] : items);
+  }
 
   private get normalMs(): number { return this.deps.historyTimeoutMs ?? HISTORY_TIMEOUT_MS; }
 
   /** The read with the normal limit in flight right now, or nothing to wait for. A start waits for this, never for a retry (AC-6). */
   get pending(): Promise<void> { return this.inflight && !this.retrying ? this.inflight : Promise.resolve(); }
 
-  start(): void { void this.read(this.normalMs, false); }
+  start(): void {
+    if (this.tail()) this.seed([]); // the notice is there from the first snapshot, whatever the read finds
+    void this.read(this.normalMs, false);
+  }
 
   /** What a page waits for before its snapshot (see the header). */
   async fresh(): Promise<void> {
@@ -75,12 +91,12 @@ export class HistorySeeder {
       if (!this.mayRead()) return;
       const was = this.state;
       this.state = r.status;
-      if (r.status === "loaded") { this.clearTimer(); this.session.seed(r.items); }
+      if (r.status === "loaded") { this.clearTimer(); this.seed(r.items); }
       else if (r.status === "failed") {
-        if (was !== "failed") this.session.seed(r.items); // a repeated failure leaves the warning as it is: no new snapshot
+        if (was !== "failed") this.seed(r.items); // a repeated failure leaves the warning as it is: no new snapshot
         this.schedule();
       } else {
-        if (was !== "absent") this.session.seed(r.items); // [] (drops a warning); an absent again sends nothing
+        if (was !== "absent") this.seed(r.items); // [] (drops a warning); an absent again sends nothing
         if (was === "none") this.schedule(); // the first read found no file: one more try, in case a failed stat looked like that
       }
     }).catch(() => undefined);

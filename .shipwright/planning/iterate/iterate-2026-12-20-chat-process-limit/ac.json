@@ -1,0 +1,64 @@
+{
+ "items": [
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.86",
+   "new_text": "Given as many chats running as the limit allows and at least one of them resting, when another task's chat is started, then one resting chat is ended (one without an open page first, the one longest without activity among those) and the new chat starts.",
+   "files": [
+    "server/src/chat/chat-room.ts",
+    "server/src/chat/chat-manager.ts",
+    "server/src/chat/chat-reaper.ts",
+    "server/src/chat/chat-types.ts",
+    "server/src/chat/chat-wiring.ts"
+   ]
+  },
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.86",
+   "new_text": "Given a chat that was ended to make room, when its page is open or opened later, then the chat says that it was stopped to make room and that a message continues it, and the next message continues the conversation.",
+   "files": [
+    "server/src/chat/chat-room.ts",
+    "server/src/chat/chat-manager.ts",
+    "server/src/chat/chat-reaper.ts",
+    "server/src/chat/chat-types.ts",
+    "server/src/chat/chat-wiring.ts"
+   ]
+  },
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.86",
+   "new_text": "Given as many chats running as the limit allows and every one of them working (a turn running or starting, or a request open), when another task's chat is started, then the start is refused with a text that says how many chats are working and what to do, no chat is ended, and the refused task's chat can be started later without a reload.",
+   "files": [
+    "server/src/chat/chat-room.ts",
+    "server/src/chat/chat-manager.ts",
+    "server/src/chat/chat-reaper.ts",
+    "server/src/chat/chat-types.ts",
+    "server/src/chat/chat-wiring.ts"
+   ]
+  },
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.86",
+   "new_text": "Given a task whose chat process is alive and resting, when an assistant takes the task, then the server ends that chat within one sweep and its pages are told that an assistant took the task over; a working chat is left until it rests.",
+   "files": [
+    "server/src/chat/chat-room.ts",
+    "server/src/chat/chat-manager.ts",
+    "server/src/chat/chat-reaper.ts",
+    "server/src/chat/chat-types.ts",
+    "server/src/chat/chat-wiring.ts"
+   ]
+  },
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.86",
+   "new_text": "Given several chat starts at the same moment, when the limit is reached, then never more chats are counted than the limit allows.",
+   "files": [
+    "server/src/chat/chat-room.ts",
+    "server/src/chat/chat-manager.ts",
+    "server/src/chat/chat-reaper.ts",
+    "server/src/chat/chat-types.ts",
+    "server/src/chat/chat-wiring.ts"
+   ]
+  }
+ ]
+}

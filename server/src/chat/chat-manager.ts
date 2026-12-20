@@ -14,13 +14,16 @@ import { buildChatArgv, planOf } from "./chat-argv.js";
 import { checkStart, type StartPlan } from "./chat-checks.js";
 import { endText } from "./chat-end-text.js";
 import { CommandMemory } from "./chat-command-memory.js";
-import { imageInPastes } from "./chat-image-check.js";
-import { isLiveEntry, newEntry, type Entry } from "./chat-manager-entry.js";
+import { taskImageOk } from "./chat-image-check.js";
+import { EndedHints } from "./chat-ended-hint.js";
+import { isLiveEntry, newEntry, writeLine, type Entry } from "./chat-manager-entry.js";
 import { OwnExitLedger } from "./chat-own-exit.js";
 import type { ChatDeps } from "./chat-deps.js";
 import { parseCliLine } from "./chat-protocol.js";
 import { ChatProcess } from "./chat-process.js";
 import { IdleReaper, killEntry } from "./chat-reaper.js";
+import { makeRoom } from "./chat-room.js";
+import { takenReasonOf } from "./chat-facts.js";
 import { ChatSession, type FrameListener } from "./chat-session.js";
 import { settingAllowsChat, taskViewOf } from "./task-view.js";
 import { isHandingOver } from "./handover-set.js";
@@ -35,10 +38,12 @@ export class ChatManager {
   private readonly reaper: IdleReaper;
   /** The last command list per folder (unit 3b, E-6). */
   private readonly memory = new CommandMemory();
+  /** Why a chat was ended from outside (made room, idle), until its next spawn: the next entry shows it (AC-2). Not kept across a restart. */
+  private readonly hints = new EndedHints();
 
   constructor(private readonly deps: ChatDeps) {
     this.ownExit = new OwnExitLedger(deps);
-    this.reaper = new IdleReaper(() => this.entries.values(), () => deps.now(), deps.idleMs, killEntry, (id) => this.endTask(id, "idle_timeout"));
+    this.reaper = new IdleReaper(() => this.entries.values(), () => deps.now(), deps.idleMs, killEntry, (id, reason) => this.endTask(id, reason), (id) => takenReasonOf(deps, id));
   }
 
   /** True from the start of a chat start until the child has exited (E-6). */
@@ -98,7 +103,7 @@ export class ChatManager {
   private entry(taskId: string): Entry {
     let e = this.entries.get(taskId);
     if (!e) {
-      e = newEntry(this.deps, this.memory, taskId);
+      e = newEntry(this.deps, this.memory, taskId, () => this.hints.itemOf(taskId));
       this.entries.set(taskId, e);
     }
     return e;
@@ -115,8 +120,8 @@ export class ChatManager {
       await handleClientFrame({
         session: e.session,
         ensureProcess: () => this.ensureProcess(e),
-        write: (line) => this.write(e, line),
-        imageOk: (p) => this.imageOk(taskId, p),
+        write: (line) => writeLine(e, line),
+        imageOk: (p) => taskImageOk(this.deps, taskId, p),
         end: () => this.endTask(taskId, "stopped"),
         hasProcess: () => e.proc !== null && !e.proc.hasExited,
       }, frame);
@@ -142,31 +147,18 @@ export class ChatManager {
       busy: () => (e.proc !== null && !e.proc.hasExited) || e.starting !== null,
       ensureProcess: () => this.ensureProcess(e),
       freshSpawn: () => e.freshSpawn,
-      write: (line) => this.write(e, line),
+      write: (line) => writeLine(e, line),
       end: () => this.endTask(taskId, "stopped"),
       tidy: () => this.dropIfIdle(e),
     }, text);
-  }
-
-  private write(e: Entry, line: string): void {
-    if (!e.proc) throw new ChatRefusal("process_ended");
-    try {
-      e.proc.write(line);
-    } catch (err) {
-      e.session.end("process_ended", "The Claude process is gone.");
-      throw err;
-    }
-  }
-
-  private imageOk(taskId: string, p: string): boolean {
-    const task = this.deps.getTask(taskId);
-    return task !== undefined && imageInPastes(this.deps.pastesDir(task).dir, p);
   }
 
   /** Single-flight start: a second caller waits for the first (AC-2). */
   private async ensureProcess(e: Entry): Promise<void> {
     if (e.proc && !e.proc.hasExited) return;
     if (!e.starting) {
+      // At the limit one resting chat ends or this start is refused; no await between that and the registration below (E-1).
+      makeRoom(this.entries.values(), e.taskId, this.deps.maxProcesses, (id) => this.endTask(id, "made_room"));
       // Registered before `start` runs a single line, so isLive is already true (race window 1, E-6).
       e.cancelled = false;
       e.starting = Promise.resolve().then(() => this.start(e)).finally(() => {
@@ -243,6 +235,7 @@ export class ChatManager {
       throw new ChatRefusal("spawn_failed", String((err as Error).message ?? err).slice(0, 200));
     }
     e.proc = proc;
+    this.hints.forget(e.taskId);
     try { proc.write(e.session.requestCommands()); } catch { e.session.cancelCommands(); /* a dead child shows on the first message; the list is only a convenience (E-1) */ }
     e.freshSpawn = planOf(plan.task, plan.sessionExists) === "fresh"; // a fork resumes the parent's history: no start text goes in
     e.kills = 0; // the cap is per child
@@ -272,6 +265,7 @@ export class ChatManager {
 
   /** End the chat of a task: tell its clients why, kill the process tree (E-12). Safe when there is none. */
   endTask(taskId: string, reason: ChatEndReason): void {
+    this.hints.note(taskId, reason);
     const e = this.entries.get(taskId);
     if (!e) return;
     e.session.end(reason, endText(reason));
@@ -290,7 +284,7 @@ export class ChatManager {
   }
 
   /** E-11 (see chat-reaper.ts); public so tests and the timer drive one sweep. */
-  sweepIdle(): void { this.reaper.sweep(); }
+  sweepIdle(): Promise<void> { return this.reaper.sweep(); }
 
   /** Setting switched away from chat: every live chat ends (E-12). */
   endAll(reason: ChatEndReason): void {

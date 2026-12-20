@@ -7,7 +7,7 @@
  */
 import type { ChatErrorCode } from "../types/chatWire";
 import type { LaunchAnswer } from "../types/launchResult";
-import { errorText, hasRefusalText } from "./chatRefusalText";
+import { errorTextWith, hasRefusalText } from "./chatRefusalText";
 import type { CopyCommandForms, ExternalTask } from "./externalApi";
 import type { TaskViewValue } from "./taskViewMode";
 
@@ -69,10 +69,23 @@ export function launchRefusalTask(err: unknown): ExternalTask | null {
   }
 }
 
+/** The `detail` sentence the server put in the body of a refused launch, or undefined. */
+export function launchRefusalDetail(err: unknown): string | undefined {
+  const message = err instanceof Error ? err.message : "";
+  const at = message.indexOf("{");
+  if (at < 0) return undefined;
+  try {
+    const body = JSON.parse(message.slice(at)) as { detail?: unknown };
+    return typeof body.detail === "string" ? body.detail : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** A failed launch in words: the chat's own texts for its refusals, the plain message for anything else. */
 export function launchErrorText(err: unknown): string {
   const code = launchRefusalCode(err);
-  return code ? errorText(code) : err instanceof Error ? err.message : String(err);
+  return code ? errorTextWith(code, launchRefusalDetail(err)) : err instanceof Error ? err.message : String(err);
 }
 
 /** What a hand-off caller (create, launch, store the commands, navigate) needs from a launch answer. */

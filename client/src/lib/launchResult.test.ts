@@ -48,6 +48,16 @@ describe("launch refusals in words", () => {
     expect(launchErrorText(new Error("boom"))).toBe("boom");
     expect(launchRefusalCode(new Error('{"error":"something_else"}'))).toBeNull();
   });
+
+  // @covers FR-01.86
+  it("too_many_chats shows the server's detail with the count; without a detail the fixed text", () => {
+    const detail = "2 chats are working and the limit is 2. Wait for one to finish or stop one, then try again.";
+    const err = new Error(`HTTP 409 /api/external/tasks/t/launch: ${JSON.stringify({ error: "too_many_chats", detail })}`);
+    expect(launchRefusalCode(err)).toBe("too_many_chats");
+    expect(launchErrorText(err)).toBe(detail);
+    expect(launchErrorText(new Error('HTTP 409 x: {"error":"too_many_chats"}'))).toMatch(/Too many chats are working at once/);
+    expect(launchErrorText(new Error('HTTP 409 x: {"error":"folder_not_trusted","detail":"leave me out"}'))).not.toContain("leave me out");
+  });
 });
 
 describe("emptyChatHint (E-16)", () => {

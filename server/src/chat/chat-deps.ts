@@ -47,4 +47,6 @@ export interface ChatDeps {
   now(): number;
   /** Idle limit in ms (E-11). */
   idleMs: number;
+  /** Most chats (processes) running at once; a start at the limit ends a resting one or is refused (unit 4c). */
+  maxProcesses: number;
 }

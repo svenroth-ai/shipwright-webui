@@ -17,7 +17,7 @@ import { ChatPermissionCard } from "./ChatPermissionCard";
 import { pendingPermission } from "./chatGroups";
 import { useImagePreviews } from "./chatImages";
 import { ChatAppearanceContext, useSharedChatAppearance } from "../../hooks/useChatAppearance";
-import { endText, errorText } from "../../lib/chatRefusalText";
+import { endText, errorText, errorTextWith } from "../../lib/chatRefusalText";
 import { useChatDraft, type DraftSnapshot } from "./useChatDraft";
 import { useChatSocket } from "./useChatSocket";
 
@@ -143,7 +143,7 @@ function ChatPaneInner({ taskId, taskState, active, place, livePlace, onUnsuppor
       setPending(null);
     }
     if (err.clientId !== undefined && err.clientId === unconfirmed?.clientId) setUnconfirmed(null);
-    setProblem({ text: err.code === "session_maybe_live_elsewhere" && afterTerminal ? AFTER_TERMINAL_TEXT : errorText(err.code), stopTerminal: err.code === "terminal_session_running", openTerminal: err.code === "folder_not_trusted" });
+    setProblem({ text: err.code === "session_maybe_live_elsewhere" && afterTerminal ? AFTER_TERMINAL_TEXT : errorTextWith(err.code, err.message), stopTerminal: err.code === "terminal_session_running", openTerminal: err.code === "folder_not_trusted" });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs per error frame (nonce); pending / unconfirmed are read as they are then
   }, [state.lastError, onUnsupported]);
 

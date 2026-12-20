@@ -12,7 +12,7 @@ describe("refusal texts", () => {
 
   // @covers FR-01.86
   it("every end reason has a text, tested against the list the server defines", () => {
-    const reasons = ["process_ended", "closed", "idle_timeout", "server_shutdown", "bypass_detected", "chat_cli_incompatible", "task_closed", "stopped", "spawn_failed", "session_switched", "view_switched"];
+    const reasons = ["process_ended", "closed", "idle_timeout", "server_shutdown", "bypass_detected", "chat_cli_incompatible", "task_closed", "stopped", "spawn_failed", "session_switched", "view_switched", "made_room", "task_taken"];
     expect(Object.keys(END_TEXT).sort()).toEqual([...reasons].sort());
     for (const r of reasons) expect(endText(r).length).toBeGreaterThan(10);
   });
@@ -54,6 +54,13 @@ describe("view switch texts (unit 4, R-8, R-14)", () => {
       expect(errorText(code)).not.toBe("The chat cannot be opened right now.");
     }
     expect(endText("view_switched")).toMatch(/switched to the terminal/);
+  });
+
+  // @covers FR-01.86
+  it("the chat limit has its own texts: made room, taken by an assistant, too many chats", () => {
+    expect(endText("made_room")).toMatch(/make room.*Send a message to continue/);
+    expect(endText("task_taken")).toMatch(/no longer run as a chat \(an assistant or another runtime took it over\)/);
+    expect(errorText("too_many_chats")).toMatch(/wait for one to finish or stop one/i);
   });
 
   // @covers FR-01.86

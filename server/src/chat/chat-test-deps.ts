@@ -52,6 +52,7 @@ export function harness(over: Partial<ExternalTask> = {}): Harness {
     env: () => ({ PATH: "x" }),
     now: () => state.clock,
     idleMs: 60_000,
+    maxProcesses: 8,
   };
   return { deps, children, calls, tasks, launched, pty, state, cwd };
 }

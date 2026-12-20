@@ -41,6 +41,7 @@ export const ERROR_TEXT: Record<ChatErrorCode, string> = {
   view_switch_needs_confirm: "Something is still running for this task (an answer or a terminal). Stop it or use the View row to switch, then try again.",
   chat_still_running: "The chat did not stop in time, so nothing was changed. Try again in a moment.",
   terminal_still_running: "The terminal session did not stop in time. Wait a moment and try again.",
+  too_many_chats: "Too many chats are working at once. Wait for one to finish or stop one, then try again.",
 };
 
 export const END_TEXT: Record<ChatEndReason, string> = {
@@ -55,6 +56,8 @@ export const END_TEXT: Record<ChatEndReason, string> = {
   spawn_failed: "Claude could not be started. Try again in a moment.",
   session_switched: "Claude switched to another session, so this chat was stopped. The task keeps its history.",
   view_switched: "This task was switched to the terminal, so the chat was stopped.",
+  made_room: "This chat was stopped to make room for another one. Send a message to continue.",
+  task_taken: "This task is no longer run as a chat (an assistant or another runtime took it over), so the chat was stopped.",
 };
 
 export const PASTE_TEXT: Record<string, string> = {
@@ -98,6 +101,13 @@ export function hasRefusalText(code: string): boolean {
 
 export function errorText(code: string): string {
   return (ERROR_TEXT as Record<string, string>)[code] ?? VIEW_SWITCH_TEXT[code] ?? FALLBACK;
+}
+/**
+ * `errorText`, except that `too_many_chats` shows the server's own sentence when there is one: it names how many chats are
+ * working. The server builds that sentence itself (no user input in it); without one the fixed text shows.
+ */
+export function errorTextWith(code: string, serverText: unknown): string {
+  return code === "too_many_chats" && typeof serverText === "string" && serverText.trim() !== "" ? serverText : errorText(code);
 }
 export function endText(reason: string | undefined): string {
   return reason ? (END_TEXT as Record<string, string>)[reason] ?? "The chat has ended." : "The chat has ended.";
