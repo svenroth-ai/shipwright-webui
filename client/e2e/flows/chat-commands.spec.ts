@@ -54,9 +54,10 @@ const say = async (page: Page, text: string) => {
   await page.getByTestId("chat-input").fill(text);
   await page.getByTestId("chat-send").click();
 };
+/** The message is in the conversation (the status is never idle between its arrival and the end of its turn), then the turn is over. */
 const idleWith = async (page: Page, users: number) => {
+  await expect(page.getByTestId("chat-user")).toHaveCount(users, { timeout: 20_000 });
   await expect(page.getByTestId("chat-pane")).toHaveAttribute("data-status", "idle", { timeout: 20_000 });
-  await expect(page.getByTestId("chat-user")).toHaveCount(users);
 };
 const names = (page: Page) => page.getByTestId("chat-command-name").allTextContents();
 const shot = async (page: Page, name: string) => {
