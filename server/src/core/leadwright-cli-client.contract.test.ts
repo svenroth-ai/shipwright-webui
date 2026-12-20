@@ -95,6 +95,9 @@ describe("Leadwright CLI contract — pinned (WU B2)", () => {
     const replyCommands = new Set(contract.reply.anyOf.map((arm) => (arm.properties as { command?: { const?: string } } | undefined)?.command?.const));
     const calls: string[][] = [
       ["state", "create", "planner"],
+      ["state", "trust-rejections", "set", "planner"],
+      ["state", "trust-rejections", "clear", "planner"],
+      ["item", "confirm-rejection", "item-1"],
       ["wake", "options", "--new"],
       ["skill", "check", "planner"],
       ["skill", "check-task", "create", "content-planner"],

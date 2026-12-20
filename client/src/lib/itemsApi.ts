@@ -154,17 +154,26 @@ export async function fetchAssistantMessages(assistantId: string): Promise<Assis
  * `POST /api/org/items/:id/approve` — `leadwright item approve <id> --if-match <rev>`, the operator's Approve (operator
  * secret on the server). `rev` is the item's revision as the list showed it: a stale one is a `conflict` and nothing runs.
  */
-export async function approveItem(itemId: string, rev: number): Promise<ItemDecisionView> {
-  const r = await fetch(`${ORG_API}/items/${encodeURIComponent(itemId)}/approve`, { ...JSON_POST, body: JSON.stringify({ rev }) });
+async function postItemDecision(itemId: string, rev: number, verb: "approve" | "confirm-rejection"): Promise<ItemDecisionView> {
+  const r = await fetch(`${ORG_API}/items/${encodeURIComponent(itemId)}/${verb}`, { ...JSON_POST, body: JSON.stringify({ rev }) });
   if (!r.ok) throw await decodeApiError(r);
   return (await r.json()) as ItemDecisionView;
 }
+
+export const approveItem = (itemId: string, rev: number) => postItemDecision(itemId, rev, "approve");
+export const confirmOutputRejection = (itemId: string, rev: number) => postItemDecision(itemId, rev, "confirm-rejection");
 
 /** `POST /api/org/items/:id/decline` — `leadwright item decline --reason --if-match <rev>`; a reason is required. */
 export async function declineItem(itemId: string, rev: number, reason: string): Promise<ItemDecisionView> {
   const r = await fetch(`${ORG_API}/items/${encodeURIComponent(itemId)}/decline`, { ...JSON_POST, body: JSON.stringify({ rev, reason }) });
   if (!r.ok) throw await decodeApiError(r);
   return (await r.json()) as ItemDecisionView;
+}
+
+export async function setRejectionTrust(id: string, approver: string, trusted: boolean, rev: number): Promise<TrustView> {
+  const r = await fetch(`${ORG_API}/leads/${encodeURIComponent(id)}/trust-rejections`, { ...JSON_POST, body: JSON.stringify({ approver, trusted, rev }) });
+  if (!r.ok) throw await decodeApiError(r);
+  return (await r.json()) as TrustView;
 }
 
 /** `POST /api/org/leads/:id/trust` — `leadwright state trust set|clear`, the operator's switch. */

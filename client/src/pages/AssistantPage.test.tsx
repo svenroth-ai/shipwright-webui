@@ -205,13 +205,16 @@ describe("AssistantPage (assistant-sessions WU 14B, AS-9)", () => {
     renderPage();
     const settings = await screen.findByTestId("assistant-settings");
     expect(within(settings).getByText("On a schedule (0 8 * * 1-5)")).toBeTruthy();
-    expect(within(settings).getByText("You")).toBeTruthy();
+    const rows = within(settings).getAllByTestId("assistant-setting");
+    expect(rows.find((row) => row.dataset.setting === "Reports to")).toHaveTextContent("You");
+    expect(rows.find((row) => row.dataset.setting === "Approved by")).toHaveTextContent("You");
     expect(within(settings).getByText("Only its own folder")).toBeTruthy();
     expect(within(settings).getByText("$20 per 7 days")).toBeTruthy();
-    // WU 9B: an Edit per setting of mockup 07 marker 1 (wakes, hands on, approved by, reads, writes, budget), all reachable by keyboard;
-    // status changes on its row (marker 3).
+    // Reporting and approval are separate edits. Status changes on its row.
     const edits = within(settings).getAllByRole("button", { name: /^Edit / });
-    expect(edits.length).toBe(6);
+    expect(edits).toHaveLength(7);
+    expect(within(settings).getByRole("button", { name: "Edit reports to" })).toBeEnabled();
+    expect(within(settings).getByRole("button", { name: "Edit approved by" })).toBeEnabled();
     expect(within(settings).getByTestId("assistant-status-deactivate")).toHaveTextContent("Make inactive");
     expect(within(settings).getByTestId("assistant-status-archive")).toHaveTextContent("Archive…");
     for (const edit of edits) expect((edit as HTMLButtonElement).disabled).toBe(false);

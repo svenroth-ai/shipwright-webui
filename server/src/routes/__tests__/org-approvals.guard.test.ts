@@ -103,6 +103,13 @@ describe("the operator guard in front of every approval route (decision 5c, plai
     expect(refusedCli.calls).toHaveLength(0);
     expect(refusedApp.audit.map((e) => [e.outcome, e.reason])).toEqual([["passed", undefined], ["refused", "sec_fetch_site_missing"]]);
 
+    const rejectTrust = scripted([]);
+    const rejectApp = app(rejectTrust.runOperatorCli, tailscale);
+    const deniedRejectionTrust = await post(rejectApp.hono, "/api/org/leads/writer/trust-rejections", { approver: "planner", trusted: true, rev: 3 }, own);
+    expect(deniedRejectionTrust.status).toBe(403);
+    expect(await deniedRejectionTrust.json()).toEqual({ error: "operator_route_refused", reason: "sec_fetch_site_missing" });
+    expect(rejectTrust.calls).toHaveLength(0);
+
     const approve = scripted([contractReply(), { stdout: itemReply("item approve"), code: 0 }]);
     expect((await post(app(approve.runOperatorCli, tailscale).hono, "/api/org/items/item-1/approve", {}, own)).status).toBe(200);
     expect(approve.calls).toHaveLength(2);

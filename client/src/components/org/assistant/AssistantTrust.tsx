@@ -18,7 +18,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { cliErrorText, assistantKeys, type AssistantPageView } from "../../../lib/assistantApi";
 import { ApiError } from "../../../lib/externalApi";
-import { setApproverTrust, type TrustView } from "../../../lib/itemsApi";
+import { ConfirmDialog } from "../../common/ConfirmDialog";
+import { setApproverTrust, setRejectionTrust, type TrustView } from "../../../lib/itemsApi";
 
 /** Plain words for a refused switch; only a validation refusal shows Leadwright's own sentence (it names assistants, never a host path). */
 export function trustErrorText(err: unknown): string {
@@ -76,11 +77,41 @@ export function AssistantTrust({ view }: { view: AssistantPageView }) {
           {trustErrorText(trust.error)}
         </p>
       )}
+      {view.trustsRejections !== undefined && <RejectionTrust view={view} approver={approver} />}
       {result?.warning != null && (
         <p className="m-0 mt-1 text-[12px] text-[var(--warn)]" role="status" data-testid="assistant-trust-warning">
           {result.warning}
         </p>
       )}
+    </div>
+  );
+}
+
+function RejectionTrust({ view, approver }: { view: AssistantPageView; approver: NonNullable<AssistantPageView["approver"]> }) {
+  const qc = useQueryClient();
+  const [review, setReview] = useState<{ rev: number; approver: string } | null>(null);
+  const mutation = useMutation({
+    mutationFn: ({ rev, approver: id, trusted }: { rev: number; approver: string; trusted: boolean }) => setRejectionTrust(view.id, id, trusted, rev),
+    onSettled: () => qc.invalidateQueries({ queryKey: assistantKeys.page(view.id) }),
+  });
+  const trusted = view.trustsRejections === true;
+  const stale = review !== null && (view.rev !== review.rev || approver.id !== review.approver);
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-2">
+      <button type="button" className="ax-btn2" role="switch" aria-checked={trusted} disabled={mutation.isPending}
+        onClick={() => trusted ? mutation.mutate({ rev: view.rev, approver: approver.id, trusted: false }) : setReview({ rev: view.rev, approver: approver.id })}>
+        Trust {approver.name}'s rejections
+      </button>
+      <span className="org-meta">{trusted ? "While it acts, it can reject outputs directly." :
+        "With updated Leadwright, rejections wait for your decision. Older versions let the approver reject directly."}</span>
+      {mutation.isError && <span role="alert">{trustErrorText(mutation.error)}</span>}
+      {review !== null && <ConfirmDialog open title="Allow direct rejections?" testId="assistant-rejection-trust"
+        text={stale ? "These settings changed. Close this dialog and review the current approver." : `While on Acts, ${approver.name} can reject ${view.name}'s outputs without asking you. You can turn this off at any time.`}
+        confirmLabel={stale ? "Close and review" : "Allow direct rejections"} keepLabel="Cancel"
+        onKeep={() => setReview(null)} onConfirm={() => {
+          setReview(null);
+          if (!stale) mutation.mutate({ ...review, trusted: true });
+        }} />}
     </div>
   );
 }

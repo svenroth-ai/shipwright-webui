@@ -16,6 +16,7 @@ import type { SchemaValidator } from "./json-schema-subset.js";
 export type LeadwrightItemKind =
   | "output_approval"
   | "assistant_approval"
+  | "assistant_rejection"
   | "watcher_answer"
   | "message"
   | "brake"
