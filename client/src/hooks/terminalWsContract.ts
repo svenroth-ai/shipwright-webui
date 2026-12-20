@@ -35,7 +35,8 @@ export type TerminalOutbound =
   | { type: "mouse"; payload: string }
   | { type: "resize"; cols: number; rows: number }
   | { type: "redraw" }
-  | { type: "resync" };
+  | { type: "resync" }
+  | { type: "take-writer" }; // a reader asks for the writer slot (FR-01.28, useTakeOver)
 
 /**
  * Payload of the inbound `backpressure` envelope. Fired when a saturation episode

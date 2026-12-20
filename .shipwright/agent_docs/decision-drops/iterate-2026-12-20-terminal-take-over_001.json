@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-20-terminal-take-over",
+  "date": "2026-12-20",
+  "section": "Iterate - feature: terminal take over",
+  "title": "A read-only terminal tab can take the writer slot with a button; the server moves it in one step",
+  "context": "The first tab that connects to a task's terminal writes and every later tab is read-only until the first closes. The operator could not continue on the phone while a tab stayed open on the computer.",
+  "decision": "A new inbound message take-writer moves the single writer slot in one synchronous step (writer-handover.ts) and tells the former writer with writer-demoted. The taker then sends its size and one redraw. The request cancels a launch the tab still had pending.",
+  "consequences": "The lock stays: one tab owns typing and size. A tab never becomes the writer by reconnecting. The read-only notice arms at once only on writer-demoted, which the socket hook counts; a role change alone must not be read as a take over.",
+  "rationale": "An explicit button keeps a background tab that reconnects after standby from taking the terminal away from the device in use.",
+  "rejected": "Removing the lock (two widths make the program redraw back and forth); the most recently opened device writes automatically; a request the writer has to grant.",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": ".shipwright/planning/iterate/2026-12-20-terminal-take-over.md",
+  "kind": "decision",
+  "supersedes_none": true
+}

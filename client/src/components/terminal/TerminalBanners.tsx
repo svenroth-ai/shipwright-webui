@@ -26,6 +26,7 @@
 import type { ReactElement } from "react";
 
 import type { ClipboardNoticeKind } from "./terminal-clipboard";
+import type { TakeOverControl } from "./useTakeOver";
 
 export const CLIPBOARD_NOTICE_TEXT: Record<ClipboardNoticeKind, string> = {
   "copy-failed": "Copy failed",
@@ -64,6 +65,8 @@ export interface TerminalBannersProps {
    */
   reconnectStalled: boolean;
   readOnly: boolean;
+  /** "Take over here" on the read-only notice (FR-01.28); the button is absent without it. */
+  takeOver?: TakeOverControl;
   showResetBanner: boolean;
   /**
    * Scrollback bytes for the reset task. When > 0 the reset banner adds a
@@ -88,6 +91,7 @@ export function TerminalBanners(props: TerminalBannersProps): ReactElement {
     reconnecting,
     reconnectStalled,
     readOnly,
+    takeOver,
     showResetBanner,
     resetScrollbackBytes,
     onDismissResetBanner,
@@ -115,10 +119,21 @@ export function TerminalBanners(props: TerminalBannersProps): ReactElement {
       ) : null}
       {readOnly ? (
         <div
-          className="-mx-2 -mt-2 mb-2 border-b border-[var(--color-border,#e0dbd4)] bg-[var(--color-warning-bg,#fff7ed)] px-3 py-1 text-[12px] text-[var(--color-warning,#9a3412)]"
+          className="-mx-2 -mt-2 mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border,#e0dbd4)] bg-[var(--color-warning-bg,#fff7ed)] px-3 py-1 text-[12px] text-[var(--color-warning,#9a3412)]"
           data-testid="embedded-terminal-readonly"
         >
-          Read-only — another tab is the active writer for this task.
+          <span>Read-only — another tab is the active writer for this task.</span>
+          {takeOver ? (
+            <button
+              type="button"
+              onClick={takeOver.run}
+              disabled={takeOver.busy}
+              className="shrink-0 rounded bg-[var(--color-warning,#9a3412)] px-2 py-0.5 font-semibold text-white hover:opacity-90 disabled:opacity-60 pointer-coarse:min-h-11 pointer-coarse:px-4 max-md:min-h-11 max-md:px-4"
+              data-testid="terminal-take-over"
+            >
+              Take over here
+            </button>
+          ) : null}
         </div>
       ) : null}
       {showResetBanner ? (

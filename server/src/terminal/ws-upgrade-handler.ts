@@ -104,7 +104,12 @@ interface WSMessageRedraw {
 interface WSMessageResync {
   type: "resync";
 }
+/** A reader tab asks for the writer slot (writer-handover.ts); answered for READERS, ignored when it already writes. */
+interface WSMessageTakeWriter {
+  type: "take-writer";
+}
 export type WSInbound =
+  | WSMessageTakeWriter
   | WSMessageData
   | WSMessageMouse
   | WSMessageResize
@@ -121,6 +126,7 @@ export function isWSInbound(v: unknown): v is WSInbound {
   }
   if (o.type === "redraw") return true;
   if (o.type === "resync") return true;
+  if (o.type === "take-writer") return true;
   return false;
 }
 
@@ -516,6 +522,12 @@ function buildLiveHandlers(
             ws.send(JSON.stringify({ type: "writer-promoted" }));
           } catch { /* ignore */ }
         },
+        // A take-over moved the slot to another tab (writer-handover.ts).
+        onDemoteToReader: () => {
+          try {
+            ws.send(JSON.stringify({ type: "writer-demoted" }));
+          } catch { /* ignore */ }
+        },
       });
 
       // Iterate v0.8.2 AC-8/AC-9: ready envelope stays SYNC to
@@ -667,6 +679,10 @@ function buildLiveHandlers(
       // reader. attach() is idempotent for same-conn since the
       // F6 fix, but getRole() is the cheaper + safer entrypoint.
       const actualRole = ctx.ptyManager.getRole(taskId, connToken);
+      if (parsed.type === "take-writer") {
+        if (actualRole !== null) ctx.ptyManager.takeWriter(taskId, connToken); // before the writer gate: it is the READER's request
+        return;
+      }
       // Reader-scroll/copy exception (iterate-2026-08-24-terminal-readonly-
       // scroll-copy) — honoured for BOTH roles, ahead of the writer gate
       // below. See WSMessageMouse for why, and isSgrMouseReport for the

@@ -16,9 +16,9 @@
  *                              {type:"read_only"}
  *                              {type:"replay_snapshot",data,cols,rows,terminalVersion} [ADR-087/089]
  *                              {type:"scrollback-meta",scrollbackBytes}
- *                              {type:"writer-promoted"} | {type:"second-attach"}
+ *                              {type:"writer-promoted"} | {type:"writer-demoted"} | {type:"second-attach"}
  *   - Outbound JSON envelope: {type:"data",payload} | {type:"resize",cols,rows}
- *                              | {type:"redraw"} | {type:"resync"}
+ *                              | {type:"redraw"} | {type:"resync"} | {type:"take-writer"}
  *   - The `ready` envelope additionally carries `terminalReset` (ADR-104)
  *     and `ptyReused` (fix-resume-guard-survives-reload) — both default
  *     to `false` when an older server omits them.
@@ -109,6 +109,8 @@ export interface UseTerminalSocketResult {
   ready: boolean;
   /** writer/reader role from the server. */
   role: TerminalRole | null;
+  /** Count of `writer-demoted` envelopes: a deliberate take over by another tab, not a reconnect. */
+  demotions: number;
   /**
    * Server-reported shell kind from the ready envelope. Used by
    * LaunchCoordinator (ADR-068-A1) to pick the correct shell-form
@@ -211,6 +213,7 @@ export function useTerminalSocket(opts: UseTerminalSocketOptions): UseTerminalSo
 
   const [ready, setReady] = useState(false);
   const [role, setRole] = useState<TerminalRole | null>(null);
+  const [demotions, setDemotions] = useState(0); // bumped ONLY by `writer-demoted`, never by a reconnect
   const [shellKind, setShellKind] = useState<TerminalReadyInfo["shellKind"] | null>(null);
   const [replayOnly, setReplayOnly] = useState<boolean | null>(null);
   const [scrollbackBytes, setScrollbackBytes] = useState<number | null>(null);
@@ -438,6 +441,10 @@ export function useTerminalSocket(opts: UseTerminalSocketOptions): UseTerminalSo
           // React.StrictMode double-mount race where the second WS opens
           // before the first close arrives and gets reader role.
           setRole("writer");
+          return;
+        }
+        if (env.type === "writer-demoted") {
+          setRole("reader"); setDemotions((n) => n + 1); // another tab took the slot over (FR-01.28)
           return;
         }
         // Iterate C (ADR-087): the legacy chunked-replay envelopes
@@ -674,6 +681,7 @@ export function useTerminalSocket(opts: UseTerminalSocketOptions): UseTerminalSo
   return {
     ready,
     role,
+    demotions,
     shellKind,
     replayOnly,
     scrollbackBytes,

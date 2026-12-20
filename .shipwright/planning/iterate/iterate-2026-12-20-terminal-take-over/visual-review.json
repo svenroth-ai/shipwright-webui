@@ -1,0 +1,44 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-20-terminal-take-over",
+    "revision": "101a8d9a517c08b77d416b3bf7a1fc1e7112dd140bb9b4e062fb9cd0366b3bc0",
+    "screens": [
+      {
+        "id": "terminal-read-only-take-over",
+        "route": "/tasks/e804dc17-1d18-4ead-a896-c1109c5b1ec3",
+        "state": "task shown as a terminal while another connection is the writer: the read-only notice with the Take over here button above the terminal",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "4d0f4c80c024ccf6b2d5041e147dadb51317e1431b7179992b29dea48deb4c44",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "03e495768ce68c22ab1469785cc7335a9277c69de4d3ec081d590d85b2783364",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "01c94242d9da1749e3f8c5c19b949aef01d7ce1b9b2a1ef6add394d6f27f248a",
+    "verdict": "approve",
+    "scope": "There is one changed screen: the read-only notice with the new 'Take over here' button. Both widths show the right state (a terminal tab while another tab is the writer). There is no design, so it is judged against AC-1, E-8 and E-9 and the page around it. The desktop shot is identical to the previous capture (same hash). The phone fix for E-9 is now visible. The states after taking over are covered by browser tests, as the scope says.",
+    "screens": {
+      "terminal-read-only-take-over": {
+        "desktop": {
+          "layout": "The notice is a single amber strip between the TERMINAL header and the terminal output. The message is on the left and the compact filled 'Take over here' button is right-aligned. There is no clipping, overlap or horizontal overflow. The Files and Info panes and the header (Launch) are unchanged. The terminal output starts directly below the strip.",
+          "usability": "The message text and the button label read clearly: amber text on cream, white on the dark orange button. The button sits at the end of the explanation, so it is easy to find and click with a mouse. It does not compete with the header's Launch, because the two have different colours and sit in different places. Under reduced motion nothing depends on animation: the notice is fully there in the static capture."
+        },
+        "phone": {
+          "layout": "The notice spans the full width below the tab bar. The message is on one line without truncation, and the button is on its own line below it, left-aligned. The button is now about 44 px high (y about 137-181), up from about 22 px. There is no horizontal overflow. The terminal output starts directly below the notice, and the scrollback toast stays at the bottom. No key bar is shown in this read-only state, so the notice covers nothing.",
+          "usability": "The button meets the 44 px touch target from E-9 and sits within thumb reach near the top. It is clearly the action of the notice and is visually separate from the header's Launch button. The label is legible white on dark orange, and the message is legible amber on cream. The notice takes about 80 px of vertical space, which leaves the terminal fully usable."
+        }
+      }
+    }
+  }
+}

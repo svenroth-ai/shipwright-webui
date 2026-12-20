@@ -72,9 +72,21 @@ export function useTerminalShellEffects(
     if (socket.ready && !prevReadyRef.current) setReadOnlyArmed(false);
     prevReadyRef.current = socket.ready;
   }, [socket.ready, setReadOnlyArmed]);
+  // `demotions` moves only on the server's `writer-demoted`. A role history cannot tell a
+  // take over from a reconnect of the writer tab (the reconnect may keep `ready` true and
+  // land as reader for a few ms before `writer-promoted`), so it is not used.
+  const prevDemotionsRef = useRef(socket.demotions);
   useEffect(() => {
+    const demoted = socket.demotions !== prevDemotionsRef.current;
+    prevDemotionsRef.current = socket.demotions;
     if (!socket.ready || socket.role !== "reader") {
       setReadOnlyArmed(false);
+      return;
+    }
+    // A demotion is a deliberate server event (another tab took over, FR-01.28), not
+    // the attach race the grace exists for: say so at once, keystrokes are dropped now.
+    if (demoted) {
+      setReadOnlyArmed(true);
       return;
     }
     const t = setTimeout(
@@ -82,7 +94,7 @@ export function useTerminalShellEffects(
       READONLY_BANNER_GRACE_MS,
     );
     return () => clearTimeout(t);
-  }, [socket.role, socket.ready, setReadOnlyArmed]);
+  }, [socket.role, socket.ready, socket.demotions, setReadOnlyArmed]);
 
   // Reconnecting-banner grace (iterate-2026-07-21) — mirrors the read-only
   // grace above. Clears the moment the socket is back, so the banner
