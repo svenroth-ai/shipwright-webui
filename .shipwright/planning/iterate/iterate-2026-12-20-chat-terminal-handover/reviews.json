@@ -89,39 +89,20 @@
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 2,
-      "findings": [
-        {
-          "severity": "medium",
-          "category": "correctness",
-          "file": "server/src/external/task-view/handover.ts",
-          "line": 140,
-          "finding": "This check also applies to the switch TO the terminal, which is the user's way out of the chat. Failure scenario: a chat child runs for task T. Leadwright's daemon then writes `claimToken`/`claimedBy` to disk outside this server; `sdk-sessions-merge.ts` takes those fields from disk. After that, (1) the client's `taskUsesChat` turns false, so the page shows the terminal pane; (2) the pty create gate still refuses a shell because a chat is live (`createRefusalOf` -> 'chat live'); (3) POST /view {view:'terminal'} answers 409 `assistant_task` at lines 140-141 and never reaches `deps.chat.endTask`. The user is stuck with no chat pane, no terminal and no switch until the chat idles out. That breaks R-6's 'A broken chat must never block the way out' and R-19a's goal ('a task the page and the pty gate treat as a terminal task can never get a chat child'). R-6 also lists 'assistant, Codex: 409' for both directions, so the code follows the letter of the spec, but for this direction it is the wrong answer. The defect predates this commit: `facts.ineligible` already refused it, and the commit only narrows the race window.",
-          "suggestion": "Apply the eligibility refusals (lines 140-141) only when view === 'chat'. For view === 'terminal', keep 404 and `task_done` and run `toTerminal`, which stores `view: 'terminal'` (harmless on an ineligible task) and ends the chat. Amend R-6 in one sentence: 'the way to the terminal refuses only a missing or closed task'. Add a test: live chat, claimToken appears, view=terminal -> 200 and chat ended.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": "client/src/hooks/useTaskView.ts",
-          "line": 84,
-          "finding": "`qc.invalidateQueries` does not reject when the refetch fails: TanStack's default `throwOnError: false` resolves and keeps the old cached data. So the `.catch` in TaskDetailPage.tsx:199 never fires for a network error. `refreshTask` then answers from the stale cached task, which still says chat, so TaskDetailPage calls `requestReload()` and shows the 'settings changed, reload' notice. The stored entry was already removed at line 210, so a reload does not type the launch either. The user is told something, but it is the wrong cause (a failed re-read, not a settings change), and acting on the notice does not recover the launch. R-18 asks the page to say that the handed-over launch could not be typed.",
-          "suggestion": "After the invalidate, check `qc.getQueryState(detailKey(taskId))?.status === 'error'` (or call `qc.fetchQuery` with `throwOnError`) and return undefined/throw. In TaskDetailPage, map that case to the existing 'launch could not be typed' notice rather than `requestReload`.",
-          "source": "code-reviewer"
-        }
-      ],
+      "findings_count": 0,
+      "findings": [],
       "provider": null,
-      "completed_at": "2026-12-20T12:31:37.570054+00:00",
+      "completed_at": "2026-12-20T12:52:23.695083+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": "structured",
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "1fa6198a382ba157075952f6e6f40ed6f0ea9826",
-      "reviewer_notes": "Checked with no finding: point 1 (null, array, scalar and invalid JSON all answer 400 `invalid_view`); point 2 (`stopResume` in the cleanup removes the VIEW_STILL_TERMINAL listener, so a late resume cannot call `scheduleReconnect` after cancel; `connect()` resets `latched`); point 4: the entry is read and removed synchronously in `finally`, so a StrictMode double effect, a re-run on the chat->terminal flip or a second dependency change finds no entry and dispatches at most once. The async dispatch goes through the scope-bound `dispatchAutoLaunch` (dropped on a task change) and the coordinator holds it until EmbeddedTerminal/useAutoLaunch consumes it on a ready writer socket (30 s timeout, reader cancel). A parallel CTA dispatch replaces the token as before. Point 5 (`ms <= 0` -> false, so the loop refuses `terminal_still_running`; an absent preflight still counts as gone). Architecture rules block in .shipwright/agent_docs/conventions.md was not read in this pass (read-onl […truncated]",
-      "payload_sha256": "1d91941bcf462c4a23ca8f60e531e2943243fc972e49cb265c60f436d717de1d",
-      "payload_reviewed_commit": "1fa6198a382ba157075952f6e6f40ed6f0ea9826",
+      "reviewed_commit": "6170e0990ec590a8f26d9c2f16dd9b96c42fbe39",
+      "reviewer_notes": "Part 1: the three rewritten assertions in server/src/test/task-view-readers.test.ts:37-39 mean the same as before. COMPARES has no g or y flag, so RegExp.test keeps no lastIndex state and toMatch/not.toMatch is the same check. Checked by hand against the regex: line 37 matches through the first alternative (about 28 characters between taskView and !==, inside the 0-60 window). Line 38 matches directly. Line 39 correctly does not match: `taskViewOf` has no word boundary after `taskView`, and the reversed alternative has no `\"chat\" !==` to anchor on. The describe-level `// @covers FR-01.86` comments added in server/src/test/task-view-shown-mirror.test.ts:43,55,76 only add tags; no test changed behaviour. Architecture rules check: I did not read .shipwright/agent_docs/conventions.md for this test-only commit, so the rules-block check did not run here; the earlier full-diff review at 1fa6198a3 covered the code. One observation for the tag gate: server/src/terminal/terminal-pre […truncated]",
+      "payload_sha256": "fd3269642438298232b7a03539289584e74550a7d5822cd018030bfcaf44ea84",
+      "payload_reviewed_commit": "6170e0990ec590a8f26d9c2f16dd9b96c42fbe39",
       "superseded": [
         {
           "review_type": "code",
@@ -416,6 +397,75 @@
           "reviewer_notes": "Checked and correct. (1) Registry behaviour and budget are unchanged. withFsRetry (project-registry-io.ts:40-52) keeps the same codes (EBUSY/EPERM/EACCES), 6 attempts and 50 to 1600 ms backoff. The new `sleep` parameter defaults to the previous setTimeout, and the three registry call sites (101, 170, 218) pass no sleep. (2) Lock hold: worst case is 50+100+200+400+800 = 1550 ms per op, so about 3.1 s for write plus rename. settingsDeps.lock is lockClaimRecordFile(p, 3) (index.ts:174) with stale 10 000 ms; proper-lockfile refreshes the lock mtime at stale/2 while held, so a 3.1 s hold cannot be stolen as stale. A contending caller with retries: 3 on proper-lockfile's default backoff waits up to about 7 s, longer than the 3.1 s hold, so it gets the lock instead of an early ELOCKED. The same 3-retry lock guards sdk-sessions and the registry, which already allowed this kind of hold. No shorter timeout found. (3) The randomUUID temp name removes the shared-temp-name race between […truncated]",
           "payload_sha256": "e89671274b1dd1edc5254fdaffbbeb7ad98b489e7eca039c735d54e0c5773deb",
           "payload_reviewed_commit": "e5ba58c5f038584d1842b6f79716cd979c800e6e"
+        },
+        {
+          "review_type": "code",
+          "status": "completed",
+          "findings_count": 2,
+          "findings": [
+            {
+              "severity": "medium",
+              "category": "correctness",
+              "file": "server/src/external/task-view/handover.ts",
+              "line": 140,
+              "finding": "This check also applies to the switch TO the terminal, which is the user's way out of the chat. Failure scenario: a chat child runs for task T. Leadwright's daemon then writes `claimToken`/`claimedBy` to disk outside this server; `sdk-sessions-merge.ts` takes those fields from disk. After that, (1) the client's `taskUsesChat` turns false, so the page shows the terminal pane; (2) the pty create gate still refuses a shell because a chat is live (`createRefusalOf` -> 'chat live'); (3) POST /view {view:'terminal'} answers 409 `assistant_task` at lines 140-141 and never reaches `deps.chat.endTask`. The user is stuck with no chat pane, no terminal and no switch until the chat idles out. That breaks R-6's 'A broken chat must never block the way out' and R-19a's goal ('a task the page and the pty gate treat as a terminal task can never get a chat child'). R-6 also lists 'assistant, Codex: 409' for both directions, so the code follows the letter of the spec, but for this direction it is the wrong answer. The defect predates this commit: `facts.ineligible` already refused it, and the commit only narrows the race window.",
+              "suggestion": "Apply the eligibility refusals (lines 140-141) only when view === 'chat'. For view === 'terminal', keep 404 and `task_done` and run `toTerminal`, which stores `view: 'terminal'` (harmless on an ineligible task) and ends the chat. Amend R-6 in one sentence: 'the way to the terminal refuses only a missing or closed task'. Add a test: live chat, claimToken appears, view=terminal -> 200 and chat ended.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "client/src/hooks/useTaskView.ts",
+              "line": 84,
+              "finding": "`qc.invalidateQueries` does not reject when the refetch fails: TanStack's default `throwOnError: false` resolves and keeps the old cached data. So the `.catch` in TaskDetailPage.tsx:199 never fires for a network error. `refreshTask` then answers from the stale cached task, which still says chat, so TaskDetailPage calls `requestReload()` and shows the 'settings changed, reload' notice. The stored entry was already removed at line 210, so a reload does not type the launch either. The user is told something, but it is the wrong cause (a failed re-read, not a settings change), and acting on the notice does not recover the launch. R-18 asks the page to say that the handed-over launch could not be typed.",
+              "suggestion": "After the invalidate, check `qc.getQueryState(detailKey(taskId))?.status === 'error'` (or call `qc.fetchQuery` with `throwOnError`) and return undefined/throw. In TaskDetailPage, map that case to the existing 'launch could not be typed' notice rather than `requestReload`.",
+              "source": "code-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-20T12:31:37.570054+00:00",
+          "disposition": null,
+          "recorded_by": "code-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": null,
+          "model_tier": "opus",
+          "verdict": "pass",
+          "reviewed_commit": "1fa6198a382ba157075952f6e6f40ed6f0ea9826",
+          "reviewer_notes": "Checked with no finding: point 1 (null, array, scalar and invalid JSON all answer 400 `invalid_view`); point 2 (`stopResume` in the cleanup removes the VIEW_STILL_TERMINAL listener, so a late resume cannot call `scheduleReconnect` after cancel; `connect()` resets `latched`); point 4: the entry is read and removed synchronously in `finally`, so a StrictMode double effect, a re-run on the chat->terminal flip or a second dependency change finds no entry and dispatches at most once. The async dispatch goes through the scope-bound `dispatchAutoLaunch` (dropped on a task change) and the coordinator holds it until EmbeddedTerminal/useAutoLaunch consumes it on a ready writer socket (30 s timeout, reader cancel). A parallel CTA dispatch replaces the token as before. Point 5 (`ms <= 0` -> false, so the loop refuses `terminal_still_running`; an absent preflight still counts as gone). Architecture rules block in .shipwright/agent_docs/conventions.md was not read in this pass (read-onl […truncated]",
+          "payload_sha256": "1d91941bcf462c4a23ca8f60e531e2943243fc972e49cb265c60f436d717de1d",
+          "payload_reviewed_commit": "1fa6198a382ba157075952f6e6f40ed6f0ea9826"
+        }
+      ],
+      "misfit_verdicts": [
+        {
+          "kind": "verdict",
+          "scope": "client/src/components/external/TaskCenterPane.chatslot.test.tsx::falling back to the terminal with place and portal unmounting in one commit does not throw::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/src/components/external/TaskDetailHeader/chatMode.test.tsx::a terminal answer to Start in chat view falls back to the terminal (stale view, E-3)::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/src/lib/launchResult.test.ts::a terminal answer in chat view falls back to the terminal and asks the caller to dispatch::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/src/pages/TaskDetailPage.chat.test.tsx::in chat mode a pending launch that carries commands means the server answered terminal: the page falls back to the terminal and hands it over (E-3)::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/terminal/terminal-prewarm-chat.test.ts::a stored action whose template the chat cannot reproduce launches in the terminal, so the prewarm is allowed; a reproducible one is refused::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/terminal/terminal-prewarm-chat.test.ts::a task whose folder is a subfolder of the project launches in the terminal, so the prewarm is allowed (review round 3)::FR-01.86",
+          "reason_code": "accept"
         }
       ]
     },
