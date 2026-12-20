@@ -21,7 +21,7 @@ describe("when the list opens", () => {
 describe("what matches and in which order", () => {
   // @covers FR-01.86
   it("a bare slash offers every command by name", () => {
-    expect(names("/")).toEqual(["Deploy", "compact", "context", "my-context", "plug:cmd", "review"]);
+    expect(names("/")).toEqual(["compact", "context", "Deploy", "my-context", "plug:cmd", "review"]);
   });
 
   // @covers FR-01.86
@@ -47,5 +47,20 @@ describe("a pick", () => {
   // @covers FR-01.86
   it("is a slash, the name and one space", () => {
     expect(pickedText(cmd("compact"))).toBe("/compact ");
+  });
+});
+
+describe("the order is case-insensitive and an exact match comes first", () => {
+  const PAIR = [cmd("Review-PR"), cmd("review"), cmd("my-Review"), cmd("review-b")];
+
+  // @covers FR-01.86
+  it("typing /review puts review first (exact, ignoring case), then the names that start with it, then those that contain it", () => {
+    expect(matchCommands("/review", PAIR).map((c) => c.name)).toEqual(["review", "review-b", "Review-PR", "my-Review"]);
+    expect(matchCommands("/REVIEW", PAIR).map((c) => c.name)[0]).toBe("review");
+  });
+
+  // @covers FR-01.86
+  it("names that differ only in case keep a stable order (the plain name breaks the tie)", () => {
+    expect(matchCommands("/", [cmd("b"), cmd("B"), cmd("a")]).map((c) => c.name)).toEqual(["a", "B", "b"]);
   });
 });

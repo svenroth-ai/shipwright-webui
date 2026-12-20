@@ -85,7 +85,31 @@ describe("a message is confirmed exactly once (E-10)", () => {
   });
 
   // @covers FR-01.86
-  it("an interrupt while a message is queued: the CLI never replays it, a new message is replayed and confirmed, nothing waits forever and nothing is confirmed twice", () => {
+  it("an interrupt while a message is queued (probe, CLI 2.1.353): the queued message keeps waiting through the interrupted result and is confirmed at its own replay; the interrupted line confirms nothing", () => {
+    const s = session();
+    s.addUserMessage("A");
+    feed(s, initLine(), { type: "system", subtype: "status", status: "requesting" }, replay("A"));
+    s.addUserMessage("B"); // written while A's turn streams
+    const wire = JSON.parse(s.interrupt()) as { request_id: string; request: { subtype: string } };
+    expect(wire.request.subtype).toBe("interrupt");
+    const itemsBefore = s.items.length;
+    feed(s,
+      { type: "control_response", response: { subtype: "success", request_id: wire.request_id, response: { still_queued: [] } } },
+      { type: "user", message: { role: "user", content: [{ type: "text", text: "[Request interrupted by user]" }] }, parent_tool_use_id: null },
+      resultLine({ subtype: "error_during_execution", is_error: true, queued_turn_count: 0 }));
+    expect(queuedIds(s)).toEqual(["B"]); // queued_turn_count 0 is no signal: B is still to run
+    expect(s.items.length).toBe(itemsBefore); // the interrupted line made no item
+    feed(s, initLine(), { type: "system", subtype: "status", status: "requesting" });
+    expect(queuedIds(s)).toEqual(["B"]);
+    feed(s, replay("B"));
+    expect(queuedIds(s)).toEqual([]);
+    feed(s, assistantLine("answer for B"), resultLine());
+    expect(userItems(s).map((u) => [u.text, u.queued === true])).toEqual([["A", false], ["B", false]]);
+    expect(s.meta()).toMatchObject({ status: "idle", unknownLines: 0 });
+  });
+
+  // @covers FR-01.86
+  it("a message that is never replayed loses its waiting flag when the replay of a later message matches", () => {
     const s = session();
     s.addUserMessage("A");
     feed(s, initLine(), replay("A"));
@@ -137,6 +161,26 @@ describe("a message is confirmed exactly once (E-10)", () => {
     feed(s, initLine(), replay("A"));
     s.addUserMessage("lost one");
     s.addUserMessage("/my-skill topic");
+    feed(s, resultLine(), initLine(), replay("<command-message>my-skill</command-message>\n<command-name>/my-skill</command-name>\n<command-args>topic</command-args>"));
+    expect(queuedIds(s)).toEqual([]);
+  });
+
+  // @covers FR-01.86
+  it("a second replay that matches nothing inside a turn that already confirmed a message changes nothing", () => {
+    const s = session();
+    s.addUserMessage("A");
+    feed(s, initLine(), replay("A"));
+    s.addUserMessage("B");
+    feed(s, replay("something odd"));
+    expect(queuedIds(s)).toEqual(["B"]);
+  });
+
+  // @covers FR-01.86
+  it("the command form is matched ignoring case: /My-Skill typed, /my-skill echoed", () => {
+    const s = session();
+    s.addUserMessage("A");
+    feed(s, initLine(), replay("A"));
+    s.addUserMessage("/My-Skill topic");
     feed(s, resultLine(), initLine(), replay("<command-message>my-skill</command-message>\n<command-name>/my-skill</command-name>\n<command-args>topic</command-args>"));
     expect(queuedIds(s)).toEqual([]);
   });

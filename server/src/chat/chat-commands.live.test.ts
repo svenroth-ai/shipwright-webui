@@ -174,6 +174,15 @@ describe.skipIf(!liveTestsRequested())("LIVE: the claude CLI keeps the command p
       child.send(encodeInitialize("probe-init-resume")); // the manager writes it first, before the first message
       const events = await local(child, "/context");
       expect(initOf(events)?.sessionId, "resume: the start line's session id is the pre-bound one").toBe(sessionId);
+      // One real model turn after initialize, and a permission request that is denied: it must still arrive in this mode.
+      let asked = false;
+      const turn = await child.turn("resume turn", encodeUserMessage("Create a file nope-resume.txt in the current folder containing: no. Use the Write tool."), (r) => {
+        if (r.toolName === "Write") asked = true;
+        return encodeDeny(r.requestId, "The user denied this tool call.");
+      }, undefined, TURN_MS);
+      expect(initOf(turn)?.sessionId, "resume: the start line of a model turn still carries the bound id").toBe(sessionId);
+      expect(asked, "the permission request still arrives after initialize").toBe(true);
+      expect(existsSync(path.join(work, "nope-resume.txt"))).toBe(false);
     } finally {
       child.kill();
     }
@@ -186,6 +195,9 @@ describe.skipIf(!liveTestsRequested())("LIVE: the claude CLI keeps the command p
       child.send(encodeInitialize("probe-init-fork")); // the manager writes it first, before the first message
       const events = await local(child, "/context");
       expect(initOf(events)?.sessionId, "fork: the start line's session id is the pre-bound one").toBe(forkId);
+      const turn = await child.turn("fork turn", encodeUserMessage("Reply with exactly: OK"), deny, undefined, TURN_MS);
+      expect(initOf(turn)?.sessionId, "fork: the start line of a model turn still carries the bound id").toBe(forkId);
+      expect(resultOf(turn).subtype).toBe("success");
     } finally {
       child.kill();
     }

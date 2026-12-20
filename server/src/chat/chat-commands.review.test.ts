@@ -189,3 +189,26 @@ describe("the start line's terminal-only names (AC-5)", () => {
     expect(readTerminalNames("x")).toEqual([]);
   });
 });
+
+describe("the folder memory and terminal-only names (AC-5)", () => {
+  // @covers FR-01.86
+  it("a sibling that adopts the folder's list does not offer a name the first chat dropped as terminal-only, whichever came first", async () => {
+    for (const startLineFirst of [false, true]) {
+      const h = harness();
+      const mgr = new ChatManager(h.deps);
+      const first = mgr.attach("t1", () => undefined).session;
+      await sendAs(mgr, "t1", { type: "send", text: "hello" });
+      const child = h.children[0]!;
+      const start = () => child.line(initLine({ terminal_slash_commands: ["color"] }));
+      const respond = () => child.line({ type: "control_response", response: { subtype: "success", request_id: initId(child), response: { commands: [...COMMANDS, { name: "color", description: "terminal only" }] } } });
+      if (startLineFirst) { start(); respond(); } else { respond(); start(); }
+      await tick();
+      expect((first.snapshot() as { commands?: { name: string }[] }).commands?.map((c) => c.name)).not.toContain("color");
+      h.tasks.set("t2", makeTask({ taskId: "t2", sessionUuid: "22222222-2222-4333-8444-555555555555" }, h.cwd));
+      let snap: ChatServerFrame | undefined;
+      mgr.attach("t2", (f) => { snap ??= f; });
+      const names = (snap as { commands?: { name: string }[] } | undefined)?.commands?.map((c) => c.name);
+      expect(names).toEqual(["context", "my-skill"]);
+    }
+  });
+});

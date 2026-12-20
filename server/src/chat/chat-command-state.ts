@@ -52,20 +52,26 @@ export class CommandState {
     this.raw = next;
     this.clearNames = next.clearNames;
     this.apply();
-    if (learned) this.onLearned?.(next);
+    if (learned) this.publish();
+  }
+
+  /** The folder remembers the list as offered HERE (terminal-only names already dropped), so a sibling adopting it never offers them. */
+  private publish(): void {
+    if (this.raw) this.onLearned?.({ commands: this.commands, clearNames: this.raw.clearNames });
   }
 
   /** The start line's terminal-only names: dropped from what is offered, whichever of the two arrives first. */
   setTerminal(names: readonly string[]): void {
     this.terminal = new Set(names);
-    this.apply();
+    if (this.apply() && this.own) this.publish(); // the start line came after the answer: correct what the folder remembers
   }
 
-  private apply(): void {
+  private apply(): boolean {
     const next = (this.raw?.commands ?? []).filter((c) => !this.terminal.has(c.name.toLowerCase()));
-    if (JSON.stringify(next) === JSON.stringify(this.commands)) return;
+    if (JSON.stringify(next) === JSON.stringify(this.commands)) return false;
     this.commands = next;
     this.changed(next);
+    return true;
   }
 
   /** A session without a list of its own adopts the folder's current one (through `set`: a change goes out as a frame). */

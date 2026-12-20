@@ -232,9 +232,11 @@ describe.skipIf(!liveTestsRequested())("LIVE: the claude CLI keeps the stream-js
   it("step 10: a slash command sent as the first user message is executed as a command", async () => { // @covers FR-01.86
     const slash = spawnChild(randomUUID(), "chat contract slash");
     try {
+      slash.send(encodeInitialize("slash-init")); // as the manager does: initialize first, the message right behind it, no waiting for the answer
       const events = await slash.turn("slash command", encodeUserMessage("/chat-contract-ping"), denyUnexpected, undefined, TURN_MS);
       expect(resultOf(events).subtype).toBe("success");
       expect(assistantText(events), "the command's own instruction was followed").toMatch(/PONGCMD/);
+      expect((await slash.controlResponse("slash-init", 60_000)).ok, "the initialize answer still arrives").toBe(true);
       record("slash-command", slash, 0);
     } finally {
       slash.kill();
@@ -251,12 +253,14 @@ describe.skipIf(!liveTestsRequested())("LIVE: the claude CLI keeps the stream-js
     writeFileSync(path.join(plugin, "commands", "mark.md"), "---\ndescription: chat contract marker\nargument-hint: <flag> <brief>\n---\nReply with exactly the single word NAMESPACEDCMD followed by the arguments you received: $ARGUMENTS. No tools.\n");
     const slash = spawnChild(randomUUID(), "chat contract namespaced", [plugin]);
     try {
+      slash.send(encodeInitialize("slash-init-ns")); // initialize first, the message right behind it
       const events = await slash.turn("namespaced slash command", encodeUserMessage("/ctplug:mark --auto Fix the widget label in one line"), denyUnexpected, undefined, TURN_MS);
       expect(resultOf(events).subtype).toBe("success");
       const text = assistantText(events);
       expect(text, "the command's own instruction was followed").toMatch(/NAMESPACEDCMD/);
       expect(text, "the argument and the brief reached the command").toMatch(/--auto/);
       expect(text).toMatch(/widget label/);
+      expect((await slash.controlResponse("slash-init-ns", 60_000)).ok, "the initialize answer still arrives").toBe(true);
       record("slash-command-namespaced", slash, 0);
     } finally {
       slash.kill();
