@@ -2,7 +2,7 @@
 
 - **Run:** iterate-2026-12-20-chat-history-after-restart
 - **Type:** feature · **Complexity:** small (risk flag from the classifier: touches_auth, message-only; code review is mandatory) · **Spec impact:** MODIFY FR-01.86 (task chat)
-- **Status:** in progress
+- **Status:** built, reviewed, verified
 
 ## Problem
 
@@ -49,6 +49,17 @@ Paging back to older messages, restoring answerable cards, the limit on chat pro
 ## Confidence Calibration
 
 - **Boundaries touched:** Claude's session JSONL (read), the chat WebSocket snapshot.
-- **Empirical probes run:** (filled at the end)
-- **Test Completeness Ledger:** (filled at the end)
-- **Confidence-pattern check:** (filled at the end)
+- **Empirical probes run:** the builder read real session files read-only for the line shapes (command wrappers, bash input and output, task notices, system local_command lines, compact_boundary); a full parallel browser run exposed that a slow first read left the chat without the earlier conversation, which led to the retry.
+- **Test Completeness Ledger:** six behaviours, one per acceptance criterion, all tested (unit tests in server/src/chat for mapping, loader, retry and manager wiring; browser flow chat-history-after-restart.spec.ts and the E-24 flow in chat-pane.spec.ts); none untestable.
+- **Confidence-pattern check:** depth: four code review rounds, the third a reject of the first retry design; breadth: line shapes checked against real files, but no live CLI contract test and nothing reads more than the tail through the real file read.
+
+## Departures and notes
+
+- Beyond the plan: a read that fails or runs into the limit is tried again by the server (at most two timer reads per entry, a longer limit for a retry after a failure), and a page that attaches after a failed or empty read reads once more. A loaded conversation is final and is never read again. Reason: under load the first read missed its 3 s limit and the open page never recovered.
+- A start waits only for a read with the normal limit, never for a retry read.
+- An interrupted request appears as an info notice, not as a user message.
+- A message sent from the chat with images shows its text and the image names; the local paths are removed.
+- Wrapper lines a terminal session writes (bash output, task notices, memory notes, local command output) are not shown; bash input shows as `!command`.
+- Not changed: `core/session-watcher.ts` still answers a failed stat of the matched file like a missing file; the one timer read after an empty first read covers it.
+- Known limits: no paging back beyond the most recent part; a user who types while the warning is shown does not get the earlier conversation until the chat session ends; a conversation continued meanwhile in an outside terminal appears only after the chat session ends.
+- One existing test was retitled in chat-history.test.ts (the cut notice now also appears when nothing in the tail could be read).
