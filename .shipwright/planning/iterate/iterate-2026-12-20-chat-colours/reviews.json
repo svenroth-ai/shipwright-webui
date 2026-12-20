@@ -30,30 +30,27 @@
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 1,
-      "findings": [
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": "CHANGELOG-unreleased.d/Fixed/iterate-2026-12-20-chat-colours_001.md",
-          "line": 1,
-          "finding": "The Fixed bullet says tables, headings, inline code and links in a reply or a plan card are readable in both the dark and the light chat. The spec's Reviews section (line 79) records that defect as code review round 1 of this same iterate: it appeared only once the dark chat existed and was fixed before the iterate finished. Users never saw it, so the release notes may report a fix nobody experienced. This holds unless the Mission place (.on-photo) already drew chat Markdown unreadably before this iterate. That cannot be checked from the code at this head.",
-          "suggestion": "Judgement call for the operator. If the defect never shipped, fold the sentence into Changed/_001 as part of the new look and delete the Fixed drop. If it did exist in the Mission place before, keep the drop and name that place.",
-          "source": "code-reviewer"
-        }
-      ],
+      "findings_count": 0,
+      "findings": [],
       "provider": null,
-      "completed_at": "2026-12-20T15:04:01.760928+00:00",
+      "completed_at": "2026-12-20T15:04:02.378826+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": "structured",
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "be0e73b61eef1b045defadf9a20abbe3c8587792",
-      "reviewer_notes": "1) Code at this head vs spec. No iterate code changed after round 2 (4fff5938c), and what I re-read still matches the spec. chat-tokens.css holds exactly two blocks, dark and light, with the table's values. chat.css reads only --chat-* colours (comment-stripped hex fence in ChatPane.test.tsx:276, property fence in chat-colours.contrast.test.ts:155-157). The reading column and the dock are capped at 700 px (chat.css:25, 107). The tool line is 12 px muted text with a chevron and no dot (chat.css:55). A running group shows its words in ink and pulses only the chevron, and only under no-preference (chat.css:57-60). A failed group uses the error colour (chat.css:61). The user bubble is --chat-bubble with ink text (chat.css:30), and the queued bubble is dashed without any opacity change. The code block is dark in both variants and has a border (chat.css:173-177). Plus and microphone are 20 px icons in 32 px targets, 44 px on touch (ChatComposer.tsx:165-167, chat.css:125, 184). T […truncated]",
-      "payload_sha256": "a6c5fad5f26703850ab3ddcdb5838054dab7ecd964642222b9ff903f63a5c850",
-      "payload_reviewed_commit": "be0e73b61eef1b045defadf9a20abbe3c8587792"
+      "reviewed_commit": "e26e87ab292bf2c080f60be03b6150a06e4fc747",
+      "reviewer_notes": "1) Earlier finding closed. Searching the worktree for CHANGELOG-unreleased.d/**/iterate-2026-12-20-chat-colours* returns only Changed/iterate-2026-12-20-chat-colours_001.md and Changed/iterate-2026-12-20-chat-colours_002.md, so Fixed/_001 is gone. Without a shell I could not run git; that this deletion is the only change since be0e73b61 is taken from your `git diff --name-only`.\n2) Changed/_001 is still accurate against the code. It says the chat is dark by default with a graded light variant (chat-tokens.css:9-34) and follows the Appearance setting under Settings, Terminal (TerminalSettingsCard.tsx:141-144, resolveAppearanceNow.ts). It says the user's message is a neutral grey bubble (chat.css:30), tool and command lines are small grey text without a dot (chat.css:55), and the pills show no arrow (ChatChips.tsx:33-34, 50-51).\n3) Changed/_002 is still accurate. modelLabel builds family and version from the reported id by pattern (chatModelMode.ts:49-59), and the tests chec […truncated]",
+      "payload_sha256": "231f9ed0dc500c4ddbf54e718bd6b15920c79ea626a86a40e20c11df768c95a6",
+      "payload_reviewed_commit": "e26e87ab292bf2c080f60be03b6150a06e4fc747",
+      "misfit_verdicts": [
+        {
+          "kind": "verdict",
+          "scope": "client/src/components/chat/ChatPane.test.tsx::feed and field sit in a reading column of at most 900 px, controls are 44 px on touch, and the sheet uses tokens only::FR-01.86",
+          "reason_code": "accept"
+        }
+      ]
     },
     "doubt": {
       "review_type": "doubt",
