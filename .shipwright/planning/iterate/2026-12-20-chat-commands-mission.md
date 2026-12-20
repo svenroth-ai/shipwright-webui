@@ -181,3 +181,11 @@ Accepted and known:
 - How the CLI replays a message with an attached image is not recorded; the matcher then falls back to the oldest message.
 - Typing a name that is itself a complete command and pressing Enter picks it first; a second Enter sends.
 - A project command named `new` or `reset` cannot be sent from the chat.
+
+## External Code Review on the final state (two models: one approve-with-notes, one revise)
+
+- **Fixed:** a long command name ran into the kind label on a phone. The name now gets the space first and ends in an ellipsis; the label never shrinks; the full name is the element's title. Browser test at phone size.
+- **Accepted, not changed:** between the `initialize` answer and the first start line a name the CLI lists as terminal-only but does not mark as built-in could be offered for a moment. With CLI 2.1.353 every terminal-only name is a built-in, which the filter never offers.
+- **Accepted, not changed:** a local command queued behind a running turn keeps its waiting label until the next confirmed message when the CLI's result line does not name the command. The observed CLI names it.
+- **Rebutted:** a no-break space after the clearing command bypasses the refusal. The check splits on JavaScript white space, which includes it; the adversarial review tried exactly this input.
+- **Accepted, not changed:** a retried send of a refused clearing command shows the refusal again.
