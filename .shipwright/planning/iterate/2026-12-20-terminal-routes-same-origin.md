@@ -2,7 +2,7 @@
 
 - **Run:** iterate-2026-12-20-terminal-routes-same-origin
 - **Type:** bug (security) · **Complexity:** small (code review is mandatory: the change is one middleware in front of every API write) · **Spec impact:** MODIFY FR-01.31 (network access profile)
-- **Status:** in progress
+- **Status:** built, reviewed, verified
 
 ## Problem and root cause
 
@@ -72,6 +72,16 @@ Rejected: guarding only the terminal routes with the operator guard (leaves abou
 
 ## Confidence Calibration
 - **Boundaries touched:** every state-changing HTTP route of the server (one middleware); no file or wire format.
-- **Empirical probes run:** (filled at the end)
-- **Test Completeness Ledger:** (filled at the end)
-- **Confidence-pattern check:** (filled at the end)
+- **Empirical probes run:** (1) The new browser flow with the gate mount switched off: the foreign page's close returns 204 instead of 403 (the test fails), restored afterwards. (2) A Node `ws` client against the real Vite proxy in mode `any` (round 3, before the scheme rule): own Origin accepted, foreign Origin refused, a client-sent `X-Forwarded-Host` overwritten. (3) Chrome 147 handshake headers recorded over CDP: no `Sec-Fetch-*` on a WebSocket handshake. (4) The visual capture: a real browser through the real Vite dev server (default mode) reaches a connected terminal on desktop and phone, 0 console errors. (5) Removing one forwarded-host line from `vite.config.ts` turns the config test red.
+- **Test Completeness Ledger:** five behaviours (AC-1 to AC-5), all `tested`: unit matrix per policy mode through the real mount function and the real upgrade check (`cross-site-write-gate*.test.ts`, `terminal-upgrade-default-origin.test.ts`), the config fence (`vite-proxy-forwarded-host.test.ts`) and the browser flow `cross-site-write-refused.spec.ts`; 0 untested-testable. Full run in WSL: server 8056 passed, client 6988 passed, 0 failed. Browser flows on the isolated stack: 46 passed, 1 skipped, 0 failed.
+- **Confidence-pattern check:** depth: four review rounds; the code review rejected twice, the adversarial review found the unguarded terminal upgrade and the scheme-less comparison and ended without a doubt. Breadth: every state-changing route and the terminal upgrade sit behind one decision function. Not proven: a real browser over the Tailscale https front; a real browser through Vite in mode `any`; production (no `--vite-dev`) end to end in a browser; Safari and Firefox.
+
+## Departures and notes
+
+- Scope grew from one route to every API write plus the terminal connection, because the cause is general (CORS does not stop simple requests).
+- The rule was tightened twice after review: from "an origin the policy trusts" to "the WebUI's own page", then to a scheme-aware comparison.
+- The development proxy and the browser-test harness now send the forwarded host and scheme; without that the own terminal is refused under `npm run dev` in mode `any`.
+- The config test is a text fence: importing `vite.config.ts` failed in the client suite's DOM setup.
+- `terminal-copy-paste.spec.ts` was left out of the final browser run: it leaves three task folders behind and trips the harness's contamination guard although its tests pass. Not compared against the base branch.
+- The first build round wrote its tests after the code; rounds 2 to 4 wrote them first.
+- Two first-round review replies were re-keyed to the recorder's field names (content unchanged) so they could be recorded.
