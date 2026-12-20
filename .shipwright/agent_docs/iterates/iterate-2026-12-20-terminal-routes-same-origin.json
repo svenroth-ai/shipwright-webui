@@ -1,0 +1,61 @@
+{
+  "run_id": "iterate-2026-12-20-terminal-routes-same-origin",
+  "date": "2026-12-20T21:00:00.638125Z",
+  "event_at": "2026-12-20T18:53:13.947733+00:00",
+  "type": "bug",
+  "complexity": "small",
+  "branch": "iterate/terminal-routes-same-origin",
+  "spec": ".shipwright/planning/iterate/2026-12-20-terminal-routes-same-origin.md",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-20-terminal-routes-same-origin",
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": [],
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "Given a web page of an origin the server does not trust, when it sends a state-changing request to the API (for example ending a task's terminal session), then the request is refused with 403 before anything changes, and the terminal session keeps running.",
+        "disposition": "tested",
+        "evidence": "server/src/lib/cross-site-write-gate.test.ts (per-mode matrix, AC-1 and E-5) + client/e2e/flows/cross-site-write-refused.spec.ts: passed"
+      },
+      {
+        "behavior": "Given the WebUI's own pages (on this computer, through the development server, or over the configured remote access), when they send state-changing requests, then everything works as before.",
+        "disposition": "tested",
+        "evidence": "cross-site-write-gate.shapes.test.ts + cross-site-write-gate.proto.test.ts + client/src/test/vite-proxy-forwarded-host.test.ts + the own-page half of cross-site-write-refused.spec.ts: passed"
+      },
+      {
+        "behavior": "Given a local program that sends no browser headers, when it calls a state-changing route, then the call works as before.",
+        "disposition": "tested",
+        "evidence": "cross-site-write-gate.test.ts (no Origin and no Sec-Fetch-Site passes, per mode): passed"
+      },
+      {
+        "behavior": "Given a server that is set to trust every origin, when a page of another origin sends a state-changing request, then it is refused, and the WebUI's own page still works, also over plain http.",
+        "disposition": "tested",
+        "evidence": "cross-site-write-gate.test.ts and .proto.test.ts under mode any (foreign origin refused, own page over plain http passes): passed"
+      },
+      {
+        "behavior": "Given a web page that is not the WebUI's own page, also one on another port of this computer or on another *.ts.net host, when it opens the terminal connection of a task or sends a state-changing request, then it is refused; the WebUI's own terminal keeps working on this computer, through the development server and over the configured remote access.",
+        "disposition": "tested",
+        "evidence": "cross-site-write-gate.ws.test.ts + terminal-upgrade-default-origin.test.ts + .proto.test.ts + the other-local-port half of cross-site-write-refused.spec.ts: passed"
+      }
+    ],
+    "counts": {
+      "testable": 5,
+      "tested": 5,
+      "untestable": 0,
+      "untested_testable": 0
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "runner": "npm.cmd --prefix client run test:e2e:chromium -- e2e/flows/cross-site-write-refused.spec.ts e2e/flows/73-embedded-terminal.spec.ts e2e/flows/83-v0.8.7-scrollback-hygiene.spec.ts e2e/flows/terminal-history-clear.spec.ts e2e/flows/chat-terminal-handover.spec.ts e2e/flows/chat-start.spec.ts e2e/flows/35-no-chat-panel.spec.ts e2e/flows/74-auto-launch-disk-persistence.spec.ts e2e/flows/77-terminal-reconnect-after-outage.spec.ts e2e/flows/v0-9-6-live-pty-replay.spec.ts",
+    "exit_code": 0,
+    "tests_run": 47,
+    "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\terminal-routes-same-origin\\.shipwright\\runs\\iterate-2026-12-20-terminal-routes-same-origin\\surface_verification.log",
+    "timestamp": "2026-12-20T20:54:58.020Z",
+    "attempts": 1
+  }
+}

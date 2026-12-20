@@ -1,0 +1,1 @@
+A web page that is not the WebUI itself can no longer change anything through the API or open a task's terminal: such requests are refused with 403, also from another port of this computer, from another ts.net host and when the server is set to trust every origin.

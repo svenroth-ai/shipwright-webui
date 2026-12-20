@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-20-terminal-routes-same-origin",
+  "date": "2026-12-20",
+  "section": "Iterate - bug: writes from a foreign web page are refused",
+  "title": "State-changing API requests and the terminal connection are accepted only from the WebUI's own page",
+  "context": "CORS was the only cross-origin defence and does not stop simple requests, so any web page could send body-less or text/plain writes to about 95 routes, for example ending a terminal session. The terminal WebSocket accepted every origin the policy trusts, including other local ports and other ts.net hosts.",
+  "decision": "One gate (server/src/lib/cross-site-write-gate.ts) in front of every /api write and the terminal upgrade: a request with browser headers passes only with Sec-Fetch-Site same-origin, or when its Origin is an own origin or equals scheme, host and port of Host (scheme from X-Forwarded-Proto, http when absent). Requests without browser headers pass. X-Forwarded-Host counts only under --vite-dev, and the dev proxy overwrites it.",
+  "consequences": "A foreign page gets 403 cross_site_write_refused before anything changes. The terminal routes refuse every upgrade when no origin check is wired. A front that sends no X-Forwarded-Proto loses the terminal unless its origin is an own origin. Open: DNS rebinding under mode any over plain http, and the skill-check GET that starts a check process.",
+  "rationale": "The cause is general, so one decision function for all writes is safer than a guard per route, and the own-page rule also closes the paths that a trusted-origin rule left open.",
+  "rejected": "Guarding only the close route; trusting every origin the CORS policy trusts; requiring a custom header on every client call; per-route operator guards on 95 routes.",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": ".shipwright/planning/iterate/2026-12-20-terminal-routes-same-origin.md",
+  "kind": "decision",
+  "supersedes_none": true
+}
