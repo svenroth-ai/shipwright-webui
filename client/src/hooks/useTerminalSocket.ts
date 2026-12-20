@@ -16,9 +16,9 @@
  *                              {type:"read_only"}
  *                              {type:"replay_snapshot",data,cols,rows,terminalVersion} [ADR-087/089]
  *                              {type:"scrollback-meta",scrollbackBytes}
- *                              {type:"writer-promoted"} | {type:"second-attach"}
+ *                              {type:"writer-promoted"} | {type:"writer-demoted"} | {type:"second-attach"}
  *   - Outbound JSON envelope: {type:"data",payload} | {type:"resize",cols,rows}
- *                              | {type:"redraw"} | {type:"resync"}
+ *                              | {type:"redraw"} | {type:"resync"} | {type:"take-writer"}
  *   - The `ready` envelope additionally carries `terminalReset` (ADR-104)
  *     and `ptyReused` (fix-resume-guard-survives-reload) — both default
  *     to `false` when an older server omits them.
@@ -438,6 +438,10 @@ export function useTerminalSocket(opts: UseTerminalSocketOptions): UseTerminalSo
           // React.StrictMode double-mount race where the second WS opens
           // before the first close arrives and gets reader role.
           setRole("writer");
+          return;
+        }
+        if (env.type === "writer-demoted") {
+          setRole("reader"); // another tab took the slot over (FR-01.28)
           return;
         }
         // Iterate C (ADR-087): the legacy chunked-replay envelopes

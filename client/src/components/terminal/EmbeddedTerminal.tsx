@@ -45,6 +45,7 @@ import { useReplayDrainGate } from "./useReplayDrainGate";
 import { useBackpressureResync } from "./useBackpressureResync";
 import { useTerminalSizeSync } from "./useTerminalSizeSync";
 import { useAutoLaunch } from "./useAutoLaunch";
+import { useTakeOver } from "./useTakeOver";
 import { useTerminalClipboard } from "./useTerminalClipboard";
 import { useTerminalFileLinks } from "./useTerminalFileLinks";
 import { useTerminalShellEffects } from "./useTerminalShellEffects";
@@ -132,6 +133,7 @@ export const EmbeddedTerminal = forwardRef<
   resyncSendRef.current = socket.send;
   const { syncSizeNow, onReplaySettled } = useTerminalSizeSync({ containerRef, termRef, fitAddonRef, disposedRef, socketSend: socket.send, role: socket.role, active });
   syncSizeRef.current = onReplaySettled;
+  const takeOver = useTakeOver(socket, syncSizeNow);
   const { manualSendCommand, previewCommand, handleManualSend, dismissManualSend } =
     useAutoLaunch({ taskId, taskState, socket, coord, gate, onBeforeDispatch: syncSizeNow, dispatchReady: active });
 
@@ -278,6 +280,7 @@ export const EmbeddedTerminal = forwardRef<
         reconnecting={banners.reconnectingArmed}
         reconnectStalled={socket.reconnectStalled}
         readOnly={readOnly}
+        takeOver={takeOver}
         showResetBanner={showResetBanner}
         resetScrollbackBytes={socket.scrollbackBytes}
         onDismissResetBanner={() => setResetBannerDismissed(true)}

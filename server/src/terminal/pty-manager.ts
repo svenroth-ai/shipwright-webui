@@ -34,6 +34,7 @@ import { ChunkedPtyWriter, type ChunkWriteScheduler } from "./pty-write-chunker.
 import { inferShellKind, isClaudeProgram, isWhitelistedShell, type ShellKind } from "./shell-kind.js";
 import { PtyCreateRefusedError, PtyStrandedError, type PtyCreateGate } from "./pty-create-gate.js";
 import { LIFETIME_MARK, currentLifetime } from "./pty-lifetime.js";
+import { handOverWriter, type HandoverOutcome } from "./writer-handover.js";
 
 // ---------------------------------------------------------------------------
 // Public types
@@ -152,6 +153,8 @@ export interface ConnectionSubscription {
    * call this hook so the routes layer can notify the client).
    */
   onPromoteToWriter?: () => void;
+  /** Fired when a take-over moved the writer slot away from this connection (writer-handover.ts). */
+  onDemoteToReader?: () => void;
 }
 
 export class PtySpawnRejectedError extends Error {
@@ -908,6 +911,12 @@ export class PtyManager {
     if (!entry) return null;
     if (!entry.connSubs.has(conn)) return null;
     return entry.writer === conn ? "writer" : "reader";
+  }
+
+  /** Move the writer slot to `conn` (explicit take-over from a reader tab). See writer-handover.ts. */
+  takeWriter(taskId: string, conn: unknown): HandoverOutcome {
+    const entry = this.entries.get(taskId);
+    return entry ? handOverWriter(entry, conn) : "unbound";
   }
 
   /**
