@@ -1,0 +1,107 @@
+{
+  "run_id": "iterate-2026-12-20-chat-mission-tab",
+  "date": "2026-12-20T07:31:10.064488Z",
+  "event_at": "2026-12-20T01:25:02.797270+00:00",
+  "type": "feature",
+  "complexity": "medium",
+  "branch": "iterate/chat-mission-tab",
+  "spec": ".shipwright/planning/iterate/2026-12-20-chat-mission-tab.md",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-20-chat-mission-tab",
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": [],
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "AC-1 Given a task shown as a chat on a wide screen, when the user opens the Mission tab, then the middle column shows the chat with its message field, between the overview and the info panel, and the read-only activity feed i",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/chat-mission-tab.spec.ts (chat between overview and info, at least 360 px wide, no feed); client/src/components/external/mission/MissionBody.chat.test.tsx"
+      },
+      {
+        "behavior": "AC-2 Given text typed into the message field and an image attached in one tab, when the user switches to the other tab and back, then the text and the attachment are still there in both places and nothing was sent.",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/chat-mission-tab.spec.ts (draft and attachment kept over ten switches, nothing sent)"
+      },
+      {
+        "behavior": "AC-3 Given a conversation scrolled up to an earlier message, when the user switches tabs, then the same message is still in view; and given the conversation was at its end, then it is at its end after the switch.",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/chat-mission-tab-scroll.spec.ts (both directions, different column widths, end stays end, with moveBefore and with the plain move, tablet compact cycle); client/src/components/chat/ChatFeed.scroll.test.tsx"
+      },
+      {
+        "behavior": "AC-4 Given a running answer, a permission card or a question card, when the user switches tabs, then the answer keeps arriving, the card is shown in the other tab and can be answered there, and no message, card or notice appe",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/chat-mission-tab.spec.ts (permission card, question card and a long answer across switches, each shown once)"
+      },
+      {
+        "behavior": "AC-5 Given a task shown as a chat, when the page is open in either tab or switched between them any number of times, then the page holds exactly one message field and one connection to the chat.",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/chat-mission-tab.spec.ts (one text area, chat socket tracked from page load: one opened, one open)"
+      },
+      {
+        "behavior": "AC-6 Given a task at a design gate shown as a chat, when the user opens the Mission tab, then the design-gate card is shown in the middle as before.",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/chat-mission-tab.spec.ts (design gate, also with a delayed gate answer); client/src/components/external/mission/missionMiddle.test.ts"
+      },
+      {
+        "behavior": "AC-7 Given a phone-sized screen and a task shown as a chat, when the user opens the Mission tab, then it shows the state summary and the activity as before, and the Chat tab shows the chat.",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/chat-mission-tab.spec.ts on the phone project (run by the builder: 11 passed); client/src/components/external/mission/MissionBody.chat.test.tsx"
+      },
+      {
+        "behavior": "AC-8 Given a task shown as a terminal, when the user opens either tab, then the page is unchanged: the Mission tab shows the activity feed and no message field exists.",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/chat-mission-tab.spec.ts (terminal view: no chat element, no text area in either tab); client/src/pages/TaskDetailPage.chat.test.tsx; client/e2e/flows/35-no-chat-panel.spec.ts"
+      },
+      {
+        "behavior": "The slot registry, the portal in the mount file, the Mission place and the feed's own scroll keeping compose: one container, moved, state kept",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/chat-mission-tab.spec.ts and chat-mission-tab-scroll.spec.ts against the real server and the scripted CLI; client/src/components/external/chatSlot.test.tsx; TaskCenterPane.chatslot.test.tsx",
+        "category": "integration"
+      },
+      {
+        "behavior": "Leaving the chat for the terminal from the Mission tab lands on the other tab (R-10)",
+        "disposition": "tested",
+        "evidence": "client/src/components/external/TaskCenterPane.chatslot.test.tsx; client/e2e/flows/chat-mission-tab.spec.ts"
+      },
+      {
+        "behavior": "The chat card in the Mission middle has readable text on its surface (R-8)",
+        "disposition": "tested",
+        "evidence": "client/src/styles/mission-chat-place.contrast.test.ts; visual review desktop"
+      },
+      {
+        "behavior": "The existing test that a long reply streams while the chat is hidden keeps its meaning on desktop (R-12)",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/chat-pane.spec.ts"
+      },
+      {
+        "behavior": "The reading position on real Safari",
+        "disposition": "untestable",
+        "reason_code": "requires-physical-device",
+        "evidence": "the fallback path Safari takes is exercised in Chromium with moveBefore removed"
+      }
+    ],
+    "counts": {
+      "testable": 12,
+      "tested": 12,
+      "untestable": 1,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "acs": 8,
+      "covered_acs": 8
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "runner": "npm.cmd --prefix client run test:e2e:chromium -- chat-mission-tab.spec.ts chat-mission-tab-scroll.spec.ts chat-pane.spec.ts chat-start.spec.ts chat-commands.spec.ts 35-no-chat-panel.spec.ts M5-mission-desktop-chat.spec.ts",
+    "exit_code": 0,
+    "tests_run": 42,
+    "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\chat-mission-tab\\.shipwright\\runs\\iterate-2026-12-20-chat-mission-tab\\surface_verification.log",
+    "timestamp": "2026-12-20T07:30:48.700Z",
+    "attempts": 1
+  }
+}
