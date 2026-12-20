@@ -4,6 +4,10 @@ import { ApiError } from "../../lib/externalApi";
 import { principalDocument, type PrincipalDraft, type PrincipalView } from "../../lib/principalApi";
 import { ConfirmDialog } from "../common/ConfirmDialog";
 import { FormDialog } from "../common/FormDialog";
+import { RawMarkdownField } from "../external/SmartViewer/RawMarkdownField";
+import { MarkdownDiffView } from "../external/SmartViewer/MarkdownDiffView";
+import { useUnloadPrompt } from "../external/SmartViewer/keptDraft";
+import { fromSurfaceText, toSurfaceText } from "../../lib/rawTextFidelity";
 
 function problem(error: unknown): string {
   if (error instanceof ApiError) {
@@ -36,14 +40,12 @@ function PrincipalEditor({ close }: { close: () => void }) {
     staleTime: 0, refetchOnWindowFocus: false, refetchOnReconnect: false });
   const [draft, setDraft] = useState<PrincipalDraft>();
   const [decision, setDecision] = useState<"reload" | "close">();
-  const [saved, setSaved] = useState(false);
   const save = useMutation({
     mutationFn: (next: PrincipalDraft) => principalDocument(next),
     onSuccess: (next) => {
       cache.setQueryData(["org", "principal"], next);
       void cache.invalidateQueries({ queryKey: ["org", "shared-doc", "principal.md"] });
-      setDraft(undefined);
-      setSaved(true);
+      close();
     },
   });
   const shown = document.isSuccess ? document.data : undefined;
@@ -51,12 +53,11 @@ function PrincipalEditor({ close }: { close: () => void }) {
   const dirty = draft !== undefined && (draft.before !== shown?.before || draft.after !== shown?.after);
   const busy = save.isPending || document.isFetching;
   const conflict = save.error instanceof ApiError && save.error.status === 412;
+  useUnloadPrompt(dirty || save.isPending);
   const patch = (current: PrincipalView | PrincipalDraft, field: "before" | "after", text: string) => {
-    const original = current[field];
-    // Browsers normalize textarea line breaks. Keep the saved document’s line ending style.
-    const next = original.includes("\r\n") ? text.replace(/\r?\n/g, "\r\n") : text;
+    const original = shown?.[field] ?? current[field];
+    const next = fromSurfaceText(original, text);
     setDraft({ revision: current.revision, before: current.before, after: current.after, [field]: next });
-    setSaved(false);
   };
   const requestClose = () => {
     if (save.isPending) return;
@@ -75,21 +76,26 @@ function PrincipalEditor({ close }: { close: () => void }) {
         {document.isError && <p role="alert">{problem(document.error)}</p>}
         {shown?.revision === null && <p>There is no shared profile yet. Add only the preferences or background you want every assistant to know.</p>}
         {value && <>
-          <label className="org-field">Profile text
-            <textarea className="org-control min-h-44 font-normal" rows={7} value={value.before}
-              onChange={(event) => patch(value, "before", event.target.value)} placeholder="For example, use plain language and spell out deadlines." />
-          </label>
+          <RawMarkdownField label="Profile text" rows={7} value={toSurfaceText(value.before)} readOnly={busy}
+            onChange={(text) => patch(value, "before", text)} placeholder="For example, use plain language and spell out deadlines." />
           {shown?.approved && <details className="org-fieldset">
             <summary className="btn-outline btn-row-level cursor-pointer">Approved learnings (read only)</summary>
             <pre className="whitespace-pre-wrap [overflow-wrap:anywhere]">{shown.approved}</pre>
           </details>}
-          {shown?.after && <label className="org-field">Other profile sections
-            <textarea className="org-control min-h-28 font-normal" rows={4} value={value.after}
-              onChange={(event) => patch(value, "after", event.target.value)} />
-          </label>}
+          {shown?.after && <RawMarkdownField label="Other profile sections" rows={4} value={toSurfaceText(value.after)}
+            hint="Start each section below approved learnings with a level-two heading. Use the Heading 2 button or type ## followed by the section name."
+            readOnly={busy} onChange={(text) => patch(value, "after", text)} />}
+          {dirty && shown && <details className="org-fieldset">
+            <summary className="btn-outline btn-row-level cursor-pointer">Compare changes</summary>
+            {value.before !== shown.before && <div aria-label="Profile text changes" role="region">
+              <MarkdownDiffView original={toSurfaceText(shown.before)} edited={toSurfaceText(value.before)} />
+            </div>}
+            {value.after !== shown.after && <div aria-label="Other profile section changes" role="region">
+              <MarkdownDiffView original={toSurfaceText(shown.after)} edited={toSurfaceText(value.after)} />
+            </div>}
+          </details>}
         </>}
         {save.isError && <p role="alert">{problem(save.error)}</p>}
-        {saved && <p role="status">Shared profile saved.</p>}
       </div>
       <div className="org-actions px-4 pb-4">
         <button type="button" className={button} onClick={requestClose}>Close editor</button>

@@ -4,7 +4,7 @@
  * away under the dialog does not (`keptDraft`, raw mode). On touch, closing asks
  * before it discards changed text: there the buttons sit right under the
  * formatting row and are easy to hit (FR-01.38). Rich mode: Cancel, X, Escape
- * and a tap outside ask. Raw mode: Cancel and X ask, while Escape and a tap
+ * and a tap outside ask on touch. Raw mode: Cancel and X ask at every width, while Escape and a tap
  * outside are ignored as long as the text is changed (with a mouse too).
  */
 import { Trash2 } from "lucide-react";
@@ -50,7 +50,7 @@ export function useEditorClosing({ draftKey, open, onOpenChange, raw, opened, bu
     keepDraft: (e: Event) => {
       if (dirty) e.preventDefault();
     },
-    requestClose: () => (touch && changed() ? setAsking(true) : close()),
+    requestClose: () => ((raw || touch) && changed() ? setAsking(true) : close()),
     discardDialog: (
       <ConfirmDialog
         open={asking}

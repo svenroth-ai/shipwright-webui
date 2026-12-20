@@ -34,21 +34,38 @@ for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180
       const intro = dialog.getByText(/There is no shared profile yet/);
       await expect(intro).toBeVisible();
       const input = dialog.getByRole("textbox", { name: "Profile text" });
-      const introBox = (await intro.boundingBox())!;
-      const inputBox = (await input.boundingBox())!;
-      expect(inputBox.y - (introBox.y + introBox.height)).toBeLessThan(72);
+      await expect(dialog.getByText("Plain text is fine. Markdown is optional.")).toBeVisible();
       await input.fill("# Studio profile\n\nUse plain language.\n");
+      await input.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(18, 21));
+      const bold = dialog.getByRole("button", { name: "Bold", exact: true });
+      if (touch) {
+        expect((await bold.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+        await bold.tap();
+      } else {
+        await bold.focus();
+        await page.keyboard.press("Enter");
+      }
+      await expect(input).toHaveValue("# Studio profile\n\n**Use** plain language.\n");
+      await dialog.getByRole("button", { name: "Preview", exact: true }).click();
+      await expect(dialog.getByRole("region", { name: "Profile text preview" })).toContainText("Use plain language.");
+      await page.screenshot({ path: info.outputPath("profile-preview.png"), animations: "disabled" });
+      await dialog.getByRole("button", { name: "Back to writing" }).click();
+      await expect(input).toBeFocused();
+      expect(await input.evaluate((el: HTMLTextAreaElement) => el.value.slice(el.selectionStart, el.selectionEnd))).toBe("Use");
       const create = dialog.getByRole("button", { name: "Create profile" });
       if (touch) expect((await create.boundingBox())?.height).toBeGreaterThanOrEqual(44);
       expect(await overflow(page)).toEqual([]);
       await page.screenshot({ path: info.outputPath("create-profile.png"), animations: "disabled" });
       await create.click();
-      await expect(dialog.getByRole("status")).toHaveText("Shared profile saved.");
-      expect(readFileSync(file, "utf8")).toContain("Use plain language.");
+      await expect(dialog).toBeHidden();
+      await expect(page.getByTestId("org-principal-discard")).toHaveCount(0);
+      expect(readFileSync(file, "utf8")).toContain("**Use** plain language.");
+      await edit.click();
+      await expect(input).toHaveValue("# Studio profile\n\n**Use** plain language.\n");
 
       // Simulate a completed promotion after the editor loaded its revision.
       await input.fill("Draft for the studio.");
-      writeFileSync(file, "# Studio profile\n\n" + protectedText);
+      writeFileSync(file, "# Studio profile\n\n" + protectedText + "\n## Details\n\nUse checklists.\n");
       await dialog.getByRole("button", { name: "Save profile" }).click();
       await expect(dialog.getByRole("alert")).toContainText("Your draft is still here.");
       await expect(input).toHaveValue("Draft for the studio.");
@@ -56,16 +73,21 @@ for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180
       await dialog.getByRole("button", { name: "Load current profile" }).click();
       await page.getByTestId("org-principal-discard").getByRole("button", { name: "Discard draft" }).click();
       await expect(input).toHaveValue("# Studio profile\n\n");
-      const label = (await input.locator("..").boundingBox())!;
-      expect((await input.boundingBox())!.y - label.y).toBeLessThan(40);
       await dialog.getByText("Approved learnings (read only)").click();
       await expect(dialog.getByText(/Prefer short release notes/)).toBeVisible();
       await page.screenshot({ path: info.outputPath("approved-learnings.png"), animations: "disabled" });
       await input.fill("# Studio profile\n\nUse plain language.\n\n");
+      const after = dialog.getByRole("textbox", { name: "Other profile sections" });
+      await expect(dialog.getByText(/Start each section below approved learnings/)).toBeVisible();
+      const originalAfter = await after.inputValue();
+      await after.fill(originalAfter.replace("Use checklists.", "Use loose checklists."));
+      await expect(dialog.getByRole("region", { name: "Profile text changes" })).toBeHidden();
+      await dialog.getByText("Compare changes", { exact: true }).click();
+      await expect(dialog.getByRole("region", { name: "Profile text changes" })).toContainText("Use plain language.");
       await dialog.getByRole("button", { name: "Save profile" }).click();
-      await expect(dialog.getByRole("status")).toHaveText("Shared profile saved.");
-      expect(readFileSync(file, "utf8")).toBe("# Studio profile\n\nUse plain language.\n\n" + protectedText);
-      await dialog.getByRole("button", { name: "Close editor" }).click();
+      await expect(dialog).toBeHidden();
+      await expect(page.getByTestId("org-principal-discard")).toHaveCount(0);
+      expect(readFileSync(file, "utf8")).toBe("# Studio profile\n\nUse plain language.\n\n" + protectedText + "\n## Details\n\nUse loose checklists.\n");
       await page.getByTestId("org-shared-doc-view-principal.md").click();
       await expect(page.getByTestId("org-doc-viewer-modal")).toContainText("Use plain language.");
     });

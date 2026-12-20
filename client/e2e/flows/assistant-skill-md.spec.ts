@@ -195,3 +195,47 @@ test.describe("Edit SKILL.md (FR-01.81)", () => {
     expect(readFileSync(skillMd).equals(expected)).toBe(true);
   });
 });
+
+for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180, 820, true], [1440, 900, false]] as const) {
+  test.describe("Skill authoring at " + width, { tag: "@FR-01.81" }, () => {
+    test.use({ viewport: { width, height }, hasTouch: touch, isMobile: width === 390 });
+    test.beforeEach(() => { removeLeadsPath(LEADS_ROOT); writeState(); });
+    test.afterEach(() => removeLeadsPath(LEADS_ROOT));
+
+    test("adds optional formatting, previews and reviews exact instructions before save", async ({ page }, info) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      const writes: Array<Record<string, unknown>> = [];
+      await mockApi(page, writes, () => SAVED);
+      await open(page);
+      const editor = page.getByTestId("markdown-editor-modal");
+      const textarea = editor.getByRole("textbox");
+      await expect(editor.getByText("Plain text is fine. Markdown is optional.")).toBeVisible();
+      await textarea.evaluate((el: HTMLTextAreaElement) => {
+        const start = el.value.indexOf("Content planner");
+        el.setSelectionRange(start, start + "Content planner".length);
+      });
+      const bold = editor.getByRole("button", { name: "Bold", exact: true });
+      if (touch) {
+        expect((await bold.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+        await bold.tap();
+      } else {
+        await bold.focus();
+        await page.keyboard.press("Enter");
+      }
+      await expect(textarea).toHaveValue(/# \*\*Content planner\*\*/);
+      await page.screenshot({ path: info.outputPath("skill-editor.png"), animations: "disabled" });
+      await editor.getByRole("button", { name: "Preview", exact: true }).click();
+      await expect(editor.getByRole("heading", { name: "Content planner" })).toBeVisible();
+      await expect(editor.getByRole("region", { name: "Skill instructions preview" })).not.toContainText("name: planner");
+      await page.screenshot({ path: info.outputPath("skill-preview.png"), animations: "disabled" });
+      await editor.getByRole("button", { name: "Back to writing" }).click();
+      expect(await textarea.evaluate((el: HTMLTextAreaElement) => el.value.slice(el.selectionStart, el.selectionEnd))).toBe("Content planner");
+      expect(writes).toHaveLength(0);
+      await editor.getByTestId("md-editor-review").click();
+      await expect(editor.getByTestId("markdown-diff-summary")).toHaveText("+1 / -1 lines");
+      await editor.getByTestId("md-editor-save").click();
+      await expect(editor).toBeHidden();
+      expect(writes).toEqual([{ skill: "planner", hash: HASH, text: SKILL_MD.replace("# Content planner", "# **Content planner**") }]);
+    });
+  });
+}
