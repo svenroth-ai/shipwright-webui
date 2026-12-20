@@ -29,84 +29,30 @@
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 7,
+      "findings_count": 1,
       "findings": [
         {
           "severity": "medium",
           "category": "correctness",
-          "file": "server/src/chat/chat-history.ts",
-          "line": 36,
-          "finding": "An image message sent from the chat comes back from the file looking different from how it was shown live. Chat-session.ts:215-216 writes the text '<text>\\n\\n[Attached image: <absolute pastes path>]' to the CLI, and that is what the JSONL stores. userText() keeps that suffix as it is, so the earlier user message shows the raw '[Attached image: C:\\...\\pastes\\x.png]' line with the full local path. It also has no `images` field, while the live item showed clean text plus image chips. Noise shown as a user message, which the review brief names.",
-          "suggestion": "In userText(), strip trailing '[Attached image: <path>]' lines and put their base names in `images` (the same way the live item is built, `p.replace(/^.*[\\\\/]/, \"\")`). Add a mapHistory test for a chat-sent image message.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": "server/src/chat/chat-history.ts",
-          "line": 37,
-          "finding": "The `<command-name>` regex matches anywhere in the raw text. A real user message that only mentions the tag (for example someone discussing the JSONL format, which is plausible in this very repo) is rewritten to the bare command name, and the real message is lost. The same goes for `<command-args>`.",
-          "suggestion": "Treat a line as a slash-command wrapper only when the trimmed text begins with `<command-message>` or `<command-name>` (the CLI's wrapper shape). Otherwise keep the text as typed.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": "server/src/chat/chat-history.ts",
-          "line": 43,
-          "finding": "Other wrapper lines a terminal session writes as plain user lines are not filtered: bash-mode `<bash-input>` / `<bash-stdout>` / `<bash-stderr>`, and `<task-notification>` / `<user-memory-input>`. A conversation that ran in the terminal (the Decision's own case) would show these as user messages with raw tags. Separately, newer CLIs write local slash commands (/model, /context) as `type:\"system\", subtype:\"local_command\"` lines, and mapHistory drops those, so the typed command E-2 promises is missing. The E-2 test only uses `user` lines.",
-          "suggestion": "Drop text that starts with `<bash-stdout>` / `<bash-stderr>` / `<task-notification>`, and show `<bash-input>X</bash-input>` as `!X` (or drop it). Map a `system`/`local_command` line through the same command-name rule. Pin both with fixtures taken from a real JSONL.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": "server/src/chat/chat-history.ts",
-          "line": 148,
-          "finding": "AC-3 gap: when the 2 MiB tail holds no complete line (a single line over 2 MiB, e.g. a large tool result or pasted image at the end), parseTail returns [], and `cut && items.length > 0` then suppresses the 'Older messages are not shown' notice. The chat opens empty with no hint, although a conversation exists. The test 'shows no notice at all when nothing could be read' pins this behaviour.",
-          "suggestion": "With olderCut true and no item, still emit the h-cut notice (or the warning notice), so the operator knows there is an earlier conversation. Update the test to match.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "readability",
-          "file": "server/src/chat/chat-history.ts",
-          "line": 60,
-          "finding": "X (dead code): `Builder`'s constructor stores `now`, but nothing reads `this.now`. addUser takes `now` as a separate argument, and mapHistory evaluates `opts.now ?? Date.now()` twice. loadHistory also never passes `deps.now`, so the timestamp fallback ignores the injected clock. Removing the parameter saves about 2 lines and keeps the tests green.",
-          "suggestion": "Delete the constructor parameter (or use it in addUser instead of the extra argument). Compute `now` once in mapHistory, and pass `deps.now()` from loadHistory.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": "server/src/chat/chat-ws.ts",
-          "line": 102,
-          "finding": "While the earlier conversation is being read (up to 3 s), `session` is null, so `end` (and `stop` during starting) can no longer run beside the chain: it queues behind `ready` and counts toward MAX_FRAMES_IN_FLIGHT. Before this change, `session` was set synchronously in onOpen. The test 'end is handled even at the in-flight cap' now uses holdAfterFirst, which answers the history read at once, so the read window this change opens is never exercised.",
-          "suggestion": "Either let `end` bypass the cap while `ready` is pending (queue it behind ready, outside inFlight), or accept and document the narrowed guarantee. Add a test that posts 16 sends plus `end` during a held history read.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": "server/src/chat/chat-manager.history.test.ts",
-          "line": 159,
-          "finding": "The test name 'reads the file again and shows what the first chat wrote' claims more than the test checks. readTail returns the static FILE fixture, so it only proves a second read happens. Content the first chat produced never reaches the second snapshot through the file. There is also no test that a read resolving AFTER the timeout leaves an already-seeded session alone (correct today by construction via Promise.race, but unpinned).",
-          "suggestion": "Rename the test to 'a new entry after the chat was stopped reads the file again', or make readTail return a file that grew. Add one loadHistory test where the gated read resolves after historyTimeoutMs and assert that the result is the warning only.",
+          "file": "server/src/chat/chat-manager-entry.ts",
+          "line": 49,
+          "finding": "Judgement call. A history read that times out or hits a transient error is final for as long as the entry lives. loadHistory turns it into the single warning notice, and seed() stores it with seeded = 1. Because of E-8 nothing reads the file again while any page keeps the entry, so the page shows zero earlier messages until every tab has left and a new entry is made. A tab staying open does not recover. The 3 s limit covers more than reading the file: findByUuid (session-watcher.ts:96-121) awaits a stat and a readdir for every project folder one after another, each with the Windows retry backoff. Under a parallel run those calls share the libuv thread pool with the rest of the server. One EBUSY or EPERM retry chain can use most of the budget. The same sequence also explains the E-24 flake (see notes). A matched-file stat failure inside findByUuid returns null, which looks like 'no file': the chat then opens empty with no notice at all.",
+          "suggestion": "Either (a) when the seeded result is only the warning and the session has no live item yet (items.length <= seeded), let the next attachWhenReady or start run the read once more and replace the warning, or (b) skip the directory walk on the reconnect after a stop: hand the path the previous entry already found to the new entry. At minimum, make the E-24 and chat-history specs assert that the 'could not be loaded' notice is absent, so a timeout fails as a timeout and not as a count mismatch.",
           "source": "code-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-20T16:52:14.007383+00:00",
+      "completed_at": "2026-12-20T17:15:46.402480+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": "structured",
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "086a9c1a3d882a23a16922e19a489568e5a5ea4b",
-      "reviewer_notes": "No high-severity defect found. Checked and holding: (1) No new entry is ever registered while an earlier child of the same task lives. discard() runs only from onExit, from dropIfIdle (requires !isLiveEntry), from endTask without a proc or start, and from ensureProcess's finally (requires no live proc). After a stop or idle end, pages reconnect to the same dying entry, and the file is re-read only after the child's exit. (2) A late read after the timeout never seeds: Promise.race drops it. seed() also refuses a session that already has items, and every live item path (ws frames behind `ready`, startFromServer's plan, start's `await e.history`) waits for the history. endTask's end notice during the read makes seed skip, and the entry is discarded anyway. (3) isEmpty = items.length <= seeded is safe because budget eviction only stubs and never removes. dropIfIdle still forgets a history-only entry (E-4). hasUserMessage counting seeded user items keeps the start text out (it  […truncated]",
-      "payload_sha256": "9cd6b3fdbd02b6a92672076e4ca0277f0beb5c9e323633ca465604db81b072ee",
-      "payload_reviewed_commit": "086a9c1a3d882a23a16922e19a489568e5a5ea4b"
+      "reviewed_commit": "3d2f71c764e18c1f435a80baa9b0a1c17c4b0ee4",
+      "reviewer_notes": "Round 1 findings, each checked in the code at the pin: (1) CLOSED. splitAttached (chat-history.ts:58-68) removes trailing attached-image lines and puts their base names in images. A mention in the middle of a line stays as typed (test at line 131). (2) CLOSED. The command wrapper is recognised only when the reminder-stripped text begins with the command-name or command-message tag (line 42). A message that only mentions the tag stays as typed (test at line 141). (3) CLOSED. Bash stdout and stderr, task-notification and memory-input wrappers are dropped. Bash input is shown as an exclamation mark followed by the command. A system line with subtype local_command is mapped through the same rule, and its stdout variant is dropped (tests at lines 149-162). (4) CLOSED. The cut notice is now added even with no items (line 173; the test at line 189 was updated). An entry holding only that notice still counts as empty (seeded = 1), so E-4 still holds. (5) CLOSED. The Builder constr […truncated]",
+      "payload_sha256": "15ff6ade2d23f82dd683da098462533a97b4be592ae95e3c89af850a92fd4841",
+      "payload_reviewed_commit": "3d2f71c764e18c1f435a80baa9b0a1c17c4b0ee4"
     },
     "doubt": {
       "review_type": "doubt",
