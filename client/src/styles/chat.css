@@ -11,8 +11,12 @@
 
 /* ── the card around the chat: its ground and its header band follow the chat's appearance ── */
 .ft-term[data-chat-appearance], .on-photo .ft-term[data-chat-appearance] { background: var(--chat-ground); border-color: var(--chat-line); }
-.ft-term[data-chat-appearance] .ft-head, .on-photo .ft-term[data-chat-appearance] .ft-head { background: var(--chat-dock); border-bottom-color: var(--chat-line); --ink: var(--chat-ink); --muted: var(--chat-muted); --faint: var(--chat-faint); --line: var(--chat-line); --card: var(--chat-card); }
+.ft-term[data-chat-appearance] .ft-head, .on-photo .ft-term[data-chat-appearance] .ft-head { background: var(--chat-dock); border-bottom-color: var(--chat-line); --ink: var(--chat-ink); --muted: var(--chat-muted); --faint: var(--chat-faint); --line: var(--chat-line); --card: var(--chat-card); --g100: var(--chat-card); --focus: 0 0 0 2px var(--chat-focus); }
+.ft-term[data-chat-appearance] .ft-maximize:hover { background: var(--chat-line); }
 .ft-term[data-chat-appearance] .ft-title { color: var(--chat-muted); }
+
+.ft-term[data-chat-appearance] .chat-view-notice { background: var(--chat-dock); border-color: var(--chat-line); color: var(--chat-ink); }
+.ft-term[data-chat-appearance] .chat-loading { color: var(--chat-muted); }
 
 /* ── feed ── */
 .chat-feed-wrap { position: relative; display: flex; flex-direction: column; }
@@ -24,18 +28,22 @@
 .chat-row { padding: 6px 0 14px; min-width: 0; }
 .chat-row-user { display: flex; justify-content: flex-end; padding: 8px 0 12px; }
 .chat-bubble { max-width: min(80%, 620px); padding: 9px 14px; border: 1px solid var(--chat-line-strong); border-radius: 16px; background: var(--chat-bubble); color: var(--chat-ink); overflow-wrap: anywhere; }
-.chat-bubble[data-queued] { opacity: .85; border-style: dashed; }
+.chat-bubble[data-queued] { border-style: dashed; } /* the dashed border marks the state; no opacity, the text keeps its contrast */
 .chat-user-text { white-space: pre-wrap; }
 .chat-queued { margin-top: 4px; font-size: 12px; color: var(--chat-muted); }
 .chat-text { color: var(--chat-body); overflow-wrap: anywhere; }
 .chat-text pre { max-width: 100%; overflow-x: auto; }
-.chat-text .markdown-body { color: var(--chat-body); }
-.chat-text .markdown-body :is(h1, h2, h3, h4, strong, b) { color: var(--chat-ink); }
-.chat-text .markdown-body a { color: var(--chat-link); text-decoration-color: var(--chat-link); text-underline-offset: 3px; }
-.chat-text .markdown-body :not(pre) > code { background: var(--chat-inline); color: var(--chat-ink); }
-.chat-text .markdown-body blockquote { color: var(--chat-muted); border-left-color: var(--chat-line-strong); }
-.chat-text .markdown-body :is(th, td) { border-color: var(--chat-line-strong); }
-.chat-text .markdown-body hr { border-color: var(--chat-line-strong); }
+/* replies AND plans: the Markdown that Claude wrote reads the chat tokens, never the card's */
+:is(.chat-text, .chat-plan-body) .markdown-body { color: var(--chat-body); }
+:is(.chat-text, .chat-plan-body) .markdown-body :is(h1, h2, h3, h4, strong, b) { color: var(--chat-ink); }
+:is(.chat-text, .chat-plan-body) .markdown-body :is(h1, h2) { border-bottom-color: var(--chat-line-strong); }
+:is(.chat-text, .chat-plan-body) .markdown-body :is(h5, h6) { color: var(--chat-muted); }
+:is(.chat-text, .chat-plan-body) .markdown-body a { color: var(--chat-link); text-decoration-color: var(--chat-link); text-underline-offset: 3px; }
+:is(.chat-text, .chat-plan-body) .markdown-body :not(pre) > code { background: var(--chat-inline); color: var(--chat-ink); }
+:is(.chat-text, .chat-plan-body) .markdown-body blockquote { color: var(--chat-muted); border-left-color: var(--chat-line-strong); }
+:is(.chat-text, .chat-plan-body) .markdown-body :is(th, td) { border-color: var(--chat-line-strong); }
+:is(.chat-text, .chat-plan-body) .markdown-body table th { background-color: var(--chat-inline); color: var(--chat-ink); }
+:is(.chat-text, .chat-plan-body) .markdown-body hr { border-color: var(--chat-line-strong); }
 .chat-notice-line { margin: 4px 0 14px; padding: 8px 12px; border: 1px dashed var(--chat-line-strong); border-radius: 10px; font-size: 14px; color: var(--chat-muted); overflow-wrap: anywhere; }
 .chat-notice-line[data-level="error"] { color: var(--chat-err); border-color: var(--chat-err-line); background: var(--chat-err-tint); }
 .chat-working { padding: 0 0 14px; font-size: 14px; color: var(--chat-muted); }
@@ -48,7 +56,7 @@
 .chat-act-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* one line, cut with an ellipsis; the full text stays in the DOM as the accessible name */
 .chat-group[data-live] .chat-act-text { color: var(--chat-ink); } /* running: the word in ink, a static difference that needs no motion */
 @media (prefers-reduced-motion: no-preference) {
-  .chat-group[data-live] .chat-act-text { animation: motion-pulse var(--motion-pulse) ease-in-out infinite; }
+  .chat-group[data-live] .chat-chev { animation: motion-pulse var(--motion-pulse) ease-in-out infinite; } /* the chevron pulses, never the text: its contrast must not dip */
 }
 .chat-group[data-failed] .chat-act-text { color: var(--chat-err); }
 .chat-act-fail { color: var(--chat-err); font-size: 12px; }
@@ -139,7 +147,7 @@ html[data-kbd-open] .chat-dock { padding-bottom: 8px; }
 .chat-cmds { position: relative; list-style: none; margin: 0; padding: 4px; display: flex; flex-direction: column; min-width: 0; box-sizing: border-box; max-height: min(280px, 36cqh); overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--chat-line-strong); border-radius: 12px; background: var(--chat-card); }
 .chat-cmds > * { flex-shrink: 0; }
 .chat-cmd { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 36px; padding: 4px 10px; border-radius: 8px; color: var(--chat-body); cursor: pointer; min-width: 0; }
-.chat-cmd[data-active] { background: var(--chat-line); color: var(--chat-ink); }
+.chat-cmd[data-active] { background: var(--chat-line); color: var(--chat-ink); box-shadow: inset 0 0 0 2px var(--chat-focus); }
 .chat-cmd-main { display: flex; align-items: baseline; gap: 8px; min-width: 0; flex: 1 1 auto; }
 /* The name has priority: the description gives way first, then the hint, then the name. The weights are far apart on purpose: with close weights the hint lost a few pixels to every shrink and its ellipsis ate whole characters. */
 .chat-cmd-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; color: var(--chat-ink); white-space: nowrap; }
@@ -150,7 +158,7 @@ html[data-kbd-open] .chat-dock { padding-bottom: 8px; }
 /* ── model / mode menus (portalled into the menu layer, outside the card; they carry the attribute themselves) ── */
 .chat-menu { z-index: 60; min-width: 190px; padding: 6px; border-radius: 12px; border: 1px solid var(--chat-line-strong); background: var(--chat-card); color: var(--chat-ink); box-shadow: var(--chat-shadow); }
 .chat-menu-item { display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px 0 6px; border-radius: 8px; font-size: 14px; outline: none; cursor: pointer; }
-.chat-menu-item[data-highlighted] { background: var(--chat-line); }
+.chat-menu-item[data-highlighted] { background: var(--chat-line); box-shadow: inset 0 0 0 2px var(--chat-focus); }
 .chat-menu-item[data-disabled] { opacity: .5; cursor: default; }
 .chat-menu-check { width: 18px; display: inline-flex; justify-content: center; color: var(--chat-accent); flex-shrink: 0; }
 .chat-menu-label { display: block; font-weight: 600; }
