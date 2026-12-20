@@ -4,9 +4,9 @@
     "date": "2026-12-20",
     "unit": {
       "status": "passed",
-      "passed": 7668,
+      "passed": 7669,
       "skipped": 54,
-      "total": 7722
+      "total": 7723
     },
     "integration": {
       "status": "not_run"
@@ -16,9 +16,9 @@
     },
     "e2e": {
       "status": "passed",
-      "passed": 32,
+      "passed": 33,
       "skipped": 0,
-      "total": 32
+      "total": 33
     },
     "design_fidelity": {
       "status": "not_run"
@@ -81,6 +81,11 @@
           "evidence": "client/e2e/flows/chat-commands.spec.ts, client/e2e/flows/35-no-chat-panel.spec.ts (PASSED)"
         },
         {
+          "behavior": "A long command name is cut with an ellipsis before the kind label on a phone; the label is never covered and the full name is the title",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/chat-commands.spec.ts, client/src/components/chat/ChatCommandMenu.test.tsx (PASSED)"
+        },
+        {
           "behavior": "E: only the commands array of the initialize answer is read; no account data is stored, forwarded or logged; bounds on count and length",
           "disposition": "tested",
           "evidence": "server/src/chat/chat-commands.test.ts (PASSED)"
@@ -130,8 +135,8 @@
         }
       ],
       "counts": {
-        "testable": 17,
-        "tested": 17,
+        "testable": 18,
+        "tested": 18,
         "untestable": 2,
         "untested_testable": 0
       }
@@ -140,16 +145,16 @@
       "surface": "web",
       "runner": "npm.cmd --prefix client run test:e2e:chromium -- e2e/flows/chat-commands.spec.ts e2e/flows/chat-start.spec.ts e2e/flows/chat-pane.spec.ts e2e/flows/chat-engine-ws.spec.ts e2e/flows/35-no-chat-panel.spec.ts",
       "exit_code": 0,
-      "tests_run": 32,
+      "tests_run": 33,
       "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\chat-commands-mission\\.shipwright\\runs\\iterate-2026-12-20-chat-commands-mission\\surface_verification.log",
-      "timestamp": "2026-12-20T01:21:26.654Z",
+      "timestamp": "2026-12-20T01:47:35.340Z",
       "attempts": 1
     }
   },
   "source_state": {
     "run_id": "iterate-2026-12-20-chat-commands-mission",
-    "commit": "426513a30c21c321c960105456289bc557322665",
-    "dirty": true,
+    "commit": "b1dc6e1b1f706a70539122be95fd0785aa70df8e",
+    "dirty": false,
     "base": null,
     "release": null
   }
