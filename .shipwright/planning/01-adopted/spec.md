@@ -765,15 +765,15 @@ _Source legend per bullet: **(E)** = enrichment.json acceptance_draft; **(T)** =
   answers 400 Bad Request and serves nothing; and when a request names a file of
   the web app with a percent sign still left after decoding, then that file is
   not served, so a path written one way is never served as a different file.
-
-Backfilled by `iterate-2026-05-16-backfill-historical-frs` from historical
-events 0881461 (VITE_HOST), 65049116 + 825cdcf (HONO_HOST), and 6827d97
-(SHIPWRIGHT_NETWORK_PROFILE).
 - (E) **(iterate-2026-12-20-terminal-routes-same-origin)** Given a web page of an origin the server does not trust, when it sends a state-changing request to the API (for example ending a task's terminal session), then the request is refused with 403 before anything changes, and the terminal session keeps running.
 - (E) **(iterate-2026-12-20-terminal-routes-same-origin)** Given the WebUI's own pages (on this computer, through the development server, or over the configured remote access), when they send state-changing requests, then everything works as before.
 - (E) **(iterate-2026-12-20-terminal-routes-same-origin)** Given a local program that sends no browser headers, when it calls a state-changing route, then the call works as before.
 - (E) **(iterate-2026-12-20-terminal-routes-same-origin)** Given a server that is set to trust every origin, when a page of another origin sends a state-changing request, then it is refused, and the WebUI's own page still works, also over plain http.
 - (E) **(iterate-2026-12-20-terminal-routes-same-origin)** Given a web page that is not the WebUI's own page, also one on another port of this computer or on another *.ts.net host, when it opens the terminal connection of a task or sends a state-changing request, then it is refused; the WebUI's own terminal keeps working on this computer, through the development server and over the configured remote access.
+
+Backfilled by `iterate-2026-05-16-backfill-historical-frs` from historical
+events 0881461 (VITE_HOST), 65049116 + 825cdcf (HONO_HOST), and 6827d97
+(SHIPWRIGHT_NETWORK_PROFILE).
 
 ### FR-01.33 Campaigns lane on the Task Board (read + launch)
 
