@@ -29,10 +29,10 @@ const END_PX = 64;
 const KEEP_PX = 24;
 
 /** The reading position of a visible scroller: at the end, else the first message in view and where it sits. */
-function readPosition(el: HTMLElement): ReadingPosition | null {
+function readPosition(el: HTMLElement, detached: boolean): ReadingPosition | null {
   if (el.clientHeight === 0) return null; // hidden: whatever it says now is not the reader's position
   const top = el.scrollTop;
-  if (el.scrollHeight - top - el.clientHeight <= END_PX) return { atEnd: true, anchor: null, offset: 0, top };
+  if (!detached && el.scrollHeight - top - el.clientHeight <= END_PX) return { atEnd: true, anchor: null, offset: 0, top };
   const edge = el.getBoundingClientRect().top;
   const rows = el.querySelectorAll<HTMLElement>("[data-row-key]");
   let lo = 0;
@@ -64,6 +64,8 @@ interface Props {
   active: boolean;
   /** Where the pane is shown now ("home" or "mission"); a change restores the reading position. */
   place?: string;
+  /** The place right now. After a move the first render still carries the old `place`: nothing is recorded until they agree again. */
+  livePlace?: () => string;
   /** What the empty conversation says; the default invites a first question (E-16). */
   emptyHint?: string;
   previews: ImagePreviews;
@@ -103,7 +105,7 @@ function Row({ row, last, running, ready, previews, onAnswer, onPlan }: { row: F
   }
 }
 
-export function ChatFeed({ items, running, ready, active, place, emptyHint, previews, onAnswer, onPlan }: Props) {
+export function ChatFeed({ items, running, ready, active, place, livePlace, emptyHint, previews, onAnswer, onPlan }: Props) {
   const scroller = useRef<HTMLDivElement | null>(null);
   const rows = useMemo(() => buildFeed(items), [items]);
   const lastItem = items[items.length - 1];
@@ -111,13 +113,17 @@ export function ChatFeed({ items, running, ready, active, place, emptyHint, prev
   const { isAtBottom, scrollToBottom } = useAutoScroll(scroller, items.length * 1_000_000 + tail);
   const wasAtBottom = useRef(true);
   if (active) wasAtBottom.current = isAtBottom;
+  const detached = useRef(false); // the reader left the end by useAutoScroll's own rule: a switch never snaps them back
+  detached.current = !isAtBottom;
   useEffect(() => {
     if (active && wasAtBottom.current) scrollToBottom(); // E-19: back from another tab, at the bottom before
   }, [active, scrollToBottom]);
   const position = useRef<ReadingPosition>({ atEnd: true, anchor: null, offset: 0, top: 0 });
   const record = (): void => {
     const el = scroller.current;
-    const pos = el && active ? readPosition(el) : null;
+    // Just moved (the browser may have reset the offset) and not yet restored: what the scroller says now is not the reader's position.
+    if (livePlace && livePlace() !== place) return;
+    const pos = el && active ? readPosition(el, detached.current) : null;
     if (pos) position.current = pos;
   };
   useEffect(() => { // while active: on every scroll, and after the content changed

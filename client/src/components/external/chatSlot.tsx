@@ -136,3 +136,10 @@ export function useActiveChatPlace(): ChatPlace {
   const store = useContext(SlotContext);
   return useSyncExternalStore(store ? store.subscribe : NO_SUBSCRIBE, store ? store.getActive : () => "home");
 }
+
+const HOME = (): ChatPlace => "home";
+/** A stable getter for the place the container is in RIGHT NOW. A render can lag one commit behind a move; a reader that must not act on a stale place compares against this. */
+export function useLiveChatPlace(): () => ChatPlace {
+  const store = useContext(SlotContext);
+  return store ? store.getActive : HOME;
+}

@@ -15,7 +15,7 @@ import { createPortal } from "react-dom";
 import { useTaskViewContext } from "../../contexts/TaskViewContext";
 import type { ExternalTask } from "../../lib/externalApi";
 import { emptyChatHint } from "../../lib/taskViewMode";
-import { useActiveChatPlace, useChatSlotContainer, useChatSlotPlace } from "./chatSlot";
+import { useActiveChatPlace, useChatSlotContainer, useChatSlotPlace, useLiveChatPlace } from "./chatSlot";
 import { useTerminalNotices } from "./TerminalNotices";
 import { FocusModeToggle } from "./FocusModeToggle";
 import { ViewerToggle } from "./ViewerToggle";
@@ -43,6 +43,7 @@ export function TaskCenterPane({ task, phone, active, terminalRef, onReadyChange
   const container = useChatSlotContainer(view === "chat");
   const homeRef = useChatSlotPlace("home", true);
   const place = useActiveChatPlace();
+  const livePlace = useLiveChatPlace();
   const placeRef = useRef(place);
   placeRef.current = place;
   // Leaving the chat from the Mission tab lands the user on the terminal (R-10).
@@ -61,7 +62,7 @@ export function TaskCenterPane({ task, phone, active, terminalRef, onReadyChange
       {notice}
       <div id="task-center-panel-chat" className="relative min-h-0 flex-1" data-testid="task-detail-chat">
         <Suspense fallback={<div className="p-4 text-xs text-[var(--color-muted,#6b7280)]">Loading chat…</div>}>
-          <ChatPane taskId={task.taskId} taskState={task.state} active={place === "mission" ? true : active} place={place} onUnsupported={leaveChat} onOpenInTerminal={leaveChat} emptyHint={emptyChatHint(task, nothingSent)} />
+          <ChatPane taskId={task.taskId} taskState={task.state} active={place === "mission" ? true : active} place={place} livePlace={livePlace} onUnsupported={leaveChat} onOpenInTerminal={leaveChat} emptyHint={emptyChatHint(task, nothingSent)} />
         </Suspense>
       </div>
     </div>

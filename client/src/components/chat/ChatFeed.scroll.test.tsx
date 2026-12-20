@@ -16,8 +16,8 @@ const items: ChatItem[] = Array.from({ length: 10 }, (_, i) => ({ kind: "user", 
 const previews = { urlFor: () => null } as never;
 const noop = () => undefined;
 
-function feed(active: boolean, place: string) {
-  return <ChatFeed items={items} running={false} ready active={active} place={place} previews={previews} onAnswer={noop} onPlan={noop} />;
+function feed(active: boolean, place: string, livePlace?: () => string) {
+  return <ChatFeed items={items} running={false} ready active={active} place={place} livePlace={livePlace} previews={previews} onAnswer={noop} onPlan={noop} />;
 }
 
 /** Stubs the geometry of a 300px viewport over ten 100px rows; `state.top` is the scroll offset, `state.height` 0 while hidden. */
@@ -41,6 +41,22 @@ describe("ChatFeed reading position", () => {
     fireEvent.scroll(scroller); // the reader is at 250: message 2 is the first one in view, 50px above the edge
     geometry.top = 0; // the pane was hidden and moved: the browser dropped the offset
     view.rerender(feed(true, "mission"));
+    expect(geometry.top).toBe(250);
+  });
+
+  // @covers FR-01.86
+  it("records nothing in the render between a move and its restore (the moved scroller reads 0 there)", () => {
+    let live = "mission";
+    const where = () => live;
+    const view = render(feed(true, "mission", where));
+    const scroller = view.getByTestId("chat-feed");
+    const geometry = { top: 250, height: 300 };
+    stub(scroller, geometry);
+    fireEvent.scroll(scroller);
+    live = "home"; // the container was moved: the browser reset the offset, React has not re-rendered with the new place yet
+    geometry.top = 0;
+    view.rerender(feed(true, "mission", where)); // the stale render: its after-render record must not take the 0
+    view.rerender(feed(true, "home", where));
     expect(geometry.top).toBe(250);
   });
 

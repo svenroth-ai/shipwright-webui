@@ -66,10 +66,18 @@ ADD to FR-01.86 (eight criteria above). No requirement is modified or removed.
 
 ## Confidence Calibration
 
-- **Boundaries touched:** filled at the end of the build.
-- **Empirical probes run:** filled at the end of the build.
-- **Test Completeness Ledger:** filled at the end of the build.
-- **Confidence-pattern check:** filled at the end of the build.
+- **Boundaries touched:** the DOM boundary between React and one hand-moved container element (portal target); no file, network or process boundary.
+- **Empirical probes run:** (1) Browser flow with `Element.prototype.moveBefore` deleted, so the plain move runs: with the record guard switched off the anchor message was 397 px away after Mission to Files (test red); with the guard 3 of 3 passed. (2) Builder's probe: with the restore switched off both scroll flows went red. (3) A chat WebSocket counter from page load over ten tab switches: one opened, one open. (4) A design-gate answer delayed by 1.5 s: the feed shows first, never the chat, then the gate card.
+- **Test Completeness Ledger:** see the run's ledger (`.shipwright/runs/<run>/ledger.json`, carried into the test results); every behaviour of criteria 1 to 8 and R-1 to R-13 is `tested`, with the exceptions listed under "Not covered by a browser test" below.
+- **Confidence-pattern check:** depth: the defect class "state lost on a move" was attacked by four plan reviews, a code review, an external review and a doubt review; the last one still found a real ordering defect on the fallback path, fixed and pinned by a browser variant. Breadth: desktop, tablet-wide compact layout and phone are covered in a browser; see below for what is not. Composition: the registry, the portal in the mount file, the Mission place and the feed's own scroll keeping are exercised together by the browser flows.
+
+### Not covered by a browser test (accepted)
+
+- Resizing the window across the phone, tablet and desktop breakpoints while the chat sits in the Mission place. The registry's rule (Mission only while registered and shown, else home) is unit-tested; the resize itself is not driven in a browser.
+- A design gate that starts while the chat is in the Mission place (the flow has the gate active or delayed from page load).
+- The tablet layout without compact tabs, where Mission stays mounted but hidden.
+- StrictMode in a browser (the flows run the production bundle); covered by unit tests only.
+- Real Safari. The fallback path it would take is exercised in Chromium with `moveBefore` removed.
 
 ## Verification (medium+)
 
@@ -138,3 +146,9 @@ Adopted: two-phase scroll handling and anchor by message instead of pixel offset
 - **External code review.** Adopted: a restored anchor message that is shorter in the wider column than the part scrolled past could leave the view entirely; the restore now keeps part of it in view, with a test. The selection direction is kept with the selection. The end threshold of the browser helper equals the feed's (64 px). Checked and not a defect: the wrapper `div` around each row (`.chat-column` is a block box and no style uses child or sibling relations on rows); the Mission card's size (`.ft-card` is a flex column). Not in the reviewed diff by design: regression guard 3 (changed, under `.shipwright/`) and the decision record (written at finalization).
 - **Code review** at `d0d17060c`: no blocking finding. Adopted: the anchor search is a binary search over the rows; the design-gate "enabled" rule is one exported function used by both hooks; one test renamed to what it asserts.
 - **Accepted without change.** (1) The Mission middle decision has two halves: `MissionBody` gates on view and phone so the gate-loading hook and its query run only for a chat, `missionMiddle` decides the rest; unit 4 touches both. (2) For one message taller than the viewport the anchor is a pixel distance from its top, so in a column of another width the reader lands on other text inside the same message; criterion 3 (the same message in view) holds. (3) The recovery test removes the container by hand instead of removing the Mission box without its cleanup; same end state.
+
+## Doubt Review (doubt-reviewer, advisory-must-address: one high, one medium, one low)
+
+- **High, adopted.** Without `Element.moveBefore` (the plain move resets the moved scroller's offset), switching from the Mission tab back to the other tab landed the reader at the top: the feed's after-render record ran in the one render between the move and the restore, with the stale place and `active` already true, and stored offset 0; at the end no "Jump to latest" was offered either. Fix: the mount file hands the feed a getter for the place the container is in right now; while it differs from the rendered place nothing is recorded. Pinned by a unit test and by a second variant of the desktop scroll flow that deletes `moveBefore`; that variant is red without the guard (397 px off) and green with it.
+- **Medium, partly adopted.** The fallback path now runs in a browser (see above). The remaining uncovered sequences are listed under Confidence Calibration as accepted.
+- **Low, partly adopted.** "At the end" now follows the auto-scroll's own state: a reader it treats as scrolled away is never snapped back by a switch. Not changed: the restore write is not marked as programmatic for the auto-scroll, so its re-pin can lag up to 250 ms right after a switch while an answer streams; no jump and no loop.

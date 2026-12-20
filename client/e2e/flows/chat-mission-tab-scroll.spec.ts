@@ -36,10 +36,13 @@ test.describe("chat reading position across tabs", () => {
     test.skip(test.info().project.name === "mobile-chromium", "the phone's Mission tab has no chat");
   });
 
+  for (const variant of ["moveBefore", "appendChild"] as const) {
   // @covers FR-01.86
-  test("desktop: the message in view stays in view in both directions, and the end stays the end (AC-3)", async ({ page, request }) => {
+  test(`desktop (${variant}): the message in view stays in view in both directions, and the end stays the end (AC-3)`, async ({ page, request }) => {
     test.setTimeout(180_000);
     await page.setViewportSize({ width: 1440, height: 700 });
+    // Browsers without Element.moveBefore take the plain move, which resets the scroll offset of the moved scroller (R-4).
+    if (variant === "appendChild") await page.addInitScript(() => { delete (Element.prototype as { moveBefore?: unknown }).moveBefore; });
     // The Mission middle and the centre card share one column layout by default; a wider file column makes them differ.
     await page.addInitScript(() => localStorage.setItem("webui.taskDetail.leftWidth", "440"));
     await withChatTask(request, "Chat scroll desktop", true, async (taskId) => {
@@ -69,8 +72,10 @@ test.describe("chat reading position across tabs", () => {
       await expect.poll(() => atEnd(page)).toBe(true);
       expect(sockets.opened()).toBe(1);
       expect(sockets.open()).toBe(1);
+      expect(await page.evaluate(() => "moveBefore" in Element.prototype)).toBe(variant === "moveBefore");
     });
   });
+  }
 
   // @covers FR-01.86
   test("tablet width: the position survives the Overview, Activity and Info cycle of the compact Mission tab (R-13)", async ({ page, request }) => {
