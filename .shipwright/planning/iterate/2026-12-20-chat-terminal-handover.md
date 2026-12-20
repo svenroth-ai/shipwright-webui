@@ -80,6 +80,12 @@ Scout findings (2026-12-20, this worktree):
 - **R-13 Another open tab is not updated by itself** (the task query is not polled). Criterion 4 means reload or opening; a stale tab follows on its next chat refusal (R-8) or reload.
 - **R-14 Tests added to E-13:** opposing switches for one task (second gets `view_switching`); a pty create and a chat start during a handover are refused; persist failure leaves the view unchanged in both directions; the confirmation matrix of R-2; criterion 6 as a server integration test (field stored, launch route picks the terminal, chat connection refused) ; the refusal texts.
 
+- **R-15 (amends R-2 after the spec review).** `running: "terminal"` is answered whenever a pty exists for the task; the "unused shell needs none" exception is dropped and `lastInputAt` is no longer read by the route. Reason, shown at the code by the spec review: `lastInputAt` is set by the terminal's own automatic replies (so a fresh shell asked anyway) and is NOT set by the Launch / Resume frame (so a running Claude that was never typed into was stopped without a question). A pty that exists is always stopped by the way to the chat, so the question is always true. The confirmation text says that the terminal session of this task is stopped.
+
+## Spec Review Round 1 (spec-reviewer, reject)
+
+One contradiction inside the spec (R-2's signal delivers neither of its two promises): resolved by R-15, decided by the session under the operator's standing autonomy and reported to him as a judgement call. Four tests asserted less than their name: fixed in the same round. All other criteria and R-1, R-3 to R-14 confirmed present with a proving test.
+
 ## Internal Plan Review (opus-plan-reviewer, approve with changes)
 
 Two high, six medium, five low, all with file and line. High: E-5 removes the last guard exactly when a Claude ran in the terminal (R-1); the confirmation signal does not exist on the client (R-2). Medium: a shell can be created during the way to the chat (R-3); the route guard cannot see the task (R-7); the refusal text for a switched task (R-8); the chat origin check must not guard the way out (R-6); write order, validator and file ceilings (R-4, R-9); what breaks when the client follows the field (R-10). All adopted.
