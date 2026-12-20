@@ -79,9 +79,17 @@ const COMMANDS = [
   { name: "rename", description: "Rename the session", builtin: true },
   { name: "doctor", description: "Check the installation", builtin: true },
 ];
+// A title with "[many-commands]" advertises 40 more skills (a list that has to scroll on a short screen).
+const MANY = (flag("--name") ?? "").includes("[many-commands]");
+if (MANY) for (let i = 1; i <= 40; i++) COMMANDS.push({ name: `bulk-${String(i).padStart(2, "0")}`, description: `Bulk skill number ${i}` });
 const noInitialize = process.env.SHIPWRIGHT_CHAT_FAKE_NO_INITIALIZE === "1" || (flag("--name") ?? "").includes("[no-commands]");
 const isLocal = (text) => ["/context", "/compact"].includes(text.trim().split(/\s+/)[0]);
 const typedCommand = (text) => { const w = text.trim().split(/\s+/)[0]; return w.startsWith("/") ? COMMANDS.find((c) => !c.builtin && c.name === w.slice(1)) : undefined; };
+// The real CLI's echo of a typed command carries the arguments in a <command-args> element when there are any (recorded live, unit 3b).
+const commandEcho = (cmd, text) => {
+  const args = text.trim().split(/\s+/).slice(1).join(" ");
+  return `<command-message>${cmd.name}</command-message>\n<command-name>/${cmd.name}</command-name>${args ? `\n<command-args>${args}</command-args>` : ""}`;
+};
 
 async function turn(text) {
   interrupted = false;
@@ -152,7 +160,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     record({ type: "user", message: { role: "user", content } });
     if (!isLocal(content)) { // a local command prints no echo of the message; a typed command comes back in its command form
       const cmd = typedCommand(content);
-      const echoed = cmd ? `<command-message>${cmd.name}</command-message>\n<command-name>/${cmd.name}</command-name>` : content;
+      const echoed = cmd ? commandEcho(cmd, content) : content;
       out({ type: "user", message: { role: "user", content: echoed }, parent_tool_use_id: null, isReplay: true });
     }
     chain = chain.then(() => turn(content));

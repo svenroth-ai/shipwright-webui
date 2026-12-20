@@ -75,5 +75,20 @@ describe("the stand-in's command answers", () => {
     const echo = r.events.find((e) => e.kind === "user_replay");
     expect(echo?.kind === "user_replay" && echo.text).toContain("<command-message>my-skill</command-message>");
     expect(echo?.kind === "user_replay" && echo.isReplay).toBe(true);
+    expect(echo?.kind === "user_replay" && echo.text).toContain("<command-args>topic</command-args>");
+  });
+
+  // @covers FR-01.86
+  it("a typed command without arguments has no <command-args>, and a [many-commands] title advertises a long list", async () => {
+    const r = run();
+    r.send(encodeUserMessage("/my-skill"));
+    await r.until(() => r.events.some((e) => e.kind === "result"));
+    const echo = r.events.find((e) => e.kind === "user_replay");
+    expect(echo?.kind === "user_replay" && echo.text).not.toContain("command-args");
+    const m = run(["--name", "x [many-commands]"]);
+    m.send(encodeInitialize("i1"));
+    await m.until(() => m.events.some((e) => e.kind === "control_response"));
+    const ev = m.events.find((e) => e.kind === "control_response");
+    expect(ev?.kind === "control_response" && ((ev.response?.commands ?? []) as unknown[]).length).toBeGreaterThan(40);
   });
 });

@@ -6,7 +6,7 @@
    from the 12 / 14 / 16 type scale, motion from motion.css.
    Under prefers-reduced-motion nothing animates and every element shows its final state.
    ============================================================================ */
-.chat-pane { position: absolute; inset: 0; display: flex; flex-direction: column; min-height: 0; color: var(--ink); font-size: 14px; line-height: 1.5; }
+.chat-pane { container-type: size; position: absolute; inset: 0; display: flex; flex-direction: column; min-height: 0; color: var(--ink); font-size: 14px; line-height: 1.5; }
 .chat-pane > * { flex-shrink: 0; }
 .chat-pane > .chat-feed-wrap { flex: 1 1 0; min-height: 0; flex-shrink: 1; }
 
@@ -125,7 +125,7 @@ html[data-kbd-open] .chat-dock { padding-bottom: 8px; }
 .chat-chip:focus-visible, .chat-icon-btn:focus-visible, .chat-send:focus-visible, .chat-stop:focus-visible, .chat-btn:focus-visible, .chat-opt:focus-visible, .chat-act-line:focus-visible, .chat-step-btn:focus-visible, .chat-jump:focus-visible, .chat-other:focus-visible, .chat-notice-btn:focus-visible { outline: none; box-shadow: var(--focus); }
 
 /* ── slash command list: in the flow, directly above the message box (unit 3b) ── */
-.chat-cmds { list-style: none; margin: 0; padding: 4px; display: flex; flex-direction: column; min-width: 0; box-sizing: border-box; max-height: min(280px, 36dvh); overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--card); }
+.chat-cmds { list-style: none; margin: 0; padding: 4px; display: flex; flex-direction: column; min-width: 0; box-sizing: border-box; max-height: min(280px, 36cqh); overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--card); }
 .chat-cmds > * { flex-shrink: 0; }
 .chat-cmd { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 36px; padding: 4px 10px; border-radius: 8px; color: var(--body); cursor: pointer; min-width: 0; }
 .chat-cmd[data-active] { background: var(--inset); color: var(--ink); }

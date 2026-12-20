@@ -30,6 +30,8 @@ export function useSlashSuggest(text: string, commands: readonly ChatCommand[]):
 
   const matches = matchCommands(text, commands);
   const open = !dismissed && matches.length > 0;
+  // The highlight is the first entry on EVERY change of the text: going back to an earlier text does not bring the old position back.
+  if (cursor.text !== text) setCursor({ text, index: 0 });
   const active = cursor.text === text ? Math.min(cursor.index, Math.max(matches.length - 1, 0)) : 0;
 
   return {

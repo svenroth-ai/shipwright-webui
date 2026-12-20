@@ -164,6 +164,7 @@ describe.skipIf(!liveTestsRequested())("LIVE: the claude CLI keeps the command p
     main.kill();
     const child = spawnChild(sessionId, { sessionExists: true });
     try {
+      child.send(encodeInitialize("probe-init-resume")); // the manager writes it first, before the first message
       const events = await local(child, "/context");
       expect(initOf(events)?.sessionId, "resume: the start line's session id is the pre-bound one").toBe(sessionId);
     } finally {
@@ -175,6 +176,7 @@ describe.skipIf(!liveTestsRequested())("LIVE: the claude CLI keeps the command p
     const forkId = randomUUID();
     const child = spawnChild(forkId, { parent: sessionId });
     try {
+      child.send(encodeInitialize("probe-init-fork")); // the manager writes it first, before the first message
       const events = await local(child, "/context");
       expect(initOf(events)?.sessionId, "fork: the start line's session id is the pre-bound one").toBe(forkId);
     } finally {

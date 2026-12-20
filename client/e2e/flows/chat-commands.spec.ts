@@ -244,3 +244,44 @@ test.describe("slash commands in the chat, phone", () => {
     });
   });
 });
+
+test.describe("slash commands in the chat, a short screen (the phone keyboard is up)", () => {
+  // A real soft keyboard shrinks the app shell (keyboard-fit.css: --app-vh) while the screen units (dvh) stay at the full height:
+  // the page is 390x700 and the shell is then cut to 300 px the way useKeyboardViewportFit does it.
+  test.use({ viewport: { width: 390, height: 700 }, hasTouch: true, isMobile: true });
+  const KEYBOARD_VH = 300;
+
+  // @covers FR-01.86
+  test("a long list is bounded by the pane: it scrolls inside itself and the message field stays fully visible below it (AC-9, E-12)", async ({ page, request }) => {
+    test.setTimeout(120_000);
+    await withTasks(request, ["Chat short e2e [many-commands]"], async ([taskId]) => {
+      await open(page, taskId as string);
+      await page.getByTestId("chat-input").fill("hello"); // the process, and with it the list, starts with the first message
+      await page.getByTestId("chat-send").tap();
+      await idleWith(page, 1);
+      await page.getByTestId("chat-input").tap();
+      await page.getByTestId("chat-input").fill("/");
+      await page.evaluate((vh) => { // after the focus change: the hook clears these flags on every focus event while no real keyboard is up
+        document.documentElement.setAttribute("data-kbd-open", "");
+        document.documentElement.style.setProperty("--app-vh", `${vh}px`);
+      }, KEYBOARD_VH);
+      const list = page.getByTestId("chat-commands");
+      await expect(list).toBeVisible();
+      expect(await page.getByTestId("chat-command").count()).toBeGreaterThan(30);
+      const scroll = await list.evaluate((e) => ({ overflowY: getComputedStyle(e).overflowY, client: e.clientHeight, content: e.scrollHeight }));
+      expect(scroll.overflowY).toBe("auto");
+      expect(scroll.content).toBeGreaterThan(scroll.client);
+      const view = { width: 390, height: KEYBOARD_VH };
+      const listBox = (await list.boundingBox())!;
+      const fieldBox = (await page.getByTestId("chat-input").boundingBox())!;
+      const paneBox = (await page.getByTestId("chat-pane").boundingBox())!;
+      expect(fieldBox.y).toBeGreaterThanOrEqual(0);
+      expect(fieldBox.y + fieldBox.height).toBeLessThanOrEqual(view.height);
+      expect(fieldBox.y).toBeGreaterThanOrEqual(paneBox.y);
+      expect(fieldBox.y + fieldBox.height).toBeLessThanOrEqual(paneBox.y + paneBox.height + 1);
+      expect(listBox.y).toBeGreaterThanOrEqual(paneBox.y);
+      expect(listBox.y + listBox.height).toBeLessThanOrEqual(fieldBox.y + 1);
+      await shot(page, "short-list");
+    });
+  });
+});
