@@ -72,9 +72,18 @@ export function useTerminalShellEffects(
     if (socket.ready && !prevReadyRef.current) setReadOnlyArmed(false);
     prevReadyRef.current = socket.ready;
   }, [socket.ready, setReadOnlyArmed]);
+  const prevRoleRef = useRef(socket.role);
   useEffect(() => {
+    const demoted = prevRoleRef.current === "writer" && socket.role === "reader";
+    prevRoleRef.current = socket.role;
     if (!socket.ready || socket.role !== "reader") {
       setReadOnlyArmed(false);
+      return;
+    }
+    // A demotion is a deliberate server event (another tab took over, FR-01.28), not
+    // the attach race the grace exists for: say so at once, keystrokes are dropped now.
+    if (demoted) {
+      setReadOnlyArmed(true);
       return;
     }
     const t = setTimeout(

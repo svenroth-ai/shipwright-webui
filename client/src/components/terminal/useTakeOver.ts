@@ -14,12 +14,19 @@
  *     launch control (CLAUDE.md rule 19), and `useAutoLaunch` reads the role for
  *     that, not this hook.
  *
+ * A launch this tab still has pending (a click within the last ~1.5 s, before
+ * TaskDetailPage's reader cancel fires) is cancelled with the SAME reason that
+ * cancel uses ("role-not-writer"), before the request leaves: the terminal may
+ * already run a program, and useAutoLaunch would otherwise type the command into it
+ * the moment the role flips. The person sees what they see today for that cancel.
+ *
  * A role gained without the button (the previous writer closed: `writer-promoted`
  * with no request from here) is left exactly as before.
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { useLaunchCoordinator } from "../../contexts/LaunchCoordinatorContext";
 import type { UseTerminalSocketResult } from "../../hooks/useTerminalSocket";
 
 /** Double-tap guard and "the request went unanswered" horizon, in one number. */
@@ -36,6 +43,9 @@ type SocketLike = Pick<UseTerminalSocketResult, "ready" | "role" | "send">;
 
 export function useTakeOver(socket: SocketLike, syncSizeNow: () => boolean): TakeOverControl {
   const { ready, role, send } = socket;
+  const coord = useLaunchCoordinator();
+  const coordRef = useRef(coord);
+  coordRef.current = coord;
   const [busy, setBusy] = useState(false);
   const requestedRef = useRef(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -52,6 +62,7 @@ export function useTakeOver(socket: SocketLike, syncSizeNow: () => boolean): Tak
   const run = useCallback(() => {
     if (!ready || role !== "reader" || requestedRef.current) return;
     requestedRef.current = true;
+    if (coordRef.current.pendingLaunch) coordRef.current.cancelLaunch("role-not-writer");
     setBusy(true);
     send({ type: "take-writer" });
     timerRef.current = setTimeout(settle, TAKE_OVER_BUSY_MS);
