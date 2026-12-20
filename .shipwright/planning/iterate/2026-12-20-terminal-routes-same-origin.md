@@ -17,7 +17,7 @@ One gate in front of every state-changing API request (`/api/*`, every method ot
 1. A request that carries neither `Origin` nor `Sec-Fetch-Site` passes. A browser sends `Origin` on every such request of a page, so this is a local program (a script, the Leadwright service, a test), which no header check can stop anyway.
 2. A request that carries `Sec-Fetch-Site` but no `Origin` is refused.
 3. A request with an `Origin` passes only when the policy trusts that origin (`policy.isAllowed`). This makes simple requests obey the list that preflighted requests already obey.
-4. Under the policy mode `any` (every origin is trusted, so the Origin proves nothing) the request must in addition be same-origin: `Sec-Fetch-Site: same-origin`, or, when the browser sent no `Sec-Fetch-Site` (plain http from another device), the `Origin`'s host and port equal the request's `Host`.
+4. Under the policy mode `any` (every origin is trusted, so the Origin proves nothing) the request must in addition be same-origin: `Sec-Fetch-Site: same-origin`, or, when the browser sent no `Sec-Fetch-Site` (plain http from another device), the `Origin`'s host and port equal the request's `Host` or its `X-Forwarded-Host` (the development proxy rewrites `Host` and records the original there; a foreign page cannot set that header on a simple request).
 5. A refusal is `403` with `{ "error": "cross_site_write_refused", "reason": <closed vocabulary> }` before any handler runs.
 
 The stricter `createOperatorRouteGuard` stays in front of its routes unchanged.
@@ -36,7 +36,7 @@ Rejected: guarding only the terminal routes with the operator guard (leaves abou
 - **E-1** GET, HEAD and OPTIONS (the CORS preflight) are never refused by the gate; the terminal's WebSocket upgrade is untouched.
 - **E-2** `Origin: null` (sandboxed frame, file page) is refused.
 - **E-3** `Sec-Fetch-Site: cross-site` with a trusted Origin passes under the modes `loopback`, `allowlist` and `profile-tailscale` (a trusted origin may call across origins, as CORS allows today), and is refused under `any`.
-- **E-4** Under `any` without `Sec-Fetch-Site`: Origin host and port equal `Host` passes; a different host or port is refused; a malformed Origin is refused.
+- **E-4** Under `any` without `Sec-Fetch-Site`: Origin host and port equal `Host` passes; a different host or port is refused; a malformed Origin is refused (the reason is not fixed).
 - **E-5** A body-less `POST`, a `text/plain` `POST` carrying JSON, and a multipart `POST` from an untrusted origin are all refused (the three simple-request shapes).
 - **E-6** Routes outside `/api/` (static delivery) are untouched.
 - **E-7** The gate runs after CORS and before the request reaches a route, including routes registered later.
