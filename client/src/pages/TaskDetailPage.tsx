@@ -35,6 +35,7 @@ import type { EmbeddedTerminalHandle } from "../components/terminal/EmbeddedTerm
 import { MissionBody } from "../components/external/mission/MissionBody";
 import { MissionTabRow } from "../components/external/mission/MissionTabRow";
 import { EditorHost } from "../components/external/SmartViewer/EditorHost";
+import { ChatSlotProvider } from "../components/external/chatSlot";
 
 export default function TaskDetailPage() {
   // Wrap the entire body in LaunchCoordinatorProvider so the auto-launch
@@ -43,10 +44,10 @@ export default function TaskDetailPage() {
   const { taskId } = useParams<{ taskId: string }>();
   return (
     <LaunchCoordinatorProvider scopeKey={taskId}>
-      {/* The editor outlives every layout switch of this page. */}
-      <EditorHost scope={taskId}>
-        <TaskDetailPageBody />
-      </EditorHost>
+      {/* The editor and the chat's one container outlive every layout switch of this page. */}
+      <ChatSlotProvider scope={taskId}>
+        <EditorHost scope={taskId}><TaskDetailPageBody /></EditorHost>
+      </ChatSlotProvider>
     </LaunchCoordinatorProvider>
   );
 }
@@ -131,10 +132,6 @@ function TaskDetailPageBody() {
     showLinkedMission();
     navigate(location.pathname, { replace: true });
   }, [location.pathname, location.search, navigate, showLinkedMission]);
-
-  // Iterate v0.8.5 AC-6: the `webui:focus-terminal-tab` event listener
-  // was removed alongside the Terminal-CTA in TaskDetailHeader (the
-  // only dispatcher).
 
   // Phase-3 review fix (HIGH) reverted (live-smoke 2026-05-05):
   // The explicit `useEffect(() => () => coord.cancelLaunch("page-unmount"), [])`

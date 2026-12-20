@@ -25,6 +25,8 @@ export interface ChatPaneProps {
   taskState: string;
   /** The pane is visible (another tab of the page may hide it). */
   active: boolean;
+  /** Where the pane is shown now ("home" or "mission"); a change makes the feed restore its reading position. */
+  place?: string;
   /** The engine refuses this task by design (codex, assistant): the page falls back to the terminal (E-11). */
   onUnsupported: () => void;
   /** What the empty conversation says (E-16); the mount file knows whether a start command is waiting. */
@@ -69,7 +71,7 @@ export function ChatPane(props: ChatPaneProps) {
   );
 }
 
-function ChatPaneBody({ taskId, taskState, active, onUnsupported, emptyHint, onOpenInTerminal }: ChatPaneProps) {
+function ChatPaneBody({ taskId, taskState, active, place, onUnsupported, emptyHint, onOpenInTerminal }: ChatPaneProps) {
   const sock = useChatSocket(taskId);
   const { state } = sock;
   const previews = useImagePreviews();
@@ -192,6 +194,7 @@ function ChatPaneBody({ taskId, taskState, active, onUnsupported, emptyHint, onO
         running={status === "running"}
         ready={ready}
         active={active}
+        place={place}
         emptyHint={emptyHint}
         previews={previews}
         onAnswer={(id, answers) => act({ type: "answer", id, answers })}

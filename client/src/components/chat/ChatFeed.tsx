@@ -5,8 +5,12 @@
  * column of at most 900 px, stick-to-bottom while the reader is at the bottom, and "Jump to latest"
  * otherwise. A hidden pane (another tab is shown) is pinned to the bottom again when it becomes
  * visible and the reader was at the bottom before (E-19). Under reduced motion nothing animates.
+ *
+ * The reading position is kept here, not by whoever moves the pane (R-6): while active the feed records
+ * whether it is at the end, else the first visible message and its offset; when the place changes or the
+ * feed turns active again it puts that position back (a hidden or moved scroller loses its offset).
  */
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { ArrowDown, Image as ImageIcon } from "lucide-react";
 
 import { useAutoScroll } from "../../hooks/useAutoScroll";
@@ -20,11 +24,37 @@ import type { ImagePreviews } from "./chatImages";
 
 type User = Extract<ChatItem, { kind: "user" }>;
 
+interface ReadingPosition { atEnd: boolean; anchor: string | null; offset: number; top: number }
+const END_PX = 64;
+
+/** The reading position of a visible scroller: at the end, else the first message in view and where it sits. */
+function readPosition(el: HTMLElement): ReadingPosition | null {
+  if (el.clientHeight === 0) return null; // hidden: whatever it says now is not the reader's position
+  const top = el.scrollTop;
+  if (el.scrollHeight - top - el.clientHeight <= END_PX) return { atEnd: true, anchor: null, offset: 0, top };
+  const edge = el.getBoundingClientRect().top;
+  for (const row of Array.from(el.querySelectorAll<HTMLElement>("[data-row-key]"))) {
+    const box = row.getBoundingClientRect();
+    if (box.bottom > edge + 1) return { atEnd: false, anchor: row.dataset.rowKey ?? null, offset: box.top - edge, top };
+  }
+  return { atEnd: false, anchor: null, offset: 0, top };
+}
+
+function restorePosition(el: HTMLElement, pos: ReadingPosition): void {
+  if (el.clientHeight === 0) return;
+  if (pos.atEnd) { el.scrollTop = el.scrollHeight; return; }
+  const row = pos.anchor === null ? undefined : Array.from(el.querySelectorAll<HTMLElement>("[data-row-key]")).find((r) => r.dataset.rowKey === pos.anchor);
+  if (!row) { el.scrollTop = pos.top; return; }
+  el.scrollTop += row.getBoundingClientRect().top - el.getBoundingClientRect().top - pos.offset;
+}
+
 interface Props {
   items: ChatItem[];
   running: boolean;
   ready: boolean;
   active: boolean;
+  /** Where the pane is shown now ("home" or "mission"); a change restores the reading position. */
+  place?: string;
   /** What the empty conversation says; the default invites a first question (E-16). */
   emptyHint?: string;
   previews: ImagePreviews;
@@ -64,7 +94,7 @@ function Row({ row, last, running, ready, previews, onAnswer, onPlan }: { row: F
   }
 }
 
-export function ChatFeed({ items, running, ready, active, emptyHint, previews, onAnswer, onPlan }: Props) {
+export function ChatFeed({ items, running, ready, active, place, emptyHint, previews, onAnswer, onPlan }: Props) {
   const scroller = useRef<HTMLDivElement | null>(null);
   const rows = useMemo(() => buildFeed(items), [items]);
   const lastItem = items[items.length - 1];
@@ -75,6 +105,27 @@ export function ChatFeed({ items, running, ready, active, emptyHint, previews, o
   useEffect(() => {
     if (active && wasAtBottom.current) scrollToBottom(); // E-19: back from another tab, at the bottom before
   }, [active, scrollToBottom]);
+  const position = useRef<ReadingPosition>({ atEnd: true, anchor: null, offset: 0, top: 0 });
+  const record = (): void => {
+    const el = scroller.current;
+    const pos = el && active ? readPosition(el) : null;
+    if (pos) position.current = pos;
+  };
+  useEffect(() => { // while active: on every scroll, and after the content changed
+    const el = scroller.current;
+    if (!el || !active) return undefined;
+    el.addEventListener("scroll", record, { passive: true });
+    return () => el.removeEventListener("scroll", record);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- record only reads refs and `active`
+  }, [active]);
+  useEffect(record); // eslint-disable-line react-hooks/exhaustive-deps -- after every render while active: the content may have moved the anchor
+  const seen = useRef({ place, active });
+  useLayoutEffect(() => { // the place changed or the feed is active again: put the reading position back
+    const before = seen.current;
+    seen.current = { place, active };
+    const el = scroller.current;
+    if (el && active && (before.place !== place || !before.active)) restorePosition(el, position.current);
+  }, [place, active]);
   const lastRow = rows[rows.length - 1];
   const showWorking = running && lastRow?.type !== "activity" && lastRow?.type !== "question" && lastRow?.type !== "plan";
 
@@ -84,7 +135,9 @@ export function ChatFeed({ items, running, ready, active, emptyHint, previews, o
         <div className="chat-column" data-testid="chat-column">
           {rows.length === 0 && <p className="chat-empty" data-testid="chat-empty">{emptyHint ?? "Ask Claude anything about this task."}</p>}
           {rows.map((r, i) => (
-            <Row key={r.key} row={r} last={i === rows.length - 1} running={running} ready={ready} previews={previews} onAnswer={onAnswer} onPlan={onPlan} />
+            <div key={r.key} data-row-key={r.key}>
+              <Row row={r} last={i === rows.length - 1} running={running} ready={ready} previews={previews} onAnswer={onAnswer} onPlan={onPlan} />
+            </div>
           ))}
           {showWorking && <div className="chat-working" data-testid="chat-working" role="status">Claude is working...</div>}
         </div>

@@ -43,6 +43,8 @@ import {
 import { MissionLeftPanel } from "./MissionLeftPanel";
 import { OperationCard } from "./OperationCard";
 import { MissionActivityFeed } from "./MissionActivityFeed";
+import { MissionChatMiddle } from "./MissionChatMiddle";
+import { useTaskViewContext } from "../../../contexts/TaskViewContext";
 import { MissionDetailView, detailLabel, resolveDetail } from "./MissionDetailView";
 import { AgentsDock } from "./AgentsDock";
 import { useMissionAgents } from "../../../hooks/useMissionAgents";
@@ -80,6 +82,7 @@ const LEGACY_RAIL_KEYS = ["req", "spec", "tests", "review", "commit"] as const;
 
 export function MissionBody({ task, transcriptContent, onOpenDocument, phoneView, onPhoneInfo, shown = true }: Props) {
   const phone = phoneView !== undefined;
+  const { view: taskView } = useTaskViewContext();
   const narrow = useIsCompactViewport();
   const compact = narrow && !phone;
   const [phoneSegment, setPhoneSegment] = useState<RightSegment>("info");
@@ -178,11 +181,13 @@ export function MissionBody({ task, transcriptContent, onOpenDocument, phoneView
   // from MissionContext when the transcript contributes none, so the verdict the
   // removed `OperationCard` used to carry still reaches the user. Pinned by two tests
   // in `MissionBody.context.test.tsx` that both pass `transcriptContent=""`.
-  const middle = isDesignGate ? (
+  const feedOrGate = isDesignGate ? (
     <OperationCard task={task} context={context} active={shown} />
   ) : (
     <MissionActivityFeed feed={model.feed} onArtifactClick={openDoc} onSubrunnerClick={(id) => agents.openFor(id) || openDoc(`subrunner:${id}`)} canOpenAgent={agents.canOpen} commitArtifact={commitArtifact} task={task} visible={feedShown} />
   );
+  // FR-01.86: a task shown as a chat shows that chat here (see missionMiddle); every other view keeps today's markup.
+  const middle = taskView === "chat" && !phone ? <MissionChatMiddle task={task} view={taskView} isDesignGate={isDesignGate} shown={feedShown} fallback={feedOrGate} /> : feedOrGate;
 
   return (
     // `flex flex-col` (not a bare block) is load-bearing: `.mc-body` is
