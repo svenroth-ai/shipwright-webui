@@ -2,7 +2,8 @@
  * ChatActivity — everything Claude did between two replies as ONE muted line (FR-01.86, AC-2, AC-3).
  * The line names the current step while it runs and summarises when done; activating it opens the
  * steps. A failed step is marked in the error colour. Decided requests are steps too: the outcome
- * of a permission is a muted line, not a card.
+ * of a permission is a muted line, not a card. No dot leads a line: a running group names itself in ink
+ * (pulsing where motion is allowed), a failed one in the error colour.
  */
 import { useState } from "react";
 import { Check, ChevronRight, X } from "lucide-react";
@@ -19,7 +20,7 @@ function Step({ item }: { item: ChatItem }) {
     return (
       <li className="chat-step" data-status={item.status} data-testid="chat-step">
         <button type="button" className="chat-step-btn" aria-expanded={body !== undefined ? open : undefined} disabled={body === undefined} onClick={() => setOpen((v) => !v)}>
-          <span className="chat-step-mark" aria-hidden="true">{item.status === "error" ? <X size={12} /> : item.status === "done" ? <Check size={12} /> : <span className="chat-dot" />}</span>
+          <span className="chat-step-mark" aria-hidden="true">{item.status === "error" ? <X size={12} /> : item.status === "done" ? <Check size={12} /> : null}</span>
           <span className="chat-step-text">{toolLine(item)}</span>
           {item.status === "error" && <span className="chat-act-fail">failed</span>}
         </button>
@@ -31,7 +32,7 @@ function Step({ item }: { item: ChatItem }) {
     return (
       <li className="chat-step" data-testid="chat-step">
         <button type="button" className="chat-step-btn" aria-expanded={open} disabled={item.text === ""} onClick={() => setOpen((v) => !v)}>
-          <span className="chat-step-mark" aria-hidden="true"><span className="chat-dot" /></span>
+          <span className="chat-step-mark" aria-hidden="true" />
           <span className="chat-step-text">Thinking</span>
         </button>
         {open && <p className="chat-step-result chat-think">{item.text}</p>}
@@ -60,9 +61,8 @@ export function ChatActivity({ items, live }: Props) {
   return (
     <div className="chat-group" data-testid="chat-activity" data-live={info.running ? "" : undefined} data-failed={info.failed ? "" : undefined}>
       <button type="button" className="chat-act-line" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-        <span className="chat-dot chat-act-dot" aria-hidden="true" />
         <span className="chat-act-text" title={info.headline}>{info.headline}</span>
-        <ChevronRight size={14} className="chat-chev" aria-hidden="true" />
+        <ChevronRight size={12} className="chat-chev" aria-hidden="true" />
       </button>
       {open && <ul className="chat-steps">{items.map((i) => <Step key={i.id} item={i} />)}</ul>}
     </div>

@@ -6,7 +6,7 @@
  * server says so: the draft is cleared only when the matching `user` item arrives; an error frame
  * or a lost connection while a send is in flight leaves the draft where it is and shows the reason.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 
 import { CHAT_INBOUND_FRAME_BYTES, type ChatClientFrame } from "../../types/chatWire";
 import { ChatMarkdownContext } from "../external/MarkdownText";
@@ -16,6 +16,7 @@ import { ChatNotice } from "./ChatNotice";
 import { ChatPermissionCard } from "./ChatPermissionCard";
 import { pendingPermission } from "./chatGroups";
 import { useImagePreviews } from "./chatImages";
+import { ChatAppearanceContext, useChatAppearance } from "../../hooks/useChatAppearance";
 import { endText, errorText } from "../../lib/chatRefusalText";
 import { useChatDraft, type DraftSnapshot } from "./useChatDraft";
 import { useChatSocket } from "./useChatSocket";
@@ -78,7 +79,19 @@ export function ChatPane(props: ChatPaneProps) {
   );
 }
 
-function ChatPaneBody({ taskId, taskState, active, place, livePlace, onUnsupported, emptyHint, onOpenInTerminal, onTaskViewStale, afterTerminal }: ChatPaneProps) {
+/** The appearance of this chat: the card's one resolution when it provides it, otherwise its own (E-2, E-3). */
+function ChatPaneBody(props: ChatPaneProps) {
+  const provided = useContext(ChatAppearanceContext);
+  const own = useChatAppearance(provided === null);
+  const appearance = provided ?? own;
+  return (
+    <ChatAppearanceContext.Provider value={appearance}>
+      <ChatPaneInner {...props} appearance={appearance} />
+    </ChatAppearanceContext.Provider>
+  );
+}
+
+function ChatPaneInner({ taskId, taskState, active, place, livePlace, onUnsupported, emptyHint, onOpenInTerminal, onTaskViewStale, afterTerminal, appearance }: ChatPaneProps & { appearance: string }) {
   const sock = useChatSocket(taskId);
   const { state } = sock;
   const previews = useImagePreviews();
@@ -190,7 +203,7 @@ function ChatPaneBody({ taskId, taskState, active, place, livePlace, onUnsupport
 
   if (sock.connection === "refused" && sock.refusal) {
     return (
-      <div className="chat-pane" data-testid="chat-pane">
+      <div className="chat-pane" data-testid="chat-pane" data-chat-appearance={appearance}>
         <div className="chat-refusal" data-testid="chat-refusal" role="alert">
           <h2 className="chat-refusal-title">Chat is not available</h2>
           <p>{sock.refusal.text}</p>
@@ -204,7 +217,7 @@ function ChatPaneBody({ taskId, taskState, active, place, livePlace, onUnsupport
   }
 
   return (
-    <div className="chat-pane" data-testid="chat-pane" data-status={status}>
+    <div className="chat-pane" data-testid="chat-pane" data-status={status} data-chat-appearance={appearance}>
       <ChatFeed
         items={items}
         running={status === "running"}

@@ -13,6 +13,7 @@ import { Suspense, lazy, useCallback, useRef, useState, type ComponentProps, typ
 import { createPortal } from "react-dom";
 
 import { useTaskViewContext } from "../../contexts/TaskViewContext";
+import { ChatAppearanceContext, useChatAppearance } from "../../hooks/useChatAppearance";
 import type { ExternalTask } from "../../lib/externalApi";
 import { emptyChatHint } from "../../lib/taskViewMode";
 import { useActiveChatPlace, useChatSlotContainer, useChatSlotPlace, useLiveChatPlace } from "./chatSlot";
@@ -40,6 +41,7 @@ interface Props {
 
 export function TaskCenterPane({ task, phone, active, terminalRef, onReadyChange, fileLinks }: Props) {
   const { view, settingChanged, showWorkspace, nothingSent, switchView, refreshTask, justLeftTerminal } = useTaskViewContext();
+  const appearance = useChatAppearance(view === "chat"); // one resolution for the card and the pane inside it (FR-01.86, E-2, E-3)
   const container = useChatSlotContainer(view === "chat");
   const homeRef = useChatSlotPlace("home", true);
   const place = useActiveChatPlace();
@@ -62,6 +64,7 @@ export function TaskCenterPane({ task, phone, active, terminalRef, onReadyChange
     </div>
   );
   const chatColumn = (
+    <ChatAppearanceContext.Provider value={appearance}>
     <div className="flex h-full min-h-0 flex-col">
       {notice}
       <div id="task-center-panel-chat" className="relative min-h-0 flex-1" data-testid="task-detail-chat">
@@ -70,13 +73,14 @@ export function TaskCenterPane({ task, phone, active, terminalRef, onReadyChange
         </Suspense>
       </div>
     </div>
+    </ChatAppearanceContext.Provider>
   );
   const notices = useTerminalNotices(task.taskId);
   const [terminalMeta, setTerminalMeta] = useState<{ replayOnly: boolean | null; scrollbackBytes: number | null; retentionDays: number | null; scrollbackDir: string | null }>({
     replayOnly: null, scrollbackBytes: null, retentionDays: null, scrollbackDir: null,
   });
   return (
-    <section className="ft-card ft-term flex h-full min-h-0 flex-col" data-testid="task-detail-center">
+    <section className="ft-card ft-term flex h-full min-h-0 flex-col" data-testid="task-detail-center" data-chat-appearance={view === "chat" ? appearance : undefined}>
       {/* The greyed .ft-head band stays for FocusModeToggle; role="tab" is deliberately NOT kept as a decorative one-item tablist. */}
       {!phone && (
         <div className="ft-head text-[12px]" data-testid="task-detail-center-header">

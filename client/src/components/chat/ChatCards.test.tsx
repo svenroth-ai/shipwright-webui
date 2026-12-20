@@ -167,3 +167,25 @@ describe("a long headline is cut by CSS on one line, the full text stays the nam
     expect(rule).toContain("white-space: nowrap");
   });
 });
+
+describe("ChatActivity has no dot (FR-01.86 colours, AC 5, E-5)", () => {
+  const running: ChatItem[] = [{ kind: "tool", id: "x", name: "Bash", input: { command: "ls" }, status: "running" }, { kind: "thinking", id: "k", text: "hm", done: false }];
+
+  // @covers FR-01.86
+  it("no dot leads the line or a step, but the chevron stays", () => {
+    const { container } = render(<ChatActivity items={running} live />);
+    fireEvent.click(screen.getByRole("button", { name: /Running ls/ }));
+    expect(container.querySelector(".chat-dot, .chat-act-dot")).toBeNull();
+    expect(container.querySelector(".chat-act-line > svg.chat-chev")).not.toBeNull();
+  });
+
+  // @covers FR-01.86
+  it("a running group stays recognisable without motion: its word is ink, a failed one is error-coloured", () => {
+    const css = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../../styles/chat.css"), "utf8");
+    expect(css).toMatch(/\.chat-group\[data-live\] \.chat-act-text \{ color: var\(--chat-ink\); \}/);
+    expect(css).toMatch(/\.chat-group\[data-failed\] \.chat-act-text \{ color: var\(--chat-err\); \}/);
+    expect(css).not.toMatch(/chat-dot/);
+    render(<ChatActivity items={running} live />);
+    expect(screen.getByTestId("chat-activity")).toHaveAttribute("data-live");
+  });
+});

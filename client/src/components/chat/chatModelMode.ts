@@ -39,11 +39,23 @@ export const MODEL_OPTIONS: ModelOption[] = [
 
 const FAMILIES: [string, string][] = [["opus", "Opus"], ["sonnet", "Sonnet"], ["haiku", "Haiku"]];
 
-/** "Default" for none, the family whose name the confirmed id contains, otherwise the id as it is. */
+function family(model: string | null): string | undefined {
+  if (model === null || model === "") return undefined;
+  const lower = model.toLowerCase();
+  return FAMILIES.find(([key]) => lower.includes(key))?.[1];
+}
+
+/** Digits after the family: a major of one or two digits, then an optional minor; an eight digit date suffix is no version. */
+const VERSION = /(?:opus|sonnet|haiku)-(\d{1,2})(?!\d)(?:-(\d{1,2})(?!\d))?/;
+
+/** "Default" for none, family and version ("Sonnet 5.5") read from the confirmed id, the family alone when the id has no version, otherwise the id as it is. */
 export function modelLabel(model: string | null): string {
   if (model === null || model === "") return "Default";
-  const lower = model.toLowerCase();
-  return FAMILIES.find(([key]) => lower.includes(key))?.[1] ?? model;
+  const name = family(model);
+  if (name === undefined) return model;
+  const m = VERSION.exec(model.toLowerCase());
+  if (!m) return name;
+  return `${name} ${m[2] === undefined ? m[1] : `${m[1]}.${m[2]}`}`;
 }
 
 /** Which option is checked in the menu for the confirmed model. */
@@ -54,6 +66,6 @@ export function modelChecked(model: string | null, option: ModelOption): boolean
 
 /** Narrow-screen model label: the family name, "Default", or an unknown id cut to 10 characters. */
 export function modelShort(model: string | null): string {
-  const full = modelLabel(model);
+  const full = family(model) ?? modelLabel(model);
   return full.length > 10 ? `${full.slice(0, 9)}...` : full;
 }

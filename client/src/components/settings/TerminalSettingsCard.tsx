@@ -138,10 +138,10 @@ export function TerminalSettingsCard() {
             Appearance
           </span>
           <span style={{ fontSize: "13px", color: "var(--color-muted)" }} data-settings-help="settings-terminal-appearance-select">
-            Terminal light/dark theme. <strong>Auto</strong> mirrors the theme
+            Light/dark theme of the terminal and of the chat. <strong>Auto</strong> mirrors the theme
             you picked in Claude Code (<code>/theme</code>) — so a light Claude
             theme renders on a light terminal instead of black-on-black. Applies
-            to the open terminal immediately.
+            to an open terminal or chat immediately.
           </span>
           <select
             value={appearance}
