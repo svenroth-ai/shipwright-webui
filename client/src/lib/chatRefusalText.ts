@@ -102,6 +102,13 @@ export function hasRefusalText(code: string): boolean {
 export function errorText(code: string): string {
   return (ERROR_TEXT as Record<string, string>)[code] ?? VIEW_SWITCH_TEXT[code] ?? FALLBACK;
 }
+/**
+ * `errorText`, except that `too_many_chats` shows the server's own sentence when there is one: it names how many chats are
+ * working. The server builds that sentence itself (no user input in it); without one the fixed text shows.
+ */
+export function errorTextWith(code: string, serverText: unknown): string {
+  return code === "too_many_chats" && typeof serverText === "string" && serverText.trim() !== "" ? serverText : errorText(code);
+}
 export function endText(reason: string | undefined): string {
   return reason ? (END_TEXT as Record<string, string>)[reason] ?? "The chat has ended." : "The chat has ended.";
 }

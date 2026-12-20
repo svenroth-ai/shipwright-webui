@@ -125,15 +125,34 @@ describe("the count is one synchronous step (AC-5, E-1, E-2, E-3, E-4)", () => {
     expect(["t1", "t2", "t3"].filter((id) => mgr.isLive(id))).toHaveLength(1);
   });
 
-  it("a chat being ended (kill sent, process not yet gone) does not count and is never picked again", async () => {
+  it("a chat being ended (kill sent, process not yet gone) does not count and is never picked again: one kill, no second end", async () => {
     const { h, mgr } = setup(1);
     const a = await startChat(h, mgr, "t1");
-    a.child.kill = () => { a.child.killed = true; return true; }; // the process lingers
+    let kills = 0;
+    a.child.kill = () => { kills++; a.child.killed = true; return true; }; // the process lingers
     mgr.endTask("t1", "stopped");
+    expect(kills).toBe(1);
     expect(mgr.isLive("t1")).toBe(true);
-    await startChat(h, mgr, "t2", false);
+    const b = await startChat(h, mgr, "t2", false);
     expect(h.children).toHaveLength(2);
+    expect(kills).toBe(1); // a second pick would have killed it again
+    expect(b.child.killed).toBe(false);
     expect(a.session.meta().endedReason).toBe("stopped"); // not ended again as made_room
+  });
+
+  it("a start registered by an ended chat that restarts counts at once: of two starts in the same tick exactly one passes", async () => {
+    const { h, mgr } = setup(1);
+    const a = await startChat(h, mgr, "t1", true);
+    a.child.emitExit(1); // the process dies, the page stays: the session is ended, the entry stays registered
+    await tick();
+    expect(mgr.sessionOf("t1")!.isEnded).toBe(true);
+    const bAtt = mgr.attach("t2", () => undefined);
+    const [x, y] = await Promise.all([
+      mgr.handle("t1", { type: "send", text: "again" }, a.session),
+      mgr.handle("t2", { type: "send", text: "other" }, bAtt.session),
+    ]);
+    expect([x?.code ?? null, y?.code ?? null].sort()).toEqual([null, "too_many_chats"]);
+    expect(["t1", "t2"].filter((id) => mgr.isLive(id))).toHaveLength(1);
   });
 
   it("the starting task's own live chat needs no place and is never picked", async () => {
@@ -224,5 +243,39 @@ describe("the idle sweep ends a resting chat whose task the chat may no longer r
     await mgr.sweepIdle();
     expect(a.child.killed).toBe(true);
     expect(a.session.meta().endedReason).toBe("task_taken");
+  });
+
+  it("a chat ended for another reason while the task is being read is not ended again, and its made-room hint survives", async () => {
+    const { h, mgr } = setup(1);
+    const a = await startChat(h, mgr, "t1");
+    let kills = 0;
+    a.child.kill = () => { kills++; a.child.killed = true; return true; }; // lingers: the entry stays registered while it is ending
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    (h.deps as { refreshTask: unknown }).refreshTask = async (id: string) => { if (id !== "t1") return h.tasks.get(id); await gate; return { ...h.tasks.get("t1")!, claimToken: "tok" }; };
+    const sweeping = mgr.sweepIdle(); // the read is pending
+    await startChat(h, mgr, "t2", false); // makes room: t1 ends as made_room
+    expect(kills).toBe(1);
+    release();
+    await sweeping;
+    expect(kills).toBe(1);
+    expect(a.session.meta().endedReason).toBe("made_room");
+    a.child.emitExit(0);
+    const frames: ChatServerFrame[] = [];
+    await mgr.attachWhenReady("t1", (f) => frames.push(f));
+    const items = (frames.find((f) => f.type === "snapshot") as { items: { id: string; text?: string }[] }).items;
+    expect(items.at(-1)).toMatchObject({ id: "h-ended", text: expect.stringMatching(/make room/) });
+  });
+
+  it("the live page gets the end notice of a routine end as info, not as an error", async () => {
+    for (const [reason, text] of [["made_room", /make room/], ["task_taken", /no longer run as a chat/]] as const) {
+      const { h, mgr } = setup(8);
+      const a = await startChat(h, mgr, "t1");
+      mgr.endTask("t1", reason);
+      const notice = a.session.snapshot();
+      const items = notice.type === "snapshot" ? notice.items : [];
+      expect(items.at(-1)).toMatchObject({ kind: "notice", level: "info", text: expect.stringMatching(text) });
+      expect(h.children).toHaveLength(1);
+    }
   });
 });

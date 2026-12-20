@@ -23,11 +23,14 @@ export function answerOpenIn(session: RoomEntry["session"]): boolean {
   return status === "running" || status === "starting" || session.hasPending() || session.hasUnconfirmedSend(); // a sent, not yet acknowledged message is a turn about to start (R-19b)
 }
 
-/** A chat that holds a place: starting or with a live process, and not being ended (E-2). */
-const counts = (e: RoomEntry): boolean => (e.starting !== null || (e.proc !== null && !e.proc.hasExited)) && !e.discardOnExit && !e.session.isEnded;
+/**
+ * A chat that holds a place and is not being ended (E-2): a registered start counts whatever the session status is (an ended chat that
+ * restarts is `ended` until its start has awaited), a live process counts while its session is not ended.
+ */
+const counts = (e: RoomEntry): boolean => !e.discardOnExit && (e.starting !== null || (e.proc !== null && !e.proc.hasExited && !e.session.isEnded));
 
-/** A counted chat with a live process and nothing in flight: the only kind that may be ended to make room. */
-export const isResting = (e: RoomEntry): boolean => e.starting === null && e.proc !== null && !e.proc.hasExited && !answerOpenIn(e.session);
+/** THE predicate for "holds a place and rests": counted, a live process, nothing in flight. Used by the pick and by the sweep's check and re-check. */
+export const isResting = (e: RoomEntry): boolean => counts(e) && e.starting === null && !answerOpenIn(e.session);
 
 /** The chat to end so that `self` may start: `enough` when a place is free, `end` with a resting chat, else `full` with the count of working chats. */
 export function pickToMakeRoom(entries: Iterable<RoomEntry>, self: string, limit: number): RoomVerdict {

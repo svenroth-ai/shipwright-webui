@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { answerOpenIn, makeRoom, pickToMakeRoom, type RoomEntry } from "./chat-room.js";
+import { answerOpenIn, isResting, makeRoom, pickToMakeRoom, type RoomEntry } from "./chat-room.js";
 import { ChatRefusal } from "./chat-types.js";
 
 interface Over { status?: string; pending?: boolean; unconfirmed?: boolean; listeners?: number; last?: number; live?: boolean; starting?: boolean; ending?: boolean; ended?: boolean }
@@ -51,6 +51,20 @@ describe("pickToMakeRoom", () => {
     const list = [entry("dying", { ending: true }), entry("ended", { ended: true }), entry("live", { last: 5 })];
     expect(pickToMakeRoom(list, "self", 2)).toEqual({ kind: "enough" });
     expect(pickToMakeRoom([entry("dying", { ending: true }), entry("live", { last: 5 })], "self", 1)).toEqual({ kind: "end", taskId: "live" });
+  });
+
+  it("an entry that is being ended (discardOnExit) or whose session ended, with a live process, is neither counted nor picked", () => {
+    expect(pickToMakeRoom([entry("dying", { ending: true })], "self", 1)).toEqual({ kind: "enough" });
+    expect(pickToMakeRoom([entry("ended", { ended: true })], "self", 1)).toEqual({ kind: "enough" });
+    expect(isResting(entry("dying", { ending: true }))).toBe(false);
+    expect(isResting(entry("ended", { ended: true }))).toBe(false);
+    expect(isResting(entry("fine"))).toBe(true);
+  });
+
+  it("a registered start counts whatever the session status is (an ended chat that restarts)", () => {
+    const restarting = entry("restart", { ended: true, starting: true, live: false });
+    expect(pickToMakeRoom([restarting], "self", 1)).toEqual({ kind: "full", working: 1 });
+    expect(pickToMakeRoom([entry("x", { ending: true, starting: true, live: false })], "self", 1)).toEqual({ kind: "enough" });
   });
 
   it("chats without a process and without a start do not count", () => {
