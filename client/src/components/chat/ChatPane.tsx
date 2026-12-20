@@ -216,6 +216,7 @@ function ChatPaneBody({ taskId, taskState, active, onUnsupported, emptyHint, onO
         <ChatComposer
           draft={draft}
           meta={state.meta}
+          commands={state.commands}
           ready={ready && !closedTask}
           sending={pending !== null || holdUnconfirmed}
           onSend={send}

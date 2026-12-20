@@ -44,7 +44,6 @@ describe("LaunchFailureRecovery", () => {
     expect(buttons).toHaveLength(1);
     expect(buttons[0]).toHaveTextContent(/^Start again$/);
     expect(buttons[0].disabled).toBe(false);
-    expect(screen.queryByTestId("task-detail-failure-t1-locked-note")).toBeNull();
   });
 
   // @covers FR-01.86

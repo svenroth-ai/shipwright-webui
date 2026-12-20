@@ -12,7 +12,7 @@ describe("refusal texts", () => {
 
   // @covers FR-01.86
   it("every end reason has a text, tested against the list the server defines", () => {
-    const reasons = ["process_ended", "closed", "idle_timeout", "server_shutdown", "bypass_detected", "chat_cli_incompatible", "task_closed", "stopped", "spawn_failed"];
+    const reasons = ["process_ended", "closed", "idle_timeout", "server_shutdown", "bypass_detected", "chat_cli_incompatible", "task_closed", "stopped", "spawn_failed", "session_switched"];
     expect(Object.keys(END_TEXT).sort()).toEqual([...reasons].sort());
     for (const r of reasons) expect(endText(r).length).toBeGreaterThan(10);
   });

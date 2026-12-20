@@ -34,6 +34,7 @@ export const ERROR_TEXT: Record<ChatErrorCode, string> = {
   session_ended: "This chat has ended.",
   start_cancelled: "The start was cancelled.",
   too_many_frames: "Too many things were sent at once. Wait a moment and try again.",
+  session_clear_refused: "That command would detach this task from its history, so it was not sent. To start over, start a new task.",
 };
 
 export const END_TEXT: Record<ChatEndReason, string> = {
@@ -46,6 +47,7 @@ export const END_TEXT: Record<ChatEndReason, string> = {
   task_closed: "The task was closed, so the chat was stopped.",
   stopped: "The chat session was stopped. Send a message to start a new one.",
   spawn_failed: "Claude could not be started. Try again in a moment.",
+  session_switched: "Claude switched to another session, so this chat was stopped. The task keeps its history.",
 };
 
 export const PASTE_TEXT: Record<string, string> = {

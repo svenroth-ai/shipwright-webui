@@ -124,6 +124,17 @@ html[data-kbd-open] .chat-dock { padding-bottom: 8px; }
 .chat-thumb-x span { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; margin: 4px 4px 0 0; border-radius: 50%; background: var(--ink); color: var(--card); }
 .chat-chip:focus-visible, .chat-icon-btn:focus-visible, .chat-send:focus-visible, .chat-stop:focus-visible, .chat-btn:focus-visible, .chat-opt:focus-visible, .chat-act-line:focus-visible, .chat-step-btn:focus-visible, .chat-jump:focus-visible, .chat-other:focus-visible, .chat-notice-btn:focus-visible { outline: none; box-shadow: var(--focus); }
 
+/* ── slash command list: in the flow, directly above the message box (unit 3b) ── */
+.chat-cmds { list-style: none; margin: 0; padding: 4px; display: flex; flex-direction: column; min-width: 0; box-sizing: border-box; max-height: min(280px, 36dvh); overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--card); }
+.chat-cmds > * { flex-shrink: 0; }
+.chat-cmd { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 36px; padding: 4px 10px; border-radius: 8px; color: var(--body); cursor: pointer; min-width: 0; }
+.chat-cmd[data-active] { background: var(--inset); color: var(--ink); }
+.chat-cmd-main { display: flex; align-items: baseline; gap: 8px; min-width: 0; flex: 1 1 auto; }
+.chat-cmd-name { font-weight: 600; color: var(--ink); white-space: nowrap; }
+.chat-cmd-hint { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.chat-cmd-desc { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--muted); }
+.chat-cmd-kind { flex-shrink: 0; padding: 0 8px; border-radius: 999px; border: 1px solid var(--line-strong); font-size: 12px; font-weight: 600; color: var(--muted); }
+
 /* ── model / mode menus (portalled into the menu layer, outside the card) ── */
 .chat-menu { z-index: 60; min-width: 190px; padding: 6px; border-radius: 12px; border: 1px solid var(--line-strong); background: var(--card); color: var(--ink); box-shadow: var(--sh-md); }
 .chat-menu-item { display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px 0 6px; border-radius: 8px; font-size: 14px; outline: none; cursor: pointer; }
@@ -153,7 +164,7 @@ html[data-kbd-open] .chat-dock { padding-bottom: 8px; }
   .chat-icon-btn { width: 44px; height: 44px; }
   .chat-chip { min-height: 44px; padding: 0 10px; }
   .chat-send, .chat-stop { min-width: 44px; height: 44px; }
-  .chat-btn, .chat-opt, .chat-other, .chat-menu-item, .chat-notice-btn { min-height: 44px; }
+  .chat-btn, .chat-opt, .chat-other, .chat-menu-item, .chat-notice-btn, .chat-cmd { min-height: 44px; }
   .chat-notice-x { width: 44px; height: 44px; }
   .chat-act-line, .chat-step-btn { min-height: 44px; }
   .chat-step-static { min-height: 28px; }
