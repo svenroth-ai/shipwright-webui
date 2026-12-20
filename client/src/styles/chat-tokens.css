@@ -1,0 +1,34 @@
+/* ============================================================================
+   CHAT COLOURS (FR-01.86) - the ONLY place a colour of the chat is written down (E-1).
+   Two blocks, dark and light, set by the attribute data-chat-appearance on the chat pane, on the
+   card that holds it (centre card and Mission place) and on what the chat portals out of the card
+   (the model and mode menus). Values mirror the approved draft
+   (.shipwright/planning/iterate/iterate-2026-12-20-chat-colours/design/chat.html).
+   chat.css only reads these properties; chat-colours.contrast.test.ts parses the two blocks below.
+   ============================================================================ */
+[data-chat-appearance="dark"] {
+  --chat-ground: #131110; --chat-dock: #131110; --chat-card: #1a1817;
+  --chat-ink: #f2f0ec; --chat-body: #d9d6d0; --chat-muted: #a9a39b; --chat-faint: #8f8981;
+  --chat-line: rgba(255, 255, 255, .14); --chat-line-strong: rgba(255, 255, 255, .24);
+  --chat-ctl: #6f6b67; --chat-focus: #5fc9b4;
+  --chat-accent: #5fc9b4; --chat-accent-tint: rgba(95, 201, 180, .16); --chat-link: #7fdcca;
+  --chat-bubble: #2a2725; --chat-btn: #5fc9b4; --chat-btn-ink: #0c1a17;
+  --chat-code: #0b0a09; --chat-code-line: rgba(255, 255, 255, .16); --chat-code-ink: #e7e5e4; --chat-code-muted: #a9a39b;
+  --chat-err: #f08772; --chat-err-tint: rgba(240, 135, 114, .12); --chat-err-line: rgba(240, 135, 114, .45);
+  --chat-warn-tint: rgba(247, 144, 9, .14); --chat-warn-line: rgba(247, 144, 9, .45);
+  --chat-inline: rgba(255, 255, 255, .1);
+  --chat-shadow: 0 4px 12px rgba(0, 0, 0, .5);
+}
+[data-chat-appearance="light"] {
+  --chat-ground: #f4f2ee; --chat-dock: #ebe8e3; --chat-card: #ffffff;
+  --chat-ink: #1c1917; --chat-body: #292524; --chat-muted: #57534e; --chat-faint: #6b645d;
+  --chat-line: #e7e5e4; --chat-line-strong: #d6d3d1;
+  --chat-ctl: #85807a; --chat-focus: #0e7a6b;
+  --chat-accent: #0e7a6b; --chat-accent-tint: #e6f3f0; --chat-link: #0b6355;
+  --chat-bubble: #d3cdc4; --chat-btn: #0e7a6b; --chat-btn-ink: #ffffff;
+  --chat-code: #1c1917; --chat-code-line: #3a3531; --chat-code-ink: #e7e5e4; --chat-code-muted: #a9a39b;
+  --chat-err: #b42318; --chat-err-tint: #fef3f2; --chat-err-line: #fecdca;
+  --chat-warn-tint: #fffaeb; --chat-warn-line: #fedf89;
+  --chat-inline: #e9e6e1;
+  --chat-shadow: 0 4px 12px rgba(28, 25, 23, .18);
+}

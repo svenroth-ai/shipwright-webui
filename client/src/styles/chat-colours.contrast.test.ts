@@ -1,0 +1,116 @@
+/*
+ * CONTRAST of the chat in both appearances (FR-01.86, AC 9, E-1, E-7, E-8).
+ *
+ * The two token blocks are parsed out of chat-tokens.css (editing a value re-drives the math), WCAG ratios are
+ * computed for the pairs the acceptance criterion names: every text colour reaches 4.5:1 against the ground it
+ * sits on, and the border of the message box, the pills and Deny, and the focus ring, reach 3:1. The user bubble
+ * against the reading ground is deliberately weak (about 1.3) and is not tested as text.
+ *
+ * @covers FR-01.86
+ */
+import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
+
+const dir = path.dirname(fileURLToPath(import.meta.url));
+const TOKENS = readFileSync(path.join(dir, "chat-tokens.css"), "utf8");
+const CHAT = readFileSync(path.join(dir, "chat.css"), "utf8");
+
+type RGB = [number, number, number];
+type Block = Record<string, string>;
+
+function parseBlock(appearance: "dark" | "light"): Block {
+  const m = TOKENS.match(new RegExp(`\\[data-chat-appearance="${appearance}"\\]\\s*\\{([^}]*)\\}`));
+  if (!m) throw new Error(`token block ${appearance} not found`);
+  const out: Block = {};
+  for (const d of m[1].matchAll(/--chat-([a-z-]+):\s*([^;]+);/g)) out[d[1]] = d[2].trim();
+  return out;
+}
+
+/** "#rrggbb" or "rgba(r, g, b, a)" to a colour; a translucent colour is laid over `under`. */
+function colour(value: string, under: RGB): RGB {
+  const hex = value.match(/^#([0-9a-f]{6})$/i);
+  if (hex) return [0, 2, 4].map((i) => parseInt(hex[1].slice(i, i + 2), 16)) as RGB;
+  const rgba = value.match(/^rgba\(\s*(\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\s*\)$/);
+  if (!rgba) throw new Error(`unreadable colour ${value}`);
+  const a = Number(rgba[4]);
+  return [1, 2, 3].map((i, k) => Math.round(Number(rgba[i]) * a + under[k] * (1 - a))) as RGB;
+}
+const lin = (c: number) => { const s = c / 255; return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; };
+const lum = ([r, g, b]: RGB) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+const ratio = (a: RGB, b: RGB) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
+
+const BLACK: RGB = [0, 0, 0];
+const GROUNDS = ["ground", "dock", "card"] as const;
+const TEXT = ["ink", "body", "muted", "faint", "link", "err"] as const;
+
+describe.each(["dark", "light"] as const)("chat colours, %s", (appearance) => {
+  const t = parseBlock(appearance);
+  const c = (name: string, under: RGB = BLACK) => colour(t[name], under);
+  const ground = (g: string) => c(g);
+
+  // @covers FR-01.86
+  it.each(GROUNDS.flatMap((g) => TEXT.map((n) => [n, g] as const)))("text %s on the %s reaches 4.5:1", (name, g) => {
+    expect(ratio(c(name), ground(g))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  // @covers FR-01.86
+  it("the user's text on the bubble, the button text on the button, the code on the code block reach 4.5:1", () => {
+    expect(ratio(c("ink"), c("bubble"))).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(c("btn-ink"), c("btn"))).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(c("code-ink"), c("code"))).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(c("code-muted"), c("code"))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  // @covers FR-01.86
+  it("inline code, the permission preview and the error tint keep their text readable", () => {
+    for (const g of GROUNDS) {
+      const inline = c("inline", ground(g));
+      expect(ratio(c("ink"), inline)).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(c("body"), inline)).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(c("err"), c("err-tint", ground(g)))).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  // @covers FR-01.86
+  it("the accent, used as the check in a menu and the mark of a chosen option (on the card or its tint), reaches 4.5:1, and as the border of a card 3:1 on every ground", () => {
+    expect(ratio(c("accent"), c("card"))).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(c("accent"), c("accent-tint", c("card")))).toBeGreaterThanOrEqual(4.5);
+    for (const g of GROUNDS) expect(ratio(c("accent"), ground(g))).toBeGreaterThanOrEqual(3);
+  });
+
+  // @covers FR-01.86
+  it("the border of the message box, the pills and Deny reaches 3:1 on every ground it sits on", () => {
+    for (const g of GROUNDS) expect(ratio(c("ctl"), ground(g))).toBeGreaterThanOrEqual(3);
+  });
+
+  // @covers FR-01.86
+  it("the focus ring reaches 3:1 on every ground (E-8)", () => {
+    for (const g of GROUNDS) expect(ratio(c("focus"), ground(g))).toBeGreaterThanOrEqual(3);
+    expect(ratio(c("focus"), c("bubble"))).toBeGreaterThanOrEqual(3);
+  });
+
+  // @covers FR-01.86
+  it("the code block is dark in both variants and the bubble is deliberately weak against the ground", () => {
+    expect(lum(c("code"))).toBeLessThan(0.05);
+    expect(ratio(c("bubble"), c("ground"))).toBeLessThan(1.6);
+  });
+});
+
+describe("chat.css reads the tokens and writes no colour of its own (E-1)", () => {
+  // @covers FR-01.86
+  it("every colour property of chat.css uses a --chat-* custom property", () => {
+    const css = CHAT.replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+    expect(css).not.toMatch(/rgba?\(/);
+    const used = new Set([...css.matchAll(/var\(--chat-([a-z-]+)\)/g)].map((m) => m[1]));
+    const dark = parseBlock("dark");
+    const light = parseBlock("light");
+    for (const name of used) {
+      expect(dark, `--chat-${name} in dark`).toHaveProperty(name);
+      expect(light, `--chat-${name} in light`).toHaveProperty(name);
+    }
+    expect(Object.keys(dark).sort()).toEqual(Object.keys(light).sort());
+  });
+});
