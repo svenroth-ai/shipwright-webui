@@ -1,0 +1,163 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-20-chat-terminal-handover",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "There is no server-side serialization of the handover. The `switching` flag (E-8, Risks) is client-context state; two browser tabs (or a phone plus desktop, which the spec itself says can be mounted simultaneously) can fire the route in opposite directions concurrently. The store's lock protects the field write, but the store→end→wait sequences of two opposite requests can interleave: tab A stores `terminal` and starts killing the chat, tab B stores nothing (its to-chat request may pass the checks before A's chat exit completes) and kills the pty — the outcome can be a stored `view: \"terminal\"` with a chat end in flight and a pty kill racing it.",
+          "suggestion": "Add a per-task in-flight handover guard on the server (a simple map keyed by taskId in `handover.ts`, second request gets 409 `switch_in_progress`). It's a few lines given the injected registry, and it makes the client flag a UX nicety rather than the correctness mechanism.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "The 409 `chat_still_running` path (E-2) leaves a stored `view: \"terminal\"` and a live chat process. The spec argues this is \"the safe side,\" and it is for exclusion — but the chat process is now orphaned from the UI: every mounted panel shows the terminal, and the terminal gate refuses while the chat lives. Nothing in the plan retries the end or reverts the field; the user's only recourse is a page reload, which does not help because the field is stored. The same applies to the symmetric `terminal_still_running` timeout.",
+          "suggestion": "Define recovery: either the route retries the end on the next switch attempt (the stored value plus a `problem` state that names it — E-10's refusal text already covers this), or the client polls/retries. At minimum state explicitly that a second switch-to-terminal attempt re-runs the end and does not no-op because the field already reads `terminal`.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "AC 8 lists \"the task is closed\" as a refusal, but E-3's refusal predicate is \"same as `checkStart`: assistant, Codex, done.\" Closed/cancelled tasks may not be in `checkStart`'s predicate (which runs on tasks being started). The route's refusal set and AC 8's refusal set are not asserted to be identical.",
+          "suggestion": "Make the route's refusal test enumerate exactly AC 8's list, so the test fails if the predicate and the criterion drift apart.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "approach",
+          "file": null,
+          "line": null,
+          "finding": "E-5's \"a write to the file after that moment restores the refusal\" is underspecified: the ledger is in-memory and records a snapshot; detecting a later write requires the refusal check to compare the file's current state against the recorded state, which is logic in `OwnExitLedger`'s consumer, not just a recording call in the handover. The mini-plan (step 4) only mentions the recording side.",
+          "suggestion": "State in step 4 that the ledger entry stores the identifying state (e.g. mtime/size) and the `session_maybe_live_elsewhere` check compares against it; the planned test (\"absence while the file is still written\") covers the probe side but add one for the later-write-restores-refusal case.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "E-11's \"on failure it falls back to the client-only view\" means `fallBackToTerminal` (one-way, lost on reload) is now reachable from two paths with different durability. A user who hits the fallback after a 409 will see a terminal that reverts to chat on reload while the stored field says whatever the server left. This is deliberate (\"never stuck\"), but nothing distinguishes the two states in the UI, so the reload behavior (AC 4 guarantees persistence) will look flaky in that one case.",
+          "suggestion": "When the server switch fails and the client fallback engages, show the `env-view-problem` line naming the failure; the row already exists for this — just make sure the fallback path sets it.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "security",
+          "file": null,
+          "line": null,
+          "finding": "The route is new write-capable surface on `external/tasks/:id`. The plan reuses the origin check and the store lock, which is right, but doesn't mention: 404 vs 409 for a nonexistent task id, and whether the route is registered for assistant-owned tasks in a way that AC 8's \"an assistant's task\" refusal actually guards (a malicious client could still set `view: \"terminal\"` on an assistant's task if the refusal only applies to the chat direction — harmless today, but it writes a field that unit 4b/4c will build on).",
+          "suggestion": "Apply the can-run-as-chat / exists checks to both directions in the route, not only to the chat direction in E-3.",
+          "source": "external-review"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-20T08:11:03.189487+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Review Findings\n\n**Category: edge-case — Severity: medium**\n**Finding:** There is no *server-side* serialization of the handover. The `switching` flag (E-8, Risks) is client-context state; two browser tabs (or a phone plus desktop, which the spec itself says can be mounted simultaneously) can fire the route in opposite directions concurrently. The store's lock protects the field write, but the store→end→wait sequences of two opposite requests can interleave: tab A stores `terminal` and starts killing the chat, tab B stores nothing (its to-chat request may pass the checks before A's chat exit completes) and kills the pty — the outcome can be a stored `view: \"terminal\"` with a chat end in flight and a pty kill racing it.\n**Suggestion:** Add a per-task in-flight handover guard on the server (a simple map keyed by taskId in `handover.ts`, second request gets 409 `switch_in_progress`). It's a few lines given the injected registry, and it makes the client flag a UX nicety rather than the correctness mechanism.\n\n**Category: edge-case — Severity: medium**\n**Finding:** The 409 `chat_still_running` path (E-2) leaves a stored `view: \"terminal\"` *and a live chat process*. The spec argues this is \"the safe side,\" and it is for exclusion — but the chat process is now orphaned from the UI: every mounted panel shows the terminal, and the terminal gate refuses while the chat lives. Nothing in the plan retries the end or reverts the field; the user's only recourse is a page reload, which does not help because the field is stored. The same applies to the symmetric `terminal_still_running` timeout.\n**Suggestion:** Define recovery: either the route retries the end on the next switch attempt (the stored value plus a `problem` state that names it — E-10's refusal text already covers this), or the client polls/retries. At minimum state explicitly that a second switch-to-terminal attempt re-runs the end and does not no-op because the field already reads `terminal`.\n\n**Catego […truncated]\n\n[openai] 1. **Category** risk · **Severity** high  \n   **Finding** The task-store lock protects the field write, but the handover spans several operations. While switching to Chat, another tab or a launch path can create a PTY after the route checks that it is gone and before it clears the override. Concurrent switches can also interleave. In the other direction, a chat spawn that already passed its final view check can race with shutdown.  \n   **Suggestion** Serialize handovers per task and coordinate them with the existing chat and PTY start gates. Keep new starts blocked until the transition settles, and account for starts already in progress before declaring success. Test opposing switch requests and a launch during handover.\n\n2. **Category** security · **Severity** high  \n   **Finding** E-5 treats a quiet session file after PTY shutdown as proof that this server ended the Claude process that last wrote it. The PTY may have been an idle shell while Claude was active elsewhere. Two matching probes can occur between writes from that other process, allowing the handover to bypass the existing session ownership safeguard.  \n   **Suggestion** Record an own exit only when the server can tie a Claude process in that PTY to the task’s session ID and confirm its exit. Otherwise retain the existing refusal and show a retry message. Test the affirmative case and an idle PTY with a recently written session file.\n\n3. **Category** edge-case · **Severity** medium  \n   **Finding** A `chat_still_running` response still commits the Terminal override. If the client invalidates the task query only on success, it keeps rendering Chat even though the server refuses chat requests. E-11 has the inverse problem when the write never happened. Its client-only fallback can display Terminal while automated launches still target Chat.  \n   **Suggestion** Define the response and UI behavior for both a committed switch with shutdown pending and an uncommitted switch. Reconcile the client w […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-20T08:23:45.908512+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-20T08:11:10.486733+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}
