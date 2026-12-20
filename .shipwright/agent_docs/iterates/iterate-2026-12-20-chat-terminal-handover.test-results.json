@@ -4,9 +4,9 @@
     "date": "2026-12-20",
     "unit": {
       "status": "passed",
-      "passed": 7797,
+      "passed": 7798,
       "skipped": 54,
-      "total": 7851
+      "total": 7852
     },
     "integration": {
       "status": "not_run"
@@ -130,14 +130,14 @@
       "exit_code": 0,
       "tests_run": 51,
       "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\chat-terminal-handover\\.shipwright\\runs\\iterate-2026-12-20-chat-terminal-handover\\surface_verification.log",
-      "timestamp": "2026-12-20T12:37:32.741Z",
+      "timestamp": "2026-12-20T12:58:40.241Z",
       "attempts": 1
     }
   },
   "source_state": {
     "run_id": "iterate-2026-12-20-chat-terminal-handover",
-    "commit": "6170e0990ec590a8f26d9c2f16dd9b96c42fbe39",
-    "dirty": true,
+    "commit": "9251ede2ab76fffbdbd2926ec5d1cf4fa92c8d35",
+    "dirty": false,
     "base": null,
     "release": null
   }

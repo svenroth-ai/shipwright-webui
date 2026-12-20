@@ -1,6 +1,6 @@
 {
   "run_id": "iterate-2026-12-20-chat-terminal-handover",
-  "date": "2026-12-20T12:54:15.148087Z",
+  "date": "2026-12-20T12:58:49.645673Z",
   "event_at": "2026-12-20T12:45:40.302681+00:00",
   "type": "feature",
   "complexity": "medium",
@@ -9,8 +9,39 @@
   "tests_passed": true,
   "adr": "iterate-2026-12-20-chat-terminal-handover",
   "exemptions": {
-    "count": 0,
-    "items": []
+    "count": 6,
+    "items": [
+      {
+        "kind": "test_exemption",
+        "scope": "client/src/components/external/TaskCenterPane.chatslot.test.tsx::falling back to the terminal with place and portal unmounting in one commit does not throw::FR-01.86",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/src/components/external/TaskDetailHeader/chatMode.test.tsx::a terminal answer to Start in chat view falls back to the terminal (stale view, E-3)::FR-01.86",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/src/lib/launchResult.test.ts::a terminal answer in chat view falls back to the terminal and asks the caller to dispatch::FR-01.86",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/src/pages/TaskDetailPage.chat.test.tsx::in chat mode a pending launch that carries commands means the server answered terminal: the page falls back to the terminal and hands it over (E-3)::FR-01.86",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "server/src/terminal/terminal-prewarm-chat.test.ts::a stored action whose template the chat cannot reproduce launches in the terminal, so the prewarm is allowed; a reproducible one is refused::FR-01.86",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "server/src/terminal/terminal-prewarm-chat.test.ts::a task whose folder is a subfolder of the project launches in the terminal, so the prewarm is allowed (review round 3)::FR-01.86",
+        "reason_code": "tag-misfit"
+      }
+    ]
   },
   "risk_flags": [
     "touches_auth"
@@ -118,7 +149,7 @@
     "exit_code": 0,
     "tests_run": 51,
     "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\chat-terminal-handover\\.shipwright\\runs\\iterate-2026-12-20-chat-terminal-handover\\surface_verification.log",
-    "timestamp": "2026-12-20T12:37:32.741Z",
+    "timestamp": "2026-12-20T12:58:40.241Z",
     "attempts": 1
   }
 }
