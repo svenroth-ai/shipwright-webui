@@ -33,7 +33,6 @@ export interface HandoverPty {
   kill?(taskId: string): void | Promise<void>;
   stoppingSince?(taskId: string): number | null;
   preflight?(taskId: string): Promise<void>;
-  lastInputAt?(taskId: string): number | null;
 }
 
 export interface HandoverDeps {
@@ -117,7 +116,7 @@ async function toTerminal(deps: HandoverDeps, taskId: string, facts: ChatViewFac
 async function toChat(deps: HandoverDeps, taskId: string, confirm: boolean): Promise<HandoverResult> {
   const { pty } = deps;
   const hasPty = pty.get(taskId) !== undefined;
-  if (!confirm && hasPty && (pty.lastInputAt?.(taskId) ?? null) !== null) return refuse("view_switch_needs_confirm", { running: "terminal" });
+  if (!confirm && hasPty) return refuse("view_switch_needs_confirm", { running: "terminal" });
   if (hasPty) await pty.kill?.(taskId);
   const gone = await waitUntil(() => ptyGone(pty, taskId), deps.waitMs ?? WAIT_MS, deps.pollMs ?? POLL_MS);
   if (!gone) return refuse("terminal_still_running");

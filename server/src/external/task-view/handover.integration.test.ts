@@ -56,6 +56,8 @@ describe("criterion 6: a task switched to the terminal starts in the terminal", 
     installChatRuntime(Object.assign(mgr, { launchFacts: launchFactsOf(h.deps, setting), viewFacts: viewFactsOf(mgr, h.deps, setting) }));
     const store = { get: (id: string) => h.tasks.get(id), patch: (id: string, p: object) => Object.assign(h.tasks.get(id)!, p), persist: async () => undefined };
     const deps = { store: store as never, pty: { get: () => undefined }, chat: registryHandoverChat, waitMs: 500, pollMs: 5 };
+    const frames: Array<{ type: string; meta?: { endedReason?: string } }> = [];
+    mgr.attach("t1", (f) => frames.push(f as never));
     await sendAs(mgr, "t1", { type: "send", text: "hi" });
     h.children[0].line(initLine());
     expect(mgr.isLive("t1")).toBe(true);
@@ -66,6 +68,6 @@ describe("criterion 6: a task switched to the terminal starts in the terminal", 
     const done = await switchTaskView(deps, "t1", "terminal", true);
     expect(done.status).toBe(200);
     expect(mgr.isLive("t1")).toBe(false);
-    expect(mgr.sessionOf("t1")?.meta().endedReason ?? "view_switched").toBe("view_switched");
+    expect(frames.some((f) => f.type === "status" && f.meta?.endedReason === "view_switched")).toBe(true);
   });
 });

@@ -41,7 +41,6 @@ export interface TasksRouterDeps {
     // FR-01.86 unit 4 - the view switch waits for the pty to be gone (optional like `kill`).
     stoppingSince?(taskId: string): number | null;
     preflight?(taskId: string): Promise<void>;
-    lastInputAt?(taskId: string): number | null;
   };
   getKnownProjectIds?: () => Set<string>;
   getProjectById?: (id: string) => ExternalRouteProjectView | undefined;

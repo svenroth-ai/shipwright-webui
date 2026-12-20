@@ -96,7 +96,6 @@ export interface CreateExternalRoutesArgs {
     /** FR-01.86 unit 4 - the chat <-> terminal switch waits for the pty to be gone and asks whether the shell was used. Optional like `kill`. */
     stoppingSince?(taskId: string): number | null;
     preflight?(taskId: string): Promise<void>;
-    lastInputAt?(taskId: string): number | null;
     /**
      * iterate-2026-05-18-inbox-terminal-prompts — decoded visible-viewport
      * text of the task's live headless mirror, or null when there is no

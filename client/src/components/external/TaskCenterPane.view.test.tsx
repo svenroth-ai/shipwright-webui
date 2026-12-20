@@ -22,13 +22,15 @@ vi.mock("../chat/ChatPane", () => ({
 import { TaskViewContext } from "../../contexts/TaskViewContext";
 import type { ExternalTask } from "../../lib/externalApi";
 import type { TaskViewValue } from "../../lib/taskViewMode";
-import { ChatSlotProvider } from "./chatSlot";
+import { ChatSlotProvider, useChatSlotPlace } from "./chatSlot";
 import { TaskCenterPane } from "./TaskCenterPane";
 
 const TASK = { taskId: "t1", state: "draft" } as unknown as ExternalTask;
 const ctx = (over: Partial<TaskViewValue> = {}): TaskViewValue => ({ view: "chat", settingChanged: false, fallBackToTerminal: vi.fn(), showWorkspace: vi.fn(), requestReload: vi.fn(), ...over });
-const page = (c: TaskViewValue) => (
+function MissionPlace() { const ref = useChatSlotPlace("mission", true); return <div ref={ref} data-testid="mission-place" />; }
+const page = (c: TaskViewValue, inMission = false) => (
   <ChatSlotProvider scope="t1">
+    {inMission ? <MissionPlace /> : null}
     <TaskViewContext.Provider value={c}>
       <TaskCenterPane task={TASK} phone={false} active terminalRef={null} onReadyChange={() => undefined} fileLinks={undefined as never} />
     </TaskViewContext.Provider>
@@ -71,13 +73,17 @@ describe("Open in terminal uses the one switch", () => {
   });
 
   // @covers FR-01.86
-  it("from the Mission tab a left chat still shows the workspace", async () => {
-    // place is "home" here, so the workspace is not asked for
-    const c = ctx({ switchView: vi.fn(async () => true) });
-    render(page(c));
+  it("from the Mission tab a left chat shows the workspace, from the home place it does not", async () => {
+    const mission = ctx({ switchView: vi.fn(async () => true) });
+    const view = render(page(mission, true));
     fireEvent.click(await screen.findByTestId("open-terminal"));
-    await waitFor(() => expect(c.switchView).toHaveBeenCalled());
-    expect(c.showWorkspace).not.toHaveBeenCalled();
+    await waitFor(() => expect(mission.showWorkspace).toHaveBeenCalledTimes(1));
+    view.unmount();
+    const home = ctx({ switchView: vi.fn(async () => true) });
+    render(page(home));
+    fireEvent.click(await screen.findByTestId("open-terminal"));
+    await waitFor(() => expect(home.switchView).toHaveBeenCalled());
+    expect(home.showWorkspace).not.toHaveBeenCalled();
   });
 
   // @covers FR-01.86

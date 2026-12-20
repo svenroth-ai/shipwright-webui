@@ -11,7 +11,7 @@ import { useTaskViewContext } from "../../../contexts/TaskViewContext";
 
 const WHAT_STOPS = {
   answer: "The running answer is stopped. Switch to the terminal anyway?",
-  terminal: "The terminal session is stopped. Switch to the chat anyway?",
+  terminal: "The terminal session of this task is stopped. Switch to the chat anyway?",
 } as const;
 
 export function ViewRow() {

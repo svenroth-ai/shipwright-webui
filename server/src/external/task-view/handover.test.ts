@@ -13,7 +13,6 @@ function rig(over: Partial<ExternalTask> = {}, opts: { persistError?: Error; cha
   const log: string[] = [];
   let chatLive = false;
   let ptyLive = false;
-  let input: number | null = null;
   let stopping: number | null = null;
   let persistFails = opts.persistError ?? null;
   const store = {
@@ -38,13 +37,12 @@ function rig(over: Partial<ExternalTask> = {}, opts: { persistError?: Error; cha
     },
     stoppingSince: () => stopping,
     preflight: async () => undefined,
-    lastInputAt: () => input,
   };
   const deps: HandoverDeps = { store, pty, chat, waitMs: 80, pollMs: 5 };
   return {
     deps, rows, log,
     setChatLive: (v: boolean) => { chatLive = v; },
-    setPty: (live: boolean, typed = false) => { ptyLive = live; input = typed ? 5 : null; },
+    setPty: (live: boolean) => { ptyLive = live; },
     failPersist: (e: Error | null) => { persistFails = e; },
   };
 }
@@ -65,7 +63,7 @@ describe("to the terminal (R-4)", () => {
   });
 
   // @covers FR-01.86
-  it("a message arriving between the store and the chat exit is refused: the field is already terminal when the chat is told to end", async () => {
+  it("the field is already terminal when the chat is told to end, so a message arriving in between meets a stored terminal view", async () => {
     const r = rig();
     r.setChatLive(true);
     let seenWhenEnding: string | undefined;
@@ -124,7 +122,7 @@ describe("to the chat (R-5)", () => {
   // @covers FR-01.86
   it("kills the pty, waits until it is gone, then clears the field", async () => {
     const r = rig({ view: "terminal" });
-    r.setPty(true, true);
+    r.setPty(true);
     const res = await switchTaskView(r.deps, "t1", "chat", true);
     expect(res.status).toBe(200);
     expect(r.rows.get("t1")?.view).toBeUndefined();
@@ -135,14 +133,15 @@ describe("to the chat (R-5)", () => {
   });
 
   // @covers FR-01.86
-  it("an unused shell needs no confirmation, a typed one does", async () => {
-    const quiet = rig({ view: "terminal" });
-    quiet.setPty(true, false);
-    expect((await switchTaskView(quiet.deps, "t1", "chat", false)).status).toBe(200);
-    const typed = rig({ view: "terminal" });
-    typed.setPty(true, true);
-    expect(await switchTaskView(typed.deps, "t1", "chat", false)).toMatchObject({ status: 409, body: { error: "view_switch_needs_confirm", running: "terminal" } });
-    expect(typed.log).toEqual([]);
+  it("R-15: a pty that exists always asks on the way to the chat; confirm goes ahead and stops it", async () => {
+    const r = rig({ view: "terminal" });
+    r.setPty(true);
+    expect(await switchTaskView(r.deps, "t1", "chat", false)).toMatchObject({ status: 409, body: { error: "view_switch_needs_confirm", running: "terminal" } });
+    expect(r.log).toEqual([]);
+    expect(r.rows.get("t1")?.view).toBe("terminal");
+    expect((await switchTaskView(r.deps, "t1", "chat", true)).status).toBe(200);
+    expect(r.log[0]).toBe("killPty");
+    expect(r.rows.get("t1")?.view).toBeUndefined();
   });
 
   // @covers FR-01.86
@@ -157,8 +156,8 @@ describe("to the chat (R-5)", () => {
   // @covers FR-01.86
   it("times out with terminal_still_running and keeps the field", async () => {
     const r = rig({ view: "terminal" }, { ptyExitsAfterMs: null });
-    r.setPty(true, false);
-    const res = await switchTaskView(r.deps, "t1", "chat", false);
+    r.setPty(true);
+    const res = await switchTaskView(r.deps, "t1", "chat", true);
     expect(res.status).toBe(409);
     expect(res.body.error).toBe("terminal_still_running");
     expect(r.rows.get("t1")?.view).toBe("terminal");

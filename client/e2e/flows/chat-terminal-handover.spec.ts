@@ -83,6 +83,35 @@ test.describe("one task, chat and terminal", () => {
   });
 
   // @covers FR-01.86
+  test("after the switch the header Launch or Resume button works in the terminal; with the terminal stopped the way back does not ask (R-15)", async ({ page, request }) => {
+    test.skip(phone(), "desktop flow");
+    test.setTimeout(150_000);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await withChatTask(request, "Handover launch", true, async (taskId) => {
+      await page.goto(url(taskId));
+      await expect(page.getByTestId("chat-input")).toBeEnabled({ timeout: 15_000 });
+      await control(page).click();
+      await expect(page.getByTestId("task-detail-terminal")).toBeAttached({ timeout: 20_000 });
+      const cta = page.getByTestId("cta-launch-in-terminal").or(page.getByTestId("cta-copy-resume-command")).first();
+      await expect(cta).toBeEnabled({ timeout: 15_000 });
+      await cta.click();
+      await expect(page.getByTestId("embedded-terminal")).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByTestId("chat-pane")).toHaveCount(0);
+      await expect(page.locator('[data-testid^="chat-"]')).toHaveCount(0);
+      expect(await storedView(page, taskId)).toBe("terminal");
+      // Stop the terminal session from the header menu: no pty is left, so the way back asks nothing.
+      await page.getByTestId("task-detail-menu-trigger").click();
+      await page.getByTestId("task-detail-menu-stop-terminal").click();
+      await expect(async () => {
+        await control(page).click();
+        await expect(page.getByTestId("env-view-confirm")).toHaveCount(0);
+        await expect(page.getByTestId("chat-pane")).toBeVisible({ timeout: 3_000 });
+      }).toPass({ timeout: 20_000 });
+      expect(await storedView(page, taskId)).toBeUndefined();
+    });
+  });
+
+  // @covers FR-01.86
   test("a running answer asks first; yes stops it and shows the terminal, no keeps the chat (AC-3)", async ({ page, request }) => {
     test.skip(phone(), "desktop flow");
     test.setTimeout(120_000);
@@ -172,9 +201,9 @@ test.describe("on a phone", () => {
       await expect(page.getByTestId("task-detail-terminal")).toBeAttached({ timeout: 20_000 });
       await showInfo(page);
       await control(page).click();
-      // The shell may already have received automatic replies of the terminal (cursor position queries count as input), so the question can appear.
-      const yes = page.getByTestId("env-view-confirm-yes").first();
-      if (await yes.waitFor({ state: "visible", timeout: 3_000 }).then(() => true, () => false)) await yes.click();
+      // R-15: a terminal that exists always asks, on the phone too.
+      await expect(page.getByTestId("env-view-confirm").first()).toContainText("terminal session of this task is stopped");
+      await page.getByTestId("env-view-confirm-yes").first().click();
       await expect.poll(() => storedView(page, taskId), { timeout: 20_000 }).toBeUndefined();
       await showChat(page);
       await expect(page.getByTestId("chat-pane")).toBeVisible({ timeout: 20_000 });
