@@ -1,7 +1,7 @@
 {
   "run_id": "iterate-2026-12-20-chat-colours",
-  "date": "2026-12-20T14:43:23.093691Z",
-  "event_at": "2026-12-20T12:45:40.302681+00:00",
+  "date": "2026-12-20T14:54:14.562251Z",
+  "event_at": "2026-12-20T14:43:23.389017+00:00",
   "type": "feature",
   "complexity": "small",
   "branch": "iterate/chat-colours",
@@ -9,8 +9,14 @@
   "tests_passed": true,
   "adr": "iterate-2026-12-20-chat-colours",
   "exemptions": {
-    "count": 0,
-    "items": []
+    "count": 1,
+    "items": [
+      {
+        "kind": "test_exemption",
+        "scope": "client/src/components/chat/ChatPane.test.tsx::feed and field sit in a reading column of at most 900 px, controls are 44 px on touch, and the sheet uses tokens only::FR-01.86",
+        "reason_code": "tag-misfit"
+      }
+    ]
   },
   "risk_flags": [],
   "test_completeness": {
@@ -76,11 +82,11 @@
   },
   "surface_verification": {
     "surface": "web",
-    "runner": "npm.cmd --prefix client run test:e2e:chromium -- chat-colours.spec.ts chat-terminal-handover.spec.ts chat-mission-tab.spec.ts chat-mission-tab-scroll.spec.ts chat-pane.spec.ts chat-start.spec.ts chat-commands.spec.ts 35-no-chat-panel.spec.ts M5-mission-desktop-chat.spec.ts",
+    "runner": "npm.cmd --prefix client run test:e2e:chromium -- e2e/flows/35-no-chat-panel.spec.ts e2e/flows/chat-colours.spec.ts e2e/flows/chat-commands.spec.ts e2e/flows/chat-engine-ws.spec.ts e2e/flows/chat-mission-tab-scroll.spec.ts e2e/flows/chat-mission-tab.spec.ts e2e/flows/chat-pane.spec.ts e2e/flows/chat-start.spec.ts e2e/flows/chat-terminal-handover.spec.ts",
     "exit_code": 0,
     "tests_run": 56,
     "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\chat-colours\\.shipwright\\runs\\iterate-2026-12-20-chat-colours\\surface_verification.log",
-    "timestamp": "2026-12-20T14:16:56.306Z",
+    "timestamp": "2026-12-20T14:54:02.270Z",
     "attempts": 1
   }
 }

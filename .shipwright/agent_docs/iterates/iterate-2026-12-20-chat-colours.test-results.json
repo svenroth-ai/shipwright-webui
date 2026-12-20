@@ -4,9 +4,9 @@
     "date": "2026-12-20",
     "unit": {
       "status": "passed",
-      "passed": 7798,
+      "passed": 7799,
       "skipped": 54,
-      "total": 7852
+      "total": 7853
     },
     "integration": {
       "status": "not_run"
@@ -16,9 +16,9 @@
     },
     "e2e": {
       "status": "partial",
-      "passed": 56,
+      "passed": 57,
       "skipped": 2,
-      "total": 58
+      "total": 59
     },
     "design_fidelity": {
       "status": "not_run"
@@ -90,18 +90,18 @@
     },
     "surface_verification": {
       "surface": "web",
-      "runner": "npm.cmd --prefix client run test:e2e:chromium -- chat-colours.spec.ts chat-terminal-handover.spec.ts chat-mission-tab.spec.ts chat-mission-tab-scroll.spec.ts chat-pane.spec.ts chat-start.spec.ts chat-commands.spec.ts 35-no-chat-panel.spec.ts M5-mission-desktop-chat.spec.ts",
+      "runner": "npm.cmd --prefix client run test:e2e:chromium -- e2e/flows/35-no-chat-panel.spec.ts e2e/flows/chat-colours.spec.ts e2e/flows/chat-commands.spec.ts e2e/flows/chat-engine-ws.spec.ts e2e/flows/chat-mission-tab-scroll.spec.ts e2e/flows/chat-mission-tab.spec.ts e2e/flows/chat-pane.spec.ts e2e/flows/chat-start.spec.ts e2e/flows/chat-terminal-handover.spec.ts",
       "exit_code": 0,
       "tests_run": 56,
       "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\chat-colours\\.shipwright\\runs\\iterate-2026-12-20-chat-colours\\surface_verification.log",
-      "timestamp": "2026-12-20T14:16:56.306Z",
+      "timestamp": "2026-12-20T14:54:02.270Z",
       "attempts": 1
     }
   },
   "source_state": {
     "run_id": "iterate-2026-12-20-chat-colours",
-    "commit": "4fff5938c471a1602e7906b93de957df67c3dfd8",
-    "dirty": true,
+    "commit": "90575ca7d7ef3fda2c20a32b4613718295ca893c",
+    "dirty": false,
     "base": null,
     "release": null
   }
