@@ -195,3 +195,70 @@ test.describe("Edit SKILL.md (FR-01.81)", () => {
     expect(readFileSync(skillMd).equals(expected)).toBe(true);
   });
 });
+
+for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180, 820, true], [1440, 900, false]] as const) {
+  test.describe("Skill authoring at " + width, { tag: "@FR-01.81" }, () => {
+    test.use({ viewport: { width, height }, hasTouch: touch, isMobile: width === 390 });
+    test.beforeEach(() => { removeLeadsPath(LEADS_ROOT); writeState(); });
+    test.afterEach(() => removeLeadsPath(LEADS_ROOT));
+
+    test("adds optional formatting, previews and reviews exact instructions before save", async ({ page }, info) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      const writes: Array<Record<string, unknown>> = [];
+      await mockApi(page, writes, () => SAVED);
+      await open(page);
+      const editor = page.getByTestId("markdown-editor-modal");
+      const textarea = editor.getByRole("textbox");
+      await expect(editor.getByText("Plain text is fine. Markdown is optional.")).toBeVisible();
+      await textarea.evaluate((el: HTMLTextAreaElement) => {
+        const start = el.value.indexOf("Content planner");
+        el.setSelectionRange(start, start + "Content planner".length);
+        el.scrollTop = 0;
+      });
+      const bold = editor.getByRole("button", { name: "Bold", exact: true });
+      if (touch) {
+        expect((await bold.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+        await bold.tap();
+      } else {
+        await bold.focus();
+        await page.keyboard.press("Enter");
+      }
+      await expect(textarea).toHaveValue(/# \*\*Content planner\*\*/);
+      expect(await textarea.evaluate((el: HTMLTextAreaElement) => el.scrollTop)).toBe(0);
+      await page.screenshot({ path: info.outputPath("skill-editor.png"), animations: "disabled" });
+      await editor.getByRole("button", { name: "Preview", exact: true }).click();
+      await expect(editor.getByRole("heading", { name: "Content planner" })).toBeVisible();
+      await expect(editor.getByRole("region", { name: "Skill instructions preview" })).not.toContainText("name: planner");
+      await page.screenshot({ path: info.outputPath("skill-preview.png"), animations: "disabled" });
+      await editor.getByRole("button", { name: "Back to writing" }).click();
+      expect(await textarea.evaluate((el: HTMLTextAreaElement) => el.value.slice(el.selectionStart, el.selectionEnd))).toBe("Content planner");
+      expect(writes).toHaveLength(0);
+      if (width === 390) {
+        await page.evaluate(() => {
+          const viewport = window.visualViewport!;
+          Object.defineProperty(viewport, "height", { configurable: true, get: () => 430 });
+          viewport.dispatchEvent(new Event("resize"));
+        });
+        await expect(page.locator("html")).toHaveAttribute("data-kbd-open", "");
+        await editor.getByRole("button", { name: "Writing help for Skill instructions" }).tap();
+        await textarea.scrollIntoViewIfNeeded();
+        const textBox = (await textarea.boundingBox())!;
+        const reviewBox = (await editor.getByTestId("md-editor-review").boundingBox())!;
+        expect(textBox.height).toBeGreaterThanOrEqual(96);
+        expect(textBox.y + textBox.height).toBeLessThanOrEqual(reviewBox.y);
+        expect(reviewBox.y + reviewBox.height).toBeLessThanOrEqual(430);
+        await page.screenshot({ path: info.outputPath("skill-keyboard.png"), animations: "disabled" });
+        await page.evaluate(() => {
+          const viewport = window.visualViewport!;
+          Reflect.deleteProperty(viewport, "height");
+          viewport.dispatchEvent(new Event("resize"));
+        });
+      }
+      await editor.getByTestId("md-editor-review").click();
+      await expect(editor.getByTestId("markdown-diff-summary")).toHaveText("+1 / -1 lines");
+      await editor.getByTestId("md-editor-save").click();
+      await expect(editor).toBeHidden();
+      expect(writes).toEqual([{ skill: "planner", hash: HASH, text: SKILL_MD.replace("# Content planner", "# **Content planner**") }]);
+    });
+  });
+}

@@ -89,7 +89,10 @@ and preferences every assistant should know. Assistants read the profile
 from their next session. It grants no permissions and imports no personal files.
 
 The editor creates `principal.md` on the first save if it is missing.
-The existing document viewer stays read-only. Approved learnings are
+Write in plain language, or use the optional Markdown buttons for headings, bold
+text and lists. **Preview** shows how the text reads, and **Compare changes**
+shows what you edited. Saving or creating the profile closes the editor once
+confirmed. The existing document viewer stays read-only. Approved learnings are
 shown separately and kept exactly as recorded. If the profile changes
 before you save, the editor keeps your draft so you can review it before
 loading the current profile.

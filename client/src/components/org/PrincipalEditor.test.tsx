@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { PrincipalEditorButton } from "./PrincipalEditor";
 
@@ -24,7 +24,8 @@ it("creates the optional profile only on save and sends no local path", async ()
   expect(screen.getByRole("button", { name: "Create profile" })).toBeDisabled();
   fireEvent.change(input, { target: { value: "Keep notes short." } });
   fireEvent.click(screen.getByRole("button", { name: "Create profile" }));
-  expect(await screen.findByText("Shared profile saved.")).toBeVisible();
+  await waitFor(() => expect(screen.queryByTestId("org-principal-editor")).not.toBeInTheDocument());
+  expect(screen.queryByTestId("org-principal-discard")).not.toBeInTheDocument();
   expect(fetcher).toHaveBeenLastCalledWith("/api/org/principal", expect.objectContaining({
     method: "POST", body: JSON.stringify({ revision: null, before: "Keep notes short.", after: "" }),
   }));
