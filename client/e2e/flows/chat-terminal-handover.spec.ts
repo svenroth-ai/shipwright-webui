@@ -1,0 +1,184 @@
+/*
+ * chat-terminal-handover.spec.ts - switching ONE task between the chat and the terminal from the info panel
+ * (FR-01.86 unit 4: AC-1..AC-5, AC-7..AC-9) in a real browser on the isolated production stack. The CLI is the
+ * scripted stand-in fake-claude.mjs; "argv" makes it print its own argument list, which shows `--resume <session id>`.
+ */
+import { test, expect, type Page } from "@playwright/test";
+
+import { idle, say, serverBase, setView, withChatTask } from "../helpers/chat-task";
+
+const phone = () => test.info().project.name === "mobile-chromium";
+const url = (taskId: string) => `${serverBase()}/tasks/${taskId}`;
+
+/** The row of the panel that is on screen now (the panel is mounted in up to three places). */
+const row = (page: Page) => page.locator('[data-testid="env-view"]:visible').first();
+const control = (page: Page) => page.locator('[data-testid="env-view-switch"]:visible').first();
+const showInfo = async (page: Page) => { if (phone()) await page.getByTestId("pane-tab-info").click(); };
+const showChat = async (page: Page) => { if (phone()) await page.getByTestId("pane-tab-terminal").click(); };
+
+async function typeInTerminal(page: Page, text: string) {
+  await expect(page.getByTestId("embedded-terminal")).toBeVisible({ timeout: 20_000 });
+  await expect.poll(async () => (await page.locator(".xterm-rows").innerText()).trim().length, { timeout: 20_000 }).toBeGreaterThan(0);
+  await page.locator(".xterm").click();
+  await page.keyboard.type(text);
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".xterm-rows")).toContainText(text, { timeout: 15_000 }); // the shell echoed it, so the input reached the pty
+}
+
+const storedView = async (page: Page, taskId: string) => ((await (await page.request.get(`/api/external/tasks/${taskId}`)).json()) as { task: { view?: string } }).task.view;
+
+test.describe("one task, chat and terminal", () => {
+  // @covers FR-01.86
+  test("a quiet chat goes to the terminal and back; reload and a second tab follow; the next message resumes the same session (AC-1, AC-2, AC-4, AC-5)", async ({ page, request, context }) => {
+    test.skip(phone(), "desktop flow; the phone has its own test below");
+    test.setTimeout(240_000);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await withChatTask(request, "Handover quiet", true, async (taskId) => {
+      await page.goto(url(taskId));
+      await expect(page.getByTestId("chat-input")).toBeEnabled({ timeout: 15_000 });
+      await say(page, "hello");
+      await expect(page.getByTestId("chat-text").filter({ hasText: "Hello from the stand-in" })).toBeVisible({ timeout: 30_000 }); // the answer is in: `idle` alone can pass before the turn starts
+      await idle(page);
+      await expect(row(page)).toContainText("Chat");
+
+      // AC-2: no answer is running, so no question; the terminal takes the chat's place without a reload.
+      await control(page).click();
+      await expect(page.getByTestId("task-detail-terminal")).toBeAttached({ timeout: 20_000 });
+      await expect(page.getByTestId("chat-pane")).toHaveCount(0);
+      await expect(row(page)).toContainText("Terminal");
+      expect(await storedView(page, taskId)).toBe("terminal");
+
+      // AC-4: a reload and a second tab open it as a terminal, the Mission tab shows the read-only activity.
+      await page.reload();
+      await expect(page.getByTestId("task-detail-terminal")).toBeAttached({ timeout: 20_000 });
+      await expect(page.getByTestId("chat-pane")).toHaveCount(0);
+      const other = await context.newPage();
+      await other.goto(url(taskId));
+      await expect(other.getByTestId("task-detail-terminal")).toBeAttached({ timeout: 20_000 });
+      await expect(other.getByTestId("chat-pane")).toHaveCount(0);
+      await other.getByTestId("mission-tab-mission").click();
+      await expect(other.getByTestId("mission-activity-feed")).toBeVisible();
+      await expect(other.locator("textarea:not(.xterm-helper-textarea)")).toHaveCount(0);
+      await other.close();
+
+      // AC-5: something was typed into the terminal, so the way back asks first.
+      await typeInTerminal(page, "echo hi");
+      await control(page).click();
+      await expect(page.getByTestId("env-view-confirm").first()).toBeVisible();
+      await page.getByTestId("env-view-confirm-no").first().click();
+      await expect(page.getByTestId("task-detail-terminal")).toBeAttached();
+      await control(page).click();
+      await page.getByTestId("env-view-confirm-yes").first().click();
+      await expect(page.getByTestId("chat-pane")).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByTestId("task-detail-terminal")).toHaveCount(0);
+      expect(await storedView(page, taskId)).toBeUndefined();
+
+      // The next message continues the same Claude session: the stand-in sees --resume with the task's session id.
+      const uuid = ((await (await request.get(`/api/external/tasks/${taskId}`)).json()) as { task: { sessionUuid: string } }).task.sessionUuid;
+      await expect(page.getByTestId("chat-input")).toBeEnabled({ timeout: 20_000 });
+      await say(page, "argv");
+      await expect(page.getByTestId("chat-text").last()).toContainText("--resume", { timeout: 40_000 });
+      await expect(page.getByTestId("chat-text").last()).toContainText(uuid);
+    });
+  });
+
+  // @covers FR-01.86
+  test("a running answer asks first; yes stops it and shows the terminal, no keeps the chat (AC-3)", async ({ page, request }) => {
+    test.skip(phone(), "desktop flow");
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await withChatTask(request, "Handover running", true, async (taskId) => {
+      await page.goto(url(taskId));
+      await expect(page.getByTestId("chat-input")).toBeEnabled({ timeout: 15_000 });
+      await say(page, "long");
+      await expect(page.getByTestId("chat-pane")).toHaveAttribute("data-status", "running", { timeout: 20_000 });
+      await control(page).click();
+      await expect(page.getByTestId("env-view-confirm").first()).toContainText("running answer is stopped");
+      await expect(page.getByTestId("chat-pane")).toBeVisible(); // nothing happened yet
+      await page.getByTestId("env-view-confirm-no").first().click();
+      await expect(page.getByTestId("chat-pane")).toHaveAttribute("data-status", "running");
+      expect(await storedView(page, taskId)).toBeUndefined();
+      await control(page).click();
+      await page.getByTestId("env-view-confirm-yes").first().click();
+      await expect(page.getByTestId("task-detail-terminal")).toBeAttached({ timeout: 20_000 });
+      await expect(page.getByTestId("chat-pane")).toHaveCount(0);
+      expect(await storedView(page, taskId)).toBe("terminal");
+    });
+  });
+
+  // @covers FR-01.86
+  test("Open in terminal after a refused folder stores the switch and the panel offers the way back (AC-7)", async ({ page, request }) => {
+    test.skip(phone(), "desktop flow");
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await withChatTask(request, "Handover untrusted", false, async (taskId) => {
+      await page.goto(url(taskId));
+      await expect(page.getByTestId("chat-refusal")).toContainText("trust", { timeout: 15_000 });
+      await page.getByTestId("chat-open-terminal").click();
+      await expect(page.getByTestId("task-detail-terminal")).toBeAttached({ timeout: 20_000 });
+      await expect.poll(() => storedView(page, taskId)).toBe("terminal");
+      await expect(row(page)).toContainText("Terminal");
+      await expect(control(page)).toContainText("chat");
+    });
+  });
+
+  // @covers FR-01.86
+  test("a closed task names the reason and keeps its view (AC-8)", async ({ page, request }) => {
+    test.skip(phone(), "desktop flow");
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await withChatTask(request, "Handover closed", true, async (taskId) => {
+      await page.goto(url(taskId));
+      await expect(page.getByTestId("chat-pane")).toBeVisible({ timeout: 15_000 });
+      expect((await request.post(`/api/external/tasks/${taskId}/close`)).ok()).toBe(true);
+      await control(page).click();
+      await expect(page.getByTestId("env-view-problem").first()).toContainText("closed", { timeout: 15_000 });
+      expect(await storedView(page, taskId)).toBeUndefined();
+      await expect(page.getByTestId("chat-pane")).toBeVisible();
+    });
+  });
+
+  // @covers FR-01.86
+  test("with Terminal selected in Settings there is no View row and no chat element (AC-9)", async ({ page, request }) => {
+    test.setTimeout(90_000);
+    await withChatTask(request, "Handover default", true, async (taskId) => {
+      await setView(request, "terminal");
+      await page.goto(url(taskId));
+      await expect(page.getByTestId("task-detail-terminal")).toBeAttached({ timeout: 20_000 });
+      await showInfo(page);
+      await expect(page.getByTestId("mission-info-panel").first()).toBeAttached({ timeout: 15_000 });
+      await expect(page.getByTestId("env-view")).toHaveCount(0);
+      await expect(page.locator('[data-testid^="chat-"]')).toHaveCount(0);
+    });
+  });
+});
+
+test.describe("on a phone", () => {
+  // @covers FR-01.86
+  test("the Info tab shows the View row with a touch target of at least 44 px and switches both ways (AC-1)", async ({ page, request }) => {
+    test.skip(!phone(), "phone project");
+    test.setTimeout(150_000);
+    await withChatTask(request, "Handover phone", true, async (taskId) => {
+      await page.goto(url(taskId));
+      await expect(page.getByTestId("chat-pane")).toBeVisible({ timeout: 15_000 });
+      await showInfo(page);
+      await expect(row(page)).toContainText("Chat");
+      const box = await control(page).boundingBox();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+      await control(page).click();
+      await expect.poll(() => storedView(page, taskId), { timeout: 20_000 }).toBe("terminal");
+      await expect(row(page)).toContainText("Terminal");
+      await page.getByTestId("pane-tab-terminal").click();
+      await expect(page.getByTestId("task-detail-terminal")).toBeAttached({ timeout: 20_000 });
+      await showInfo(page);
+      await control(page).click();
+      // The shell may already have received automatic replies of the terminal (cursor position queries count as input), so the question can appear.
+      const yes = page.getByTestId("env-view-confirm-yes").first();
+      if (await yes.waitFor({ state: "visible", timeout: 3_000 }).then(() => true, () => false)) await yes.click();
+      await expect.poll(() => storedView(page, taskId), { timeout: 20_000 }).toBeUndefined();
+      await showChat(page);
+      await expect(page.getByTestId("chat-pane")).toBeVisible({ timeout: 20_000 });
+    });
+  });
+});
+
