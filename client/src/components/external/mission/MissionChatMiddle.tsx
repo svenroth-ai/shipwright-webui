@@ -9,7 +9,7 @@
  */
 import type { ReactNode } from "react";
 
-import { useChatAppearance } from "../../../hooks/useChatAppearance";
+import { useSharedChatAppearance } from "../../../hooks/useChatAppearance";
 import { useDesignGateLoading } from "../../../hooks/useDesignGateLoading";
 import type { ExternalTask } from "../../../lib/externalApi";
 import type { TaskView } from "../../../lib/taskViewMode";
@@ -18,7 +18,7 @@ import { missionMiddle } from "./missionMiddle";
 
 function ChatMissionPlace({ shown }: { shown: boolean }) {
   const ref = useChatSlotPlace("mission", shown);
-  const appearance = useChatAppearance(); // the card's own ground follows the chat (FR-01.86, E-3)
+  const appearance = useSharedChatAppearance(); // the page's one resolution: this card and the chat in it always agree (FR-01.86, E-3)
   return (
     <section className="ft-card ft-term mc-chat-place" data-testid="mission-chat-place" data-chat-appearance={appearance}>
       <div ref={ref} className="relative min-h-0 flex-1" data-testid="mission-chat-box" />

@@ -13,7 +13,7 @@ import { Suspense, lazy, useCallback, useRef, useState, type ComponentProps, typ
 import { createPortal } from "react-dom";
 
 import { useTaskViewContext } from "../../contexts/TaskViewContext";
-import { ChatAppearanceContext, useChatAppearance } from "../../hooks/useChatAppearance";
+import { ChatAppearanceContext, useSharedChatAppearance } from "../../hooks/useChatAppearance";
 import type { ExternalTask } from "../../lib/externalApi";
 import { emptyChatHint } from "../../lib/taskViewMode";
 import { useActiveChatPlace, useChatSlotContainer, useChatSlotPlace, useLiveChatPlace } from "./chatSlot";
@@ -41,7 +41,7 @@ interface Props {
 
 export function TaskCenterPane({ task, phone, active, terminalRef, onReadyChange, fileLinks }: Props) {
   const { view, settingChanged, showWorkspace, nothingSent, switchView, refreshTask, justLeftTerminal } = useTaskViewContext();
-  const appearance = useChatAppearance(view === "chat"); // one resolution for the card and the pane inside it (FR-01.86, E-2, E-3)
+  const appearance = useSharedChatAppearance(view === "chat"); // the page's one resolution, shared with the Mission place (FR-01.86, E-2, E-3)
   const container = useChatSlotContainer(view === "chat");
   const homeRef = useChatSlotPlace("home", true);
   const place = useActiveChatPlace();
@@ -59,7 +59,7 @@ export function TaskCenterPane({ task, phone, active, terminalRef, onReadyChange
     });
   }, [switchView, showWorkspace]);
   const notice = settingChanged && (
-    <div className="shrink-0 border-b border-[var(--line)] bg-[var(--inset)] px-3 py-2 text-[12px] text-[var(--ink)]" role="status" data-testid="task-view-reload-notice">
+    <div className="chat-view-notice shrink-0 border-b border-[var(--line)] bg-[var(--inset)] px-3 py-2 text-[12px] text-[var(--ink)]" role="status" data-testid="task-view-reload-notice">
       The task view setting changed. Reload the page to apply it.
     </div>
   );
@@ -68,7 +68,7 @@ export function TaskCenterPane({ task, phone, active, terminalRef, onReadyChange
     <div className="flex h-full min-h-0 flex-col">
       {notice}
       <div id="task-center-panel-chat" className="relative min-h-0 flex-1" data-testid="task-detail-chat">
-        <Suspense fallback={<div className="p-4 text-xs text-[var(--color-muted,#6b7280)]">Loading chat…</div>}>
+        <Suspense fallback={<div className="chat-loading p-4 text-xs text-[var(--color-muted,#6b7280)]">Loading chat…</div>}>
           <ChatPane taskId={task.taskId} taskState={task.state} active={place === "mission" ? true : active} place={place} livePlace={livePlace} onUnsupported={openInTerminal} onOpenInTerminal={openInTerminal} onTaskViewStale={refreshTask} afterTerminal={justLeftTerminal} emptyHint={emptyChatHint(task, nothingSent)} />
         </Suspense>
       </div>

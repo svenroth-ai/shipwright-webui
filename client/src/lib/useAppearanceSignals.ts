@@ -21,6 +21,7 @@ export function useAppearanceSignals(onSignal: () => void, enabled = true): void
     if (!enabled) return;
     let cancelled = false;
     const reapply = (): void => latest.current();
+    reapply(); // `enabled` just turned true: whatever changed while nobody listened is picked up now
 
     const refreshClaudeTheme = (): void => {
       void fetchClaudeTheme().then(({ theme }) => {

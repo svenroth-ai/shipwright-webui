@@ -6,7 +6,7 @@
  * server says so: the draft is cleared only when the matching `user` item arrives; an error frame
  * or a lost connection while a send is in flight leaves the draft where it is and shows the reason.
  */
-import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { CHAT_INBOUND_FRAME_BYTES, type ChatClientFrame } from "../../types/chatWire";
 import { ChatMarkdownContext } from "../external/MarkdownText";
@@ -16,7 +16,7 @@ import { ChatNotice } from "./ChatNotice";
 import { ChatPermissionCard } from "./ChatPermissionCard";
 import { pendingPermission } from "./chatGroups";
 import { useImagePreviews } from "./chatImages";
-import { ChatAppearanceContext, useChatAppearance } from "../../hooks/useChatAppearance";
+import { ChatAppearanceContext, useSharedChatAppearance } from "../../hooks/useChatAppearance";
 import { endText, errorText } from "../../lib/chatRefusalText";
 import { useChatDraft, type DraftSnapshot } from "./useChatDraft";
 import { useChatSocket } from "./useChatSocket";
@@ -79,11 +79,9 @@ export function ChatPane(props: ChatPaneProps) {
   );
 }
 
-/** The appearance of this chat: the card's one resolution when it provides it, otherwise its own (E-2, E-3). */
+/** The appearance of this chat: the page's one resolution when it provides it, otherwise its own (E-2, E-3). */
 function ChatPaneBody(props: ChatPaneProps) {
-  const provided = useContext(ChatAppearanceContext);
-  const own = useChatAppearance(provided === null);
-  const appearance = provided ?? own;
+  const appearance = useSharedChatAppearance();
   return (
     <ChatAppearanceContext.Provider value={appearance}>
       <ChatPaneInner {...props} appearance={appearance} />
