@@ -62,8 +62,10 @@ the host's folders even when you open it from a phone. Leave the credential
 folder out of the setup fields and let the wizard create it.
 
 If an older installation reported `secrets-dir` with the standard layout, open
-**Settings > Leadwright** after the host has been updated and redeployed. Use
-**Check again**. If setup is still needed, submit **Set up Leadwright** again.
+**Settings > Leadwright > Go to setup** after the host has been updated and
+redeployed. In Org, select **Check again**. If setup is still needed, submit
+**Set up Leadwright** again. If Settings shows a blocked status, select
+**Check again** there first.
 
 - **Credential location refused.** Ask the host administrator to check where
   Leadwright stores its credentials and which folders overlap it. Keep
