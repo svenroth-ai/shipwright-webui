@@ -45,11 +45,11 @@ afterEach(() => {
 
 // @covers FR-01.71
 describe("CommandCenter — Org command palette entry (FR-01.71, both call sites)", () => {
-  it("shows 'Open Org' while presence is still loading (only 'absent' hides it)", () => {
+  it("waits for Org availability before showing 'Open Org'", () => {
     mockedPresence.mockReturnValue("loading");
     renderCenter();
     openPalette();
-    expect(screen.getByTestId("command-item-open:org")).toBeInTheDocument();
+    expect(screen.queryByTestId("command-item-open:org")).not.toBeInTheDocument();
   });
 
   it("hides 'Open Org' on a confirmed absent (AC-6a)", () => {

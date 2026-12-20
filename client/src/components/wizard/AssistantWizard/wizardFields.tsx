@@ -194,7 +194,7 @@ function ReadFolderRow({ folder, name, checked, toggle, remove }: {
 }
 
 /** External read folders are granted individually. Existing write access is edited separately. */
-export function RootsFields({ answers, set }: { answers: AssistantWizardAnswers; set: Set }) {
+export function RootsFields({ answers, set, readOnly = false }: { answers: AssistantWizardAnswers; set: Set; readOnly?: boolean }) {
   const [draft, setDraft] = useState("");
   const projects = useProjects();
   const folders = pathLines(answers.readRoots);
@@ -209,7 +209,8 @@ export function RootsFields({ answers, set }: { answers: AssistantWizardAnswers;
     <>
       <fieldset className="org-fieldset min-w-0" data-testid="assistant-read-folders">
         <legend>Allowed read folders</legend>
-        <p className="org-muted">Choose each external folder this assistant may read. With no folders, it has no external read access from this list. Selecting a source later grants no folders.</p>
+        <p className="org-muted">{readOnly ? "Add the folders your watcher may read."
+          : "Choose each external folder this assistant may read. With no folders, it has no external read access from this list. Selecting a source later grants no folders."}</p>
         <ul className="grid min-w-0 gap-2">
           {folders.map((folder) => <ReadFolderRow key={folder} folder={folder}
             name={registered.find((project) => project.path === folder)?.name}
@@ -235,9 +236,9 @@ export function RootsFields({ answers, set }: { answers: AssistantWizardAnswers;
             onClick={() => add(draft.trim())}>Add folder</button>
         </div>
         {folders.some((folder) => answers.protectedReadRoots.includes(folder)) &&
-          <p className="org-meta">For observation, approve the exact project or worktree folder. Acts can observe approved sources but cannot directly read their synced files.</p>}
+          <p className="org-meta">For observation, approve the exact project or worktree folder.{!readOnly && " Acts can observe approved sources but cannot directly read their synced files."}</p>}
       </fieldset>
-      <label className="aw-label" htmlFor="assistant-wizard-write-roots">
+      {!readOnly && <><label className="aw-label" htmlFor="assistant-wizard-write-roots">
         May write (one absolute folder per line)
       </label>
       <textarea
@@ -246,7 +247,7 @@ export function RootsFields({ answers, set }: { answers: AssistantWizardAnswers;
         data-testid="assistant-wizard-write-roots"
         value={answers.writeRoots}
         onChange={(e) => set({ writeRoots: e.target.value })}
-      />
+      /></>}
     </>
   );
 }

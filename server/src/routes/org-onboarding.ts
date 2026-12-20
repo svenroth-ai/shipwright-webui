@@ -1,4 +1,5 @@
 import type { Hono, MiddlewareHandler } from "hono";
+import { checkLeadwrightConfigAgreement } from "../core/leadwright-cli-env.js";
 import { createSetupAccess } from "../core/setup-access.js";
 import { isAbsoluteFolder } from "./org-assistant-edit.js";
 import type { AssistantWizardRouteDeps } from "./org-assistant-wizard.js";
@@ -29,10 +30,10 @@ function projectFolders(input: Record<string, unknown>, registered: readonly { i
 
 function setupView(outcome: LeadwrightCliOutcome) {
   if (outcome.kind === "ok") {
-    const { setup, findings, observerSkill } = outcome.reply;
+    const { setup, findings, observerSkill, watcherReady } = outcome.reply;
     if ((setup === "ready" || setup === "missing" || setup === "blocked") && strings(findings, 32)) {
       return { setup, findings: findings.filter((item) => /^[a-z0-9:-]{1,100}$/.test(item)),
-        ...(text(observerSkill) ? { observerSkill } : {}) };
+        ...(text(observerSkill) ? { observerSkill } : {}), ...(watcherReady === true ? { watcherReady: true } : {}) };
     }
   }
   return { setup: "blocked", findings: [outcome.kind === "not_configured" ? "install-missing" :
@@ -65,6 +66,17 @@ export function mountOrgOnboarding(app: Hono, deps: AssistantWizardRouteDeps, ca
     ? next() : c.json({ error: "client_header_required" }, 403);
   const canSetup = deps.setupAccess ?? createSetupAccess({ host: deps.honoHost, port: deps.setupPort });
   const accessRequired = "setup-access-required";
+  app.get(BASE + "/setup-presence", browserIntent, async (c, next) => {
+    c.header("Cache-Control", "no-store");
+    if (!await canSetup(c)) return c.json({ ready: false });
+    await next();
+  }, deps.operatorGuard, async (c) => {
+    if (!checkout) return c.json({ ready: false });
+    const agreement = checkLeadwrightConfigAgreement({ checkoutRoot: checkout, childEnv: process.env, ...configured });
+    if (!agreement.ok || agreement.configPath === null) return c.json({ ready: false });
+    const state = setupView(await read(checkout, ["setup", "status"], { ...root, timeoutMs: SETUP_STATUS_TIMEOUT_MS }));
+    return c.json({ ready: state.setup === "ready" });
+  });
   app.get(BASE + "/onboarding", browserIntent, async (c, next) => {
     c.header("Cache-Control", "no-store");
     if (!await canSetup(c)) return c.json({ setup: "blocked", findings: [accessRequired], canSetup: false, projects: [] });
@@ -120,6 +132,21 @@ export function mountOrgOnboarding(app: Hono, deps: AssistantWizardRouteDeps, ca
     if (session !== undefined && !UUID.test(session)) return c.json({ error: "invalid_session_id" }, 400);
     const catalog = sourceCatalog(await write(checkout, ["observation", "sources", ...(session ? [session] : []), ...(assistant ? ["--assistant", assistant] : [])], {
       ...configured, requiredCommandUsage: "observation sources --stdin", timeoutMs: 30_000,
+    }));
+    return catalog === null ? c.json({ error: "observation_sources_unavailable" }, 503) : c.json(catalog);
+  });
+  app.post(BASE + "/watcher-sources", cap, deps.operatorGuard, browserIntent, async (c) => {
+    const input = object(await c.req.json().catch(() => null));
+    const { session, readRoots, protectedReadRoots } = input ?? {};
+    if (!input || (session !== undefined && (typeof session !== "string" || !UUID.test(session))) ||
+        !strings(readRoots, 32) || !strings(protectedReadRoots, 32) ||
+        ![...readRoots, ...protectedReadRoots].every(localFolder) ||
+        !protectedReadRoots.every((folder) => readRoots.includes(folder))) {
+      return c.json({ error: "invalid_observation_scope" }, 400);
+    }
+    const catalog = sourceCatalog(await write(checkout, ["observation", "watcher-sources", ...(session ? [session] : [])], {
+      ...configured, requiredCommandUsage: "observation watcher-sources --stdin", timeoutMs: 30_000,
+      input: { record: { readRoots, protectedReadRoots } },
     }));
     return catalog === null ? c.json({ error: "observation_sources_unavailable" }, 503) : c.json(catalog);
   });

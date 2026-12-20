@@ -169,10 +169,4 @@ describe('SidebarNav', () => {
     }
   });
 
-  it('lists Org directly after Projects', () => {
-    renderWithRouter();
-    const links = screen.getByRole('navigation', { name: 'Primary' }).querySelectorAll('a');
-    const hrefs = Array.from(links, (a) => a.getAttribute('href'));
-    expect(hrefs.indexOf('/org')).toBe(hrefs.indexOf('/projects') + 1);
-  });
 });

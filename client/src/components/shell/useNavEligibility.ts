@@ -1,4 +1,4 @@
-import { useOrgChartPresence } from "../../hooks/useOrgChartPresence";
+import { useShowOrg } from "../../hooks/useShowOrg";
 import { useStandaloneView } from "../../lib/standaloneView";
 
 /**
@@ -7,7 +7,7 @@ import { useStandaloneView } from "../../lib/standaloneView";
  * (FR-01.71); Triage is hidden in the Standalone view.
  */
 export function useNavEligibility(): { showOrg: boolean; showTriage: boolean } {
-  const orgPresence = useOrgChartPresence();
+  const showOrg = useShowOrg();
   const standaloneView = useStandaloneView();
-  return { showOrg: orgPresence !== "absent", showTriage: !standaloneView };
+  return { showOrg, showTriage: !standaloneView };
 }

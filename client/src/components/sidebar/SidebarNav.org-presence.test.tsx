@@ -6,9 +6,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { SidebarNav } from './SidebarNav';
 
 // Split out of SidebarNav.test.tsx (300-line file-size convention) —
-// FR-01.71 Nav presence (AC-6a/AC-7): the sidebar's own call site of
-// useOrgChartPresence(). CommandCenter's palette call site mirrors this
-// condition (`orgPresence !== 'absent'`), tested there.
+// FR-01.71 Org visibility before and after setup, independent of chart creation.
 
 function makeWrapper() {
   const qc = new QueryClient({
@@ -62,6 +60,17 @@ describe('Org nav entry (FR-01.71)', () => {
     );
     renderWithRouter();
     await waitFor(() => expect(screen.queryByText('Org')).toBeNull());
+  });
+
+  it('lists Org directly after Projects once setup is confirmed without a chart', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => url.endsWith('/setup-presence')
+      ? { ok: true, status: 200, json: async () => ({ ready: true }) }
+      : { ok: false, status: 404, json: async () => ({ error: 'leadwright_absent' }) }));
+    renderWithRouter();
+    await screen.findByRole('link', { name: 'Org' });
+    const links = screen.getByRole('navigation', { name: 'Primary' }).querySelectorAll('a');
+    const hrefs = Array.from(links, (a) => a.getAttribute('href'));
+    expect(hrefs.indexOf('/org')).toBe(hrefs.indexOf('/projects') + 1);
   });
 
   it('shows "Org" once present (200)', async () => {

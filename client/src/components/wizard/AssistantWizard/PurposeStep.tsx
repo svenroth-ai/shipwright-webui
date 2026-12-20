@@ -1,13 +1,13 @@
-import { BookOpen, Sparkles, ChevronRight } from "lucide-react";
-import { StepDots } from "../IntentWizard/StepDots";
-import { TOTAL_STEPS } from "./assistantWizardState";
+import { BookOpen, Eye, Sparkles, ChevronRight } from "lucide-react";
 
-export function PurposeStep({ start }: { start: (mode: "new" | "existing") => void }) {
+export function PurposeStep({ start }: { start: (mode: "watcher" | "new" | "existing") => void }) {
   return <div className="wz-left wz-block org-card aw-creator" data-testid="assistant-wizard-step-purpose">
-    <StepDots total={TOTAL_STEPS} current={0} />
     <h1 className="wz-q">How would you like to start?</h1>
-    <p>Choose one skill for this assistant. You’ll set its access and budget later.</p>
     <div className="ac-options">
+      <button type="button" onClick={() => start("watcher")} data-testid="assistant-wizard-watcher">
+        <Eye aria-hidden="true" /><span><strong>Create a watcher</strong>
+        Watch how you work across sessions or projects. Later, use what your watcher learns to build a skill for your assistant.</span><ChevronRight aria-hidden="true" />
+      </button>
       <button type="button" onClick={() => start("new")}>
         <Sparkles aria-hidden="true" /><span><strong>Create a new skill</strong>
         Describe the job to Claude or continue your draft.</span><ChevronRight aria-hidden="true" />

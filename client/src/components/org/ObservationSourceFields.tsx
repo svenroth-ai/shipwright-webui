@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { fetchObservationCatalog, type ObservationMode, type ObservationSources, type SourceChoice } from "../../lib/assistantWizardApi";
+import { fetchObservationCatalog, previewWatcherSources, type WatcherReadFolders, type ObservationMode, type ObservationSources, type SourceChoice } from "../../lib/assistantWizardApi";
 import { WrappedSelect } from "../common/WrappedSelect";
 import { useProjects } from "../../hooks/useProjects";
 import { baseName } from "../../lib/sessionInfoFormat";
@@ -166,7 +166,9 @@ function SourceFields<T extends Session>({ label, value, set, projects, sessions
   );
 }
 
-export function ObservationSourceFields({ value, set, assistant }: { value: ObservationSources; set: (value: ObservationSources) => void; assistant?: string }) {
+export function ObservationSourceFields({ value, set, assistant, watcherFolders }: {
+  value: ObservationSources; set: (value: ObservationSources) => void; assistant?: string; watcherFolders?: WatcherReadFolders;
+}) {
   const [search, setSearch] = useState("");
   const [session, setSession] = useState<string>();
   const id = useId();
@@ -186,7 +188,11 @@ export function ObservationSourceFields({ value, set, assistant }: { value: Obse
     set(next);
   }
   const valid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(search.trim());
-  const catalog = useQuery({ queryKey: ["org-observation-catalog", assistant, session], queryFn: () => fetchObservationCatalog(session, assistant), retry: false });
+  const catalog = useQuery({
+    queryKey: ["org-observation-catalog", assistant, session, watcherFolders],
+    queryFn: ({ signal }) => watcherFolders === undefined ? fetchObservationCatalog(session, assistant) : previewWatcherSources(watcherFolders, session, signal),
+    retry: false,
+  });
   const current = catalog.isError ? undefined : catalog.data;
   const projectPaths = new Set(current?.projects ?? []);
   for (const item of [...(current?.claude ?? []), ...(current?.codex ?? [])]) projectPaths.add(item.project);
@@ -197,8 +203,10 @@ export function ObservationSourceFields({ value, set, assistant }: { value: Obse
   const labels = observationProjectLabels([...projectPaths], Array.isArray(registry.data) ? registry.data : []);
   return (
     <div className="grid min-w-0 gap-3">
-      <p className="org-muted">Observation is independent for each assistant. Choosing a source grants no folders. The assistant can observe only sources within its saved read folders.</p>
-      {assistant === undefined && current?.protectedProjects?.length ? <p className="org-muted">To pick individual sessions from a protected project, grant its folder and save the assistant first. Then manage its observation access.</p> : null}
+      <p className="org-muted">{watcherFolders === undefined
+        ? "Observation is independent for each assistant. Choosing a source grants no folders. The assistant can observe only sources within its saved read folders."
+        : "Only sources in the folders you allow above are shown. Choose at least one to observe."}</p>
+      {watcherFolders === undefined && assistant === undefined && current?.protectedProjects?.length ? <p className="org-muted">To pick individual sessions from a protected project, grant its folder and save the assistant first. Then manage its observation access.</p> : null}
       <div className="flex flex-wrap items-end gap-2">
         <label htmlFor={id} className="org-field flex-[1_1_14rem]">
           Find by full session ID

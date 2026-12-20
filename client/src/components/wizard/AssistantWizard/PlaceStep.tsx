@@ -25,10 +25,11 @@ interface PlaceStepProps {
   taskStatus: string | undefined;
   create: ReturnType<typeof useCreateAssistant>;
   sources: ObservationSources;
+  watcher?: { focus: string; back: () => void };
   setSources: (sources: ObservationSources) => void;
 }
 
-export function PlaceStep({ answers, dispatch, assistants, taskStatus, create, sources, setSources }: PlaceStepProps) {
+export function PlaceStep({ answers, dispatch, assistants, taskStatus, create, sources, setSources, watcher }: PlaceStepProps) {
   const daemon = useDaemonStatus();
   const [startRequested, setStartRequested] = useState(false);
   const status = daemon.isError ? undefined : daemon.data;
@@ -40,18 +41,20 @@ export function PlaceStep({ answers, dispatch, assistants, taskStatus, create, s
   const manager = assistants.find((assistant) => assistant.id === answers.reportsTo);
   const finish = () => {
     const { id, record } = buildAssistantRecord(answers);
-    create.mutate({ id, record: { ...record, observationSources: sources }, startDaemon });
+    create.mutate({ id, record: { ...record, observationSources: sources, ...(watcher ? { watcherFocus: watcher.focus.trim() } : {}) }, startDaemon, ...(watcher ? { watcher: true } : {}) });
   };
 
   return (
     <WizardStep
-      step={4}
+      step={watcher ? 1 : 4}
+      total={watcher ? 2 : undefined}
       testId="assistant-wizard-step-place"
-      question="Name, place, folders and budget"
-      hint="Its working folder is made for it in Leadwright's leads folder. Folders below are what it may read and write besides that."
-      onBack={() => dispatch({ t: "back" })}
+      question={watcher ? "Name, reporting and budget" : "Name, place, folders and budget"}
+      hint={watcher ? "Your watcher’s observations stay with this assistant. You can change its skill or stage later."
+        : "Its working folder is made for it in Leadwright's leads folder. Folders below are what it may read and write besides that."}
+      onBack={create.isPending ? undefined : watcher?.back ?? (() => dispatch({ t: "back" }))}
       onNext={finish}
-      nextLabel={create.isPending ? "Creating…" : "Finish"}
+      nextLabel={create.isPending ? "Creating…" : watcher ? "Create watcher" : "Finish"}
       nextDisabled={!check.ok || !completeObservationChoice(sources) || create.isPending || create.isSuccess}
       blocker={create.isPending ? "Leadwright is creating the assistant…" : check.blocker}
     >
@@ -94,11 +97,11 @@ export function PlaceStep({ answers, dispatch, assistants, taskStatus, create, s
           </option>
         ))}
       </WrappedSelect>
-      <RootsFields answers={answers} set={set} />
-      <section className="org-fieldset mt-4" aria-label="Observation access">
+      {watcher === undefined && <RootsFields answers={answers} set={set} />}
+      {watcher === undefined && <section className="org-fieldset mt-4" aria-label="Observation access">
         <h2 className="font-semibold">Observation access</h2>
         <ObservationSourceFields value={sources} set={setSources} />
-      </section>
+      </section>}
       <BudgetField answers={answers} set={set} />
       {stopped ? (
         <label className="org-choice sw-switch-row mt-3"><input type="checkbox" className="sw-switch" checked={startDaemon}

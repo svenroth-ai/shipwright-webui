@@ -457,6 +457,11 @@
               ],
               "additionalProperties": false
             },
+            "watcherFocus": {
+              "type": "string",
+              "maxLength": 500,
+              "pattern": "^[^\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]*$"
+            },
             "communication": {
               "type": "object",
               "properties": {
@@ -1044,6 +1049,11 @@
                 "codex"
               ],
               "additionalProperties": false
+            },
+            "watcherFocus": {
+              "type": "string",
+              "maxLength": 500,
+              "pattern": "^[^\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]*$"
             },
             "communication": {
               "type": "object",

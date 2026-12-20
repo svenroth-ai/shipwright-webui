@@ -20,6 +20,7 @@ import { CreatorChat } from "./CreatorChat";
 import { PurposeStep } from "./PurposeStep";
 import { SkillCheckStep } from "./SkillCheckStep";
 import { SkillStep, type ExistingAssistant } from "./SkillStep";
+import { WatcherWizard } from "./WatcherWizard";
 import { WakeStep } from "./WakeStep";
 import { INITIAL_STATE, assistantWizardReducer, deriveRows } from "./assistantWizardState";
 import { useCheckTaskResult, useCreateAssistant, useCreateCheckTask } from "./useAssistantWizardQueries";
@@ -36,23 +37,24 @@ export function AssistantWizard({ firstAssistant = false }: { firstAssistant?: b
   const create = useCreateAssistant();
   const daemon = useDaemonStatus(create.isSuccess);
   const a = state.answers;
+  const [watcher, setWatcher] = useState(false);
   const [creator, setCreator] = useState<{ base?: string } | null>(null);
 
   if (create.isSuccess) {
     const running = !daemon.isError && (daemon.data ?? create.data.daemon)?.status === "running";
     return (
-      <div className="wz" data-testid="lead-setup-wizard">
+      <div className={watcher ? "wz !grid-cols-1 mx-auto max-w-3xl" : "wz"} data-testid="lead-setup-wizard">
         <div className="wz-left wz-block org-card" data-testid="assistant-wizard-created">
-          <h1 className="wz-q">{create.data.name} is set up</h1>
+          <h1 className="wz-q">{create.data.name} {watcher ? "is ready to watch" : "is set up"}</h1>
           <div className="wz-hint" role="status">
-            It starts in {create.data.stage}. {running
+            It starts in {watcher ? "Watches" : create.data.stage}. {running
               ? "Leadwright will pick it up automatically." : daemonStatusLabel(daemon.isError ? undefined : daemon.data ?? create.data.daemon)}
           </div>
           <div className="org-actions">
             <Link className="btn-primary" to={`/org/assistants/${encodeURIComponent(create.data.id)}`}>
               Open its page
             </Link>
-            <Link className="btn-outline btn-row-level" to={`/org/assistants/${encodeURIComponent(create.data.id)}?skill=improve`}>Explore skill improvements</Link>
+            {!watcher && <Link className="btn-outline btn-row-level" to={`/org/assistants/${encodeURIComponent(create.data.id)}?skill=improve`}>Explore skill improvements</Link>}
             {a.protectedReadRoots.length > 0 && <Link className="btn-outline btn-row-level"
               to={`/org/assistants/${encodeURIComponent(create.data.id)}?observation=edit`}>Choose individual sessions</Link>}
             <Link className="btn-outline btn-row-level" to="/org">{running ? "Back to the org chart" : "Manage Leadwright"}</Link>
@@ -64,10 +66,18 @@ export function AssistantWizard({ firstAssistant = false }: { firstAssistant?: b
     );
   }
 
+  if (watcher) {
+    return <div className="wz !grid-cols-1 mx-auto max-w-3xl" data-testid="lead-setup-wizard" data-first-assistant={firstAssistant ? "true" : undefined}><WatcherWizard assistants={assistants} create={create} back={() => {
+      create.reset();
+      setWatcher(false);
+    }} /></div>;
+  }
+
   let body: React.ReactNode;
   switch (state.step) {
     case 0:
       body = <PurposeStep start={mode => {
+        if (mode === "watcher") { setWatcher(true); return; }
         setCreator(mode === "new" ? {} : null);
         dispatch({ t: "set", patch: { purpose: mode === "new" ? "Create a new skill" : "Use an existing skill" } });
         dispatch({ t: "next" });
@@ -101,9 +111,9 @@ export function AssistantWizard({ firstAssistant = false }: { firstAssistant?: b
   }
 
   return (
-    <div className="wz" data-testid="lead-setup-wizard" data-first-assistant={firstAssistant ? "true" : undefined}>
+    <div className={state.step === 0 ? "wz !grid-cols-1 mx-auto max-w-3xl" : "wz"} data-testid="lead-setup-wizard" data-first-assistant={firstAssistant ? "true" : undefined}>
       {body}
-      <FlightPlanRail rows={deriveRows(a)} />
+      {state.step > 0 && <FlightPlanRail rows={deriveRows(a)} />}
     </div>
   );
 }

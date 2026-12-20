@@ -88,7 +88,7 @@ export const CONTROL_RE = /[\u0000-\u001f\u007f-\u009f]/;
 /** The record fields the wizard sets; anything else is refused before the CLI runs. */
 export const WIZARD_RECORD_KEYS = new Set([
   "name", "skill", "reports_to", "stage", "wake", "output", "approver", "readRoots", "writeRoots", "budget",
-  "learnings_path", "max_concurrent_tasks", "model", "status", "observationSources", "protectedReadRoots",
+  "learnings_path", "max_concurrent_tasks", "model", "status", "observationSources", "protectedReadRoots", "watcherFocus",
 ]);
 const MAX_RECORD_CHARS = 32 * 1024;
 /** `skill check` runs the skill's own tests in `control.py check` (Leadwright allows it 120 s). */
@@ -286,26 +286,33 @@ export function createAssistantWizardRouter(deps: AssistantWizardRouteDeps): Hon
   });
 
   app.post("/api/org/assistants", capBody, deps.operatorGuard, async (c) => {
-    const body = (await c.req.json().catch(() => null)) as { id?: unknown; record?: unknown; startDaemon?: unknown } | null;
+    const body = (await c.req.json().catch(() => null)) as { id?: unknown; record?: unknown; startDaemon?: unknown; watcher?: unknown } | null;
     const id = body?.id;
     const record = body?.record;
     if (body?.startDaemon !== undefined && typeof body.startDaemon !== "boolean") return c.json({ error: "invalid_daemon_action" }, 400);
     if (typeof id !== "string" || !ASSISTANT_ID_RE.test(id)) return c.json({ error: "invalid_assistant_id" }, 400);
     if (typeof record !== "object" || record === null || Array.isArray(record)) return c.json({ error: "invalid_record" }, 400);
-    const extra = Object.keys(record).filter((k) => !WIZARD_RECORD_KEYS.has(k));
+    if (body?.watcher !== undefined && body.watcher !== true) return c.json({ error: "invalid_record" }, 400);
+    const watcher = body?.watcher === true;
+    const extra = Object.keys(record).filter((k) => !WIZARD_RECORD_KEYS.has(k) || (!watcher && k === "watcherFocus"));
     if (extra.length > 0) return c.json({ error: "invalid_record", fields: extra.slice(0, 10) }, 400);
     if (JSON.stringify(record).length > MAX_RECORD_CHARS) return c.json({ error: "record_too_large" }, 413);
     const broken = brokenState(c);
     if (broken) return broken;
-    const outcome = await runOperatorCli(deps.leadwrightCheckoutRoot, ["state", "create", id], { ...operatorOptions, input: { record } });
+    const outcome = await runOperatorCli(deps.leadwrightCheckoutRoot, ["state", watcher ? "create-watcher" : "create", id], { ...operatorOptions, input: { record },
+      ...(watcher ? { requiredCommandUsage: "state create-watcher <id> --stdin" } : {}) });
+    const created = (reply: Parameters<typeof assistantCreatedView>[0]) => {
+      const assistant = assistantCreatedView(reply);
+      return assistant?.id === id && (!watcher || assistant.stage === "watches") ? assistant : null;
+    };
     if (body?.startDaemon === true && outcome.kind === "ok") {
-      const assistant = assistantCreatedView(outcome.reply);
-      if (assistant?.id !== id) return c.json({ error: "leadwright_reply_invalid", outcomeUnknown: true }, 502);
+      const assistant = created(outcome.reply);
+      if (assistant === null) return c.json({ error: "leadwright_reply_invalid", outcomeUnknown: true }, 502);
       const daemon = await runOperatorCli(deps.leadwrightCheckoutRoot, ["daemon", "start"], operatorOptions)
         .then(daemonView, () => ({ status: "unknown" }) as const);
       return c.json({ ...assistant, daemon });
     }
-    return projected(c, "state create", outcome, assistantCreatedView, true);
+    return projected(c, watcher ? "state create-watcher" : "state create", outcome, created, true);
   });
 
   return app;

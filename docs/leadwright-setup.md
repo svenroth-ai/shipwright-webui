@@ -44,7 +44,7 @@ for host prerequisites and configuration.
 | Field | What to enter |
 | --- | --- |
 | **Cloud folder protection** | Choose **Protect cloud folders** if the computer has folders Leadwright should protect. Enter each top-level sync folder, one full path per line, such as `C:/Users/Sam/OneDrive`. Choose **Local only** when there are no synced folders to protect. |
-| **Additional skill folders** | Enter full paths to skill search folders, one per line, such as `C:/Skills`. Leave this blank to use the bundled Observer when it is available. If setup reports it missing, supply an existing skill folder as prompted. |
+| **Additional skill folders** | Enter full paths to skill search folders, one per line, such as `C:/Skills`. Leave this blank if you are starting with a watcher. If setup reports that watcher support is missing, update Leadwright or supply an existing skill folder to set up other assistants. |
 | **Projects eligible for observation** | Choose registered projects, enter existing local project folders such as `C:/Projects/Studio`, or use both. A manual path works without registering the project in Command Center. This list makes projects eligible. You still grant folder and observation access to each assistant separately. |
 
 To extend the lists later, open **Settings > Leadwright > Add skill and project
@@ -96,6 +96,16 @@ confirmed. The existing document viewer stays read-only. Approved learnings are
 shown separately and kept exactly as recorded. If the profile changes
 before you save, the editor keeps your draft so you can review it before
 loading the current profile.
+
+## Start with a watcher
+
+After setup, open **Org** from the sidebar, **More** on mobile, or the command palette. Select **Create the first assistant** or **New assistant**, then **Create a watcher**.
+
+Allow the folders the watcher may read, then pick specific sessions or whole projects for Claude Code, Codex, or both. Select a protected folder’s approval only if you want this watcher to read it. Pick **Learn from me**, **Follow the work**, or both for each source. An optional learning focus tells the watcher what to pay attention to, such as how you review releases.
+
+Name the watcher, choose its reporting line and set its weekly budget. If Leadwright is stopped, you may opt to start it after saving. A running daemon picks up the watcher automatically. It checks for new observations about every ten minutes and schedules a watcher review every fifteen minutes, subject to its budget.
+
+The watcher starts in **Watches** and has a built-in skill. Its learnings can inform a skill you create later. You can change this same assistant’s skill or stage from its settings without creating another assistant.
 
 ## Start with a new or existing skill
 
