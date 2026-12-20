@@ -89,57 +89,39 @@
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 4,
+      "findings_count": 2,
       "findings": [
         {
           "severity": "medium",
           "category": "correctness",
-          "file": "client/src/hooks/useLaunchTimeoutNotice.ts",
-          "line": 14,
-          "finding": "A second launch timeout in a row is silent. The notice fires only when `lastCancelReason` changes. `dispatchAutoLaunch` (LaunchCoordinatorContext.tsx:133-151) never resets the reason, so after a first timeout it stays \"timeout\". Scenario: the terminal does not get ready, the notice shows, and the user presses Launch or Resume again. The click calls onError(null), which clears the notice, then dispatches. The pending launch times out again and `cancelLaunch(\"timeout\")` sets the same value, so React bails out, the effect does not run and no notice is shown. This breaks R-18 (a launch handed to the terminal is never dropped silently).",
-          "suggestion": "Make each timeout a distinct event. Either reset `lastCancelReason` to null in `dispatchAutoLaunch` (the existing coordinator tests cover the reason values), or expose a `timeoutSeq` counter that `cancelLaunch(\"timeout\")` increments and key the effect on it. Add a test: two timeouts in a row with a click in between show the notice twice.",
+          "file": "server/src/core/atomic-text-write.ts",
+          "line": 19,
+          "finding": "R-19c rename does not retry a transient Windows lock. On Windows, fs.rename (MoveFileExW with REPLACE_EXISTING) fails with EPERM, EBUSY or EACCES when a process outside Node holds the just-written temp file or the target open without FILE_SHARE_DELETE. Defender scanning the fresh .tmp file is the classic case. The old path was writeFile in place, which did not hit this. Failure scenario: the user saves Settings (for example taskView chat to terminal), the rename meets an antivirus handle, and writeTextAtomic deletes the temp file and rethrows. rmw rejects inside the lock, and PUT /api/settings returns a generic 500 with the change lost. endAllChats and noteTaskViewSetting are skipped, which is consistent, but the save fails where it used to succeed. This is the primary platform.",
+          "suggestion": "Retry the rename (and the write) on EBUSY, EPERM and EACCES with the rule-6 budget (6 attempts, 50 to 1600 ms), as core/project-registry-io.ts withFsRetry already does for the same temp-file-plus-rename persist. Add a unit test with an injected io whose rename fails with EPERM once and then succeeds.",
           "source": "code-reviewer"
         },
         {
           "severity": "low",
-          "category": "correctness",
-          "file": "server/src/external/launch/routes.ts",
-          "line": 231,
-          "finding": "The R-18 bypass (`liveChatOnly`) assumes `chat_session_running` is the only refusal pending. But the production composer `launchRefusal` (external/assistant-start/wiring.ts:161-167) returns `chat_session_running` FIRST and stops there. It hides `assistant_work_session_running`, `assistant_task_uses_start_route` and `leadwright_state_unusable`. Today that is safe only because those tasks are chat-ineligible (chat-checks.ts:48-50), so `chatCandidate` is false. Any task that is eligible for the chat but still has an assistant-work refusal would be handed to the terminal, and the hidden refusal would never be answered. That runs against \"every other refusal still answers\".",
-          "suggestion": "Check the non-chat refusals on their own. For example, split the composer into a chat refusal and a work refusal (or add a `launchRefusalExceptChat`), and allow the bypass only when the non-chat part is null. Pin it with a test that has a live chat plus an assistant-work refusal and expects the assistant code.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": "client/src/components/external/TaskDetailHeader/ResumeCTA.tsx",
-          "line": 111,
-          "finding": "ResumeCTA shows `err.message` raw. A `409 view_not_saved` launch answer now carries the full stored task, so the header alert would print `HTTP 409 <url>: {\"error\":\"view_not_saved\",\"task\":{...whole task JSON...}}`. This answer is reachable on Resume when the page shows the terminal but the server sees the task as a chat (the setting was flipped to chat since mount), the handover succeeds and the launch-state write fails. LaunchCTA and LaunchFailureRecovery use `launchErrorText` only in chat view, so they have the same gap in terminal view.",
-          "suggestion": "Use `launchErrorText(err)` unconditionally in the three catch blocks. It falls back to `err.message` for unknown codes, so terminal-view messages for other errors are unchanged.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "readability",
-          "file": "server/src/external/launch/__tests__/chat-target.handover.test.ts",
-          "line": 36,
-          "finding": "The rig option `persistFailsAfterHandover` is declared and passed (line 137) but never read. The persist failure is injected by hand at line 140, so the option is dead and misleading.",
-          "suggestion": "Remove the option from the rig signature and from the call at line 137 (saves about 1 LOC, and the test keeps its own injection).",
+          "category": "architecture",
+          "file": "server/src/core/atomic-text-write.ts",
+          "line": 16,
+          "finding": "This is a second temp-file-plus-rename helper beside the established one in core/project-registry-io.ts (temp name <path>.tmp-<uuid>, rename retried on a transient lock, temp unlinked on a hard failure). The new copy drops both the retry and the UUID. Its temp name `${target}.tmp-${process.pid}-${Date.now()}` is unique only because the settings route holds proper-lockfile around the write. SettingsDeps.lock is optional, so two writes in the same millisecond without the lock share one temp name: one write's rename consumes the other's file, and the other rename fails with ENOENT.",
+          "suggestion": "Use randomUUID() for the temp suffix. Make atomic-text-write.ts the shared helper, with the retry, and have project-registry-io use it, or reuse project-registry-io's helper instead of adding a parallel one (catalog D, duplication).",
           "source": "code-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-20T11:34:06.871192+00:00",
+      "completed_at": "2026-12-20T12:01:05.577283+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": "structured",
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "ccc62fc18214b8c7b4c633f9fe6ccb5cc72d7c50",
-      "reviewer_notes": "Round-4 items checked against ccc62fc18. (1) routes.ts: the only refusal that falls through is `chat_session_running`, and only when a chat would otherwise be the target (line 113). Every other refusal answers (lines 113, 232). A reproducible chat launch still goes through runChatLaunch. Nothing is patched before the handover result is known. Patch plus persist is wrapped with an undo and answers 409 view_not_saved with the stored task. The handover test rig now derives `launchRefusal` from the same `live` flag that `endTask` clears, so it matches production liveness. (2) Client: launchRefusalTask, hasRefusalText and the cache writes in useLaunchTask onError, ScopedIteratePromptbox:135 and useNewIssueFormSubmit:207 use the correct key (detailKey = [\"external-task\", id]). They write the server's fresh answer, so there is no stale overwrite. The TaskDetailPage stored-launch re-read dispatches at most once: the entry is removed in finally after dispatch, invalidateQueries doe […truncated]",
-      "payload_sha256": "1809f31879f75fd18e21aec5341b93aa6f063000b10af5a3ad728a0b4f553338",
-      "payload_reviewed_commit": "ccc62fc18214b8c7b4c633f9fe6ccb5cc72d7c50",
+      "reviewed_commit": "cc853e3320cd1ca53fb8ce0e8e2cda9a152fe69a",
+      "reviewer_notes": "Checked and found no defect. (1) R-19a: chatIneligibility is used only by chat-checks.checkStart, launchFactsOf and viewFactsOf. The assistant start route, assistant-work and the launch route's launchRefusal codes (assistant_task_uses_start_route, leadwright_state_unusable, assistant_work_*) do not depend on it. The only change is that a task with claimedBy, leadTaskKind or assistantSession, which the classifier calls not_assistant, now goes to the terminal path instead of the chat. That matches the client's taskCanRunAsChat and the pty create gate. No null-valued claimedBy, leadTaskKind or assistantSession writer was found in webui or leadwright, so the `=== undefined` test cannot strand a released task. (2) R-19b: ConfirmLedger.clear runs from ChatSession.end via clearQueued, so child exit, stop, server shutdown and idle timeout all clear `awaiting`. A send while idle is confirmed at turn end even without a replay, an interrupt keeps a queued message until its own replay […truncated]",
+      "payload_sha256": "d87f3f1c050b3ac318491a6b80d2f4e966d25c559adaaee299c770eb20965909",
+      "payload_reviewed_commit": "cc853e3320cd1ca53fb8ce0e8e2cda9a152fe69a",
       "superseded": [
         {
           "review_type": "code",
@@ -305,6 +287,61 @@
           "reviewer_notes": "Architecture rules: .shipwright/agent_docs/conventions.md has no shipwright:architecture-rules block, so no declared rules were checked. I checked CLAUDE.md rule 1, rule 19 and DO-NOT #5 by hand. This was a read-only review with no shell: no tests ran and behavior_snapshot was not run. Round-3 items I confirmed as fixed: (1) R-17 handover in the launch route; (2) adopt() passes adopting=true, which skips only the shown-as-chat verdict (chat-live and handover still apply); (3) chat_view is mapped through isChatGateReason in prewarm, paste-image and start-route, and chatWire and chatRefusalText carry it; (4) createRefusalOf still answers from the last known setting when the fresh read fails; (5) refused is reset on ready (useTerminalSocket.ts:380); (6) the useTaskView comment is reworded. No fallBackToTerminal, fellBackFor or prewarm carve-out is left. Things I checked and found sound: the adopting flag is set only by PtyManager.adopt(). spawn() and refusesShellCreate() neve […truncated]",
           "payload_sha256": "b6a0b73b3d33d2034d8027ee98a32f37f5661596cfb5331eb07a08472ccddce2",
           "payload_reviewed_commit": "ccc65960cf42964b0c5da46618b1db30bd37352f"
+        },
+        {
+          "review_type": "code",
+          "status": "completed",
+          "findings_count": 4,
+          "findings": [
+            {
+              "severity": "medium",
+              "category": "correctness",
+              "file": "client/src/hooks/useLaunchTimeoutNotice.ts",
+              "line": 14,
+              "finding": "A second launch timeout in a row is silent. The notice fires only when `lastCancelReason` changes. `dispatchAutoLaunch` (LaunchCoordinatorContext.tsx:133-151) never resets the reason, so after a first timeout it stays \"timeout\". Scenario: the terminal does not get ready, the notice shows, and the user presses Launch or Resume again. The click calls onError(null), which clears the notice, then dispatches. The pending launch times out again and `cancelLaunch(\"timeout\")` sets the same value, so React bails out, the effect does not run and no notice is shown. This breaks R-18 (a launch handed to the terminal is never dropped silently).",
+              "suggestion": "Make each timeout a distinct event. Either reset `lastCancelReason` to null in `dispatchAutoLaunch` (the existing coordinator tests cover the reason values), or expose a `timeoutSeq` counter that `cancelLaunch(\"timeout\")` increments and key the effect on it. Add a test: two timeouts in a row with a click in between show the notice twice.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "server/src/external/launch/routes.ts",
+              "line": 231,
+              "finding": "The R-18 bypass (`liveChatOnly`) assumes `chat_session_running` is the only refusal pending. But the production composer `launchRefusal` (external/assistant-start/wiring.ts:161-167) returns `chat_session_running` FIRST and stops there. It hides `assistant_work_session_running`, `assistant_task_uses_start_route` and `leadwright_state_unusable`. Today that is safe only because those tasks are chat-ineligible (chat-checks.ts:48-50), so `chatCandidate` is false. Any task that is eligible for the chat but still has an assistant-work refusal would be handed to the terminal, and the hidden refusal would never be answered. That runs against \"every other refusal still answers\".",
+              "suggestion": "Check the non-chat refusals on their own. For example, split the composer into a chat refusal and a work refusal (or add a `launchRefusalExceptChat`), and allow the bypass only when the non-chat part is null. Pin it with a test that has a live chat plus an assistant-work refusal and expects the assistant code.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "client/src/components/external/TaskDetailHeader/ResumeCTA.tsx",
+              "line": 111,
+              "finding": "ResumeCTA shows `err.message` raw. A `409 view_not_saved` launch answer now carries the full stored task, so the header alert would print `HTTP 409 <url>: {\"error\":\"view_not_saved\",\"task\":{...whole task JSON...}}`. This answer is reachable on Resume when the page shows the terminal but the server sees the task as a chat (the setting was flipped to chat since mount), the handover succeeds and the launch-state write fails. LaunchCTA and LaunchFailureRecovery use `launchErrorText` only in chat view, so they have the same gap in terminal view.",
+              "suggestion": "Use `launchErrorText(err)` unconditionally in the three catch blocks. It falls back to `err.message` for unknown codes, so terminal-view messages for other errors are unchanged.",
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "readability",
+              "file": "server/src/external/launch/__tests__/chat-target.handover.test.ts",
+              "line": 36,
+              "finding": "The rig option `persistFailsAfterHandover` is declared and passed (line 137) but never read. The persist failure is injected by hand at line 140, so the option is dead and misleading.",
+              "suggestion": "Remove the option from the rig signature and from the call at line 137 (saves about 1 LOC, and the test keeps its own injection).",
+              "source": "code-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-20T11:34:06.871192+00:00",
+          "disposition": null,
+          "recorded_by": "code-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": null,
+          "model_tier": "opus",
+          "verdict": "pass",
+          "reviewed_commit": "ccc62fc18214b8c7b4c633f9fe6ccb5cc72d7c50",
+          "reviewer_notes": "Round-4 items checked against ccc62fc18. (1) routes.ts: the only refusal that falls through is `chat_session_running`, and only when a chat would otherwise be the target (line 113). Every other refusal answers (lines 113, 232). A reproducible chat launch still goes through runChatLaunch. Nothing is patched before the handover result is known. Patch plus persist is wrapped with an undo and answers 409 view_not_saved with the stored task. The handover test rig now derives `launchRefusal` from the same `live` flag that `endTask` clears, so it matches production liveness. (2) Client: launchRefusalTask, hasRefusalText and the cache writes in useLaunchTask onError, ScopedIteratePromptbox:135 and useNewIssueFormSubmit:207 use the correct key (detailKey = [\"external-task\", id]). They write the server's fresh answer, so there is no stale overwrite. The TaskDetailPage stored-launch re-read dispatches at most once: the entry is removed in finally after dispatch, invalidateQueries doe […truncated]",
+          "payload_sha256": "1809f31879f75fd18e21aec5341b93aa6f063000b10af5a3ad728a0b4f553338",
+          "payload_reviewed_commit": "ccc62fc18214b8c7b4c633f9fe6ccb5cc72d7c50"
         }
       ]
     },
