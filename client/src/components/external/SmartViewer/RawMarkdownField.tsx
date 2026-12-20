@@ -16,6 +16,12 @@ const actions = [
 
 type Action = (typeof actions)[number];
 type Selection = { start: number; end: number };
+type EditorPosition = Selection & { scrollTop: number; scrollLeft: number };
+
+function positionOf(textarea: HTMLTextAreaElement): EditorPosition {
+  const { selectionStart: start, selectionEnd: end, scrollTop, scrollLeft } = textarea;
+  return { start, end, scrollTop, scrollLeft };
+}
 
 function insertFormat(text: string, { start, end }: Selection, action: Action) {
   if (action.label === "Bold") {
@@ -30,7 +36,7 @@ function insertFormat(text: string, { start, end }: Selection, action: Action) {
   const last = text.indexOf("\n", end > start && text[end - 1] === "\n" ? end - 1 : end);
   const limit = last < 0 ? text.length : last;
   const lines = text.slice(first, limit).split("\n");
-  const parts = lines.map((line) => /^([ \t]*)(?:(#{1,6}|[-+*]|\d{1,9}[.)])(?=[ \t]|$)[ \t]*)?(.*)$/.exec(line)!);
+  const parts = lines.map((line) => /^([ \t]*)(?:(#{1,6}|[-+*]|\d{1,9}[.)])(?=[ \t]|$)[ \t]*)?(.*)$/s.exec(line)!);
   const matching = (marker: string | undefined) => action.label === "Bulleted list" ? /^[-+*]$/.test(marker ?? "")
     : action.label === "Numbered list" ? /^\d+[.)]$/.test(marker ?? "") : marker === action.prefix.trim();
   const remove = parts.filter((part) => part[0].trim()).every((part) => matching(part[2])) && lines.some((line) => line.trim());
@@ -69,7 +75,7 @@ export function RawMarkdownField({ value, label, onChange, readOnly = false, row
   const [preview, setPreview] = useState(false);
   const [help, setHelp] = useState(false);
   const textarea = useRef<HTMLTextAreaElement>(null);
-  const pending = useRef<Selection | null>(null);
+  const pending = useRef<EditorPosition | null>(null);
   const id = useId();
 
   useLayoutEffect(() => {
@@ -78,13 +84,16 @@ export function RawMarkdownField({ value, label, onChange, readOnly = false, row
     pending.current = null;
     textarea.current.focus();
     textarea.current.setSelectionRange(selection.start, selection.end);
+    textarea.current.scrollTop = selection.scrollTop;
+    textarea.current.scrollLeft = selection.scrollLeft;
   }, [value, preview]);
 
   const format = (action: Action) => {
     const el = textarea.current;
     if (!el || readOnly) return;
-    const next = insertFormat(value, { start: el.selectionStart, end: el.selectionEnd }, action);
-    pending.current = next.selection;
+    const position = positionOf(el);
+    const next = insertFormat(value, position, action);
+    pending.current = { ...position, ...next.selection };
     onChange(next.value);
   };
   const control = "btn-outline btn-row-level min-h-11 min-w-11";
@@ -112,7 +121,7 @@ export function RawMarkdownField({ value, label, onChange, readOnly = false, row
       </div>}
       <button type="button" className={control} aria-expanded={preview} aria-controls={id + "-preview"}
         onClick={() => {
-          if (!preview && textarea.current) pending.current = { start: textarea.current.selectionStart, end: textarea.current.selectionEnd };
+          if (!preview && textarea.current) pending.current = positionOf(textarea.current);
           setPreview(!preview);
         }}>{preview ? "Back to writing" : "Preview"}</button>
     </div>

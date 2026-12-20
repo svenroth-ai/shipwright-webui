@@ -213,6 +213,7 @@ for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180
       await textarea.evaluate((el: HTMLTextAreaElement) => {
         const start = el.value.indexOf("Content planner");
         el.setSelectionRange(start, start + "Content planner".length);
+        el.scrollTop = 0;
       });
       const bold = editor.getByRole("button", { name: "Bold", exact: true });
       if (touch) {
@@ -223,6 +224,7 @@ for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180
         await page.keyboard.press("Enter");
       }
       await expect(textarea).toHaveValue(/# \*\*Content planner\*\*/);
+      expect(await textarea.evaluate((el: HTMLTextAreaElement) => el.scrollTop)).toBe(0);
       await page.screenshot({ path: info.outputPath("skill-editor.png"), animations: "disabled" });
       await editor.getByRole("button", { name: "Preview", exact: true }).click();
       await expect(editor.getByRole("heading", { name: "Content planner" })).toBeVisible();
@@ -231,6 +233,27 @@ for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180
       await editor.getByRole("button", { name: "Back to writing" }).click();
       expect(await textarea.evaluate((el: HTMLTextAreaElement) => el.value.slice(el.selectionStart, el.selectionEnd))).toBe("Content planner");
       expect(writes).toHaveLength(0);
+      if (width === 390) {
+        await page.evaluate(() => {
+          const viewport = window.visualViewport!;
+          Object.defineProperty(viewport, "height", { configurable: true, get: () => 430 });
+          viewport.dispatchEvent(new Event("resize"));
+        });
+        await expect(page.locator("html")).toHaveAttribute("data-kbd-open", "");
+        await editor.getByRole("button", { name: "Writing help for Skill instructions" }).tap();
+        await textarea.scrollIntoViewIfNeeded();
+        const textBox = (await textarea.boundingBox())!;
+        const reviewBox = (await editor.getByTestId("md-editor-review").boundingBox())!;
+        expect(textBox.height).toBeGreaterThanOrEqual(96);
+        expect(textBox.y + textBox.height).toBeLessThanOrEqual(reviewBox.y);
+        expect(reviewBox.y + reviewBox.height).toBeLessThanOrEqual(430);
+        await page.screenshot({ path: info.outputPath("skill-keyboard.png"), animations: "disabled" });
+        await page.evaluate(() => {
+          const viewport = window.visualViewport!;
+          Reflect.deleteProperty(viewport, "height");
+          viewport.dispatchEvent(new Event("resize"));
+        });
+      }
       await editor.getByTestId("md-editor-review").click();
       await expect(editor.getByTestId("markdown-diff-summary")).toHaveText("+1 / -1 lines");
       await editor.getByTestId("md-editor-save").click();

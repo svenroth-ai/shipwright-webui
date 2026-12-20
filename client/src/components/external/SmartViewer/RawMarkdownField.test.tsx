@@ -29,6 +29,17 @@ it("switches and removes formatting without changing unrelated text", () => {
 });
 
 // @covers FR-01.81
+it("formats pasted Unicode separators without replacing them", () => {
+  const line = "First\u2028second\u2029third";
+  const input = editor(line);
+  input.setSelectionRange(line.length, line.length);
+  fireEvent.click(screen.getByRole("button", { name: "Heading 2" }));
+  expect(input.value).toBe("## " + line);
+  fireEvent.click(screen.getByRole("button", { name: "Heading 2" }));
+  expect(input.value).toBe(line);
+});
+
+// @covers FR-01.81
 it("renders a local preview without links, resource requests, raw HTML or a change to the selection", () => {
   const raw = "Keep this. [Example](https://example.test) ![Image](https://example.test/a.png) <iframe src='https://example.test'></iframe>";
   const input = editor(raw);
