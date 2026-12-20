@@ -1,0 +1,1 @@
+The chat shows the earlier conversation again when it opens: after a server restart, after "Stop chat session", after the chat ended from being idle, and for a conversation that ran in the terminal. Earlier tool calls appear as finished activity lines. For a very long conversation the most recent part is shown with a note that older messages are not.

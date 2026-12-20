@@ -1,0 +1,88 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-20-chat-history-after-restart",
+    "date": "2026-12-20",
+    "unit": {
+      "status": "passed",
+      "passed": 7886,
+      "skipped": 54,
+      "total": 7940
+    },
+    "integration": {
+      "status": "not_run"
+    },
+    "pgtap": {
+      "status": "not_run"
+    },
+    "e2e": {
+      "status": "partial",
+      "passed": 58,
+      "skipped": 2,
+      "total": 60
+    },
+    "design_fidelity": {
+      "status": "not_run"
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "The first snapshot of a new chat session holds the earlier messages, replies and tool lines in order",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-manager.history.test.ts; client/e2e/flows/chat-history-after-restart.spec.ts"
+        },
+        {
+          "behavior": "Earlier tool calls are finished activity lines; permission, question and plan never come back as cards",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-history.test.ts"
+        },
+        {
+          "behavior": "Over the limit only the most recent part is shown with a notice at the top",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-history.test.ts; server/src/chat/chat-history-load.test.ts"
+        },
+        {
+          "behavior": "A new message continues below the earlier conversation and nothing appears twice",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-manager.history.test.ts; client/e2e/flows/chat-history-after-restart.spec.ts"
+        },
+        {
+          "behavior": "A missing, slow or partly unreadable file never blocks the chat; a failed read warns and is retried within a bound",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-history-load.test.ts; server/src/chat/chat-history-retry.test.ts"
+        },
+        {
+          "behavior": "The session file is only read and a process starts only after the normal-limit read",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-manager.history.test.ts; server/src/chat/chat-history-retry.test.ts"
+        }
+      ],
+      "counts": {
+        "testable": 6,
+        "tested": 6,
+        "untestable": 0,
+        "untested_testable": 0
+      }
+    },
+    "surface_verification": {
+      "surface": "web",
+      "runner": "npm.cmd --prefix client run test:e2e:chromium -- e2e/flows/chat-colours.spec.ts e2e/flows/chat-commands.spec.ts e2e/flows/chat-engine-ws.spec.ts e2e/flows/chat-history-after-restart.spec.ts e2e/flows/chat-mission-tab-scroll.spec.ts e2e/flows/chat-mission-tab.spec.ts e2e/flows/chat-pane.spec.ts e2e/flows/chat-start.spec.ts e2e/flows/chat-terminal-handover.spec.ts  e2e/flows/35-no-chat-panel.spec.ts",
+      "exit_code": 0,
+      "tests_run": 58,
+      "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\chat-history-after-restart\\.shipwright\\runs\\iterate-2026-12-20-chat-history-after-restart\\surface_verification.log",
+      "timestamp": "2026-12-20T17:44:29.085Z",
+      "attempts": 1
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-20-chat-history-after-restart",
+    "commit": "3375f429559014b24ed77dd23cfe023a6a5a28f3",
+    "dirty": false,
+    "base": null,
+    "release": null
+  }
+}
