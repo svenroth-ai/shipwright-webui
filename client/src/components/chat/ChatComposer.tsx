@@ -135,7 +135,8 @@ export function ChatComposer({ draft, meta, commands = [], ready, sending, onSen
             value={draft.text}
             placeholder="Message Claude..."
             aria-label="Message Claude"
-            {...(slash.open ? { role: "combobox", "aria-expanded": true, "aria-controls": listId, "aria-activedescendant": optionId(listId, slash.active), "aria-autocomplete": "list" as const } : {})}
+            aria-autocomplete="list"
+            {...(slash.open ? { "aria-controls": listId, "aria-activedescendant": optionId(listId, slash.active) } : {})}
             enterKeyHint={coarse ? "enter" : "send"}
             onChange={(e) => draft.setText(e.target.value)}
             onKeyDown={onKeyDown}

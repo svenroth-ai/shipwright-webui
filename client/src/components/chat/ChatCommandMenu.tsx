@@ -23,7 +23,14 @@ export const optionId = (id: string, index: number): string => `${id}-opt-${inde
 export function ChatCommandMenu({ id, matches, active, onPick }: Props) {
   const list = useRef<HTMLUListElement | null>(null);
   useEffect(() => {
-    list.current?.querySelector<HTMLElement>(`[id="${optionId(id, active)}"]`)?.scrollIntoView?.({ block: "nearest" });
+    // Scroll the list itself and nothing else (scrollIntoView would move every scrollable ancestor, the page included).
+    const ul = list.current;
+    const li = ul?.querySelector<HTMLElement>(`[id="${optionId(id, active)}"]`);
+    if (!ul || !li) return;
+    const top = li.offsetTop;
+    const bottom = top + li.offsetHeight;
+    if (top < ul.scrollTop) ul.scrollTop = top;
+    else if (bottom > ul.scrollTop + ul.clientHeight) ul.scrollTop = bottom - ul.clientHeight;
   }, [id, active]);
 
   return (

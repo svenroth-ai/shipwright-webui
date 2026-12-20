@@ -75,11 +75,16 @@ describe("opening and narrowing (AC-1, AC-2)", () => {
   // @covers FR-01.86
   it("is a listbox of options, and the field points at the list and the highlighted option while it is open (E-12)", () => {
     render(<Harness onSend={vi.fn()} />);
-    expect(input()).not.toHaveAttribute("aria-expanded");
+    expect(input()).not.toHaveAttribute("role", "combobox"); // a text box keeps its own role
+    expect(input()).not.toHaveAttribute("aria-controls");
+    expect(input()).toHaveAttribute("aria-autocomplete", "list");
     type("/");
     const list = screen.getByRole("listbox");
     expect(screen.getAllByRole("option")).toHaveLength(4);
-    expect(input()).toHaveAttribute("aria-expanded", "true");
+    expect(input()).not.toHaveAttribute("aria-expanded");
+    expect(input()).not.toHaveAttribute("role", "combobox");
+    expect(input()).toHaveAttribute("aria-autocomplete", "list");
+    expect(list).toHaveAccessibleName("Commands");
     expect(input()).toHaveAttribute("aria-controls", list.id);
     expect(input().getAttribute("aria-activedescendant")).toBe(screen.getAllByRole("option")[0]?.id);
     expect(screen.getAllByRole("option")[0]).toHaveAttribute("aria-selected", "true");

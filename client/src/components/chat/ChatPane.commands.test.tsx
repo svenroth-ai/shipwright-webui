@@ -4,8 +4,9 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { ChatClientFrame, ChatCommand, ChatItem, ChatMeta } from "../../types/chatWire";
-import { INITIAL_CHAT_STATE, type ChatState } from "./chatReducer";
+import type { ChatClientFrame, ChatCommand, ChatMeta, ChatServerFrame } from "../../types/chatWire";
+import fixture from "./__fixtures__/chat-frames.json";
+import { applyFrames, INITIAL_CHAT_STATE, type ChatState } from "./chatReducer";
 import type { ChatSocket } from "./useChatSocket";
 
 const sock: { current: ChatSocket } = { current: undefined as unknown as ChatSocket };
@@ -63,15 +64,14 @@ describe("the clear refusal (AC-6)", () => {
 
 describe("compact (AC-7)", () => {
   // @covers FR-01.86
-  it("shows one quiet line and no bubble with the summary", () => {
-    const items: ChatItem[] = [
-      { kind: "user", id: "u1", text: "/compact", ts: 0 },
-      { kind: "notice", id: "n1", text: "Conversation compacted", level: "info" },
-    ];
-    setSock({ items });
+  it("shows one quiet line and no bubble with the summary, from the frames the server recorded for a real /compact turn", () => {
+    const state = applyFrames(INITIAL_CHAT_STATE, fixture.frames as unknown as ChatServerFrame[]); // the recorded run ends with /compact
+    expect(state.items.at(-1)).toMatchObject({ kind: "notice", text: "Conversation compacted" });
+    setSock({ items: state.items });
     render(<ChatPane {...props} />);
     expect(screen.getAllByText("Conversation compacted")).toHaveLength(1);
-    expect(screen.getAllByTestId("chat-user")).toHaveLength(1);
-    expect(screen.getByTestId("chat-user")).toHaveTextContent("/compact");
+    expect(screen.queryByText(/SUMMARY-OF-THE-CONVERSATION|session is being continued/)).toBeNull();
+    const users = screen.getAllByTestId("chat-user");
+    expect(users.at(-1)).toHaveTextContent("/compact");
   });
 });

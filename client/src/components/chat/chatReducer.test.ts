@@ -20,7 +20,7 @@ describe("round trip with the server's recorded frames", () => {
     expect(state.items).toEqual(final.items);
     expect(state.meta).toEqual(final.meta);
     expect(state.seq).toBe(final.seq);
-    expect(state.turnsEnded).toBe(4);
+    expect(state.turnsEnded).toBe(5);
   });
 
   // @covers FR-01.86

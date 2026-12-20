@@ -95,6 +95,8 @@ describe("recorded frames of a scripted conversation", () => {
       await wait(() => pending("plan") !== undefined);
       await sendAs(mgr, "t1", { type: "plan", id: pending("plan")!.id, decision: "approve" });
       await wait(() => turns() === 4);
+      await sendAs(mgr, "t1", { type: "send", text: "/compact" });
+      await wait(() => turns() === 5);
       const last = mgr.sessionOf("t1")!.snapshot();
       const recording = { frames: normalise([...frames, last]) };
       if (process.env.UPDATE_CHAT_FRAMES === "1" || !existsSync(FIXTURE)) {

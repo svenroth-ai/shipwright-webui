@@ -612,8 +612,78 @@
    "seq": 54
   },
   {
+   "type": "item_added",
+   "item": {
+    "kind": "user",
+    "id": "u-5",
+    "text": "/compact",
+    "ts": 0
+   },
+   "seq": 55
+  },
+  {
+   "type": "status",
+   "meta": {
+    "taskId": "t1",
+    "status": "idle",
+    "model": "claude-fake-1",
+    "mode": "default",
+    "sessionId": 0,
+    "unknownLines": 0
+   },
+   "seq": 56
+  },
+  {
+   "type": "status",
+   "meta": {
+    "taskId": "t1",
+    "status": "running",
+    "model": "claude-fake-1",
+    "mode": "default",
+    "sessionId": 0,
+    "unknownLines": 0
+   },
+   "seq": 57
+  },
+  {
+   "type": "item_added",
+   "item": {
+    "kind": "notice",
+    "id": "n-1",
+    "text": "Conversation compacted",
+    "level": "info"
+   },
+   "seq": 58
+  },
+  {
+   "type": "turn_end",
+   "ok": true,
+   "subtype": "success",
+   "usage": {
+    "inputTokens": 10,
+    "outputTokens": 5,
+    "cacheReadTokens": 0,
+    "cacheCreationTokens": 0
+   },
+   "costUsd": 0.001,
+   "durationMs": 0,
+   "seq": 59
+  },
+  {
+   "type": "status",
+   "meta": {
+    "taskId": "t1",
+    "status": "idle",
+    "model": "claude-fake-1",
+    "mode": "default",
+    "sessionId": 0,
+    "unknownLines": 0
+   },
+   "seq": 60
+  },
+  {
    "type": "snapshot",
-   "seq": 54,
+   "seq": 60,
    "meta": {
     "taskId": "t1",
     "status": "idle",
@@ -732,6 +802,18 @@
      "id": "msg_0012:0",
      "text": "plan approved",
      "done": true
+    },
+    {
+     "kind": "user",
+     "id": "u-5",
+     "text": "/compact",
+     "ts": 0
+    },
+    {
+     "kind": "notice",
+     "id": "n-1",
+     "text": "Conversation compacted",
+     "level": "info"
     }
    ],
    "commands": [
