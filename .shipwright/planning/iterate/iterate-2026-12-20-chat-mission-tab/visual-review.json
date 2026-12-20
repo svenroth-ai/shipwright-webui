@@ -1,0 +1,72 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-20-chat-mission-tab",
+    "revision": "cf1a95508c8568465977f650cbd9e538695a5529793ec653379e51bde389d62b",
+    "screens": [
+      {
+        "id": "mission-chat-empty",
+        "route": "/tasks/dcfc9753-8cfc-4604-8682-be1ea70615b6",
+        "state": "Mission tab of a task shown as a chat, nothing sent yet. Desktop: overview on the left, the chat card with its message field in the middle (instead of the read-only activity feed), info panel on the right. Phone: the Mission tab is unchanged (state summary and activity), no chat here.",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "89c764967a8b44ae296101b07bd2940dca392c364c2b890ecbcdc1de1f2c7b46",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "4a85dd6973abbf587cb1ad237e1b8e91b1721363c135e4c49ebff45985ab1b99",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "mission-chat-conversation",
+        "route": "/tasks/dcfc9753-8cfc-4604-8682-be1ea70615b6",
+        "state": "the same task after one message and Claude's answer with a code block, then switched to the Mission tab. Desktop: the conversation is shown in the Mission middle, user bubble right, answer as plain text, message field at the bottom. Phone: the Mission tab without chat.",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "f875ad380a3244c455e48d58cccc63ea1216de947e080ff16f4cf8059afc7090",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "e86dbb85efd1399d00334d60bcfa17f3d54c1538574d8c567233c3b141d31f45",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "f6a8cc06cb80dc24c0f3fe5bd1988d786aa0750d369e1d8e4aa6e4d1572030cb",
+    "verdict": "approve",
+    "scope": "The diff swaps the Mission middle column for the chat on a non-phone screen when the task is shown as a chat (criterion 1). The phone Mission tab stays unchanged (criterion 7). Both states, empty and conversation, are captured at 1440 px and 390 px. The terminal view (criterion 8) and the design-gate card (criterion 6) render the previous markup and are guarded by baselines and flows. Not inspected visually: the compact tablet Activity panel, because the bundle has no tablet width.",
+    "screens": {
+      "mission-chat-empty": {
+        "desktop": {
+          "layout": "Three columns, top edges aligned at about y170 and bottom edges at about y877. The gaps to the left and right cards look the same, about 16 px. The chat card has the same light beige surface as the reading cards and no header row (design notes). The empty hint is centred near the top and the message dock sits at the bottom inside the card. Nothing is clipped, overlapping or overflowing horizontally.",
+          "usability": "Dark text on the light surface, so the R-8 light-on-light defect is absent. The grey hint 'Ask Claude anything about this task.' is legible. The message field, send arrow, attach (+), mic, and the model and permission dropdowns are visible and reachable. There is no viewer toggle or maximise button (E-11)."
+        },
+        "phone": {
+          "layout": "As specified: the Mission tab shows the 'Where it stands' card above the dark activity card, and there is no chat. The tabs Mission, Chat, Files and Info are intact. The first bubble is cut off at the top edge of the feed's scroll window, which is normal scroll position. The repeated 'hello' and 'code' bubbles are known leftovers from the test session. No horizontal overflow.",
+          "usability": "Light text on the dark card, legible. The Chat tab is one tap away and fully visible, so the chat stays reachable. 'Waiting for reliable evidence' is small but legible. No primary action is expected in this view."
+        }
+      },
+      "mission-chat-conversation": {
+        "desktop": {
+          "layout": "Same alignment as the empty state. The user bubble sits on the right, the answer is plain text on the left, and the code block spans the column width with its Copy control. The dock stays at the bottom. The card height matches its neighbours and the gaps are unchanged. No clipping or overlap.",
+          "usability": "White text on the teal user bubble and dark answer text on beige are both readable. The code block is a dark panel with syntax colours, readable, and its Copy button is visible. The message field and controls are reachable. The model chip now reads 'claude-fake-1' and still fits in the dock without wrapping."
+        },
+        "phone": {
+          "layout": "Identical structure to the empty phone shot: summary card above the dark activity card, Mission tab unchanged as criterion 7 requires. The only change is the status dot in the header, which is now orange (in progress). No overflow.",
+          "usability": "Legible. The chat lives in the Chat tab, which is visible and reachable in the tab bar. The repeated 'code' bubbles are known test-session residue and not part of this change."
+        }
+      }
+    }
+  }
+}

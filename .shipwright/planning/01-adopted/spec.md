@@ -2239,6 +2239,14 @@ write surface; gated, path-guarded, and concurrency-safe.
 - (E) Given a project folder in which a chat has already answered since the server started, when the user opens the chat of another task in that folder and types a slash before sending anything, then the command list appears.
 - (E) Given a phone-sized screen, when the command list is open, then every entry is at least 44 pixels tall, a long list scrolls inside itself, and the message field stays fully visible below it.
 - (E) Given a task shown as a terminal, when the task page is open, then there is no command list and no message field, exactly as before.
+- (E) Given a task shown as a chat on a wide screen, when the user opens the Mission tab, then the middle column shows the chat with its message field, between the overview and the info panel, and the read-only activity feed is not shown.
+- (E) Given text typed into the message field and an image attached in one tab, when the user switches to the other tab and back, then the text and the attachment are still there in both places and nothing was sent.
+- (E) Given a conversation scrolled up to an earlier message, when the user switches tabs, then the same message is still in view; and given the conversation was at its end, then it is at its end after the switch.
+- (E) Given a running answer, a permission card or a question card, when the user switches tabs, then the answer keeps arriving, the card is shown in the other tab and can be answered there, and no message, card or notice appears twice.
+- (E) Given a task shown as a chat, when the page is open in either tab or switched between them any number of times, then the page holds exactly one message field and one connection to the chat.
+- (E) Given a task at a design gate shown as a chat, when the user opens the Mission tab, then the design-gate card is shown in the middle as before.
+- (E) Given a phone-sized screen and a task shown as a chat, when the user opens the Mission tab, then it shows the state summary and the activity as before, and the Chat tab shows the chat.
+- (E) Given a task shown as a terminal, when the user opens either tab, then the page is unchanged: the Mission tab shows the activity feed and no message field exists.
 
 ## Quality Requirements
 

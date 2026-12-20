@@ -3,7 +3,7 @@
 - **Run ID:** iterate-2026-12-20-chat-mission-tab
 - **Type:** feature
 - **Complexity:** medium (classifier: small, fall-through; raised by the scout: a new way of showing one live component in two places of a guarded page, the Mission layout and its width rules, visual baselines of the Mission tab)
-- **Status:** draft
+- **Status:** done
 - **Series:** unit 3c of the native-chat feature (1 server engine, PR #777; 2 chat screen, PR #778; 3 Settings switch and start in the chat, PR #779; 3b slash commands, PR #780; 3c this unit: the chat in the Mission tab; 4 hand-over between chat and terminal in the right info panel, history after a restart). Serial iterates, one PR each, no campaign.
 
 ## Goal
