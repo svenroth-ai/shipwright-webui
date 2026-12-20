@@ -9,7 +9,7 @@ import { initLine } from "./chat-fake-child.js";
 import { ChatManager } from "./chat-manager.js";
 import { CHAT_LIMITS } from "./chat-limits.js";
 import { ChatSession } from "./chat-session.js";
-import { harness, sendAs } from "./chat-test-deps.js";
+import { harness, holdAfterFirst, sendAs } from "./chat-test-deps.js";
 import { chatWsEvents, MAX_FRAMES_IN_FLIGHT } from "./chat-ws.js";
 
 const tick = () => new Promise((r) => setTimeout(r, 15));
@@ -34,7 +34,7 @@ describe("stop on a resumed chat (the session was ended before)", () => {
     const { h, mgr, att } = await endedChat();
     let release!: () => void;
     const gate = new Promise<void>((r) => { release = r; });
-    (h.deps as { findSession: unknown }).findSession = async () => { await gate; return null; };
+    (h.deps as { findSession: unknown }).findSession = async () => { await gate; return null; } // the entry exists: its earlier conversation was read long ago;
     const sending = mgr.handle("t1", { type: "send", text: "again" }, att.session);
     await tick();
     expect(mgr.sessionOf("t1")!.meta().status).toBe("starting");
@@ -115,7 +115,7 @@ describe("the frame order of one socket", () => {
     const { h, mgr } = setup();
     let release!: () => void;
     const gate = new Promise<void>((r) => { release = r; });
-    (h.deps as { findSession: unknown }).findSession = async () => { await gate; return null; };
+    (h.deps as { findSession: unknown }).findSession = holdAfterFirst(gate);
     const sock = socket(mgr);
     for (let i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) sock.post({ type: "send", text: `m${i}` });
     await tick();

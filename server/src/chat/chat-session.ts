@@ -19,6 +19,7 @@ import { encodeInitialize, encodeInterrupt, encodeSetModel, encodeSetPermissionM
 import { answerQuestion, decidePermission, decidePlan } from "./chat-requests.js";
 import { CliEventReducer, type SessionSignal } from "./chat-reducer.js";
 import { SessionBudget } from "./chat-budget.js";
+import { checkMode, checkModel } from "./chat-value-check.js";
 import { ChatRefusal, isChatMode, type ChatEndReason, type ChatItem, type ChatMeta, type ChatMode, type ChatServerFrame, type ChatStatus } from "./chat-types.js";
 
 export type FrameListener = (frame: ChatServerFrame) => void;
@@ -51,6 +52,7 @@ export class ChatSession {
   private sessionId: string | null = null;
   private endedReason: ChatEndReason | undefined;
   private unknownLines = 0;
+  private seeded = 0;
 
   constructor(readonly taskId: string, private readonly now: () => number = Date.now) {}
 
@@ -81,28 +83,37 @@ export class ChatSession {
 
   emit(body: FrameBody): void {
     this.seq++;
-    const frame = { ...body, seq: this.seq } as ChatServerFrame;
+    this.deliver({ ...body, seq: this.seq } as ChatServerFrame);
+  }
+
+  private deliver(frame: ChatServerFrame): void {
     for (const l of this.listeners) {
-      try {
-        l(frame);
-      } catch {
-        /* a dead socket must not break the session */
-      }
+      try { l(frame); } catch { /* a dead socket must not break the session */ }
     }
   }
 
   // ---- used by the reducer -------------------------------------------------------------------
-  add(item: ChatItem): void {
+  add(item: ChatItem, seeding = false): void {
     this.byId.set(item.id, item);
     this.items.push(item);
-    this.emit({ type: "item_added", item: structuredClone(item) });
+    if (!seeding) this.emit({ type: "item_added", item: structuredClone(item) }); // seeded items are in the first snapshot, no frame goes to anybody
     this.budget.track(item);
-    this.enforceBudget();
+    if (!seeding) this.enforceBudget();
   }
 
-  get isEmpty(): boolean { return this.items.length === 0; }
+  /** Put the earlier conversation (chat-history.ts) in, or swap the seed (a failed read's warning) for a later result; refused once a live item exists (E-8). Attached pages get a fresh snapshot. */
+  seed(items: ChatItem[]): void {
+    if (this.hasLiveItem) return;
+    for (const old of this.items.splice(0, this.seeded)) { this.byId.delete(old.id); this.budget.drop(old.id); }
+    for (const i of items) this.add(i, true);
+    this.seeded = items.length; this.enforceBudget();
+    this.seq++; this.deliver(this.snapshot());
+  }
 
-  /** A user message was accepted into this conversation (E-6: the start text goes only into one that has none). */
+  /** Something beyond the earlier conversation exists: the session is in use. With only the seed it is as unused as an empty one (E-4). */
+  get hasLiveItem(): boolean { return this.items.length > this.seeded; } get isEmpty(): boolean { return !this.hasLiveItem; }
+
+  /** A user message is in this conversation, earlier ones included (E-6: the start text goes only into one that has none). */
   get hasUserMessage(): boolean { return this.items.some((i) => i.kind === "user"); }
 
   /** Retained bytes of the whole conversation (E-13). */
@@ -179,9 +190,7 @@ export class ChatSession {
     for (const i of this.items) if (i.kind === "user" && i.queued) this.patch(i.id, { queued: false });
   }
 
-  expirePending(): void {
-    for (const i of this.items) if ((i.kind === "permission" || i.kind === "question" || i.kind === "plan") && i.state === "pending") this.patch(i.id, { state: "expired" });
-  }
+  expirePending(): void { for (const i of this.items) if ((i.kind === "permission" || i.kind === "question" || i.kind === "plan") && i.state === "pending") this.patch(i.id, { state: "expired" }); }
 
   /** The CLI reported one line; returns a signal when the session must be ended (bypass, incompatible CLI). */
   feed(ev: CliEvent): SessionSignal | null { return this.reducer.handle(ev); }
@@ -229,18 +238,7 @@ export class ChatSession {
     return encodeInterrupt(id);
   }
 
-  /** Pure checks, run BEFORE any state check so an unknown mode or model always answers the same code. */
-  static checkMode(mode: string): ChatMode {
-    if (!isChatMode(mode)) throw new ChatRefusal("invalid_mode", "mode must be one of default, acceptEdits, auto, plan");
-    return mode;
-  }
-
-  static checkModel(model: string): string {
-    const clean = model.trim();
-    if (clean === "" || clean.startsWith("-") || clean.length > 100 || !/^[A-Za-z0-9._:\-[\]]+$/.test(clean)) throw new ChatRefusal("invalid_model");
-    return clean;
-  }
-
+  static checkMode(mode: string): ChatMode { return checkMode(mode); } static checkModel(model: string): string { return checkModel(model); } // chat-value-check.ts
   setMode(raw: string): string {
     const mode = ChatSession.checkMode(raw);
     this.assertLive();

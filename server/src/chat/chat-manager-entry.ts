@@ -4,6 +4,8 @@
 import { commandKey, type CommandMemory } from "./chat-command-memory.js";
 import type { ChatDeps } from "./chat-deps.js";
 import type { ChatProcess } from "./chat-process.js";
+import type { HistoryDeps } from "./chat-history-load.js";
+import { HistorySeeder } from "./chat-history-retry.js";
 import { ChatSession } from "./chat-session.js";
 
 export interface Entry {
@@ -23,6 +25,8 @@ export interface Entry {
   onDiscard: Set<() => void>;
   /** The last spawn found no session file, i.e. it began a brand-new conversation (E-6). */
   freshSpawn: boolean;
+  /** The earlier conversation of the session: its read, retries and seeding (chat-history-retry.ts). A page's first snapshot waits for it, a start for a read in flight. */
+  history: HistorySeeder;
 }
 
 export const isLiveEntry = (e: Entry): boolean => e.starting !== null || (e.proc !== null && !e.proc.hasExited);
@@ -31,7 +35,7 @@ export const isLiveEntry = (e: Entry): boolean => e.starting !== null || (e.proc
  * A new entry. Its session is bound to the task's session id (unit 3b, E-7) and starts with the command list
  * the folder's last chat learned (E-6); a list Claude gives this session is remembered for the folder.
  */
-export function newEntry(deps: Pick<ChatDeps, "getTask" | "now">, memory: CommandMemory, taskId: string): Entry {
+export function newEntry(deps: Pick<ChatDeps, "getTask" | "now"> & HistoryDeps, memory: CommandMemory, taskId: string): Entry {
   const session = new ChatSession(taskId, deps.now);
   const task = deps.getTask(taskId);
   if (task) {
@@ -42,5 +46,10 @@ export function newEntry(deps: Pick<ChatDeps, "getTask" | "now">, memory: Comman
     session.cmds.onLearned = (set) => memory.remember(key, set);
     session.cmds.recall = () => memory.recall(key);
   }
-  return { taskId, session, proc: null, starting: null, discardOnExit: false, lastActivity: deps.now(), cancelled: false, kills: 0, killNoticed: false, onDiscard: new Set(), freshSpawn: false };
+  // The file is read once per session when its entry is made (E-7); a loaded session is never read again (E-8).
+  let entry: Entry;
+  const history = new HistorySeeder(deps, session, task?.sessionUuid, () => entry.proc !== null || entry.starting !== null);
+  entry = { taskId, session, proc: null, starting: null, discardOnExit: false, lastActivity: deps.now(), cancelled: false, kills: 0, killNoticed: false, onDiscard: new Set(), freshSpawn: false, history };
+  history.start();
+  return entry;
 }

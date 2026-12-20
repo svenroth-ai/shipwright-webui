@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-20-chat-history-after-restart",
+  "date": "2026-12-20",
+  "section": "Iterate - feature: earlier conversation in the chat",
+  "title": "The chat engine seeds a new chat session from the tail of the task's session file, read-only",
+  "context": "A chat session lived only in the server's memory. After a server restart, after Stop chat session and after the idle end the chat opened empty although Claude still knew the conversation.",
+  "decision": "When the engine creates a chat session it reads the most recent 2 MiB of the task's session JSONL through core/session-jsonl-io and seeds the session, so the first snapshot holds the earlier conversation. A failed read is retried within a bound by a per-entry seeder; a loaded result is final.",
+  "consequences": "Earlier permission requests, questions and plans are plain activity lines. A seed is replaced only while the session has no live item and no child was spawned, so nothing shows twice. A start waits only for a normal-limit read.",
+  "rationale": "One source for the conversation (Claude's own file) and one rendering (the chat) avoid a seam between two views of the same messages.",
+  "rejected": "Showing the Mission transcript above the chat (two renderings, duplicates at the seam); keeping chat items in a store of the webui (a second copy of Claude's data); reading the whole file.",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": ".shipwright/planning/iterate/2026-12-20-chat-history-after-restart.md",
+  "kind": "decision",
+  "supersedes_none": true
+}

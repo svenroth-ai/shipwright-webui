@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 
 import { ChatManager } from "./chat-manager.js";
-import { harness, makeTask, sendAs, TASK_UUID } from "./chat-test-deps.js";
+import { harness, holdAfterFirst, makeTask, sendAs, TASK_UUID } from "./chat-test-deps.js";
 import { chatWsEvents } from "./chat-ws.js";
 
 const tick = (ms = 25) => new Promise((r) => setTimeout(r, ms));
@@ -23,7 +23,7 @@ describe("a send is written once (D-1)", () => {
     const mgr = new ChatManager(h.deps);
     let release!: () => void;
     const gate = new Promise<void>((r) => { release = r; });
-    (h.deps as { findSession: unknown }).findSession = async () => { await gate; return null; };
+    (h.deps as { findSession: unknown }).findSession = holdAfterFirst(gate);
     const a = fakeSocket();
     const eventsA = chatWsEvents(mgr, "t1");
     eventsA.onOpen?.({} as never, a.ws);
@@ -68,7 +68,7 @@ describe("a send is written once (D-1)", () => {
     const mgr = new ChatManager(h.deps);
     let release!: () => void;
     const gate = new Promise<void>((r) => { release = r; });
-    (h.deps as { findSession: unknown }).findSession = async () => { await gate; return null; };
+    (h.deps as { findSession: unknown }).findSession = holdAfterFirst(gate);
     const first = sendAs(mgr, "t1", { type: "send", text: "M", clientId: "c-dup" });
     await tick();
     const second = sendAs(mgr, "t1", { type: "send", text: "M", clientId: "c-dup" });

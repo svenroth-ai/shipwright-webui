@@ -1,0 +1,7 @@
+{
+ "run_id": "iterate-2026-12-20-chat-history-after-restart",
+ "goal": "The task chat shows the earlier conversation again when it opens without a chat session in the server's memory, read from the session file.",
+ "reason": "After a server restart, a stopped chat or the idle end the chat opens empty although Claude still knows the conversation.",
+ "ref": ".shipwright/planning/iterate/2026-12-20-chat-history-after-restart.md",
+ "ac_decision": ".shipwright/planning/iterate/iterate-2026-12-20-chat-history-after-restart/ac-decided.json"
+}

@@ -60,6 +60,8 @@ export function chatWsEvents(manager: ChatManager, taskId: string): WSEvents {
   let chain: Promise<void> = Promise.resolve();
   let inFlight = 0;
   let closed = false;
+  /** The attach: it waits for the earlier conversation, so the first snapshot already holds it. Frames of the client queue behind it. */
+  let ready: Promise<void> = Promise.resolve();
   const cleanup = (): void => {
     closed = true;
     detach?.();
@@ -71,11 +73,13 @@ export function chatWsEvents(manager: ChatManager, taskId: string): WSEvents {
   };
   return {
     onOpen(_evt, ws) {
-      const att = manager.attach(taskId, (frame) => sendFrame(ws, frame), () => { try { ws.close(1000, "chat ended"); } catch { /* already closing */ } });
-      detach = att;
-      session = att.session;
       stopBeat = startWsHeartbeat(ws);
       stopWatch = startBufferWatch(ws);
+      ready = manager.attachWhenReady(taskId, (frame) => sendFrame(ws, frame), () => { try { ws.close(1000, "chat ended"); } catch { /* already closing */ } }).then((att) => {
+        if (closed) { att(); return; } // the socket went away while the file was read: leave nothing attached
+        detach = att;
+        session = att.session;
+      }).catch(() => undefined); // no session: a queued frame answers `session_ended`
     },
     onMessage(evt, ws) {
       const data = evt.data;
@@ -95,6 +99,12 @@ export function chatWsEvents(manager: ChatManager, taskId: string): WSEvents {
       // so it runs beside it, before the in-flight cap. `stop` runs beside it only while the chat is `starting`
       // (no turn to interrupt, the chat is ended); otherwise it queues like any frame, so it acts on the turn a
       // `send` ahead of it started.
+      // `end` before the attach is done (the earlier conversation is still being read) waits for it outside the in-flight count, so a burst of sends cannot crowd it out.
+      if (parsed?.type === "end" && !session && !closed) {
+        const frame = parsed;
+        void ready.then(() => (session && !closed ? manager.handle(taskId, frame, session) : null)).then((refusal) => { if (refusal) sendFrame(ws, errorFrame(refusal)); }, () => undefined);
+        return;
+      }
       const beside = parsed !== null && session && !closed && (parsed.type === "end" || (parsed.type === "stop" && session.meta().status === "starting"));
       if (parsed && beside && session) {
         void manager.handle(taskId, parsed, session).then((refusal) => { if (refusal) sendFrame(ws, errorFrame(refusal)); }, () => undefined);
@@ -109,6 +119,7 @@ export function chatWsEvents(manager: ChatManager, taskId: string): WSEvents {
       inFlight++;
       chain = chain.then(async () => {
         try {
+          await ready;
           if (closed) return; // the socket is gone: nothing queued behind it may act
           if (!session) throw new ChatRefusal("session_ended", "no session");
           if (parsed === null) throw parseError;
