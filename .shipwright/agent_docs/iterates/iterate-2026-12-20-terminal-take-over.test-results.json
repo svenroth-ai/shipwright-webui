@@ -4,9 +4,9 @@
     "date": "2026-12-20",
     "unit": {
       "status": "passed",
-      "passed": 7819,
+      "passed": 7823,
       "skipped": 54,
-      "total": 7873
+      "total": 7877
     },
     "integration": {
       "status": "not_run"
@@ -74,14 +74,14 @@
       "exit_code": 0,
       "tests_run": 11,
       "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\terminal-take-over\\.shipwright\\runs\\iterate-2026-12-20-terminal-take-over\\surface_verification.log",
-      "timestamp": "2026-12-20T16:05:50.955Z",
+      "timestamp": "2026-12-20T16:14:16.072Z",
       "attempts": 1
     }
   },
   "source_state": {
     "run_id": "iterate-2026-12-20-terminal-take-over",
-    "commit": "a9e67c752156d8ca2ebcb346a1c278a26c2ee2e3",
-    "dirty": false,
+    "commit": "8962e26f2b2d5cd65629751a7569b7fdf7f451e2",
+    "dirty": true,
     "base": null,
     "release": null
   }
