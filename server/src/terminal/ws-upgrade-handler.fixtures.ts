@@ -89,6 +89,7 @@ export interface MockPtyManager extends PtyManager {
     write: ReturnType<typeof vi.fn>;
     writeMouseReport: ReturnType<typeof vi.fn>;
     resize: ReturnType<typeof vi.fn>;
+    takeWriter: ReturnType<typeof vi.fn>;
   };
 }
 
@@ -118,6 +119,7 @@ export function makePtyManager(
   const write = vi.fn();
   const writeMouseReport = vi.fn();
   const resize = vi.fn();
+  const takeWriter = vi.fn(() => "taken"); // FR-01.28 take-over
   // Post-replay redraw nudge (iterate-2026-07-27). NOTE the server tsconfig
   // EXCLUDES **/*.test.ts, so a mock missing a real method fails at RUNTIME,
   // never at typecheck — keep this fixture in step with PtyManager by hand.
@@ -129,12 +131,12 @@ export function makePtyManager(
     get, spawn, attach, subscribeForConnection,
     pauseForConn, resumeForConn,
     serializeMirrorIfLive, detachAndCount, flushMirrorSnapshot,
-    getRole, write, writeMouseReport, resize, forceRedraw, refusesShellCreate,
+    getRole, write, writeMouseReport, resize, forceRedraw, refusesShellCreate, takeWriter,
     __mocks: {
       get, spawn, attach, subscribeForConnection,
       pauseForConn, resumeForConn,
       serializeMirrorIfLive, detachAndCount, flushMirrorSnapshot,
-      getRole, write, writeMouseReport, resize, forceRedraw,
+      getRole, write, writeMouseReport, resize, forceRedraw, takeWriter,
     },
   } as unknown as MockPtyManager;
   return m;
