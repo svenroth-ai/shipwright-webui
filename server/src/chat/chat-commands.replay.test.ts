@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { parseCliLine } from "./chat-protocol.js";
 import { initLine, resultLine } from "./chat-fake-child.js";
 import { ChatSession } from "./chat-session.js";
+import { fixtureLines } from "./chat-test-fixtures.js";
 import type { ChatItem } from "./chat-types.js";
 
 const SID = "11111111-2222-4333-8444-555555555555";
@@ -127,5 +128,34 @@ describe("/clear (E-7, E-9)", () => {
     expect(s.meta().unknownLines).toBe(0);
     const signal = s.feed(parseCliLine(JSON.stringify(initLine({ session_id: "99999999-2222-4333-8444-555555555555" }))));
     expect(signal).toMatchObject({ fatal: "session_switched" });
+  });
+});
+
+describe("the lines the real CLI printed (recorded fixtures, CLI 2.1.353)", () => {
+  const FIXTURE_ID = "00000000-0000-4000-8000-000000000001";
+  const bound = () => { const s = new ChatSession("t1"); s.boundSessionId = FIXTURE_ID; return s; };
+
+  // @covers FR-01.86
+  it("compact: one quiet notice, no summary bubble, no unknown line, a message queued behind it stays queued", () => {
+    const lines = fixtureLines("compact");
+    const s = bound();
+    s.addUserMessage("/compact");
+    const initAt = lines.findIndex((l) => l.includes('"subtype":"init"'));
+    for (const l of lines.slice(0, initAt + 1)) s.feed(parseCliLine(l));
+    s.addUserMessage("a message sent while it compacts"); // queued
+    for (const l of lines.slice(initAt + 1)) s.feed(parseCliLine(l));
+    expect(s.items.filter((i) => i.kind === "notice").map((i) => (i as { text: string }).text)).toEqual(["Conversation compacted"]);
+    expect(JSON.stringify(s.items)).not.toContain("This session is being continued");
+    expect(queuedIds(s)).toEqual(["a message sent while it compacts"]);
+    expect(s.meta()).toMatchObject({ status: "idle", unknownLines: 0 });
+  });
+
+  // @covers FR-01.86
+  it("clear: every line is known and the start line with a new session id ends the chat", () => {
+    const s = bound();
+    s.addUserMessage("hello");
+    const signals = fixtureLines("clear").map((l) => s.feed(parseCliLine(l)));
+    expect(signals.filter((x) => x !== null)).toEqual([expect.objectContaining({ fatal: "session_switched" })]);
+    expect(s.meta().unknownLines).toBe(0);
   });
 });

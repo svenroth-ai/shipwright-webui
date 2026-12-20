@@ -32,6 +32,34 @@ describe("machineDataIn", () => {
   });
 });
 
+describe("sanitizer, command data (unit 3b, E-17)", () => {
+  // @covers FR-01.86
+  it("never records the answer to initialize", () => {
+    const clean = createSanitizer({ workDirs: [] });
+    const answer = { type: "control_response", response: { subtype: "success", request_id: "r", response: { commands: [{ name: "x" }], account: { email: "operator@example.invalid" } } } };
+    expect(clean(JSON.stringify(answer))).toBeNull();
+    const other = { type: "control_response", response: { subtype: "success", request_id: "r", response: { model: "m" } } };
+    expect(clean(JSON.stringify(other))).not.toBeNull();
+  });
+
+  // @covers FR-01.86
+  it("keeps the shape of a hook line but not its name or output, and machine paths of a start line go", () => {
+    const clean = createSanitizer({ workDirs: [] });
+    const hook = JSON.parse(clean(JSON.stringify({ type: "system", subtype: "hook_response", hook_name: "SessionStart:private-plugin", stdout: "private output", output: "private output", stderr: "", exit_code: 0 })) ?? "{}") as Record<string, unknown>;
+    expect(hook).toMatchObject({ hook_name: "hook", stdout: "", output: "", exit_code: 0 });
+    const init = JSON.parse(clean(JSON.stringify({ type: "system", subtype: "init", session_id: "s", messaging_socket_path: "\\\\.\\pipe\\x", powershell_path: "x", memory_paths: { auto: "x" }, additional_directories: ["x"] })) ?? "{}") as Record<string, unknown>;
+    for (const k of ["messaging_socket_path", "powershell_path", "memory_paths", "additional_directories"]) expect(init).not.toHaveProperty(k);
+  });
+
+  // @covers FR-01.86
+  it("empties the operator's lists in a start line", () => {
+    const clean = createSanitizer({ workDirs: [] });
+    const out = JSON.parse(clean(JSON.stringify({ type: "system", subtype: "init", model: "m", session_id: "s", slash_commands: ["a", "b"], skills: ["s"], plugins: [{ name: "private" }], tools: ["Read"], mcp_servers: [{ name: "srv" }] })) ?? "{}") as Record<string, unknown>;
+    for (const k of ["slash_commands", "skills", "plugins", "tools", "mcp_servers"]) expect(out[k]).toEqual([]);
+    expect(out.model).toBe("m");
+  });
+});
+
 describe("sanitizer", () => {
   it("replaces the work dir and the home dir with placeholders and the session ids with synthetic uuids", () => {  // @covers FR-01.86
     const clean = createSanitizer({ workDirs: ["C:\\Temp\\chat-abc"], otherDirs: ["C:\\Users\\someone"], redactWords: ["someone"] });

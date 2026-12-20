@@ -32,7 +32,7 @@ import { buildChatArgv } from "./chat-argv.js";
 import { buildChatEnv, toSpawnEnv } from "./chat-env.js";
 import { createSanitizer } from "./chat-fixture-sanitize.js";
 import { assistantText, diagnostics, initOf, LiveChild, resultOf, type RequestHandler } from "./chat-live-harness.js";
-import { encodeAllow, encodeDeny, encodeInterrupt, encodeSetModel, encodeSetPermissionMode, encodeUserMessage, type CliEvent } from "./chat-protocol.js";
+import { encodeAllow, encodeDeny, encodeInitialize, encodeInterrupt, encodeSetModel, encodeSetPermissionMode, encodeUserMessage, type CliEvent } from "./chat-protocol.js";
 
 function liveTestsRequested(): boolean {
   return process.env.SHIPWRIGHT_WEBUI_LIVE_CLAUDE_TESTS === "1";
@@ -62,7 +62,7 @@ describe.skipIf(!liveTestsRequested())("LIVE: the claude CLI keeps the stream-js
   };
   const noDiagnostics = (child: LiveChild): void => expect(diagnostics(child.events), "lines the parser does not know").toEqual([]);
 
-  beforeAll(() => {
+  beforeAll(async () => {
     const found = resolveClaudeExecutable();
     if (!found.ok) throw new Error(`live test needs the claude CLI: ${found.reason}`);
     exe = found.file;
@@ -70,7 +70,11 @@ describe.skipIf(!liveTestsRequested())("LIVE: the claude CLI keeps the stream-js
     mkdirSync(path.join(work, ".claude", "commands"), { recursive: true });
     writeFileSync(path.join(work, ".claude", "commands", "chat-contract-ping.md"), "Reply with exactly the single word PONGCMD and nothing else.\n");
     main = spawnChild(sessionId, "chat contract test");
-  });
+    // Unit 3b (E-17): the whole contract below runs with the `initialize` request in place, as the engine sends it right after the spawn.
+    // The answer is awaited here so it can never land inside a recorded step; it is read for nothing but its success.
+    main.send(encodeInitialize("contract-init"));
+    expect((await main.controlResponse("contract-init", 60_000)).ok, "the initialize request is answered").toBe(true);
+  }, 90_000);
 
   afterAll(() => {
     main?.kill();

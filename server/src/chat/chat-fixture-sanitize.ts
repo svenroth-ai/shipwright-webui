@@ -83,6 +83,28 @@ export function createSanitizer(opts: SanitizeOptions): (line: string) => string
     if (head.type === "system" && typeof head.subtype === "string" && head.subtype.startsWith("hook_")) {
       if (hooksSeen.has(head.subtype)) return null;
       hooksSeen.add(head.subtype);
+      // What a hook printed and its name describe the operator's plugins and setup: the line keeps its shape only.
+      const obj = { ...(parsed as Record<string, unknown>) };
+      for (const k of ["stdout", "stderr", "output"]) if (typeof obj[k] === "string") obj[k] = "";
+      if (typeof obj.hook_name === "string") obj.hook_name = "hook";
+      parsed = obj;
+    }
+    // The answer to `initialize` carries the operator's account, folders and model list: it is never recorded (unit 3b, E-17).
+    if (head.type === "control_response" && typeof parsed === "object" && parsed !== null) {
+      const inner = (parsed as { response?: { response?: unknown } }).response?.response;
+      if (typeof inner === "object" && inner !== null && "commands" in inner) return null;
+    }
+    // The start line lists the operator's tools, skills, plugins and servers by name: a fixture keeps none of them.
+    if (head.type === "system" && head.subtype === "init" && typeof parsed === "object" && parsed !== null) {
+      const obj = { ...(parsed as Record<string, unknown>) };
+      for (const k of TRIMMED_LISTS) if (Array.isArray(obj[k])) obj[k] = [];
+      for (const k of ["messaging_socket_path", "powershell_path", "memory_paths", "additional_directories"]) delete obj[k]; // machine paths and pipe names
+      parsed = obj;
+    }
+    if (head.type === "result" && typeof parsed === "object" && parsed !== null) { // the account's credential expiry
+      const obj = { ...(parsed as Record<string, unknown>) };
+      delete obj.credential_expires_at;
+      parsed = obj;
     }
     if (head.type === "rate_limit_event") {
       return JSON.stringify({ type: "rate_limit_event", rate_limit_info: { status: "allowed" } });
