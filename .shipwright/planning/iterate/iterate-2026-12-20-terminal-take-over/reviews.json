@@ -1,0 +1,150 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-20-terminal-take-over",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 4,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/components/terminal/useTakeOver.ts",
+          "line": 52,
+          "finding": "E-5 says auto-launch never fires on a role gained by take over. That holds only when no launch is pending. In one case a launch command is still typed after a take over. A reader tab attached to a pty nobody had typed in yet, so its ptyReused latch is false. The other tab later launches Claude. The person clicks Launch or Resume in the reader tab and presses Take over within about 1.5 s. The pending launch is then still alive, because TaskDetailPage.tsx:239-253 cancels a reader's pending launch with 'role-not-writer' only after READER_CANCEL_STABILITY_MS (1500 ms), and the role flip to writer clears that cancel timer. useAutoLaunch.ts:177 then auto-injects the command into the now running Claude session; it arrives as typed text, which is DO-NOT #5 territory. The window is narrow, needs an explicit click in this tab, and the promotion-on-close path has the same exposure today, so this is not worse than existing behaviour. It still does not meet E-5 as written, and the test file comment admits the gap.",
+          "suggestion": "In run() of useTakeOver, before sending take-writer, cancel any pending launch of this tab. Pass coord (or only cancelLaunch) into the hook and call coord.cancelLaunch('role-not-writer') when coord.pendingLaunch is set. Alternative: on a role gained by take over, put the pending launch behind the existing manual-send confirm. Both stay out of the size-capped files. Add a test with a non-null pendingLaunch.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/components/terminal/useTakeOver.no-launch.test.ts",
+          "line": 35,
+          "finding": "The test is named 'take over never launches' but runs only with coord.pendingLaunch = null. With nothing pending, useAutoLaunch returns at its first guard, so the test would pass even if a take over caused a pending launch to be injected. It does not pin the E-5 case it names, the one in the finding above.",
+          "suggestion": "Add a case with a fresh pendingLaunch (expiresAt in the future) and ptyReused false. After run() and the reader-to-writer rerender, assert that no {type:'data', launch:true} frame is sent and that the launch is cancelled or parked in manualSendCommand.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/terminal/ws-upgrade-handler.take-writer.test.ts",
+          "line": 70,
+          "finding": "The test 'a demoted connection's data frames are refused with read_only' never demotes anything. It attaches as a reader from the start and checks the existing reader gate, so it passes even with the take-over feature removed. The real demotion is covered only in pty-manager.take-writer.test.ts and the E2E, never at the WS seam: getRole changing from writer to reader after takeWriter, then a data frame being refused.",
+          "suggestion": "Start the connection as a writer. Run the take-writer of a second connection: switch the getRole mock to 'reader' or use a real PtyManager. Then assert that write is not called and that read_only is sent. Otherwise rename the test so it does not claim to cover a demotion.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "client/src/hooks/useTerminalSocket.ts",
+          "line": 443,
+          "finding": "Optional (UX). After writer-demoted, the former writer shows the read-only notice only after the 1500 ms grace in useTerminalShellEffects.ts:75-85, which exists to hide the StrictMode reader flash at attach. During that time the person's keystrokes are dropped by the server with no visible signal, because read_only has no consumer. A demotion is a deliberate event from the server and not an attach race, so the grace has nothing to protect here.",
+          "suggestion": "Optional: arm the read-only notice at once on a writer-demoted edge (for example a demotedAt marker that the banner effect checks). Keep the grace for ready-time readers. Leave it if the operator accepts the 1.5 s gap.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-20T15:43:51.314578+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "8e9ad1ae498d11ed6a509c7aec19c97bfe19d291",
+      "reviewer_notes": "Checked and found sound: the server handover in writer-handover.ts is one synchronous reassignment, so no input frame can see two writers or none. The detach promotion after a take over leaves the new writer in place (E-4, pinned). Pause stakes, pendingByConn, backpressure accounts, bufferedExceededSince and connCapability are all keyed per connection, not per writer, so nothing has to move at a handover. The taker's own attach-replay or resync stakes are released by their own finally blocks. The chunked pty write queue belongs to the entry, so the former writer's queued bytes are still delivered in order (E-3, pinned). attach() and subscribeForConnection run synchronously back to back, so no take-writer can reach the no-op placeholder subscription. Replay-only (finished) tasks have no onMessage handler, so take-writer is ignored there (AC-5). Taking over an assistant's task with a claude program spawn moves only the slot: no shell is created and nothing is typed (DO-NOT # […truncated]",
+      "payload_sha256": "aa5896191b41ec067f3b7d893b5878c0e61e8002f4cd04abe0c26f4a9df26805",
+      "payload_reviewed_commit": "8e9ad1ae498d11ed6a509c7aec19c97bfe19d291"
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-20T15:40:45.479111+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "8e9ad1ae498d11ed6a509c7aec19c97bfe19d291",
+      "payload_sha256": "776a5f8431667cc6abc1020b01664e4afdbd635914c885408567cd45767e2517",
+      "payload_reviewed_commit": "8e9ad1ae498d11ed6a509c7aec19c97bfe19d291"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    }
+  }
+}
