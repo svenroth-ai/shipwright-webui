@@ -40,7 +40,7 @@ interface Props {
 
 export function TaskCenterPane({ task, phone, active, terminalRef, onReadyChange, fileLinks }: Props) {
   const { view, settingChanged, fallBackToTerminal, showWorkspace, nothingSent } = useTaskViewContext();
-  const container = useChatSlotContainer();
+  const container = useChatSlotContainer(view === "chat");
   const homeRef = useChatSlotPlace("home", true);
   const place = useActiveChatPlace();
   const placeRef = useRef(place);

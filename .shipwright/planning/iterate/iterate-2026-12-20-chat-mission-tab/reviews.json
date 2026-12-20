@@ -69,15 +69,78 @@
     },
     "spec": {
       "review_type": "spec",
-      "status": "pending",
+      "status": "completed",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-20T06:58:37.825851+00:00",
       "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "31d06866affe805bd910db74bd393685f63d7819",
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "client/src/components/external/mission/MissionBody.tsx:190",
+          "reason": "On a wide screen in chat view the middle panel shows MissionChatMiddle. Its empty mission box receives the one moved container, and no MissionActivityFeed is rendered. chat-mission-tab.spec.ts:29-38 checks the box sits between .record and .mc-side, is at least 360px wide, and that no feed is present.",
+          "weakens": false
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "client/src/components/external/chatSlot.tsx:78",
+          "reason": "The single ChatPane instance is moved as one DOM element and never remounted, so the draft and the attachment stay in component state. The spec checks text, thumbnails and chat-user count 0 across ten switches.",
+          "weakens": false
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "client/src/components/chat/ChatFeed.tsx:109",
+          "reason": "ChatFeed records the end flag, or an anchor row plus its offset, while active and restores it in a layout effect when the place changes or the feed turns active again. Covered by ChatFeed.scroll.test.tsx and chat-mission-tab-scroll.spec.ts, both directions plus the end, desktop and tablet.",
+          "weakens": false
+        },
+        {
+          "ac": "item-4",
+          "verdict": "matches",
+          "diff_location": "client/src/components/external/TaskCenterPane.tsx:114",
+          "reason": "One portal means one socket and one feed. The flow answers a permission card in the Mission tab and a question card in the other tab, asserts count 1 for every card and text, and lets a long answer stream across switches.",
+          "weakens": false
+        },
+        {
+          "ac": "item-5",
+          "verdict": "matches",
+          "diff_location": "client/src/components/external/TaskCenterPane.tsx:28",
+          "reason": "ChatPane is created only in TaskCenterPane. The flow tracks chat sockets from page load and hard-asserts opened == 1 and open == 1 plus a single textarea over ten switches.",
+          "weakens": false
+        },
+        {
+          "ac": "item-6",
+          "verdict": "matches",
+          "diff_location": "client/src/components/external/mission/missionMiddle.ts:12",
+          "reason": "A design gate returns the designgate card first, and while the gate answer is loading the feed is returned (R-11). Asserted in the unit test and in a browser flow with a delayed design-gate route.",
+          "weakens": false
+        },
+        {
+          "ac": "item-7",
+          "verdict": "matches",
+          "diff_location": "client/src/components/external/mission/MissionBody.tsx:190",
+          "reason": "On a phone (`!phone` gate) the middle stays the feed. The phone flow asserts the feed is shown, there is no mission-chat-place, the chat is hidden in Mission and visible in the Chat tab.",
+          "weakens": false
+        },
+        {
+          "ac": "item-8",
+          "verdict": "matches",
+          "diff_location": "client/src/components/external/TaskCenterPane.tsx:83",
+          "reason": "In terminal view no home box registers and MissionChatMiddle is not mounted. The MissionBody outerHTML equals the provider-less render, and the browser flow finds no chat-* element, slot or textarea in either tab.",
+          "weakens": false
+        }
+      ],
+      "payload_sha256": "51b9f747aa0efede170eeb37a348833369abbd4725d44272b9044514e31d5ff9",
+      "payload_reviewed_commit": "31d06866affe805bd910db74bd393685f63d7819"
     },
     "plan_internal": {
       "review_type": "plan_internal",

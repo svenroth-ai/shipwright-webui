@@ -36,7 +36,7 @@ const originalMatchMedia = window.matchMedia;
 const ctx = (view: TaskViewValue["view"]): TaskViewValue => ({ view, settingChanged: false, fallBackToTerminal: () => undefined, showWorkspace: () => undefined, requestReload: () => undefined });
 
 function Probe() {
-  useChatSlotContainer(); // what TaskCenterPane does: ask for the one container
+  useChatSlotContainer(true); // what TaskCenterPane does: ask for the one container
   return <span data-testid="active-place">{useActiveChatPlace()}</span>;
 }
 function renderBody(view: TaskViewValue["view"], props: Partial<React.ComponentProps<typeof MissionBody>> = {}, wrap: (n: ReactNode) => ReactNode = (n) => n) {

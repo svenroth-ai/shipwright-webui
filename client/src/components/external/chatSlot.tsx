@@ -125,10 +125,10 @@ export function useChatSlotPlace(place: ChatPlace, shown: boolean): RefCallback<
   return setEl;
 }
 
-/** The one container the chat is portalled into; null without a provider. Created lazily. */
-export function useChatSlotContainer(): HTMLElement | null {
+/** The one container the chat is portalled into; null without a provider or while not wanted. Created lazily (R-1). */
+export function useChatSlotContainer(wanted: boolean): HTMLElement | null {
   const store = useContext(SlotContext);
-  return store ? store.getContainer() : null;
+  return store && wanted ? store.getContainer() : null;
 }
 
 /** The place the container is in now; "home" without a provider. */

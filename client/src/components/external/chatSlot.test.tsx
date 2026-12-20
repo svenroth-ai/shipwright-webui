@@ -13,7 +13,7 @@ function Place({ place, shown, testId }: { place: ChatPlace; shown: boolean; tes
   return <div ref={ref} data-testid={testId} />;
 }
 function Chat() {
-  const container = useChatSlotContainer();
+  const container = useChatSlotContainer(true);
   const place = useActiveChatPlace();
   return container ? createPortal(<input data-testid="field" data-place={place} />, container) : null;
 }
@@ -111,7 +111,7 @@ describe("chat slot registry", () => {
   it("is a no-op without a provider", () => {
     function Bare() {
       const ref = useChatSlotPlace("mission", true);
-      const container = useChatSlotContainer();
+      const container = useChatSlotContainer(true);
       return <div ref={ref} data-testid="bare" data-container={String(container)} data-place={useActiveChatPlace()} />;
     }
     const view = render(<Bare />);
@@ -156,7 +156,7 @@ describe("chat slot registry", () => {
   // @covers FR-01.86
   it("a state update inside the portal does not move the container", () => {
     function Counter() {
-      const container = useChatSlotContainer();
+      const container = useChatSlotContainer(true);
       const [n, setN] = useState(0);
       return container ? createPortal(<button data-testid="inc" onClick={() => setN(n + 1)}>{n}</button>, container) : null;
     }
@@ -164,5 +164,17 @@ describe("chat slot registry", () => {
     act(() => view.getByTestId("inc").click());
     expect(view.getByTestId("inc")).toHaveTextContent("1");
     expect(slots(document.body)).toHaveLength(1);
+  });
+
+  // @covers FR-01.86
+  it("the container is not created while nobody wants it (terminal view)", () => {
+    let seen: HTMLElement | null | undefined;
+    function Idle() {
+      seen = useChatSlotContainer(false);
+      return null;
+    }
+    render(<ChatSlotProvider scope="idle"><Place place="home" shown testId="home" /><Idle /></ChatSlotProvider>);
+    expect(seen).toBeNull();
+    expect(slots(document.body)).toHaveLength(0);
   });
 });
