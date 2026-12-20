@@ -79,9 +79,11 @@ const COMMANDS = [
   { name: "rename", description: "Rename the session", builtin: true },
   { name: "doctor", description: "Check the installation", builtin: true },
 ];
-// A title with "[many-commands]" advertises 40 more skills (a list that has to scroll on a short screen).
+// A title with "[many-commands]" advertises 41 more skills (one with a very long name) (a list that has to scroll on a short screen).
 const MANY = (flag("--name") ?? "").includes("[many-commands]");
 if (MANY) for (let i = 1; i <= 40; i++) COMMANDS.push({ name: `bulk-${String(i).padStart(2, "0")}`, description: `Bulk skill number ${i}` });
+// ...and one name that does not fit a phone row, with a hint and a description (the name must win the space).
+if (MANY) COMMANDS.push({ name: "demo-plugin:a-very-long-command-name-for-phones", description: "A long description that has to give way first", argumentHint: "<some argument>" });
 const noInitialize = process.env.SHIPWRIGHT_CHAT_FAKE_NO_INITIALIZE === "1" || (flag("--name") ?? "").includes("[no-commands]");
 const isLocal = (text) => ["/context", "/compact"].includes(text.trim().split(/\s+/)[0]);
 const typedCommand = (text) => { const w = text.trim().split(/\s+/)[0]; return w.startsWith("/") ? COMMANDS.find((c) => !c.builtin && c.name === w.slice(1)) : undefined; };

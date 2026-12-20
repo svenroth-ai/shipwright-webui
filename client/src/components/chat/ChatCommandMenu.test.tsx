@@ -18,6 +18,16 @@ function stubLayout(): void {
   Object.defineProperty(HTMLElement.prototype, "clientHeight", { configurable: true, get() { return (this as HTMLElement).tagName === "UL" ? VIEW : 0; } });
 }
 
+describe("long names", () => {
+  // @covers FR-01.86
+  it("the name element carries the full name as its title, so a name cut by an ellipsis stays readable", () => {
+    const long = "demo-plugin:a-very-long-command-name-for-phones";
+    const { getByTestId } = render(<ChatCommandMenu id="m" matches={[{ name: long, description: "d", argumentHint: "<h>", kind: "skill" }]} active={0} onPick={() => undefined} />);
+    expect(getByTestId("chat-command-name")).toHaveAttribute("title", `/${long}`);
+    expect(getByTestId("chat-command-name")).toHaveTextContent(`/${long}`);
+  });
+});
+
 describe("the list follows the highlight", () => {
   // @covers FR-01.86
   it("changes only the list's own scrollTop and never calls scrollIntoView", () => {

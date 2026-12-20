@@ -245,6 +245,39 @@ test.describe("slash commands in the chat, phone", () => {
   });
 });
 
+test.describe("slash commands in the chat, a long name on a phone", () => {
+  test.use({ viewport: { width: 390, height: 700 }, hasTouch: true, isMobile: true });
+
+  // @covers FR-01.86
+  test("a long command name ends in an ellipsis before the kind label, which stays fully inside the row; nothing scrolls sideways and the row is at least 44 px high", async ({ page, request }) => {
+    test.setTimeout(120_000);
+    const LONG = "demo-plugin:a-very-long-command-name-for-phones";
+    await withTasks(request, ["Chat long name e2e [many-commands]"], async ([taskId]) => {
+      await open(page, taskId as string);
+      await page.getByTestId("chat-input").fill("hello");
+      await page.getByTestId("chat-send").tap();
+      await idleWith(page, 1);
+      await page.getByTestId("chat-input").tap();
+      await page.getByTestId("chat-input").fill(`/${LONG.slice(0, 11)}`);
+      const row = page.getByTestId("chat-command").filter({ hasText: LONG });
+      await expect(row).toHaveCount(1);
+      const name = row.getByTestId("chat-command-name");
+      const kind = row.getByTestId("chat-command-kind");
+      await expect(name).toHaveAttribute("title", `/${LONG}`);
+      const [rowBox, nameBox, kindBox] = [(await row.boundingBox())!, (await name.boundingBox())!, (await kind.boundingBox())!];
+      expect(nameBox.x + nameBox.width).toBeLessThanOrEqual(kindBox.x + 0.5);
+      expect(kindBox.x).toBeGreaterThanOrEqual(rowBox.x);
+      expect(kindBox.x + kindBox.width).toBeLessThanOrEqual(rowBox.x + rowBox.width + 0.5);
+      expect(rowBox.height).toBeGreaterThanOrEqual(44);
+      const cut = await name.evaluate((e) => ({ clipped: e.scrollWidth > e.clientWidth, overflow: getComputedStyle(e).textOverflow }));
+      expect(cut).toEqual({ clipped: true, overflow: "ellipsis" }); // the name is really the thing that gave way
+      const list = await page.getByTestId("chat-commands").evaluate((e) => ({ scroll: e.scrollWidth, client: e.clientWidth }));
+      expect(list.scroll).toBeLessThanOrEqual(list.client);
+      await shot(page, "phone-long-name");
+    });
+  });
+});
+
 test.describe("slash commands in the chat, a short screen (the phone keyboard is up)", () => {
   // A real soft keyboard shrinks the app shell (keyboard-fit.css: --app-vh) while the screen units (dvh) stay at the full height:
   // the page is 390x700 and the shell is then cut to 300 px the way useKeyboardViewportFit does it.

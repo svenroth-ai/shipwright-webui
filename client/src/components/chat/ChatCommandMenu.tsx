@@ -48,7 +48,7 @@ export function ChatCommandMenu({ id, matches, active, onPick }: Props) {
           onClick={() => onPick(c)}
         >
           <span className="chat-cmd-main">
-            <span className="chat-cmd-name" data-testid="chat-command-name">/{c.name}</span>
+            <span className="chat-cmd-name" data-testid="chat-command-name" title={`/${c.name}`}>/{c.name}</span>
             {c.argumentHint !== "" && <span className="chat-cmd-hint">{c.argumentHint}</span>}
             {c.description !== "" && <span className="chat-cmd-desc">{c.description}</span>}
           </span>
