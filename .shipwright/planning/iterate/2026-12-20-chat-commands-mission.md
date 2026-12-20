@@ -164,3 +164,20 @@ Adopted: visible output of the read-only built-ins (E-11); a start without valid
 - External code review: adopted a bounded window for the `initialize` answer, cancelling the request on a failed write, the folder key with the working directory as its own field, the remembered list on a later snapshot, the highlight reset on every text change, `initialize` before the first message in the resume and fork probes. One finding was a false alarm caused by leaving the regenerated frames fixture out of the reviewed diff.
 - A probe during the round showed that the CLI replays a message sent during a running turn inside that message's own turn. The scripted stand-in replayed on receipt; it now follows the CLI.
 - Code review: one medium finding, the confirmation ledger matched by order only and could not resync after a message the CLI dropped; it now matches the replay against the pending messages and confirms at turn end only for a message sent while idle or a named local command. Five low findings fixed: a second tab on the same task gets the list as a frame, no role switching on the text field (E-12 amended), the list scrolls only itself, terminal-only names are dropped by name, the compact client test is driven by recorded frames.
+
+## Code Review Round 2 (code-reviewer: three low)
+
+Fixed: the folder memory stores the list already filtered, so a sibling task never offers a terminal-only name; a replay that matches no pending message confirms the oldest only when nothing was confirmed in that turn yet, and command names are compared without regard to case. Not adopted: clearing the waiting label from the result line's `queued_turn_count`. A probe showed the count is 0 on an interrupted result while a queued message is still going to run, so it is not a signal that nothing is pending.
+
+## Doubt Review (doubt-reviewer, advisory-must-address: two medium, three low)
+
+- **A queued message stays "waiting" after an interrupt (medium): rebutted by a probe.** The reviewer assumed the CLI drops queued input on an interrupt. Observed with the plain interrupt request the engine writes: the queued message runs next and is replayed in its own turn. The waiting label is therefore right. The test now replays the observed sequence through the session's real interrupt path.
+- **The live contract did not run the production order (medium): adopted.** The first-message steps now write `initialize` and the slash message back to back without waiting, and the resume and fork probes each run a real model turn; the resume turn includes a denied tool request. All pass; the session id stays the bound one.
+- **Oldest-entry fallback, case-sensitive list order, an interrupt test that never called interrupt (low): fixed.**
+- Attacked without a finding: a foreign session id on an ordinary path, bypasses and false refusals of the clear check, leakage from the `initialize` answer, a list box that blocks sending, the size container on the pane.
+
+Accepted and known:
+- If a CLI ever does drop a queued message, its waiting label clears only when a later message is confirmed.
+- How the CLI replays a message with an attached image is not recorded; the matcher then falls back to the oldest message.
+- Typing a name that is itself a complete command and pressing Enter picks it first; a second Enter sends.
+- A project command named `new` or `reset` cannot be sent from the chat.
