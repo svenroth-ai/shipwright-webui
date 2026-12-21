@@ -1,6 +1,6 @@
 
 /* Scoped to Leadwright editing surfaces, including dialogs portalled to the document body. */
-:is(.lw-form-surface, [data-leadwright-form], .assistant-controls .org-panel, .assistant-wizard-page .org-card,
+:is(.lw-form-surface, [data-leadwright-form], .assistant-wizard-page .org-card,
     .assistant-wizard-page .flightplan, .assistant-wizard-page .wz .fp-chip, .org-card:has(.org-form[data-leadwright-form])) {
   color-scheme: dark;
   --surface-form: #23211e;
@@ -34,24 +34,24 @@
   background: var(--surface-form);
   border-color: var(--color-border);
 }
-:is(.lw-form-surface, [data-leadwright-form], .assistant-controls .org-panel, .assistant-wizard-page .org-card)
+:is(.lw-form-surface, [data-leadwright-form], .assistant-wizard-page .org-card)
   :is(.org-muted, .org-meta, .wz-hint, .form-sheet-subtitle, .sw-confirm-text, .sw-sheet-title, .sw-sheet-close, .aw-label) {
   color: var(--color-muted);
 }
-:is(.lw-form-surface, [data-leadwright-form], .assistant-controls .org-panel, .assistant-wizard-page .org-card)
+:is(.lw-form-surface, [data-leadwright-form], .assistant-wizard-page .org-card)
   :is(.org-control, .wz-input, .btn-outline:not(.btn-outline--danger), .ax-btn2, .ac-options button, textarea, .sw-select) {
   color: var(--color-text);
   border-color: var(--color-border);
   background-color: var(--lw-field);
 }
-:is(.lw-form-surface, [data-leadwright-form], .assistant-controls .org-panel, .assistant-wizard-page .org-card) :is(input, textarea)::placeholder {
+:is(.lw-form-surface, [data-leadwright-form], .assistant-wizard-page .org-card) :is(input, textarea)::placeholder {
   color: var(--color-muted);
   opacity: 1;
 }
-:is(.lw-form-surface, [data-leadwright-form], .assistant-controls .org-panel, .assistant-wizard-page .org-card) :is(.btn-outline:not(.btn-outline--danger), .ax-btn2, .ac-options button):hover {
+:is(.lw-form-surface, [data-leadwright-form], .assistant-wizard-page .org-card) :is(.btn-outline:not(.btn-outline--danger), .ax-btn2, .ac-options button):hover {
   background-color: var(--color-muted-bg);
 }
-:is(.lw-form-surface, [data-leadwright-form], .assistant-controls .org-panel, .assistant-wizard-page .org-card) :focus-visible {
+:is(.lw-form-surface, [data-leadwright-form], .assistant-wizard-page .org-card) :focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
@@ -88,12 +88,57 @@
   color: var(--color-text);
 }
 .lw-form-surface :is(.detail-label, .detail-muted, .detail-close, .detail-fact dt) { color: var(--color-muted); }
-:is(.lw-form-surface, .assistant-controls .org-panel) input.sw-switch[type="checkbox"]::before { background: var(--color-text); }
-:is(.lw-form-surface, .assistant-controls .org-panel) input.sw-switch[type="checkbox"]:checked { background: var(--color-primary); }
+:is(.lw-form-surface) input.sw-switch[type="checkbox"]::before { background: var(--color-text); }
+:is(.lw-form-surface) input.sw-switch[type="checkbox"]:checked { background: var(--color-primary); }
 .org-card:has(.org-form[data-leadwright-form]) .org-form { padding: clamp(12px, 3vw, 24px); }
 html[data-width="compact"] .assistant-wizard-page .org-ground:has(.wz) { background: #23211e; }
 html[data-width="compact"] .assistant-wizard-page .org-ground:has(.wz) > .page-container { padding: 0; }
 html[data-width="compact"] .assistant-wizard-page .wz .org-card { border-radius: 0; border-inline: 0; }
+:root {
+  --lw-task-form: var(--surface-form);
+  --lw-task-form-inset: var(--surface-form-sunken);
+  --lw-task-form-line: var(--surface-form-line);
+  --lw-task-form-divider: var(--surface-form-divider);
+}
+html[data-width="expanded"][data-input="mouse"] .lw-desktop-form:is(.lw-form-surface, .assistant-start) {
+  color-scheme: light;
+  --surface-form: var(--lw-task-form);
+  --surface-form-line: var(--lw-task-form-line);
+  --surface-form-divider: var(--lw-task-form-divider);
+  --surface-form-sunken-strong: var(--lw-task-form-inset);
+  --field-line: var(--lw-task-form-line);
+  --lw-field: #fff;
+  --color-surface: #fff;
+  --color-muted-bg: var(--lw-task-form-inset);
+  --color-border: var(--lw-task-form-line);
+  --color-text: #1c1917;
+  --color-muted: #57534e;
+  --link: #0b6b5f;
+  --link-hover: #064e45;
+  --err: #b42318;
+  --err-tint: #fef3f2;
+  --g500: #57534e;
+}
+html[data-width="expanded"][data-input="mouse"] .assistant-wizard-page .wz .assistant-start {
+  background: transparent;
+  border: 0;
+}
+html[data-width="expanded"][data-input="mouse"] .assistant-start .wz-q { color: #fff; }
+html[data-width="expanded"][data-input="mouse"] .assistant-start .ac-options button:hover {
+  background: var(--lw-task-form);
+  border-color: var(--surface-form-line);
+}
+html[data-width="expanded"][data-input="mouse"] .lw-desktop-form :is(.aw-error, [role="alert"]) { color: var(--err); }
+html[data-width="expanded"][data-input="mouse"] .lw-desktop-form .btn-outline--danger {
+  --err: #b42318;
+  --err-tint: #fef3f2;
+}
+html[data-width="expanded"][data-input="mouse"] .lw-desktop-form .btn-outline--danger:hover { background: #fee4e2; }
+html[data-width="expanded"][data-input="mouse"] .lw-desktop-form .lw-desktop-form-footer {
+  background: var(--lw-task-form-inset);
+  border-color: var(--lw-task-form-divider);
+}
+
 html[data-width="compact"]:not([data-kbd-open]) .mde-dialog[data-leadwright-form] {
   inset: 0;
   transform: none;

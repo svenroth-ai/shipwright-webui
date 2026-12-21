@@ -81,7 +81,10 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
       await org.click();
       await page.getByTestId("org-first-assistant-link").click();
       await expect(page.getByText("How would you like to start?")).toBeVisible();
-      if (compact) await expect(page.locator(".assistant-wizard-page .org-ground")).toHaveCSS("background-color", "rgb(35, 33, 30)");
+      await expect(page.locator(".assistant-wizard-page .org-ground")).toHaveCSS("background-color", compact ? "rgb(35, 33, 30)" : "rgba(0, 0, 0, 0.1)");
+      if (!touch) {
+        await expect(page.getByRole("button", { name: /Create a watcher/ })).toHaveCSS("background-color", "rgb(255, 255, 255)");
+      }
       await shot("start");
       const watcher = page.getByRole("button", { name: /Create a watcher/ });
       if (touch) await watcher.tap();
@@ -120,6 +123,11 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
       await sources.getByRole("button", { name: "Refresh sessions" }).click();
       await expect.poll(() => catalogReads).toBe(beforeRefresh + 1);
       await expect(sources.getByRole("checkbox", { name: /Release checklist/ })).toBeChecked();
+      if (!touch) {
+        await expect(sources).toHaveCSS("background-color", "rgb(237, 234, 231)");
+        await expect(sources.getByRole("radio", { name: "Sessions", checked: true })).toHaveCSS("background-color", "rgb(255, 255, 255)");
+        await expect(sources.getByRole("radio", { name: "Entire projects", checked: false })).toHaveCSS("color", "rgb(68, 64, 60)");
+      }
       await shot("sources");
       if (compact) {
         await page.setViewportSize({ width, height: 480 });
@@ -131,6 +139,11 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
         await page.setViewportSize({ width, height });
       }
       await sources.getByRole("radio", { name: "Entire projects" }).click();
+      if (!touch) {
+        await expect(sources.getByRole("radio", { name: "Entire projects", checked: true })).toHaveCSS("background-color", "rgb(255, 255, 255)");
+        await expect(sources.getByRole("radio", { name: "Sessions", checked: false })).toHaveCSS("color", "rgb(68, 64, 60)");
+        await shot("projects-mode");
+      }
       await sources.getByRole("combobox", { name: "Filter by client" }).selectOption("codex");
       await sources.getByRole("checkbox", { name: /Studio project/ }).click();
       const sourceApproval = page.getByRole("dialog", { name: "Confirm source change" });
@@ -155,7 +168,7 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
       await nextButton.click();
       const place = page.getByTestId("assistant-wizard-step-place");
       await place.getByLabel("Name", { exact: true }).fill("Release watcher");
-      await expect(place.getByLabel(/Weekly budget in USD/)).toHaveCSS("background-color", "rgb(24, 23, 21)");
+      await expect(place.getByLabel(/Weekly budget in USD/)).toHaveCSS("background-color", touch ? "rgb(24, 23, 21)" : "rgb(255, 255, 255)");
       await expect(place.getByLabel(/used in folder names/)).toBeHidden();
       await place.getByText("Folder identifier", { exact: true }).click();
       await expect(place.getByLabel(/used in folder names/)).toHaveValue("release-watcher");

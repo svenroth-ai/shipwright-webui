@@ -34,7 +34,7 @@ export function WatcherFrame({ step, testId, title, hint, back, next, disabled, 
     };
   }, []);
 
-  return <section ref={frame} className="lw-form-surface watcher-frame" data-testid={testId}>
+  return <section ref={frame} className="lw-form-surface lw-desktop-form watcher-frame" data-testid={testId}>
     <header className="watcher-header">
       <ol className="watcher-progress" aria-label="Watcher setup progress">
         {phases.map((phase, index) => <li key={phase} aria-current={index === step ? "step" : undefined}>
@@ -48,7 +48,7 @@ export function WatcherFrame({ step, testId, title, hint, back, next, disabled, 
     <article ref={body} className="watcher-body" tabIndex={0} aria-label={phases[step]}>
       {children}
     </article>
-    <footer className="watcher-footer">
+    <footer className="watcher-footer lw-desktop-form-footer">
       {disabled && blocker && <p role="status" className="watcher-blocker" data-testid="assistant-wizard-blocker">{blocker}</p>}
       <button type="button" className="btn-outline" data-testid="assistant-wizard-back" onClick={back} disabled={!back}><ArrowLeft size={16} aria-hidden="true" /> Back</button>
       <span className="watcher-count" role="status">{count}</span>

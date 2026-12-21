@@ -106,14 +106,14 @@ export function EditDialogFrame({ title, testId, onClose, children, footer, fit 
       title={title}
       subtitle={fit ? "" : "Saved through Leadwright."}
       fit={fit}
-      className="shared-select-fields fixed left-1/2 top-1/2 z-50 flex max-h-[90vh] w-[min(640px,94vw,var(--safe-w))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[var(--radius-card,12px)] bg-[var(--color-surface,#ffffff)] shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))]"
+      className="shared-select-fields lw-desktop-form fixed left-1/2 top-1/2 z-50 flex max-h-[90vh] w-[min(640px,94vw,var(--safe-w))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[var(--radius-card,12px)] bg-[var(--color-surface,#ffffff)] shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))]"
       header={<DialogHeader title={title} description={fit ? "" : "Saved through Leadwright."} />}
     >
       <form className="flex min-h-0 flex-1 flex-col" onSubmit={(e) => e.preventDefault()}>
         <div className="flex min-h-0 flex-1 flex-col">
           <ModalScrollBody className="max-h-full gap-2">{children}</ModalScrollBody>
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--color-border,#e0dbd4)] px-4 py-3">{footer}</div>
+        <div className="lw-desktop-form-footer flex flex-wrap items-center justify-end gap-2 border-t border-[var(--color-border,#e0dbd4)] px-4 py-3">{footer}</div>
       </form>
     </FormDialog>
   );

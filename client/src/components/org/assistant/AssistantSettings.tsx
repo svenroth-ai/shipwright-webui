@@ -90,11 +90,16 @@ function StageSwitch({ view }: { view: AssistantPageView }) {
         <SegmentedControl
           label="Stage"
           testId="assistant-stage"
+          className="assistant-stage"
           manual
           disabled={save.isPending}
           value={view.stage}
           onChange={pick}
-          options={STAGES.map((stage) => ({ value: stage, label: pending === stage ? `${stage}…` : stage, testId: `assistant-stage-${stage}` }))}
+          options={STAGES.map((stage) => ({
+            value: stage,
+            label: <>{stage === view.stage && <span className="assistant-stage-check" aria-hidden="true">✓</span>}{pending === stage ? `${stage}…` : stage}</>,
+            testId: `assistant-stage-${stage}`,
+          }))}
         />
       </span>
       {confirming !== null ? (

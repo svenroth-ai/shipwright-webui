@@ -21,23 +21,16 @@ html[data-width="compact"] .assistant-col > :first-child { order: -1; }
 html[data-width="compact"] .assistant-setting { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 html[data-width="compact"] .assistant-setting-value { max-width: 100%; }
 
-.assistant-grid .org-panel { padding: 16px 0 0; gap: 0; }
-.assistant-grid .org-panel-h { padding: 0 16px 4px; }
-.assistant-grid .org-panel-h h2 {
-  color: var(--color-text); font-size: 17px; line-height: 24px; letter-spacing: normal; text-transform: none;
-}
-.assistant-grid .org-panel-sub { color: var(--color-muted); }
-.assistant-grid .org-panel > .org-card { color: inherit; }
-.assistant-reading .org-panel {
+.assistant-grid .org-panel {
   padding: 16px 12px 12px;
   gap: 8px;
   background: rgb(53 45 37 / .76);
   border-color: rgb(255 255 255 / .34);
 }
-.assistant-reading .org-panel-h { padding-inline: 4px; }
-.assistant-reading .org-panel-h h2 { color: #fff; }
-.assistant-reading .org-panel-sub { color: #f1eae1; }
-.assistant-reading :is(.org-panel > .org-card, .assistant-wait-row) {
+.assistant-grid .org-panel-h { padding-inline: 4px; }
+.assistant-grid .org-panel-h h2 { color: #fff; font-size: 17px; line-height: 24px; letter-spacing: normal; text-transform: none; }
+.assistant-grid .org-panel-sub { color: #f1eae1; }
+.assistant-grid :is(.org-panel > .org-card, .assistant-wait-row) {
   --color-surface: #fcfbf8;
   --color-text: #1c1917;
   --color-muted: #57534e;
@@ -53,21 +46,21 @@ html[data-width="compact"] .assistant-setting-value { max-width: 100%; }
   color: var(--color-text);
   border-color: var(--color-border);
 }
-.assistant-reading .org-card .ax-btn2 { background: var(--color-surface); color: var(--color-text); }
-.assistant-reading .org-card .ax-btn2:hover { background: var(--color-muted-bg); }
-.assistant-controls .org-panel { --color-border: #81786f; }
-.assistant-controls .org-panel > .org-card { background: #37332f; border: 0; }
+.assistant-grid .org-card .ax-btn2 { background: var(--color-surface); color: var(--color-text); }
+.assistant-grid .org-card .ax-btn2:hover { background: var(--color-muted-bg); }
+.assistant-grid .org-card > .lw-form-surface { --color-border: #81786f; }
+.assistant-grid .org-card > .lw-form-surface .org-fieldset { background: #3a3632; }
 .assistant-grid .org-card:is(.org-rows, .settings-rows) > * + * { border-top-color: var(--color-border); }
 .assistant-grid .org-card a { color: var(--link); }
 .assistant-grid .org-card a:hover { color: var(--link-hover); }
 .assistant-grid .ax-state.is-idle { background: var(--color-surface); color: var(--color-muted); border-color: var(--color-border); }
 @media (forced-colors: none) {
-  .assistant-grid .org-panel [data-testid="assistant-stage"] { background: var(--lw-field); }
-  .assistant-grid [data-testid="assistant-stage"] .sw-seg-item { color: var(--color-muted); }
-  .assistant-grid [data-testid="assistant-stage"] .sw-seg-item[aria-checked="true"] {
-    background: var(--color-muted-bg);
-    color: var(--color-text);
-    box-shadow: inset 0 0 0 1px var(--field-line);
+  .assistant-grid .assistant-stage { background: #efebe5; }
+  .assistant-grid .assistant-stage .sw-seg-item { gap: 4px; color: #44403c; }
+  .assistant-grid .assistant-stage .sw-seg-item[aria-checked="true"] {
+    background: #0b6b5f;
+    color: #fff;
+    font-weight: 700;
   }
 }
 .assistant-job .assistant-job-main { color: var(--color-muted); }
@@ -94,7 +87,7 @@ html[data-width="compact"] .assistant-job-main { flex-basis: 100%; }
   .assistant-setting-value { grid-column: 1; grid-row: 2; }
   .assistant-setting > button { grid-column: 2; grid-row: 1 / span 2; }
 }
-.assistant-reading .org-panel > [role="list"]:has(.assistant-wait-row) { padding: 0; }
+.assistant-grid .org-panel > [role="list"]:has(.assistant-wait-row) { padding: 0; }
 .assistant-grid .assistant-wait-row.rowc { color: var(--color-text); background: var(--color-surface); }
 .assistant-grid .assistant-wait-row.rowc .rowc-card { background: var(--color-surface); border-color: var(--color-border); box-shadow: none; }
 .assistant-grid .assistant-wait-row :is(.rowc-title, .inbox-row-title) { color: var(--color-text); font-weight: 600; }

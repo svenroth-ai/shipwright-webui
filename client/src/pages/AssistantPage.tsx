@@ -64,14 +64,14 @@ function AssistantBody({ view }: { view: AssistantPageView }) {
     <>
       <div className="assistant-columns">
         <div className="assistant-grid">
-          <div className="assistant-col assistant-reading">
+          <div className="assistant-col">
             <AssistantJob view={view} />
             <AssistantWaiting id={view.id} />
             <AssistantDoingNow id={view.id} />
             <AssistantLearned id={view.id} skill={view.skill} />
             <AssistantFinished view={view} />
           </div>
-          <div className="assistant-col assistant-controls">
+          <div className="assistant-col">
             <AssistantSettings view={view} />
             <ObservationScopeLink id={view.id} stage={view.stage} />
             <AssistantCommunication id={view.id} stage={view.stage} />
@@ -127,7 +127,7 @@ export default function AssistantPage() {
   const [panel, setPanel] = useState<HTMLElement | null>(null);
 
   return (
-    <div className="flex h-full flex-col bg-[var(--color-bg)]" data-testid="assistant-page">
+    <div className="assistant-page flex h-full flex-col bg-[var(--color-bg)]" data-testid="assistant-page">
       <PageHead
         title={page.data?.name ?? known?.name ?? "Assistant"}
         sub={page.data ? subline(page.data) : undefined}

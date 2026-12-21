@@ -13,6 +13,7 @@ import { guardedLeadsRoot, removeLeadsPath } from "../helpers/leads-home-guard";
 import { LEADWRIGHT_STATE_FILE, leadwrightStateJson } from "../helpers/leadwright-state";
 import { touchSwipe } from "../helpers/inbox-swipe";
 import { measure } from "../helpers/touch-measure";
+import { cleanupProject, cleanupTaskCwd, seedProject, seedTask } from "../helpers/fixtures";
 
 const LEADS_ROOT = guardedLeadsRoot();
 const SHOTS = process.env.SW_SHOT_DIR;
@@ -68,6 +69,9 @@ async function open(browser: Browser, size: Size, name: keyof typeof PAGES, scre
         scenarios: [{ id: "SCN-1", text: "Draft notes when a release is ready." }],
         nonGoals: [{ id: "NG-1", text: "Never publish or deploy a release." }] },
     } }));
+    await page.route(/\/api\/org\/assistants\/wake-options(?:\?|$)/, (route) => route.fulfill({ json: { options: [
+      { type: "task_done", from: null, label: "When a task is done", sourceStatus: null },
+    ] } }));
     await page.route("**/api/org/leads/planner/messages", (route) => route.fulfill({ json: { messages: [], total: 0 } }));
     await page.route("**/api/org/leads/planner/learnings/list", (route) => route.fulfill({ json: {
       lines: [], unfolded: 0, listHash: "0123456789abcdef", remind: false,
@@ -116,15 +120,21 @@ test.describe("org on phone, tablet and desktop", () => {
           await expect(page.getByTestId("org-chart")).toHaveCSS("background-color", "rgba(53, 45, 37, 0.76)");
           await expect(page.getByTestId("org-chart-node").first()).toHaveCSS("color", "rgb(28, 25, 23)");
           await expect(page.getByTestId("lead-card").first()).toHaveCSS("background-color", "rgb(252, 251, 248)");
-          if (size !== "390") await expect(page.locator(".org-ground")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+          if (size !== "390") await expect(page.locator(".org-ground")).toHaveCSS("background-color", "rgba(0, 0, 0, 0.1)");
         }
         if (name === "assistant") {
           const job = page.getByTestId("assistant-job");
           await expect(job.locator(".org-card")).toHaveCSS("background-color", "rgb(252, 251, 248)");
           await expect(job.getByTestId("assistant-skill-edit")).toHaveCSS("color", "rgb(28, 25, 23)");
           await expect(page.getByText(/Discuss has none to open/)).toHaveCSS("color", "rgb(87, 83, 78)");
-          await expect(page.getByTestId("assistant-settings").locator(".settings-rows")).toHaveCSS("background-color", "rgb(55, 51, 47)");
-          if (size !== "390") await expect(page.locator(".org-ground")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+          await expect(page.getByTestId("assistant-settings").locator(".settings-rows")).toHaveCSS("background-color", "rgb(252, 251, 248)");
+          await expect(page.getByTestId("assistant-observation-access").locator(".org-card")).toHaveCSS("background-color", "rgb(252, 251, 248)");
+          const stage = page.getByRole("radio", { name: "proposes", checked: true });
+          await expect(stage).toHaveCSS("background-color", "rgb(11, 107, 95)");
+          await expect(stage).toHaveCSS("color", "rgb(255, 255, 255)");
+          await stage.scrollIntoViewIfNeeded();
+          await expect(stage.locator(".assistant-stage-check")).toBeVisible();
+          if (size !== "390") await expect(page.locator(".org-ground")).toHaveCSS("background-color", "rgba(0, 0, 0, 0.1)");
         }
         expect(await overflow(page), `${name} overflow`).toEqual([]);
         expect(await clippedLabels(page), `${name} clipped`).toEqual([]);
@@ -283,12 +293,45 @@ test.describe("org on phone, tablet and desktop", () => {
   });
 
   // @covers FR-01.71
+  test("desktop form design references @modal-reference", async ({ browser, request }) => {
+    test.skip(!SHOTS, "SW_SHOT_DIR not set");
+    const project = await seedProject(request, { name: "Studio", adopted: true });
+    const task = await seedTask(request, { title: "Prepare release notes", projectId: project.projectId, cwd: project.path });
+    const context = await browser.newContext(SIZES["1440"]);
+    try {
+      const page = await context.newPage();
+      const photo = (name: string) => page.screenshot({ path: path.join(SHOTS!, `1440-reference-${name}.png`), animations: "disabled" });
+      await page.goto("/");
+      await page.getByTestId("create-menu-cascade-trigger").click();
+      await page.getByTestId(`create-menu-cascade-project-${project.projectId}`).click();
+      await page.getByTestId(`create-menu-cascade-action-${project.projectId}-new-task`).press("Enter");
+      await expect(page.getByTestId("new-issue-modal-new-task")).toBeVisible();
+      await photo("new-task");
+
+      await page.goto(`/tasks/${task.taskId}`);
+      await page.getByTestId("task-detail-menu-trigger").click();
+      await page.getByTestId("task-detail-menu-edit-task").click();
+      await expect(page.getByTestId("edit-task-title-input")).toHaveValue("Prepare release notes");
+      await photo("edit-task");
+
+      await page.goto("/wizard/new");
+      await expect(page.getByTestId("intent-wizard")).toBeVisible();
+      await photo("start-intent");
+    } finally {
+      await context.close();
+      await cleanupTaskCwd(request, task);
+      await cleanupProject(request, project);
+    }
+  });
+
+  // @covers FR-01.71
   test("review screenshots @review-shots", async ({ browser }) => {
     test.skip(!SHOTS, "SW_SHOT_DIR not set");
     test.setTimeout(240_000);
     mkdirSync(SHOTS!, { recursive: true });
     const shot = (page: Page, name: string) => page.screenshot({ path: path.join(SHOTS!, `${name}.png`) });
-    for (const size of Object.keys(SIZES) as Size[]) {
+    const widths: Size[] = process.env.SW_REVIEW_DESKTOP_ONLY ? ["1440"] : Object.keys(SIZES) as Size[];
+    for (const size of widths) {
       if (size === "390" || size === "1440") {
         const reference = await browser.newContext(SIZES[size]);
         const referencePage = await reference.newPage();
@@ -313,6 +356,11 @@ test.describe("org on phone, tablet and desktop", () => {
         if (name === "assistant") await expect(page.getByText("Prepare clear release notes for the studio.")).toBeVisible();
         if (name === "org") await expect(page.getByText("Leadwright is running.")).toBeVisible();
         await shot(page, `${size}-${name}`);
+        if (name === "assistant") {
+          await page.getByTestId("assistant-stage").scrollIntoViewIfNeeded();
+          await shot(page, `${size}-assistant-settings`);
+          await page.locator(".org-ground").evaluate((ground) => { ground.scrollTop = 0; });
+        }
         // The same page with its scroller unrolled, so the whole content is on one picture.
         const height = await page.evaluate(() => {
           const s = [...document.querySelectorAll<HTMLElement>(".org-ground")][0];
@@ -335,8 +383,15 @@ test.describe("org on phone, tablet and desktop", () => {
       await a.page.waitForTimeout(500);
       await shot(a.page, `${size}-assistant-item`);
       await a.context.close();
-      const e = await open(browser, size, "assistant");
+      const e = await open(browser, size, "assistant", true);
       await e.page.getByTestId("assistant-edit-wakes").click();
+      if (size === "1440") {
+        const dialog = e.page.getByTestId("assistant-edit-dialog-wake-output");
+        await expect(dialog).toHaveCSS("background-color", "rgb(237, 234, 231)");
+        await expect(dialog.getByTestId("assistant-edit-save")).toBeInViewport();
+        await expect(dialog.getByRole("button", { name: "Cancel" })).toBeInViewport();
+        await expect(dialog.getByText(/Leadwright is not configured/)).toHaveCount(0);
+      }
       await e.page.waitForTimeout(500);
       await shot(e.page, `${size}-assistant-edit`);
       await e.context.close();
