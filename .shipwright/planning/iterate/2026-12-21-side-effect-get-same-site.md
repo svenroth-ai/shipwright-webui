@@ -2,7 +2,7 @@
 
 - **Run:** iterate-2026-12-21-side-effect-get-same-site
 - **Type:** bug (security) · **Complexity:** small (code review is mandatory: the change is one rule in front of every API read) · **Spec impact:** MODIFY FR-01.31 (network access profile)
-- **Status:** planned
+- **Status:** built, reviewed
 
 ## Problem and root cause
 
@@ -65,6 +65,10 @@ No route-by-route guard: a list of "reads with side effects" rots with the next 
 ## Known residuals
 
 - A browser sends no `Sec-Fetch-Site` to a plain-http address that is not this computer (for example a raw Tailscale IP). There this rule does not protect reads. The assistant routes carry a required client header for that case; extending that to every read is a larger client change and not part of this unit.
+
+- A link to a side-effect read that is opened from outside the browser (a desktop mail client, a chat app, a PDF reader) arrives as `none`, and a browser without Fetch Metadata sends no header: both pass. The lasting fix is the one this unit leaves out (side effects move to POST, or a required client header).
+- Content the WebUI renders on its own origin can still fire a read: an image in assistant or project markdown with an `/api/...` source (`MarkdownText.tsx`, `DocumentMarkdown.tsx`; the chat already turns images into links), or a link an agent prints and the operator opens from the terminal. No `Sec-Fetch-Site` rule can see this.
+- Behaviour change, accepted: an absolute `/api/...` link opened from a sandboxed HTML preview (`SmartViewer/HtmlRenderer.tsx`) or from another web site is now refused with 403. No WebUI workflow uses such a link.
 
 ## Out of scope
 

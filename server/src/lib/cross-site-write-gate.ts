@@ -107,7 +107,7 @@ export function decideCrossSiteWrite(method: string, headers: WriteRequestHeader
  */
 export const READ_EXEMPT_ROUTES = ["/api/external/projects/:projectId/designs/*"] as const;
 // The matchers are DERIVED from the list, so the list the test pins is the list the gate decides from.
-const READ_EXEMPT_MATCHERS = READ_EXEMPT_ROUTES.map((route) => new RegExp(`^${route.split("/").map((seg) => (seg === "*" ? ".+" : seg.startsWith(":") ? "[^/]+" : seg)).join("/")}$`));
+const READ_EXEMPT_MATCHERS = READ_EXEMPT_ROUTES.map((route) => new RegExp(`^${route.split("/").map((seg) => (seg === "*" ? ".+" : seg.startsWith(":") ? "[^/]+" : seg.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))).join("/")}$`));
 
 export function isReadExemptPath(path: string): boolean {
   if (/%(?:2f|5c|2e|00)/i.test(path) || path.includes("\\")) return false;
@@ -123,8 +123,7 @@ export function isReadExemptPath(path: string): boolean {
 export function decideCrossSiteRead(method: string, secFetchSite: string | undefined, path = ""): boolean {
   if (method !== "GET" && method !== "HEAD") return false;
   if (isReadExemptPath(path)) return false;
-  const site = secFetchSite;
-  return site !== undefined && site !== "" && site !== "same-origin" && site !== "none";
+  return secFetchSite !== undefined && secFetchSite !== "" && secFetchSite !== "same-origin" && secFetchSite !== "none";
 }
 
 function readHeaders(c: Context): WriteRequestHeaders {

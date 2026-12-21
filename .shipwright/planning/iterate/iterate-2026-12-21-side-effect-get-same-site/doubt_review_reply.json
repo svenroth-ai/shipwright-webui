@@ -1,0 +1,48 @@
+{
+ "stage": "doubt",
+ "gating": "advisory-must-address",
+ "reviewed_commit": "5cd58a0a0079924ab026c10167bcecc7d34b7e81",
+ "trigger": "security rule in front of every API read",
+ "doubts": [
+  {
+   "finding": "Same-origin injection gets past the read rule, and the spec's Known residuals does not name it. Assistant markdown rendered outside chat turns an image into a real <img>. An agent influenced by prompt injection (or any other transcript author) can write ![](/api/campaigns/<p>/<s>/readiness) or ![](/api/external/pr-status?url=...). The WebUI page then fires that GET by itself, with no click and with Sec-Fetch-Site: same-origin, so the side-effect routes the unit protects still run. Links that agents print, opened from the terminal (window.open from the WebUI page) or from markdown links, also arrive as same-origin.",
+   "severity": "low",
+   "file": "client/src/components/external/MarkdownText.tsx",
+   "line": 59,
+   "evidence": "REACT_MARKDOWN_COMPONENTS (lines 59-96) overrides code, p and a but not img. react-markdown's defaultUrlTransform keeps a root-relative /api/... src. Only the chat path replaces images with links (chatMarkdown.tsx:46-49, 'Images become links, so nothing is fetched'). DocumentMarkdown.tsx:205 renders <img src={resolved ?? src}> for project markdown files. openTerminalLink.ts:6 window.open(uri) runs from the WebUI's own origin. decideCrossSiteRead (cross-site-write-gate.ts:127) passes same-origin by design.",
+   "suggestion": "Add it to Known residuals (same-origin content injection is out of reach of a Sec-Fetch-Site rule). Optionally do in MarkdownText and DocumentMarkdown what chat already does: render an image whose src starts with /api/ as a link or blank it, unless it is a resolved project-file URL.",
+   "claim_under_doubt": "Same-origin injection gets past the read rule, and the spec's Known residuals does not name it. Assistant markdown rendered outside chat turns an image into a real <img>. An agent influenced by prompt injection (or any other transcript author) can write ![](/api/campaigns/<p>/<s>/readiness) or ![](/api/external/pr-status?url=...). The WebUI page then fires that GET by itself, with no click and with Sec-Fetch-Site: same-origin, so the side-effect routes the unit protects still run. Links that agents print, opened from the terminal (window.open from the WebUI page) or from markdown links, also arrive as same-origin.",
+   "disproof_attempt": "REACT_MARKDOWN_COMPONENTS (lines 59-96) overrides code, p and a but not img. react-markdown's defaultUrlTransform keeps a root-relative /api/... src. Only the chat path replaces images with links (chatMarkdown.tsx:46-49, 'Images become links, so nothing is fetched'). DocumentMarkdown.tsx:205 renders <img src={resolved ?? src}> for project markdown files. openTerminalLink.ts:6 window.open(uri) runs from the WebUI's own origin. decideCrossSiteRead (cross-site-write-gate.ts:127) passes same-origin by design.",
+   "what_would_resolve_it": "Add it to Known residuals (same-origin content injection is out of reach of a Sec-Fetch-Site rule). Optionally do in MarkdownText and DocumentMarkdown what chat already does: render an image whose src starts with /api/ as a link or blank it, unless it is a resolved project-file URL.",
+   "lens": "residual"
+  },
+  {
+   "finding": "Known residuals covers only plain-http hosts that send no header. It leaves out the second inherent hole: Sec-Fetch-Site: none is not only 'an address typed or a bookmark'. A link to http://localhost:3847/api/<side-effect GET> clicked in a native app (desktop mail client, Slack or Teams desktop, a PDF reader, an IDE) opens the browser with Sec-Fetch-Site: none. That is attacker-triggered and passes. The same holds for browsers without Fetch Metadata (they send no header).",
+   "severity": "low",
+   "file": ".shipwright/planning/iterate/2026-12-21-side-effect-get-same-site.md",
+   "line": 65,
+   "evidence": "Spec rule 2 (line 32) lets `none` pass as 'an address typed or a bookmark'. Known residuals (lines 65-67) names only the plain-http non-loopback case. decideCrossSiteRead returns false for 'none' and for an absent header.",
+   "suggestion": "Add one residual line: links opened from outside the browser and browsers without Fetch Metadata carry `none` or no header and pass. The lasting fix is the one the spec already puts out of scope (side effects move to POST, or a required client header on side-effect reads).",
+   "claim_under_doubt": "Known residuals covers only plain-http hosts that send no header. It leaves out the second inherent hole: Sec-Fetch-Site: none is not only 'an address typed or a bookmark'. A link to http://localhost:3847/api/<side-effect GET> clicked in a native app (desktop mail client, Slack or Teams desktop, a PDF reader, an IDE) opens the browser with Sec-Fetch-Site: none. That is attacker-triggered and passes. The same holds for browsers without Fetch Metadata (they send no header).",
+   "disproof_attempt": "Spec rule 2 (line 32) lets `none` pass as 'an address typed or a bookmark'. Known residuals (lines 65-67) names only the plain-http non-loopback case. decideCrossSiteRead returns false for 'none' and for an absent header.",
+   "what_would_resolve_it": "Add one residual line: links opened from outside the browser and browsers without Fetch Metadata carry `none` or no header and pass. The lasting fix is the one the spec already puts out of scope (side effects move to POST, or a required client header on side-effect reads).",
+   "lens": "residual"
+  }
+ ],
+ "failed_attacks": [
+  "A1 Design viewer subresources and nested screens/flows (relative URLs) all resolve below /designs/ and are exempt. The viewer feedback goes by postMessage, not by an /api read.",
+  "A2 DesignGateGallery thumbnails (sandbox=allow-scripts) load designScreenUrl, which is under the exempt prefix with each segment encoded; spaces, non-ASCII and '%' in names survive the matcher.",
+  "A3 SmartViewer HtmlRenderer srcdoc (opaque origin): images and CSS are inlined as data: URIs by the parent through same-origin fetches. The frame itself makes no /api request; only an authored absolute /api ref would now be refused, which is the intended behaviour.",
+  "A4 Terminal and chat WebSocket URLs are built from window.location.host (useChatSocket.ts:43-44, useTerminalSocket), so the handshake is same-origin through the Vite proxy and the https front. The terminal check already refused a cross-site Sec-Fetch-Site, so the read rule adds no new break for Firefox or Safari.",
+  "A5 Client base is the relative '/api' (lib/api.ts:3); EventSource uses API_BASE. No absolute :3847 URL or second origin in client code.",
+  "A6 Reminder mails link to <base>/inbox and /settings (compose.ts:118-130), which are not /api, so the SPA shell loads and then reads same-origin.",
+  "A7 Video (<video> plus range requests from the WebUI page), download links and window.open from the page are all same-origin initiators. PreviewButton opens the preview dev server, not /api.",
+  "A8 Leadwright and codextender reach the WebUI as programs without browser headers, so they pass.",
+  "B1 No other GET route, router or middleware matches /api/external/projects/:id/designs/* (grepped every app.get/use/route): only serve.ts:166. getProjectById is a pure lookup (external-routes-wiring.ts:94-108). The handler does stat, path guard, realpath guard and readFileSync; it writes nothing and spawns nothing.",
+  "B2 The matcher and the router see the same c.req.path (Hono getPath runs decodeURI, keeps %2F/%5C encoded, excludes the query). Case-sensitive on both sides. //, ., .., %2f, %5c, %2e, %00 and backslash are refused by the matcher (stricter than the router, fails closed). A trailing slash or an empty file part gets no exemption.",
+  "B3 /API/... (other letter case) matches neither the gate nor the route, so it falls through to static delivery; there is no route to reach.",
+  "B4 Redirect chains, <link rel=prefetch>, cross-site top-level navigations, and popups from sandboxed or opaque frames all carry cross-site, so they are refused.",
+  "B5 HEAD falls under the same rule as GET; OPTIONS and the write rules are unchanged; no non-/api GET route with side effects exists."
+ ],
+ "summary": "I attacked reversibility (none needed), boundary/contract (the matcher sees the same path as the Hono router; the exempt route has no side effects and nothing else handles its paths) and blast radius (every client read path, the WebSocket upgrades, sandboxed frames, mails, companions). I found no legitimate use that breaks, and the exemption opens nothing beyond static designs files. Two low doubts survived, both residuals the spec does not name: (1) same-origin injection, where assistant or project markdown renders a real <img src=/api/...>, or agent-printed links are opened from the WebUI page, so side-effect GETs still fire as same-origin; (2) links opened from native apps, and browsers without the header, arrive with `none` or no header and pass."
+}
