@@ -16,6 +16,7 @@ import { CHAT_LIMITS } from "./chat-limits.js";
 import type { CliAssistantBlock, CliEvent } from "./chat-protocol.js";
 import type { ChatSession } from "./chat-session.js";
 import { REQ_PREFIX } from "./chat-requests.js";
+import { TaskLinker } from "./chat-reducer-task.js";
 import type { ChatQuestion } from "./chat-types.js";
 
 export interface SessionSignal {
@@ -33,6 +34,7 @@ export class CliEventReducer {
   private readonly blockItem = new Map<string, string>();
   private readonly toolJson = new Map<string, string>();
   private fallbackIds = 0;
+  private readonly tasks = new TaskLinker();
 
   constructor(private readonly s: ChatSession) {}
 
@@ -50,6 +52,9 @@ export class CliEventReducer {
       case "permission_request": this.onRequest(ev); return null;
       case "control_response": this.onControlResponse(ev); return null;
       case "result": this.onResult(ev); return null;
+      case "task": this.tasks.apply(this.s, ev); return null;
+      case "background_tasks": this.s.st.setBackground(ev.tasks); return null;
+      case "activity": this.s.st.setActivity(ev.text); return null;
       case "diagnostic": this.s.noteUnknown(ev.reason, ev.sample); return null;
       case "ignored": return null;
     }
@@ -120,6 +125,12 @@ export class CliEventReducer {
     this.toolJson.clear();
     this.blockItem.clear();
     this.streamed.clear();
+  }
+
+  /** The session ended or restarted: no task link survives (R-10); a turn's end does not call this. */
+  endSession(): void {
+    this.tasks.clear();
+    this.reset();
   }
 
   private streamedOf(msg: string) {
@@ -202,6 +213,7 @@ export class CliEventReducer {
     this.s.expirePending(); // nothing can be answered once the turn is over
     this.reset();
     this.s.clearInterrupts();
+    this.s.st.setActivity(null); // a running task outlives its turn, what Claude says it is doing does not
     this.s.emit({ type: "turn_end", ok, subtype: ev.subtype, usage: ev.usage, costUsd: ev.costUsd, durationMs: ev.durationMs });
     this.s.setStatus("idle");
   }

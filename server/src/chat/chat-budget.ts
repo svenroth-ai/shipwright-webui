@@ -24,7 +24,7 @@ export function measure(i: ChatItem): number {
     case "notice":
       return bytes(i.text);
     case "tool":
-      return json(i.input) + bytes(i.result ?? "");
+      return json(i.input) + bytes(i.result ?? "") + bytes(i.task?.summary ?? ""); // what an agent returned counts like a tool result (R-12)
     case "permission":
       return json(i.input) + json(i.suggestions);
     case "question":
@@ -75,6 +75,7 @@ export class SessionBudget {
     const announced: { id: string; patch: Partial<ChatItem> }[] = [];
     const passes: ((i: ChatItem) => Partial<ChatItem> | null)[] = [
       (i) => (i.kind === "tool" && i.result !== undefined && i.result !== STUB_RESULT ? { result: STUB_RESULT, truncated: true } : null),
+      (i) => (i.kind === "tool" && i.task?.summary !== undefined && i.task.summary !== STUB_RESULT ? { task: { ...i.task, summary: STUB_RESULT }, truncated: true } : null),
       // A request that has been answered no longer needs its payload (the decision stays visible).
       (i) => ((i.kind === "permission" || i.kind === "plan" || i.kind === "question") && i.state !== "pending" && i.truncated !== true ? stubRequest(i) : null),
       (i) => ((i.kind === "user" || ((i.kind === "assistant_text" || i.kind === "thinking") && i.done)) && i.text !== STUB_TEXT ? { text: STUB_TEXT, truncated: true } : null),

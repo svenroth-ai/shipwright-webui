@@ -11,23 +11,22 @@
  */
 import { randomUUID } from "node:crypto";
 
-import { CHAT_LIMITS, clip, clipBytes } from "./chat-limits.js";
+import { CHAT_LIMITS, clipBytes } from "./chat-limits.js";
 import { assertNotClear } from "./chat-clear-check.js";
 import { CommandState } from "./chat-command-state.js";
+import { AcceptedIds } from "./chat-accepted-ids.js";
 import { ConfirmLedger } from "./chat-confirm.js";
 import { encodeInitialize, encodeInterrupt, encodeSetModel, encodeSetPermissionMode, encodeUserMessage, type CliEvent } from "./chat-protocol.js";
 import { answerQuestion, decidePermission, decidePlan } from "./chat-requests.js";
 import { CliEventReducer, type SessionSignal } from "./chat-reducer.js";
 import { SessionBudget } from "./chat-budget.js";
+import { SessionStatus, stoppedTaskPatches } from "./chat-session-status.js";
 import { checkMode, checkModel } from "./chat-value-check.js";
 import { ChatRefusal, isChatMode, type ChatEndReason, type ChatItem, type ChatMeta, type ChatMode, type ChatServerFrame, type ChatStatus } from "./chat-types.js";
 
 export type FrameListener = (frame: ChatServerFrame) => void;
 type Without<T, K extends string> = T extends unknown ? Omit<T, K> : never;
 type FrameBody = Without<Exclude<ChatServerFrame, { type: "error" }>, "seq">;
-
-/** How many accepted client ids a session remembers. */
-const ACCEPTED_IDS = 200;
 
 export class ChatSession {
   readonly items: ChatItem[] = [];
@@ -41,11 +40,12 @@ export class ChatSession {
   private readonly ledger = new ConfirmLedger((id) => { const i = this.byId.get(id); if (i?.kind === "user" && i.queued) this.patch(id, { queued: false }); });
   /** The session id the task is bound to; a start line with another one ends the chat (E-7). */
   boundSessionId: string | null = null;
-  /** Client ids of the sends this session accepted (the last ACCEPTED_IDS): a send with a known id is a duplicate (D-1). */
-  private readonly acceptedIds = new Set<string>();
+  private readonly accepted = new AcceptedIds();
   private seq = 0;
   private readonly budget = new SessionBudget();
   private diagnosticItems = 0;
+  /** Activity text, background tasks and the unknown-line kinds (chat-session-status.ts). */
+  readonly st = new SessionStatus(() => this.emit({ type: "status", meta: this.meta() }));
   private status: ChatStatus = "idle";
   private model: string | null = null;
   private mode: ChatMode | null = null;
@@ -58,7 +58,7 @@ export class ChatSession {
 
   // ---- meta, frames --------------------------------------------------------------------------
   meta(): ChatMeta {
-    return { taskId: this.taskId, status: this.status, model: this.model, mode: this.mode, sessionId: this.sessionId, unknownLines: this.unknownLines, ...(this.endedReason ? { endedReason: this.endedReason } : {}) };
+    return { taskId: this.taskId, status: this.status, model: this.model, mode: this.mode, sessionId: this.sessionId, unknownLines: this.unknownLines, ...this.st.forMeta(), ...(this.endedReason ? { endedReason: this.endedReason } : {}) };
   }
 
   get currentSeq(): number { return this.seq; }
@@ -159,9 +159,10 @@ export class ChatSession {
 
   noteUnknown(reason: string, sample: string): void {
     this.unknownLines++;
-    if (this.diagnosticItems < CHAT_LIMITS.diagnosticItems) {
+    const notice = this.diagnosticItems < CHAT_LIMITS.diagnosticItems ? this.st.noticeFor(reason, sample) : null; // one quiet line per kind of status line (E-8)
+    if (notice) {
       this.diagnosticItems++;
-      this.addNotice(`The CLI sent something this version does not understand (${clip(reason, 80)}): ${clip(sample, 120)}`, "warn");
+      this.addNotice(notice.text, notice.level);
     } else this.emit({ type: "status", meta: this.meta() });
   }
 
@@ -196,15 +197,12 @@ export class ChatSession {
   feed(ev: CliEvent): SessionSignal | null { return this.reducer.handle(ev); }
 
   // ---- the user's side: each returns the stdin line the manager writes ----------------------------
-  hasAccepted(clientId: string): boolean { return this.acceptedIds.has(clientId); }
+  hasAccepted(clientId: string): boolean { return this.accepted.has(clientId); }
 
   addUserMessage(text: string, imagePaths: string[] = [], clientId?: string): string {
     this.assertLive();
     assertNotClear(text, this.cmds.clearNames); // the second line of E-8: nothing reaches the CLI that clears the conversation
-    if (clientId) {
-      this.acceptedIds.add(clientId);
-      if (this.acceptedIds.size > ACCEPTED_IDS) this.acceptedIds.delete(this.acceptedIds.values().next().value as string); // oldest first
-    }
+    if (clientId) this.accepted.add(clientId);
     const clean = text.trim();
     const names = imagePaths.map((p) => p.replace(/^.*[\\/]/, ""));
     const id = `u-${randomUUID()}`;
@@ -272,6 +270,7 @@ export class ChatSession {
     this.status = next;
     this.endedReason = undefined;
     this.controls.clear();
+    this.reducer.endSession();
     this.emit({ type: "status", meta: this.meta() });
   }
 
@@ -284,7 +283,9 @@ export class ChatSession {
       if ((i.kind === "assistant_text" || i.kind === "thinking") && !i.done) this.patch(i.id, { done: true });
     }
     this.clearQueued();
-    this.reducer.reset();
+    for (const p of stoppedTaskPatches(this.items)) this.patch(p.id, p.patch); // a task cannot outlive its session
+    this.reducer.endSession();
+    this.st.endSession();
     this.endedReason = reason;
     if (detail) this.addNotice(detail, reason === "closed" || reason === "task_closed" || reason === "stopped" || reason === "server_shutdown" || reason === "idle_timeout" || reason === "made_room" || reason === "task_taken" ? "info" : "error");
     this.status = "ended";

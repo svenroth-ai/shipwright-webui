@@ -204,3 +204,13 @@ html[data-kbd-open] .chat-dock { padding-bottom: 8px; }
 @media (max-width: 1023px) {
   .on-photo .mission-panel > .mc-chat-place { width: 100%; min-width: 0; flex: 1; }
 }
+
+/* ── what runs now: agents and background shells (AC-8, AC-10); static, no timer ── */
+.chat-running { list-style: none; margin: 0; padding: 6px 16px; display: grid; gap: 2px; border-top: 1px solid var(--chat-line); background: var(--chat-dock); font-size: 12px; color: var(--chat-muted); min-width: 0; }
+.chat-running-item { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.chat-running-item > svg { flex-shrink: 0; color: var(--chat-faint); }
+.chat-running-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-task-result { white-space: normal; font-family: inherit; font-size: 14px; }
+.chat-task-result .chat-text { margin: 0; }
+.chat-task-result .chat-text + .chat-text { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--chat-line-strong); }
+.chat-task-progress { color: var(--chat-faint); }

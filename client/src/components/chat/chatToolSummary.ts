@@ -22,6 +22,7 @@ const TOOLS: Record<string, ToolWords> = {
   WebFetch: { category: "web", running: "Fetching", done: "Fetched", field: "url" },
   WebSearch: { category: "web", running: "Searching the web for", done: "Searched the web for", field: "query" },
   Task: { category: "agent", running: "Running a sub-agent:", done: "Ran a sub-agent:", field: "description" },
+  Agent: { category: "agent", running: "Running a sub-agent:", done: "Ran a sub-agent:", field: "description" },
   TodoWrite: { category: "plan", running: "Updating the task list", done: "Updated the task list", field: "" },
 };
 
@@ -43,11 +44,11 @@ export function toolCategory(name: string): Category {
 }
 
 /** "Reading app.ts" while it runs, "Read app.ts" when done, "Used Foo" for a tool this screen does not know. */
-export function toolLine(tool: Pick<Tool, "name" | "input" | "status">): string {
+export function toolLine(tool: Pick<Tool, "name" | "input" | "status" | "task">): string {
   const words = TOOLS[tool.name];
   if (!words) return tool.status === "running" ? `Using ${tool.name}` : `Used ${tool.name}`;
   const verb = tool.status === "running" ? words.running : words.done;
-  const raw = words.field ? tool.input[words.field] : undefined;
+  const raw = tool.task?.description ? tool.task.description : words.field ? tool.input[words.field] : undefined; // the CLI's own description of the task wins
   if (typeof raw !== "string" || raw === "") return verb;
   const target = words.category === "read" || words.category === "edit" ? baseName(raw) : clip(raw);
   return `${verb} ${target}`;

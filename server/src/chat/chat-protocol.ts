@@ -16,7 +16,10 @@
  */
 import { CHAT_LIMITS, clip } from "./chat-limits.js";
 import { readTerminalNames } from "./chat-commands.js";
+import { parseStatusSystem, type CliStatusEvent } from "./chat-protocol-status.js";
 import { isChatMode } from "./chat-types.js";
+
+export type { CliTaskPatch } from "./chat-protocol-status.js";
 
 type Json = Record<string, unknown>;
 
@@ -51,10 +54,11 @@ export type CliEvent =
   | { kind: "control_response"; requestId: string; ok: boolean; response: Json | null; error: string | null }
   | { kind: "result"; subtype: string; isError: boolean; usage: CliUsage; costUsd: number | null; durationMs: number | null; text: string | null; /** The `local_command` field of a result for a command answered without a model turn (compact, clear, ...). */ localCommand?: string | null }
   | { kind: "ignored"; reason: string }
-  | { kind: "diagnostic"; reason: string; sample: string };
+  | { kind: "diagnostic"; reason: string; sample: string }
+  | Exclude<CliStatusEvent, { kind: "diagnostic" | "ignored" }>;
 
 /** `system` subtypes the CLI is known to send besides `init`; they carry nothing the chat model needs. */
-const IGNORED_SYSTEM = new Set(["hook_started", "hook_response", "hook_progress", "status", "thinking_tokens", "background_tasks_changed", "api_retry", "task_started", "task_progress", "task_notification", "files_persisted", "session_title_changed"]);
+const IGNORED_SYSTEM = new Set(["hook_started", "hook_response", "hook_progress", "status", "thinking_tokens", "api_retry", "files_persisted", "session_title_changed", "permission_check_status", "post_turn_summary"]);
 
 const isObj = (v: unknown): v is Json => typeof v === "object" && v !== null && !Array.isArray(v);
 const str = (v: unknown): string | null => (typeof v === "string" ? v : null);
@@ -188,6 +192,10 @@ export function parseCliLine(line: string): CliEvent {
       if (m.subtype === "status" && str(m.permissionMode) !== null) return { kind: "mode_status", permissionMode: str(m.permissionMode) as string };
       if (m.subtype === "compact_boundary") return { kind: "compact_boundary" };
       if (m.subtype === "init") return { kind: "init", model: str(m.model), permissionMode: str(m.permissionMode), sessionId: str(m.session_id), capabilities: m.capabilities ?? null, terminalCommands: readTerminalNames(m.terminal_slash_commands) };
+      if (typeof m.subtype === "string") {
+        const status = parseStatusSystem(m.subtype, m, line);
+        if (status !== null) return status;
+      }
       return typeof m.subtype === "string" && IGNORED_SYSTEM.has(m.subtype) ? { kind: "ignored", reason: `system:${m.subtype}` } : diag(`unknown system subtype ${str(m.subtype) ?? "?"}`, line);
     case "stream_event":
       if (m.parent_tool_use_id) return { kind: "ignored", reason: "subagent stream" };
@@ -207,6 +215,8 @@ export function parseCliLine(line: string): CliEvent {
       return parseResult(m);
     case "rate_limit_event":
       return { kind: "ignored", reason: "rate_limit_event" };
+    case "tool_progress": // a heartbeat of a running tool; the chat shows tools by their own lines
+      return { kind: "ignored", reason: "tool_progress" };
     case "conversation_reset": // `/clear`: the session id changes with the next start line, which ends the chat (E-7)
       return { kind: "ignored", reason: "conversation_reset" };
     default:

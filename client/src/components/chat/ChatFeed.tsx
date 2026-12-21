@@ -14,10 +14,11 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { ArrowDown, Image as ImageIcon } from "lucide-react";
 
 import { useAutoScroll } from "../../hooks/useAutoScroll";
-import type { ChatItem } from "../../types/chatWire";
+import type { ChatBackgroundTask, ChatItem } from "../../types/chatWire";
 import { ChatActivity } from "./ChatActivity";
 import { ChatPlanCard } from "./ChatPlanCard";
 import { ChatQuestionCard } from "./ChatQuestionCard";
+import { ChatRunning } from "./ChatRunning";
 import { ChatText } from "./ChatText";
 import { buildFeed, type FeedRow } from "./chatGroups";
 import type { ImagePreviews } from "./chatImages";
@@ -69,6 +70,10 @@ interface Props {
   /** What the empty conversation says; the default invites a first question (E-16). */
   emptyHint?: string;
   previews: ImagePreviews;
+  /** What Claude Code says it is doing now; replaces the fixed working line. */
+  activity?: string | null;
+  /** Tasks the CLI lists as running in the background. */
+  background?: ChatBackgroundTask[];
   onAnswer: (id: string, answers: Record<string, string>) => void;
   onPlan: (id: string, decision: "approve" | "keep_planning") => void;
 }
@@ -94,7 +99,7 @@ function UserBubble({ item, previews }: { item: User; previews: ImagePreviews })
   );
 }
 
-function Row({ row, last, running, ready, previews, onAnswer, onPlan }: { row: FeedRow; last: boolean } & Omit<Props, "items" | "active" | "emptyHint">) {
+function Row({ row, last, running, ready, previews, onAnswer, onPlan }: { row: FeedRow; last: boolean } & Omit<Props, "items" | "active" | "emptyHint" | "activity" | "background">) {
   switch (row.type) {
     case "user": return <UserBubble item={row.item} previews={previews} />;
     case "text": return <div className="chat-row chat-row-text"><ChatText text={row.item.text} done={row.item.done} /></div>;
@@ -105,7 +110,7 @@ function Row({ row, last, running, ready, previews, onAnswer, onPlan }: { row: F
   }
 }
 
-export function ChatFeed({ items, running, ready, active, place, livePlace, emptyHint, previews, onAnswer, onPlan }: Props) {
+export function ChatFeed({ items, running, ready, active, place, livePlace, emptyHint, previews, activity, background, onAnswer, onPlan }: Props) {
   const scroller = useRef<HTMLDivElement | null>(null);
   const rows = useMemo(() => buildFeed(items), [items]);
   const lastItem = items[items.length - 1];
@@ -144,7 +149,7 @@ export function ChatFeed({ items, running, ready, active, place, livePlace, empt
     if (el && active && (before.place !== place || !before.active)) restorePosition(el, position.current);
   }, [place, active]);
   const lastRow = rows[rows.length - 1];
-  const showWorking = running && lastRow?.type !== "activity" && lastRow?.type !== "question" && lastRow?.type !== "plan";
+  const showWorking = running && (activity ? true : lastRow?.type !== "activity") && lastRow?.type !== "question" && lastRow?.type !== "plan"; // Claude's own words are shown even under a live activity line (AC 11)
 
   return (
     <div className="chat-feed-wrap">
@@ -156,9 +161,10 @@ export function ChatFeed({ items, running, ready, active, place, livePlace, empt
               <Row row={r} last={i === rows.length - 1} running={running} ready={ready} previews={previews} onAnswer={onAnswer} onPlan={onPlan} />
             </div>
           ))}
-          {showWorking && <div className="chat-working" data-testid="chat-working" role="status">Claude is working...</div>}
+          {showWorking && <div className="chat-working" data-testid="chat-working" role="status">{activity ? activity : "Claude is working..."}</div>}
         </div>
       </div>
+      <ChatRunning items={items} background={background} />
       {!isAtBottom && (
         <button type="button" className="chat-jump" onClick={scrollToBottom} data-testid="chat-jump">
           <ArrowDown size={14} aria-hidden="true" />Jump to latest

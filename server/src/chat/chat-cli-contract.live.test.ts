@@ -267,6 +267,40 @@ describe.skipIf(!liveTestsRequested())("LIVE: the claude CLI keeps the stream-js
     }
   }, TURN_MS + 10_000);
 
+  it("step 10c: an agent started by Claude reports task lines that parse, and the tool result carries what it returned", async () => { // @covers FR-01.86
+    const child = spawnChild(randomUUID(), "chat contract agent");
+    try {
+      const events = await child.turn("agent task", encodeUserMessage("Use the Agent tool exactly once to start a sub-agent whose only job is to reply with the single word ok. When it has answered, reply with the single word done."), (r) => {
+        if (r.toolName === "Agent" || r.toolName === "Task") return encodeAllow(r.requestId, r.input);
+        return denyUnexpected(r);
+      }, undefined, TURN_MS);
+      const tasks = child.events.filter((e): e is Extract<CliEvent, { kind: "task" }> => e.kind === "task");
+      expect(resultOf(events).subtype).toBe("success");
+      expect(tasks.some((t) => t.phase === "started" && t.toolUseId !== null && t.patch.type === "agent"), "a task_started line for an agent with its tool_use_id").toBe(true);
+      expect(tasks.some((t) => t.phase === "notification" || t.phase === "updated"), "a task_notification or task_updated line").toBe(true);
+      noDiagnostics(child);
+      record("agent-task", child, 0);
+    } finally {
+      child.kill();
+    }
+  }, TURN_MS + 10_000);
+
+  it("step 10d: a shell left running in the background is listed by background_tasks_changed", async () => { // @covers FR-01.86
+    const child = spawnChild(randomUUID(), "chat contract shell");
+    try {
+      await child.turn("background shell", encodeUserMessage("Start the command sleep 25 as a background shell with the Bash tool (run_in_background true). Then reply with the single word started and do nothing else."), (r) => {
+        if (r.toolName === "Bash" && JSON.stringify(r.input).includes("sleep")) return encodeAllow(r.requestId, r.input);
+        return denyUnexpected(r);
+      }, undefined, TURN_MS);
+      const lists = child.events.filter((e): e is Extract<CliEvent, { kind: "background_tasks" }> => e.kind === "background_tasks");
+      expect(lists.some((l) => l.tasks.some((t) => t.type === "shell")), "a background list that names a shell").toBe(true);
+      noDiagnostics(child);
+      record("background-shell", child, 0);
+    } finally {
+      child.kill();
+    }
+  }, TURN_MS + 10_000);
+
   it("step 11: the CLI exits on stdin EOF", async () => { // @covers FR-01.86
     main.endStdin();
     const code = await main.waitForExit(30_000);
