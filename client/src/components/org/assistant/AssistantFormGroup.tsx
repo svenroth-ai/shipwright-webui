@@ -1,8 +1,9 @@
 import { useId, type ComponentPropsWithoutRef } from "react";
 
 /** Keep the visible group name inside the fieldset's reading surface. */
-export function AssistantFormGroup({ title, className = "aw-fs", children, ...props }: ComponentPropsWithoutRef<"fieldset"> & {
+export function AssistantFormGroup({ title, className, children, ...props }: ComponentPropsWithoutRef<"fieldset"> & {
   title: string;
+  className: string;
 }) {
   const labelId = useId();
   return (

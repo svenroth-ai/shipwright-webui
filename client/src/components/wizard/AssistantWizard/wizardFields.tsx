@@ -49,7 +49,7 @@ export function WakeFields({
   const eventLabel = pickedOption ? `${pickedOption.label}${pickedOption.sourceStatus === "inactive" ? " (wakes on an inactive assistant)" : ""}` : picked?.label;
   const keepLabel = currentCron ? `Keep the current schedule (${currentCron})` : undefined;
   return (
-    <AssistantFormGroup title="When it runs">
+    <AssistantFormGroup className="aw-fs" title="When it runs">
       <label className="aw-row">
         <input type="radio" name="aw-wake" data-testid="assistant-wizard-wake-schedule" checked={answers.wakeKind === "schedule"} onChange={() => set({ wakeKind: "schedule" })} />
         <span>On a schedule</span>

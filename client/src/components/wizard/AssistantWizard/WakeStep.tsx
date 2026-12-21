@@ -31,10 +31,10 @@ export function WakeStep({ answers, dispatch }: { answers: AssistantWizardAnswer
     >
       <WakeFields answers={answers} set={set} options={options} />
 
-      <AssistantFormGroup title="What it delivers">
+      <AssistantFormGroup className="aw-fs" title="What it delivers">
         <OutputField answers={answers} set={set} />
       </AssistantFormGroup>
-      <AssistantFormGroup title="Stage and approval">
+      <AssistantFormGroup className="aw-fs" title="Stage and approval">
         <StageField answers={answers} set={set} />
         <p className="aw-muted">New assistants start in watches; you may start higher.</p>
         <ApproverField answers={answers} set={set} />

@@ -179,7 +179,7 @@ export function SettingsEditDialog({ group, view, onClose }: { group: SettingsGr
       fields = (
         <>
           <WakeFields answers={answers} set={set} options={options} currentCron={currentCron(base)} wrapSelectedLabels />
-          <AssistantFormGroup title="What it delivers">
+          <AssistantFormGroup className="aw-fs" title="What it delivers">
             <OutputField answers={answers} set={set} />
           </AssistantFormGroup>
         </>
