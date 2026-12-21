@@ -163,10 +163,14 @@ for (const width of [390, 820, 1180, 1440]) {
       const assistant = base + leadId;
       const acts = width === 1440;
       writeFileSync(path.join(leadsRoot, LEADWRIGHT_STATE_FILE), leadwrightStateJson({ [leadId]: { name: "Product Owner", stage: acts ? "acts" : "proposes" } }));
-      await page.route(base + "observation-sources**", (route) => route.fulfill({ json: {
-        projects: [project], incomplete: false, claude: [{ project, sessionId, at, title: "Launch preparation" }],
-        codex: [{ project, threadId: sessionId, at, rollout: "sessions/demo.jsonl", title: "Technical handover" }],
-      } }));
+      const catalogScopes: (string | null)[] = [];
+      await page.route(base + "observation-sources**", (route) => {
+        catalogScopes.push(new URL(route.request().url()).searchParams.get("assistant"));
+        return route.fulfill({ json: {
+          projects: [project], incomplete: false, claude: [{ project, sessionId, at, title: "Launch preparation" }],
+          codex: [{ project, threadId: sessionId, at, rollout: "sessions/demo.jsonl", title: "Technical handover" }],
+        } });
+      });
       let sources = { claude: { mode: "none" }, codex: { mode: "projects", projects: [project] } };
       let revision = 1;
       await page.route(assistant + "/observation-scope", (route) => {
@@ -200,7 +204,12 @@ for (const width of [390, 820, 1180, 1440]) {
       await expect(claude.getByText("No matching sessions.")).toBeVisible();
       await claude.getByRole("searchbox").fill("Launch");
       const namedSession = claude.getByRole("checkbox", { name: /Launch preparation/ });
-      await expect(namedSession).toBeVisible();
+      await namedSession.check();
+      const beforeRefresh = catalogScopes.length;
+      await scope.getByRole("button", { name: "Refresh sessions" }).click();
+      await expect.poll(() => catalogScopes.length).toBe(beforeRefresh + 1);
+      expect(catalogScopes.at(-1)).toBe(leadId);
+      await expect(namedSession).toBeChecked();
       await namedSession.evaluate((el) => el.scrollIntoView({ block: "center" }));
       await page.screenshot({ path: info.outputPath("session-picker-" + width + ".png"), animations: "disabled" });
       await claude.getByLabel("Sessions to observe").selectOption("none");

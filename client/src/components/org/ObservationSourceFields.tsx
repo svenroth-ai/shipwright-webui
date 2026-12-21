@@ -141,13 +141,13 @@ function SourceFields<T extends Session>({ label, value, set, projects, sessions
                   ? [...selectedSessions, grant as unknown as T] : selectedSessions.filter((s) => idOf(s) !== sessionId) });
               }} />
             <span>
-              {session.title && <strong className="block [overflow-wrap:anywhere]">{session.title}</strong>}
+              <strong className="block [overflow-wrap:anywhere]">{session.title || `Title unavailable · ${sessionId.slice(-8)}`}</strong>
               <ProjectName project={session.project} labels={labels} />
               <span className="org-meta flex min-w-0 flex-wrap gap-x-2 [overflow-wrap:anywhere]">
                 {date ? <time dateTime={date.dateTime}>{date.label}</time> : <span>{picked.has(sessionId) ? "Previously selected" : "Session date unavailable"}</span>}
                 {showSessionIds
                   ? <code aria-hidden="true">{sessionId}</code>
-                  : (!date || (timestampCounts.get(timeKey) ?? 0) > 1) && <code aria-hidden="true">{sessionId.slice(0, 8)}…{sessionId.slice(-8)}</code>}
+                  : session.title && (!date || (timestampCounts.get(timeKey) ?? 0) > 1) && <code aria-hidden="true">{sessionId.slice(0, 8)}…{sessionId.slice(-8)}</code>}
                 <span className="sr-only">{sessionId}</span>
               </span>
             </span>
@@ -227,11 +227,14 @@ export function ObservationSourceFields({ value, set, assistant, watcherFolders 
           {session !== undefined && <button type="button" className="btn-outline btn-row-level" onClick={() => { setSearch(""); setSession(undefined); }}>Show recent sessions</button>}
         </div>
       </div>
-      {catalog.isPending && <p role="status">Checking available sources…</p>}
-      {(catalog.isError || current?.incomplete === true) && <div className="org-actions">
-        <p role="status">{catalog.isError ? "Available sources could not be listed." : "The source list is incomplete."}</p>
-        <button type="button" className="btn-outline btn-row-level" disabled={catalog.isFetching} onClick={() => void catalog.refetch()}>Check again</button>
-      </div>}
+      {catalog.isFetching && <p role="status">Checking available sources…</p>}
+      <div className="org-actions">
+        <button type="button" className="btn-outline btn-row-level" disabled={catalog.isFetching}
+          onClick={() => void catalog.refetch()}>Refresh sessions</button>
+        {(catalog.isError || current?.incomplete === true) &&
+          <p role="status">{catalog.isError ? "Available sources could not be listed." : "The source list is incomplete."}</p>}
+      </div>
+      <p className="org-muted">Sessions are filtered by allowed folders. A title may be missing if the session moved to a different project.</p>
       <SourceFields label="Claude Code" value={value.claude} {...preferences("claude")} set={(claude) => updateSource({ ...value, claude }, "claude")} projects={current?.projects ?? []} labels={labels}
         sessions={current?.claude ?? []} idOf={(session) => session.sessionId} />
       <SourceFields label="Codex" value={value.codex} {...preferences("codex")} set={(codex) => updateSource({ ...value, codex }, "codex")} projects={current?.projects ?? []} labels={labels}

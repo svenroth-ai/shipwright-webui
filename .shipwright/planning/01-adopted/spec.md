@@ -1606,6 +1606,8 @@ write surface; gated, path-guarded, and concurrency-safe.
 
 ### FR-01.71 Organization overview for AI leads
 
+- (E) Given the operator opens Org before or after the first assistant is created, when the page renders, then setup, chart, roster and controls share a dark neutral surface. Given the operator refreshes sessions in either observation picker, when the catalogue reloads, then it uses the same read permissions and retains the current selection.
+
 - (E) Given setup is confirmed and no assistant state file exists, when the operator opens or reloads Command Center, then Org is offered on desktop, in mobile More and in the command palette, and Org welcomes them with a first assistant action. Before setup those destinations remain hidden. Consumers that require a chart still wait for a confirmed chart.
 - (E) Given an organisation is ready, when the operator starts a new assistant, then the first choice offers a watcher, a new skill or an existing skill. The watcher asks for explicit read folders and selected sessions or whole projects, an optional learning focus, a name, reporting and budget. Creating it uses the verified bundled Observer in Watches. Starting the daemon is an independent opt-in shown only when it is confirmed stopped.
 

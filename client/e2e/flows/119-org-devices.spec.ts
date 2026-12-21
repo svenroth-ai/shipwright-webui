@@ -96,6 +96,10 @@ test.describe("org on phone, tablet and desktop", () => {
       test.setTimeout(120_000);
       for (const name of Object.keys(PAGES) as (keyof typeof PAGES)[]) {
         const { context, page } = await open(browser, size, name);
+        if (name === "org") {
+          await expect(page.getByTestId("org-chart")).toHaveCSS("background-color", "rgb(35, 33, 30)");
+          await expect(page.getByTestId("lead-card").first()).toHaveCSS("background-color", "rgb(43, 40, 37)");
+        }
         expect(await overflow(page), `${name} overflow`).toEqual([]);
         expect(await clippedLabels(page), `${name} clipped`).toEqual([]);
         expect(await loneCards(page), `${name} cards on the photo`).toEqual([]);
@@ -194,7 +198,7 @@ test.describe("org on phone, tablet and desktop", () => {
     await page.keyboard.press("Escape");
     await page.getByTestId("org-chart-node").first().tap();
     await expect(page.getByTestId("assistant-waiting")).toBeVisible();
-    const edit = page.getByTestId("assistant-setting").locator('[data-testid^="assistant-edit-"]').first();
+    const edit = page.getByTestId("assistant-edit-wakes");
     await edit.tap();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toHaveClass(/sw-sheet/);
@@ -285,7 +289,7 @@ test.describe("org on phone, tablet and desktop", () => {
       await shot(a.page, `${size}-assistant-item`);
       await a.context.close();
       const e = await open(browser, size, "assistant");
-      await e.page.getByTestId("assistant-setting").locator('[data-testid^="assistant-edit-"]').first().click();
+      await e.page.getByTestId("assistant-edit-wakes").click();
       await e.page.waitForTimeout(500);
       await shot(e.page, `${size}-assistant-edit`);
       await e.context.close();

@@ -32,7 +32,9 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
         { id: "studio-fixture", name: "Studio project", path: project },
       ] } }));
       await page.route("**/api/org/assistants/read-folder-check", (route) => route.fulfill({ json: { access: "protected" } }));
+      let catalogReads = 0;
       await page.route("**/api/org/assistants/watcher-sources", (route) => {
+        catalogReads++;
         const granted = route.request().postDataJSON().protectedReadRoots.includes(project);
         return route.fulfill({ json: {
           projects: granted ? [project] : [], protectedProjects: granted ? [project] : [], incomplete: false,
@@ -61,8 +63,12 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
       await expect(org).toHaveCount(0);
       await page.goto("/org");
       await page.getByRole("radio", { name: /Local only/ }).check();
+      const setup = page.getByTestId("org-page-not-installed");
+      await expect(setup.locator(".org-card")).toHaveCSS("background-color", "rgb(35, 33, 30)");
+      await shot("setup-org");
       await page.getByRole("button", { name: "Set up Leadwright", exact: true }).click();
       await expect(page.getByRole("heading", { name: "Welcome to Org" })).toBeVisible();
+      await expect(page.getByTestId("org-first-assistant-panel")).toHaveCSS("background-color", "rgb(35, 33, 30)");
       await shot("empty-org");
       await page.goto(compact ? "/more" : "/projects");
       await expect(org).toBeVisible();
@@ -110,6 +116,10 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
       await expect(sources.getByText("Development review")).toHaveCount(0);
       await expect(sources.getByRole("checkbox", { name: /Release checklist/ })).toBeChecked();
       await search.fill("");
+      const beforeRefresh = catalogReads;
+      await sources.getByRole("button", { name: "Refresh sessions" }).click();
+      await expect.poll(() => catalogReads).toBe(beforeRefresh + 1);
+      await expect(sources.getByRole("checkbox", { name: /Release checklist/ })).toBeChecked();
       await shot("sources");
       if (compact) {
         await page.setViewportSize({ width, height: 480 });

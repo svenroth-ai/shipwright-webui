@@ -18,7 +18,7 @@
  * render only when `present`; absent keeps the named not-set-up state,
  * never an empty chart.
  *
- * Mobile app (FR-01.38): dark panels with light cards (org-panels.css). A
+ * Mobile app (FR-01.38): the Org landing page uses neutral dark surfaces. A
  * phone has a back arrow to More, keeps "New assistant" as a plus button in the
  * title bar and shows Activity and Last night above the chart.
  */
@@ -100,7 +100,7 @@ export default function OrgPage() {
           leads={roster.leads.map((l) => ({ leadId: l.leadId, name: l.name }))}
         />
       )}
-      <div className="org-ground flex-1 overflow-y-auto">
+      <div className="org-ground lw-form-surface flex-1 overflow-y-auto">
         <div className="page-container org-stack w-full">
           {phone && present ? (
             <div className="flex flex-wrap gap-2" data-testid="org-phone-tools">
