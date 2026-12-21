@@ -1,8 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { useState } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AssistantWizard } from "./AssistantWizard";
+import { WatcherSources } from "./WatcherSources";
+import type { ObservationSources } from "../../../lib/assistantWizardApi";
 
 const CHART = { version: 1, po: "you", leads: {} };
 type Route = { status: number; body: unknown };
@@ -64,23 +67,34 @@ describe("AssistantWizard — Watcher", () => {
     async function pickProject() {
       fireEvent.change(screen.getByLabelText("Add a folder by its full path"), { target: { value: folder } });
       fireEvent.click(screen.getByRole("button", { name: "Add folder" }));
-      const provider = await screen.findByRole("group", { name: "Codex" });
-      fireEvent.change(within(provider).getByRole("combobox"), { target: { value: "projects" } });
-      fireEvent.click(await within(provider).findByRole("checkbox", { name: /^work/ }));
+      next();
+      fireEvent.click(screen.getByRole("radio", { name: "Entire projects" }));
+      fireEvent.change(screen.getByRole("combobox", { name: "Filter by client" }), { target: { value: "codex" } });
+      fireEvent.click(await screen.findByRole("checkbox", { name: /^work/ }));
+      const approval = screen.getByRole("dialog", { name: "Confirm source change" });
+      fireEvent.click(within(approval).getByRole("button", { name: "Allow entire project" }));
     }
     await pickProject();
     expect(screen.getByTestId("assistant-wizard-next")).toBeEnabled();
+    fireEvent.click(screen.getByTestId("assistant-wizard-back"));
     fireEvent.click(screen.getByRole("button", { name: /Remove read folder/ }));
+    const accessChange = screen.getByRole("dialog", { name: "Change access?" });
+    fireEvent.click(within(accessChange).getByRole("button", { name: "Cancel" }));
+    next();
+    expect(screen.getByText("1 selected")).toBeVisible();
+    fireEvent.click(screen.getByTestId("assistant-wizard-back"));
+    fireEvent.click(screen.getByRole("button", { name: /Remove read folder/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove access and clear sources" }));
     expect(screen.getByTestId("assistant-wizard-next")).toBeDisabled();
     await pickProject();
+    next();
     const focus = screen.getByLabelText("Learning focus (optional)");
     fireEvent.change(focus, { target: { value: "Release\u2028review" } });
     expect(screen.getByTestId("assistant-wizard-next")).toBeDisabled();
     fireEvent.change(focus, { target: { value: "Release review" } });
-    next();
     fireEvent.click(screen.getByTestId("assistant-wizard-back"));
-    expect(screen.getByLabelText("Learning focus (optional)")).toHaveValue("Release review");
     next();
+    expect(screen.getByLabelText("Learning focus (optional)")).toHaveValue("Release review");
     fireEvent.change(screen.getByLabelText("Name", { exact: true }), { target: { value: "Release Watcher" } });
     expect(await screen.findByText(/Leadwright is running and will pick up the assistant/)).toBeVisible();
     expect(screen.queryByText(/Start Leadwright after saving/)).not.toBeInTheDocument();
@@ -96,4 +110,52 @@ describe("AssistantWizard — Watcher", () => {
     } });
     expect(calls.some(({ url }) => url.includes("skill-check"))).toBe(false);
   });
+});
+it("searches scoped sources and confirms replacements without losing the other client", async () => { // @covers FR-01.71
+  const folder = "C:/synthetic/studio";
+  const sessionId = "12345678-1234-4123-8123-123456789abc";
+  const threadId = "12345678-1234-4123-8123-123456789fed";
+  const at = "2026-12-20T08:00:00Z";
+  const calls = stubFetch({
+    "GET /api/projects": { status: 200, body: { data: [] } },
+    "POST /api/org/assistants/watcher-sources": { status: 200, body: { projects: [folder], incomplete: true,
+      claude: [{ sessionId, project: folder, at, title: "Planning" }, { sessionId: threadId, project: folder, at: "2026-12-20T08:00:42Z", title: "Planning" }],
+      codex: [{ threadId, project: folder, at, rollout: "sessions/synthetic.jsonl" }] } },
+  });
+  function TestPicker() {
+    const [value, set] = useState<ObservationSources>({
+      claude: { mode: "projects", projects: [folder] },
+      codex: { mode: "none" },
+      modes: { claude: { learnFromMe: false, followWork: true } },
+    });
+    return <><WatcherSources folders={{ readRoots: [folder], protectedReadRoots: [] }} value={value} set={set} />
+      <output data-testid="selection">{JSON.stringify(value)}</output></>;
+  }
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><TestPicker /></MemoryRouter></QueryClientProvider>);
+  const first = await screen.findByRole("checkbox", { name: /Planning.*56789abc/ });
+  expect(screen.getByRole("checkbox", { name: /Planning.*56789fed/ })).toBeVisible();
+  fireEvent.click(screen.getByRole("checkbox", { name: /Unnamed session.*56789fed/ }));
+  fireEvent.click(first);
+  expect(screen.getByText(/replaces your whole-project selection/)).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "other" } });
+  expect(screen.queryByRole("dialog", { name: "Confirm source change" })).toBeNull();
+  expect(screen.getByText(/No matching sessions/)).toBeVisible();
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: sessionId } });
+  fireEvent.click(screen.getByRole("button", { name: "Find session by ID" }));
+  const exact = await screen.findByRole("checkbox", { name: /Planning/ });
+  fireEvent.click(exact);
+  fireEvent.click(screen.getByRole("button", { name: "Replace selection" }));
+  const selection = () => JSON.parse(screen.getByTestId("selection").textContent ?? "");
+  expect(selection()).toMatchObject({
+    claude: { mode: "sessions", sessions: [{ sessionId, project: folder }] },
+    codex: { mode: "sessions", sessions: [{ threadId, project: folder }] },
+  });
+  expect(selection().claude.sessions[0]).not.toHaveProperty("title");
+  expect(calls.some(({ init }) => JSON.parse(String(init?.body ?? "{}")).session === sessionId)).toBe(true);
+  expect(screen.getByText("The source list is incomplete.")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Check again" }));
+  fireEvent.click(screen.getByText("Review selection (2)"));
+  fireEvent.click(screen.getByRole("button", { name: "Clear selection" }));
+  expect(selection()).toEqual({ claude: { mode: "none" }, codex: { mode: "none" } });
 });

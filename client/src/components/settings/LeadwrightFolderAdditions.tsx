@@ -30,7 +30,7 @@ export function LeadwrightFolderAdditions() {
   const invalid = save.error instanceof ApiError && save.error.status === 400 && save.error.code === "invalid_setup";
   const unknown = (save.isError && !invalid && !accessLost) || save.data?.findings.includes("setup-call-failed") === true;
   const busy = status.isFetching || save.isPending;
-  return <div className="settings-surface">
+  return <div className="settings-surface lw-form-surface">
     <form className="org-form" aria-label="Add skill and project folders" onSubmit={(event) => {
       event.preventDefault();
       if (canAdd && additions && !busy && !unknown) save.mutate({ skillRoots, projectIds, projectFolders: folders });

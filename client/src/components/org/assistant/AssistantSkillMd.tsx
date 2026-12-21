@@ -59,7 +59,7 @@ export function AssistantSkillMd({ assistantId, skill }: { assistantId: string; 
         <FilePen size={14} aria-hidden="true" /> Edit SKILL.md
       </button>
       {source && (
-        <MarkdownEditorDialog
+        <MarkdownEditorDialog leadwright
           open
           onOpenChange={(next) => !next && setSource(null)}
           source={source}

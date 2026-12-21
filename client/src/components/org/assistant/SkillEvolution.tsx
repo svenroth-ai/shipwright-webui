@@ -120,7 +120,7 @@ function SkillEvolutionDialog({ id, skill, learning, words, close }: {
   const undo = decision?.action === "rollback";
   const showOwners = view && (view.draft || view.current);
   const closeButton = <button type="button" className={button} disabled={busy} onClick={close}>Close</button>;
-  return <FormDialog open fit onOpenChange={(next) => { if (!next && !busy) close(); }}
+  return <FormDialog ground="leadwright" open fit onOpenChange={(next) => { if (!next && !busy) close(); }}
     className="skill-dialog fixed left-1/2 top-1/2 z-50 flex max-h-[90dvh] w-[min(38rem,calc(100%-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl bg-white shadow-xl"
     testId="skill-evolution" title={preparing ? "Improve this skill" : view?.draft ? "Suggested change" : "Skill changes"}
     subtitle={preparing ? "See how this learning could improve the way your assistant works." :
@@ -168,7 +168,7 @@ function SkillEvolutionDialog({ id, skill, learning, words, close }: {
         {(error || view?.message) && <button type="button" className={button} disabled={busy} onClick={load}>Refresh</button>}
       </div>}
     </div>
-    <ConfirmDialog tone={undo ? "danger" : "primary"} open={decision !== undefined} testId="skill-evolution-confirm"
+    <ConfirmDialog leadwright tone={undo ? "danger" : "primary"} open={decision !== undefined} testId="skill-evolution-confirm"
       title={undo ? "Undo the last change?" : "Update this skill?"}
       text={decision && <><strong className="skill-confirm-title">{decision.version.title}</strong>
         {audience(decision.affected)} and anyone else using this skill will {undo ? "go back to the previous way of working" : "use this change"} in new sessions.</>}

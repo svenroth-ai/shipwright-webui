@@ -185,7 +185,7 @@ describe("organisation controls", () => {
     expect(screen.getByRole("checkbox", { name: "Registered Alpha C:/elsewhere/Alpha" })).toBeVisible();
     fireEvent.change(mode, { target: { value: "sessions" } });
     expect(screen.queryByText("12345678…56789abc")).not.toBeInTheDocument();
-    const times = screen.getAllByText("Dec 16, 2026, 09:30:00");
+    const times = screen.getAllByText("Dec 16, 2026, 09:30");
     expect(times).toHaveLength(3);
     expect(times[0]).toHaveAttribute("datetime", "2026-12-16T09:30:00");
     expect(screen.getByText("Session date unavailable")).toBeVisible();

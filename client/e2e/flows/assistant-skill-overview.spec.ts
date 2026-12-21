@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
+import { contrastRatio } from "../helpers/contrast";
 import { guardedLeadsRoot, removeLeadsPath } from "../helpers/leads-home-guard";
 import { LEADWRIGHT_STATE_FILE, leadwrightStateJson } from "../helpers/leadwright-state";
 import { overflow } from "../helpers/settings-measure";
@@ -60,12 +61,48 @@ for (const [width, height, touch] of sizes) {
       await expect(panel.getByText("Group changes by what users can do.")).toBeVisible();
       await expect(panel.getByText(width === 390 ? /Derived from the skill/ : "Confirmed intent")).toBeVisible();
       await expect(panel.getByText("An approved baseline is on file.")).toBeVisible();
-      await expect(page.getByTestId("assistant-stage-watches")).toHaveAttribute("aria-checked", "true");
+      const stage = page.getByTestId("assistant-stage");
+      const selected = stage.getByRole("radio", { name: "watches" });
+      const inactive = stage.getByRole("radio", { name: "proposes" });
+      await expect(selected).toHaveAttribute("aria-checked", "true");
+      await expect(inactive).toHaveAttribute("aria-checked", "false");
+      for (const radio of [selected, inactive]) {
+        const [foreground, fill, border, track] = await radio.evaluate((element) => {
+          const style = getComputedStyle(element);
+          const track = getComputedStyle(element.closest('[role="radiogroup"]')!);
+          return [style.color, style.backgroundColor, track.getPropertyValue("--field-line").trim(), track.backgroundColor];
+        });
+        expect(contrastRatio(foreground, fill === "rgba(0, 0, 0, 0)" ? track : fill)).toBeGreaterThanOrEqual(4.5);
+        if (fill !== "rgba(0, 0, 0, 0)") {
+          const channels = border.slice(1).match(/.{2}/g)!.map((hex) => parseInt(hex, 16));
+          expect(contrastRatio(`rgb(${channels.join(", ")})`, track)).toBeGreaterThanOrEqual(3);
+        }
+      }
+      for (const id of ["assistant-settings", "assistant-observation-access", "assistant-doing-now", "assistant-waiting"]) {
+        const section = page.getByTestId(id);
+        await expect(section).toHaveCSS("background-color", "rgb(35, 33, 30)");
+        await expect(section.locator(".org-card")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      }
       await expect(page.getByTestId("assistant-messages-error")).toHaveCount(0);
       await expect(page.getByTestId("assistant-learned-empty")).toBeVisible();
       await expect(page.getByTestId("assistant-observation-sources").getByText("Scan completed")).toHaveCount(2);
       await expect(panel.getByText("Never publish or deploy a release.")).not.toBeVisible();
       const purpose = panel.getByText("Prepare clear release notes for the studio.");
+      const job = page.getByTestId("assistant-job");
+      await expect(job).toHaveCSS("background-color", "rgb(35, 33, 30)");
+      await expect(job.locator(".assistant-job-content")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      const background = await job.evaluate((element) => getComputedStyle(element).backgroundColor);
+      for (const text of [purpose, job.getByRole("heading", { name: "Its job" }), panel.getByText("An approved baseline is on file.")]) {
+        const foreground = await text.evaluate((element) => getComputedStyle(element).color);
+        expect(contrastRatio(foreground, background)).toBeGreaterThanOrEqual(4.5);
+      }
+      for (const button of [job.getByTestId("assistant-skill-edit"), job.getByTestId("assistant-skillmd-edit")]) {
+        const [foreground, fill] = await button.evaluate((element) => {
+          const style = getComputedStyle(element);
+          return [style.color, style.backgroundColor];
+        });
+        expect(contrastRatio(foreground, fill)).toBeGreaterThanOrEqual(4.5);
+      }
       const check = panel.getByRole("button", { name: "Check against baseline" });
       await expect(check).toHaveAccessibleDescription(/can run the skill’s tests/);
       const name = page.locator(".assistant-job-main");
@@ -91,6 +128,8 @@ for (const [width, height, touch] of sizes) {
       expect(fullChecks).toBe(0);
       expect(await overflow(page)).toEqual([]);
       await page.screenshot({ path: info.outputPath("overview.png"), animations: "disabled" });
+      await stage.evaluate((element) => element.scrollIntoView({ block: "center" }));
+      await page.screenshot({ path: info.outputPath("overview-settings.png"), animations: "disabled" });
 
       const disclosure = panel.getByText("Examples and limits", { exact: true });
       if (touch) {

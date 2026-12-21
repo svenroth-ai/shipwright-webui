@@ -85,8 +85,8 @@ export interface ObservationSources {
 export interface ObservationCatalog {
   projects: string[];
   protectedProjects?: string[];
-  claude: (ClaudeObservation & { at: string })[];
-  codex: (CodexObservation & { at: string })[];
+  claude: (ClaudeObservation & { at: string; title?: string })[];
+  codex: (CodexObservation & { at: string; title?: string })[];
   incomplete: boolean;
 }
 export interface SetupView { setup: "ready" | "missing" | "blocked"; findings: string[]; observerSkill?: string; watcherReady?: true }

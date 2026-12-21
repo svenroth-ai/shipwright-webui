@@ -34,6 +34,7 @@
 @import "./styles/org.css";            /* Org page — chart + lead card, ported from the approved mockup */
 @import "./styles/org-cards.css";      /* one assistant card on the Org page */
 @import "./styles/org-assistant.css";  /* assistant page layout inside the Org panels */
+@import "./styles/leadwright-forms.css";
 @import "./styles/org-panels.css";     /* dark panels with light cards: Org and its sub-pages (FR-01.71) */
 @import "./styles/safe-area.css";      /* side/top/bottom safe-area tokens + shell insets (FR-01.38) */
 @import "./styles/scrollbars.css";     /* thin translucent scrollbars (FR-01.38) */

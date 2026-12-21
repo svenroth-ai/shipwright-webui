@@ -101,9 +101,11 @@ loading the current profile.
 
 After setup, open **Org** from the sidebar, **More** on mobile, or the command palette. Select **Create the first assistant** or **New assistant**, then **Create a watcher**.
 
-Allow the folders the watcher may read, then pick specific sessions or whole projects for Claude Code, Codex, or both. Select a protected folder’s approval only if you want this watcher to read it. Pick **Learn from me**, **Follow the work**, or both for each source. An optional learning focus tells the watcher what to pay attention to, such as how you review releases.
+1. **Access.** Allow the folders the watcher may read. Give separate approval for any protected folder it needs.
+2. **Sources.** Search recent sessions by title, project or full session ID, or filter by Claude Code or Codex. When a title is unavailable, use the project, date and short session ID to identify it. Confirm each whole-project choice. It includes future sessions and can replace individual selections for that client. Choosing a source never grants folder access.
+3. **Settings.** Choose **Learn from me**, **Follow the work**, or both for each client. Use **Learning focus** to tell the watcher what to pay attention to, such as how you review releases.
 
-Name the watcher, choose its reporting line and set its weekly budget. If Leadwright is stopped, you may opt to start it after saving. A running daemon picks up the watcher automatically. It checks for new observations about every ten minutes and schedules a watcher review every fifteen minutes, subject to its budget.
+Name the watcher, choose its reporting line and set its weekly budget. Expand **Folder identifier** if you need to change the identifier generated from its name. If Leadwright is stopped, you may opt to start it after saving. A running daemon picks up the watcher automatically. It checks for new observations about every ten minutes and schedules a watcher review every fifteen minutes, subject to its budget.
 
 The watcher starts in **Watches** and has a built-in skill. Its learnings can inform a skill you create later. You can change this same assistant’s skill or stage from its settings without creating another assistant.
 

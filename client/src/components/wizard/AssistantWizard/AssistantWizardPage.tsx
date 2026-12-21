@@ -25,11 +25,11 @@ import "../IntentWizard/intent-wizard-panels.css";
 import "../IntentWizard/flightplan-mobile.css";
 import { useWidthClass } from "../../../hooks/useWidthClass";
 
-function Frame({ children }: { children: ReactNode }) {
+function Frame({ children, watcher = false }: { children: ReactNode; watcher?: boolean }) {
   const phone = useWidthClass() === "compact";
   return (
     <div className="assistant-wizard-page flex h-full flex-col">
-      <PageHead title="New assistant" testId="assistant-wizard-header" back={phone ? { to: "/org", label: "Back to Org" } : undefined} />
+      <PageHead title={watcher ? "New assistant / Watcher" : "New assistant"} testId="assistant-wizard-header" back={phone ? { to: "/org", label: "Back to Org" } : undefined} />
       <div className="org-ground flex-1 overflow-y-auto">
         <div className="page-container org-stack w-full">{children}</div>
       </div>
@@ -37,9 +37,9 @@ function Frame({ children }: { children: ReactNode }) {
   );
 }
 
-function WizardPanel({ children }: { children: ReactNode }) {
+function WizardPanel({ children, watcher }: { children: ReactNode; watcher: boolean }) {
   return (
-    <Frame>
+    <Frame watcher={watcher}>
       <div className="org-panel">{children}</div>
     </Frame>
   );
@@ -50,12 +50,13 @@ export default function AssistantWizardPage() {
   const availability = useCreateAvailability(presence === "absent");
   const first = presence === "absent" && availability.data?.availability === "cli_ready";
   const [admitted, setAdmitted] = useState(false);
+  const [watcher, setWatcher] = useState(false);
   useEffect(() => { if (first || presence === "present") setAdmitted(true); }, [first, presence]);
   // The first successful save refetches the old 404. Keep its mutation and confirmation mounted during that fetch.
   if (presence === "present" || first || (presence === "loading" && admitted)) {
     return (
-      <WizardPanel>
-        <AssistantWizard firstAssistant={first || presence === "loading"} />
+      <WizardPanel watcher={watcher}>
+        <AssistantWizard firstAssistant={first || presence === "loading"} onWatcherMode={setWatcher} />
       </WizardPanel>
     );
   }

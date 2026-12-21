@@ -24,10 +24,10 @@ describe("organisation onboarding and daemon control", () => {
     expect((await app.request(route, post({ ...selection, readRoots: [] }))).status).toBe(400);
     expect(runOperatorCli).not.toHaveBeenCalled();
     runOperatorCli.mockResolvedValue(ok({ projects: [folder], protectedProjects: [folder], incomplete: false, codex: [],
-      claude: [{ sessionId: session, project: folder, at: "2026-12-20", rawTranscript: "private" }] }));
+      claude: [{ sessionId: session, project: folder, at: "2026-12-20", title: "Release checklist", rawTranscript: "private" }] }));
     expect(await (await app.request(route, post(selection))).json()).toEqual({
       projects: [folder], protectedProjects: [folder], incomplete: false, codex: [],
-      claude: [{ sessionId: session, project: folder, at: "2026-12-20" }],
+      claude: [{ sessionId: session, project: folder, at: "2026-12-20", title: "Release checklist" }],
     });
     expect(runOperatorCli).toHaveBeenCalledExactlyOnceWith("C:/lw", ["observation", "watcher-sources", session], expect.objectContaining({
       requiredCommandUsage: "observation watcher-sources --stdin", input: { record: { readRoots: [folder], protectedReadRoots: [folder] } },

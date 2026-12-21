@@ -16,7 +16,7 @@ export function completeObservationChoice(sources: ObservationSources): boolean 
   });
 }
 
-type Session = { project: string };
+type Session = { project: string; title?: string };
 type ProjectLabel = { name: string; detail?: string };
 const sessionDay = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
 const sessionTime = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
@@ -31,7 +31,7 @@ export function sessionDate(at: string | undefined): { label: string; dateTime: 
     const calendarDate = new Date(day);
     if (Number.isNaN(calendarDate.valueOf()) || calendarDate.toISOString().slice(0, 10) !== day) return undefined;
     const time = `${hour}:${minute}:${second}`;
-    return { label: `${sessionDay.format(calendarDate)}, ${time}`, dateTime: `${day}T${time}` };
+    return { label: `${sessionDay.format(calendarDate)}, ${hour}:${minute}`, dateTime: `${day}T${time}` };
   }
   const date = new Date(at);
   if (Number.isNaN(date.valueOf())) return undefined;
@@ -82,6 +82,7 @@ function SourceFields<T extends Session>({ label, value, set, projects, sessions
 }) {
   const id = useId();
   const [showSessionIds, setShowSessionIds] = useState(false);
+  const [filter, setFilter] = useState("");
   function mode(next: string) {
     if (next === value.mode) return;
     if (next === "sessions") set({ mode: "sessions", sessions: [] });
@@ -96,10 +97,14 @@ function SourceFields<T extends Session>({ label, value, set, projects, sessions
   const timestampCounts = new Map<string, number>();
   const sessionRows = [...allSessions.entries()].map(([sessionId, session]) => {
     const date = sessionDate(session.at);
-    const timeKey = JSON.stringify([projectPathKey(session.project), date?.label]);
+    const timeKey = JSON.stringify([projectPathKey(session.project), date?.label, session.title]);
     timestampCounts.set(timeKey, (timestampCounts.get(timeKey) ?? 0) + 1);
     return { sessionId, session, date, timeKey };
   });
+  const search = filter.trim().toLowerCase();
+  const visibleRows = sessionRows.filter(({ sessionId, session, date }) =>
+    [session.title, sessionId, labels.get(session.project)?.name, session.project, date?.label]
+      .some((part) => part?.toLowerCase().includes(search)));
   return (
     <fieldset className="org-fieldset">
       <legend>{label}</legend>
@@ -122,16 +127,21 @@ function SourceFields<T extends Session>({ label, value, set, projects, sessions
       )}
       {value.mode === "sessions" && (
         <>
+        {allSessions.size > 0 && <label className="org-field">Search {label} sessions
+          <input type="search" className="org-control" value={filter} onChange={(event) => setFilter(event.target.value)} />
+        </label>}
         <div className="org-choices" aria-label={`${label} sessions`}>
           {allSessions.size === 0 && <p>No sessions are available.</p>}
-          {sessionRows.map(({ sessionId, session, date, timeKey }) => <label key={sessionId} title={session.project} className="org-choice sw-switch-row">
+          {allSessions.size > 0 && visibleRows.length === 0 && <p>No matching sessions.</p>}
+          {visibleRows.map(({ sessionId, session, date, timeKey }) => <label key={sessionId} title={session.project} className="org-choice sw-switch-row">
             <input type="checkbox" className="sw-switch" checked={picked.has(sessionId)} disabled={!picked.has(sessionId) && picked.size >= 32}
               onChange={(e) => {
-                const { at: _at, ...grant } = session;
+                const { at: _at, title: _title, ...grant } = session;
                 set({ mode: "sessions", sessions: e.target.checked
                   ? [...selectedSessions, grant as unknown as T] : selectedSessions.filter((s) => idOf(s) !== sessionId) });
               }} />
             <span>
+              {session.title && <strong className="block [overflow-wrap:anywhere]">{session.title}</strong>}
               <ProjectName project={session.project} labels={labels} />
               <span className="org-meta flex min-w-0 flex-wrap gap-x-2 [overflow-wrap:anywhere]">
                 {date ? <time dateTime={date.dateTime}>{date.label}</time> : <span>{picked.has(sessionId) ? "Previously selected" : "Session date unavailable"}</span>}

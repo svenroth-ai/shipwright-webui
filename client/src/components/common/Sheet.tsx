@@ -44,6 +44,7 @@ interface Props {
   /** A bottom sheet at any width (a wide screen in the phone layout). */
   bottom?: boolean;
   testId?: string;
+  contentClassName?: string;
   /** Id of an element read out with the title. */
   describedBy?: string;
   pinned?: boolean;
@@ -80,6 +81,7 @@ export function Sheet({
   anchorRef,
   bottom = false,
   testId,
+  contentClassName,
   describedBy,
   pinned = false,
   fit = false,
@@ -147,7 +149,7 @@ export function Sheet({
         <Dialog.Overlay className={`sw-sheet-scrim${variant === "popover" ? " sw-sheet-scrim--clear" : ""}`} />
         <Dialog.Content
           ref={measure}
-          className={`sw-sheet sw-sheet--${variant}`}
+          className={`sw-sheet sw-sheet--${variant}${contentClassName ? ` ${contentClassName}` : ""}`}
           data-detent={compact ? (fit ? "fit" : detent) : undefined}
           data-testid={testId}
           aria-describedby={describedBy}

@@ -48,7 +48,7 @@ export function OrgDaemonControls() {
           <button className="btn-outline btn-row-level" type="button" disabled={busy} onClick={() => void query.refetch()}>Check again</button>}
       </div>
       {action.isError && <p role="alert" className="org-row">The request could not be confirmed. Check the status before trying again.</p>}
-      <ConfirmDialog open={confirmStop && running} title="Stop Leadwright?"
+      <ConfirmDialog leadwright open={confirmStop && running} title="Stop Leadwright?"
         text="Stopping Leadwright pauses automatic work for every assistant in this organisation."
         keepLabel="Cancel" confirmLabel="Stop for all assistants" testId="org-daemon-stop"
         onKeep={() => setConfirmStop(false)}

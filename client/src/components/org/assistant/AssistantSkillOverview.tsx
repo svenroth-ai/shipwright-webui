@@ -29,7 +29,7 @@ function overviewError(error: unknown): string {
 function SkillDescription({ view }: { view: AssistantSkillOverviewView }) {
   const { intent } = view;
   return <div className="grid gap-2 min-w-0 max-w-[65ch] [overflow-wrap:anywhere]">
-    {intent.purpose ? <p>{intent.purpose}</p> : <p className="org-meta">No purpose described yet.</p>}
+    {intent.purpose ? <p className="assistant-skill-purpose">{intent.purpose}</p> : <p className="org-meta">No purpose described yet.</p>}
     <p className="org-meta">{intentSourceLabel(intent)}</p>
     {intent.capabilities.length > 0 && <div>
       <h3 className="font-medium">{view.capabilitiesExcerpt ? "Selected capabilities" : "Capabilities"}</h3>

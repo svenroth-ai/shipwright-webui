@@ -50,11 +50,12 @@ interface Props<R> {
   onSaved: (result: R) => void;
   /** Shown beside the editor (below it on a narrow screen). */
   aside?: ReactNode;
+  leadwright?: boolean;
 }
 
 type Phase = "loading" | "load_error" | "editing" | "diff" | "saving" | "conflict";
 
-export function MarkdownEditorDialog<R>({ open, onOpenChange, source, onSaved, aside }: Props<R>) {
+export function MarkdownEditorDialog<R>({ open, onOpenChange, source, onSaved, aside, leadwright }: Props<R>) {
   const raw = source.mode === "raw";
   const [phase, setPhase] = useState<Phase>("loading");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -212,7 +213,7 @@ export function MarkdownEditorDialog<R>({ open, onOpenChange, source, onSaved, a
   const changed = () =>
     raw ? dirty || stash !== null : opened && !!editor && serializeEditorMarkdown(editor) !== baselineRef.current;
   const { keepDraft, requestClose, discardDialog } = useEditorClosing(
-    { draftKey: source.draftKey, open, onOpenChange, raw, opened, busy, dirty, unsaved, changed },
+    { draftKey: source.draftKey, open, onOpenChange, raw, opened, busy, dirty, unsaved, changed, leadwright },
   );
 
   return (
@@ -224,6 +225,7 @@ export function MarkdownEditorDialog<R>({ open, onOpenChange, source, onSaved, a
           onEscapeKeyDown={keepDraft}
           onInteractOutside={keepDraft}
           className="mde-dialog fixed left-1/2 top-1/2 z-50 flex h-[90vh] w-[min(1100px,92vw,var(--safe-w))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[var(--radius-card,12px)] bg-[var(--color-surface,#ffffff)] shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))]"
+          data-leadwright-form={leadwright ? "" : undefined}
           data-testid="markdown-editor-modal"
           data-phase={phase}
         >

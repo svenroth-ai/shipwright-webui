@@ -1,12 +1,20 @@
-import { useEffect, useRef, useReducer, useState } from "react";
+import { useReducer, useState } from "react";
+import { ConfirmDialog } from "../../common/ConfirmDialog";
 import { useOrgOnboardingStatus } from "../../../hooks/useOrgOnboardingStatus";
-import { completeObservationChoice, NO_OBSERVATION, ObservationSourceFields } from "../../org/ObservationSourceFields";
+import { NO_OBSERVATION } from "../../org/ObservationSourceFields";
 import { INITIAL_STATE, assistantWizardReducer, pathLines, type AssistantWizardAnswers } from "./assistantWizardState";
 import { PlaceStep } from "./PlaceStep";
 import type { ExistingAssistant } from "./SkillStep";
 import type { useCreateAssistant } from "./useAssistantWizardQueries";
-import { WizardStep } from "./WizardStep";
+import { WatcherFrame } from "./WatcherFrame";
+import { WatcherSources, clientNames, clients, selectedSourceCount } from "./WatcherSources";
 import { RootsFields } from "./wizardFields";
+
+const defaultLearning = { learnFromMe: true, followWork: false };
+const learningOptions = [
+  ["learnFromMe", "Learn from me", "Notice how I give instructions and correct work."],
+  ["followWork", "Follow the work", "Track what the agents report, including when I don’t reply."],
+] as const;
 
 export function WatcherWizard({ assistants, create, back }: {
   assistants: ExistingAssistant[];
@@ -15,49 +23,68 @@ export function WatcherWizard({ assistants, create, back }: {
 }) {
   const [sources, setSources] = useState(NO_OBSERVATION);
   const [focus, setFocus] = useState("");
-  const [place, setPlace] = useState(false);
-  const step = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const heading = step.current?.querySelector("h1");
-    heading?.focus({ preventScroll: true });
-    step.current?.scrollIntoView({ block: "start" });
-  }, [place]);
+  const [step, setStep] = useState(0);
+  const [scopeChange, setScopeChange] = useState<Partial<AssistantWizardAnswers>>();
   const [state, dispatch] = useReducer(assistantWizardReducer, {
     ...INITIAL_STATE,
     answers: { ...INITIAL_STATE.answers, stage: "watches", outputName: "Observations", checkedSkill: "leadwright-observer" },
   });
   const readRoots = pathLines(state.answers.readRoots);
   const { protectedReadRoots } = state.answers;
+  const selectionCount = selectedSourceCount(sources);
+  const count = `${selectionCount} selected`;
   const updateFolders = (patch: Partial<AssistantWizardAnswers>) => {
     const nextReads = patch.readRoots === undefined ? readRoots : pathLines(patch.readRoots);
     const nextProtected = patch.protectedReadRoots ?? protectedReadRoots;
-    if (readRoots.some((root) => !nextReads.includes(root)) || protectedReadRoots.some((root) => !nextProtected.includes(root))) {
-      setSources(NO_OBSERVATION);
-    }
-    dispatch({ t: "set", patch });
+    const reduced = readRoots.some((root) => !nextReads.includes(root)) || protectedReadRoots.some((root) => !nextProtected.includes(root));
+    if (selectionCount && reduced) setScopeChange(patch);
+    else dispatch({ t: "set", patch });
   };
   const setup = useOrgOnboardingStatus();
   const available = !setup.isError && setup.data?.setup === "ready" && setup.data.watcherReady === true;
-  const hasSource = completeObservationChoice(sources) && (sources.claude.mode !== "none" || sources.codex.mode !== "none");
-  const validFocus = /^[^\p{Cc}\p{Cf}\p{Zl}\p{Zp}]*$/u.test(focus);
-  if (place) return <div ref={step} className="min-w-0"><PlaceStep answers={state.answers} dispatch={dispatch} assistants={assistants} taskStatus={undefined}
-    create={create} sources={sources} setSources={setSources} watcher={{ focus, back: () => setPlace(false) }} /></div>;
-  const blocker = setup.isPending ? "Checking whether Watcher setup is available…" : !available
-    ? "Watcher setup is unavailable. Check the Leadwright installation in Settings."
-    : readRoots.length === 0 ? "Add an allowed read folder first."
-    : !validFocus ? "Use one line for the learning focus." : "Choose at least one session or project.";
-  return (
-    <div ref={step} className="min-w-0"><WizardStep step={0} total={2} testId="watcher-sources" question="What should the watcher observe?"
-      hint="Allow the folders it may read, then choose specific sessions or follow future sessions in a project."
-      onBack={back} onNext={() => setPlace(true)} nextDisabled={!available || !hasSource || !validFocus} blocker={blocker}>
-      {available && <>
-        <RootsFields answers={state.answers} set={updateFolders} readOnly />
-        {readRoots.length > 0 && <ObservationSourceFields value={sources} set={setSources} watcherFolders={{ readRoots, protectedReadRoots }} />}
-      </>}
-      <p className="org-muted">Once Leadwright is running, it checks for new observations about every 10 minutes. The watcher is scheduled to review them every 15 minutes.</p>
-      <label className="aw-label" htmlFor="watcher-focus">Learning focus (optional)</label>
-      <input id="watcher-focus" className="wz-input wz-line" maxLength={500} value={focus}
-        onChange={(event) => setFocus(event.target.value)} placeholder="For example, how I review releases" />
-    </WizardStep></div>
-  );
+
+  if (step === 2) return <PlaceStep answers={state.answers} dispatch={dispatch} assistants={assistants} taskStatus={undefined}
+    create={create} sources={sources} setSources={setSources} watcher={{
+      focus, validFocus: /^[^\p{Cc}\p{Cf}\p{Zl}\p{Zp}]*$/u.test(focus), back: () => setStep(1), count,
+      learning: <>
+        {clients.filter((client) => sources[client].mode !== "none").map((client) => {
+          const learning = sources.modes?.[client] ?? defaultLearning;
+          return <fieldset key={client} className="watcher-learning"><legend>{clientNames[client]}</legend>
+            <div>{learningOptions.map(([key, label, hint]) => <label key={key} className="watcher-list-row">
+              <input type="checkbox" checked={learning[key]} onChange={(event) => setSources({
+                ...sources, modes: { ...sources.modes, [client]: { ...learning, [key]: event.target.checked } },
+              })} />
+              <span><strong>{label}</strong><small>{hint}</small></span>
+            </label>)}</div>
+          </fieldset>;
+        })}
+        <label className="org-field" htmlFor="watcher-focus">Learning focus (optional)</label>
+        <input id="watcher-focus" className="org-control" maxLength={500} value={focus}
+          onChange={(event) => setFocus(event.target.value)} placeholder="For example, how I review releases" />
+      </>,
+    }} />;
+
+  if (step === 1) return <WatcherFrame step={1} testId="watcher-sources" title="What should the watcher observe?"
+    hint="Choose the sessions it can learn from." back={() => setStep(0)} next={() => setStep(2)}
+    disabled={!available || !selectionCount} count={count} blocker="Choose at least one session or project.">
+    <WatcherSources folders={{ readRoots, protectedReadRoots }} value={sources} set={setSources} />
+  </WatcherFrame>;
+
+  return <WatcherFrame step={0} testId="watcher-access" title="Which folders can it read?"
+    hint="Choose the folders this watcher can access." back={back} next={() => setStep(1)}
+    disabled={!available || !readRoots.length || scopeChange !== undefined} count={`${readRoots.length} ${readRoots.length === 1 ? "folder" : "folders"}`}
+    blocker={!available ? setup.isPending ? "Checking whether Watcher setup is available…" :
+      "Watcher setup is unavailable. Check the Leadwright installation in Settings." :
+      scopeChange ? "Confirm the access change or cancel." : "Add an allowed read folder first."}>
+    {available && <RootsFields answers={state.answers} set={updateFolders} readOnly />}
+    <ConfirmDialog leadwright open={scopeChange !== undefined} title="Change access?" testId="watcher-confirm-access"
+      text="Removing access clears your selected sources. You can select sources again with the new permissions."
+      keepLabel="Cancel" confirmLabel="Remove access and clear sources" onKeep={() => setScopeChange(undefined)}
+      onConfirm={() => {
+        if (!scopeChange) return;
+        dispatch({ t: "set", patch: scopeChange });
+        setSources(NO_OBSERVATION);
+        setScopeChange(undefined);
+      }} />
+  </WatcherFrame>;
 }

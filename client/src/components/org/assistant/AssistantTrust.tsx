@@ -105,7 +105,7 @@ function RejectionTrust({ view, approver }: { view: AssistantPageView; approver:
       <span className="org-meta">{trusted ? "While it acts, it can reject outputs directly." :
         "With updated Leadwright, rejections wait for your decision. Older versions let the approver reject directly."}</span>
       {mutation.isError && <span role="alert">{trustErrorText(mutation.error)}</span>}
-      {review !== null && <ConfirmDialog open title="Allow direct rejections?" testId="assistant-rejection-trust"
+      {review !== null && <ConfirmDialog leadwright open title="Allow direct rejections?" testId="assistant-rejection-trust"
         text={stale ? "These settings changed. Close this dialog and review the current approver." : `While on Acts, ${approver.name} can reject ${view.name}'s outputs without asking you. You can turn this off at any time.`}
         confirmLabel={stale ? "Close and review" : "Allow direct rejections"} keepLabel="Cancel"
         onKeep={() => setReview(null)} onConfirm={() => {

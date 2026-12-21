@@ -13,7 +13,7 @@ export function useConfirmItemAction(item: AssistantItemView, decision: ItemDeci
   const close = () => setRev(null);
   const dialog = rev === null ? null : (
     <div onClick={(event) => event.stopPropagation()}>
-      <ConfirmDialog open title="Reject this output?" testId={testId}
+      <ConfirmDialog leadwright open title="Reject this output?" testId={testId}
         text={changed ? "This recommendation changed. Close this message and review the current recommendation." : `This rejects ${item.outputName ?? "the output"}. It will no longer be open for approval.`}
         keepLabel={changed ? "Close" : "Cancel"} confirmLabel={changed ? "Close and review" : "Reject output"}
         onKeep={close}

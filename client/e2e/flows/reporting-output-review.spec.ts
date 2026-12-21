@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
+import { contrastRatio } from "../helpers/contrast";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { guardedLeadsRoot, removeLeadsPath } from "../helpers/leads-home-guard";
@@ -8,6 +9,15 @@ const root = guardedLeadsRoot();
 const state = path.join(root, LEADWRIGHT_STATE_FILE);
 const shots = process.env.SW_SHOT_DIR;
 const at = "2026-12-20T08:00:00Z";
+
+async function expectReadable(locator: Locator) {
+  const [fg, bg] = await locator.evaluate((element) => {
+    let surface = element;
+    while (surface.parentElement && getComputedStyle(surface).backgroundColor === "rgba(0, 0, 0, 0)") surface = surface.parentElement;
+    return [getComputedStyle(element).color, getComputedStyle(surface).backgroundColor];
+  });
+  expect(contrastRatio(fg, bg)).toBeGreaterThanOrEqual(4.5);
+}
 
 function seed() {
   const doc = JSON.parse(leadwrightStateJson({
@@ -56,11 +66,20 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
       await page.getByTestId("inbox-assistant-item-title-reject").click();
       const actions = page.getByTestId("inbox-assistant-item-detail-actions-reject");
       await expect(actions).toBeVisible();
-      await expect(page.getByTestId("inbox-assistant-item-detail-reject")).toContainText("The rollback steps need a named owner.");
+      const details = page.getByTestId("inbox-assistant-item-detail-reject");
+      const reason = details.getByText("The rollback steps need a named owner.");
+      await expect(reason).toBeVisible();
+      await expectReadable(details.getByRole("heading", { name: "Release plan" }));
+      await expectReadable(reason);
+      await expectReadable(details.getByText("Received"));
+      await expect(details.locator(".detail-facts")).toHaveCSS("background-color", "rgb(43, 40, 37)");
       const reject = actions.getByRole("button", { name: "Reject output" });
       await reject.click();
       const confirm = page.getByTestId("inbox-assistant-item-detail-actions-reject-reject");
       await expect(confirm).toBeVisible();
+      const confirmReject = confirm.getByRole("button", { name: "Reject output" });
+      await expect(confirmReject).toHaveCSS("color", "rgb(255, 180, 171)");
+      await expectReadable(confirmReject);
       if (shots) await page.screenshot({ path: path.join(shots, String(width), "reject-output.png"), animations: "disabled" });
       await confirm.getByRole("button", { name: "Cancel" }).click();
       expect(rejected).toBe(0);
@@ -88,6 +107,10 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
       await expect(editor.getByLabel("Reports to")).toHaveValue("product");
       await expect(editor.getByRole("option", { name: "Frontend assistant" })).toHaveCount(0);
       await editor.getByLabel("Reports to").selectOption("");
+      await expect(editor).toHaveCSS("background-color", "rgb(35, 33, 30)");
+      await expectReadable(editor.getByText("Reports to", { exact: true }));
+      await expectReadable(editor.getByRole("button", { name: "Save" }));
+      if (touch) await expect(editor.locator("form > :last-child")).not.toHaveCSS("background-color", "rgb(255, 255, 255)");
       if (shots) await page.screenshot({ path: path.join(shots, String(width), "reporting-line.png"), animations: "disabled" });
       await editor.getByRole("button", { name: "Save" }).click();
       await expect(editor).toHaveCount(0);

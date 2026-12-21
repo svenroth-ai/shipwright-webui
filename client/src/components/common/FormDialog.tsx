@@ -30,7 +30,7 @@ interface Props {
   className: string;
   header?: ReactNode;
   /** "form" = the grey-beige form ground, "plain" = white. */
-  ground?: "form" | "plain";
+  ground?: "form" | "plain" | "leadwright";
   /** The sheet is as high as its content, not the full screen. */
   fit?: boolean;
   /**
@@ -74,6 +74,7 @@ export function FormDialog({
   describedBy,
   children,
 }: Props) {
+  const leadwright = ground === "leadwright" ? "lw-form-surface" : undefined;
   const narrow = useWidthClass() === "compact";
   const returnFocus = useOpenerFocusReturn(open);
   const compactNow = narrow;
@@ -81,8 +82,8 @@ export function FormDialog({
   if (atOpen.open !== open) setAtOpen({ open, compact: compactNow });
   if (open ? atOpen.compact : compactNow) {
     return (
-      <Sheet open={open} onOpenChange={onOpenChange} title={title} initialDetent="full" fit={fit} pinned testId={testId} describedBy={describedBy ?? undefined}>
-        <div className={`form-sheet form-sheet--${ground}`}>
+      <Sheet open={open} onOpenChange={onOpenChange} title={title} initialDetent="full" fit={fit} pinned testId={testId} contentClassName={leadwright} describedBy={describedBy ?? undefined}>
+        <div className={`form-sheet form-sheet--${ground === "leadwright" ? "form" : ground}`}>
           <p className="form-sheet-subtitle">{subtitle}</p>
           {children}
         </div>
@@ -94,7 +95,7 @@ export function FormDialog({
       <Dialog.Portal>
         <Dialog.Overlay className="form-dialog-overlay fixed inset-0 z-40 bg-black/40 backdrop-blur-[2px]" />
         <Dialog.Content
-          className={className}
+          className={leadwright ? className + " " + leadwright : className}
           data-testid={testId}
           onCloseAutoFocus={returnFocus.onCloseAutoFocus}
           // an explicit `undefined` would cut the link to the header's description

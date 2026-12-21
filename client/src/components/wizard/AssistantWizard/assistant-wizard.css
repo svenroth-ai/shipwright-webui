@@ -114,7 +114,7 @@
 .assistant-wizard-page .wz { gap: 12px; }
 /* The flight plan is a light card on the panel, not glass on glass (three classes: beats `.on-photo .flightplan`). */
 .assistant-wizard-page .wz .flightplan:not(.fp-sheet) { border: 1px solid var(--line-strong); border-radius: 12px; background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none; }
-.assistant-wizard-page .wz .fp-chip { margin-top: 0; background: #fff; border-color: #d6d3d1; -webkit-backdrop-filter: none; backdrop-filter: none; --ink: #1c1917; --muted: #57534e; --faint: #6f6862; --line-strong: #d6d3d1; }
+.assistant-wizard-page .wz .fp-chip { margin-top: 0; background: var(--color-surface); border-color: var(--color-border); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .assistant-wizard-page .wz-foot :is(button, .btn-primary):not(.aw-link) { min-height: 36px; border-radius: 8px !important; }
 .assistant-wizard-page .wz-left.wz-block { padding: 24px; overflow: visible; }
 html[data-width="compact"] .assistant-wizard-page .wz-left.wz-block { padding: 16px; }
@@ -135,12 +135,13 @@ html[data-input="touch"] :is(.aw-row, .aw-fs) select {
 /* Match the Settings field frame above the global touch override. */
 .assistant-wizard-page .wz-input:not(:focus, [aria-invalid="true"]),
 html[data-input="touch"] .assistant-wizard-page .wz-input:not(:focus):not([aria-invalid="true"]) {
-  border-color: var(--field-line, #8e847e) !important; background: white;
+  border-color: var(--field-line) !important;
+  background: var(--lw-field);
 }
 .ac-options, .aw-creator form, .ac-plan { display: grid; gap: 12px; }
 .ac-options button {
   display: flex; align-items: center; gap: 16px; text-align: left; padding: 18px;
-  background: white; color: var(--g700); border: 1px solid var(--g300); border-radius: 12px; cursor: pointer;
+  background: var(--lw-field); color: var(--g700); border: 1px solid var(--g300); border-radius: 12px; cursor: pointer;
 }
 .ac-options button:is(:hover, :focus-visible) { border-color: var(--g500); background: var(--g50); }
 .ac-options svg { flex-shrink: 0; width: 20px; color: var(--g700); }
@@ -148,14 +149,14 @@ html[data-input="touch"] .assistant-wizard-page .wz-input:not(:focus):not([aria-
 .ac-options strong, .ac-history strong, .aw-creator label { display: block; font-weight: 600; color: var(--g900); }
 .ac-options strong { font-size: 16px; margin-bottom: 4px; }
 .aw-creator :is(.ac-note, form p) { font-size: 14px; color: var(--g700); }
-.aw-creator .wz-input { min-height: 96px; height: 100px; max-width: none; margin: 0; width: 100%; color: var(--g900); background: white; }
+.aw-creator .wz-input { min-height: 96px; height: 100px; max-width: none; margin: 0; width: 100%; color: var(--g900); background: var(--lw-field); }
 .aw-creator form button, .aw-creator > .btn-primary { justify-self: start; }
 .aw-creator summary { cursor: pointer; min-height: 44px; align-content: center; font-weight: 600; color: var(--g800); }
 .ac-answer, .ac-plan, .ac-history[open] { padding: 16px; background: var(--g100); border-radius: 12px; }
 .ac-history[open], .ac-plan pre { max-height: 18rem; overflow-y: auto; }
 .ac-history p { margin-top: 12px; }
 .ac-answer, .ac-history p, .ac-plan pre { white-space: pre-wrap; overflow-wrap: anywhere; }
-.ac-plan { background: white; border: 1px solid var(--g300); gap: 6px; }
+.ac-plan { background: var(--color-surface); border: 1px solid var(--g300); gap: 6px; }
 .ac-plan > * { min-width: 0; }
 .ac-plan h2 { font-size: 18px; font-weight: 600; }
 .ac-plan h3 { margin-top: 8px; font-weight: 600; }

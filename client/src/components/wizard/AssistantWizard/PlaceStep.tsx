@@ -14,6 +14,8 @@ import { WrappedSelect } from "../../common/WrappedSelect";
 import type { ObservationSources } from "../../../lib/assistantWizardApi";
 import type { ExistingAssistant } from "./SkillStep";
 import { WizardStep } from "./WizardStep";
+import { WatcherFrame } from "./WatcherFrame";
+import type { ReactNode } from "react";
 import { buildAssistantRecord, finishCheck, type AssistantWizardAction, type AssistantWizardAnswers } from "./assistantWizardState";
 import type { useCreateAssistant } from "./useAssistantWizardQueries";
 import { BudgetField, RootsFields } from "./wizardFields";
@@ -25,7 +27,7 @@ interface PlaceStepProps {
   taskStatus: string | undefined;
   create: ReturnType<typeof useCreateAssistant>;
   sources: ObservationSources;
-  watcher?: { focus: string; back: () => void };
+  watcher?: { focus: string; validFocus: boolean; back: () => void; count: string; learning: ReactNode };
   setSources: (sources: ObservationSources) => void;
 }
 
@@ -44,20 +46,10 @@ export function PlaceStep({ answers, dispatch, assistants, taskStatus, create, s
     create.mutate({ id, record: { ...record, observationSources: sources, ...(watcher ? { watcherFocus: watcher.focus.trim() } : {}) }, startDaemon, ...(watcher ? { watcher: true } : {}) });
   };
 
-  return (
-    <WizardStep
-      step={watcher ? 1 : 4}
-      total={watcher ? 2 : undefined}
-      testId="assistant-wizard-step-place"
-      question={watcher ? "Name, reporting and budget" : "Name, place, folders and budget"}
-      hint={watcher ? "Your watcher’s observations stay with this assistant. You can change its skill or stage later."
-        : "Its working folder is made for it in Leadwright's leads folder. Folders below are what it may read and write besides that."}
-      onBack={create.isPending ? undefined : watcher?.back ?? (() => dispatch({ t: "back" }))}
-      onNext={finish}
-      nextLabel={create.isPending ? "Creating…" : watcher ? "Create watcher" : "Finish"}
-      nextDisabled={!check.ok || !completeObservationChoice(sources) || create.isPending || create.isSuccess}
-      blocker={create.isPending ? "Leadwright is creating the assistant…" : check.blocker}
-    >
+  const disabled = !check.ok || !completeObservationChoice(sources) || watcher?.validFocus === false || create.isPending || create.isSuccess;
+  const blocker = create.isPending ? "Leadwright is creating the assistant…" : watcher?.validFocus === false
+    ? "Use one line for the learning focus." : !completeObservationChoice(sources) ? "Choose what to learn for each selected client." : check.blocker;
+  const nameField = <>
       <label className="aw-label" htmlFor="assistant-wizard-name">
         Name
       </label>
@@ -68,6 +60,8 @@ export function PlaceStep({ answers, dispatch, assistants, taskStatus, create, s
         value={answers.name}
         onChange={(e) => dispatch({ t: "setName", name: e.target.value })}
       />
+  </>;
+  const identifier = <>
       <label className="aw-label" htmlFor="assistant-wizard-id">
         Id (lowercase, used in folder names)
       </label>
@@ -78,8 +72,10 @@ export function PlaceStep({ answers, dispatch, assistants, taskStatus, create, s
         value={answers.id}
         onChange={(e) => dispatch({ t: "setId", id: e.target.value })}
       />
+  </>;
+  const reporting = <>
       <label className="aw-label" htmlFor="assistant-wizard-reports-to">
-        Place in the org chart
+        {watcher ? "Reports to" : "Place in the org chart"}
       </label>
       <WrappedSelect
         fill
@@ -97,11 +93,9 @@ export function PlaceStep({ answers, dispatch, assistants, taskStatus, create, s
           </option>
         ))}
       </WrappedSelect>
-      {watcher === undefined && <RootsFields answers={answers} set={set} />}
-      {watcher === undefined && <section className="org-fieldset mt-4" aria-label="Observation access">
-        <h2 className="font-semibold">Observation access</h2>
-        <ObservationSourceFields value={sources} set={setSources} />
-      </section>}
+  </>;
+  const schedule = <>
+      {watcher && <p className="org-muted">Leadwright checks for new observations about every 10 minutes and schedules a review every 15 minutes.</p>}
       <BudgetField answers={answers} set={set} />
       {stopped ? (
         <label className="org-choice sw-switch-row mt-3"><input type="checkbox" className="sw-switch" checked={startDaemon}
@@ -114,11 +108,41 @@ export function PlaceStep({ answers, dispatch, assistants, taskStatus, create, s
             <button type="button" className="btn-outline btn-row-level" disabled={daemon.isFetching} onClick={() => void daemon.refetch()}>Check again</button>}
         </div>
       )}
-      {create.isError ? (
-        <p className="aw-error" role="alert" data-testid="assistant-wizard-finish-error">
-          {wizardErrorText(create.error, true)}
-        </p>
-      ) : null}
+  </>;
+  const error = create.isError && <p className="aw-error" role="alert" data-testid="assistant-wizard-finish-error">{wizardErrorText(create.error, true)}</p>;
+  if (watcher) return <WatcherFrame step={2} testId="assistant-wizard-step-place" title="Set up your watcher"
+    hint="This watcher learns from your work. You decide when to turn those lessons into a skill."
+    back={create.isPending ? undefined : watcher.back} next={finish} disabled={disabled} blocker={blocker} count={watcher.count}
+    label={create.isPending ? "Creating…" : "Create watcher"}>
+    <section className="watcher-settings-fields" aria-labelledby="watcher-details-title">
+      <h2 id="watcher-details-title">Watcher details</h2>
+      <div className="watcher-details-fields"><div>{nameField}</div><div>{reporting}</div></div>
+      <details className="watcher-identifier">
+        <summary>Folder identifier</summary>
+        {identifier}
+      </details>
+    </section>
+    <section className="watcher-settings-fields" aria-labelledby="watcher-learning-title">
+      <h2 id="watcher-learning-title">What to learn</h2>{watcher.learning}
+    </section>
+    <section className="watcher-settings-fields" aria-labelledby="watcher-budget-title">
+      <h2 id="watcher-budget-title">Schedule and budget</h2>{schedule}
+    </section>
+    {error}
+  </WatcherFrame>;
+  return (
+    <WizardStep step={4} testId="assistant-wizard-step-place" question="Name, place, folders and budget"
+      hint="Its working folder is made for it in Leadwright's leads folder. Folders below are what it may read and write besides that."
+      onBack={create.isPending ? undefined : () => dispatch({ t: "back" })} onNext={finish}
+      nextLabel={create.isPending ? "Creating…" : "Finish"} nextDisabled={disabled} blocker={blocker}>
+      {nameField}{identifier}{reporting}
+      <RootsFields answers={answers} set={set} />
+      <section className="org-fieldset mt-4" aria-label="Observation access">
+        <h2 className="font-semibold">Observation access</h2>
+        <ObservationSourceFields value={sources} set={setSources} />
+      </section>
+      {schedule}
+      {error}
     </WizardStep>
   );
 }

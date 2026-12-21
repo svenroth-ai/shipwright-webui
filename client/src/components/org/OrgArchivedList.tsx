@@ -70,13 +70,12 @@ interface ConfirmProps {
 function RestoreConfirm({ assistant, preview, restoring, onConfirm, onCancel }: ConfirmProps) {
   const title = `Restore ${assistant.name}?`;
   return (
-    <FormDialog
+    <FormDialog ground="leadwright"
       open
       onOpenChange={(open) => (!open && !restoring ? onCancel() : undefined)}
       testId="org-restore-confirm"
       title={title}
       subtitle="Nothing changes until you confirm."
-      ground="plain"
       fit
       className="fixed left-1/2 top-1/2 z-50 w-[min(460px,94vw,var(--safe-w))] -translate-x-1/2 -translate-y-1/2 rounded-[var(--radius-card,12px)] bg-[var(--color-surface,#ffffff)] p-5 shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))]"
       header={<Dialog.Title className="text-[15px] font-semibold text-[var(--color-text,#1a1a1a)]">{title}</Dialog.Title>}

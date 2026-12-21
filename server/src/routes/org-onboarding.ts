@@ -45,12 +45,14 @@ function sourceCatalog(outcome: LeadwrightCliOutcome) {
   const { projects, protectedProjects, codex, claude, incomplete } = outcome.reply;
   if (!strings(projects) || typeof incomplete !== "boolean" || !Array.isArray(codex) || !Array.isArray(claude) ||
       codex.length > 128 || claude.length > 128) return null;
-  type Session = { project: string; at: string } & ({ sessionId: string } | { threadId: string; rollout: string });
+  type Session = { project: string; at: string; title?: string } & ({ sessionId: string } | { threadId: string; rollout: string });
   const rows = (raw: unknown[], source: "claude" | "codex") => raw.flatMap<Session>((value) => {
     const session = object(value);
     const id = session?.[source === "claude" ? "sessionId" : "threadId"];
     if (!session || typeof id !== "string" || !UUID.test(id) || !text(session.project) || !projects.includes(session.project) || !text(session.at)) return [];
-    const meta = { project: session.project, at: session.at };
+    const title = session.title;
+    const meta = { project: session.project, at: session.at,
+      ...(typeof title === "string" && title.length <= 180 && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(title) ? { title } : {}) };
     return source === "claude" ? [{ sessionId: id, ...meta }] :
       text(session.rollout) ? [{ threadId: id, rollout: session.rollout, ...meta }] : [];
   });
