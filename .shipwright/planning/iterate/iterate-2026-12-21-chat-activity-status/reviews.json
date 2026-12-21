@@ -106,22 +106,22 @@
           "category": null,
           "file": "server/src/chat/chat-session-status.ts",
           "line": 60,
-          "finding": "D-6 marks a tool item 'done' when its task is stopped at session end (chat-session-status.ts:60). Before this diff, end() marked that item 'error'. For an agent this does not matter, because TaskStep reads the task's status and shows 'stopped'. A shell or 'other' task linked to a tool item renders through the plain Step, which reads only item.status. Such a task killed by the session end now shows the success check mark. The old 'error' was too strong, but 'done' reads as a success, which it was not. This is rare, because background shells usually get their tool_result at once.",
+          "finding": "Still open from the last pass, unchanged by this commit: D-6 marks a tool item 'done' when its task is stopped at session end. For a shell or 'other' task linked to a tool item, the plain Step reads only item.status, so a task killed by the session end shows the success check mark. Agents are not affected, because TaskStep reads the task's status. This is rare, because background shells usually get their tool_result at once.",
           "suggestion": null,
           "source": "code-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-21T11:28:47.747728+00:00",
+      "completed_at": "2026-12-21T11:32:39.010929+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": "structured",
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "81345c7c8d838fe1757033215bddfe1e32939ee9",
-      "payload_sha256": "dbb150befc8ea6daea0791a110a83422fdb76132b86b0c693cc06ff8a5e7f5cb",
-      "payload_reviewed_commit": "81345c7c8d838fe1757033215bddfe1e32939ee9",
+      "reviewed_commit": "f967f90b7b62bcb0ea7b5dff6b2b4192dd9432d1",
+      "payload_sha256": "ac7389f4d1d30344669b4af0e6a0a8e625142a6f8da22bb53b3295a0e50351a6",
+      "payload_reviewed_commit": "f967f90b7b62bcb0ea7b5dff6b2b4192dd9432d1",
       "superseded": [
         {
           "review_type": "code",
@@ -196,6 +196,33 @@
           "payload_sha256": "ec73152379399751ef6ec6f2b272915b8544c8000864980eccd2bfdf5bf7afc8",
           "payload_reviewed_commit": "a5785ea077ed57c8677e98efc133251a9462b56c",
           "rejection_reply": "{\n \"reviewed_commit\": \"a5785ea077ed57c8677e98efc133251a9462b56c\",\n \"verdict\": \"reject\",\n \"summary\": \"The architecture matches R-1 to R-16. Remote Control state lives only in chat-remote.ts. Remote Control lines never reach the reducer, and the session address stays out of items, notices and logs (a manager test checks this). The client re-checks the link with the same host rule. The route guards and refusals match the socket's. The announced set and the task-link map are both capped at 64, the background list at 20, and the per-kind notice set at 50 behind the existing diagnosticItems cap. The remote turn skips the ledger's turn end as R-7 requires. No CLAUDE.md violation found: touched files stay under 300 lines (chat-session.ts 299), there are no cross-package imports, and motion uses only the existing pulse. The blocking defect is C-1: after a refused switch-off or a timeout the bridge can still be live, but the row says 'did not start' and offers only 'Switch on'. The user cannot switch off a session that is still reachable from the phone. That is wrong for the user and touches security, so the verdict is reject. C-2 to C-6 are low and can be fixed in the same pass. Notes: no OpenRouter or OpenAI external review was run from this subagent. The architecture-rules block in .shipwright/agent_docs/conventions.md was not checked.\",\n \"review\": [\n  {\n   \"id\": \"C-1\",\n   \"severity\": \"medium\",\n   \"finding\": \"The 'failed' state treats every failure as 'did not start' and only offers 'Switch on', even when the bridge may still be live. Path 1: a refused switch-off (R-4). set(false) writes enabled:false, the CLI answers with an error, and onAnswer sets state 'failed' (chat-remote.ts:149-153). The bridge is still connected and the session can still be reached from the phone. Yet the row reads 'Remote Control did not start: <reason>. The chat keeps working.' and its only button is 'Switch on' (RemoteControlRow.tsx:23 sets `on` false for failed, :36-37 and :43-44). The user who wanted it off is told it never started and cannot retry the switch-off. Path 2: the 30 s timeout (R-5). expire() moves 'connecting' to 'failed' (chat-remote.ts:73-78). After that a late success answer (line 155) and a late bridge_state 'connected' (line 163) are both dropped. A slow connection therefore ends up remotely reachable while the row shows 'Failed' and offers no way to switch it off. The tests pin this behaviour: chat-remote.test.ts:146-150 (rejected switch-off reads as failed) and :193-201 (a late answer after the timeout changes nothing). Neither test checks what the user can do next.\",\n   \"file\": \"server/src/chat/chat-remote.ts\",\n   \"line\": 149,\n   \"recommendation\": \"Record which direction failed, e.g. failed with `detail` plus `wasOff: true`, or keep state 'connected' and set a problem detail when a switch-off is refused. In the row, offer 'Switch off' whenever the bridge may still be live: after a refused switch-off, and after a timeout while the request is still current. Fix the text so a refused switch-off does not say 'did not start'. Optionally accept a late 'connected' for the current requestId after the timeout, so the row matches reality. Add a row test and a store test for both paths that assert the offered action.\"\n  },\n  {\n   \"id\": \"C-2\",\n   \"severity\": \"low\",\n   \"finding\": \"onBridge decides whether Remote Control is wanted from the live setting (`this.wanted(r)` reads `this.setting`, refreshed on every guard read via chat-wiring noteSetting). E-7 says the setting value read at spawn decides. Suppose a chat was spawned with wish=null and the setting on, and the operator switches the setting off within 30 s. The 'connected' line is then ignored, and R-5 turns the row into 'failed' while the CLI actually connected (the session is reachable). Once connected, later 'reconnecting' or 'connected' lines are also ignored, so the row freezes on 'Connected'. This contradicts 'Changing it does not touch running chats'.\",\n   \"file\": \"server/src/chat/chat-remote.ts\",\n   \"line\": 163,\n   \"recommendation\": \"At attach(), freeze the effective wish for that process (e.g. `r.armed = wanted(r)`). Gate onBridge on the frozen value or the explicit wish, not on the live setting.\"\n  },\n  {\n   \"id\": \"C-3\",\n   \"severity\": \"low\",\n   \"finding\": \"ChatRunning puts role=\\\"status\\\" on the <ul>. That replaces the list role, so its <li> children are no longer inside a list (axe rule 'listitem' fails). The live region also re-announces on every task_progress tick (step count changes), which makes a screen reader chatty while an agent works.\",\n   \"file\": \"client/src/components/chat/ChatRunning.tsx\",\n   \"line\": 555,\n   \"recommendation\": \"Wrap the list in a <div role=\\\"status\\\" aria-label=\\\"Running now\\\"> and keep the <ul> as a plain list. Consider announcing only additions and removals (put the progress text outside the live region or mark it aria-live=off).\"\n  },\n  {\n   \"id\": \"C-4\",\n   \"severity\": \"low\",\n   \"finding\": \"The POST body cap applies only when Content-Length is present. A chunked or length-less request is read fully by `c.req.text()` before the length check at line 53. The guard limits callers to allowed origins, so this is a robustness gap, not an exposure. The paste route on the same router requires Content-Length (411).\",\n   \"file\": \"server/src/chat/chat-remote-routes.ts\",\n   \"line\": 52,\n   \"recommendation\": \"Refuse a missing Content-Length with 411 as the paste route does, or read the stream with a byte cap.\"\n  },\n  {\n   \"id\": \"C-5\",\n   \"severity\": \"low\",\n   \"finding\": \"The activity text is cleared only at a turn's result (chat-reducer.ts:226) and at session end. A task_summary line from a background agent that arrives after the result sets meta.activity while the chat is idle. When the next turn starts, the working line shows that stale text instead of 'Claude is working...' until a new task_summary arrives (ChatFeed.tsx:375).\",\n   \"file\": \"server/src/chat/chat-reducer.ts\",\n   \"line\": 226,\n   \"recommendation\": \"Also clear activity when a turn starts (onInit or the first user replay of a new turn), or ignore task_summary while the status is idle.\"\n  },\n  {\n   \"id\": \"C-6\",\n   \"severity\": \"low\",\n   \"finding\": \"TaskStep shows a stopped agent (task.status 'stopped': killed, cancelled, or ended with the session) with the success check mark and no qualifier, the same as 'completed'. AC-9 asks that the step show whether the agent failed; a stopped agent currently reads as a successful run.\",\n   \"file\": \"client/src/components/chat/ChatActivity.tsx\",\n   \"line\": 286,\n   \"recommendation\": \"Give 'stopped' its own mark or a short 'stopped' label, and add a case to ChatActivity.task.test.tsx.\"\n  }\n ]\n}"
+        },
+        {
+          "review_type": "code",
+          "status": "completed",
+          "findings_count": 1,
+          "findings": [
+            {
+              "severity": "low",
+              "category": null,
+              "file": "server/src/chat/chat-session-status.ts",
+              "line": 60,
+              "finding": "D-6 marks a tool item 'done' when its task is stopped at session end (chat-session-status.ts:60). Before this diff, end() marked that item 'error'. For an agent this does not matter, because TaskStep reads the task's status and shows 'stopped'. A shell or 'other' task linked to a tool item renders through the plain Step, which reads only item.status. Such a task killed by the session end now shows the success check mark. The old 'error' was too strong, but 'done' reads as a success, which it was not. This is rare, because background shells usually get their tool_result at once.",
+              "suggestion": null,
+              "source": "code-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-21T11:28:47.747728+00:00",
+          "disposition": null,
+          "recorded_by": "code-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": null,
+          "model_tier": "opus",
+          "verdict": "pass",
+          "reviewed_commit": "81345c7c8d838fe1757033215bddfe1e32939ee9",
+          "payload_sha256": "dbb150befc8ea6daea0791a110a83422fdb76132b86b0c693cc06ff8a5e7f5cb",
+          "payload_reviewed_commit": "81345c7c8d838fe1757033215bddfe1e32939ee9"
         }
       ]
     },
