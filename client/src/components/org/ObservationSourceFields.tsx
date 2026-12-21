@@ -1,7 +1,8 @@
 import { useId, useState } from "react";
 import { AssistantFormGroup } from "./assistant/AssistantFormGroup";
-import { useQuery } from "@tanstack/react-query";
-import { fetchObservationCatalog, previewWatcherSources, type WatcherReadFolders, type ObservationMode, type ObservationSources, type SourceChoice } from "../../lib/assistantWizardApi";
+import { HistoryLookupFallback, ObservationHistoryFields, type HistoryLookup } from "./ObservationHistoryFields";
+import { useObservationCatalogue } from "../../hooks/useObservationCatalogue";
+import { fetchObservationCatalog, previewWatcherSources, type WatcherReadFolders, type ObservationHistory, type ObservationMode, type ObservationSources, type SourceChoice } from "../../lib/assistantWizardApi";
 import { WrappedSelect } from "../common/WrappedSelect";
 import { useProjects } from "../../hooks/useProjects";
 import { baseName } from "../../lib/sessionInfoFormat";
@@ -17,7 +18,7 @@ export function completeObservationChoice(sources: ObservationSources): boolean 
   });
 }
 
-type Session = { project: string; title?: string };
+type Session = { project: string; title?: string; history?: ObservationHistory };
 type ProjectLabel = { name: string; detail?: string };
 const sessionDay = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
 const sessionTime = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
@@ -75,8 +76,8 @@ const modes = {
   projects: "Entire selected projects, including future sessions",
 };
 
-function SourceFields<T extends Session>({ label, value, set, projects, sessions, idOf, labels, focus, onFocusChange }: {
-  focus: ObservationMode; onFocusChange: (next: ObservationMode) => void;
+function SourceFields<T extends Session>({ label, value, set, projects, sessions, idOf, labels, focus, onFocusChange, historyReady }: {
+  focus: ObservationMode; onFocusChange: (next: ObservationMode) => void; historyReady: boolean;
   label: string; value: SourceChoice<T>; set: (value: SourceChoice<T>) => void;
   projects: readonly string[]; sessions: readonly (T & { at: string })[]; idOf: (item: T) => string;
   labels: ReadonlyMap<string, ProjectLabel>;
@@ -93,7 +94,12 @@ function SourceFields<T extends Session>({ label, value, set, projects, sessions
   const allProjects = value.mode === "projects" ? [...new Set([...value.projects, ...projects])] : [];
   const selectedSessions = value.mode === "sessions" ? value.sessions : [];
   const allSessions = new Map<string, T & { at?: string }>(sessions.map((session) => [idOf(session), session]));
-  for (const session of selectedSessions) if (!allSessions.has(idOf(session))) allSessions.set(idOf(session), session);
+  for (const session of selectedSessions) {
+    const id = idOf(session);
+    const current = allSessions.get(id);
+    if (!current) allSessions.set(id, session);
+    else if (current.project === session.project && session.history?.alias) allSessions.set(id, { ...current, history: session.history });
+  }
   const picked = new Set(selectedSessions.map(idOf));
   const timestampCounts = new Map<string, number>();
   const sessionRows = [...allSessions.entries()].map(([sessionId, session]) => {
@@ -104,7 +110,7 @@ function SourceFields<T extends Session>({ label, value, set, projects, sessions
   });
   const search = filter.trim().toLowerCase();
   const visibleRows = sessionRows.filter(({ sessionId, session, date }) =>
-    [session.title, sessionId, labels.get(session.project)?.name, session.project, date?.label]
+    [session.history?.alias, session.title, sessionId, labels.get(session.project)?.name, session.project, date?.label]
       .some((part) => part?.toLowerCase().includes(search)));
   return (
     <AssistantFormGroup className="org-fieldset" title={label}>
@@ -136,12 +142,13 @@ function SourceFields<T extends Session>({ label, value, set, projects, sessions
           {visibleRows.map(({ sessionId, session, date, timeKey }) => <label key={sessionId} title={session.project} className="org-choice sw-switch-row">
             <input type="checkbox" className="sw-switch" checked={picked.has(sessionId)} disabled={!picked.has(sessionId) && picked.size >= 32}
               onChange={(e) => {
-                const { at: _at, title: _title, ...grant } = session;
+                const { at: _at, title: _title, ...selection } = session;
+                const grant = historyReady ? { ...selection, history: { start: { kind: "now" as const } } } : selection;
                 set({ mode: "sessions", sessions: e.target.checked
                   ? [...selectedSessions, grant as unknown as T] : selectedSessions.filter((s) => idOf(s) !== sessionId) });
               }} />
             <span>
-              <strong className="block [overflow-wrap:anywhere]">{session.title || `Title unavailable · ${sessionId.slice(-8)}`}</strong>
+              <strong className="block [overflow-wrap:anywhere]">{session.history?.alias || session.title || `Title unavailable · ${sessionId.slice(-8)}`}</strong>
               <ProjectName project={session.project} labels={labels} />
               <span className="org-meta flex min-w-0 flex-wrap gap-x-2 [overflow-wrap:anywhere]">
                 {date ? <time dateTime={date.dateTime}>{date.label}</time> : <span>{picked.has(sessionId) ? "Previously selected" : "Session date unavailable"}</span>}
@@ -176,8 +183,8 @@ function SourceFields<T extends Session>({ label, value, set, projects, sessions
   );
 }
 
-export function ObservationSourceFields({ value, set, assistant, watcherFolders }: {
-  value: ObservationSources; set: (value: ObservationSources) => void; assistant?: string; watcherFolders?: WatcherReadFolders;
+export function ObservationSourceFields({ value, set, assistant, watcherFolders, historyReady = false }: {
+  value: ObservationSources; set: (value: ObservationSources) => void; assistant?: string; watcherFolders?: WatcherReadFolders; historyReady?: boolean;
 }) {
   const [search, setSearch] = useState("");
   const [session, setSession] = useState<string>();
@@ -198,12 +205,17 @@ export function ObservationSourceFields({ value, set, assistant, watcherFolders 
     set(next);
   }
   const valid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(search.trim());
-  const catalog = useQuery({
-    queryKey: ["org-observation-catalog", assistant, session, watcherFolders],
-    queryFn: ({ signal }) => watcherFolders === undefined ? fetchObservationCatalog(session, assistant) : previewWatcherSources(watcherFolders, session, signal),
-    retry: false,
-  });
-  const current = catalog.isError ? undefined : catalog.data;
+  const catalog = useObservationCatalogue(["org-observation-catalog", assistant, session, watcherFolders],
+    (page, signal) => watcherFolders === undefined ? fetchObservationCatalog(session, assistant, page, signal)
+      : previewWatcherSources(watcherFolders, session, signal, page));
+  const current = catalog.current;
+  const [historyLookup, setHistoryLookup] = useState<HistoryLookup>();
+  const exactMatches = current ? [
+    ...current.claude.filter((row) => row.sessionId === session).map((row) => ({ client: "claude" as const, title: row.title })),
+    ...current.codex.filter((row) => row.threadId === session).map((row) => ({ client: "codex" as const, title: row.title })),
+  ] : [];
+  const olderLookup = historyReady && session && current && !catalog.isFetching && !exactMatches.some((row) => row.title)
+    ? { session, client: exactMatches.length === 1 ? exactMatches[0]?.client : undefined } : undefined;
   const projectPaths = new Set(current?.projects ?? []);
   for (const item of [...(current?.claude ?? []), ...(current?.codex ?? [])]) projectPaths.add(item.project);
   for (const source of [value.claude, value.codex]) {
@@ -227,18 +239,24 @@ export function ObservationSourceFields({ value, set, assistant, watcherFolders 
           {session !== undefined && <button type="button" className="btn-outline btn-row-level" onClick={() => { setSearch(""); setSession(undefined); }}>Show recent sessions</button>}
         </div>
       </div>
+      {olderLookup && <HistoryLookupFallback lookup={olderLookup} found={exactMatches.length > 0} open={setHistoryLookup} />}
       {catalog.isFetching && <p role="status">Checking available sources…</p>}
       <div className="org-actions">
         <button type="button" className="btn-outline btn-row-level" disabled={catalog.isFetching}
-          onClick={() => void catalog.refetch()}>Refresh sessions</button>
+          onClick={() => void catalog.refresh()}>Refresh sessions</button>
         {(catalog.isError || current?.incomplete === true) &&
           <p role="status">{catalog.isError ? "Available sources could not be listed." : "The source list is incomplete."}</p>}
       </div>
-      <p className="org-muted">Sessions are filtered by allowed folders. A title may be missing if the session moved to a different project.</p>
-      <SourceFields label="Claude Code" value={value.claude} {...preferences("claude")} set={(claude) => updateSource({ ...value, claude }, "claude")} projects={current?.projects ?? []} labels={labels}
+      {catalog.hasNextPage && <button type="button" className="btn-outline self-start" disabled={catalog.isFetching}
+        onClick={() => void catalog.fetchNextPage()}>Load older sessions</button>}
+      {catalog.changed && <p role="status">The list changed. Refresh sessions to continue.</p>}
+      <p className="org-muted">Select up to 32 sessions per client. Sessions are filtered by allowed folders. A title may be missing if the session moved to a different project.</p>
+      <SourceFields label="Claude Code" historyReady={historyReady} value={value.claude} {...preferences("claude")} set={(claude) => updateSource({ ...value, claude }, "claude")} projects={current?.projects ?? []} labels={labels}
         sessions={current?.claude ?? []} idOf={(session) => session.sessionId} />
-      <SourceFields label="Codex" value={value.codex} {...preferences("codex")} set={(codex) => updateSource({ ...value, codex }, "codex")} projects={current?.projects ?? []} labels={labels}
+      <SourceFields label="Codex" historyReady={historyReady} value={value.codex} {...preferences("codex")} set={(codex) => updateSource({ ...value, codex }, "codex")} projects={current?.projects ?? []} labels={labels}
         sessions={current?.codex ?? []} idOf={(session) => session.threadId} />
+      {historyReady && assistant !== undefined && <ObservationHistoryFields value={value} set={set} scope={{ assistant }} seed={historyLookup}
+        projects={new Map((current?.projects ?? []).map((project) => [project, labels.get(project)?.name ?? project]))} />}
     </div>
   );
 }

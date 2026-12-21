@@ -8,6 +8,7 @@ import type { LeadwrightCliOutcome, runLeadwrightCli, runLeadwrightOperatorCli }
 const BASE = "/api/org/assistants";
 const ID = /^(?!you$)[a-z0-9][a-z0-9-]*$/;
 const UUID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
+const pageToken = (value: unknown): value is string => typeof value === "string" && /^\d{1,5}\.[a-f0-9]{64}$/.test(value);
 const SETUP_STATUS_TIMEOUT_MS = 45_000;
 // First setup checks the host twice and applies owner-only permissions to
 // the credential directory and files. On Windows each ACL check is a process.
@@ -30,10 +31,10 @@ function projectFolders(input: Record<string, unknown>, registered: readonly { i
 
 function setupView(outcome: LeadwrightCliOutcome) {
   if (outcome.kind === "ok") {
-    const { setup, findings, observerSkill, watcherReady } = outcome.reply;
+    const { setup, findings, observerSkill, watcherReady, historyReady } = outcome.reply;
     if ((setup === "ready" || setup === "missing" || setup === "blocked") && strings(findings, 32)) {
       return { setup, findings: findings.filter((item) => /^[a-z0-9:-]{1,100}$/.test(item)),
-        ...(text(observerSkill) ? { observerSkill } : {}), ...(watcherReady === true ? { watcherReady: true } : {}) };
+        ...(text(observerSkill) ? { observerSkill } : {}), ...(watcherReady === true ? { watcherReady: true } : {}), ...(historyReady === true ? { historyReady: true } : {}) };
     }
   }
   return { setup: "blocked", findings: [outcome.kind === "not_configured" ? "install-missing" :
@@ -42,7 +43,7 @@ function setupView(outcome: LeadwrightCliOutcome) {
 
 function sourceCatalog(outcome: LeadwrightCliOutcome) {
   if (outcome.kind !== "ok") return null;
-  const { projects, protectedProjects, codex, claude, incomplete } = outcome.reply;
+  const { projects, protectedProjects, codex, claude, incomplete, nextPage, pageChanged } = outcome.reply;
   if (!strings(projects) || typeof incomplete !== "boolean" || !Array.isArray(codex) || !Array.isArray(claude) ||
       codex.length > 128 || claude.length > 128) return null;
   type Session = { project: string; at: string; title?: string } & ({ sessionId: string } | { threadId: string; rollout: string });
@@ -56,7 +57,8 @@ function sourceCatalog(outcome: LeadwrightCliOutcome) {
     return source === "claude" ? [{ sessionId: id, ...meta }] :
       text(session.rollout) ? [{ threadId: id, rollout: session.rollout, ...meta }] : [];
   });
-  return { projects, ...(strings(protectedProjects) ? { protectedProjects: protectedProjects.filter((p) => projects.includes(p)) } : {}), claude: rows(claude, "claude"), codex: rows(codex, "codex"), incomplete };
+  return { projects, ...(strings(protectedProjects) ? { protectedProjects: protectedProjects.filter((p) => projects.includes(p)) } : {}), claude: rows(claude, "claude"), codex: rows(codex, "codex"), incomplete,
+    ...(pageToken(nextPage) ? { nextPage } : {}), ...(pageChanged === true ? { pageChanged } : {}) };
 }
 
 export function mountOrgOnboarding(app: Hono, deps: AssistantWizardRouteDeps, cap: MiddlewareHandler, read: typeof runLeadwrightCli, write: typeof runLeadwrightOperatorCli) {
@@ -130,17 +132,22 @@ export function mountOrgOnboarding(app: Hono, deps: AssistantWizardRouteDeps, ca
   app.get(BASE + "/observation-sources", deps.operatorGuard, async (c) => {
     const session = c.req.query("session");
     const assistant = c.req.query("assistant");
+    const sourcePage = c.req.query("page");
+    if (sourcePage !== undefined && (!pageToken(sourcePage) || session !== undefined || assistant === undefined)) {
+      return c.json({ error: "invalid_observation_scope" }, 400);
+    }
     if (assistant !== undefined && !ID.test(assistant)) return c.json({ error: "invalid_assistant_id" }, 400);
     if (session !== undefined && !UUID.test(session)) return c.json({ error: "invalid_session_id" }, 400);
     const catalog = sourceCatalog(await write(checkout, ["observation", "sources", ...(session ? [session] : []), ...(assistant ? ["--assistant", assistant] : [])], {
-      ...configured, requiredCommandUsage: "observation sources --stdin", timeoutMs: 30_000,
+      ...configured, requiredCommandUsage: "observation sources --stdin", timeoutMs: 30_000, ...(sourcePage ? { input: { sourcePage } } : {}),
     }));
     return catalog === null ? c.json({ error: "observation_sources_unavailable" }, 503) : c.json(catalog);
   });
   app.post(BASE + "/watcher-sources", cap, deps.operatorGuard, browserIntent, async (c) => {
     const input = object(await c.req.json().catch(() => null));
-    const { session, readRoots, protectedReadRoots } = input ?? {};
+    const { session, readRoots, protectedReadRoots, sourcePage } = input ?? {};
     if (!input || (session !== undefined && (typeof session !== "string" || !UUID.test(session))) ||
+        (sourcePage !== undefined && (!pageToken(sourcePage) || session !== undefined)) ||
         !strings(readRoots, 32) || !strings(protectedReadRoots, 32) ||
         ![...readRoots, ...protectedReadRoots].every(localFolder) ||
         !protectedReadRoots.every((folder) => readRoots.includes(folder))) {
@@ -148,9 +155,42 @@ export function mountOrgOnboarding(app: Hono, deps: AssistantWizardRouteDeps, ca
     }
     const catalog = sourceCatalog(await write(checkout, ["observation", "watcher-sources", ...(session ? [session] : [])], {
       ...configured, requiredCommandUsage: "observation watcher-sources --stdin", timeoutMs: 30_000,
-      input: { record: { readRoots, protectedReadRoots } },
+      input: { record: { readRoots, protectedReadRoots }, ...(sourcePage ? { sourcePage } : {}) },
     }));
     return catalog === null ? c.json({ error: "observation_sources_unavailable" }, 503) : c.json(catalog);
+  });
+  app.post(BASE + "/observation-history-source", cap, deps.operatorGuard, browserIntent, async (c) => {
+    c.header("Cache-Control", "no-store");
+    const input = object(await c.req.json().catch(() => null));
+    const { session, client, project, assistant, readRoots, protectedReadRoots } = input ?? {};
+    if (input === null || Object.keys(input).some((key) => !["session", "client", "project", "assistant", "readRoots", "protectedReadRoots"].includes(key)) ||
+        typeof session !== "string" || !UUID.test(session) || (client !== "claude" && client !== "codex") || !localFolder(project)) {
+      return c.json({ error: "invalid_observation_scope" }, 400);
+    }
+    let record: { readRoots: string[]; protectedReadRoots: string[] } | undefined;
+    if (assistant === undefined) {
+      if (!strings(readRoots, 32) || !strings(protectedReadRoots, 32) ||
+          ![...readRoots, ...protectedReadRoots].every(localFolder) || !protectedReadRoots.every((folder) => readRoots.includes(folder))) {
+        return c.json({ error: "invalid_observation_scope" }, 400);
+      }
+      record = { readRoots, protectedReadRoots };
+    } else if (typeof assistant !== "string" || !ID.test(assistant) || readRoots !== undefined || protectedReadRoots !== undefined) {
+      return c.json({ error: "invalid_observation_scope" }, 400);
+    }
+    const outcome = await write(checkout, ["observation", "history-source", session, ...(assistant ? ["--assistant", assistant] : [])], {
+      ...configured, requiredCommandUsage: "observation history-source <session> --stdin", timeoutMs: 45_000,
+      input: { historySource: { client, project }, ...(record ? { record } : {}) },
+    });
+    if (outcome.kind === "transport_failed" && outcome.code === "command_unsupported") return c.json({ status: "unsupported" });
+    if (outcome.kind !== "ok") return c.json({ error: "observation_sources_unavailable" }, 503);
+    const source = object(outcome.reply.source);
+    if (source?.status === "unavailable" || source?.status === "incomplete") return c.json({ status: source.status });
+    if (source?.status === "available" && source.project === project && typeof source.firstAt === "string" &&
+        typeof source.lastAt === "string" && Number.isFinite(Date.parse(source.firstAt)) && Number.isFinite(Date.parse(source.lastAt)) &&
+        Date.parse(source.firstAt) <= Date.parse(source.lastAt) && typeof source.incomplete === "boolean") {
+      return c.json({ status: "available", project, firstAt: source.firstAt, lastAt: source.lastAt, incomplete: source.incomplete });
+    }
+    return c.json({ error: "observation_sources_unavailable" }, 503);
   });
   app.get(BASE + "/:id/observation-scope", deps.operatorGuard, async (c) => {
     const id = c.req.param("id");
@@ -159,7 +199,7 @@ export function mountOrgOnboarding(app: Hono, deps: AssistantWizardRouteDeps, ca
     if (outcome.kind !== "ok" || outcome.reply.id !== id) return c.json({ error: "observation_scope_unavailable" }, 503);
     const assistant = object(outcome.reply.assistant);
     if (assistant === null || !Number.isSafeInteger(assistant.rev)) return c.json({ error: "observation_scope_unavailable" }, 503);
-    return c.json({ rev: assistant.rev, sources: assistant.observationSources ?? null, editable: assistant.status !== "archived" });
+    return c.json({ rev: assistant.rev, sources: publicObservationSources(assistant.observationSources), editable: assistant.status !== "archived" });
   });
   app.post(BASE + "/:id/observation-scope", cap, deps.operatorGuard, browserIntent, async (c) => {
     const id = c.req.param("id");
@@ -173,4 +213,31 @@ export function mountOrgOnboarding(app: Hono, deps: AssistantWizardRouteDeps, ca
     if (outcome.kind === "refused" && (outcome.exit === "conflict" || outcome.exit === "validation")) return c.json({ error: "observation_scope_refused" }, 409);
     return c.json({ error: "observation_scope_unconfirmed", outcomeUnknown: true }, 502);
   });
+}
+
+
+function publicObservationSources(value: unknown) {
+  const sources = object(value);
+  if (sources === null) return null;
+  const result = { ...sources };
+  for (const client of ["claude", "codex"]) {
+    const choice = object(sources[client]);
+    if (choice?.mode !== "sessions" || !Array.isArray(choice.sessions)) continue;
+    const sessions = choice.sessions.flatMap((value) => {
+      const row = object(value);
+      if (row === null) return [];
+      const history = object(row.history);
+      if (history === null) return [row];
+      const window = object(history.window);
+      const mode = window?.mode;
+      const kind = mode === "now" || mode === "all" ? { kind: mode } :
+        mode === "date" && typeof window?.from === "string" ? { kind: mode, at: window.from } : undefined;
+      if (kind === undefined) return [];
+      const id = client === "claude" ? { sessionId: row.sessionId } : { threadId: row.threadId };
+      return [{ ...id, project: row.project, history: { start: kind,
+        ...(typeof history.alias === "string" ? { alias: history.alias } : {}) } }];
+    });
+    result[client] = { mode: "sessions", sessions };
+  }
+  return result;
 }

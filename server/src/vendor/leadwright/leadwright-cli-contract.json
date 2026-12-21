@@ -19,6 +19,7 @@
     "setup status": "read local configuration and prerequisite status without returning credentials",
     "setup init --stdin": "local operator account; stdin.setup contains the selected folders and server settings; create only the previously absent pilot configuration and missing credentials",
     "setup extend --stdin": "local operator account; stdin.setup is {skillRoots: string[], readableProjects: string[]} of absolute local folders, at least one in total; append only the missing folders to the ready managed configuration, keeping every other entry, credential, approval and assistant; adding a synchronised project does not grant an assistant permission to observe it; takes effect when the daemon next starts",
+    "observation history-source <session> --stdin": "operator only; stdin.historySource is {client,project}; verify the exact session within one project under stdin.record readRoots and protectedReadRoots, or use --assistant with saved permissions; returns permitted segment dates without any session text or title",
     "observation watcher-sources --stdin": "operator only; preview source identifiers under explicit stdin.record readRoots and protectedReadRoots without saving any grants",
     "observation sources --stdin": "operator only; list project paths and source identifiers within the configured extraction ceiling, without any session text; optional --assistant <id> uses saved read folders and protected exceptions; --folder <path> checks protection without scanning sessions",
     "state list": "every assistant; read; communication settings visible only to the verified operator via --stdin",
@@ -329,6 +330,10 @@
           "watcherReady": {
             "type": "boolean",
             "const": true
+          },
+          "historyReady": {
+            "type": "boolean",
+            "const": true
           }
         },
         "required": [
@@ -375,6 +380,10 @@
           "watcherReady": {
             "type": "boolean",
             "const": true
+          },
+          "historyReady": {
+            "type": "boolean",
+            "const": true
           }
         },
         "required": [
@@ -419,6 +428,10 @@
             "type": "string"
           },
           "watcherReady": {
+            "type": "boolean",
+            "const": true
+          },
+          "historyReady": {
             "type": "boolean",
             "const": true
           }
@@ -470,6 +483,14 @@
               "blocked",
               "unknown"
             ]
+          },
+          "nextPage": {
+            "type": "string",
+            "pattern": "^\\d{1,5}\\.[a-f0-9]{64}$"
+          },
+          "pageChanged": {
+            "type": "boolean",
+            "const": true
           },
           "claude": {
             "type": "array",
@@ -581,6 +602,14 @@
               "unknown"
             ]
           },
+          "nextPage": {
+            "type": "string",
+            "pattern": "^\\d{1,5}\\.[a-f0-9]{64}$"
+          },
+          "pageChanged": {
+            "type": "boolean",
+            "const": true
+          },
           "claude": {
             "type": "array",
             "items": {
@@ -649,6 +678,83 @@
           "incomplete",
           "claude",
           "codex"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 2
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "observation history-source"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "const": "available"
+                  },
+                  "project": {
+                    "type": "string"
+                  },
+                  "firstAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                  },
+                  "lastAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                  },
+                  "incomplete": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "status",
+                  "project",
+                  "firstAt",
+                  "lastAt",
+                  "incomplete"
+                ],
+                "additionalProperties": {}
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "unavailable",
+                      "incomplete"
+                    ]
+                  }
+                },
+                "required": [
+                  "status"
+                ],
+                "additionalProperties": {}
+              }
+            ]
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "source"
         ],
         "additionalProperties": {}
       },
@@ -5236,6 +5342,10 @@
                   "claude",
                   "codex"
                 ]
+              },
+              "historical": {
+                "type": "boolean",
+                "const": true
               },
               "provenance": {
                 "type": "string",

@@ -40,6 +40,14 @@ describe("observations status display metadata", () => {
     expect(await result.json()).toEqual({ claude, codex });
   });
 
+  it("projects only valid historical aggregate counts", async () => {
+    const history = { queued: 1, working: 2, ready: 3, incomplete: 4, unavailable: 5 };
+    writeFileSync(status, JSON.stringify({ version: 1, sources: { claude, codex }, historical: {
+      claude: { ...history, privateText: "never shown" }, codex: { ...history, ready: 33 },
+    } }));
+    expect(await (await request()).json()).toEqual({ claude, codex, historical: { claude: history, codex: null } });
+  });
+
   it("keeps the healthy source when the other uses an unknown problem or has invalid fields", async () => {
     writeFileSync(status, JSON.stringify({ version: 1, sources: { claude, codex: { ...codex, problem: "raw error" } } }));
     expect(await (await request()).json()).toEqual({ claude, codex: null });

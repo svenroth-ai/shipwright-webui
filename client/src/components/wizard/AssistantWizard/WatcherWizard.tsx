@@ -68,7 +68,7 @@ export function WatcherWizard({ assistants, create, back }: {
   if (step === 1) return <WatcherFrame step={1} testId="watcher-sources" title="What should the watcher observe?"
     hint="Choose the sessions it can learn from." back={() => setStep(0)} next={() => setStep(2)}
     disabled={!available || !selectionCount} count={count} blocker="Choose at least one session or project.">
-    <WatcherSources folders={{ readRoots, protectedReadRoots }} value={sources} set={setSources} />
+    <WatcherSources folders={{ readRoots, protectedReadRoots }} value={sources} set={setSources} historyReady={setup.data?.historyReady === true} />
   </WatcherFrame>;
 
   return <WatcherFrame step={0} testId="watcher-access" title="Which folders can it read?"

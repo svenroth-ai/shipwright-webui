@@ -111,6 +111,32 @@ Name the watcher, choose its reporting line and set its weekly budget. Expand **
 
 The watcher starts in **Watches** and has a built-in skill. Its learnings can inform a skill you create later. You can change this same assistant’s skill or stage from its settings without creating another assistant.
 
+
+### Observe a past session
+
+Choose **Sessions**, then use **Load older sessions** or open **Older sessions
+and start times**. To check a session that moved from another folder, enter
+its full ID and choose one project already allowed for the assistant. If
+**Find session by ID** has no result or cannot show its title, use **Check
+older sessions** to carry the ID into this search, then choose the project. The
+result shows the permitted project's dates and a short identifier. You can
+set your own label to recognize the session later. Select up to 32 sessions
+per client.
+
+Apply **From now**, **From a date and time**, or **All available history** to
+the selected sessions. Use **Individual start times and labels** to override
+one selection. Custom dates use the browser's local time zone. **From now**
+starts after confirmation. Earlier selections keep their existing window
+until you set a start.
+
+Save the watcher or the assistant's observation access. The host works through
+older activity in batches, and review follows the assistant's usual schedule
+and budget. See **Observation sources** on the assistant page for progress.
+Observation stays inside the approved project. Some sessions are only
+partially readable, particularly when assistant outcomes could include
+context from a different folder. Withdrawing access also withdraws its
+original evidence.
+
 ## Start with a new or existing skill
 
 Choose **Create a new skill** to describe one concrete job. Claude asks about decisions that affect the result. Try “Compare product promises with development decisions and draft a question about any contradiction.” There is one shared draft per organisation. Reopen **Create a new skill** to continue after closing the wizard. **Start over** clears the conversation after confirmation. It keeps any saved skill.

@@ -40,6 +40,16 @@ function source(value: unknown) {
   };
 }
 
+function historicalSource(value: unknown) {
+  const summary = object(value);
+  if (summary === null) return null;
+  const { queued, working, ready, incomplete, unavailable } = summary;
+  if (!count(queued) || !count(working) || !count(ready) || !count(incomplete) || !count(unavailable) ||
+      queued === null || working === null || ready === null || incomplete === null || unavailable === null ||
+      queued + working + ready + incomplete + unavailable > 32) return null;
+  return { queued, working, ready, incomplete, unavailable };
+}
+
 async function readObservationStatus(leadsRoot: string, leadId: string) {
   try {
     const root = await realpath(leadsRoot);
@@ -51,7 +61,10 @@ async function readObservationStatus(leadsRoot: string, leadId: string) {
     const doc = object(JSON.parse(text));
     const sources = object(doc?.sources);
     if (doc?.version !== 1 || sources === null) return UNKNOWN;
-    return { claude: source(sources.claude), codex: source(sources.codex) };
+    const historical = object(doc.historical);
+    return { claude: source(sources.claude), codex: source(sources.codex), ...(historical === null ? {} : {
+      historical: { claude: historicalSource(historical.claude), codex: historicalSource(historical.codex) },
+    }) };
   } catch {
     return UNKNOWN;
   }

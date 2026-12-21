@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useObservationCatalogue } from "../../../hooks/useObservationCatalogue";
 import { Folder, MessagesSquare, Search } from "lucide-react";
 import { useProjects } from "../../../hooks/useProjects";
 import { previewWatcherSources, type ClaudeObservation, type CodexObservation, type ObservationSources, type SourceChoice, type WatcherReadFolders } from "../../../lib/assistantWizardApi";
+import { HistoryLookupFallback, ObservationHistoryFields, type HistoryLookup } from "../../org/ObservationHistoryFields";
 import { observationProjectLabels, sessionDate } from "../../org/ObservationSourceFields";
 import { ConfirmDialog } from "../../common/ConfirmDialog";
 import { SegmentedControl } from "../../common/SegmentedControl";
@@ -39,23 +40,37 @@ function updateChoice<T>(mode: PickMode, current: SourceChoice<T>, project: stri
   return sessions.length ? { mode, sessions } : none;
 }
 
-export function WatcherSources({ folders, value, set }: { folders: WatcherReadFolders; value: ObservationSources; set: (value: ObservationSources) => void }) {
+export function WatcherSources({ folders, value, set, historyReady = false }: { folders: WatcherReadFolders; value: ObservationSources; set: (value: ObservationSources) => void; historyReady?: boolean }) {
   const [mode, setMode] = useState<PickMode>("sessions");
   const [client, setClient] = useState<Client | "all">("all");
   const [search, setSearch] = useState("");
   const [lookup, setLookup] = useState<string>();
+  const [historyLookup, setHistoryLookup] = useState<HistoryLookup>();
   const [replace, setReplace] = useState<Item>();
   const registry = useProjects();
-  const catalog = useQuery({
-    queryKey: ["watcher-catalog", folders, lookup], queryFn: ({ signal }) => previewWatcherSources(folders, lookup, signal),
-    retry: false, staleTime: 30_000, refetchOnWindowFocus: false, refetchOnReconnect: false,
-  });
-  const current = catalog.isError ? undefined : catalog.data;
+  const catalog = useObservationCatalogue(["watcher-catalog", folders, lookup],
+    (page, signal) => previewWatcherSources(folders, lookup, signal, page));
+  const current = catalog.current;
   const labels = observationProjectLabels(current?.projects ?? [], Array.isArray(registry.data) ? registry.data : []);
-  const rows: Item[] = mode === "projects" ? (current?.projects ?? []).flatMap((project) =>
-    clients.map((source) => ({ client: source, id: project, project, title: labels.get(project)?.name ?? project, at: "" }))) : [
+  const selected = [
+    ...(value.claude.mode === "sessions" ? value.claude.sessions.map((session) => ({ client: "claude" as const, id: session.sessionId, session })) : []),
+    ...(value.codex.mode === "sessions" ? value.codex.sessions.map((session) => ({ client: "codex" as const, id: session.threadId, session })) : []),
+  ];
+  const scopedRows = [
     ...(current?.claude ?? []).map(({ title, at, ...session }) => ({ client: "claude" as const, id: session.sessionId, project: session.project, title: title ?? "", at, session })),
     ...(current?.codex ?? []).map(({ title, at, ...session }) => ({ client: "codex" as const, id: session.threadId, project: session.project, title: title ?? "", at, session })),
+  ];
+  const matches = scopedRows.filter((row) => row.id === lookup && (client === "all" || client === row.client));
+  const olderLookup = lookup && mode === "sessions" && historyReady && current && !catalog.isFetching &&
+    !matches.some((row) => row.title) ? { session: lookup, client: client === "all" ? (matches.length === 1 ? matches[0]?.client : undefined) : client } : undefined;
+  const rows: Item[] = mode === "projects" ? (current?.projects ?? []).flatMap((project) =>
+    clients.map((source) => ({ client: source, id: project, project, title: labels.get(project)?.name ?? project, at: "" }))) : [
+    ...scopedRows.map((row) => {
+      const alias = selected.find((pick) => pick.client === row.client && pick.id === row.id && pick.session.project === row.project)?.session.history?.alias;
+      return { ...row, title: alias || row.title };
+    }),
+    ...selected.filter((pick) => !scopedRows.some((row) => row.client === pick.client && row.id === pick.id))
+      .map((pick) => ({ ...pick, project: pick.session.project, title: pick.session.history?.alias ?? "", at: "" })),
   ].sort((a, b) => (sessionDate(b.at)?.dateTime ?? "").localeCompare(sessionDate(a.at)?.dateTime ?? ""));
   const duplicates = new Map<string, number>();
   const rowKey = (row: Item) => JSON.stringify([row.client, row.project, sessionDate(row.at)?.label, row.title]);
@@ -69,9 +84,10 @@ export function WatcherSources({ folders, value, set }: { folders: WatcherReadFo
 
   const choose = (row: Item) => {
     setReplace(undefined);
+    const history = historyReady ? { start: { kind: "now" as const } } : undefined;
     const next = row.client === "claude"
-      ? { ...value, claude: updateChoice(mode, value.claude, row.project, row.session, (item) => item.sessionId === row.id) }
-      : { ...value, codex: updateChoice(mode, value.codex, row.project, row.session, (item) => item.threadId === row.id) };
+      ? { ...value, claude: updateChoice(mode, value.claude, row.project, row.session && { ...row.session, ...(history ? { history } : {}) }, (item) => item.sessionId === row.id) }
+      : { ...value, codex: updateChoice(mode, value.codex, row.project, row.session && { ...row.session, ...(history ? { history } : {}) }, (item) => item.threadId === row.id) };
     if (next[row.client].mode === "none" && next.modes) {
       next.modes = { ...next.modes };
       delete next.modes[row.client];
@@ -81,7 +97,7 @@ export function WatcherSources({ folders, value, set }: { folders: WatcherReadFo
   };
 
   return <>
-    <SegmentedControl options={segments} value={mode} onChange={(next) => { setMode(next); setSearch(""); setLookup(undefined); setReplace(undefined); }} label="Source type" />
+    <SegmentedControl options={segments} value={mode} onChange={(next) => { setMode(next); setSearch(""); setLookup(undefined); setReplace(undefined); setHistoryLookup(undefined); }} label="Source type" />
     {mode === "projects" && <p className="org-muted">Entire projects include future sessions for the selected client.</p>}
     <div className="watcher-search">
       <label className="watcher-search-field"><Search size={18} aria-hidden="true" /><input type="search" aria-label={mode === "sessions" ? "Search sessions" : "Search projects"}
@@ -92,13 +108,15 @@ export function WatcherSources({ folders, value, set }: { folders: WatcherReadFo
     </div>
     {mode === "sessions" && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(search.trim()) && lookup !== search.trim() &&
       <button type="button" className="btn-outline" onClick={() => { setLookup(search.trim()); setReplace(undefined); }}>Find session by ID</button>}
+    {olderLookup && <HistoryLookupFallback lookup={olderLookup} found={matches.length > 0} open={setHistoryLookup} />}
     {catalog.isFetching && <p role="status">Checking available sources…</p>}
     <div className="org-actions">
       <button type="button" className="btn-outline btn-row-level" disabled={catalog.isFetching}
-        onClick={() => { setReplace(undefined); void catalog.refetch(); }}>Refresh sessions</button>
+        onClick={() => { setReplace(undefined); void catalog.refresh(); }}>Refresh sessions</button>
       {(catalog.isError || current?.incomplete) && <p role="status">{catalog.isError ? "Sources could not be loaded." : "The source list is incomplete."}</p>}
     </div>
-    {mode === "sessions" && <p className="org-muted">Sessions are filtered by allowed folders. A title may be missing if the session moved to a different project.</p>}
+    {mode === "sessions" && catalog.changed && <p role="status">The list changed. Refresh sessions to continue.</p>}
+    {mode === "sessions" && <p className="org-muted">Select up to 32 sessions per client. {historyReady && "New selections start from now unless you choose an earlier start. "}Sessions are filtered by allowed folders. A title may be missing if the session moved to a different project.</p>}
     <ConfirmDialog leadwright open={Boolean(replacement)} title="Confirm source change" testId="watcher-confirm-source"
       text={replacement && (mode === "projects"
         ? `This selects current and future ${clientNames[replacement.client]} sessions in ${replacement.title}.` +
@@ -130,19 +148,23 @@ export function WatcherSources({ folders, value, set }: { folders: WatcherReadFo
         </label>;
       })}
     </div>
+    {mode === "sessions" && catalog.hasNextPage && <button type="button" className="btn-outline self-start" disabled={catalog.isFetching}
+      onClick={() => void catalog.fetchNextPage()}>Load older sessions</button>}
+    {historyReady && mode === "sessions" && <ObservationHistoryFields value={value} set={set} scope={folders} seed={historyLookup}
+      projects={new Map((current?.projects ?? []).map((project) => [project, labels.get(project)?.name ?? project]))} />}
     {selectedSourceCount(value) > 0 && <details className="org-fieldset">
       <summary>Review selection ({selectedSourceCount(value)})</summary>
       <ul className="watcher-selected">
         {clients.flatMap((source) => {
           const choice = value[source];
-          const picks = choice.mode === "projects" ? choice.projects.map((project) => ({ id: project, project, entire: true })) :
+          const picks = choice.mode === "projects" ? choice.projects.map((project) => ({ id: project, project, entire: true, alias: undefined })) :
             choice.mode === "sessions" ? choice.sessions.map((session) => ({
-              id: "sessionId" in session ? session.sessionId : session.threadId, project: session.project, entire: false,
+              id: "sessionId" in session ? session.sessionId : session.threadId, project: session.project, entire: false, alias: session.history?.alias,
             })) : [];
-          return picks.map(({ id, project, entire }) => {
+          return picks.map(({ id, project, entire, alias }) => {
             const name = labels.get(project)?.name ?? project;
             const title = current?.[source].find((session) => ("sessionId" in session ? session.sessionId : session.threadId) === id)?.title;
-            return <li key={source + ":" + id}>{entire ? name : title || `Title unavailable · ${id.slice(-8)}`} · {clientNames[source]}
+            return <li key={source + ":" + id}>{entire ? name : alias || title || `Title unavailable · ${id.slice(-8)}`} · {clientNames[source]}
               {entire ? " · Entire project" : ` · ${name}`}</li>;
           });
         })}

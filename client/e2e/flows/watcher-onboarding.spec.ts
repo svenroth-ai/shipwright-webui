@@ -6,6 +6,7 @@ const root = guardedLeadsRoot();
 const shots = process.env.SW_SHOT_DIR;
 const project = "C:/Synthetic/Studio";
 const sessionId = "12345678-1234-4123-8123-123456789abc";
+const moved = "12345678-1111-4111-8111-123456789def";
 const at = "2026-12-20T08:00:00Z";
 
 test.afterEach(() => removeLeadsPath(root));
@@ -31,19 +32,33 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
       await page.route("**/api/org/assistants/onboarding", (route) => {
         if (route.request().method() === "POST") ready = true;
         return route.fulfill({ json: { setup: ready ? "ready" : "missing", findings: [], canSetup: true, projects: [],
-          ...(ready ? { watcherReady: true } : {}) } });
+          ...(ready ? { watcherReady: true, historyReady: true } : {}) } });
       });
       await page.route("**/api/org/assistants/create-availability", (route) => route.fulfill({ json: { availability: "cli_ready", reason: null } }));
       await page.route("**/api/projects", (route) => route.fulfill({ json: { data: [
         { id: "studio-fixture", name: "Studio project", path: project },
       ] } }));
       await page.route("**/api/org/assistants/read-folder-check", (route) => route.fulfill({ json: { access: "protected" } }));
+      await page.route("**/api/org/assistants/observation-history-source", (route) => {
+        expect(route.request().postDataJSON()).toMatchObject({ client: "claude", session: moved, project, protectedReadRoots: [project] });
+        return route.fulfill({ json: { status: "available", project, firstAt: at, lastAt: at, incomplete: false } });
+      });
       let catalogReads = 0;
       await page.route("**/api/org/assistants/watcher-sources", (route) => {
         catalogReads++;
-        const granted = route.request().postDataJSON().protectedReadRoots.includes(project);
+        const input = route.request().postDataJSON();
+        const granted = input.protectedReadRoots.includes(project);
+        if (input.session) {
+          expect(input.session).toBe(moved);
+          return route.fulfill({ json: { projects: [project], protectedProjects: [project], incomplete: false, claude: [], codex: [] } });
+        }
+        if (input.sourcePage) {
+          expect(input.sourcePage).toBe("128." + "a".repeat(64));
+          return route.fulfill({ json: { projects: [project], protectedProjects: [project], incomplete: false,
+            claude: [{ sessionId: "abcdef22-1234-4123-8123-123456789abc", project, at, title: "Older planning session" }], codex: [] } });
+        }
         return route.fulfill({ json: {
-          projects: granted ? [project] : [], protectedProjects: granted ? [project] : [], incomplete: false,
+          projects: granted ? [project] : [], protectedProjects: granted ? [project] : [], incomplete: false, ...(granted ? { nextPage: "128." + "a".repeat(64) } : {}),
           claude: granted ? [{ sessionId, project, at, title: "Release checklist" },
             ...Array.from({ length: 25 }, (_, index) => ({ sessionId: `99999999-aaaa-bbbb-cccc-${String(index).padStart(12, "0")}`,
               project, at: "2026-12-19T08:00:00Z", title: `Synthetic planning session ${index + 1}` }))] : [],
@@ -59,7 +74,10 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
         expect(route.request().postDataJSON()).toMatchObject({ id: "release-watcher", watcher: true, startDaemon: true,
           record: { stage: "watches", name: "Release watcher", watcherFocus: "How I review releases",
             readRoots: [project], protectedReadRoots: [project], writeRoots: [],
-            observationSources: { claude: { mode: "sessions", sessions: [{ sessionId, project }] }, codex: { mode: "projects", projects: [project] } } } });
+            observationSources: { claude: { mode: "sessions", sessions: [
+              { sessionId, project, history: { start: { kind: "now" } } },
+              { sessionId: moved, project, history: { start: { kind: "all" }, alias: "Studio handover" } },
+            ] }, codex: { mode: "projects", projects: [project] } } } });
         created++;
         return route.fulfill({ json: { id: "release-watcher", name: "Release watcher", stage: "watches", daemon: { status: "running" } } });
       });
@@ -174,6 +192,51 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
         await shot("sources-reduced-height");
         await page.setViewportSize({ width, height });
       }
+      await sources.getByRole("button", { name: "Load older sessions" }).click();
+      await expect(sources.getByText("Older planning session", { exact: true })).toBeVisible();
+      await expect(sources.getByRole("checkbox", { name: /Release checklist/ })).toBeChecked();
+      await sources.getByRole("combobox", { name: "Filter by client" }).selectOption("claude");
+      await search.fill(moved);
+      await sources.getByRole("button", { name: "Find session by ID" }).click();
+      const olderFallback = sources.getByRole("button", { name: "Check older sessions" });
+      await expect(olderFallback).toBeVisible();
+      if (touch) await olderFallback.tap(); else await olderFallback.click();
+      await expect(sources.getByLabel("Full session ID")).toHaveValue(moved);
+      await expect(sources.getByLabel("Client for exact lookup")).toHaveValue("claude");
+      await expect(sources.getByLabel("Allowed project", { exact: true })).toBeFocused();
+      await expect(sources.getByLabel("Allowed project", { exact: true })).toHaveValue("");
+      await expect(sources.getByRole("button", { name: "Check this project" })).toBeDisabled();
+      await shot("history-id-fallback");
+      await sources.getByLabel("Allowed project", { exact: true }).selectOption(project);
+      await sources.getByRole("button", { name: "Check this project" }).click();
+      await expect(sources.getByText(/Title unavailable · 56789def/)).toBeVisible();
+      await sources.getByRole("button", { name: "Add this session" }).click();
+      await sources.getByText("Individual start times and labels", { exact: true }).click();
+      await expect(sources.getByRole("listitem").filter({ hasText: "56789abc" }).getByRole("paragraph")
+        .filter({ hasText: "From now" })).toBeVisible();
+      await sources.getByText("Individual start times and labels", { exact: true }).click();
+      await sources.getByText("Individual start times and labels", { exact: true }).click();
+      const older = sources.getByRole("listitem").filter({ hasText: "56789def" });
+      await older.getByText("Edit start and label", { exact: true }).click();
+      await older.getByLabel("Session label (optional)").fill("Studio handover");
+      const startFrom = older.getByLabel("Start observing", { exact: true });
+      await startFrom.selectOption("date");
+      await older.getByLabel(/Local date and time/).fill("2099-01-01T10:00");
+      await expect(older.getByRole("button", { name: "Use for this session" })).toBeDisabled();
+      await startFrom.selectOption("all");
+      await older.getByRole("button", { name: "Use for this session" }).click();
+      await expect(older.getByRole("paragraph").filter({ hasText: "All available history" })).toBeVisible();
+      await older.scrollIntoViewIfNeeded();
+      if (touch) expect((await older.getByRole("button", { name: "Use for this session" }).boundingBox())?.height).toBeGreaterThanOrEqual(44);
+      await shot("historical-selection");
+      await search.fill("Studio handover");
+      const aliased = sources.getByRole("checkbox", { name: /Studio handover/ });
+      await expect(aliased).toBeChecked();
+      await aliased.scrollIntoViewIfNeeded();
+      await shot("aliased-session-row");
+      await search.fill("");
+      await sources.getByRole("combobox", { name: "Filter by client" }).selectOption("all");
+      await sources.getByText("Older sessions and start times", { exact: true }).click();
       await sources.getByRole("radio", { name: "Entire projects" }).click();
       await expect(sources.getByRole("radio", { name: "Entire projects", checked: true })).toHaveCSS("background-color", "rgb(255, 255, 255)");
       await expect(sources.getByRole("radio", { name: "Sessions", checked: false })).toHaveCSS("color", "rgb(68, 64, 60)");
@@ -182,13 +245,13 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
       await sources.getByRole("checkbox", { name: /Studio project/ }).click();
       const sourceApproval = page.getByRole("dialog", { name: "Confirm source change" });
       await sourceApproval.getByRole("button", { name: "Cancel" }).click();
-      await expect(sources.getByText("1 selected")).toBeVisible();
+      await expect(sources.getByText("2 selected", { exact: true })).toBeVisible();
       await sources.getByRole("combobox", { name: "Filter by client" }).selectOption("claude");
       await expect(sourceApproval).toHaveCount(0);
       await sources.getByRole("combobox", { name: "Filter by client" }).selectOption("codex");
       await sources.getByRole("checkbox", { name: /Studio project/ }).click();
       await sourceApproval.getByRole("button", { name: "Allow entire project" }).click();
-      await expect(sources.getByText("2 selected")).toBeVisible();
+      await expect(sources.getByText("3 selected", { exact: true })).toBeVisible();
       await sources.getByRole("radio", { name: "Sessions", exact: true }).click();
       const lastSession = sources.getByRole("checkbox", { name: /Synthetic Codex session 25/ });
       await lastSession.scrollIntoViewIfNeeded();
@@ -198,7 +261,7 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
       await expect(page.getByRole("button", { name: "Next", exact: true })).toHaveCount(0);
       await shot("source-confirmation");
       await sourceApproval.getByRole("button", { name: "Cancel" }).click();
-      await expect(sources.getByText("2 selected")).toBeVisible();
+      await expect(sources.getByText("3 selected", { exact: true })).toBeVisible();
       await nextButton.click();
       const place = page.getByTestId("assistant-wizard-step-place");
       await place.getByLabel("Name", { exact: true }).fill("Release watcher");
@@ -211,7 +274,7 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
       await shot("settings");
       await place.getByLabel("Learning focus (optional)").fill("How I review releases");
       await place.getByTestId("assistant-wizard-back").click();
-      await expect(sources.getByText("2 selected")).toBeVisible();
+      await expect(sources.getByText("3 selected", { exact: true })).toBeVisible();
       await sources.getByTestId("assistant-wizard-next").click();
       await expect(place.getByLabel("Learning focus (optional)")).toHaveValue("How I review releases");
       const start = place.getByRole("checkbox", { name: "Start Leadwright after saving" });
