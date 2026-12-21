@@ -159,6 +159,62 @@ describe("settingSaved: requests in flight (R-3)", () => {
   });
 });
 
+describe("round 1: pending, same value after a failure, stale deadline, a swept record", () => {
+  const refuse = (s: ReturnType<typeof setup>, t: string) => s.remote.handle(t, parseCliLine(JSON.stringify({ type: "control_response", response: { subtype: "error", request_id: s.lastOf(t)!.id, error: "no" } })));
+
+  it("pending is true only for a request without an answer: a bridge that drops back to connecting is not pending", () => { // @covers FR-01.86
+    const s = setup(true);
+    s.attach("t");
+    expect(s.remote.view("t")).toMatchObject({ state: "connecting", pending: true });
+    s.connect("t");
+    expect(s.remote.view("t")).toMatchObject({ state: "connected", pending: false });
+    s.remote.handle("t", s.bridge("reconnecting"));
+    expect(s.remote.view("t")).toMatchObject({ state: "connecting", pending: false, on: true });
+  });
+
+  it("the same value saved after a refusal writes nothing and leaves it failed; a switch then writes exactly one new request", () => { // @covers FR-01.86
+    const s = setup(true);
+    s.attach("t");
+    refuse(s, "t");
+    expect(s.remote.view("t").state).toBe("failed");
+    const n = s.written.length;
+    s.remote.settingSaved(true);
+    expect(s.written).toHaveLength(n);
+    expect(s.remote.view("t").state).toBe("failed");
+    expect(s.remote.set("t", true).state).toBe("connecting");
+    expect(s.written).toHaveLength(n + 1);
+  });
+
+  it("the older deadline passing while the newer request is pending does not fail the newer one", () => { // @covers FR-01.86
+    const s = setup(false);
+    s.attach("t");
+    s.remote.set("t", true); // request A at 1 000
+    s.clock.t += 20_000;
+    s.remote.settingSaved(true); // already connecting: A stays the current one
+    s.remote.settingSaved(false); // request B (off) at 21 000
+    const b = s.lastOf("t")!;
+    expect(b).toMatchObject({ enabled: false });
+    s.clock.t = 1_000 + REMOTE_WAIT_MS + 1; // A's deadline is behind us, B is 10 s old
+    expect(s.remote.view("t")).toMatchObject({ state: "off", pending: true });
+    s.remote.handle("t", s.answerOff(b.id));
+    expect(s.remote.view("t")).toMatchObject({ state: "off", pending: false, mayBeLive: false });
+  });
+
+  it("a failed chat whose process ended falls back to the wish, and a save then sweeps the record: the row's jump is pinned", () => { // @covers FR-01.86
+    const s = setup(false);
+    s.attach("t");
+    s.remote.set("t", true);
+    refuse(s, "t");
+    expect(s.remote.view("t")).toMatchObject({ state: "failed", own: true });
+    s.remote.onExit("t");
+    expect(s.remote.view("t")).toMatchObject({ state: "waiting", own: true, on: true });
+    s.remote.settingSaved(true);
+    expect(s.remote.view("t")).toMatchObject({ state: "waiting", own: false, on: true }); // no process, own choice cleared: the new setting decides
+    s.remote.settingSaved(false);
+    expect(s.remote.view("t")).toMatchObject({ state: "off", own: false, on: false });
+  });
+});
+
 describe("redactAddresses (R-5)", () => {
   it("removes an address with and without a scheme, anywhere in a text", () => { // @covers FR-01.86
     const t = `Open ${URL_OK} or claude.ai/code/session_FIXTURE or www.claude.ai/code/x now; also http://x.test/y`;

@@ -56,12 +56,23 @@ describe("saving chatRemoteControl reaches the chats (R-2)", () => {
   it("calls the chat runtime after the file was written, with the saved value, and only when the body had the field", async () => { // @covers FR-01.86
     const calls: string[] = [];
     install(calls);
-    const { app, deps } = setup();
-    deps.writeFile.mockImplementation(async () => void calls.push("write"));
+    const { app, deps, storage } = setup();
+    deps.writeFile.mockImplementation(async (p: string, d: string) => { calls.push("write"); storage[p] = d; });
     await put(app, { chatRemoteControl: true });
     await put(app, { chatDefaultMode: "plan" });
     await put(app, { chatRemoteControl: false });
     expect(calls).toEqual(["write", "saved:true", "write", "write", "saved:false"]);
+  });
+
+  it("a repeated save of the value that is already persisted calls nothing; a changed value calls once", async () => { // @covers FR-01.86
+    const calls: string[] = [];
+    install(calls);
+    const { app } = setup();
+    await put(app, { chatRemoteControl: true });
+    await put(app, { chatRemoteControl: true });
+    await put(app, { chatRemoteControl: false });
+    await put(app, { chatRemoteControl: false });
+    expect(calls).toEqual(["saved:true", "saved:false"]);
   });
 
   it("is not called for a refused body, and a missing chat engine is no error", async () => { // @covers FR-01.86

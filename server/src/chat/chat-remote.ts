@@ -122,7 +122,7 @@ export class ChatRemote {
     const state = idle ? (this.wanted(r) ? "waiting" : "off") : r.state;
     const mayBeLive = r.state === "failed" && r.write !== null && (r.timedOut || r.offRefused);
     const on = state === "waiting" || state === "connecting" || state === "connected" || (state === "failed" && mayBeLive);
-    return { state, ...(r.detail !== undefined && r.state === "failed" ? { detail: r.detail } : {}), canSwitch: true, mayBeLive, on, pending: r.write !== null && (r.state === "connecting" || r.offPending), own: r.wish !== null };
+    return { state, ...(r.detail !== undefined && r.state === "failed" ? { detail: r.detail } : {}), canSwitch: true, mayBeLive, on, pending: r.write !== null && ((r.state === "connecting" && !r.answered) || r.offPending), own: r.wish !== null };
   }
 
   /** The user's switch. With a process it writes the request; without one it only stores the wish. */
@@ -132,12 +132,12 @@ export class ChatRemote {
     r.wish = enabled;
     r.eff = enabled;
     if (!enabled) {
-        r.detail = undefined;
+      r.detail = undefined;
       if (r.write !== null) this.send(r, false);
       else r.state = "off";
     } else if (r.write === null) {
       r.state = "waiting";
-        r.detail = undefined;
+      r.detail = undefined;
     } else if (r.state !== "connecting" && r.state !== "connected") this.send(r, true);
     return this.view(taskId);
   }
@@ -197,12 +197,12 @@ export class ChatRemote {
     if (ev.ok && offAnswer) { // the switch-off was confirmed, in time or late
       r.state = "off";
       r.offRefused = false;
-        r.detail = undefined;
+      r.detail = undefined;
       return;
     }
     if (!ev.ok) {
       r.state = "failed";
-        r.offRefused = r.dir === "off";
+      r.offRefused = r.dir === "off";
       r.timedOut = false;
       r.detail = clip(redactAddresses(ev.error ?? "Claude Code did not accept the change."), DETAIL_CHARS); // the CLI's text may quote the session address (R-5)
       return;

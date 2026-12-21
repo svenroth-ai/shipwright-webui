@@ -59,9 +59,11 @@ export function idleLimitMs(env: NodeJS.ProcessEnv): number {
 export function wireChat(w: ChatWiringDeps): ChatManager {
   const env = w.env ?? process.env;
   // Every read of the setting by the chat side also notes it for the pty create gate, which needs it synchronously (R-16).
+  let remoteStore: { noteSetting(on: boolean): void } | undefined; // the manager's, once built
   const readSettings = async () => {
     const settings = await w.readSettings();
     noteTaskViewSetting(settings.taskView);
+    remoteStore?.noteSetting(settings.chatRemoteControl === true); // every successful read; the store ignores them once a save happened (R-1)
     return settings;
   };
   void readSettings().catch(() => undefined); // primed at boot
@@ -89,7 +91,8 @@ export function wireChat(w: ChatWiringDeps): ChatManager {
     maxProcesses: chatMaxProcesses(env), // SHIPWRIGHT_CHAT_MAX_PROCESSES
   };
   const manager = new ChatManager(deps);
-  void w.readSettings().then((s) => manager.remote.noteSetting(s.chatRemoteControl === true)).catch(() => undefined); // the boot read: the ONLY read that feeds the store; a save is the other writer (R-1)
+  remoteStore = manager.remote;
+  void readSettings().catch(() => undefined); // a read that failed once is repaired by the next successful one
   const setting = async () => (await readSettings()).taskView;
   const audit = sharedOperatorRouteAudit(w.config.registryDir);
   installChatRuntime(Object.assign(manager, {

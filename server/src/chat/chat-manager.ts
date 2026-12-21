@@ -250,7 +250,7 @@ export class ChatManager {
   private onExit(e: Entry, info: { code: number | null; signal: NodeJS.Signals | null; stderrTail: string }): void {
     this.ownExit.record(e.taskId);
     this.remote.onExit(e.taskId);
-    const tail = redactAddresses(info.stderrTail.trim().slice(-400));
+    const tail = redactAddresses(info.stderrTail).trim().slice(-400); // redact first, then cut: an address that straddles the cut must not leak its tail
     e.session.end("process_ended", `The Claude process ended (${info.signal ?? `exit code ${info.code}`}).${tail ? ` ${tail}` : ""}`);
     if (e.discardOnExit || e.session.listenerCount === 0) this.discard(e);
   }

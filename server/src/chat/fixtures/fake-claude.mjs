@@ -7,7 +7,7 @@
 //   long       a slow stream, ends on interrupt  argv    a turn that prints this process's argv
 //   /context   a local command: one assistant line, a result, no echo of the message
 //   /compact   the compact sequence (status lines, boundary, summary line, local echo, result)
-//   step       runs `npm test` as a tool for ~3.5 s, then a reply (the status line names it)
+//   step       runs `npm test` as a tool for ~7 s, then a reply (the status line names it)
 //   autocompact  an automatic compaction inside a turn (~2.5 s: status compacting, status without, boundary), then a reply
 //   garbage    unknown and non-JSON lines first  big     a 100 KB tool result
 //   die        exits with code 3 mid-turn        split   a text turn with a multi-byte character cut across two writes
@@ -170,7 +170,7 @@ async function turn(text) {
   } else if (word === "step") {
     const toolId = id("toolu");
     out({ type: "assistant", message: { id: id("msg"), role: "assistant", content: [{ type: "tool_use", id: toolId, name: "Bash", input: { command: "npm test", description: "Run the tests" } }] } });
-    await sleep(3500);
+    await sleep(7000);
     out({ type: "user", message: { role: "user", content: [{ type: "tool_result", tool_use_id: toolId, content: "all green", is_error: false }] } });
     await say("The tests passed.");
   } else if (word === "autocompact") {

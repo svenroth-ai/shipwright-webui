@@ -87,6 +87,20 @@ describe("Remote Control in the manager (R-3)", () => {
     expect(notices).not.toContain("session_FIXTURE");
   });
 
+  it("an address that starts before the 400-character cut of the stderr tail leaks no tail (redact first, then cut)", async () => { // @covers FR-01.86
+    const { h, mgr } = setup(false);
+    const session = mgr.attach("t1", () => undefined).session;
+    await sendAs(mgr, "t1", { type: "send", text: "hi" });
+    const child = h.children[0]!;
+    child.stderr.write(`${"x".repeat(100)} https://claude.ai/code/session_${"A1b2".repeat(60)}TAILMARK ${"y".repeat(150)}\n`);
+    await tick();
+    child.emitExit(1);
+    await tick();
+    const notices = session.items.filter((i) => i.kind === "notice").map((i) => (i as { text: string }).text).join("\n");
+    expect(notices).toContain("[address]");
+    expect(notices).not.toMatch(/A1b2|TAILMARK|session_/);
+  });
+
   it("a switch-off with a process writes enabled:false to that process", async () => { // @covers FR-01.86
     const { h, mgr } = setup(true);
     mgr.attach("t1", () => undefined);
