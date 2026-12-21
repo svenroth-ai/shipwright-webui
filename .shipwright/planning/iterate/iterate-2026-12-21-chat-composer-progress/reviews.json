@@ -1,0 +1,108 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-21-chat-composer-progress",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-21T22:59:02.423602+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "unstructured",
+      "raw_excerpt": "[glm] ## Review: chat-composer-progress mini-plan\n\n- **Category: risk — Severity: medium.** `RemoteStore.settingSaved` writes remote-control requests to every live process whose effective value changed. A process mid-spawn or in `connecting` state could receive the write before its handshake completes, or two rapid saves could queue overlapping on/off requests. The 30 s rules presumably serialize this, but the plan should state what happens when a previous request is still `pending` and a new save arrives (does the new value replace or queue behind it?). Add a store test for \"save while pending\" explicitly.\n- **Category: risk — Severity: medium.** Slice 6 first has to *diagnose* why links don't render and why image previews are lost, with the fix unspecified. Both are investigation-then-fix items inside one slice; the plan should treat each as \"diagnose, then either fix in-slice or report and defer\" (the pattern already used for slice 9). Otherwise slice 6 can silently balloon.\n- **Category: security — Severity: medium.** E-10 serves reload previews through the guarded file route, but the history items \"carry the saved path.\" Verify the existing guard accepts the chat's saved-path scheme (not arbitrary filesystem paths) and rejects traversal/symlink escapes before relying on it; if the saved path is server-internal, don't send it to the client — send an id the route resolves. The plan doesn't say which.\n- **Category: edge-case — Severity: low.** E-6 `turnStartedAt` introduces server→client clock skew for elapsed time. Fine for a status line, but decide explicitly: render elapsed from a server-relative duration (frames send `elapsedMs`) or accept client-clock skew. Also, what happens to the elapsed line when the process dies mid-turn — E-4 says compaction state is cleared by exit; confirm the status line is too.\n- **Category: risk — Severity: low.** Slice 3 depends on a live CLI measurement (`/compact` in a throwaway session) that hasn't happened. The risk sec […truncated]\n\n[openai] 1. **Category** risk · **Severity** high  \n   **Finding** Slice 1 sends a request only when the effective value changes. A session can already have the requested value while its live process is still applying an earlier request, or after that request failed. An earlier acknowledgement or 30-second timeout can also arrive after a newer session toggle and overwrite its status.  \n   **Suggestion** Track the desired value separately from the confirmed process state and the in-flight request. Reconcile on every relevant save or toggle, and ensure stale completions cannot settle newer intent. Cover rapid setting/session changes in both orders, saving the same value after a failure, and a process starting during a settings save.\n\n2. **Category** dependency · **Severity** medium  \n   **Finding** The compaction probe exercises manual `/compact`, while the reported problem occurs during an ordinary turn. Automatic compaction may emit a different sequence or provide no start signal.  \n   **Suggestion** Capture manual and automatic compaction on the supported CLI before choosing the parser event. If automatic compaction provides no start signal, report that acceptance gap explicitly. An `init` after silence is insufficient evidence that compaction started.\n\n3. **Category** edge-case · **Severity** medium  \n   **Finding** E-12 covers malformed stdout and the stderr tail, while E-2 removes the URL from the Remote Control response. A URL in an existing parsed notice could still reach the client if the scheme-less redaction is applied only to the two newly covered paths.  \n   **Suggestion** Put the scheme-less match in the shared notice redactor and verify that a synthetic Remote Control address is removed from an existing parsed notice as well as from malformed stdout and exit stderr.\n\n4. **Category** security · **Severity** medium  \n   **Finding** Restoring previews through the guarded file route depends on that route authorizing the persisted attachment for the sess […truncated]",
+      "verdicts": {
+        "glm": "approve",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-21T23:01:42.380966+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-21T23:01:42.748916+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

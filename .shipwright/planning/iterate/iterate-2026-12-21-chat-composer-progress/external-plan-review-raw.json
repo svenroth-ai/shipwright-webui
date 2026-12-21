@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "## Review: chat-composer-progress mini-plan\n\n- **Category: risk \u2014 Severity: medium.** `RemoteStore.settingSaved` writes remote-control requests to every live process whose effective value changed. A process mid-spawn or in `connecting` state could receive the write before its handshake completes, or two rapid saves could queue overlapping on/off requests. The 30 s rules presumably serialize this, but the plan should state what happens when a previous request is still `pending` and a new save arrives (does the new value replace or queue behind it?). Add a store test for \"save while pending\" explicitly.\n- **Category: risk \u2014 Severity: medium.** Slice 6 first has to *diagnose* why links don't render and why image previews are lost, with the fix unspecified. Both are investigation-then-fix items inside one slice; the plan should treat each as \"diagnose, then either fix in-slice or report and defer\" (the pattern already used for slice 9). Otherwise slice 6 can silently balloon.\n- **Category: security \u2014 Severity: medium.** E-10 serves reload previews through the guarded file route, but the history items \"carry the saved path.\" Verify the existing guard accepts the chat's saved-path scheme (not arbitrary filesystem paths) and rejects traversal/symlink escapes before relying on it; if the saved path is server-internal, don't send it to the client \u2014 send an id the route resolves. The plan doesn't say which.\n- **Category: edge-case \u2014 Severity: low.** E-6 `turnStartedAt` introduces server\u2192client clock skew for elapsed time. Fine for a status line, but decide explicitly: render elapsed from a server-relative duration (frames send `elapsedMs`) or accept client-clock skew. Also, what happens to the elapsed line when the process dies mid-turn \u2014 E-4 says compaction state is cleared by exit; confirm the status line is too.\n- **Category: risk \u2014 Severity: low.** Slice 3 depends on a live CLI measurement (`/compact` in a throwaway session) that hasn't happened. The risk section covers the \"no announcement\" case, but plan the fixture and parser for the *success* case too: capture the real line shape now (before the fixture is written) so the synthetic fixture doesn't diverge from a real compaction announcement.\n- **Category: edge-case \u2014 Severity: low.** E-7 (\"never state the same thing twice\") is a deduplication rule across two components with different data sources (derived client state vs. server strip). Define the tie-break concretely \u2014 e.g., the status line suppresses the current step if the strip already shows an entry for the same agent \u2014 or the criterion is untestable.\n- **Category: dependency \u2014 Severity: low.** 16 browser tests are already red on main and explicitly out of scope (unit 4). Slices 2, 3, 4, 6 all add browser flows (`chat-remote.spec.ts` etc.). State how new browser tests will be kept distinguishable from the pre-existing red set, or the gate will drown.\n- **Category: edge-case \u2014 Severity: low.** E-2 removes `url` from the route while deployed clients may still request it. If server and client always ship together, fine \u2014 confirm and move on; if the route is used by anything else (the \"Open in Claude\" link is removed in the same unit, so this should be safe), verify no other consumer reads `url` before deleting `safeRemoteUrl`.\n\nNo over-production: the plan reuses existing components, derives the live line client-side instead of adding a server field (the rejected alternative is correctly rejected), and defers the uncertain panel slice. Sizing and ordering are sound.\n\nOverall: a well-scoped, well-sequenced plan with honest risk disclosure; the open items are the file-route guard verification, the pending-request race in `settingSaved`, and keeping the two diagnostic slices (6) time-boxed.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "1. **Category** risk \u00b7 **Severity** high  \n   **Finding** Slice 1 sends a request only when the effective value changes. A session can already have the requested value while its live process is still applying an earlier request, or after that request failed. An earlier acknowledgement or 30-second timeout can also arrive after a newer session toggle and overwrite its status.  \n   **Suggestion** Track the desired value separately from the confirmed process state and the in-flight request. Reconcile on every relevant save or toggle, and ensure stale completions cannot settle newer intent. Cover rapid setting/session changes in both orders, saving the same value after a failure, and a process starting during a settings save.\n\n2. **Category** dependency \u00b7 **Severity** medium  \n   **Finding** The compaction probe exercises manual `/compact`, while the reported problem occurs during an ordinary turn. Automatic compaction may emit a different sequence or provide no start signal.  \n   **Suggestion** Capture manual and automatic compaction on the supported CLI before choosing the parser event. If automatic compaction provides no start signal, report that acceptance gap explicitly. An `init` after silence is insufficient evidence that compaction started.\n\n3. **Category** edge-case \u00b7 **Severity** medium  \n   **Finding** E-12 covers malformed stdout and the stderr tail, while E-2 removes the URL from the Remote Control response. A URL in an existing parsed notice could still reach the client if the scheme-less redaction is applied only to the two newly covered paths.  \n   **Suggestion** Put the scheme-less match in the shared notice redactor and verify that a synthetic Remote Control address is removed from an existing parsed notice as well as from malformed stdout and exit stderr.\n\n4. **Category** security \u00b7 **Severity** medium  \n   **Finding** Restoring previews through the guarded file route depends on that route authorizing the persisted attachment for the session being viewed. A saved path alone does not establish that relationship. The plan also leaves reload behavior without a stated test.  \n   **Suggestion** Confirm that the existing route enforces the required session or workspace scope for saved attachments. Test a persisted preview after reload and verify that an attachment outside the viewer\u2019s authorized scope is denied.\n\nThe approach fits an incremental change and makes good use of the existing UI components and chat state. Specify how Remote Control reconciles in-flight requests, then verify automatic compaction and persisted attachment access before treating the affected criteria as met.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "iterate",
+  "capture": {
+    "run_id": "iterate-2026-12-21-chat-composer-progress",
+    "at": "2026-12-21T22:57:56.612534+00:00"
+  },
+  "verdicts": {
+    "glm": "approve",
+    "openai": "revise"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=revise"
+  }
+}
