@@ -56,8 +56,9 @@ html[data-width="compact"] .assistant-setting-value { max-width: 100%; }
 .assistant-grid .ax-state.is-idle { background: var(--color-surface); color: var(--color-muted); border-color: var(--color-border); }
 @media (forced-colors: none) {
   .assistant-grid .assistant-stage { background: #efebe5; }
-  .assistant-grid .assistant-stage .sw-seg-item { gap: 4px; color: #44403c; }
+  .assistant-grid .assistant-stage .sw-seg-item { --sw-seg-focus: #0b6b5f; gap: 4px; color: #44403c; }
   .assistant-grid .assistant-stage .sw-seg-item[aria-checked="true"] {
+    --sw-seg-focus: #fff;
     background: #0b6b5f;
     color: #fff;
     font-weight: 700;
