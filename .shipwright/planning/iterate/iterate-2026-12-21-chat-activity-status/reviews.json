@@ -1,0 +1,173 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-21-chat-activity-status",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 7,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "edge-case |",
+          "file": null,
+          "line": null,
+          "finding": "E-5 honors `bridge_state: connected` unconditionally, but bridge_state lines carry no request id. If the user switches Remote Control off (or the process answers a superseded on-request) and a late `connected` bridge_state arrives, the state machine flips back to `connected` while the effective wish is off — the row then shows connected with a link that no longer works.",
+          "suggestion": "Only apply `bridge_state` transitions when the latest request id is an \"on\" request (or the effective wish is on with no pending request); otherwise ignore, and add a unit test for off-then-late-`connected`.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case |",
+          "file": null,
+          "line": null,
+          "finding": "A remote message can arrive while a local turn is in progress (the user types while the phone-driven turn is queued or running). The spec handles the message (ledger bypass) but says nothing about interleaved turn state: `activity` clearing at \"turn end\", task linking, and the working line all assume one turn at a time. A remote turn's `task_started`/`result` lines interleaved with a local turn could clear the local turn's activity, mis-assign task links, or end the local turn early.",
+          "suggestion": "Decide explicitly (even if the decision is \"CLI serializes turns, we assume it\" with a probe) and note it in the spec; at minimum ensure `result`/turn-end handling is keyed to the turn that started it, not just \"a result arrived.\"",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "approach |",
+          "file": null,
+          "line": null,
+          "finding": "Remote state now has two transports: `ChatMeta.remote` over the socket (E-2) and the HTTP route polled by `useChatRemote` (E-10). Nothing says they must agree or which wins. The reducer will mutate `meta.remote` from socket frames while the row renders HTTP state; a disconnect/reconnect or a superseded response could make the two disagree visibly.",
+          "suggestion": "Pick one source of truth for the row (the HTTP route), keep `meta.remote` purely informational, or have the socket frame and the route serialize through the same `chat-remote.ts` entry so they can't diverge — state that in E-5.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case |",
+          "file": null,
+          "line": null,
+          "finding": "Server restart with Remote Control active: the process is gone, the in-memory wish is lost (assumption 5), and the previously connected session on the phone becomes unreachable while the phone may still send messages into a CLI process the server no longer owns. The row will correctly show waiting/off after restart, so this is mostly a UX surprise, not a bug — but the spawned-then-orphaned CLI process lifetime on server crash is worth a sentence.",
+          "suggestion": "Confirm the CLI child is killed on server shutdown (existing behavior for chat processes presumably covers this); optionally have the failed/exit path emit a one-line notice \"Remote Control ended with the session.\"",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case |",
+          "file": null,
+          "line": null,
+          "finding": "E-4 bounds the announced-uuid set at 64 but doesn't say what happens on overflow. If a phone-heavy session exceeds 64 queued/announced commands, the 65th remote user message would be treated as local: it would enter the confirmation ledger and could confirm a queued local message — exactly the bug E-4 exists to prevent.",
+          "suggestion": "Evict oldest (the ledger check is presumably recent-first anyway), and add a test that overflow degrades to \"unmarked user message\" without touching the ledger, or bound differently (e.g. clear with command_lifecycle completed).",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "dependency |",
+          "file": null,
+          "line": null,
+          "finding": "The `can_use_tool` interaction during a phone-driven turn is explicitly unmeasured (assumption 4), but E-12 keeps the rule that a `bypassPermissions` report ends the session. If a phone-driven turn triggers a permission request the chat answers per its existing policy, the operator's phone turn may silently stall or be auto-denied without any indication in the chat UI.",
+          "suggestion": "Acceptable to defer, but the live contract test in E-13 should be extended (cheaply) to probe one permission-requiring tool from a remote turn before F-1, so assumption 4 becomes measured rather than assumed.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "security |",
+          "file": null,
+          "line": null,
+          "finding": "URL handling is otherwise careful (host rule server- and client-side, userinfo checked, `rel=\"noopener noreferrer\"`). One gap: `connect_url` from the success response is parsed but not shown — confirm it is also never rendered or logged raw, since it contains an `environment=` query the spec shows may carry state.",
+          "suggestion": "Explicitly state in E-5 that only `session_url` is surfaced and `connect_url` is discarded after parsing.  Overall assessment: This is a well-scoped, unusually careful plan — the state machine, ledger bypass, and host-rule handling are all thought through, and the rejected alternatives are the right calls. The findings above are refinements: the late-`bridge_state`-after-off flip and the unhandled interleaved-turn case are worth fixing in the spec before implementation; the rest are confirmations or cheap test additions.  SHIPWRIGHT_VERDICT: approve",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-21T10:22:28.927624+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Review findings\n\n**Category:** edge-case | **Severity:** medium\n**Finding:** E-5 honors `bridge_state: connected` unconditionally, but bridge_state lines carry no request id. If the user switches Remote Control off (or the process answers a superseded on-request) and a late `connected` bridge_state arrives, the state machine flips back to `connected` while the effective wish is off — the row then shows connected with a link that no longer works.\n**Suggestion:** Only apply `bridge_state` transitions when the latest request id is an \"on\" request (or the effective wish is on with no pending request); otherwise ignore, and add a unit test for off-then-late-`connected`.\n\n**Category:** edge-case | **Severity:** medium\n**Finding:** A remote message can arrive while a local turn is in progress (the user types while the phone-driven turn is queued or running). The spec handles the *message* (ledger bypass) but says nothing about interleaved turn state: `activity` clearing at \"turn end\", task linking, and the working line all assume one turn at a time. A remote turn's `task_started`/`result` lines interleaved with a local turn could clear the local turn's activity, mis-assign task links, or end the local turn early.\n**Suggestion:** Decide explicitly (even if the decision is \"CLI serializes turns, we assume it\" with a probe) and note it in the spec; at minimum ensure `result`/turn-end handling is keyed to the turn that started it, not just \"a result arrived.\"\n\n**Category:** approach | **Severity:** low\n**Finding:** Remote state now has two transports: `ChatMeta.remote` over the socket (E-2) and the HTTP route polled by `useChatRemote` (E-10). Nothing says they must agree or which wins. The reducer will mutate `meta.remote` from socket frames while the row renders HTTP state; a disconnect/reconnect or a superseded response could make the two disagree visibly.\n**Suggestion:** Pick one source of truth for the row (the HTTP route), keep `meta.remote` purely informa […truncated]\n\n[openai] 1. **Category** risk · **Severity** high  \n   **Finding** Request IDs protect control responses, but `bridge_state` events can still arrive after a switch-off or during a subsequent enable. A delayed `connected` can restore the connected state after the link was cleared. The plan also displays `off` immediately on disable without defining what happens if the CLI rejects the request.  \n   **Suggestion** Scope bridge events to the current process and enable attempt. Use `bridge_epoch` when available and serialize transitions where events cannot be correlated. Track disable through acknowledgement and show a failure if it is rejected. Test delayed events across an on–off–on sequence.\n\n2. **Category** edge-case · **Severity** medium  \n   **Finding** The state machine has no deadline for a missing control response or a successful response followed by no usable URL or `connected` event. A chat can remain in `connecting` indefinitely. The specification also gives conflicting exit behavior. Acceptance criterion 5 says `off`, while E-5 says `waiting` when the effective wish is on.  \n   **Suggestion** Bound the connection attempt and expose a retryable failure on timeout. Require a validated URL before presenting the link-bearing connected state. Define the exit state explicitly and align the acceptance criterion and tests with it.\n\n3. **Category** risk · **Severity** high  \n   **Finding** Bypassing the confirmation ledger prevents a remote message from acknowledging a local send, but the plan does not say how a phone-started turn affects the session’s busy state or local queue. The proposed test can pass while the manager still dispatches a local prompt during a phone turn or associates the phone turn’s result with a pending local send.  \n   **Suggestion** Define how remote lifecycle events participate in existing turn and queue handling. Test a phone turn starting with a local message queued, and verify transcript ordering, result association, and that the queu […truncated]",
+      "verdicts": {
+        "glm": "approve",
+        "openai": "revise"
+      },
+      "contradiction_resolution": "glm asked to carry the Remote Control state on the socket meta instead of a polled route; openai and the internal architecture review chose the route. Resolved: one home for the state, the route (spec R-2), because the info panel is shown where no chat socket is open."
+    },
+    "code": {
+      "review_type": "code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-21T10:22:28.407751+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-21T10:22:28.756351+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

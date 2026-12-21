@@ -27,3 +27,7 @@ Start the chat with `claude --remote-control` in a pty instead of a control requ
 - **A remote message confirms a queued local one.** Mitigation: E-4, unit-tested with a queued message present.
 - **A link to somewhere else.** Mitigation: host rule on the server and again in the client.
 - **File sizes.** `chat-manager.ts` (293) and `chat-session.ts` (297) are at the 300-line rule: new logic goes into `chat-remote.ts` and small helpers, the two files only gain call sites, with compensating extraction where needed. No bloat-baseline entry is raised.
+
+## Revision after the plan reviews
+
+The spec's section "Engineering criteria, revised after the four plan reviews" (R-1 to R-16) overrides the steps above where they differ. In short: the Remote Control state is not in the chat meta and lives in a store beside the manager's entries (R-2, R-3); the new row replaces the panel's existing read-only row for chat tasks (R-1); bridge lines are gated by wish, state and epoch and connecting times out (R-4, R-5); a remote turn confirms no local message and marks its requests (R-7, R-8); the task link map survives the turn (R-10); the activity half is built and committed first (R-16).

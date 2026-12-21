@@ -64,11 +64,11 @@ The documentation states no idle end for a local session or for Remote Control; 
 
 ## Acceptance Criteria
 
-1. Given a task shown as chat, when the info panel is open, then its Environment section shows a row "Remote Control" with the state and one control to switch it on or off, in every place the info panel is shown.
+1. Given a task shown as chat, when the info panel is open, then the row "Remote Control" of its Environment section shows the state and one control to switch it on or off, in every place the info panel is shown.
 2. Given a chat with a running Claude process, when the user switches Remote Control on, then the row shows that it is connecting and then that it is connected, with a link that opens the session on claude.ai, and the task stays a chat.
 3. Given a chat without a running Claude process, when the user switches Remote Control on, then the row says that it connects with the next message, and the next message connects it.
 4. Given a chat connected to Remote Control, when a message is sent to the session from the Claude app, then the chat shows that message as a user message marked as sent from another device, followed by Claude's reply, without a reload.
-5. Given a chat connected to Remote Control, when the user switches it off or the chat process ends, then the row shows it as off and no link.
+5. Given a chat connected to Remote Control, when the user switches it off, then the row shows it as off and no link; and when the chat process ends while Remote Control is still wanted, then the row says that it connects with the next message and shows no link.
 6. Given Claude Code refuses Remote Control (not signed in with a Claude subscription, switched off by the organisation), when the user switches it on, then the row says that it failed, with the reason Claude Code gave, and the chat keeps working.
 7. Given the setting "Remote Control for every chat" switched on, when a chat process starts, then Remote Control is switched on for it without any further action; the setting is off by default.
 8. Given a turn in which Claude starts an agent, when the agent is running, then the chat shows a line with an agent symbol that names the agent and what it is doing, and updates it while the agent works.
@@ -76,7 +76,7 @@ The documentation states no idle end for a local session or for Remote Control; 
 10. Given a shell that keeps running in the background, when the turn has ended, then the chat still shows that the shell is running, with its description, until it ends.
 11. Given a running turn, when Claude Code reports what it is doing, then the working line shows that text instead of the fixed "Claude is working...".
 12. Given a running chat, when Claude Code prints one of its known status lines, then no warning appears in the chat; a line of a kind the chat does not know is noted once per kind as one quiet line.
-13. Given Terminal selected in Settings or a task switched to the terminal, when the task page is open, then there is no "Remote Control" row and nothing else differs from today.
+13. Given Terminal selected in Settings or a task switched to the terminal, when the task page is open, then the row "Remote Control" shows On, Off or Unknown as today, without a control, and nothing else differs from today.
 
 ## Engineering criteria
 
@@ -94,6 +94,49 @@ The documentation states no idle end for a local session or for Remote Control; 
 - **E-12 Unchanged.** Terminal mode; the process limit and idle rule; the permission modes offered (a `bypassPermissions` report still ends the session, also when it was set from the phone); history loading; no new dependency; no file under `~/.claude` is written.
 - **E-13 Tests.** Server unit: every new line shape from fixtures (sanitised copies of the lines above in `server/src/chat/fixtures/`), malformed variants of each, the linking map, session end, the remote state machine incl. superseded answers, url host rule (`claude.ai.evil.example`, `http:`, userinfo, not a string), the remote user message with a queued local message present, the route's refusals, the setting's validation, one notice per unknown kind, and that a CLI line resets the idle clock. The stand-in CLI (`fixtures/fake-claude.mjs`) learns `remote_control` and three prompts: one that plays an agent task, one that leaves a background shell, one that emits a remote message. Live contract (`chat-cli-contract.live.test.ts`, local only): `remote_control` on answers success with a `claude.ai` session url and off answers success; a stdin message produces no `command_lifecycle`. Client unit: the row's five states, the strip, the step, the label, the toggle. Browser flows against the stand-in: switch on, connected with link, remote message appears, switch off; agent strip appears and the opened step shows the returned text; desktop and 390 px.
 - **E-14 Docs.** `architecture.md` Architecture Updates (the route, the control message, the state machine); `regression_guards.md` under rule 1's chat detail: Remote Control is switched only through `chat-remote.ts`. CLAUDE.md is not changed.
+
+## Engineering criteria, revised after the four plan reviews (these override E-1 to E-14 where they differ)
+
+- **R-1 The row replaces, it does not add.** The info panel already has a read-only row "Remote Control" (`MissionInfoPanel.tsx`, test id `env-remote-control`, fed by session-info). For a task shown as chat, `RemoteControlRow` renders in its place; for a terminal task the existing pill stays untouched. The row keeps the container id `env-remote-control`; the new inner ids are `env-rc-state`, `env-rc-switch`, `env-rc-link`, `env-rc-problem` (E-10's `env-remote-*` names are dropped: `env-remote-pill` and `env-remote-unknown` exist already). The panel's header comment ("No timer") is amended.
+- **R-2 One home for the state.** `remote` is NOT added to `ChatMeta` (E-2 is reduced by that field). `chat-remote.ts` owns wish, request id, epoch, state, url and detail in a store keyed by task id, independent of the chat manager's entries (an entry is discarded when it has no process and no listener, which is exactly the case of assumption 2). The route is the only reader for the row. `GET` and `POST` never create an entry and never read a file; unit test: a GET for a task without an entry creates none.
+- **R-3 Data flow, one direction.** `chat-manager.ts onLine` hands `remote_state` events and control responses whose request id starts with `rc-` to `chat-remote.ts` and does not feed them to the reducer; the manager calls it after a spawn and on exit. The reducer never sees Remote Control. The store drops a task's wish and state when its chat is ended for a reason that takes the task away from the chat (`task_closed`, `view_switched`, `task_taken`) and for every task when the chat setting is switched off; in those cases the process is ended by the existing code, which ends the bridge with it (unit test: after each of these ends the store reports `off` and no url).
+- **R-4 Late and foreign bridge lines.** A `bridge_state` line is applied only when a process exists, the effective wish is on and the state is `connecting` or `connected`; when both the accepted response and the line carry a `bridge_epoch` and they differ, the line is ignored. `connected` sets `connected`; any other value while `connected` sets `connecting` (and restarts the wait of R-5). After a switch-off no line can bring `connected` back (unit test: on, off, late `connected`; on, off, on with a late line of the first attempt). A rejected switch-off sets `failed` with the CLI's text.
+- **R-5 No endless connecting.** 30 seconds after a request without `connected`, the state becomes `failed` with "Claude Code did not answer." Evaluated with the injected clock when the state is read and on the reaper's sweep; no timer per task. A switch-on from `failed` writes a new request; a switch-on while `connecting` or `connected` writes nothing.
+- **R-6 The link.** `new URL(raw)`; protocol `https:`, `host` exactly `claude.ai` (host, so a port is refused), empty username and password; the stored value is `url.href`. The url never goes into a notice, a diagnostic or a log line. The POST body is read with a size cap and `enabled` must be a boolean, else 400.
+- **R-7 A remote turn confirms nothing local.** A user line is remote when its uuid was announced AND its text does not match a local message that still waits for confirmation (then the ledger path is taken, so a CLI that one day announces stdin messages too cannot break local sending). A remote user line marks the turn as remote until its result: the result does not call the ledger's turn end, so a local message sent while the chat was idle is not confirmed by the phone's turn. The announced set holds 64 ids, oldest dropped first, and an id leaves it on `completed`. Tests: remote turn with a queued local message; with a local message sent while idle and the remote turn ending first; overflow.
+- **R-8 Requests of a remote turn are marked.** Permission, question and plan items raised while the turn is remote carry `remote: true`, and their card shows the same label as the bubble, so nobody approves a tool call without seeing that the instruction came from another device.
+- **R-9 A phone turn is work.** The start line of a turn the chat did not start sets the status to running as for a local turn (it does today; unit tests pin that the limit of concurrent chats and the taken-check leave such a chat alone, and that the turn's result returns it to idle).
+- **R-10 Task links outlive the turn.** The `taskId -> toolUseId` map is not part of the reducer's per-turn reset; it is cleared at session end and revive and holds 64 entries, oldest dropped first. Test: `task_started`, `result`, then `task_notification` still patches the tool item.
+- **R-11 The strip has one source per kind.** Agents come from tool items whose task is an agent and running; shells and anything else come from `meta.background`, with agent-type entries left out; entries are unique by task id. Status mapping: `completed`, `failed`, then `killed`, `stopped`, `cancelled` as `stopped`, anything else as `running`. Test: a shell that survives the turn and then leaves the list.
+- **R-12 What an agent returned is not cut short.** `task.summary` is clipped to the tool-result limit and counted in the session's size budget like a tool result.
+- **R-13 Unknown requests stay loud.** E-8 applies to status lines. An unknown `control_request` subtype keeps its warning and names the subtype: the CLI waits for an answer there.
+- **R-14 Where the code goes.** `chat-session.ts` (297 lines) delegates activity text, background list and the per-kind notice set to a new `chat-session-status.ts`; `chat-manager.ts` (293 lines) only gains call sites, and the route talks to `chat-remote.ts` directly (injected into the routes), not through new manager methods. `ChatRunning` is mounted in `ChatFeed.tsx`. The setting is read in `start()` in the same awaited read as `taskView`, never in the synchronous `launch()`.
+- **R-15 Polling.** `useChatRemote` takes the panel's `active` flag; it polls only while active and the document is visible: every 3 s in `connecting` and `waiting`, every 15 s otherwise; 404 and 409 are not retried.
+- **R-16 Build order.** The activity half (steps 1 to 3 and 7 of the mini-plan, without Remote Control) is built, tested and committed first; Remote Control follows as its own commit.
+
+## Assumptions added by the reviews
+
+6. The CLI runs one turn at a time (a phone message is announced as queued, then started); the chat writes local messages to stdin at once and leaves the ordering to the CLI, as today. Not probed with a phone turn overlapping a local one.
+7. Running background work does not make a chat "working" for the limit of concurrent chats (unchanged; `chat-room.ts`).
+
+## Internal Plan Review (opus-plan-reviewer, approve with changes)
+
+- **Ran:** yes. Sixteen findings, nine marked as must change. Accepted: P-1 (R-1), P-2 (R-2), P-3 (R-7), P-4 (R-4), P-5 (R-5), P-6 (criterion 5 reworded), P-7 (R-10), P-8 (R-3), P-9 (R-14), P-10 (R-13), P-11 (R-11), P-12 (R-12), P-13 (R-6), P-14 (R-5, R-14), P-15 (R-15), P-16 (assumption 7).
+- **Summary:** sound structure; the plan missed the existing row, tied the wish to a short-lived entry, and left late bridge lines and the remote turn's result able to flip state.
+
+## Internal Architecture Review (architecture-internal-reviewer, build smaller)
+
+- **Ran:** yes. Preferred option A without the duplicate state channel. Accepted: A-1 (R-2), A-2 (R-9), A-3 (R-5; a version check is not added, the timeout covers a silent CLI), A-4 (R-8; the setting stays, off by default, decided by the operator), A-5 (R-7), A-6 (R-16), A-7 (options C and D rejected).
+
+## Architecture Review
+
+- **Verdicts:** glm=revise, openai=approve.
+- **openai:** option A; no findings.
+- **glm:** drop the polled GET and carry the state on the socket's meta. **Reconciliation:** the duplicate is removed the other way round (R-2): the state leaves the meta and stays on the route, because the info panel is shown where no chat socket is open and must not import the chat components. The internal architecture review reached the same shape.
+
+## External Plan Review (glm no verdict line, openai revise)
+
+- Late `bridge_state` after a switch-off: R-4. No exit from connecting and the contradiction between criterion 5 and E-5: R-5, criterion 5. Remote turn against the local queue: R-7, assumption 6. Bridge when the task leaves the chat: R-3. Shell listed twice: R-11. State on two transports: R-2. Overflow of the announced set: R-7. Permission during a phone turn: R-8; the measurement itself needs a phone and is listed under the open points for the operator.
 
 ## Spec Impact
 
