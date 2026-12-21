@@ -67,6 +67,16 @@ describe("a stopped agent (C-6)", () => {
     expect(within(step).getByTestId("chat-task-stopped")).toHaveTextContent("stopped");
     expect(step.querySelector(".chat-step-mark svg")).toBeNull();
     expect(within(step).queryByText("failed")).toBeNull();
+    expect(step).toHaveAttribute("data-status", "stopped"); // X-4
+  });
+
+  // @covers FR-01.86
+  it("a step whose tool status is error but whose agent completed does not show failed (X-3)", () => {
+    render(<ChatActivity items={[agent({ status: "error", result: "r", task: task({ status: "completed" }) })]} live={false} />);
+    fireEvent.click(screen.getByTestId("chat-activity").querySelector(".chat-act-line") as HTMLElement);
+    const step = screen.getByTestId("chat-step");
+    expect(within(step).queryByText("failed")).toBeNull();
+    expect(step).toHaveAttribute("data-status", "done");
   });
 });
 

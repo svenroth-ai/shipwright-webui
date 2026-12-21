@@ -27,6 +27,8 @@ export class TaskLinker {
     if (this.links.size > LINKS) this.links.delete(this.links.keys().next().value as string);
     const prev = tool.task?.taskId === ev.taskId ? tool.task : undefined;
     const next: ChatTask = { taskId: ev.taskId, type: "other", description: "", status: "running", ...prev, ...ev.patch };
-    if (JSON.stringify(next) !== JSON.stringify(prev)) s.patch(toolId, { task: next });
+    // A tool item left `running` by its turn's end (a task outlives its turn) is settled by the task's own final status (X-3).
+    const settle = tool.status === "running" && next.status !== "running" ? { status: next.status === "failed" ? ("error" as const) : ("done" as const) } : {};
+    if (JSON.stringify(next) !== JSON.stringify(prev) || "status" in settle) s.patch(toolId, { task: next, ...settle });
   }
 }

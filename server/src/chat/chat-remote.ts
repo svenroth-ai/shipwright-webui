@@ -51,6 +51,10 @@ interface Rec {
   requestId: string | null;
   /** The bridge epoch of the accepted answer; a later line of another epoch is foreign. */
   epoch: number | null;
+  /** The current on-request has been answered (a `connected` line only counts after that). */
+  answered: boolean;
+  /** A `connected` line that arrived before the answer: its epoch (or null), applied or dropped when the answer comes. */
+  held: { epoch: number | null } | null;
   /** The direction of the current request. */
   dir: "on" | "off";
   /** The effective wish of THIS process, frozen at the spawn and changed only by an explicit switch (E-7). */
@@ -100,7 +104,7 @@ export class ChatRemote {
   /** The user's switch. With a process it writes the request; without one it only stores the wish. */
   set(taskId: string, enabled: boolean): RemoteView {
     let r = this.recs.get(taskId);
-    if (r === undefined) this.recs.set(taskId, (r = { wish: null, state: "off", url: null, requestId: null, dir: "on", eff: false, timedOut: false, offRefused: false, epoch: null, since: this.now(), write: null }));
+    if (r === undefined) this.recs.set(taskId, (r = { wish: null, state: "off", url: null, requestId: null, dir: "on", answered: false, held: null, eff: false, timedOut: false, offRefused: false, epoch: null, since: this.now(), write: null }));
     r.wish = enabled;
     r.eff = enabled;
     if (!enabled) {
@@ -120,7 +124,7 @@ export class ChatRemote {
   attach(taskId: string, write: (line: string) => void, setting?: boolean): void {
     if (setting !== undefined) this.setting = setting;
     let r = this.recs.get(taskId);
-    if (r === undefined) this.recs.set(taskId, (r = { wish: null, state: "off", url: null, requestId: null, dir: "on", eff: false, timedOut: false, offRefused: false, epoch: null, since: this.now(), write }));
+    if (r === undefined) this.recs.set(taskId, (r = { wish: null, state: "off", url: null, requestId: null, dir: "on", answered: false, held: null, eff: false, timedOut: false, offRefused: false, epoch: null, since: this.now(), write }));
     r.write = write;
     r.state = "off";
     r.url = null;
@@ -135,6 +139,8 @@ export class ChatRemote {
     const id = `${ID_PREFIX}${randomUUID()}`;
     r.requestId = id;
     r.dir = enabled ? "on" : "off";
+    r.answered = false;
+    r.held = null;
     r.timedOut = false;
     r.offRefused = false;
     r.epoch = null;
@@ -178,6 +184,17 @@ export class ChatRemote {
     const epoch = ev.response?.bridge_epoch;
     r.epoch = typeof epoch === "number" && Number.isFinite(epoch) ? epoch : null;
     r.url = safeRemoteUrl(ev.response?.session_url);
+    r.answered = true;
+    const held = r.held;
+    r.held = null;
+    if (held !== null && (r.epoch === null || held.epoch === null || r.epoch === held.epoch)) this.markConnected(r, held.epoch); // a line of an older attempt (another epoch) is dropped
+  }
+
+  private markConnected(r: Rec, epoch: number | null): void {
+    r.state = "connected";
+    r.timedOut = false;
+    r.epoch ??= epoch;
+    r.detail = undefined;
   }
 
   /** `system/bridge_state`: applied only for a live process, a wanted Remote Control and a state that waits for it (R-4). */
@@ -186,10 +203,8 @@ export class ChatRemote {
     if (r.write === null || !r.eff || (r.state !== "connecting" && r.state !== "connected" && !late)) return;
     if (r.epoch !== null && epoch !== null && r.epoch !== epoch) return; // a line of another connection
     if (state === "connected") {
-      r.state = "connected";
-      r.timedOut = false;
-      r.epoch ??= epoch;
-      r.detail = undefined;
+      if (!r.answered) r.held = { epoch }; // not yet known to belong to THIS request: wait for its answer
+      else this.markConnected(r, epoch);
     } else if (r.state === "connected") {
       r.state = "connecting";
       r.since = this.now(); // the wait starts again
@@ -203,6 +218,7 @@ export class ChatRemote {
     if (r.wish === null) { this.recs.delete(taskId); return; } // nothing was chosen: the setting alone decides again
     r.write = null;
     r.requestId = null;
+    r.held = null;
     r.timedOut = false;
     r.offRefused = false;
     r.epoch = null;

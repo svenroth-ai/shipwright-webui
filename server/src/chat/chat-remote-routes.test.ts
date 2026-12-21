@@ -26,7 +26,7 @@ function boot(view: "chat" | "terminal" | undefined = "chat", over: object = {})
     const text = typeof body === "string" ? body : JSON.stringify(body);
     return app.request(`/api/chat/${id}/remote`, { method: "POST", headers: withLength ? { ...headers, "content-length": String(Buffer.byteLength(text)) } : headers, body: text });
   };
-  return { h, manager, get, post };
+  return { h, manager, get, post, app };
 }
 
 describe("GET /api/chat/:taskId/remote", () => {
@@ -99,5 +99,19 @@ describe("POST /api/chat/:taskId/remote", () => {
     const { post } = boot();
     expect((await post({ enabled: true }, "t1", HEAD, false)).status).toBe(411);
     expect((await post({ enabled: true }, "t1", { ...HEAD, "content-length": "abc" }, false)).status).toBe(411);
+  });
+
+  it("a task that is switched to the terminal while the body is read gets no wish stored (X-2)", async () => { // @covers FR-01.86
+    const { h, manager, app } = boot();
+    let release: () => void = () => undefined;
+    const text = '{"enabled":true}';
+    const body = new ReadableStream<Uint8Array>({ start(ctl) { release = () => { ctl.enqueue(new TextEncoder().encode(text)); ctl.close(); }; } });
+    const pending = app.request("/api/chat/t1/remote", { method: "POST", headers: { ...HEAD, "content-length": String(text.length) }, body, duplex: "half" } as RequestInit);
+    await new Promise((r) => setTimeout(r, 20));
+    h.tasks.set("t1", { ...h.tasks.get("t1")!, view: "terminal" }); // the switch happens during the await
+    release();
+    const res = await pending;
+    expect(res.status).toBe(409);
+    expect(manager.remote.view("t1").state).toBe("off");
   });
 });

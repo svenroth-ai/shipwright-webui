@@ -217,7 +217,7 @@ export class CliEventReducer {
     const ok = !ev.isError && ev.subtype === "success";
     for (const i of this.s.items) {
       if ((i.kind === "assistant_text" || i.kind === "thinking") && !i.done) this.s.patch(i.id, { done: true });
-      else if (i.kind === "tool" && i.status === "running") this.s.patch(i.id, { status: "error" });
+      else if (i.kind === "tool" && i.status === "running" && i.task?.status !== "running") this.s.patch(i.id, { status: "error" }); // a task that still runs outlives its turn: its own line settles the item (X-3)
     }
     // Queued user messages stay flagged: the CLI has not started on them; they clear on their replay and on end.
     if (!this.remote.endTurn()) this.s.turnEnded(ev.localCommand ?? null); // a turn without a replayed user line confirms its own message (E-10); a remote turn confirms nothing local (R-7)

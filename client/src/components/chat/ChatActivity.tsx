@@ -24,14 +24,15 @@ function progressText(task: NonNullable<Extract<ChatItem, { kind: "tool" }>["tas
 function TaskStep({ item }: { item: Extract<ChatItem, { kind: "tool" }> }) {
   const [open, setOpen] = useState(false);
   const task = item.task!;
-  const failed = task.status === "failed" || item.status === "error";
-  const running = task.status === "running" && item.status === "running";
-  const stopped = task.status === "stopped" && !failed;
+  // The agent's own status decides, not the tool item's: a turn's end can leave the item `error` while the agent later completes (X-3).
+  const failed = task.status === "failed";
+  const running = task.status === "running";
+  const stopped = task.status === "stopped";
   const summary = task.summary !== undefined && task.summary !== "" && task.summary !== item.result ? task.summary : undefined;
   const openable = item.result !== undefined || summary !== undefined;
   const progress = running ? progressText(task) : "";
   return (
-    <li className="chat-step" data-status={failed ? "error" : running ? "running" : item.status} data-testid="chat-step" data-task="">
+    <li className="chat-step" data-status={failed ? "error" : running ? "running" : stopped ? "stopped" : "done"} data-testid="chat-step" data-task="">
       <button type="button" className="chat-step-btn" aria-expanded={openable ? open : undefined} disabled={!openable} onClick={() => setOpen((v) => !v)}>
         <span className="chat-step-mark" aria-hidden="true">{running ? <Bot size={12} data-testid="chat-task-agent" /> : failed ? <X size={12} /> : stopped ? null : <Check size={12} />}</span>
         <span className="chat-step-text">{toolLine(item)}{progress !== "" && <span className="chat-task-progress" data-testid="chat-task-progress"> ({progress})</span>}</span>

@@ -39,6 +39,18 @@ describe("chat-session: tasks (E-3, R-10)", () => {
     expect(tool(s, "toolu_a").task).toMatchObject({ status: "completed", summary: "late answer" });
   });
 
+  it("a turn's end does not mark a running task's tool item as error; the task's final line settles it (X-3)", () => { // @covers FR-01.86
+    const s = new ChatSession("t1");
+    feedJson(s, START("toolu_a"), { type: "system", subtype: "task_started", task_id: "k1", tool_use_id: "toolu_a", description: "Check", task_type: "local_agent", is_backgrounded: true }, RESULT);
+    expect(tool(s, "toolu_a").status).toBe("running");
+    feedJson(s, { type: "system", subtype: "task_notification", task_id: "k1", tool_use_id: "toolu_a", status: "completed", summary: "done" });
+    expect(tool(s, "toolu_a")).toMatchObject({ status: "done", task: { status: "completed" } });
+    const f = new ChatSession("t2");
+    feedJson(f, START("toolu_b"), { type: "system", subtype: "task_started", task_id: "k2", tool_use_id: "toolu_b", description: "Check", task_type: "local_agent" }, RESULT,
+      { type: "system", subtype: "task_updated", task_id: "k2", patch: { status: "failed" } });
+    expect(tool(f, "toolu_b")).toMatchObject({ status: "error", task: { status: "failed" } });
+  });
+
   it("a turn's end leaves a running task alone; the session's end stops it and empties the list", () => { // @covers FR-01.86
     const s = new ChatSession("t1");
     feedJson(s, START("toolu_a"), { type: "system", subtype: "task_started", task_id: "k1", tool_use_id: "toolu_a", description: "Check", task_type: "local_agent" },

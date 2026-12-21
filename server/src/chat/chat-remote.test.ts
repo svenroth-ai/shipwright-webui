@@ -131,6 +131,7 @@ describe("ChatRemote: switching off and late lines (R-4)", () => {
     const s = setup();
     s.remote.attach("t1", s.write);
     s.remote.set("t1", true);
+    s.remote.handle("t1", s.answer(s.lastId(), { bridge_epoch: null })); // a `connected` line counts only after its request was answered (X-1)
     s.remote.handle("t1", s.bridge("connected"));
     s.clock.t += 20_000;
     s.remote.handle("t1", s.bridge("reconnecting"));
@@ -222,6 +223,32 @@ describe("ChatRemote: waiting, exit, timeout and drops", () => {
     s.remote.handle("t1", s.answer(s.lastId()));
     s.remote.handle("t1", s.bridge("connected", 1));
     expect(s.remote.view("t1")).toEqual({ state: "connected", url: URL_OK, canSwitch: true, mayBeLive: false });
+  });
+
+  it("on, off, on: a stale 'connected' of the first attempt before the second answer does not connect (X-1)", () => { // @covers FR-01.86
+    const s = setup();
+    s.remote.attach("t1", s.write);
+    s.remote.set("t1", true);
+    s.remote.set("t1", false);
+    s.remote.set("t1", true);
+    s.remote.handle("t1", s.bridge("connected", 1)); // the first attempt's line
+    expect(s.remote.view("t1").state).toBe("connecting");
+    s.remote.handle("t1", s.answer(s.lastId(), { bridge_epoch: 2 }));
+    expect(s.remote.view("t1")).toMatchObject({ state: "connecting", url: URL_OK });
+    s.remote.handle("t1", s.bridge("connected", 2));
+    expect(s.remote.view("t1").state).toBe("connected");
+  });
+
+  it("a 'connected' line before its answer is applied when the epochs match or the answer has none (X-1)", () => { // @covers FR-01.86
+    for (const [lineEpoch, answerEpoch] of [[1, 1], [1, null]] as const) {
+      const s = setup();
+      s.remote.attach("t1", s.write);
+      s.remote.set("t1", true);
+      s.remote.handle("t1", s.bridge("connected", lineEpoch));
+      expect(s.remote.view("t1").state).toBe("connecting");
+      s.remote.handle("t1", s.answer(s.lastId(), { bridge_epoch: answerEpoch }));
+      expect(s.remote.view("t1")).toMatchObject({ state: "connected", url: URL_OK });
+    }
   });
 
   it("a late line after a timeout is ignored when the request was superseded or the wish is off (C-1)", () => { // @covers FR-01.86

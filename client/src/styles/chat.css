@@ -60,6 +60,7 @@
 }
 .chat-group[data-failed] .chat-act-text { color: var(--chat-err); }
 .chat-act-fail { color: var(--chat-err); font-size: 12px; }
+.chat-act-stopped { color: var(--chat-muted); font-size: 12px; }
 .chat-chev { color: var(--chat-faint); flex-shrink: 0; }
 @media (prefers-reduced-motion: no-preference) { .chat-chev { transition: transform var(--motion-fast) var(--ease-standard); } }
 [aria-expanded="true"] > .chat-chev { transform: rotate(90deg); }

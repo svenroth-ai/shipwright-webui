@@ -8,7 +8,7 @@
  * to the Remote Control store directly: no chat entry is created, no file is read, no process is started (a switch-on without a
  * process only stores the wish and connects with the next message).
  */
-import type { Hono } from "hono";
+import type { Context, Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 
 import { chatIneligibility } from "./chat-checks.js";
@@ -36,17 +36,22 @@ function refusalOf(d: ChatRemoteRoutesDeps["deps"], taskId: string): string | nu
 }
 
 export function mountRemoteRoutes(app: Hono, d: ChatRemoteRoutesDeps): void {
+  /** The refusal answer, or null; used before reading AND right before the wish is stored (the task may change while the body is read). */
+  const refuse = (c: Context, taskId: string): Response | null => {
+    const code = refusalOf(d.deps, taskId);
+    return code ? c.json({ error: code }, STATUS[code] ?? 409) : null;
+  };
   app.get("/api/chat/:taskId/remote", (c) => {
     const taskId = c.req.param("taskId") ?? "";
-    const refused = refusalOf(d.deps, taskId);
-    if (refused) return c.json({ error: refused }, STATUS[refused] ?? 409);
+    const refused = refuse(c, taskId);
+    if (refused) return refused;
     return c.json(d.remote.view(taskId));
   });
 
   app.post("/api/chat/:taskId/remote", async (c) => {
     const taskId = c.req.param("taskId") ?? "";
-    const refused = refusalOf(d.deps, taskId);
-    if (refused) return c.json({ error: refused }, STATUS[refused] ?? 409);
+    const first = refuse(c, taskId);
+    if (first) return first;
     const len = Number.parseInt(c.req.header("content-length") ?? "", 10);
     if (!Number.isFinite(len) || len <= 0) return c.json({ error: "content_length_required" }, 411);
     if (len > MAX_BODY_BYTES) return c.json({ error: "body_too_large" }, 413);
@@ -59,6 +64,8 @@ export function mountRemoteRoutes(app: Hono, d: ChatRemoteRoutesDeps): void {
       return c.json({ error: "invalid_body" }, 400);
     }
     if (typeof enabled !== "boolean") return c.json({ error: "invalid_body", detail: "enabled must be true or false" }, 400);
+    const again = refuse(c, taskId); // the task may have been closed or switched to the terminal while the body was read
+    if (again) return again;
     return c.json(d.remote.set(taskId, enabled));
   });
 }
