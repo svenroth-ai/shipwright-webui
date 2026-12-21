@@ -29,26 +29,30 @@
 }
 .watcher-header, .watcher-body, .watcher-footer { padding-inline: clamp(16px, 3vw, 32px); }
 .watcher-header { padding-block: 20px 14px; }
-.watcher-header h1 { margin: 17px 0 6px; font-size: clamp(21px, 3vw, 27px); font-weight: 650; line-height: 1.22; }
-.watcher-header p, .watcher-count, .watcher-blocker { font-size: 14px; color: var(--color-muted); }
+.watcher-header h1 { margin: 17px 0 6px; font-size: clamp(21px, 3vw, 27px); font-weight: 700; line-height: 1.22; }
+.watcher-header p, .watcher-count, .watcher-blocker { font-size: 14px; font-weight: 500; color: var(--color-muted); }
 .watcher-progress { display: flex; align-items: center; padding: 0; margin: 0; gap: 8px; list-style: none; }
 .watcher-progress li { display: flex; align-items: center; gap: 6px; color: var(--color-muted); font-size: 13px; }
 .watcher-progress li:not(:last-child)::after { content: ""; inline-size: clamp(10px, 2vw, 30px); border-top: 1px solid var(--color-border); margin-inline-start: 3px; }
 .watcher-progress-circle { display: inline-grid; place-items: center; inline-size: 24px; block-size: 24px; border: 1px solid var(--color-border); border-radius: 50%; }
 .watcher-progress [aria-current] { color: var(--color-text); font-weight: 700; }
-.watcher-progress [aria-current] .watcher-progress-circle { border: 2px solid var(--color-text); }
+.watcher-progress [aria-current] .watcher-progress-circle {
+  border-color: #0b6b5f;
+  background: #0b6b5f;
+  color: #fff;
+}
 .watcher-body { display: grid; grid-auto-rows: max-content; align-content: start; gap: 12px; overflow: auto; overscroll-behavior: contain; padding-block: 4px 18px; min-width: 0; }
 .watcher-footer { padding-block: 13px; border-top: 1px solid var(--color-border); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
 .watcher-footer button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
 .watcher-count { margin-inline-start: auto; }
 .watcher-blocker { width: 100%; }
-.watcher-frame .sw-seg { display: flex; }
-.watcher-frame .sw-seg-item { flex: 1; justify-content: center; min-height: 44px; gap: 8px; }
+.watcher-frame .sw-seg { display: flex; background: var(--surface-form-sunken-strong); }
+.watcher-frame .sw-seg-item { flex: 1; justify-content: center; min-height: 44px; gap: 8px; color: #44403c; }
 .watcher-search { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
 .watcher-search-field { display: flex; align-items: center; min-height: 44px; gap: 10px; padding-inline: 12px; border: 1px solid var(--color-border); border-radius: 9px; background: var(--lw-field); }
 .watcher-search-field:focus-within { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 .watcher-frame .watcher-search-field input:focus-visible { outline: none; box-shadow: none; }
-.watcher-frame .sw-seg-item[aria-checked="true"] { background: var(--color-muted-bg); color: var(--color-text); }
+.watcher-frame .sw-seg-item[aria-checked="true"] { background: var(--color-surface); color: var(--color-text); }
 .watcher-search-field input { min-width: 0; flex: 1; background: transparent; color: inherit; font-size: 16px; }
 .watcher-list { overflow: hidden; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface); }
 .watcher-list-label { display: flex; justify-content: space-between; gap: 8px; padding: 10px 16px; color: var(--color-muted); font-size: 13px; }
@@ -58,34 +62,17 @@
 .watcher-list-row input { flex: 0 0 auto; width: 19px; height: 19px; accent-color: var(--color-primary); }
 .watcher-list-row small { display: block; color: var(--color-muted); font-size: 13px; }
 .watcher-settings-fields { min-width: 0; display: grid; align-content: start; gap: 8px; padding: 14px 16px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface); }
-.watcher-frame :is(.watcher-settings-fields, .watcher-list) { background: #3a3632; border-color: #81786f; }
-.watcher-list > .watcher-list-row, .watcher-frame .watcher-learning { border-color: #81786f; }
-html[data-width="expanded"][data-input="mouse"] .watcher-frame :is(.watcher-settings-fields, .watcher-list) {
-  background: var(--color-surface);
+.watcher-frame :is(.watcher-settings-fields, .watcher-list, .watcher-list > .watcher-list-row, .watcher-learning),
+.watcher-frame .watcher-progress li::after {
   border-color: var(--surface-form-divider);
-}
-html[data-width="expanded"][data-input="mouse"] .watcher-frame :is(.watcher-list > .watcher-list-row, .watcher-learning),
-html[data-width="expanded"][data-input="mouse"] .watcher-frame .watcher-progress li::after {
-  border-color: var(--surface-form-divider);
-}
-html[data-width="expanded"][data-input="mouse"] .watcher-frame .sw-seg { background: var(--surface-form-sunken-strong); }
-html[data-width="expanded"][data-input="mouse"] .watcher-frame .sw-seg-item { color: #44403c; }
-html[data-width="expanded"][data-input="mouse"] .watcher-frame .sw-seg-item[aria-checked="true"] {
-  background: var(--color-surface);
-  color: var(--color-text);
-}
-html[data-width="expanded"][data-input="mouse"] .watcher-frame .watcher-progress [aria-current] .watcher-progress-circle {
-  border-color: #0b6b5f;
-  background: #0b6b5f;
-  color: #fff;
 }
 .watcher-settings-fields h2 { font-size: 17px; font-weight: 650; }
-.watcher-details-fields, .watcher-learning > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 234px), 1fr)); gap: 8px 16px; }
+.watcher-details-fields, .watcher-learning > div:not(.aw-group-title) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 234px), 1fr)); gap: 8px 16px; }
 .watcher-details-fields > div { min-width: 0; }
 .watcher-details-fields .wz-input { width: 100%; max-width: none; }
 .watcher-identifier summary { min-height: 44px; align-content: center; cursor: pointer; color: var(--color-muted); }
 .watcher-learning { min-width: 0; border: 0; border-bottom: 1px solid var(--color-border); }
-.watcher-learning legend { font-size: 13px; color: var(--color-muted); }
+.watcher-learning .aw-group-title { font-size: 14px; margin-bottom: 0; }
 .watcher-learning .watcher-list-row { padding: 8px 0; }
 .watcher-frame .org-control { min-height: 44px; }
 @media (max-width: 599px) {

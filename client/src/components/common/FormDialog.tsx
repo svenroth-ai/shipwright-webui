@@ -28,6 +28,8 @@ interface Props {
   subtitle: string;
   /** Desktop dialog box. */
   className: string;
+  /** Optional surface styling for the phone sheet. */
+  sheetClassName?: string;
   header?: ReactNode;
   /** "form" = the grey-beige form ground, "plain" = white. */
   ground?: "form" | "plain" | "leadwright";
@@ -68,6 +70,7 @@ export function FormDialog({
   title,
   subtitle,
   className,
+  sheetClassName,
   header,
   ground = "form",
   fit = false,
@@ -82,7 +85,7 @@ export function FormDialog({
   if (atOpen.open !== open) setAtOpen({ open, compact: compactNow });
   if (open ? atOpen.compact : compactNow) {
     return (
-      <Sheet open={open} onOpenChange={onOpenChange} title={title} initialDetent="full" fit={fit} pinned testId={testId} contentClassName={leadwright} describedBy={describedBy ?? undefined}>
+      <Sheet open={open} onOpenChange={onOpenChange} title={title} initialDetent="full" fit={fit} pinned testId={testId} contentClassName={[leadwright, sheetClassName].filter(Boolean).join(" ")} describedBy={describedBy ?? undefined}>
         <div className={`form-sheet form-sheet--${ground === "leadwright" ? "form" : ground}`}>
           <p className="form-sheet-subtitle">{subtitle}</p>
           {children}

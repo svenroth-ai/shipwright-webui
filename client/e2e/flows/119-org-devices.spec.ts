@@ -390,14 +390,19 @@ test.describe("org on phone, tablet and desktop", () => {
       await a.context.close();
       const e = await open(browser, size, "assistant", true);
       await e.page.getByTestId("assistant-edit-wakes").click();
-      if (size === "1440") {
-        const dialog = e.page.getByTestId("assistant-edit-dialog-wake-output");
-        await expect(dialog).toHaveCSS("background-color", "rgb(237, 234, 231)");
-        await expect(dialog.getByTestId("assistant-edit-save")).toBeInViewport();
-        await expect(dialog.getByRole("button", { name: "Cancel" })).toBeInViewport();
-        await expect(dialog.getByText(/Leadwright is not configured/)).toHaveCount(0);
-        await expect(dialog.getByRole("radio", { name: "On a schedule", checked: true })).toHaveCSS("accent-color", "rgb(14, 122, 107)");
+      const dialog = e.page.getByRole("dialog", { name: "When it runs and what it delivers" });
+      for (const groupName of ["When it runs", "What it delivers"]) {
+        const group = dialog.getByRole("group", { name: groupName });
+        await expect(group).toHaveCSS("background-color", "rgb(255, 255, 255)");
+        const box = await group.boundingBox();
+        const title = await group.getByText(groupName, { exact: true }).boundingBox();
+        expect(title!.y).toBeGreaterThanOrEqual(box!.y + 10);
+        expect(title!.x).toBeGreaterThanOrEqual(box!.x + 10);
       }
+      await expect(dialog.getByTestId("assistant-edit-save")).toBeInViewport();
+      await expect(dialog.getByRole("button", { name: "Cancel" })).toBeInViewport();
+      await expect(dialog.getByText(/Leadwright is not configured/)).toHaveCount(0);
+      await expect(dialog.getByRole("radio", { name: "On a schedule", checked: true })).toHaveCSS("accent-color", "rgb(14, 122, 107)");
       await e.page.waitForTimeout(500);
       await shot(e.page, `${size}-assistant-edit`);
       await e.context.close();

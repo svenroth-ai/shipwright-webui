@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { AssistantFormGroup } from "./assistant/AssistantFormGroup";
 import { useQuery } from "@tanstack/react-query";
 import { fetchObservationCatalog, previewWatcherSources, type WatcherReadFolders, type ObservationMode, type ObservationSources, type SourceChoice } from "../../lib/assistantWizardApi";
 import { WrappedSelect } from "../common/WrappedSelect";
@@ -106,8 +107,7 @@ function SourceFields<T extends Session>({ label, value, set, projects, sessions
     [session.title, sessionId, labels.get(session.project)?.name, session.project, date?.label]
       .some((part) => part?.toLowerCase().includes(search)));
   return (
-    <fieldset className="org-fieldset">
-      <legend>{label}</legend>
+    <AssistantFormGroup className="org-fieldset" title={label}>
       <label className="org-field" htmlFor={id}>
         Sessions to observe
         <WrappedSelect fill className="sw-select org-control" id={id} value={value.mode} selectedLabel={modes[value.mode]} onChange={(e) => mode(e.target.value)}>
@@ -172,7 +172,7 @@ function SourceFields<T extends Session>({ label, value, set, projects, sessions
         </label>)}
         {!focus.learnFromMe && !focus.followWork && <p role="alert">Choose at least one option or turn off observation for {label}.</p>}
       </div>}
-    </fieldset>
+    </AssistantFormGroup>
   );
 }
 

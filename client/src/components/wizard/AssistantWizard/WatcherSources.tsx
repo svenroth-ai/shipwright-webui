@@ -81,7 +81,7 @@ export function WatcherSources({ folders, value, set }: { folders: WatcherReadFo
   };
 
   return <>
-    <SegmentedControl options={segments} value={mode} onChange={(next) => { setMode(next); setSearch(""); setLookup(undefined); setReplace(undefined); }} label="Source type" tone="dark" />
+    <SegmentedControl options={segments} value={mode} onChange={(next) => { setMode(next); setSearch(""); setLookup(undefined); setReplace(undefined); }} label="Source type" />
     {mode === "projects" && <p className="org-muted">Entire projects include future sessions for the selected client.</p>}
     <div className="watcher-search">
       <label className="watcher-search-field"><Search size={18} aria-hidden="true" /><input type="search" aria-label={mode === "sessions" ? "Search sessions" : "Search projects"}

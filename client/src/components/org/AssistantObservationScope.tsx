@@ -9,7 +9,7 @@ export function AssistantObservationScope({ id, stage, initialOpen = false }: { 
   const current = useQuery({ queryKey: ["org-observation-scope", id], queryFn: () => fetchObservationScope(id), enabled: open, retry: false });
   return (
     <Sheet title="Observation access" testId="assistant-observation-access">
-      <div className={open ? "org-form lw-form-surface rounded-lg p-3" : "org-form"}>
+      <div className={open ? "org-form lw-form-surface lw-task-form rounded-lg p-3" : "org-form"}>
       {!open && <div className="org-actions"><button type="button" className="btn-outline btn-row-level" onClick={() => setOpen(true)}>Manage observation access</button></div>}
       {open && current.isPending && <p role="status">Reading the assistant's access…</p>}
       {open && current.isError && <div className="org-actions"><p role="alert">Access could not be read.</p><button type="button" className="btn-outline btn-row-level" onClick={() => void current.refetch()}>Check again</button></div>}

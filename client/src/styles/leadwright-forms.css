@@ -100,7 +100,7 @@ html[data-width="compact"] .assistant-wizard-page .wz .org-card { border-radius:
   --lw-task-form-line: var(--surface-form-line);
   --lw-task-form-divider: var(--surface-form-divider);
 }
-html[data-width="expanded"][data-input="mouse"] .lw-desktop-form:is(.lw-form-surface, .assistant-start) {
+html[data-width] .lw-task-form:is(.lw-form-surface, .assistant-start) {
   color-scheme: light;
   --surface-form: var(--lw-task-form);
   --surface-form-line: var(--lw-task-form-line);
@@ -112,32 +112,46 @@ html[data-width="expanded"][data-input="mouse"] .lw-desktop-form:is(.lw-form-sur
   --color-muted-bg: var(--lw-task-form-inset);
   --color-border: var(--lw-task-form-line);
   --color-text: #1c1917;
-  --color-muted: #57534e;
+  --color-muted: #44403c;
   --link: #0b6b5f;
   --link-hover: #064e45;
   --err: #b42318;
   --err-tint: #fef3f2;
   --g500: #57534e;
 }
-html[data-width="expanded"][data-input="mouse"] .assistant-wizard-page .wz .assistant-start {
+.assistant-wizard-page .wz .assistant-start {
   background: transparent;
   border: 0;
 }
-html[data-width="expanded"][data-input="mouse"] .assistant-start .wz-q { color: #fff; }
-html[data-width="expanded"][data-input="mouse"] .assistant-start .ac-options button:hover {
-  background: var(--lw-task-form);
-  border-color: var(--surface-form-line);
+.assistant-wizard-page .org-ground:has(.assistant-start) {
+  background-image: linear-gradient(rgb(24 22 20 / .58), rgb(24 22 20 / .48) 140px, transparent 350px);
 }
-html[data-width="expanded"][data-input="mouse"] .lw-desktop-form :is(.aw-error, [role="alert"]) { color: var(--err); }
-html[data-width="expanded"][data-input="mouse"] .lw-desktop-form .btn-outline--danger {
+.assistant-wizard-page .assistant-start .wz-q { color: #fff; font-weight: 700; }
+.aw-group-title {
+  color: var(--color-text);
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+html[data-input="touch"] .assistant-wizard-page .wz .assistant-start .ac-options button:hover {
+  background: var(--color-surface);
+}
+@media (hover: hover) {
+  .assistant-wizard-page .wz .assistant-start .ac-options button:hover {
+    background: var(--lw-task-form);
+    border-color: var(--surface-form-line);
+  }
+}
+.lw-task-form :is(.aw-error, [role="alert"]) { color: var(--err); }
+.lw-task-form .btn-outline--danger {
   --err: #b42318;
   --err-tint: #fef3f2;
 }
-html[data-width="expanded"][data-input="mouse"] .lw-desktop-form .btn-outline--danger:hover { background: #fee4e2; }
-html[data-width="expanded"][data-input="mouse"] .lw-desktop-form input:is([type="radio"], [type="checkbox"]) {
+.lw-task-form .btn-outline--danger:hover { background: #fee4e2; }
+:is(.lw-task-form, .org-form[data-leadwright-form]) input:is([type="radio"], [type="checkbox"]) {
   accent-color: #0e7a6b;
 }
-html[data-width="expanded"][data-input="mouse"] .lw-desktop-form .lw-desktop-form-footer {
+.lw-task-form .form-sheet, .lw-task-form .form-sheet-subtitle { background: var(--surface-form); }
+.lw-task-form .lw-task-form-footer {
   background: var(--lw-task-form-inset);
   border-color: var(--lw-task-form-divider);
 }

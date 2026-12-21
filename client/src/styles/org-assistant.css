@@ -48,12 +48,12 @@ html[data-width="compact"] .assistant-setting-value { max-width: 100%; }
 }
 .assistant-grid .org-card .ax-btn2 { background: var(--color-surface); color: var(--color-text); }
 .assistant-grid .org-card .ax-btn2:hover { background: var(--color-muted-bg); }
-.assistant-grid .org-card > .lw-form-surface { --color-border: #81786f; }
-.assistant-grid .org-card > .lw-form-surface .org-fieldset { background: #3a3632; }
+.assistant-grid .org-card > .lw-task-form .org-fieldset { background: var(--color-surface); }
 .assistant-grid .org-card:is(.org-rows, .settings-rows) > * + * { border-top-color: var(--color-border); }
 .assistant-grid .org-card a { color: var(--link); }
 .assistant-grid .org-card a:hover { color: var(--link-hover); }
 .assistant-grid .ax-state.is-idle { background: var(--color-surface); color: var(--color-muted); border-color: var(--color-border); }
+.assistant-grid .assistant-stage .sw-seg-item { flex: 1 0 auto; padding-inline: 10px; }
 @media (forced-colors: none) {
   .assistant-grid .assistant-stage { background: #efebe5; }
   .assistant-grid .assistant-stage .sw-seg-item { --sw-seg-focus: #0b6b5f; gap: 4px; color: #44403c; }

@@ -13,7 +13,7 @@ export function AssistantCommunication({ id, stage }: { id: string; stage: strin
     : stage === "proposes" ? "You review each message or reply before it goes out."
     : "While watching, this assistant cannot send messages or reply. You can choose contacts for later.";
   return <Sheet title="Communication" testId="assistant-communication">
-    <div className={editing ? "org-form lw-form-surface rounded-lg p-3" : "org-form"}>
+    <div className={editing ? "org-form lw-form-surface lw-task-form rounded-lg p-3" : "org-form"}>
       {access.isPending ? <p role="status">Checking permissions…</p> : data === null ?
         <p className="org-muted">Update Leadwright to manage who this assistant can contact.</p> : access.isError || !data ?
         <div role="alert">Could not check communication permissions. <button type="button" className="btn-outline btn-row-level"

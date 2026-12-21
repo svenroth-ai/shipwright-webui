@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { AssistantFormGroup } from "./assistant/AssistantFormGroup";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ORG_ONBOARDING_QUERY_KEY, setupAccessHelp, setupFindingText, useOrgOnboardingStatus } from "../../hooks/useOrgOnboardingStatus";
 import { ORG_SETUP_PRESENCE_QUERY_KEY } from "../../hooks/useShowOrg";
@@ -52,8 +53,7 @@ export function OrgOnboarding() {
       {setupAllowed && (
         <>
           <p className="org-muted">Enter folder paths from the computer running Command Center.</p>
-          <fieldset className="org-fieldset">
-            <legend>Cloud folder protection</legend>
+          <AssistantFormGroup className="org-fieldset" title="Cloud folder protection">
             <p className="org-muted">Protect the top-level folders that OneDrive, Dropbox or another app syncs on the host computer. You grant individual folder access when you set up each assistant.</p>
             <label className="org-choice">
               <input type="radio" name="org-folder-mode" checked={folderMode === "protected"} onChange={() => setFolderMode("protected")} />
@@ -63,7 +63,7 @@ export function OrgOnboarding() {
               <input type="radio" name="org-folder-mode" checked={folderMode === "local"} onChange={() => setFolderMode("local")} />
               <span>Local only. The host has no synced folders to protect.</span>
             </label>
-          </fieldset>
+          </AssistantFormGroup>
           {folderMode === "protected" && (
           <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
             <label className="org-field" htmlFor="org-setup-sync">Cloud folders on the host</label>
