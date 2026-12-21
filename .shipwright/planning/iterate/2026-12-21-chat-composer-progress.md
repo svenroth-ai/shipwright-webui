@@ -111,3 +111,16 @@ OpenAI: in-flight requests and stale completions (R-3), automatic compaction mea
 ## Added by the operator during planning (22 December 2026)
 
 - R-11 The operator switched Remote Control on AFTER he had written messages; the Claude app on his phone then did not show those earlier messages. Whether the CLI hands earlier messages to the app when Remote Control is switched on later is unknown. The builder measures it at the real CLI in a throwaway folder: two turns, then the control request, and every line the CLI prints from then on; and reads the CLI's `--help` and the binary's strings around `remote_control` for an option that sends the history. If such an option exists and works, it is used. If not, nothing is faked (the chat never re-sends old messages as new ones), and the finding is reported so the operator knows that only the setting "for every chat" (on from the first message) gives a complete view on the phone. This item has no acceptance criterion; it is a measurement with a report.
+
+## Code Review Round 1 (spec-reviewer pass; code-reviewer six findings, none blocking; external code review both revise)
+
+All at commit 523a9a54f. Fourteen points went into one fix round. Rules that changed or were sharpened by it:
+
+- R-1 (changed): the store is fed from EVERY successful settings read again, not from one boot read; `noteSetting` ignores every read once a save has happened. A single failed boot read would otherwise leave the store at off while the file says on, with no way to repair it by saving the same value. A read can still never undo a save.
+- R-2 (sharpened): the settings route compares the persisted value before and after INSIDE the save's lock and calls the chat runtime only when they differ.
+- R-3 (clarified): a save of the same value does nothing, also after a failure. A failed chat is retried with its own switch. The promised test starts from a failed chat.
+- R-4 (sharpened): `pending` is true only while a request has no answer yet; a bridge that drops back to connecting leaves the switch usable.
+- R-5 (sharpened): redaction runs BEFORE any truncation, so an address that straddles a cut cannot leak its tail.
+- R-7 (sharpened): while the turn runs the group headline names no running step at all; agents and background shells are named by the strip, a foreground step by the status line; a running foreground tool wins over a newer unfinished thinking item.
+- R-8 (sharpened): the live region stays mounted for the life of the feed, so the first step of a turn is announced.
+- Left as is: `server/src/chat/chat-session.ts` is exactly 300 lines; the next added line there comes with a split.
