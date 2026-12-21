@@ -98,6 +98,12 @@ export interface ChatMeta {
   background?: ChatBackgroundTask[];
   /** What Claude Code says it is doing right now, or null. */
   activity?: string | null;
+  /** Claude is compacting the conversation right now (absent: not). Set by the CLI's status line, cleared by the boundary, the turn's end and the exit. */
+  compacting?: boolean;
+  /** When the running turn (or the compaction) began, as the server's clock read it (ms since the epoch); absent when nothing runs. */
+  turnStartedAt?: number;
+  /** The server's clock when this meta was made: with `turnStartedAt` the page corrects for a clock that differs from its own (R-8). */
+  serverNow?: number;
 }
 
 export type ChatEndReason =

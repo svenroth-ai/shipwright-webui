@@ -19,6 +19,8 @@ export interface ChatRuntimeProbe {
   endTask(taskId: string, reason: ChatEndReason): void;
   /** End every chat (the setting was switched away from chat). */
   endAll?(reason: ChatEndReason): void;
+  /** The setting "Remote Control for every chat" was saved: every chat follows it (R-1 to R-3). */
+  remoteSettingSaved?(on: boolean): void;
   /** The launch route's view of the chat (unit 3, E-1): the setting, the task kinds the chat never runs, a terminal beside it. */
   launchFacts?(task: ExternalTask): Promise<ChatLaunchFacts>;
   /** What the view switch of a task (unit 4) needs to know about the chat side. */
@@ -138,4 +140,13 @@ export async function chatOriginAllows(c: Context): Promise<boolean> {
 export async function startChatFromServer(taskId: string, text: string | undefined): Promise<ServerStartResult> {
   if (!installed?.startFromServer) throw new Error("chat engine is not installed");
   return installed.startFromServer(taskId, text);
+}
+
+/** The settings route saved `chatRemoteControl`: every chat follows. Does nothing without a chat engine; never throws (R-2). */
+export function chatRemoteSettingSaved(on: boolean): void {
+  try {
+    installed?.remoteSettingSaved?.(on);
+  } catch {
+    /* a failed Remote Control switch never blocks saving a setting */
+  }
 }

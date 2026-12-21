@@ -59,11 +59,9 @@ export function idleLimitMs(env: NodeJS.ProcessEnv): number {
 export function wireChat(w: ChatWiringDeps): ChatManager {
   const env = w.env ?? process.env;
   // Every read of the setting by the chat side also notes it for the pty create gate, which needs it synchronously (R-16).
-  let remoteStore: { noteSetting(on: boolean): void } | undefined; // the manager's, once built; every read of the settings keeps it current
   const readSettings = async () => {
     const settings = await w.readSettings();
     noteTaskViewSetting(settings.taskView);
-    remoteStore?.noteSetting(settings.chatRemoteControl === true);
     return settings;
   };
   void readSettings().catch(() => undefined); // primed at boot
@@ -84,7 +82,6 @@ export function wireChat(w: ChatWiringDeps): ChatManager {
     resolveCli: () => chooseCli({ env, host: w.honoHost, warn: (m) => console.warn(`[chat] ${m}`) }),
     taskView: async () => (await readSettings()).taskView,
     chatDefaultMode: async () => (await readSettings()).chatDefaultMode,
-    chatRemoteControl: async () => (await readSettings()).chatRemoteControl === true,
     spawn: realSpawn,
     env: () => toSpawnEnv(buildChatEnv(env)),
     now: () => Date.now(),
@@ -92,7 +89,7 @@ export function wireChat(w: ChatWiringDeps): ChatManager {
     maxProcesses: chatMaxProcesses(env), // SHIPWRIGHT_CHAT_MAX_PROCESSES
   };
   const manager = new ChatManager(deps);
-  remoteStore = manager.remote;
+  void w.readSettings().then((s) => manager.remote.noteSetting(s.chatRemoteControl === true)).catch(() => undefined); // the boot read: the ONLY read that feeds the store; a save is the other writer (R-1)
   const setting = async () => (await readSettings()).taskView;
   const audit = sharedOperatorRouteAudit(w.config.registryDir);
   installChatRuntime(Object.assign(manager, {
@@ -100,6 +97,7 @@ export function wireChat(w: ChatWiringDeps): ChatManager {
     launchFacts: launchFactsOf(deps, setting), // the launch route's view (unit 3, E-1)
     viewFacts: viewFactsOf(manager, deps, setting), // the view switch (unit 4)
     answerOpenNow: (id: string) => answerOpenOf(manager, id),
+    remoteSettingSaved: (on: boolean) => manager.remote.settingSaved(on),
     operatorGuard: createOperatorRouteGuard({ policy: w.policy, audit }), // POST /api/external/tasks/:id/view
   }));
   const gateVerdict = composeChatGate(w.ptyManager as never, manager, (id) => taskShownAsChat(lastKnownTaskViewSetting(), w.store.get(id)));

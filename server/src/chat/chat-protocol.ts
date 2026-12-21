@@ -15,6 +15,7 @@
  *   encode*()           one stdin line (LF-terminated) per message
  */
 import { CHAT_LIMITS, clip } from "./chat-limits.js";
+import { redactAddresses } from "./chat-redact.js";
 import { readTerminalNames } from "./chat-commands.js";
 import { parseCommandLifecycle, parseStatusSystem, type CliStatusEvent } from "./chat-protocol-status.js";
 import { isChatMode } from "./chat-types.js";
@@ -43,7 +44,10 @@ export interface CliToolResult { toolUseId: string; content: string; isError: bo
 export interface CliUsage { inputTokens: number; outputTokens: number; cacheReadTokens: number; cacheCreationTokens: number }
 
 export type CliEvent =
-  | { kind: "mode_status"; permissionMode: string }
+  /** A `system/status` line that names the permission mode; it may name the compaction status at the same time (R-6). */
+  | { kind: "mode_status"; permissionMode: string; compacting: boolean }
+  /** Any other `system/status` line: whether Claude is compacting the conversation right now (measured: `status: "compacting"` until a line with another or no status). */
+  | { kind: "compaction"; on: boolean }
   | { kind: "init"; model: string | null; permissionMode: string | null; sessionId: string | null; capabilities: unknown; /** Names the start line lists as terminal-only (never offered in the chat). */ terminalCommands?: string[] }
   | { kind: "stream"; event: CliStreamEvent }
   | { kind: "assistant"; messageId: string; blocks: CliAssistantBlock[] }
@@ -58,14 +62,14 @@ export type CliEvent =
   | Exclude<CliStatusEvent, { kind: "diagnostic" | "ignored" }>;
 
 /** `system` subtypes the CLI is known to send besides `init`; they carry nothing the chat model needs. */
-const IGNORED_SYSTEM = new Set(["hook_started", "hook_response", "hook_progress", "status", "thinking_tokens", "api_retry", "files_persisted", "session_title_changed", "permission_check_status", "post_turn_summary"]);
+const IGNORED_SYSTEM = new Set(["hook_started", "hook_response", "hook_progress", "thinking_tokens", "api_retry", "files_persisted", "session_title_changed", "permission_check_status", "post_turn_summary"]);
 
 const isObj = (v: unknown): v is Json => typeof v === "object" && v !== null && !Array.isArray(v);
 const str = (v: unknown): string | null => (typeof v === "string" ? v : null);
 const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
 
 function diag(reason: string, line: string): CliEvent {
-  return { kind: "diagnostic", reason, sample: clip(line, CHAT_LIMITS.diagnosticSampleChars) };
+  return { kind: "diagnostic", reason, sample: clip(redactAddresses(line), CHAT_LIMITS.diagnosticSampleChars) }; // a line may quote a Remote Control address (R-5)
 }
 
 /** The text of a tool_result `content` (string, or an array of text blocks; images are referenced, never inlined). */
@@ -190,7 +194,10 @@ export function parseCliLine(line: string): CliEvent {
   if (!isObj(m)) return diag("line is not a JSON object", line);
   switch (m.type) {
     case "system":
-      if (m.subtype === "status" && str(m.permissionMode) !== null) return { kind: "mode_status", permissionMode: str(m.permissionMode) as string };
+      if (m.subtype === "status") {
+        const compacting = m.status === "compacting";
+        return str(m.permissionMode) !== null ? { kind: "mode_status", permissionMode: str(m.permissionMode) as string, compacting } : { kind: "compaction", on: compacting };
+      }
       if (m.subtype === "compact_boundary") return { kind: "compact_boundary" };
       if (m.subtype === "init") return { kind: "init", model: str(m.model), permissionMode: str(m.permissionMode), sessionId: str(m.session_id), capabilities: m.capabilities ?? null, terminalCommands: readTerminalNames(m.terminal_slash_commands) };
       if (typeof m.subtype === "string") {

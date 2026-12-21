@@ -64,7 +64,7 @@ describe("the stand-in's command answers", () => {
     r.send(encodeUserMessage("/compact"));
     await r.until(() => r.events.some((e) => e.kind === "result"));
     const kinds = r.events.map((e) => (e.kind === "user_replay" ? `user_replay:${e.isReplay}` : e.kind === "ignored" ? e.reason : e.kind));
-    expect(kinds).toEqual(["system:status", "system:status", "init", "compact_boundary", "user_replay:false", "user_replay:true", "result"]);
+    expect(kinds).toEqual(["compaction", "compaction", "init", "compact_boundary", "user_replay:false", "user_replay:true", "result"]);
   });
 
   // @covers FR-01.86

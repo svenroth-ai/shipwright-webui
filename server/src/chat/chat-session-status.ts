@@ -13,14 +13,32 @@ const MAX_KINDS = 50;
 
 export class SessionStatus {
   activity: string | null = null;
+  compacting = false;
   background: ChatBackgroundTask[] = [];
   private readonly kinds = new Set<string>();
 
-  /** `changed` tells the clients that the meta differs. */
-  constructor(private readonly changed: () => void) {}
+  /** When the turn (or a compaction) began, by the server's clock; null while nothing runs (R-8). */
+  private turnStartedAt: number | null = null;
 
-  forMeta(): Pick<ChatMeta, "background" | "activity"> {
-    return { background: this.background, activity: this.activity };
+  /** `changed` tells the clients that the meta differs; `turnRunning` says whether a turn runs. */
+  constructor(private readonly changed: () => void, private readonly now: () => number, private readonly turnRunning: () => boolean) {}
+
+  forMeta(): Pick<ChatMeta, "background" | "activity" | "compacting" | "turnStartedAt" | "serverNow"> {
+    return { background: this.background, activity: this.activity, ...(this.compacting ? { compacting: true } : {}), ...(this.turnStartedAt !== null ? { turnStartedAt: this.turnStartedAt, serverNow: this.now() } : {}) };
+  }
+
+  /** The clock runs while a turn runs or a compaction does; it starts once and stops when both are over. Called before every frame that may change either. */
+  syncClock(): void {
+    if (!(this.turnRunning() || this.compacting)) this.turnStartedAt = null;
+    else if (this.turnStartedAt === null) this.turnStartedAt = this.now();
+  }
+
+  /** The CLI says whether it is compacting; also cleared by the boundary, the turn's end and the exit (R-6). */
+  setCompacting(on: boolean): void {
+    if (on === this.compacting) return;
+    this.compacting = on;
+    this.syncClock();
+    this.changed();
   }
 
   setActivity(text: string | null): void {
@@ -38,6 +56,7 @@ export class SessionStatus {
   /** The session ended: nothing runs any more. The end itself sends the status frame. */
   endSession(): void {
     this.activity = null;
+    this.compacting = false;
     this.background = [];
     this.kinds.clear();
   }

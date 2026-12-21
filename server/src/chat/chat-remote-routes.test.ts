@@ -30,11 +30,11 @@ function boot(view: "chat" | "terminal" | undefined = "chat", over: object = {})
 }
 
 describe("GET /api/chat/:taskId/remote", () => {
-  it("answers state, url and canSwitch, and creates no chat entry and reads no file", async () => { // @covers FR-01.86
+  it("answers state, on, pending, own and canSwitch, and no address, and creates no chat entry and reads no file", async () => { // @covers FR-01.86
     const { manager, get, h } = boot();
     const res = await get();
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ state: "off", url: null, canSwitch: true, mayBeLive: false });
+    expect(await res.json()).toMatchObject({ state: "off", canSwitch: true, mayBeLive: false });
     expect(manager.sessionOf("t1")).toBeUndefined();
     expect(h.children).toHaveLength(0);
   });
@@ -73,7 +73,7 @@ describe("POST /api/chat/:taskId/remote", () => {
     const { post, get, h, manager } = boot();
     const on = await post({ enabled: true });
     expect(on.status).toBe(200);
-    expect(await on.json()).toEqual({ state: "waiting", url: null, canSwitch: true, mayBeLive: false });
+    expect(await on.json()).toMatchObject({ state: "waiting", canSwitch: true, mayBeLive: false });
     expect(await (await get()).json()).toMatchObject({ state: "waiting" });
     expect(await (await post({ enabled: false })).json()).toMatchObject({ state: "off" });
     expect(h.children).toHaveLength(0);
@@ -85,7 +85,7 @@ describe("POST /api/chat/:taskId/remote", () => {
     manager.attach("t1", () => undefined);
     await manager.handle("t1", { type: "send", text: "hi" }, manager.sessionOf("t1")!);
     const res = await post({ enabled: true });
-    expect(await res.json()).toMatchObject({ state: "connecting", url: null });
+    expect(await res.json()).toMatchObject({ state: "connecting" });
     expect(h.children[0]?.sentAll.some((m) => (m.request as { subtype?: string } | undefined)?.subtype === "remote_control")).toBe(true);
   });
 

@@ -7,20 +7,27 @@
  * meta (the info panel is shown where no chat socket is open). The manager hands over what the CLI printed (`handle`), the
  * spawn (`attach`) and the exit (`onExit`); the HTTP route reads `view` and sets the wish with `set`. The reducer never sees any of it.
  *
- * Never logged and never put into a notice or a diagnostic: the session address (R-6).
+ * The session address the CLI answers with is never kept (the row has no link): it is read by nothing and stored nowhere (R-4).
  */
 import { randomUUID } from "node:crypto";
 
 import { clip } from "./chat-limits.js";
+import { redactAddresses } from "./chat-redact.js";
 import { encodeRemoteControl, type CliEvent } from "./chat-protocol.js";
 import type { ChatEndReason } from "./chat-types.js";
 
 export type RemoteState = "off" | "waiting" | "connecting" | "connected" | "failed";
 
 /** What the info panel's row reads. `detail` is the CLI's own reason after a failure. */
-export interface RemoteView { state: RemoteState; url: string | null; detail?: string; canSwitch: boolean;
+export interface RemoteView { state: RemoteState; detail?: string; canSwitch: boolean;
   /** `failed`, yet the session may still be reachable: a refused switch-off, or a request that timed out and may still connect. */
-  mayBeLive: boolean }
+  mayBeLive: boolean;
+  /** What the switch shows: true for waiting, connecting, connected and a failure that may still be on (R-4). */
+  on: boolean;
+  /** A request is unconfirmed: the switch shows its target position and is busy. */
+  pending: boolean;
+  /** This chat's switch was moved by hand since the setting was last saved. */
+  own: boolean }
 
 /** How long a request may stay without `connected` (R-5). */
 export const REMOTE_WAIT_MS = 30_000;
@@ -29,23 +36,10 @@ const DETAIL_CHARS = 200;
 /** Reasons that take the task away from the chat: its state and an on-wish go with it, an explicit off-wish stays (R-3, D-4). */
 const TAKEN_AWAY: readonly ChatEndReason[] = ["task_closed", "view_switched", "task_taken"];
 
-/** The session address, or null: `https:` and the host exactly `claude.ai` (a port is refused), no user name or password (R-6). */
-export function safeRemoteUrl(raw: unknown): string | null {
-  if (typeof raw !== "string" || raw.length > 2048) return null;
-  let url: URL;
-  try {
-    url = new URL(raw);
-  } catch {
-    return null;
-  }
-  return url.protocol === "https:" && url.host === "claude.ai" && url.username === "" && url.password === "" ? url.href : null;
-}
-
 interface Rec {
   /** true / false: the user chose; null: follow the setting. */
   wish: boolean | null;
   state: RemoteState;
-  url: string | null;
   detail?: string;
   /** The latest request we wrote: only its answer counts (a superseded one is ignored). */
   requestId: string | null;
@@ -74,12 +68,33 @@ interface Rec {
 export class ChatRemote {
   private readonly recs = new Map<string, Rec>();
   private setting = false;
+  /** A save of the setting happened: the boot read must never put an older value back (R-1). */
+  private saved = false;
 
   constructor(private readonly now: () => number) {}
 
-  /** The setting "Remote Control for every chat", as the last read of the settings file saw it (the route never reads a file). */
+  /** The setting as the boot read saw it. Ignored once a save happened: `settingSaved` is the only other writer (R-1). */
   noteSetting(on: boolean): void {
+    if (!this.saved) this.setting = on;
+  }
+
+  /**
+   * The setting was saved (R-1 to R-3): every chat's own choice is cleared and every chat with a process is brought to the new value.
+   * Selects by the ACTUAL state, not by the wish. A request still open is superseded by the newer one (its answer is ignored by id).
+   * Does nothing when the value did not change.
+   */
+  settingSaved(on: boolean): void {
+    this.saved = true;
+    if (on === this.setting) return;
     this.setting = on;
+    for (const [id, r] of Array.from(this.recs)) {
+      r.wish = null;
+      if (r.write === null) { this.recs.delete(id); continue; } // no process, no own wish: the setting alone decides
+      r.eff = on;
+      this.expire(r);
+      const standsOn = r.state === "connecting" || r.state === "connected";
+      if (on ? !standsOn : (standsOn || r.state === "failed")) this.send(r, on);
+    }
   }
 
   private wanted(r: Rec | undefined): boolean {
@@ -101,39 +116,38 @@ export class ChatRemote {
   /** The state of a task. Creates nothing. */
   view(taskId: string): RemoteView {
     const r = this.recs.get(taskId);
-    if (r === undefined) return { state: this.setting ? "waiting" : "off", url: null, canSwitch: true, mayBeLive: false };
+    if (r === undefined) return { state: this.setting ? "waiting" : "off", canSwitch: true, mayBeLive: false, on: this.setting, pending: false, own: false };
     this.expire(r);
     const idle = r.write === null && r.state !== "failed"; // no process: the wish alone decides
-    return { state: idle ? (this.wanted(r) ? "waiting" : "off") : r.state, url: r.state === "connected" || r.state === "connecting" ? r.url : null, ...(r.detail !== undefined && r.state === "failed" ? { detail: r.detail } : {}), canSwitch: true, mayBeLive: r.state === "failed" && r.write !== null && (r.timedOut || r.offRefused) };
+    const state = idle ? (this.wanted(r) ? "waiting" : "off") : r.state;
+    const mayBeLive = r.state === "failed" && r.write !== null && (r.timedOut || r.offRefused);
+    const on = state === "waiting" || state === "connecting" || state === "connected" || (state === "failed" && mayBeLive);
+    return { state, ...(r.detail !== undefined && r.state === "failed" ? { detail: r.detail } : {}), canSwitch: true, mayBeLive, on, pending: r.write !== null && (r.state === "connecting" || r.offPending), own: r.wish !== null };
   }
 
   /** The user's switch. With a process it writes the request; without one it only stores the wish. */
   set(taskId: string, enabled: boolean): RemoteView {
     let r = this.recs.get(taskId);
-    if (r === undefined) this.recs.set(taskId, (r = { wish: null, state: "off", url: null, requestId: null, dir: "on", answered: false, held: null, eff: false, timedOut: false, offRefused: false, offPending: false, epoch: null, since: this.now(), write: null }));
+    if (r === undefined) this.recs.set(taskId, (r = { wish: null, state: "off", requestId: null, dir: "on", answered: false, held: null, eff: false, timedOut: false, offRefused: false, offPending: false, epoch: null, since: this.now(), write: null }));
     r.wish = enabled;
     r.eff = enabled;
     if (!enabled) {
-      r.url = null;
-      r.detail = undefined;
+        r.detail = undefined;
       if (r.write !== null) this.send(r, false);
       else r.state = "off";
     } else if (r.write === null) {
       r.state = "waiting";
-      r.url = null;
-      r.detail = undefined;
+        r.detail = undefined;
     } else if (r.state !== "connecting" && r.state !== "connected") this.send(r, true);
     return this.view(taskId);
   }
 
   /** A process was spawned for the task: an effective wish switches Remote Control on at once (R-3). */
-  attach(taskId: string, write: (line: string) => void, setting?: boolean): void {
-    if (setting !== undefined) this.setting = setting;
+  attach(taskId: string, write: (line: string) => void): void {
     let r = this.recs.get(taskId);
-    if (r === undefined) this.recs.set(taskId, (r = { wish: null, state: "off", url: null, requestId: null, dir: "on", answered: false, held: null, eff: false, timedOut: false, offRefused: false, offPending: false, epoch: null, since: this.now(), write }));
+    if (r === undefined) this.recs.set(taskId, (r = { wish: null, state: "off", requestId: null, dir: "on", answered: false, held: null, eff: false, timedOut: false, offRefused: false, offPending: false, epoch: null, since: this.now(), write }));
     r.write = write;
     r.state = "off";
-    r.url = null;
     r.detail = undefined;
     r.timedOut = false;
     r.offRefused = false;
@@ -151,7 +165,6 @@ export class ChatRemote {
     r.offRefused = false;
     r.epoch = null;
     r.since = this.now();
-    r.url = null;
     r.detail = undefined;
     r.state = enabled ? "connecting" : "off";
     r.offPending = !enabled;
@@ -184,16 +197,14 @@ export class ChatRemote {
     if (ev.ok && offAnswer) { // the switch-off was confirmed, in time or late
       r.state = "off";
       r.offRefused = false;
-      r.url = null;
-      r.detail = undefined;
+        r.detail = undefined;
       return;
     }
     if (!ev.ok) {
       r.state = "failed";
-      r.url = null;
-      r.offRefused = r.dir === "off";
+        r.offRefused = r.dir === "off";
       r.timedOut = false;
-      r.detail = clip((ev.error ?? "Claude Code did not accept the change.").replace(/https?:\/\/\S+/gi, "[address]"), DETAIL_CHARS); // the CLI's text may quote the session address (R-6, D-3); a rejected switch-off too (R-4)
+      r.detail = clip(redactAddresses(ev.error ?? "Claude Code did not accept the change."), DETAIL_CHARS); // the CLI's text may quote the session address (R-5)
       return;
     }
     const late = r.state === "failed" && r.timedOut && r.dir === "on"; // a slow connection: the same request, still current
@@ -201,7 +212,6 @@ export class ChatRemote {
     if (late) { r.state = "connecting"; r.detail = undefined; r.since = this.now(); }
     const epoch = ev.response?.bridge_epoch;
     r.epoch = typeof epoch === "number" && Number.isFinite(epoch) ? epoch : null;
-    r.url = safeRemoteUrl(ev.response?.session_url);
     r.answered = true;
     const held = r.held;
     r.held = null;
@@ -241,7 +251,6 @@ export class ChatRemote {
     r.timedOut = false;
     r.offRefused = false;
     r.epoch = null;
-    r.url = null;
     r.detail = undefined;
     r.state = r.wish ? "waiting" : "off";
   }
@@ -253,7 +262,6 @@ export class ChatRemote {
     if (r?.wish !== false) { this.recs.delete(taskId); return; }
     // An explicit switch-off of THIS task outlives the chat: the setting must not switch it on again at the next spawn (D-4).
     r.state = "off";
-    r.url = null;
     r.detail = undefined;
     r.requestId = null;
     r.offPending = false;

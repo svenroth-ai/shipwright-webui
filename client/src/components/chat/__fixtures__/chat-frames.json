@@ -9,7 +9,9 @@
     "model": null,
     "mode": null,
     "sessionId": 0,
-    "unknownLines": 0
+    "unknownLines": 0,
+    "background": [],
+    "activity": null
    },
    "items": []
   },
@@ -21,7 +23,9 @@
     "model": null,
     "mode": null,
     "sessionId": 0,
-    "unknownLines": 0
+    "unknownLines": 0,
+    "background": [],
+    "activity": null
    },
    "seq": 1
   },
@@ -79,7 +83,9 @@
     "model": "claude-fake-1",
     "mode": "default",
     "sessionId": 0,
-    "unknownLines": 0
+    "unknownLines": 0,
+    "background": [],
+    "activity": null
    },
    "seq": 4
   },
@@ -91,7 +97,11 @@
     "model": "claude-fake-1",
     "mode": "default",
     "sessionId": 0,
-    "unknownLines": 0
+    "unknownLines": 0,
+    "background": [],
+    "activity": null,
+    "turnStartedAt": 1000000,
+    "serverNow": 1000000
    },
    "seq": 5
   },
@@ -166,7 +176,9 @@
     "model": "claude-fake-1",
     "mode": "default",
     "sessionId": 0,
-    "unknownLines": 0
+    "unknownLines": 0,
+    "background": [],
+    "activity": null
    },
    "seq": 13
   },
@@ -188,7 +200,9 @@
     "model": "claude-fake-1",
     "mode": "default",
     "sessionId": 0,
-    "unknownLines": 0
+    "unknownLines": 0,
+    "background": [],
+    "activity": null
    },
    "seq": 15
   },
@@ -200,7 +214,11 @@
     "model": "claude-fake-1",
     "mode": "default",
     "sessionId": 0,
-    "unknownLines": 0
+    "unknownLines": 0,
+    "background": [],
+    "activity": null,
+    "turnStartedAt": 1000000,
+    "serverNow": 1000000
    },
    "seq": 16
   },
@@ -329,7 +347,9 @@
     "model": "claude-fake-1",
     "mode": "default",
     "sessionId": 0,
-    "unknownLines": 0
+    "unknownLines": 0,
+    "background": [],
+    "activity": null
    },
    "seq": 28
   },
@@ -351,7 +371,9 @@
     "model": "claude-fake-1",
     "mode": "default",
     "sessionId": 0,
-    "unknownLines": 0
+    "unknownLines": 0,
+    "background": [],
+    "activity": null
    },
    "seq": 30
   },
@@ -363,7 +385,11 @@
     "model": "claude-fake-1",
     "mode": "default",
     "sessionId": 0,
-    "unknownLines": 0
+    "unknownLines": 0,
+    "background": [],
+    "activity": null,
+    "turnStartedAt": 1000000,
+    "serverNow": 1000000
    },
    "seq": 31
   },
@@ -476,7 +502,9 @@
     "model": "claude-fake-1",
     "mode": "default",
     "sessionId": 0,
-    "unknownLines": 0
+    "unknownLines": 0,
+    "background": [],
+    "activity": null
    },
    "seq": 41
   },
@@ -498,7 +526,9 @@
     "model": "claude-fake-1",
     "mode": "default",
     "sessionId": 0,
-    "unknownLines": 0
+    "unknownLines": 0,
+    "background": [],
+    "activity": null
    },
    "seq": 43
   },
@@ -510,7 +540,11 @@
     "model": "claude-fake-1",
     "mode": "default",
     "sessionId": 0,
-    "unknownLines": 0
+    "unknownLines": 0,
+    "background": [],
+    "activity": null,
+    "turnStartedAt": 1000000,
+    "serverNow": 1000000
    },
    "seq": 44
   },
@@ -607,7 +641,9 @@
     "model": "claude-fake-1",
     "mode": "default",
     "sessionId": 0,
-    "unknownLines": 0
+    "unknownLines": 0,
+    "background": [],
+    "activity": null
    },
    "seq": 54
   },
@@ -629,9 +665,42 @@
     "model": "claude-fake-1",
     "mode": "default",
     "sessionId": 0,
-    "unknownLines": 0
+    "unknownLines": 0,
+    "background": [],
+    "activity": null,
+    "compacting": true,
+    "turnStartedAt": 1000000,
+    "serverNow": 1000000
    },
    "seq": 56
+  },
+  {
+   "type": "status",
+   "meta": {
+    "taskId": "t1",
+    "status": "idle",
+    "model": "claude-fake-1",
+    "mode": "default",
+    "sessionId": 0,
+    "unknownLines": 0,
+    "background": [],
+    "activity": null
+   },
+   "seq": 57
+  },
+  {
+   "type": "status",
+   "meta": {
+    "taskId": "t1",
+    "status": "idle",
+    "model": "claude-fake-1",
+    "mode": "default",
+    "sessionId": 0,
+    "unknownLines": 0,
+    "background": [],
+    "activity": null
+   },
+   "seq": 58
   },
   {
    "type": "status",
@@ -641,9 +710,13 @@
     "model": "claude-fake-1",
     "mode": "default",
     "sessionId": 0,
-    "unknownLines": 0
+    "unknownLines": 0,
+    "background": [],
+    "activity": null,
+    "turnStartedAt": 1000000,
+    "serverNow": 1000000
    },
-   "seq": 57
+   "seq": 59
   },
   {
    "type": "item_added",
@@ -653,7 +726,7 @@
     "text": "Conversation compacted",
     "level": "info"
    },
-   "seq": 58
+   "seq": 60
   },
   {
    "type": "turn_end",
@@ -667,7 +740,7 @@
    },
    "costUsd": 0.001,
    "durationMs": 0,
-   "seq": 59
+   "seq": 61
   },
   {
    "type": "status",
@@ -677,20 +750,24 @@
     "model": "claude-fake-1",
     "mode": "default",
     "sessionId": 0,
-    "unknownLines": 0
+    "unknownLines": 0,
+    "background": [],
+    "activity": null
    },
-   "seq": 60
+   "seq": 62
   },
   {
    "type": "snapshot",
-   "seq": 60,
+   "seq": 62,
    "meta": {
     "taskId": "t1",
     "status": "idle",
     "model": "claude-fake-1",
     "mode": "default",
     "sessionId": 0,
-    "unknownLines": 0
+    "unknownLines": 0,
+    "background": [],
+    "activity": null
    },
    "items": [
     {

@@ -45,7 +45,7 @@ export class ChatSession {
   private readonly budget = new SessionBudget();
   private diagnosticItems = 0;
   /** Activity text, background tasks and the unknown-line kinds (chat-session-status.ts). */
-  readonly st = new SessionStatus(() => this.emit({ type: "status", meta: this.meta() }));
+  readonly st = new SessionStatus(() => this.emit({ type: "status", meta: this.meta() }), () => this.now(), () => this.status === "running");
   private status: ChatStatus = "idle";
   private model: string | null = null;
   private mode: ChatMode | null = null;
@@ -147,6 +147,7 @@ export class ChatSession {
   setStatus(status: ChatStatus): void {
     if (this.status === "ended" || this.status === status) return;
     this.status = status;
+    this.st.syncClock();
     this.emit({ type: "status", meta: this.meta() });
   }
 
@@ -289,6 +290,7 @@ export class ChatSession {
     this.endedReason = reason;
     if (detail) this.addNotice(detail, reason === "closed" || reason === "task_closed" || reason === "stopped" || reason === "server_shutdown" || reason === "idle_timeout" || reason === "made_room" || reason === "task_taken" ? "info" : "error");
     this.status = "ended";
+    this.st.syncClock();
     this.emit({ type: "status", meta: this.meta() });
   }
 

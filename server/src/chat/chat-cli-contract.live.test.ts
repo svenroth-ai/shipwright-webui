@@ -31,7 +31,6 @@ import { resolveClaudeExecutable } from "../external/assistant-start/claude-laun
 import { buildChatArgv } from "./chat-argv.js";
 import { buildChatEnv, toSpawnEnv } from "./chat-env.js";
 import { createSanitizer } from "./chat-fixture-sanitize.js";
-import { safeRemoteUrl } from "./chat-remote.js";
 import { assistantText, diagnostics, initOf, LiveChild, resultOf, type RequestHandler } from "./chat-live-harness.js";
 import { encodeAllow, encodeDeny, encodeInitialize, encodeInterrupt, encodeRemoteControl, encodeSetModel, encodeSetPermissionMode, encodeUserMessage, type CliEvent } from "./chat-protocol.js";
 
@@ -311,7 +310,7 @@ describe.skipIf(!liveTestsRequested())("LIVE: the claude CLI keeps the stream-js
       child.send(encodeRemoteControl("rc-on", true));
       const on = await child.controlResponse("rc-on", 60_000);
       expect(on.ok, `remote_control on: ${on.error ?? ""}`).toBe(true);
-      expect(safeRemoteUrl(on.response?.session_url), "the session address is https://claude.ai/...").not.toBeNull();
+      expect(/^https:\/\/claude\.ai\//.test(String(on.response?.session_url)), "the session address is https://claude.ai/... (never printed)").toBe(true);
       const connected = async (): Promise<boolean> => {
         for (let i = 0; i < 150; i++) {
           if (child.events.some((e) => e.kind === "remote_state" && e.state === "connected")) return true;
@@ -330,6 +329,23 @@ describe.skipIf(!liveTestsRequested())("LIVE: the claude CLI keeps the stream-js
       child.kill();
     }
   }, 2 * TURN_MS + 60_000);
+
+  it("step 10f: /compact sent as a message announces the compaction with a status line and ends with the boundary (R-6)", async () => { // @covers FR-01.86
+    // Two short turns, then `/compact`: the CLI prints status "compacting", then a status line without one (compact_result), then compact_boundary.
+    const child = spawnChild(randomUUID(), "chat contract compact");
+    try {
+      await child.turn("first", encodeUserMessage("Reply with one word: red."), denyUnexpected, undefined, TURN_MS);
+      await child.turn("second", encodeUserMessage("Reply with one word: blue."), denyUnexpected, undefined, TURN_MS);
+      const events = await child.turn("compact", encodeUserMessage("/compact"), denyUnexpected, undefined, TURN_MS);
+      const kinds = events.map((e) => (e.kind === "compaction" ? `compaction:${e.on}` : e.kind));
+      expect(kinds, "a compaction line that says it started").toContain("compaction:true");
+      expect(kinds.indexOf("compaction:true"), "before the boundary").toBeLessThan(kinds.indexOf("compact_boundary"));
+      expect(kinds.indexOf("compact_boundary"), "the boundary is there").toBeGreaterThan(-1);
+      expect(kinds.lastIndexOf("compaction:false"), "and the status without compacting follows").toBeGreaterThan(kinds.indexOf("compaction:true"));
+    } finally {
+      child.kill();
+    }
+  }, TURN_MS * 3 + 10_000);
 
   it("step 11: the CLI exits on stdin EOF", async () => { // @covers FR-01.86
     main.endStdin();

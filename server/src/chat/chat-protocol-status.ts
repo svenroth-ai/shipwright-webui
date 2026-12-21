@@ -7,6 +7,7 @@
  * unreadable line becomes a diagnostic (never an exception).
  */
 import { CHAT_LIMITS, clip } from "./chat-limits.js";
+import { redactAddresses } from "./chat-redact.js";
 import type { ChatBackgroundTask, ChatTaskStatus, ChatTaskType } from "./chat-types.js";
 
 type Json = Record<string, unknown>;
@@ -49,7 +50,7 @@ const count = (v: unknown): number | undefined => (typeof v === "number" && Numb
 const short = (v: unknown): string | undefined => { const s = str(v); return s === null ? undefined : clip(s.replace(/\s+/g, " ").trim(), MAX_LINE_CHARS); };
 
 function bad(reason: string, line: string): CliStatusEvent {
-  return { kind: "diagnostic", reason, sample: clip(line, CHAT_LIMITS.diagnosticSampleChars) };
+  return { kind: "diagnostic", reason, sample: clip(redactAddresses(line), CHAT_LIMITS.diagnosticSampleChars) };
 }
 
 /** `local_agent` is an agent, `local_bash` a shell, anything else is shown without a symbol of its own. */
