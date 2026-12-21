@@ -21,11 +21,27 @@ html[data-width="compact"] .assistant-col > :first-child { order: -1; }
 html[data-width="compact"] .assistant-setting { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 html[data-width="compact"] .assistant-setting-value { max-width: 100%; }
 
-.assistant-job.org-panel { padding: 16px 0 0; gap: 0; }
-.assistant-job .org-panel-h { padding: 0 16px 4px; }
-.assistant-job .org-panel-h h2 { color: var(--color-text); font-size: 17px; line-height: 24px; letter-spacing: normal; text-transform: none; }
-.assistant-job .assistant-job-content { background: transparent; color: inherit; border: 0; }
-.assistant-job .assistant-job-content > * + * { border-color: var(--color-border); }
+.assistant-grid .org-panel { padding: 16px 0 0; gap: 0; }
+.assistant-grid .org-panel-h { padding: 0 16px 4px; }
+.assistant-grid .org-panel-h h2 {
+  color: var(--color-text); font-size: 17px; line-height: 24px; letter-spacing: normal; text-transform: none;
+}
+.assistant-grid .org-panel-sub { color: var(--color-muted); }
+.assistant-grid .org-panel > .org-card { background: transparent; color: inherit; border: 0; }
+.assistant-grid .org-card:is(.org-rows, .settings-rows) > * + * { border-top-color: var(--color-border); }
+.assistant-grid .org-card a { color: var(--link); }
+.assistant-grid .org-card a:hover { color: var(--link-hover); }
+.assistant-grid .ax-state.is-idle { background: var(--color-surface); color: var(--color-muted); border-color: var(--color-border); }
+html[data-width="compact"] .org-ground:has(.assistant-columns) { background: #181715; }
+@media (forced-colors: none) {
+  .assistant-grid .org-panel [data-testid="assistant-stage"] { background: var(--lw-field); }
+  .assistant-grid [data-testid="assistant-stage"] .sw-seg-item { color: var(--color-muted); }
+  .assistant-grid [data-testid="assistant-stage"] .sw-seg-item[aria-checked="true"] {
+    background: var(--color-muted-bg);
+    color: var(--color-text);
+    box-shadow: inset 0 0 0 1px var(--field-line);
+  }
+}
 .assistant-job .assistant-job-main { color: var(--color-muted); }
 .assistant-job .assistant-skill-purpose { font-size: 16px; line-height: 1.5; font-weight: 600; }
 .assistant-job .assistant-skill-link { color: var(--link); }
@@ -50,14 +66,15 @@ html[data-width="compact"] .assistant-job-main { flex-basis: 100%; }
   .assistant-setting-value { grid-column: 1; grid-row: 2; }
   .assistant-setting > button { grid-column: 2; grid-row: 1 / span 2; }
 }
-.assistant-wait-row.rowc { color: #1c1917; background: white; }
-.assistant-wait-row.rowc .rowc-card { background: white; border-color: transparent; box-shadow: none; }
-.assistant-wait-row .rowc-title { font-weight: 600; }
-.assistant-wait-row .rowc-message { color: #44403c; font-size: 14px; line-height: 21px; border: 0; padding: 0; }
-.assistant-wait-row :is(.rowc-who, .rowc-excerpt, .rowc-age, .row-more) { color: #57534e; }
-.assistant-wait-row.rowc .row-more:is(:hover, :focus-visible, [aria-expanded="true"]) { background: #f5f5f4; color: #1c1917; }
-
-.assistant-wait-row :is(.inbox-row-title, .row-more, .rowc-who):focus-visible { outline-color: #44403c; }
+.assistant-grid .org-panel > [role="list"]:has(.assistant-wait-row) { padding: 8px 16px 16px; }
+.assistant-grid .assistant-wait-row.rowc { color: var(--color-text); background: var(--color-surface); }
+.assistant-grid .assistant-wait-row.rowc .rowc-card { background: var(--color-surface); border-color: var(--color-border); box-shadow: none; }
+.assistant-grid .assistant-wait-row :is(.rowc-title, .inbox-row-title) { color: var(--color-text); font-weight: 600; }
+.assistant-grid .assistant-wait-row .rowc-message { color: var(--color-text); font-size: 14px; line-height: 21px; border: 0; padding: 0; }
+.assistant-grid .assistant-wait-row :is(.rowc-who, .rowc-excerpt, .rowc-age, .row-more) { color: var(--color-muted); }
+.assistant-grid .assistant-wait-row.rowc .row-more:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  background: var(--color-muted-bg); color: var(--color-text);
+}
 
 /* Match the profile's edit controls, without changing buttons in dialogs or the Inbox. */
 .assistant-grid :is(.ax-btn2, .btn-outline.btn-row-level) {
