@@ -18,13 +18,13 @@ describe("safeRemoteUrl", () => {
 
 describe("wire wrappers", () => {
   it("GET reads the view and drops an address that fails the rule", async () => { // @covers FR-01.86
-    vi.stubGlobal("fetch", answer(200, { state: "connected", url: "https://evil.example/x", canSwitch: true }));
-    expect(await fetchChatRemote("t 1")).toEqual({ state: "connected", url: null, canSwitch: true });
+    vi.stubGlobal("fetch", answer(200, { state: "connected", url: "https://evil.example/x", canSwitch: true, mayBeLive: false }));
+    expect(await fetchChatRemote("t 1")).toEqual({ state: "connected", url: null, canSwitch: true, mayBeLive: false });
     expect((fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[0]?.[0]).toBe("/api/chat/t%201/remote");
   });
 
   it("POST sends { enabled } as JSON and returns the new view; an unknown state reads as off", async () => { // @covers FR-01.86
-    const f = answer(200, { state: "nonsense", url: null, canSwitch: true });
+    const f = answer(200, { state: "nonsense", url: null, canSwitch: true, mayBeLive: false });
     vi.stubGlobal("fetch", f);
     expect((await setChatRemote("t1", true)).state).toBe("off");
     const init = (f.mock.calls as unknown as unknown[][])[0]?.[1] as RequestInit;

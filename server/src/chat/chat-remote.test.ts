@@ -32,7 +32,7 @@ describe("ChatRemote: switching on with a process", () => {
   it("writes the request, shows connecting, then connected with the link", () => { // @covers FR-01.86
     const s = setup();
     s.remote.attach("t1", s.write);
-    expect(s.remote.view("t1")).toEqual({ state: "off", url: null, canSwitch: true });
+    expect(s.remote.view("t1")).toEqual({ state: "off", url: null, canSwitch: true, mayBeLive: false });
     expect(s.remote.set("t1", true)).toMatchObject({ state: "connecting", url: null });
     expect(s.written).toEqual([expect.objectContaining({ type: "control_request", request: { subtype: "remote_control", enabled: true } })]);
     expect(s.remote.handle("t1", s.answer(s.lastId()))).toBe(true);
@@ -40,7 +40,7 @@ describe("ChatRemote: switching on with a process", () => {
     expect(s.remote.handle("t1", s.bridge("ready"))).toBe(true);
     expect(s.remote.view("t1").state).toBe("connecting");
     s.remote.handle("t1", s.bridge("connected", 1));
-    expect(s.remote.view("t1")).toEqual({ state: "connected", url: URL_OK, canSwitch: true });
+    expect(s.remote.view("t1")).toEqual({ state: "connected", url: URL_OK, canSwitch: true, mayBeLive: false });
   });
 
   it("an answer without an address keeps connecting until the bridge says connected; a bad address is never shown", () => { // @covers FR-01.86
@@ -96,7 +96,7 @@ describe("ChatRemote: switching off and late lines (R-4)", () => {
     s.remote.set("t1", true);
     s.remote.handle("t1", s.answer(s.lastId()));
     s.remote.handle("t1", s.bridge("connected", 1));
-    expect(s.remote.set("t1", false)).toEqual({ state: "off", url: null, canSwitch: true });
+    expect(s.remote.set("t1", false)).toEqual({ state: "off", url: null, canSwitch: true, mayBeLive: false });
     expect(s.written[1]).toMatchObject({ request: { subtype: "remote_control", enabled: false } });
   });
 
@@ -147,7 +147,18 @@ describe("ChatRemote: switching off and late lines (R-4)", () => {
     s.remote.set("t1", true);
     s.remote.set("t1", false);
     s.remote.handle("t1", parseCliLine(JSON.stringify({ type: "control_response", response: { subtype: "error", request_id: s.lastId(), error: "Cannot disconnect now." } })));
-    expect(s.remote.view("t1")).toMatchObject({ state: "failed", detail: "Cannot disconnect now." });
+    expect(s.remote.view("t1")).toMatchObject({ state: "failed", detail: "Cannot disconnect now.", mayBeLive: true });
+    s.remote.set("t1", false); // Switch off again writes a new request
+    expect(s.written[s.written.length - 1]).toMatchObject({ request: { subtype: "remote_control", enabled: false } });
+  });
+
+  it("the setting changed after the spawn does not touch the running chat: a later 'connected' is still applied (C-2)", () => { // @covers FR-01.86
+    const s = setup(true);
+    s.remote.attach("t1", s.write); // wish null, setting on: the process is switched on
+    s.remote.handle("t1", s.answer(s.lastId()));
+    s.remote.noteSetting(false);
+    s.remote.handle("t1", s.bridge("connected", 1));
+    expect(s.remote.view("t1").state).toBe("connected");
   });
 
   it("bridge lines are ignored without a wish or without a process; other control responses are not consumed", () => { // @covers FR-01.86
@@ -162,7 +173,7 @@ describe("ChatRemote: switching off and late lines (R-4)", () => {
 describe("ChatRemote: waiting, exit, timeout and drops", () => {
   it("without a process a switch-on stores the wish: 'waiting', no link; the next spawn connects", () => { // @covers FR-01.86
     const s = setup();
-    expect(s.remote.set("t1", true)).toEqual({ state: "waiting", url: null, canSwitch: true });
+    expect(s.remote.set("t1", true)).toEqual({ state: "waiting", url: null, canSwitch: true, mayBeLive: false });
     expect(s.written).toHaveLength(0);
     s.remote.attach("t1", s.write);
     expect(s.remote.view("t1").state).toBe("connecting");
@@ -176,7 +187,7 @@ describe("ChatRemote: waiting, exit, timeout and drops", () => {
     s.remote.handle("t1", s.answer(s.lastId()));
     s.remote.handle("t1", s.bridge("connected", 1));
     s.remote.onExit("t1");
-    expect(s.remote.view("t1")).toEqual({ state: "waiting", url: null, canSwitch: true });
+    expect(s.remote.view("t1")).toEqual({ state: "waiting", url: null, canSwitch: true, mayBeLive: false });
     s.remote.set("t1", false);
     expect(s.remote.view("t1").state).toBe("off");
   });
@@ -197,8 +208,32 @@ describe("ChatRemote: waiting, exit, timeout and drops", () => {
     s.clock.t += 1;
     s.remote.sweep();
     expect(s.remote.view("t1")).toMatchObject({ state: "failed", detail: "Claude Code did not answer." });
-    s.remote.handle("t1", s.answer(s.lastId())); // a late answer of the failed attempt changes nothing
+    expect(s.remote.view("t1").mayBeLive).toBe(true);
+    s.remote.handle("t1", s.answer("rc-superseded")); // an answer of another request changes nothing
     expect(s.remote.view("t1").state).toBe("failed");
+  });
+
+  it("after the timeout a late answer and a late 'connected' of the CURRENT request bring it to connected (C-1)", () => { // @covers FR-01.86
+    const s = setup();
+    s.remote.attach("t1", s.write);
+    s.remote.set("t1", true);
+    s.clock.t += REMOTE_WAIT_MS;
+    expect(s.remote.view("t1")).toMatchObject({ state: "failed", mayBeLive: true });
+    s.remote.handle("t1", s.answer(s.lastId()));
+    s.remote.handle("t1", s.bridge("connected", 1));
+    expect(s.remote.view("t1")).toEqual({ state: "connected", url: URL_OK, canSwitch: true, mayBeLive: false });
+  });
+
+  it("a late line after a timeout is ignored when the request was superseded or the wish is off (C-1)", () => { // @covers FR-01.86
+    const s = setup();
+    s.remote.attach("t1", s.write);
+    s.remote.set("t1", true);
+    const first = s.lastId();
+    s.clock.t += REMOTE_WAIT_MS;
+    s.remote.set("t1", false); // a new request supersedes the first
+    s.remote.handle("t1", s.answer(first));
+    s.remote.handle("t1", s.bridge("connected", 1));
+    expect(s.remote.view("t1")).toMatchObject({ state: "off", mayBeLive: false });
   });
 
   it("a write that fails shows failed without an exception", () => { // @covers FR-01.86
@@ -214,7 +249,7 @@ describe("ChatRemote: waiting, exit, timeout and drops", () => {
       s.remote.set("t1", true);
       s.remote.endTask("t1", reason);
       s.remote.onExit("t1");
-      expect(s.remote.view("t1"), reason).toEqual({ state: "off", url: null, canSwitch: true });
+      expect(s.remote.view("t1"), reason).toEqual({ state: "off", url: null, canSwitch: true, mayBeLive: false });
     }
     const keep = setup();
     keep.remote.attach("t1", keep.write);

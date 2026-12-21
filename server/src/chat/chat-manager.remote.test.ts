@@ -66,7 +66,7 @@ describe("Remote Control in the manager (R-3)", () => {
     await tick();
     child.emitExit(0);
     await tick();
-    expect(mgr.remote.view("t1")).toEqual({ state: "waiting", url: null, canSwitch: true });
+    expect(mgr.remote.view("t1")).toEqual({ state: "waiting", url: null, canSwitch: true, mayBeLive: false });
     await sendAs(mgr, "t1", { type: "send", text: "again" });
     expect(h.children).toHaveLength(2);
     expect(rcRequests(h.children[1]!)).toHaveLength(1);
@@ -91,7 +91,7 @@ describe("Remote Control in the manager (R-3)", () => {
       mgr.endTask("t1", reason);
       h.children[0]?.emitExit(null, "SIGKILL");
       await tick();
-      expect(mgr.remote.view("t1"), reason).toEqual({ state: "off", url: null, canSwitch: true });
+      expect(mgr.remote.view("t1"), reason).toEqual({ state: "off", url: null, canSwitch: true, mayBeLive: false });
     }
     const { h, mgr } = setup(false);
     mgr.remote.set("t1", true);

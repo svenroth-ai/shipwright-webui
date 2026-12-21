@@ -60,7 +60,7 @@ export class CliEventReducer {
       case "remote_state": return null;
       case "task": this.tasks.apply(this.s, ev); return null;
       case "background_tasks": this.s.st.setBackground(ev.tasks); return null;
-      case "activity": this.s.st.setActivity(ev.text); return null;
+      case "activity": if (ev.text === null || this.s.isRunning) this.s.st.setActivity(ev.text); return null; // a text between turns would be stale at the next one (C-5)
       case "diagnostic": this.s.noteUnknown(ev.reason, ev.sample); return null;
       case "ignored": return null;
     }
@@ -77,6 +77,7 @@ export class CliEventReducer {
     if (this.s.boundSessionId !== null && ev.sessionId !== this.s.boundSessionId) return { fatal: "session_switched", detail: SESSION_SWITCHED_TEXT };
     this.s.setConfirmed(ev.model, ev.permissionMode, ev.sessionId);
     this.s.cmds.setTerminal(ev.terminalCommands ?? []); // the start line says which commands only work in the terminal
+    this.s.st.setActivity(null); // a new turn starts without the last one's text (C-5)
     this.s.setStatus("running");
     return null;
   }

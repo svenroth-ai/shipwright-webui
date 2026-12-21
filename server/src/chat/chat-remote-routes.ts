@@ -1,7 +1,7 @@
 /*
  * chat-remote-routes.ts — the HTTP surface of Remote Control (FR-01.86, R-2, R-6).
  *
- *   GET  /api/chat/:taskId/remote   { state, url, detail?, canSwitch }
+ *   GET  /api/chat/:taskId/remote   { state, url, detail?, canSwitch, mayBeLive }
  *   POST /api/chat/:taskId/remote   body { enabled: boolean }; sets the wish, answers with the same shape
  *
  * Both sit behind the `/api/chat/*` guard (the setting says chat, the origin checks) and refuse like the socket does. They talk
@@ -48,7 +48,8 @@ export function mountRemoteRoutes(app: Hono, d: ChatRemoteRoutesDeps): void {
     const refused = refusalOf(d.deps, taskId);
     if (refused) return c.json({ error: refused }, STATUS[refused] ?? 409);
     const len = Number.parseInt(c.req.header("content-length") ?? "", 10);
-    if (Number.isFinite(len) && len > MAX_BODY_BYTES) return c.json({ error: "body_too_large" }, 413);
+    if (!Number.isFinite(len) || len <= 0) return c.json({ error: "content_length_required" }, 411);
+    if (len > MAX_BODY_BYTES) return c.json({ error: "body_too_large" }, 413);
     const raw = await c.req.text().catch(() => "");
     if (raw.length > MAX_BODY_BYTES) return c.json({ error: "body_too_large" }, 413);
     let enabled: unknown;

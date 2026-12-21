@@ -57,6 +57,19 @@ describe("Agent tool line and agent step", () => {
   });
 });
 
+describe("a stopped agent (C-6)", () => {
+  // @covers FR-01.86
+  it("shows 'stopped' and no success mark", () => {
+    const stopped = agent({ status: "done", result: "partial", task: task({ status: "stopped" }) });
+    render(<ChatActivity items={[stopped]} live={false} />);
+    fireEvent.click(screen.getByTestId("chat-activity").querySelector(".chat-act-line") as HTMLElement);
+    const step = screen.getByTestId("chat-step");
+    expect(within(step).getByTestId("chat-task-stopped")).toHaveTextContent("stopped");
+    expect(step.querySelector(".chat-step-mark svg")).toBeNull();
+    expect(within(step).queryByText("failed")).toBeNull();
+  });
+});
+
 describe("ChatRunning (R-11)", () => {
   // @covers FR-01.86
   it("lists running agents from the items and shells from the background list, unique by task id, agent entries of the list left out", () => {
@@ -65,8 +78,18 @@ describe("ChatRunning (R-11)", () => {
     expect(rows.map((r) => [r.kind, r.key])).toEqual([["agent", "k1"], ["shell", "b1"], ["shell", "o1"]]);
     render(<ChatRunning items={items} background={[{ taskId: "b1", type: "shell", description: "Dev server" }]} />);
     expect(screen.getByTestId("chat-running")).toHaveAttribute("role", "status");
+    expect(screen.getByTestId("chat-running").querySelector("ul")).not.toHaveAttribute("role"); // a plain list: its items stay list items (C-3)
+    expect(screen.getByTestId("chat-running-agent").closest("ul")).not.toBeNull();
     expect(screen.getByTestId("chat-running-agent")).toHaveTextContent("Check the readme");
     expect(screen.getByTestId("chat-running-shell")).toHaveTextContent("Dev server");
+  });
+
+  // @covers FR-01.86
+  it("keeps the changing progress text out of the live region's announcement (C-3)", () => {
+    render(<ChatRunning items={[agent({ task: task({ lastTool: "Read", toolUses: 3 }) })]} background={undefined} />);
+    expect(screen.getByTestId("chat-running-progress")).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByTestId("chat-running-progress")).toHaveTextContent("Read, 3 steps");
+    expect(screen.getByTestId("chat-running-agent").querySelector(".chat-running-text")).toHaveTextContent(/^Check the readme$/);
   });
 
   // @covers FR-01.86

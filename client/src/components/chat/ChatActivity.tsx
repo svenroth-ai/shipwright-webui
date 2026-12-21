@@ -26,15 +26,17 @@ function TaskStep({ item }: { item: Extract<ChatItem, { kind: "tool" }> }) {
   const task = item.task!;
   const failed = task.status === "failed" || item.status === "error";
   const running = task.status === "running" && item.status === "running";
+  const stopped = task.status === "stopped" && !failed;
   const summary = task.summary !== undefined && task.summary !== "" && task.summary !== item.result ? task.summary : undefined;
   const openable = item.result !== undefined || summary !== undefined;
   const progress = running ? progressText(task) : "";
   return (
     <li className="chat-step" data-status={failed ? "error" : running ? "running" : item.status} data-testid="chat-step" data-task="">
       <button type="button" className="chat-step-btn" aria-expanded={openable ? open : undefined} disabled={!openable} onClick={() => setOpen((v) => !v)}>
-        <span className="chat-step-mark" aria-hidden="true">{running ? <Bot size={12} data-testid="chat-task-agent" /> : failed ? <X size={12} /> : <Check size={12} />}</span>
+        <span className="chat-step-mark" aria-hidden="true">{running ? <Bot size={12} data-testid="chat-task-agent" /> : failed ? <X size={12} /> : stopped ? null : <Check size={12} />}</span>
         <span className="chat-step-text">{toolLine(item)}{progress !== "" && <span className="chat-task-progress" data-testid="chat-task-progress"> ({progress})</span>}</span>
         {failed && <span className="chat-act-fail">failed</span>}
+        {stopped && <span className="chat-act-stopped" data-testid="chat-task-stopped">stopped</span>}
       </button>
       {open && (
         <div className="chat-step-result chat-task-result" data-testid="chat-task-result" data-error={failed ? "" : undefined}>

@@ -66,4 +66,22 @@ test.describe("chat Remote Control", () => {
       await request.put("/api/settings", { data: { chatRemoteControl: false } });
     }
   });
+
+  // @covers FR-01.86
+  test("a refused switch-off says Remote Control may still be on and offers Switch off again", async ({ page, request }) => {
+    test.setTimeout(120_000);
+    await withChatTask(request, "Remote off refused [remote-off-refuse]", true, async (taskId) => {
+      await page.goto(url(taskId));
+      await expect(page.getByTestId("chat-input")).toBeEnabled({ timeout: 15_000 });
+      await say(page, "hello");
+      await idle(page);
+      await showInfo(page);
+      await vis(page, "env-rc-switch").click();
+      await expect(vis(page, "env-rc-state")).toHaveText("Connected", { timeout: 20_000 });
+      await vis(page, "env-rc-switch").click();
+      await expect(vis(page, "env-rc-state")).toHaveText("May still be on", { timeout: 20_000 });
+      await expect(vis(page, "env-rc-problem")).toContainText("may still be on");
+      await expect(vis(page, "env-rc-switch")).toHaveText("Switch off");
+    });
+  });
 });

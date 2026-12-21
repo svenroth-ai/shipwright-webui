@@ -91,6 +91,7 @@ describe("chat-session: background list and activity (E-3, AC 10, AC 11)", () =>
     const s = new ChatSession("t1");
     const statuses: (string | null | undefined)[] = [];
     s.subscribe((f) => f.type === "status" && statuses.push(f.meta.activity));
+    s.feed({ kind: "init", model: "m", permissionMode: "default", sessionId: "s", capabilities: null });
     feedJson(s, { type: "system", subtype: "task_summary", detail: "Writing test.txt" });
     expect(s.meta().activity).toBe("Writing test.txt");
     feedJson(s, { type: "system", subtype: "task_summary", detail: null });
@@ -98,6 +99,18 @@ describe("chat-session: background list and activity (E-3, AC 10, AC 11)", () =>
     feedJson(s, { type: "system", subtype: "task_summary", detail: "Again" }, RESULT);
     expect(s.meta().activity).toBeNull();
     expect(statuses).toContain("Writing test.txt");
+  });
+
+  it("an activity text that arrives while the chat is idle is ignored, and a new turn starts without the old text (C-5)", () => { // @covers FR-01.86
+    const s = new ChatSession("t1");
+    feedJson(s, { type: "system", subtype: "task_summary", detail: "Background agent text" });
+    expect(s.meta().activity).toBeNull();
+    s.feed({ kind: "init", model: "m", permissionMode: "default", sessionId: "s", capabilities: null });
+    feedJson(s, { type: "system", subtype: "task_summary", detail: "Mid turn" });
+    expect(s.meta().activity).toBe("Mid turn");
+    s.setStatus("idle"); // the turn ended without a result line reaching us
+    s.feed({ kind: "init", model: "m", permissionMode: "default", sessionId: "s", capabilities: null });
+    expect(s.meta().activity).toBeNull();
   });
 
   it("an unchanged background list or activity sends no frame", () => { // @covers FR-01.86

@@ -20,9 +20,10 @@ export function RemoteControlRow({ taskId, active }: { taskId: string; active: b
   const rc = useChatRemote(taskId, active);
   const view = rc.view;
   const state: RemoteState | null = view?.state ?? null;
-  const on = state === "waiting" || state === "connecting" || state === "connected";
+  const mayBeLive = state === "failed" && view?.mayBeLive === true; // failed, but the session may still be reachable: offer the way out, not a new start
+  const on = state === "waiting" || state === "connecting" || state === "connected" || mayBeLive;
   const link = state === "connected" ? safeRemoteUrl(view?.url) : null; // checked again here, whatever the server sent
-  const label = rc.unavailable ? "Not available" : state === null ? (rc.isError ? "Unknown" : "…") : LABEL[state];
+  const label = rc.unavailable ? "Not available" : mayBeLive ? "May still be on" : state === null ? (rc.isError ? "Unknown" : "…") : LABEL[state];
   return (
     <>
       <div className="env-row" data-testid="env-remote-control" data-state={state ?? "unknown"}>
@@ -39,7 +40,11 @@ export function RemoteControlRow({ taskId, active }: { taskId: string; active: b
           ) : null}
         </span>
       </div>
-      {state === "failed" ? (
+      {mayBeLive ? (
+        <p className="env-empty" role="status" data-testid="env-rc-problem">
+          Remote Control may still be on{view?.detail ? ` (${view.detail})` : ""}. Switch it off to be sure. The chat keeps working.
+        </p>
+      ) : state === "failed" ? (
         <p className="env-empty" role="status" data-testid="env-rc-problem">
           Remote Control did not start{view?.detail ? `: ${view.detail}` : ""}. The chat keeps working.
         </p>

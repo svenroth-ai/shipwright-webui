@@ -18,7 +18,9 @@ import type { ChatEndReason } from "./chat-types.js";
 export type RemoteState = "off" | "waiting" | "connecting" | "connected" | "failed";
 
 /** What the info panel's row reads. `detail` is the CLI's own reason after a failure. */
-export interface RemoteView { state: RemoteState; url: string | null; detail?: string; canSwitch: boolean }
+export interface RemoteView { state: RemoteState; url: string | null; detail?: string; canSwitch: boolean;
+  /** `failed`, yet the session may still be reachable: a refused switch-off, or a request that timed out and may still connect. */
+  mayBeLive: boolean }
 
 /** How long a request may stay without `connected` (R-5). */
 export const REMOTE_WAIT_MS = 30_000;
@@ -49,6 +51,14 @@ interface Rec {
   requestId: string | null;
   /** The bridge epoch of the accepted answer; a later line of another epoch is foreign. */
   epoch: number | null;
+  /** The direction of the current request. */
+  dir: "on" | "off";
+  /** The effective wish of THIS process, frozen at the spawn and changed only by an explicit switch (E-7). */
+  eff: boolean;
+  /** The current on-request ran out of time; a late answer and a late `connected` of the same request are still accepted. */
+  timedOut: boolean;
+  /** A switch-off was refused. */
+  offRefused: boolean;
   /** When the current wait for `connected` began. */
   since: number;
   /** Writes one stdin line to the task's process; null while there is none. */
@@ -73,6 +83,7 @@ export class ChatRemote {
   private expire(r: Rec): void {
     if (r.state === "connecting" && this.now() - r.since >= REMOTE_WAIT_MS) {
       r.state = "failed";
+      r.timedOut = true;
       r.detail = "Claude Code did not answer.";
     }
   }
@@ -80,17 +91,18 @@ export class ChatRemote {
   /** The state of a task. Creates nothing. */
   view(taskId: string): RemoteView {
     const r = this.recs.get(taskId);
-    if (r === undefined) return { state: this.setting ? "waiting" : "off", url: null, canSwitch: true };
+    if (r === undefined) return { state: this.setting ? "waiting" : "off", url: null, canSwitch: true, mayBeLive: false };
     this.expire(r);
     const idle = r.write === null && r.state !== "failed"; // no process: the wish alone decides
-    return { state: idle ? (this.wanted(r) ? "waiting" : "off") : r.state, url: r.state === "connected" || r.state === "connecting" ? r.url : null, ...(r.detail !== undefined && r.state === "failed" ? { detail: r.detail } : {}), canSwitch: true };
+    return { state: idle ? (this.wanted(r) ? "waiting" : "off") : r.state, url: r.state === "connected" || r.state === "connecting" ? r.url : null, ...(r.detail !== undefined && r.state === "failed" ? { detail: r.detail } : {}), canSwitch: true, mayBeLive: r.state === "failed" && r.write !== null && (r.timedOut || r.offRefused) };
   }
 
   /** The user's switch. With a process it writes the request; without one it only stores the wish. */
   set(taskId: string, enabled: boolean): RemoteView {
     let r = this.recs.get(taskId);
-    if (r === undefined) this.recs.set(taskId, (r = { wish: null, state: "off", url: null, requestId: null, epoch: null, since: this.now(), write: null }));
+    if (r === undefined) this.recs.set(taskId, (r = { wish: null, state: "off", url: null, requestId: null, dir: "on", eff: false, timedOut: false, offRefused: false, epoch: null, since: this.now(), write: null }));
     r.wish = enabled;
+    r.eff = enabled;
     if (!enabled) {
       r.url = null;
       r.detail = undefined;
@@ -108,17 +120,23 @@ export class ChatRemote {
   attach(taskId: string, write: (line: string) => void, setting?: boolean): void {
     if (setting !== undefined) this.setting = setting;
     let r = this.recs.get(taskId);
-    if (r === undefined) this.recs.set(taskId, (r = { wish: null, state: "off", url: null, requestId: null, epoch: null, since: this.now(), write }));
+    if (r === undefined) this.recs.set(taskId, (r = { wish: null, state: "off", url: null, requestId: null, dir: "on", eff: false, timedOut: false, offRefused: false, epoch: null, since: this.now(), write }));
     r.write = write;
     r.state = "off";
     r.url = null;
     r.detail = undefined;
-    if (this.wanted(r)) this.send(r, true);
+    r.timedOut = false;
+    r.offRefused = false;
+    r.eff = this.wanted(r);
+    if (r.eff) this.send(r, true);
   }
 
   private send(r: Rec, enabled: boolean): void {
     const id = `${ID_PREFIX}${randomUUID()}`;
     r.requestId = id;
+    r.dir = enabled ? "on" : "off";
+    r.timedOut = false;
+    r.offRefused = false;
     r.epoch = null;
     r.since = this.now();
     r.url = null;
@@ -149,10 +167,14 @@ export class ChatRemote {
     if (!ev.ok) {
       r.state = "failed";
       r.url = null;
+      r.offRefused = r.dir === "off";
+      r.timedOut = false;
       r.detail = clip(ev.error ?? "Claude Code did not accept the change.", DETAIL_CHARS); // a rejected switch-off too (R-4)
       return;
     }
-    if (r.state !== "connecting" && r.state !== "connected") return; // the answer to a switch-off
+    const late = r.state === "failed" && r.timedOut && r.dir === "on"; // a slow connection: the same request, still current
+    if (r.state !== "connecting" && r.state !== "connected" && !late) return; // the answer to a switch-off
+    if (late) { r.state = "connecting"; r.detail = undefined; r.since = this.now(); }
     const epoch = ev.response?.bridge_epoch;
     r.epoch = typeof epoch === "number" && Number.isFinite(epoch) ? epoch : null;
     r.url = safeRemoteUrl(ev.response?.session_url);
@@ -160,10 +182,12 @@ export class ChatRemote {
 
   /** `system/bridge_state`: applied only for a live process, a wanted Remote Control and a state that waits for it (R-4). */
   private onBridge(r: Rec, state: string, epoch: number | null): void {
-    if (r.write === null || !this.wanted(r) || (r.state !== "connecting" && r.state !== "connected")) return;
+    const late = r.state === "failed" && r.timedOut && r.dir === "on";
+    if (r.write === null || !r.eff || (r.state !== "connecting" && r.state !== "connected" && !late)) return;
     if (r.epoch !== null && epoch !== null && r.epoch !== epoch) return; // a line of another connection
     if (state === "connected") {
       r.state = "connected";
+      r.timedOut = false;
       r.epoch ??= epoch;
       r.detail = undefined;
     } else if (r.state === "connected") {
@@ -179,6 +203,8 @@ export class ChatRemote {
     if (r.wish === null) { this.recs.delete(taskId); return; } // nothing was chosen: the setting alone decides again
     r.write = null;
     r.requestId = null;
+    r.timedOut = false;
+    r.offRefused = false;
     r.epoch = null;
     r.url = null;
     r.detail = undefined;

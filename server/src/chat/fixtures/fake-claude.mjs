@@ -13,7 +13,7 @@
 //   shell      leaves a background shell running after the turn   shellstop  the shell ends (an empty background list)
 // Control requests (interrupt, set_model, set_permission_mode, initialize, remote_control) are answered like the real CLI.
 // `remote_control` on answers with a session address `https://claude.ai/code/session_FIXTURE` and then prints bridge_state ready and connected;
-// a task title with "[remote-refuse]" answers it with an error instead, one with "[remote-message]" sends a message "from the phone" 700 ms after connecting
+// a title with "[remote-off-refuse]" refuses the switch-off (the bridge stays up); a task title with "[remote-refuse]" answers it with an error instead, one with "[remote-message]" sends a message "from the phone" 700 ms after connecting
 // (command_lifecycle queued and started, init, the user line with the announced uuid, a reply, the result, command_lifecycle completed).
 // `initialize` answers with a small fixed command list; it stays unanswered when the task title contains
 // "[no-commands]" or SHIPWRIGHT_CHAT_FAKE_NO_INITIALIZE=1 (the "no list" case).
@@ -202,6 +202,7 @@ async function phoneTurn() {
 const remoteTitle = flag("--name") ?? "";
 let bridgeOn = false;
 function remoteControl(m) {
+  if (m.request.enabled !== true && remoteTitle.includes("[remote-off-refuse]")) return out({ type: "control_response", response: { subtype: "error", request_id: m.request_id, error: "Cannot disconnect now." } }); // a refused switch-off: the bridge stays up
   if (m.request.enabled !== true) { bridgeOn = false; return out({ type: "control_response", response: { subtype: "success", request_id: m.request_id } }); }
   if (remoteTitle.includes("[remote-refuse]")) return out({ type: "control_response", response: { subtype: "error", request_id: m.request_id, error: "Remote Control is not available for this account." } });
   bridgeOn = true;

@@ -22,7 +22,10 @@ function boot(view: "chat" | "terminal" | undefined = "chat", over: object = {})
   app.use("/api/chat/*", createChatGuard({ policy, audit: () => {}, taskView: async () => view }));
   mountRemoteRoutes(app, { remote: manager.remote, deps: h.deps });
   const get = (id = "t1", headers: Record<string, string> = HEAD) => app.request(`/api/chat/${id}/remote`, { headers });
-  const post = (body: unknown, id = "t1", headers: Record<string, string> = HEAD) => app.request(`/api/chat/${id}/remote`, { method: "POST", headers, body: typeof body === "string" ? body : JSON.stringify(body) });
+  const post = (body: unknown, id = "t1", headers: Record<string, string> = HEAD, withLength = true) => {
+    const text = typeof body === "string" ? body : JSON.stringify(body);
+    return app.request(`/api/chat/${id}/remote`, { method: "POST", headers: withLength ? { ...headers, "content-length": String(Buffer.byteLength(text)) } : headers, body: text });
+  };
   return { h, manager, get, post };
 }
 
@@ -31,7 +34,7 @@ describe("GET /api/chat/:taskId/remote", () => {
     const { manager, get, h } = boot();
     const res = await get();
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ state: "off", url: null, canSwitch: true });
+    expect(await res.json()).toEqual({ state: "off", url: null, canSwitch: true, mayBeLive: false });
     expect(manager.sessionOf("t1")).toBeUndefined();
     expect(h.children).toHaveLength(0);
   });
@@ -70,7 +73,7 @@ describe("POST /api/chat/:taskId/remote", () => {
     const { post, get, h, manager } = boot();
     const on = await post({ enabled: true });
     expect(on.status).toBe(200);
-    expect(await on.json()).toEqual({ state: "waiting", url: null, canSwitch: true });
+    expect(await on.json()).toEqual({ state: "waiting", url: null, canSwitch: true, mayBeLive: false });
     expect(await (await get()).json()).toMatchObject({ state: "waiting" });
     expect(await (await post({ enabled: false })).json()).toMatchObject({ state: "off" });
     expect(h.children).toHaveLength(0);
@@ -90,5 +93,11 @@ describe("POST /api/chat/:taskId/remote", () => {
     const { post } = boot();
     for (const body of [{ enabled: "yes" }, { enabled: 1 }, {}, [], null, "not json", "{"]) expect((await post(body)).status, JSON.stringify(body)).toBe(400);
     expect((await post(`{"enabled":true,"pad":"${"x".repeat(2000)}"}`)).status).toBe(413);
+  });
+
+  it("a missing or invalid Content-Length is refused with 411 before the body is read (C-4)", async () => { // @covers FR-01.86
+    const { post } = boot();
+    expect((await post({ enabled: true }, "t1", HEAD, false)).status).toBe(411);
+    expect((await post({ enabled: true }, "t1", { ...HEAD, "content-length": "abc" }, false)).status).toBe(411);
   });
 });
