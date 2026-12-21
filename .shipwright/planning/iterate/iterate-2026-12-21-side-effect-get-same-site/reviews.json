@@ -16,62 +16,35 @@
     },
     "plan": {
       "review_type": "plan",
-      "status": "pending",
+      "status": "not_applicable",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
-      "disposition": null,
-      "recorded_by": null,
+      "completed_at": "2026-12-21T07:38:55.805577+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
     },
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 3,
-      "findings": [
-        {
-          "severity": "low",
-          "category": "readability",
-          "file": "server/src/lib/cross-site-write-gate.ts",
-          "line": 110,
-          "finding": "READ_EXEMPT_MATCHERS builds a RegExp from the route's literal segments without escaping them. The one entry today has no regex metacharacters, but a future entry with a '.', '+' or '(' in a literal segment would quietly match more paths than listed. That widens a security exemption with no test failing.",
-          "suggestion": "Escape the literal segments (seg.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&')) before joining, or add a test that a literal '.' in a listed route matches only itself.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "readability",
-          "file": "server/src/lib/cross-site-write-gate.ts",
-          "line": 126,
-          "finding": "`const site = secFetchSite;` copies a parameter into a second name for no reason, and the read-rule line in the header comment (line 28) is much longer than the lines around it.",
-          "suggestion": "Use secFetchSite directly and wrap the header line like its neighbours.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": "client/src/components/external/SmartViewer/HtmlRenderer.tsx",
-          "line": 146,
-          "finding": "A link inside the SmartViewer HTML preview (sandbox without allow-same-origin, allow-popups-to-escape-sandbox) that points to an absolute /api/... URL now opens as cross-site and gets 403. The same happens to a WebUI /api file link opened from another app or site. Neither is a known workflow, but it is a behaviour change that the spec and the docs do not mention.",
-          "suggestion": "Name the accepted limitation in the FR-01.31 rationale (regression_guards or the ADR) so a later 403 report can be traced to it.",
-          "source": "code-reviewer"
-        }
-      ],
+      "findings_count": 0,
+      "findings": [],
       "provider": null,
-      "completed_at": "2026-12-21T07:34:06.189707+00:00",
-      "disposition": "Pass with three low findings: literal route segments are escaped in the matcher (fixed), the redundant local is removed (fixed), and the changed behaviour for /api links opened from a sandboxed preview or another site is named in the spec's residuals and the decision record.",
+      "completed_at": "2026-12-21T07:39:12.201257+00:00",
+      "disposition": "Round 2 at the final code commit: the three low findings of round 1 are fixed, no finding left.",
       "recorded_by": "code-reviewer",
       "parse_status": "structured",
       "raw_excerpt": null,
       "model_tier": "opus",
       "transport": "agent",
       "verdict": "pass",
-      "reviewed_commit": "5cd58a0a0079924ab026c10167bcecc7d34b7e81",
-      "reviewer_notes": "Checked against Hono getPath. c.req.path excludes the query string and is decodeURI'd, so %2e becomes '.', %5c becomes '\\', and %2F stays encoded. All of these are caught by the dot-segment, backslash and %2f checks. Routing uses the same path. Any path the serve route accepts that the matcher refuses is refused, not let through. designScreenUrl encodes each segment, so real filenames match. The WS upgrades for terminal and chat go through Hono: own page = same-origin, Safari sends no header, so both pass. EventSource, the service worker, pop-outs and the Vite proxy are all same-origin. Middleware order is sound. Tests cover look-alike paths and both sandboxed frames end-to-end.",
-      "payload_sha256": "7762c01b88e3ad294574a2345d0fe12f00e0646f194ced52b0efdad1beccfd57",
-      "payload_reviewed_commit": "5cd58a0a0079924ab026c10167bcecc7d34b7e81"
+      "reviewed_commit": "10aef4d762de3ff4b3bc3f878a36d81ea25a25af",
+      "reviewer_notes": "All three low findings are fixed. Line 110 now runs every literal segment through seg.replace(/[.*+?^${}()|[\\]\\\\]/g, \"\\\\$&\"), which escapes all 14 required characters. It is valid inside the template literal, and the existing route still gives the same pattern. Line 126 drops the redundant local. Spec line 71 names the /api link behaviour change. Nothing else differs in lines 98-141. I compared these by reading the file only, because I had no shell: no git diff, no tests run.",
+      "payload_sha256": "3d62bbf5aed60529311bb0da5b4fc18f3651aa8972acb9723b84b428be932ce2",
+      "payload_reviewed_commit": "10aef4d762de3ff4b3bc3f878a36d81ea25a25af"
     },
     "doubt": {
       "review_type": "doubt",
@@ -112,15 +85,16 @@
     },
     "external_code": {
       "review_type": "external_code",
-      "status": "pending",
+      "status": "not_applicable",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
-      "disposition": null,
-      "recorded_by": null,
+      "completed_at": "2026-12-21T07:38:56.539182+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
     },
     "spec": {
       "review_type": "spec",
@@ -183,27 +157,29 @@
     },
     "plan_internal": {
       "review_type": "plan_internal",
-      "status": "pending",
+      "status": "not_applicable",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
-      "disposition": null,
-      "recorded_by": null,
+      "completed_at": "2026-12-21T07:38:55.994764+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
     },
     "architecture_internal": {
       "review_type": "architecture_internal",
-      "status": "pending",
+      "status": "not_applicable",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
-      "disposition": null,
-      "recorded_by": null,
+      "completed_at": "2026-12-21T07:38:56.326248+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
     }
   }
 }
