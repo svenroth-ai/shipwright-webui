@@ -40,7 +40,9 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
             ...Array.from({ length: 25 }, (_, index) => ({ sessionId: `99999999-aaaa-bbbb-cccc-${String(index).padStart(12, "0")}`,
               project, at: "2026-12-19T08:00:00Z", title: `Synthetic planning session ${index + 1}` }))] : [],
           codex: granted ? [{ threadId: "abcdef11-1234-4123-8123-123456789abc", project,
-            rollout: "sessions/2026/12/20/rollout-synthetic.jsonl", at: "2026-12-20T08-40-00", title: "Development review" }] : [],
+            rollout: "sessions/2026/12/20/rollout-synthetic.jsonl", at: "2026-12-20T08-40-00", title: "Development review" },
+            ...Array.from({ length: 25 }, (_, index) => ({ threadId: `88888888-aaaa-bbbb-cccc-${String(index).padStart(12, "0")}`,
+              project, rollout: `sessions/fixture-${index}.jsonl`, at: "2026-12-18T08-00-00", title: `Synthetic Codex session ${index + 1}` }))] : [],
         } });
       });
       await page.route("**/api/org/assistants/daemon", (route) => route.fulfill({ json: { status: created ? "running" : "stopped" } }));
@@ -81,6 +83,7 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
         await watcher.focus();
         await page.keyboard.press("Enter");
       }
+      await expect(page.getByTestId("assistant-wizard-header")).toContainText("New assistant / Watcher");
       const access = page.getByTestId("watcher-access");
       const sources = page.getByTestId("watcher-sources");
       if (width === 390 || width === 1180) {
@@ -120,14 +123,24 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
       await sources.getByRole("radio", { name: "Entire projects" }).click();
       await sources.getByRole("combobox", { name: "Filter by client" }).selectOption("codex");
       await sources.getByRole("checkbox", { name: /Studio project/ }).click();
-      await sources.getByRole("button", { name: "Cancel" }).click();
+      const sourceApproval = page.getByRole("dialog", { name: "Confirm source change" });
+      await sourceApproval.getByRole("button", { name: "Cancel" }).click();
       await expect(sources.getByText("1 selected")).toBeVisible();
-      await sources.getByRole("checkbox", { name: /Studio project/ }).click();
       await sources.getByRole("combobox", { name: "Filter by client" }).selectOption("claude");
-      await expect(sources.getByRole("group", { name: "Confirm source change" })).toHaveCount(0);
+      await expect(sourceApproval).toHaveCount(0);
       await sources.getByRole("combobox", { name: "Filter by client" }).selectOption("codex");
       await sources.getByRole("checkbox", { name: /Studio project/ }).click();
-      await sources.getByRole("button", { name: "Allow entire project" }).click();
+      await sourceApproval.getByRole("button", { name: "Allow entire project" }).click();
+      await expect(sources.getByText("2 selected")).toBeVisible();
+      await sources.getByRole("radio", { name: "Sessions", exact: true }).click();
+      const lastSession = sources.getByRole("checkbox", { name: /Synthetic Codex session 25/ });
+      await lastSession.scrollIntoViewIfNeeded();
+      if (touch) await lastSession.tap(); else await lastSession.click();
+      await expect(sourceApproval).toBeInViewport();
+      await expect.poll(() => sourceApproval.evaluate((element) => element.contains(document.activeElement))).toBe(true);
+      await expect(page.getByRole("button", { name: "Next", exact: true })).toHaveCount(0);
+      await shot("source-confirmation");
+      await sourceApproval.getByRole("button", { name: "Cancel" }).click();
       await expect(sources.getByText("2 selected")).toBeVisible();
       await nextButton.click();
       const place = page.getByTestId("assistant-wizard-step-place");

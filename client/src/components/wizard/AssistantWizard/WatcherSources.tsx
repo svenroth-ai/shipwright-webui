@@ -4,6 +4,7 @@ import { Folder, MessagesSquare, Search } from "lucide-react";
 import { useProjects } from "../../../hooks/useProjects";
 import { previewWatcherSources, type ClaudeObservation, type CodexObservation, type ObservationSources, type SourceChoice, type WatcherReadFolders } from "../../../lib/assistantWizardApi";
 import { observationProjectLabels, sessionDate } from "../../org/ObservationSourceFields";
+import { ConfirmDialog } from "../../common/ConfirmDialog";
 import { SegmentedControl } from "../../common/SegmentedControl";
 import { WrappedSelect } from "../../common/WrappedSelect";
 
@@ -47,7 +48,7 @@ export function WatcherSources({ folders, value, set }: { folders: WatcherReadFo
   const registry = useProjects();
   const catalog = useQuery({
     queryKey: ["watcher-catalog", folders, lookup], queryFn: ({ signal }) => previewWatcherSources(folders, lookup, signal),
-    retry: false, staleTime: 30_000,
+    retry: false, staleTime: 30_000, refetchOnWindowFocus: false, refetchOnReconnect: false,
   });
   const current = catalog.isError ? undefined : catalog.data;
   const labels = observationProjectLabels(current?.projects ?? [], Array.isArray(registry.data) ? registry.data : []);
@@ -57,11 +58,14 @@ export function WatcherSources({ folders, value, set }: { folders: WatcherReadFo
     ...(current?.codex ?? []).map(({ title, at, ...session }) => ({ client: "codex" as const, id: session.threadId, project: session.project, title: title ?? "", at, session })),
   ].sort((a, b) => (sessionDate(b.at)?.dateTime ?? "").localeCompare(sessionDate(a.at)?.dateTime ?? ""));
   const duplicates = new Map<string, number>();
-  const rowKey = (row: Item) => JSON.stringify([row.client, row.project, row.at, row.title]);
+  const rowKey = (row: Item) => JSON.stringify([row.client, row.project, sessionDate(row.at)?.label, row.title]);
   for (const row of rows) duplicates.set(rowKey(row), (duplicates.get(rowKey(row)) ?? 0) + 1);
   const filter = search.trim().toLocaleLowerCase();
   const visible = rows.filter((row) => (client === "all" || row.client === client) &&
     [row.title, row.id, row.project, labels.get(row.project)?.name, clientNames[row.client]].some((part) => part?.toLocaleLowerCase().includes(filter)));
+
+  const replacement = replace && !catalog.isFetching && visible.find((row) =>
+    row.id === replace.id && row.client === replace.client && row.project === replace.project);
 
   const choose = (row: Item) => {
     setReplace(undefined);
@@ -90,15 +94,14 @@ export function WatcherSources({ folders, value, set }: { folders: WatcherReadFo
       <button type="button" className="btn-outline" onClick={() => { setLookup(search.trim()); setReplace(undefined); }}>Find session by ID</button>}
     {catalog.isPending && <p role="status">Checking available sources…</p>}
     {(catalog.isError || current?.incomplete) && <div className="org-actions"><p role="status">{catalog.isError ? "Sources could not be loaded." : "The source list is incomplete."}</p>
-      <button type="button" className="btn-outline" disabled={catalog.isFetching} onClick={() => void catalog.refetch()}>Check again</button></div>}
-    {replace && visible.some((row) => row.id === replace.id && row.client === replace.client && row.project === replace.project) && <div className="org-fieldset" role="group" aria-label="Confirm source change">
-      <p>{mode === "projects"
-        ? `This selects current and future ${clientNames[replace.client]} sessions in ${replace.title}.` +
-          (value[replace.client].mode === "sessions" ? " It replaces your individual selections for that client." : "")
-        : `This replaces your whole-project selection for ${clientNames[replace.client]} with an individual session.`}</p>
-      <div className="org-actions"><button type="button" className="btn-outline" onClick={() => setReplace(undefined)}>Cancel</button>
-        <button type="button" className="btn-primary" onClick={() => choose(replace)}>{mode === "projects" ? "Allow entire project" : "Replace selection"}</button></div>
-    </div>}
+      <button type="button" className="btn-outline" disabled={catalog.isFetching} onClick={() => { setReplace(undefined); void catalog.refetch(); }}>Check again</button></div>}
+    <ConfirmDialog leadwright open={Boolean(replacement)} title="Confirm source change" testId="watcher-confirm-source"
+      text={replacement && (mode === "projects"
+        ? `This selects current and future ${clientNames[replacement.client]} sessions in ${replacement.title}.` +
+          (value[replacement.client].mode === "sessions" ? " It replaces your individual selections for that client." : "")
+        : `This replaces your whole-project selection for ${clientNames[replacement.client]} with an individual session.`)}
+      tone="primary" keepLabel="Cancel" confirmLabel={mode === "projects" ? "Allow entire project" : "Replace selection"}
+      onKeep={() => setReplace(undefined)} onConfirm={() => { if (replacement) choose(replacement); }} />
     <div className="watcher-list">
       <div className="watcher-list-label"><strong>{mode === "sessions" ? "Recent sessions" : "Current and future sessions"}</strong>
         {mode === "sessions" && <span>Newest first</span>}</div>

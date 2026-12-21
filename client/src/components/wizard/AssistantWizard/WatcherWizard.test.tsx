@@ -71,14 +71,14 @@ describe("AssistantWizard — Watcher", () => {
       fireEvent.click(screen.getByRole("radio", { name: "Entire projects" }));
       fireEvent.change(screen.getByRole("combobox", { name: "Filter by client" }), { target: { value: "codex" } });
       fireEvent.click(await screen.findByRole("checkbox", { name: /^work/ }));
-      const approval = screen.getByRole("group", { name: "Confirm source change" });
+      const approval = screen.getByRole("dialog", { name: "Confirm source change" });
       fireEvent.click(within(approval).getByRole("button", { name: "Allow entire project" }));
     }
     await pickProject();
     expect(screen.getByTestId("assistant-wizard-next")).toBeEnabled();
     fireEvent.click(screen.getByTestId("assistant-wizard-back"));
     fireEvent.click(screen.getByRole("button", { name: /Remove read folder/ }));
-    const accessChange = screen.getByRole("group", { name: "Change access" });
+    const accessChange = screen.getByRole("dialog", { name: "Change access?" });
     fireEvent.click(within(accessChange).getByRole("button", { name: "Cancel" }));
     next();
     expect(screen.getByText("1 selected")).toBeVisible();
@@ -119,7 +119,7 @@ it("searches scoped sources and confirms replacements without losing the other c
   const calls = stubFetch({
     "GET /api/projects": { status: 200, body: { data: [] } },
     "POST /api/org/assistants/watcher-sources": { status: 200, body: { projects: [folder], incomplete: true,
-      claude: [{ sessionId, project: folder, at, title: "Planning" }, { sessionId: threadId, project: folder, at, title: "Planning" }],
+      claude: [{ sessionId, project: folder, at, title: "Planning" }, { sessionId: threadId, project: folder, at: "2026-12-20T08:00:42Z", title: "Planning" }],
       codex: [{ threadId, project: folder, at, rollout: "sessions/synthetic.jsonl" }] } },
   });
   function TestPicker() {
@@ -137,8 +137,9 @@ it("searches scoped sources and confirms replacements without losing the other c
   fireEvent.click(screen.getByRole("checkbox", { name: /Unnamed session.*56789fed/ }));
   fireEvent.click(first);
   expect(screen.getByText(/replaces your whole-project selection/)).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   fireEvent.change(screen.getByRole("searchbox"), { target: { value: "other" } });
-  expect(screen.queryByRole("group", { name: "Confirm source change" })).toBeNull();
+  expect(screen.queryByRole("dialog", { name: "Confirm source change" })).toBeNull();
   expect(screen.getByText(/No matching sessions/)).toBeVisible();
   fireEvent.change(screen.getByRole("searchbox"), { target: { value: sessionId } });
   fireEvent.click(screen.getByRole("button", { name: "Find session by ID" }));

@@ -1,4 +1,5 @@
 import { useReducer, useState } from "react";
+import { ConfirmDialog } from "../../common/ConfirmDialog";
 import { useOrgOnboardingStatus } from "../../../hooks/useOrgOnboardingStatus";
 import { NO_OBSERVATION } from "../../org/ObservationSourceFields";
 import { INITIAL_STATE, assistantWizardReducer, pathLines, type AssistantWizardAnswers } from "./assistantWizardState";
@@ -76,16 +77,14 @@ export function WatcherWizard({ assistants, create, back }: {
       "Watcher setup is unavailable. Check the Leadwright installation in Settings." :
       scopeChange ? "Confirm the access change or cancel." : "Add an allowed read folder first."}>
     {available && <RootsFields answers={state.answers} set={updateFolders} readOnly />}
-    {scopeChange && <div className="org-fieldset" role="group" aria-label="Change access">
-      <p>Removing access clears your selected sources. You can select sources again with the new permissions.</p>
-      <div className="org-actions">
-        <button type="button" className="btn-outline" onClick={() => setScopeChange(undefined)}>Cancel</button>
-        <button type="button" className="btn-primary" onClick={() => {
-          dispatch({ t: "set", patch: scopeChange });
-          setSources(NO_OBSERVATION);
-          setScopeChange(undefined);
-        }}>Remove access and clear sources</button>
-      </div>
-    </div>}
+    <ConfirmDialog leadwright open={scopeChange !== undefined} title="Change access?" testId="watcher-confirm-access"
+      text="Removing access clears your selected sources. You can select sources again with the new permissions."
+      keepLabel="Cancel" confirmLabel="Remove access and clear sources" onKeep={() => setScopeChange(undefined)}
+      onConfirm={() => {
+        if (!scopeChange) return;
+        dispatch({ t: "set", patch: scopeChange });
+        setSources(NO_OBSERVATION);
+        setScopeChange(undefined);
+      }} />
   </WatcherFrame>;
 }
