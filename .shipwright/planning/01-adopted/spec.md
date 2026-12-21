@@ -770,6 +770,8 @@ _Source legend per bullet: **(E)** = enrichment.json acceptance_draft; **(T)** =
 - (E) **(iterate-2026-12-20-terminal-routes-same-origin)** Given a local program that sends no browser headers, when it calls a state-changing route, then the call works as before.
 - (E) **(iterate-2026-12-20-terminal-routes-same-origin)** Given a server that is set to trust every origin, when a page of another origin sends a state-changing request, then it is refused, and the WebUI's own page still works, also over plain http.
 - (E) **(iterate-2026-12-20-terminal-routes-same-origin)** Given a web page that is not the WebUI's own page, also one on another port of this computer or on another *.ts.net host, when it opens the terminal connection of a task or sends a state-changing request, then it is refused; the WebUI's own terminal keeps working on this computer, through the development server and over the configured remote access.
+- (E) **(iterate-2026-12-21-side-effect-get-same-site)** Given a web page that is not the WebUI's own page, when it makes the browser send a reading request to the API (an image, a link, a script request, a navigation), then the request is refused with 403 before any handler runs.
+- (E) **(iterate-2026-12-21-side-effect-get-same-site)** Given the WebUI's own pages, an address typed into the browser, or a local program without browser headers, when they read from the API, then everything works as before.
 
 Backfilled by `iterate-2026-05-16-backfill-historical-frs` from historical
 events 0881461 (VITE_HOST), 65049116 + 825cdcf (HONO_HOST), and 6827d97
