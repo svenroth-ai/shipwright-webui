@@ -42,6 +42,11 @@ export class ConfirmLedger {
     return this.sent.length > 0;
   }
 
+  /** A message with this text still waits for the CLI's confirmation. */
+  awaits(text: string): boolean {
+    return this.sent.some((m) => norm(m.text) === norm(text));
+  }
+
   /** A line the CLI printed for a user message: `replay` is the parsed `isReplay`, `text` its text. */
   userLine(replay: boolean, text: string | null): void {
     if (!replay || isLocalCommandEcho(text)) return;

@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { parseCliLine } from "./chat-protocol.js";
+import { encodeRemoteControl, parseCliLine } from "./chat-protocol.js";
 import { fixtureEvents } from "./chat-test-fixtures.js";
 
 const parse = (o: unknown) => parseCliLine(JSON.stringify(o));
@@ -82,5 +82,36 @@ describe("chat-protocol: background list, activity and ignored lines", () => {
     expect(parse({ type: "tool_progress", tool_use_id: "t", tool_name: "Bash" }).kind).toBe("ignored");
     expect(parse({ type: "system", subtype: "permission_check_status", tool_use_id: "t", status: "checking" }).kind).toBe("ignored");
     expect(parse({ type: "system", subtype: "post_turn_summary", summarizes_uuid: "u", status_category: "completed", status_detail: "d", needs_action: "" }).kind).toBe("ignored");
+  });
+});
+
+describe("chat-protocol: Remote Control lines", () => {
+  // The request and its answer are byte-exact against what the CLI accepted (measured on 2.1.353; see the live contract test).
+  it("encodes the remote_control request, on and off, as one LF-terminated line", () => { // @covers FR-01.86
+    expect(encodeRemoteControl("rc-1", true)).toBe('{"type":"control_request","request_id":"rc-1","request":{"subtype":"remote_control","enabled":true}}\n');
+    expect(encodeRemoteControl("rc-2", false)).toBe('{"type":"control_request","request_id":"rc-2","request":{"subtype":"remote_control","enabled":false}}\n');
+  });
+
+  it("parses bridge_state with and without an epoch, and rejects one without a state", () => { // @covers FR-01.86
+    expect(parse({ type: "system", subtype: "bridge_state", state: "ready" })).toEqual({ kind: "remote_state", state: "ready", epoch: null });
+    expect(parse({ type: "system", subtype: "bridge_state", state: "connected", bridge_epoch: 1, session_url: "https://claude.ai/code/session_FIXTURE" })).toEqual({ kind: "remote_state", state: "connected", epoch: 1 });
+    expect(parse({ type: "system", subtype: "bridge_state" }).kind).toBe("diagnostic");
+    expect(parse({ type: "system", subtype: "bridge_state", state: 4 }).kind).toBe("diagnostic");
+    expect(parse({ type: "system", subtype: "bridge_state", state: "x".repeat(500) })).toMatchObject({ kind: "remote_state", state: expect.stringMatching(/^x{40}/) });
+  });
+
+  it("parses command_lifecycle (the shape the operator saw from the phone) and rejects a damaged one", () => { // @covers FR-01.86
+    expect(parse({ type: "command_lifecycle", command_uuid: "u-1", state: "queued", extra: 1 })).toEqual({ kind: "remote_command", uuid: "u-1", state: "queued" });
+    expect(parse({ type: "command_lifecycle", state: "queued" }).kind).toBe("diagnostic");
+    expect(parse({ type: "command_lifecycle", command_uuid: "u-1" }).kind).toBe("diagnostic");
+  });
+
+  it("carries the uuid of a user line, and the remote_control answer parses as a control_response", () => { // @covers FR-01.86
+    const user = parse({ type: "user", message: { role: "user", content: [{ text: "Hello", type: "text" }] }, parent_tool_use_id: null, uuid: "u-1", isReplay: true, origin: { kind: "human" } });
+    expect(user).toMatchObject({ kind: "user_replay", text: "Hello", isReplay: true, uuid: "u-1" });
+    expect(parse({ type: "user", message: { role: "user", content: "x" } })).not.toHaveProperty("uuid");
+    const answer = parse({ type: "control_response", response: { subtype: "success", request_id: "rc-1", response: { session_url: "https://claude.ai/code/session_FIXTURE", bridge_epoch: 1 } } });
+    expect(answer).toMatchObject({ kind: "control_response", requestId: "rc-1", ok: true, response: { bridge_epoch: 1 } });
+    expect(parse({ type: "control_response", response: { subtype: "error", request_id: "rc-1", error: "Not signed in" } })).toMatchObject({ ok: false, error: "Not signed in" });
   });
 });

@@ -1,0 +1,202 @@
+/*
+ * chat-remote.ts — Remote Control of a chat: the ONE place that switches it and knows its state (FR-01.86, R-2 to R-6).
+ *
+ * Remote Control makes the chat's Claude session reachable from the Claude app. The wish ("on" or "off", or none: follow the
+ * setting) and the state live HERE, in a store keyed by task id, not in the chat manager's entries (an entry is discarded when
+ * it has neither a process nor a listener, which is exactly the case of "connect with the next message") and not in the chat
+ * meta (the info panel is shown where no chat socket is open). The manager hands over what the CLI printed (`handle`), the
+ * spawn (`attach`) and the exit (`onExit`); the HTTP route reads `view` and sets the wish with `set`. The reducer never sees any of it.
+ *
+ * Never logged and never put into a notice or a diagnostic: the session address (R-6).
+ */
+import { randomUUID } from "node:crypto";
+
+import { clip } from "./chat-limits.js";
+import { encodeRemoteControl, type CliEvent } from "./chat-protocol.js";
+import type { ChatEndReason } from "./chat-types.js";
+
+export type RemoteState = "off" | "waiting" | "connecting" | "connected" | "failed";
+
+/** What the info panel's row reads. `detail` is the CLI's own reason after a failure. */
+export interface RemoteView { state: RemoteState; url: string | null; detail?: string; canSwitch: boolean }
+
+/** How long a request may stay without `connected` (R-5). */
+export const REMOTE_WAIT_MS = 30_000;
+const ID_PREFIX = "rc-";
+const DETAIL_CHARS = 200;
+/** Reasons that take the task away from the chat: its wish and state go with it (R-3). */
+const TAKEN_AWAY: readonly ChatEndReason[] = ["task_closed", "view_switched", "task_taken"];
+
+/** The session address, or null: `https:` and the host exactly `claude.ai` (a port is refused), no user name or password (R-6). */
+export function safeRemoteUrl(raw: unknown): string | null {
+  if (typeof raw !== "string" || raw.length > 2048) return null;
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return null;
+  }
+  return url.protocol === "https:" && url.host === "claude.ai" && url.username === "" && url.password === "" ? url.href : null;
+}
+
+interface Rec {
+  /** true / false: the user chose; null: follow the setting. */
+  wish: boolean | null;
+  state: RemoteState;
+  url: string | null;
+  detail?: string;
+  /** The latest request we wrote: only its answer counts (a superseded one is ignored). */
+  requestId: string | null;
+  /** The bridge epoch of the accepted answer; a later line of another epoch is foreign. */
+  epoch: number | null;
+  /** When the current wait for `connected` began. */
+  since: number;
+  /** Writes one stdin line to the task's process; null while there is none. */
+  write: ((line: string) => void) | null;
+}
+
+export class ChatRemote {
+  private readonly recs = new Map<string, Rec>();
+  private setting = false;
+
+  constructor(private readonly now: () => number) {}
+
+  /** The setting "Remote Control for every chat", as the last read of the settings file saw it (the route never reads a file). */
+  noteSetting(on: boolean): void {
+    this.setting = on;
+  }
+
+  private wanted(r: Rec | undefined): boolean {
+    return r?.wish ?? this.setting;
+  }
+
+  private expire(r: Rec): void {
+    if (r.state === "connecting" && this.now() - r.since >= REMOTE_WAIT_MS) {
+      r.state = "failed";
+      r.detail = "Claude Code did not answer.";
+    }
+  }
+
+  /** The state of a task. Creates nothing. */
+  view(taskId: string): RemoteView {
+    const r = this.recs.get(taskId);
+    if (r === undefined) return { state: this.setting ? "waiting" : "off", url: null, canSwitch: true };
+    this.expire(r);
+    const idle = r.write === null && r.state !== "failed"; // no process: the wish alone decides
+    return { state: idle ? (this.wanted(r) ? "waiting" : "off") : r.state, url: r.state === "connected" || r.state === "connecting" ? r.url : null, ...(r.detail !== undefined && r.state === "failed" ? { detail: r.detail } : {}), canSwitch: true };
+  }
+
+  /** The user's switch. With a process it writes the request; without one it only stores the wish. */
+  set(taskId: string, enabled: boolean): RemoteView {
+    let r = this.recs.get(taskId);
+    if (r === undefined) this.recs.set(taskId, (r = { wish: null, state: "off", url: null, requestId: null, epoch: null, since: this.now(), write: null }));
+    r.wish = enabled;
+    if (!enabled) {
+      r.url = null;
+      r.detail = undefined;
+      if (r.write !== null) this.send(r, false);
+      else r.state = "off";
+    } else if (r.write === null) {
+      r.state = "waiting";
+      r.url = null;
+      r.detail = undefined;
+    } else if (r.state !== "connecting" && r.state !== "connected") this.send(r, true);
+    return this.view(taskId);
+  }
+
+  /** A process was spawned for the task: an effective wish switches Remote Control on at once (R-3). */
+  attach(taskId: string, write: (line: string) => void, setting?: boolean): void {
+    if (setting !== undefined) this.setting = setting;
+    let r = this.recs.get(taskId);
+    if (r === undefined) this.recs.set(taskId, (r = { wish: null, state: "off", url: null, requestId: null, epoch: null, since: this.now(), write }));
+    r.write = write;
+    r.state = "off";
+    r.url = null;
+    r.detail = undefined;
+    if (this.wanted(r)) this.send(r, true);
+  }
+
+  private send(r: Rec, enabled: boolean): void {
+    const id = `${ID_PREFIX}${randomUUID()}`;
+    r.requestId = id;
+    r.epoch = null;
+    r.since = this.now();
+    r.url = null;
+    r.detail = undefined;
+    r.state = enabled ? "connecting" : "off";
+    try {
+      r.write?.(encodeRemoteControl(id, enabled));
+    } catch {
+      r.requestId = null;
+      r.state = "failed";
+      r.detail = "Claude Code could not be reached.";
+    }
+  }
+
+  /** A line of the task's process: true when it is Remote Control's and was consumed here. */
+  handle(taskId: string, ev: CliEvent): boolean {
+    const r = this.recs.get(taskId);
+    if (ev.kind === "remote_state") {
+      if (r !== undefined) this.onBridge(r, ev.state, ev.epoch);
+      return true;
+    }
+    if (ev.kind !== "control_response" || !ev.requestId.startsWith(ID_PREFIX)) return false;
+    if (r !== undefined && r.requestId === ev.requestId) this.onAnswer(r, ev);
+    return true;
+  }
+
+  private onAnswer(r: Rec, ev: Extract<CliEvent, { kind: "control_response" }>): void {
+    if (!ev.ok) {
+      r.state = "failed";
+      r.url = null;
+      r.detail = clip(ev.error ?? "Claude Code did not accept the change.", DETAIL_CHARS); // a rejected switch-off too (R-4)
+      return;
+    }
+    if (r.state !== "connecting" && r.state !== "connected") return; // the answer to a switch-off
+    const epoch = ev.response?.bridge_epoch;
+    r.epoch = typeof epoch === "number" && Number.isFinite(epoch) ? epoch : null;
+    r.url = safeRemoteUrl(ev.response?.session_url);
+  }
+
+  /** `system/bridge_state`: applied only for a live process, a wanted Remote Control and a state that waits for it (R-4). */
+  private onBridge(r: Rec, state: string, epoch: number | null): void {
+    if (r.write === null || !this.wanted(r) || (r.state !== "connecting" && r.state !== "connected")) return;
+    if (r.epoch !== null && epoch !== null && r.epoch !== epoch) return; // a line of another connection
+    if (state === "connected") {
+      r.state = "connected";
+      r.epoch ??= epoch;
+      r.detail = undefined;
+    } else if (r.state === "connected") {
+      r.state = "connecting";
+      r.since = this.now(); // the wait starts again
+    }
+  }
+
+  /** The task's process is gone: Remote Control went with it, the wish stays. */
+  onExit(taskId: string): void {
+    const r = this.recs.get(taskId);
+    if (r === undefined) return;
+    if (r.wish === null) { this.recs.delete(taskId); return; } // nothing was chosen: the setting alone decides again
+    r.write = null;
+    r.requestId = null;
+    r.epoch = null;
+    r.url = null;
+    r.detail = undefined;
+    r.state = r.wish ? "waiting" : "off";
+  }
+
+  /** The chat of the task ended for `reason`: when that takes the task away from the chat, wish and state go too (R-3). */
+  endTask(taskId: string, reason: ChatEndReason): void {
+    if (TAKEN_AWAY.includes(reason)) this.recs.delete(taskId);
+  }
+
+  /** The chat setting was switched away from chat: every wish and state go (R-3). */
+  dropAll(): void {
+    this.recs.clear();
+  }
+
+  /** The reaper's sweep: a request that stays unanswered fails (R-5); no timer per task. */
+  sweep(): void {
+    for (const r of this.recs.values()) this.expire(r);
+  }
+}

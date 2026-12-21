@@ -2,15 +2,17 @@
  * MissionInfoPanel — the "Info" segment of the Mission right sidebar (M3):
  * Environment · Context · Outputs. READ-ONLY (DO-NOT #1) apart from the
  * View switch; no composer, no chat-* surface (spec 35). Context shows tokens + model, never a percentage.
- * Remote Control is an informational pill (On / Off / unknown). The one control is the
- * "View" row (chat <-> terminal, FR-01.86 unit 4), which only talks to the task-view context.
- * States: loading,
+ * Remote Control is an informational pill (On / Off / unknown) for a terminal task; for a task shown as a chat the row is
+ * switchable (RemoteControlRow, FR-01.86). The other control is the "View" row (chat <-> terminal, FR-01.86 unit 4), which
+ * only talks to the task-view context. States: loading,
  * error (non-blocking, keeps the last data, pill falls back to unknown),
- * no-session ({status:"missing"}) and ok. No timer: manual Refresh button.
+ * no-session ({status:"missing"}) and ok. The session info has no timer (manual Refresh button); the chat's Remote Control
+ * row asks the server for its small state itself, only while the panel is shown (hooks/useChatRemote.ts).
  */
 
 
 import type { ExternalTask } from "../../../lib/externalApi";
+import { useTaskViewContext } from "../../../contexts/TaskViewContext";
 import { useSessionInfo } from "../../../hooks/useSessionInfo";
 import { useProject } from "../../../hooks/useProjects";
 import { UNASSIGNED_PROJECT_ID } from "../../../lib/projectIds";
@@ -18,6 +20,7 @@ import { formatTokens, shortModel } from "../../../lib/sessionInfoFormat";
 import type { ViewerTarget } from "../../../lib/viewerTarget";
 import type { MissionAgents } from "../../../hooks/useMissionAgents";
 import { AgentsPill } from "./AgentsPill";
+import { RemoteControlRow } from "./RemoteControlRow";
 import { ViewRow } from "./ViewRow";
 import { MissionInfoOutputs } from "./MissionInfoOutputs";
 
@@ -41,6 +44,7 @@ function Row({ k, children, testId, big, title }: { k: string; children: React.R
 
 export function MissionInfoPanel({ task, onOpenOutput, active = true, agents }: Props) {
   const q = useSessionInfo(active ? task.taskId : null, task.state);
+  const isChat = useTaskViewContext().view === "chat"; // a chat task gets the switchable row, every other task the read-only pill
   // The Viewer/FolderTree resolve paths from the PROJECT root, which is not
   // always task.cwd (iterate worktrees, subfolder tasks) — relativize against it.
   const unassigned = task.projectId === UNASSIGNED_PROJECT_ID;
@@ -96,15 +100,19 @@ export function MissionInfoPanel({ task, onOpenOutput, active = true, agents }: 
         <Row k="Project folder" testId="env-folder">
           <span className="env-mono" title={task.cwd}>{task.cwd}</span>
         </Row>
-        <Row k="Remote Control" testId="env-remote-control">
-          {remote === null ? (
-            <span className="env-pill" data-state="unknown" data-testid="env-remote-unknown">Unknown</span>
-          ) : (
-            <span className="env-pill" data-state={remote ? "on" : "off"} data-testid="env-remote-pill">
-              {remote ? "On" : "Off"}
-            </span>
-          )}
-        </Row>
+        {isChat ? (
+          <RemoteControlRow taskId={task.taskId} active={active} />
+        ) : (
+          <Row k="Remote Control" testId="env-remote-control">
+            {remote === null ? (
+              <span className="env-pill" data-state="unknown" data-testid="env-remote-unknown">Unknown</span>
+            ) : (
+              <span className="env-pill" data-state={remote ? "on" : "off"} data-testid="env-remote-pill">
+                {remote ? "On" : "Off"}
+              </span>
+            )}
+          </Row>
+        )}
         <ViewRow />
         {agents ? <AgentsPill controller={agents} /> : null}
       </section>

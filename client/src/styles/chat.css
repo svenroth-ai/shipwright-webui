@@ -214,3 +214,6 @@ html[data-kbd-open] .chat-dock { padding-bottom: 8px; }
 .chat-task-result .chat-text { margin: 0; }
 .chat-task-result .chat-text + .chat-text { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--chat-line-strong); }
 .chat-task-progress { color: var(--chat-faint); }
+
+/* ── a message or request that came from another device (R-8): muted, small, above the content ── */
+.chat-remote-label { margin: 0 0 4px; font-size: 12px; color: var(--chat-muted); }

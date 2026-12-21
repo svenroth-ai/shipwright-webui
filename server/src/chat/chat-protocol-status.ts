@@ -32,6 +32,10 @@ export type CliStatusEvent =
   | { kind: "background_tasks"; tasks: ChatBackgroundTask[] }
   /** `task_summary`: what Claude Code says it is doing now; null when it stopped saying so. */
   | { kind: "activity"; text: string | null }
+  /** `system/bridge_state`: where the Remote Control connection stands (the value is the CLI's own word, clipped). */
+  | { kind: "remote_state"; state: string; epoch: number | null }
+  /** `command_lifecycle`: a message that came from another device was queued, started or completed. */
+  | { kind: "remote_command"; uuid: string; state: string }
   | { kind: "ignored"; reason: string }
   | { kind: "diagnostic"; reason: string; sample: string };
 
@@ -119,6 +123,10 @@ export function parseStatusSystem(subtype: string, m: Json, line: string): CliSt
       return parseTask(subtype, m, line);
     case "background_tasks_changed":
       return parseBackground(m, line);
+    case "bridge_state": {
+      const state = str(m.state);
+      return state === null || state === "" ? bad("bridge_state without state", line) : { kind: "remote_state", state: clip(state, 40), epoch: count(m.bridge_epoch) ?? null };
+    }
     case "task_summary": {
       const detail = short(m.detail);
       return { kind: "activity", text: detail === undefined || detail === "" ? null : detail };
@@ -126,4 +134,11 @@ export function parseStatusSystem(subtype: string, m: Json, line: string): CliSt
     default:
       return null;
   }
+}
+
+/** A top-level `command_lifecycle` line. */
+export function parseCommandLifecycle(m: Json, line: string): CliStatusEvent {
+  const uuid = str(m.command_uuid);
+  const state = str(m.state);
+  return uuid === null || uuid === "" || state === null ? bad("command_lifecycle without command_uuid or state", line) : { kind: "remote_command", uuid: clip(uuid, 80), state: clip(state, 40) };
 }

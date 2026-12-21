@@ -1,0 +1,47 @@
+/*
+ * chat-reducer-remote.ts — messages that came from another device (the Claude app), FR-01.86 (E-4, R-7, R-8).
+ *
+ * `command_lifecycle` announces the uuid of such a message; the user line that follows carries the same uuid. It
+ * becomes a user item marked `remote` and never goes to the confirmation ledger, so it cannot confirm a queued local
+ * message. The turn it starts is remote until its result, whose end does not touch the ledger either, and requests
+ * raised in it are marked so nobody approves a tool call without seeing where the instruction came from.
+ * The announced set holds ANNOUNCED ids, oldest dropped first; an id leaves it on `completed`.
+ */
+import type { CliEvent } from "./chat-protocol.js";
+
+const ANNOUNCED = 64;
+
+export class RemoteTurn {
+  private readonly announced = new Set<string>();
+  /** A remote message started the running turn; set by the user line, cleared by the result. */
+  active = false;
+
+  announce(uuid: string, state: string): void {
+    if (state === "completed") { this.announced.delete(uuid); return; }
+    this.announced.delete(uuid); // re-inserted last
+    this.announced.add(uuid);
+    if (this.announced.size > ANNOUNCED) this.announced.delete(this.announced.values().next().value as string);
+  }
+
+  /**
+   * True when the user line is a message from another device: its uuid was announced AND its text is not one a local
+   * message still waits for (a CLI that one day announces stdin messages too must not break local sending, R-7).
+   */
+  takes(ev: Extract<CliEvent, { kind: "user_replay" }>, waitsLocally: (text: string) => boolean): boolean {
+    if (ev.uuid === undefined || ev.text === null || !this.announced.has(ev.uuid) || waitsLocally(ev.text)) return false;
+    this.active = true;
+    return true;
+  }
+
+  /** The turn's result: true when the turn was a remote one (the ledger's turn end is then skipped). */
+  endTurn(): boolean {
+    const was = this.active;
+    this.active = false;
+    return was;
+  }
+
+  clear(): void {
+    this.announced.clear();
+    this.active = false;
+  }
+}

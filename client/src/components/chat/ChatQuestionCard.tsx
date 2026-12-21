@@ -8,6 +8,7 @@ import { useId, useRef, useState } from "react";
 import { Check } from "lucide-react";
 
 import type { ChatItem } from "../../types/chatWire";
+import { ChatRemoteLabel } from "./ChatRemoteLabel";
 
 type Question = Extract<ChatItem, { kind: "question" }>;
 
@@ -44,6 +45,7 @@ export function ChatQuestionCard({ item, ready, onAnswer }: Props) {
   return (
     <div className="chat-card chat-question" role="group" aria-label="Claude asks" data-testid="chat-question-card">
       <div className="chat-eyebrow">Claude asks</div>
+      {item.remote && <ChatRemoteLabel />}
       {item.questions.map((q, qi) => {
         const multi = q.multiSelect === true;
         const pick = get(qi);

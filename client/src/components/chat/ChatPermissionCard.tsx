@@ -4,6 +4,7 @@
  * "allow and accept edits for this session" when the engine offers a suggestion.
  */
 import type { ChatItem } from "../../types/chatWire";
+import { ChatRemoteLabel } from "./ChatRemoteLabel";
 import { toolLine } from "./chatToolSummary";
 
 type Permission = Extract<ChatItem, { kind: "permission" }>;
@@ -35,6 +36,7 @@ export function ChatPermissionCard({ item, ready, onDecide }: Props) {
       <div className="chat-card-head">
         <span className="chat-card-title">Claude wants to: {toolLine({ name: item.toolName, input: item.input, status: "running" })}</span>
       </div>
+      {item.remote && <ChatRemoteLabel />}
       {item.description && <p className="chat-card-desc">{item.description}</p>}
       <pre className="chat-card-preview" data-testid="chat-permission-preview" tabIndex={0}>{permissionPreview(item)}</pre>
       <div className="chat-actions">

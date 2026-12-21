@@ -10,12 +10,15 @@
  * permission, question or plan is keyed `req:<request_id>`; the stdin answer
  * carries the raw request id (chat-requests.ts).
  */
+import { randomUUID } from "node:crypto";
+
 import { readCommands } from "./chat-commands.js";
 import { SESSION_SWITCHED_TEXT } from "./chat-end-text.js";
 import { CHAT_LIMITS } from "./chat-limits.js";
 import type { CliAssistantBlock, CliEvent } from "./chat-protocol.js";
 import type { ChatSession } from "./chat-session.js";
 import { REQ_PREFIX } from "./chat-requests.js";
+import { RemoteTurn } from "./chat-reducer-remote.js";
 import { TaskLinker } from "./chat-reducer-task.js";
 import type { ChatQuestion } from "./chat-types.js";
 
@@ -35,6 +38,7 @@ export class CliEventReducer {
   private readonly toolJson = new Map<string, string>();
   private fallbackIds = 0;
   private readonly tasks = new TaskLinker();
+  private readonly remote = new RemoteTurn();
 
   constructor(private readonly s: ChatSession) {}
 
@@ -52,6 +56,8 @@ export class CliEventReducer {
       case "permission_request": this.onRequest(ev); return null;
       case "control_response": this.onControlResponse(ev); return null;
       case "result": this.onResult(ev); return null;
+      case "remote_command": this.remote.announce(ev.uuid, ev.state); return null; // the connection state itself never reaches the reducer (chat-remote.ts)
+      case "remote_state": return null;
       case "task": this.tasks.apply(this.s, ev); return null;
       case "background_tasks": this.s.st.setBackground(ev.tasks); return null;
       case "activity": this.s.st.setActivity(ev.text); return null;
@@ -130,6 +136,7 @@ export class CliEventReducer {
   /** The session ended or restarted: no task link survives (R-10); a turn's end does not call this. */
   endSession(): void {
     this.tasks.clear();
+    this.remote.clear();
     this.reset();
   }
 
@@ -169,19 +176,22 @@ export class CliEventReducer {
       const t = this.s.getItem(r.toolUseId);
       if (t && t.kind === "tool") this.s.setToolResult(t.id, r.content, r.isError);
     }
-    if (ev.toolResults.length === 0) this.s.userLine(ev.isReplay !== false, ev.text); // the CLI replays a user message when it starts on it (E-10)
+    if (ev.toolResults.length > 0) return;
+    if (this.remote.takes(ev, (t) => this.s.awaitsLocal(t))) this.s.add({ kind: "user", id: `u-${randomUUID()}`, text: (ev.text ?? "").slice(0, CHAT_LIMITS.textChars), ts: Date.now(), remote: true }); // from another device: no ledger (R-7)
+    else this.s.userLine(ev.isReplay !== false, ev.text); // the CLI replays a user message when it starts on it (E-10)
   }
 
   private onRequest(ev: Extract<CliEvent, { kind: "permission_request" }>): void {
     const id = `${REQ_PREFIX}${ev.requestId}`; // never collides with a tool_use id or a message id
     if (this.s.getItem(id)) return; // item ids stay unique: a repeated request id adds nothing, pending or decided
+    const mark = this.remote.active ? { remote: true as const } : {}; // raised in a turn another device started (R-8)
     if (ev.toolName === "AskUserQuestion") {
       const raw = ev.input.questions;
-      this.s.add({ kind: "question", id, questions: Array.isArray(raw) ? (raw as ChatQuestion[]).slice(0, 10) : [], state: "pending" });
+      this.s.add({ kind: "question", id, questions: Array.isArray(raw) ? (raw as ChatQuestion[]).slice(0, 10) : [], state: "pending", ...mark });
     } else if (ev.toolName === "ExitPlanMode") {
-      this.s.add({ kind: "plan", id, plan: typeof ev.input.plan === "string" ? ev.input.plan.slice(0, CHAT_LIMITS.toolResultBytes) : "", input: ev.input, state: "pending" });
+      this.s.add({ kind: "plan", id, plan: typeof ev.input.plan === "string" ? ev.input.plan.slice(0, CHAT_LIMITS.toolResultBytes) : "", input: ev.input, state: "pending", ...mark });
     } else {
-      this.s.add({ kind: "permission", id, toolName: ev.toolName, input: ev.input, state: "pending", ...(ev.description ? { description: ev.description } : {}), ...(ev.suggestions ? { suggestions: ev.suggestions } : {}) });
+      this.s.add({ kind: "permission", id, toolName: ev.toolName, input: ev.input, state: "pending", ...(ev.description ? { description: ev.description } : {}), ...(ev.suggestions ? { suggestions: ev.suggestions } : {}), ...mark });
     }
   }
 
@@ -209,7 +219,7 @@ export class CliEventReducer {
       else if (i.kind === "tool" && i.status === "running") this.s.patch(i.id, { status: "error" });
     }
     // Queued user messages stay flagged: the CLI has not started on them; they clear on their replay and on end.
-    this.s.turnEnded(ev.localCommand ?? null); // a turn without a replayed user line confirms its own message (E-10)
+    if (!this.remote.endTurn()) this.s.turnEnded(ev.localCommand ?? null); // a turn without a replayed user line confirms its own message (E-10); a remote turn confirms nothing local (R-7)
     this.s.expirePending(); // nothing can be answered once the turn is over
     this.reset();
     this.s.clearInterrupts();

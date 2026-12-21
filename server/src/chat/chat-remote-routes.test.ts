@@ -1,0 +1,94 @@
+/*
+ * chat-remote-routes.test.ts — GET/POST /api/chat/:taskId/remote (FR-01.86, E-6, R-2, R-6).
+ * Behind the real chat guard (same-origin check, the setting says chat); the CLI is the in-memory fake child.
+ */
+import { Hono } from "hono";
+import { describe, expect, it } from "vitest";
+
+import type { TrustedOriginPolicy } from "../lib/resolveTrustedOrigins.js";
+import { ChatManager } from "./chat-manager.js";
+import { createChatGuard } from "./chat-guard.js";
+import { mountRemoteRoutes } from "./chat-remote-routes.js";
+import { harness, makeTask } from "./chat-test-deps.js";
+
+const ORIGIN = "http://127.0.0.1:5555";
+const HEAD = { origin: ORIGIN, "sec-fetch-site": "same-origin", "content-type": "application/json" };
+
+function boot(view: "chat" | "terminal" | undefined = "chat", over: object = {}) {
+  const h = harness(over);
+  const manager = new ChatManager(h.deps);
+  const policy: TrustedOriginPolicy = { mode: "loopback", isAllowed: (o) => o?.startsWith("http://127.0.0.1") ?? false, isOwnOrigin: (o) => o.startsWith("http://127.0.0.1"), describe: () => "t" };
+  const app = new Hono();
+  app.use("/api/chat/*", createChatGuard({ policy, audit: () => {}, taskView: async () => view }));
+  mountRemoteRoutes(app, { remote: manager.remote, deps: h.deps });
+  const get = (id = "t1", headers: Record<string, string> = HEAD) => app.request(`/api/chat/${id}/remote`, { headers });
+  const post = (body: unknown, id = "t1", headers: Record<string, string> = HEAD) => app.request(`/api/chat/${id}/remote`, { method: "POST", headers, body: typeof body === "string" ? body : JSON.stringify(body) });
+  return { h, manager, get, post };
+}
+
+describe("GET /api/chat/:taskId/remote", () => {
+  it("answers state, url and canSwitch, and creates no chat entry and reads no file", async () => { // @covers FR-01.86
+    const { manager, get, h } = boot();
+    const res = await get();
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ state: "off", url: null, canSwitch: true });
+    expect(manager.sessionOf("t1")).toBeUndefined();
+    expect(h.children).toHaveLength(0);
+  });
+
+  it("refuses like the socket: unknown task 404; terminal task, closed task, Codex task and an assistant's task 409", async () => { // @covers FR-01.86
+    const { get, h } = boot();
+    expect((await get("nope")).status).toBe(404);
+    expect(await (await get("nope")).json()).toEqual({ error: "task_not_found" });
+    h.tasks.set("tt", makeTask({ taskId: "tt", view: "terminal" }, h.cwd));
+    h.tasks.set("td", makeTask({ taskId: "td", state: "done" }, h.cwd));
+    h.tasks.set("tc", makeTask({ taskId: "tc", runtime: "codex" }, h.cwd));
+    h.tasks.set("ta", makeTask({ taskId: "ta", claimToken: "x" }, h.cwd));
+    const want: [string, string][] = [["tt", "task_view_terminal"], ["td", "task_done"], ["tc", "codex_task"], ["ta", "assistant_task"]];
+    for (const [id, code] of want) {
+      const res = await get(id);
+      expect([id, res.status, (await res.json() as { error: string }).error]).toEqual([id, 409, code]);
+    }
+    h.state.verdict = "assistant"; // classified as an assistant's task
+    expect((await get("t1")).status).toBe(409);
+  });
+
+  it("is behind the guard: the setting must say chat, and a foreign origin is refused", async () => { // @covers FR-01.86
+    const off = boot("terminal");
+    expect((await off.get()).status).toBe(403);
+    expect((await off.post({ enabled: true })).status).toBe(403);
+    const { get, post } = boot();
+    const foreign = { origin: "https://evil.example", "sec-fetch-site": "cross-site", "content-type": "application/json" };
+    expect((await get("t1", foreign)).status).toBe(403);
+    expect((await post({ enabled: true }, "t1", foreign)).status).toBe(403);
+    expect((await get("t1", {})).status).toBe(403);
+  });
+});
+
+describe("POST /api/chat/:taskId/remote", () => {
+  it("stores the wish without a process: waiting, then off again; no process is started", async () => { // @covers FR-01.86
+    const { post, get, h, manager } = boot();
+    const on = await post({ enabled: true });
+    expect(on.status).toBe(200);
+    expect(await on.json()).toEqual({ state: "waiting", url: null, canSwitch: true });
+    expect(await (await get()).json()).toMatchObject({ state: "waiting" });
+    expect(await (await post({ enabled: false })).json()).toMatchObject({ state: "off" });
+    expect(h.children).toHaveLength(0);
+    expect(manager.sessionOf("t1")).toBeUndefined();
+  });
+
+  it("with a process it writes the request and answers connecting", async () => { // @covers FR-01.86
+    const { post, h, manager } = boot();
+    manager.attach("t1", () => undefined);
+    await manager.handle("t1", { type: "send", text: "hi" }, manager.sessionOf("t1")!);
+    const res = await post({ enabled: true });
+    expect(await res.json()).toMatchObject({ state: "connecting", url: null });
+    expect(h.children[0]?.sentAll.some((m) => (m.request as { subtype?: string } | undefined)?.subtype === "remote_control")).toBe(true);
+  });
+
+  it("enabled must be a boolean (400), a broken body is 400, an oversize body is 413", async () => { // @covers FR-01.86
+    const { post } = boot();
+    for (const body of [{ enabled: "yes" }, { enabled: 1 }, {}, [], null, "not json", "{"]) expect((await post(body)).status, JSON.stringify(body)).toBe(400);
+    expect((await post(`{"enabled":true,"pad":"${"x".repeat(2000)}"}`)).status).toBe(413);
+  });
+});

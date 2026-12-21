@@ -11,7 +11,10 @@
 //   die        exits with code 3 mid-turn        split   a text turn with a multi-byte character cut across two writes
 //   agent      plays one agent task (status lines of the real CLI, constructed from the field lists), ~2 s while it runs
 //   shell      leaves a background shell running after the turn   shellstop  the shell ends (an empty background list)
-// Control requests (interrupt, set_model, set_permission_mode, initialize) are answered like the real CLI.
+// Control requests (interrupt, set_model, set_permission_mode, initialize, remote_control) are answered like the real CLI.
+// `remote_control` on answers with a session address `https://claude.ai/code/session_FIXTURE` and then prints bridge_state ready and connected;
+// a task title with "[remote-refuse]" answers it with an error instead, one with "[remote-message]" sends a message "from the phone" 700 ms after connecting
+// (command_lifecycle queued and started, init, the user line with the announced uuid, a reply, the result, command_lifecycle completed).
 // `initialize` answers with a small fixed command list; it stays unanswered when the task title contains
 // "[no-commands]" or SHIPWRIGHT_CHAT_FAKE_NO_INITIALIZE=1 (the "no list" case).
 // stdin EOF ends the process with code 0.
@@ -186,6 +189,31 @@ async function turn(text) {
   result();
 }
 
+const PHONE_UUID = "00000000-0000-4000-8000-0000000000bb";
+async function phoneTurn() {
+  out({ type: "command_lifecycle", command_uuid: PHONE_UUID, state: "queued" });
+  out({ type: "command_lifecycle", command_uuid: PHONE_UUID, state: "started" });
+  init();
+  out({ type: "user", message: { role: "user", content: [{ text: "Hello from the phone", type: "text" }] }, parent_tool_use_id: null, uuid: PHONE_UUID, isReplay: true, origin: { kind: "human" } });
+  await say("Reply to the phone");
+  result();
+  out({ type: "command_lifecycle", command_uuid: PHONE_UUID, state: "completed" });
+}
+const remoteTitle = flag("--name") ?? "";
+let bridgeOn = false;
+function remoteControl(m) {
+  if (m.request.enabled !== true) { bridgeOn = false; return out({ type: "control_response", response: { subtype: "success", request_id: m.request_id } }); }
+  if (remoteTitle.includes("[remote-refuse]")) return out({ type: "control_response", response: { subtype: "error", request_id: m.request_id, error: "Remote Control is not available for this account." } });
+  bridgeOn = true;
+  out({ type: "control_response", response: { subtype: "success", request_id: m.request_id, response: { session_url: "https://claude.ai/code/session_FIXTURE", connect_url: "https://claude.ai/code?environment=", environment_id: "", bridge_epoch: 1, bridge_session_id: "cse_FIXTURE", keeps_session_on_exit: false } } });
+  out({ type: "system", subtype: "bridge_state", state: "ready" });
+  setTimeout(() => {
+    if (!bridgeOn) return;
+    out({ type: "system", subtype: "bridge_state", state: "connected", bridge_epoch: 1 });
+    if (remoteTitle.includes("[remote-message]")) setTimeout(() => { if (bridgeOn) chain = chain.then(phoneTurn); }, 700);
+  }, 400);
+}
+
 let chain = Promise.resolve();
 createInterface({ input: process.stdin }).on("line", (line) => {
   let m;
@@ -203,6 +231,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
       if (!noInitialize) out({ type: "control_response", response: { subtype: "success", request_id: m.request_id, response: { commands: COMMANDS, models: [] } } });
       return;
     }
+    if (sub === "remote_control") return remoteControl(m);
     if (sub === "interrupt") { interrupted = true; for (const [k, r] of waiting) { r({ behavior: "deny", message: "interrupted" }); waiting.delete(k); } }
     if (sub === "set_model") model = m.request.model;
     if (sub === "set_permission_mode") mode = m.request.mode;

@@ -60,4 +60,9 @@ export interface GlobalSettings {
    * Never a mode that skips all permission checks. Absent = "default" (ask before edits).
    */
   chatDefaultMode?: 'default' | 'acceptEdits' | 'auto' | 'plan';
+  /**
+   * FR-01.86 - switch Remote Control on for every chat when its process starts, so the session can be reached from
+   * the Claude app. Absent = off. Changing it does not touch chats that are already running.
+   */
+  chatRemoteControl?: boolean;
 }

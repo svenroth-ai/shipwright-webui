@@ -18,6 +18,7 @@ import type { ChatBackgroundTask, ChatItem } from "../../types/chatWire";
 import { ChatActivity } from "./ChatActivity";
 import { ChatPlanCard } from "./ChatPlanCard";
 import { ChatQuestionCard } from "./ChatQuestionCard";
+import { ChatRemoteLabel } from "./ChatRemoteLabel";
 import { ChatRunning } from "./ChatRunning";
 import { ChatText } from "./ChatText";
 import { buildFeed, type FeedRow } from "./chatGroups";
@@ -92,6 +93,7 @@ function UserBubble({ item, previews }: { item: User; previews: ImagePreviews })
             })}
           </div>
         )}
+        {item.remote && <ChatRemoteLabel />}
         {item.text !== "" && <div className="chat-user-text">{item.text}</div>}
         {item.queued && <div className="chat-queued" data-testid="chat-queued">Waiting for Claude to finish</div>}
       </div>

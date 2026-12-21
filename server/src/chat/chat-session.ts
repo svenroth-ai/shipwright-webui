@@ -180,6 +180,7 @@ export class ChatSession {
   /** A user line the CLI printed, and the end of a turn: which message of ours it confirms (E-10). */
   userLine(replay: boolean, text: string | null): void { this.ledger.userLine(replay, text); }
   turnEnded(localCommand: string | null = null): void { this.ledger.turnEnded(localCommand); }
+  awaitsLocal(text: string): boolean { return this.ledger.awaits(text); }
 
   /** The `initialize` request that asks the CLI for its command list (E-1); its answer is read by the reducer. */
   requestCommands(): string { return encodeInitialize(this.cmds.ask()); }
