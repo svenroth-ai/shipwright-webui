@@ -163,9 +163,14 @@ for (const width of [390, 820, 1180, 1440]) {
       const assistant = base + leadId;
       const acts = width === 1440;
       writeFileSync(path.join(leadsRoot, LEADWRIGHT_STATE_FILE), leadwrightStateJson({ [leadId]: { name: "Product Owner", stage: acts ? "acts" : "proposes" } }));
+      await page.route(base + "onboarding", (route) => route.fulfill({ json: { setup: "ready", findings: [], canSetup: true, historyReady: true } }));
       const catalogScopes: (string | null)[] = [];
       await page.route(base + "observation-sources**", (route) => {
-        catalogScopes.push(new URL(route.request().url()).searchParams.get("assistant"));
+        const query = new URL(route.request().url()).searchParams;
+        catalogScopes.push(query.get("assistant"));
+        if (query.get("session") === sessionId) return route.fulfill({ json: {
+          projects: [project], incomplete: false, claude: [{ project, sessionId, at }], codex: [],
+        } });
         return route.fulfill({ json: {
           projects: [project], incomplete: false, claude: [{ project, sessionId, at, title: "Launch preparation" }],
           codex: [{ project, threadId: sessionId, at, rollout: "sessions/demo.jsonl", title: "Technical handover" }],
@@ -212,6 +217,19 @@ for (const width of [390, 820, 1180, 1440]) {
       await expect(namedSession).toBeChecked();
       await namedSession.evaluate((el) => el.scrollIntoView({ block: "center" }));
       await page.screenshot({ path: info.outputPath("session-picker-" + width + ".png"), animations: "disabled" });
+      const byId = scope.getByLabel("Find by full session ID");
+      await byId.fill(sessionId);
+      await scope.getByRole("button", { name: "Find session", exact: true }).click();
+      await expect(scope.getByText("The title could not be verified.")).toBeVisible();
+      await scope.getByRole("button", { name: "Check older sessions" }).click();
+      await expect(scope.getByLabel("Full session ID", { exact: true })).toHaveValue(sessionId);
+      await expect(scope.getByLabel("Client for exact lookup")).toHaveValue("claude");
+      await expect(scope.getByLabel("Allowed project")).toHaveValue("");
+      await scope.getByText("Individual start times and labels", { exact: true }).click();
+      await scope.getByText("Edit start and label", { exact: true }).click();
+      await scope.getByLabel("Session label (optional)").fill("Marketing handover");
+      await claude.getByRole("searchbox").fill("Marketing handover");
+      await expect(claude.getByRole("checkbox", { name: /Marketing handover/ })).toBeChecked();
       await claude.getByLabel("Sessions to observe").selectOption("none");
       await expect(scope.getByLabel("Learn from me")).toBeChecked();
       await scope.getByLabel("Follow the work").check();

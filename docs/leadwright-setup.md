@@ -116,7 +116,9 @@ The watcher starts in **Watches** and has a built-in skill. Its learnings can in
 
 Choose **Sessions**, then use **Load older sessions** or open **Older sessions
 and start times**. To check a session that moved from another folder, enter
-its full ID and choose one project already allowed for the assistant. The
+its full ID and choose one project already allowed for the assistant. If
+**Find session by ID** has no result or cannot show its title, use **Check
+older sessions** to carry the ID into this search, then choose the project. The
 result shows the permitted project's dates and a short identifier. You can
 set your own label to recognize the session later. Select up to 32 sessions
 per client.

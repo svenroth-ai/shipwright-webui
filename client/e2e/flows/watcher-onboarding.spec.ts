@@ -48,6 +48,10 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
         catalogReads++;
         const input = route.request().postDataJSON();
         const granted = input.protectedReadRoots.includes(project);
+        if (input.session) {
+          expect(input.session).toBe(moved);
+          return route.fulfill({ json: { projects: [project], protectedProjects: [project], incomplete: false, claude: [], codex: [] } });
+        }
         if (input.sourcePage) {
           expect(input.sourcePage).toBe("128." + "a".repeat(64));
           return route.fulfill({ json: { projects: [project], protectedProjects: [project], incomplete: false,
@@ -191,9 +195,19 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
       await sources.getByRole("button", { name: "Load older sessions" }).click();
       await expect(sources.getByText("Older planning session", { exact: true })).toBeVisible();
       await expect(sources.getByRole("checkbox", { name: /Release checklist/ })).toBeChecked();
-      await sources.getByText("Older sessions and start times", { exact: true }).click();
+      await sources.getByRole("combobox", { name: "Filter by client" }).selectOption("claude");
+      await search.fill(moved);
+      await sources.getByRole("button", { name: "Find session by ID" }).click();
+      const olderFallback = sources.getByRole("button", { name: "Check older sessions" });
+      await expect(olderFallback).toBeVisible();
+      if (touch) await olderFallback.tap(); else await olderFallback.click();
+      await expect(sources.getByLabel("Full session ID")).toHaveValue(moved);
+      await expect(sources.getByLabel("Client for exact lookup")).toHaveValue("claude");
+      await expect(sources.getByLabel("Allowed project", { exact: true })).toBeFocused();
+      await expect(sources.getByLabel("Allowed project", { exact: true })).toHaveValue("");
+      await expect(sources.getByRole("button", { name: "Check this project" })).toBeDisabled();
+      await shot("history-id-fallback");
       await sources.getByLabel("Allowed project", { exact: true }).selectOption(project);
-      await sources.getByLabel("Full session ID").fill(moved);
       await sources.getByRole("button", { name: "Check this project" }).click();
       await expect(sources.getByText(/Title unavailable · 56789def/)).toBeVisible();
       await sources.getByRole("button", { name: "Add this session" }).click();
@@ -215,6 +229,13 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
       await older.scrollIntoViewIfNeeded();
       if (touch) expect((await older.getByRole("button", { name: "Use for this session" }).boundingBox())?.height).toBeGreaterThanOrEqual(44);
       await shot("historical-selection");
+      await search.fill("Studio handover");
+      const aliased = sources.getByRole("checkbox", { name: /Studio handover/ });
+      await expect(aliased).toBeChecked();
+      await aliased.scrollIntoViewIfNeeded();
+      await shot("aliased-session-row");
+      await search.fill("");
+      await sources.getByRole("combobox", { name: "Filter by client" }).selectOption("all");
       await sources.getByText("Older sessions and start times", { exact: true }).click();
       await sources.getByRole("radio", { name: "Entire projects" }).click();
       await expect(sources.getByRole("radio", { name: "Entire projects", checked: true })).toHaveCSS("background-color", "rgb(255, 255, 255)");

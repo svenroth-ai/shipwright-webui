@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { findHistoricalSource, type ObservationHistory, type ObservationHistoryStart, type ObservationSources,
@@ -50,12 +50,31 @@ function StartChoice({ action, apply, label = "Start observing", initial = now }
   </div>;
 }
 
-export function ObservationHistoryFields({ value, set, projects, scope }: {
+export type HistoryLookup = { session: string; client?: keyof typeof clientNames };
+
+export function HistoryLookupFallback({ lookup, found, open }: { lookup: HistoryLookup; found: boolean; open: (lookup: HistoryLookup) => void }) {
+  return <div className="org-actions">
+    <p className="org-muted">{found ? "The title could not be verified." : "This session was not found in the current list."}</p>
+    <button className="btn-outline btn-row-level" type="button" onClick={() => open(lookup)}>Check older sessions</button>
+  </div>;
+}
+
+export function ObservationHistoryFields({ value, set, projects, scope, seed }: {
   value: ObservationSources; set: (value: ObservationSources) => void; projects: ReadonlyMap<string, string>;
-  scope: WatcherReadFolders | { assistant: string };
+  scope: WatcherReadFolders | { assistant: string }; seed?: HistoryLookup | undefined;
 }) {
   const id = useId();
-  const [client, setClient] = useState<"claude" | "codex">("claude");
+  const [client, setClient] = useState<"" | "claude" | "codex">("claude");
+  const details = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (!seed || !details.current) return;
+    setClient(seed.client ?? "");
+    setSession(seed.session);
+    setProject("");
+    setLookup(undefined);
+    details.current.open = true;
+    details.current.querySelector<HTMLSelectElement>(seed.client ? "[data-history-project]" : "[data-history-client]")?.focus();
+  }, [seed]);
   const [session, setSession] = useState("");
   const [project, setProject] = useState("");
   const [lookup, setLookup] = useState<{ client: "claude" | "codex"; session: string; project: string }>();
@@ -94,7 +113,7 @@ export function ObservationHistoryFields({ value, set, projects, scope }: {
       sessions: [...codex, { threadId: lookup.session, project: lookup.project, history }] } });
     setLookup(undefined);
   };
-  return <details className="org-fieldset">
+  return <details className="org-fieldset" ref={details}>
     <summary>Older sessions and start times</summary>
     <div className="grid gap-3 pt-2">
       <p className="org-muted">Choose an individual session and when to begin. Only activity recorded in its allowed project can be used. The host scans earlier activity in batches. Reviews use the usual schedule and budget.</p>
@@ -111,17 +130,17 @@ export function ObservationHistoryFields({ value, set, projects, scope }: {
                 <summary>Edit start and label</summary>
                 <div className="grid gap-2 pt-2">
                   <StartChoice key={JSON.stringify(row.history?.start)} action="Use for this session" apply={(start) => change(row.client, row.id, (history) => ({ ...history, start }))} initial={row.history?.start} />
-                  <label className="org-field">Session label (optional)
+                  {row.history && <label className="org-field">Session label (optional)
                     <input className="org-control" maxLength={90} value={row.history?.alias ?? ""}
                       onChange={(event) => {
                         const alias = event.target.value;
-                        if (alias || row.history) change(row.client, row.id, (history) => ({ start: history?.start ?? now, alias: alias || undefined }));
+                        change(row.client, row.id, () => ({ start: row.history!.start, alias: alias || undefined }));
                       }}
                       onBlur={(event) => {
                         const alias = event.target.value.trim();
-                        if (alias !== event.target.value) change(row.client, row.id, (history) => ({ start: history?.start ?? now, alias: alias || undefined }));
+                        if (alias !== event.target.value) change(row.client, row.id, () => ({ start: row.history!.start, alias: alias || undefined }));
                       }} />
-                  </label>
+                  </label>}
                 </div>
               </details>
             </li>)}
@@ -130,18 +149,19 @@ export function ObservationHistoryFields({ value, set, projects, scope }: {
       </>}
       <div className="grid gap-2">
         <label htmlFor={id + "-client"} className="org-field">Client for exact lookup</label>
-        <WrappedSelect id={id + "-client"} className="org-control" value={client} onChange={(event) => { setClient(event.target.value as typeof client); setLookup(undefined); }}>
-          <option value="claude">Claude Code</option><option value="codex">Codex</option>
+        <WrappedSelect id={id + "-client"} data-history-client className="org-control" value={client} onChange={(event) => { setClient(event.target.value as typeof client); setLookup(undefined); }}>
+          <option value="" disabled>Choose a client</option><option value="claude">Claude Code</option><option value="codex">Codex</option>
         </WrappedSelect>
         <label htmlFor={id + "-project"} className="org-field">Allowed project</label>
-        <WrappedSelect id={id + "-project"} className="org-control" value={project} onChange={(event) => { setProject(event.target.value); setLookup(undefined); }}>
+        <WrappedSelect id={id + "-project"} data-history-project className="org-control" value={project} onChange={(event) => { setProject(event.target.value); setLookup(undefined); }}>
           <option value="">Choose a project</option>
           {[...projects].map(([value, name]) => <option value={value} key={value}>{name}</option>)}
         </WrappedSelect>
         <label htmlFor={id + "-session"} className="org-field">Full session ID</label>
         <input id={id + "-session"} className="org-control" value={session} onChange={(event) => { setSession(event.target.value); setLookup(undefined); }} />
-        <button type="button" className="btn-outline self-start" disabled={!uuid.test(session.trim()) || !projects.has(project) || result.isFetching}
+        <button type="button" className="btn-outline self-start" disabled={!client || !uuid.test(session.trim()) || !projects.has(project) || result.isFetching}
           onClick={() => {
+            if (!client) return;
             const selected = { client, project, session: session.trim() };
             if (lookup?.session === selected.session && lookup.client === client && lookup.project === project) void result.refetch();
             else setLookup(selected);

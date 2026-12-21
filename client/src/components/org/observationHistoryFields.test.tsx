@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, expect, it, vi } from "vitest";
 
 import type { ObservationSources } from "../../lib/assistantWizardApi";
-import { ObservationHistoryFields } from "./ObservationHistoryFields";
+import { HistoryLookupFallback, ObservationHistoryFields, type HistoryLookup } from "./ObservationHistoryFields";
 
 const project = "C:/Synthetic/Studio";
 const session = "12345678-1111-4111-8111-123456789def";
@@ -74,5 +74,30 @@ it("withholds unavailable results and never replaces a whole-project grant from 
   expect(await screen.findByRole("button", { name: "Add this session" })).toBeDisabled();
   fireEvent.change(screen.getByLabelText("Full session ID"), { target: { value: "different" } });
   await waitFor(() => expect(screen.queryByRole("button", { name: "Add this session" })).toBeNull());
+  expect(change).not.toHaveBeenCalled();
+});
+
+it("carries the ID to a fresh scoped lookup and asks for a client when the list cannot tell", () => {
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  const current: ObservationSources = { claude: { mode: "sessions", sessions: [{ sessionId: claude, project }] }, codex: { mode: "none" } };
+  const change = vi.fn();
+  const cache = new QueryClient();
+  function Picker() {
+    const [seed, open] = useState<HistoryLookup>();
+    return <>
+      <HistoryLookupFallback lookup={{ session }} found={false} open={open} />
+      <ObservationHistoryFields {...fields} value={current} set={change} seed={seed} />
+    </>;
+  }
+  render(<QueryClientProvider client={cache}><Picker /></QueryClientProvider>);
+  expect(screen.getByText("This session was not found in the current list.")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Check older sessions" }));
+  expect(screen.getByLabelText("Client for exact lookup")).toHaveFocus();
+  expect(screen.getByLabelText("Full session ID")).toHaveValue(session);
+  expect(screen.getByLabelText("Allowed project")).toHaveValue("");
+  expect(screen.getByRole("button", { name: "Check this project" })).toBeDisabled();
+  expect(screen.queryByLabelText("Session label (optional)")).toBeNull();
+  expect(fetch).not.toHaveBeenCalled();
   expect(change).not.toHaveBeenCalled();
 });
