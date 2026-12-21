@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
+import { contrastRatio } from "../helpers/contrast";
 import { guardedLeadsRoot, removeLeadsPath } from "../helpers/leads-home-guard";
 import { LEADWRIGHT_STATE_FILE, leadwrightStateJson } from "../helpers/leadwright-state";
 import { overflow } from "../helpers/settings-measure";
@@ -66,6 +67,14 @@ for (const [width, height, touch] of sizes) {
       await expect(page.getByTestId("assistant-observation-sources").getByText("Scan completed")).toHaveCount(2);
       await expect(panel.getByText("Never publish or deploy a release.")).not.toBeVisible();
       const purpose = panel.getByText("Prepare clear release notes for the studio.");
+      const job = page.getByTestId("assistant-job");
+      await expect(job).toHaveCSS("background-color", "rgb(35, 33, 30)");
+      await expect(job.locator(".assistant-job-content")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      const background = await job.evaluate((element) => getComputedStyle(element).backgroundColor);
+      for (const text of [purpose, job.getByRole("heading", { name: "Its job" }), panel.getByText("An approved baseline is on file.")]) {
+        const foreground = await text.evaluate((element) => getComputedStyle(element).color);
+        expect(contrastRatio(foreground, background)).toBeGreaterThanOrEqual(4.5);
+      }
       const check = panel.getByRole("button", { name: "Check against baseline" });
       await expect(check).toHaveAccessibleDescription(/can run the skill’s tests/);
       const name = page.locator(".assistant-job-main");

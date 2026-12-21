@@ -64,7 +64,7 @@ export function WatcherSources({ folders, value, set }: { folders: WatcherReadFo
   const visible = rows.filter((row) => (client === "all" || row.client === client) &&
     [row.title, row.id, row.project, labels.get(row.project)?.name, clientNames[row.client]].some((part) => part?.toLocaleLowerCase().includes(filter)));
 
-  const replacement = replace && !catalog.isFetching && visible.find((row) =>
+  const replacement = replace && visible.find((row) =>
     row.id === replace.id && row.client === replace.client && row.project === replace.project);
 
   const choose = (row: Item) => {
@@ -92,7 +92,7 @@ export function WatcherSources({ folders, value, set }: { folders: WatcherReadFo
     </div>
     {mode === "sessions" && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(search.trim()) && lookup !== search.trim() &&
       <button type="button" className="btn-outline" onClick={() => { setLookup(search.trim()); setReplace(undefined); }}>Find session by ID</button>}
-    {catalog.isPending && <p role="status">Checking available sources…</p>}
+    {catalog.isFetching && <p role="status">Checking available sources…</p>}
     {(catalog.isError || current?.incomplete) && <div className="org-actions"><p role="status">{catalog.isError ? "Sources could not be loaded." : "The source list is incomplete."}</p>
       <button type="button" className="btn-outline" disabled={catalog.isFetching} onClick={() => { setReplace(undefined); void catalog.refetch(); }}>Check again</button></div>}
     <ConfirmDialog leadwright open={Boolean(replacement)} title="Confirm source change" testId="watcher-confirm-source"
@@ -115,7 +115,7 @@ export function WatcherSources({ folders, value, set }: { folders: WatcherReadFo
         const time = sessionDate(row.at);
         const project = labels.get(row.project);
         return <label className="watcher-list-row" key={row.client + ":" + row.id} title={mode === "sessions" ? row.id : row.project}>
-          <input type="checkbox" checked={checked} disabled={!checked && choice.mode === mode && count(choice) >= limit}
+          <input type="checkbox" checked={checked} disabled={catalog.isFetching || (!checked && choice.mode === mode && count(choice) >= limit)}
             onChange={() => (!checked && mode === "projects") || (choice.mode !== "none" && choice.mode !== mode) ? setReplace(row) : choose(row)} />
           <span><strong>{row.title || `Unnamed session · ${row.id.slice(-8)}`}</strong>
             <small>{mode === "sessions" && `${project?.name ?? row.project} · `}{clientNames[row.client]}
