@@ -1,0 +1,44 @@
+{
+ "items": [
+  {
+   "name": "Spec compliance",
+   "verdict": "pass",
+   "note": "Rule, exemption 2a and E-1 to E-11 are in the diff; read the gate change line by line."
+  },
+  {
+   "name": "Tests exist and prove the behaviour",
+   "verdict": "pass",
+   "note": "Unit tests through the real gate mount, two browser flows; the design viewer flow was red on the first build and is green with the exemption."
+  },
+  {
+   "name": "No regressions",
+   "verdict": "pass",
+   "note": "Found before review: the first build broke the sandboxed design viewer; fixed by the closed exemption. Full browser suite still to run at F0.5."
+  },
+  {
+   "name": "Conventions",
+   "verdict": "pass",
+   "note": "One module, 177 lines, no new mount point, no cross-package import."
+  },
+  {
+   "name": "Security",
+   "verdict": "pass",
+   "note": "Fail closed on unknown header values; exemption matched on the raw path with look-alike tests."
+  },
+  {
+   "name": "Error handling",
+   "verdict": "pass",
+   "note": "403 JSON before any handler."
+  },
+  {
+   "name": "Affected boundaries",
+   "verdict": "n/a",
+   "note": "HTTP header rule only; no file or config boundary."
+  },
+  {
+   "name": "Scope",
+   "verdict": "pass",
+   "note": "No change to write rules, terminal check or per-router guards."
+  }
+ ]
+}

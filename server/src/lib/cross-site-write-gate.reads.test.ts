@@ -45,11 +45,12 @@ describe("cross-site read rule - decision", () => {
     expect(decideCrossSiteRead("GET", "bogus")).toBe(true);
   });
   it("passes same-origin, none, absent and empty", () => {
-    for (const v of ["same-origin", "none", undefined, "", "  "]) expect(decideCrossSiteRead("GET", v)).toBe(false);
+    for (const v of ["same-origin", "none", undefined, ""]) expect(decideCrossSiteRead("GET", v)).toBe(false);
   });
-  it("E-4: normalises case and surrounding spaces", () => {
+  it("E-4: compares exactly like the write gate, so another letter case or padding is unknown and refused", () => {
     expect(decideCrossSiteRead("GET", " Cross-Site ")).toBe(true);
-    expect(decideCrossSiteRead("GET", " SAME-ORIGIN ")).toBe(false);
+    expect(decideCrossSiteRead("GET", "SAME-ORIGIN")).toBe(true);
+    expect(decideCrossSiteRead("GET", " same-origin ")).toBe(true);
   });
   it("only decides GET and HEAD", () => {
     expect(decideCrossSiteRead("OPTIONS", "cross-site")).toBe(false);
@@ -125,6 +126,9 @@ const DESIGN = "/api/external/projects/p1/designs";
 describe("cross-site read rule - the closed exemption for the design viewer (E-9, E-11)", () => {
   it("E-11: the exempt list names exactly one route and fails when it grows", () => {
     expect([...READ_EXEMPT_ROUTES]).toEqual(["/api/external/projects/:projectId/designs/*"]);
+    // The gate derives its matchers from this list, so a path outside every listed route can never be exempt.
+    for (const p of ["/api/readiness", "/api/external/inbox", "/api/external/projects/p1/file/x.css", "/api/external/tasks/t1/designs/x.css"]) expect(isReadExemptPath(p)).toBe(false);
+    expect(isReadExemptPath("/api/external/projects/p1/designs/a/b.css")).toBe(true);
   });
 
   it("E-9: a cross-site GET and HEAD of a designs file pass, whatever Sec-Fetch-Site says", async () => {

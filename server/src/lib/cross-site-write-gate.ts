@@ -106,24 +106,24 @@ export function decideCrossSiteWrite(method: string, headers: WriteRequestHeader
  * means adding it to READ_EXEMPT_ROUTES and to the test that names the list.
  */
 export const READ_EXEMPT_ROUTES = ["/api/external/projects/:projectId/designs/*"] as const;
-const DESIGN_FILE_PATH = /^\/api\/external\/projects\/[^/]+\/designs\/.+$/;
+// The matchers are DERIVED from the list, so the list the test pins is the list the gate decides from.
+const READ_EXEMPT_MATCHERS = READ_EXEMPT_ROUTES.map((route) => new RegExp(`^${route.split("/").map((seg) => (seg === "*" ? ".+" : seg.startsWith(":") ? "[^/]+" : seg)).join("/")}$`));
 
 export function isReadExemptPath(path: string): boolean {
-  if (!DESIGN_FILE_PATH.test(path)) return false;
   if (/%(?:2f|5c|2e|00)/i.test(path) || path.includes("\\")) return false;
-  const rest = path.split("/").slice(6);
-  return rest.length > 0 && rest.every((seg) => seg !== "" && seg !== "." && seg !== "..");
+  if (path.split("/").slice(1).some((seg) => seg === "" || seg === "." || seg === "..")) return false;
+  return READ_EXEMPT_MATCHERS.some((matcher) => matcher.test(path));
 }
 
 /**
  * Read rule (iterate-2026-12-21-side-effect-get-same-site): true = refuse. A GET or HEAD whose `Sec-Fetch-Site` is
  * anything but same-origin / none (absent and empty pass: a local program, or plain http) is refused, so `cross-site`,
- * `same-site` (another port of this computer) and an unknown value (fail closed). Value compared trimmed, lowercase.
+ * `same-site` (another port of this computer) and an unknown value (fail closed). Value compared exactly, like the write gate: another letter case is an unknown value and refused.
  */
 export function decideCrossSiteRead(method: string, secFetchSite: string | undefined, path = ""): boolean {
   if (method !== "GET" && method !== "HEAD") return false;
   if (isReadExemptPath(path)) return false;
-  const site = secFetchSite?.trim().toLowerCase();
+  const site = secFetchSite;
   return site !== undefined && site !== "" && site !== "same-origin" && site !== "none";
 }
 

@@ -1,0 +1,90 @@
+{
+ "stage": "spec",
+ "verdict": "reject",
+ "reviewed_commit": "dc398c9288198844868f9a4ec9a37febec806c8d",
+ "spec_citations": [
+  {
+   "spec_ref": "E-4",
+   "divergence": "cross-site-write-gate.ts:126 trims and lowercases, while the write gate (line 88) compares exactly. The spec says to follow the write gate's normalisation if it differs and to say so; neither happened, and the divergence is not documented. Tests at reads.test.ts:50-53 and 88-92 cover only the chosen behaviour.",
+   "kind": "partial"
+  },
+  {
+   "spec_ref": "E-11",
+   "divergence": "reads.test.ts:126-128 pins READ_EXEMPT_ROUTES, but the gate never reads that constant: isReadExemptPath (cross-site-write-gate.ts:111-116) decides from the separate regex DESIGN_FILE_PATH. An added exemption in isReadExemptPath would pass every test, so the assertion holds without the rule it claims to guard. Fix: derive the matcher from READ_EXEMPT_ROUTES, or assert that every exempt path matches a listed entry.",
+   "kind": "partial"
+  }
+ ],
+ "summary": "Rejected on two partial items. E-11: the test pins the READ_EXEMPT_ROUTES constant, but the gate decides from a separate regex (cross-site-write-gate.ts:109-116), so a new exemption would not fail any test. E-4: the read rule trims and lowercases while the write gate compares exactly; the spec asks to follow the write gate and say so, and neither was done or documented. All other ACs and edge cases are met, with tests that would fail without the rule. Nothing outside the spec was changed.",
+ "criteria": [
+  {
+   "id": "AC-1",
+   "status": "met",
+   "evidence": "server/src/lib/cross-site-write-gate.ts:138 refuses GET/HEAD with a cross-site, same-site or unknown Sec-Fetch-Site with 403 cross_site_read_refused inside the /api/* gate, before route handlers. reads.test.ts:63-71 and cross-site-read-refused.spec.ts:39-41 prove it with a spy and a real browser."
+  },
+  {
+   "id": "AC-2",
+   "status": "met",
+   "evidence": "cross-site-write-gate.ts:127 lets same-origin, none, absent and empty through. reads.test.ts:80-86 and cross-site-read-refused.spec.ts:44-48 (the WebUI's own page reads /api/projects and /api/readiness and gets 200) prove it."
+  },
+  {
+   "id": "E-1",
+   "status": "met",
+   "evidence": "reads.test.ts:63-71: cross-site GET and HEAD get 403 and handler.not.toHaveBeenCalled, in every policy mode."
+  },
+  {
+   "id": "E-2",
+   "status": "met",
+   "evidence": "reads.test.ts:73-78: same-site gets 403, also with a trusted Origin, and the handler is not called."
+  },
+  {
+   "id": "E-3",
+   "status": "met",
+   "evidence": "reads.test.ts:80-86: same-origin, none and an absent header reach the handler three times."
+  },
+  {
+   "id": "E-4",
+   "status": "partial",
+   "evidence": "cross-site-write-gate.ts:126 trims and lowercases, while the write gate (line 88) compares exactly. The spec says to follow the write gate's normalisation if it differs and to say so; neither happened, and the divergence is not documented. Tests at reads.test.ts:50-53 and 88-92 cover only the chosen behaviour."
+  },
+  {
+   "id": "E-5",
+   "status": "met",
+   "evidence": "reads.test.ts:94-105: a cross-site OPTIONS preflight gets under 300, a same-origin POST gets 200 and a cross-site POST gets 403 cross_site_write_refused. Write rules unchanged (decideCrossSiteWrite lines 94-98)."
+  },
+  {
+   "id": "E-6",
+   "status": "met",
+   "evidence": "The gate is mounted only on /api/* (cross-site-write-gate.ts:176); reads.test.ts:107-110 shows /index.html with cross-site answering 200."
+  },
+  {
+   "id": "E-7",
+   "status": "met",
+   "evidence": "reads.test.ts:112-118 uses the real mountCrossSiteGates: readiness and pr-status answer 403 to cross-site with their spy uncalled, and 200 when same-origin. The handlers are stubs, which is acceptable because the gate runs before routing."
+  },
+  {
+   "id": "E-8",
+   "status": "met",
+   "evidence": "cross-site-read-refused.spec.ts:34-49: a foreign origin's no-cors GETs to readiness, pr-status and inbox get 403 from the server; the own page still loads its data."
+  },
+  {
+   "id": "E-9",
+   "status": "met",
+   "evidence": "cross-site-write-gate.ts:109-116 plus reads.test.ts:130-163: designs files pass GET and HEAD under any Sec-Fetch-Site; the look-alike, empty-file, nested, encoded-slash, backslash, %2e and .. paths are refused. Writes are not widened (165-169)."
+  },
+  {
+   "id": "E-10",
+   "status": "met",
+   "evidence": "design-viewer-relative-resources.spec.ts:139-159: a real browser loads the sandboxed thumbnail's ../probe.css and the viewer's probe.css and probe.js. This would fail without the exemption."
+  },
+  {
+   "id": "E-11",
+   "status": "partial",
+   "evidence": "reads.test.ts:126-128 pins READ_EXEMPT_ROUTES, but the gate never reads that constant: isReadExemptPath (cross-site-write-gate.ts:111-116) decides from the separate regex DESIGN_FILE_PATH. An added exemption in isReadExemptPath would pass every test, so the assertion holds without the rule it claims to guard. Fix: derive the matcher from READ_EXEMPT_ROUTES, or assert that every exempt path matches a listed entry."
+  },
+  {
+   "id": "Rule 3/4 and scope",
+   "status": "met",
+   "evidence": "OPTIONS is untouched (line 124). requestLogger is mounted first (line 173), so read refusals are logged the same way as write refusals (logging mechanism tested at cross-site-write-gate.test.ts:227). The only other change is the corrected residual line in 2026-12-20-terminal-routes-same-origin.md:62. No out-of-scope change."
+  }
+ ]
+}

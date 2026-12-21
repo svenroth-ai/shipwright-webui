@@ -53,13 +53,13 @@ No route-by-route guard: a list of "reads with side effects" rots with the next 
 - **E-1** `cross-site` GET and HEAD: 403, the route's handler is not called (spy).
 - **E-2** `same-site` GET: 403.
 - **E-3** `same-origin`, `none`, absent header: handler runs.
-- **E-4** Header value in another letter case or with surrounding spaces is treated like its lowercase trimmed form; an unknown value is refused (fail closed), an empty value counts as absent. (If the write gate already normalises differently, follow it and say so.)
+- **E-4** The header value is compared exactly, as the write gate compares it (`decideOwnPage`): another letter case or padding is an unknown value and is refused (fail closed); an empty value counts as absent.
 - **E-5** OPTIONS preflight behaves as before; a write with `same-origin` behaves as before (no regression in the write rules).
 - **E-6** A non-API path (the client bundle, `/`) with `cross-site` passes: a link from another site to the WebUI itself must still open.
 - **E-7** Mounted through the real gate mount (`mountCrossSiteGates`), at least two of the side-effect routes above answer 403 to a `cross-site` GET without their dependency being called.
 - **E-9** A `cross-site` GET of a designs file passes the gate; a path that only resembles it (`/api/external/projects/x/designs` without a file, `/api/external/projects/x/designsX/y`, `/api/external/projects/x/y/designs/z`, an encoded slash or `..` segment that would leave the prefix) gets no exemption.
 - **E-10** Browser flow: the design viewer and a design-gate thumbnail, in their sandboxed frames, still load a mockup together with a relative stylesheet or script.
-- **E-11** A test names every route file that is exempt and fails when the list grows without the test changing.
+- **E-11** A test names every exempt route and fails when the list grows without the test changing; the gate derives its matchers from that same list, so the test pins what the gate decides from.
 - **E-8** Browser flow: a page of a foreign origin triggers a read of a side-effect route (image or `no-cors` fetch); the server refuses it; the WebUI's own page still loads its data. Extend `client/e2e/flows/cross-site-write-refused.spec.ts` or add a sibling spec with the same harness.
 
 ## Known residuals
