@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import { AssistantFormGroup } from "./assistant/AssistantFormGroup";
 import { ObservationHistoryFields } from "./ObservationHistoryFields";
 import { useObservationCatalogue } from "../../hooks/useObservationCatalogue";
-import { fetchObservationCatalog, previewWatcherSources, type WatcherReadFolders, type ObservationMode, type ObservationSources, type SourceChoice } from "../../lib/assistantWizardApi";
+import { fetchObservationCatalog, previewWatcherSources, type WatcherReadFolders, type ObservationHistory, type ObservationMode, type ObservationSources, type SourceChoice } from "../../lib/assistantWizardApi";
 import { WrappedSelect } from "../common/WrappedSelect";
 import { useProjects } from "../../hooks/useProjects";
 import { baseName } from "../../lib/sessionInfoFormat";
@@ -18,7 +18,7 @@ export function completeObservationChoice(sources: ObservationSources): boolean 
   });
 }
 
-type Session = { project: string; title?: string };
+type Session = { project: string; title?: string; history?: ObservationHistory };
 type ProjectLabel = { name: string; detail?: string };
 const sessionDay = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
 const sessionTime = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
@@ -76,8 +76,8 @@ const modes = {
   projects: "Entire selected projects, including future sessions",
 };
 
-function SourceFields<T extends Session>({ label, value, set, projects, sessions, idOf, labels, focus, onFocusChange }: {
-  focus: ObservationMode; onFocusChange: (next: ObservationMode) => void;
+function SourceFields<T extends Session>({ label, value, set, projects, sessions, idOf, labels, focus, onFocusChange, historyReady }: {
+  focus: ObservationMode; onFocusChange: (next: ObservationMode) => void; historyReady: boolean;
   label: string; value: SourceChoice<T>; set: (value: SourceChoice<T>) => void;
   projects: readonly string[]; sessions: readonly (T & { at: string })[]; idOf: (item: T) => string;
   labels: ReadonlyMap<string, ProjectLabel>;
@@ -137,12 +137,13 @@ function SourceFields<T extends Session>({ label, value, set, projects, sessions
           {visibleRows.map(({ sessionId, session, date, timeKey }) => <label key={sessionId} title={session.project} className="org-choice sw-switch-row">
             <input type="checkbox" className="sw-switch" checked={picked.has(sessionId)} disabled={!picked.has(sessionId) && picked.size >= 32}
               onChange={(e) => {
-                const { at: _at, title: _title, ...grant } = session;
+                const { at: _at, title: _title, ...selection } = session;
+                const grant = historyReady ? { ...selection, history: { start: { kind: "now" as const } } } : selection;
                 set({ mode: "sessions", sessions: e.target.checked
                   ? [...selectedSessions, grant as unknown as T] : selectedSessions.filter((s) => idOf(s) !== sessionId) });
               }} />
             <span>
-              <strong className="block [overflow-wrap:anywhere]">{session.title || `Title unavailable · ${sessionId.slice(-8)}`}</strong>
+              <strong className="block [overflow-wrap:anywhere]">{session.history?.alias || session.title || `Title unavailable · ${sessionId.slice(-8)}`}</strong>
               <ProjectName project={session.project} labels={labels} />
               <span className="org-meta flex min-w-0 flex-wrap gap-x-2 [overflow-wrap:anywhere]">
                 {date ? <time dateTime={date.dateTime}>{date.label}</time> : <span>{picked.has(sessionId) ? "Previously selected" : "Session date unavailable"}</span>}
@@ -237,9 +238,9 @@ export function ObservationSourceFields({ value, set, assistant, watcherFolders,
         onClick={() => void catalog.fetchNextPage()}>Load older sessions</button>}
       {catalog.changed && <p role="status">The list changed. Refresh sessions to continue.</p>}
       <p className="org-muted">Select up to 32 sessions per client. Sessions are filtered by allowed folders. A title may be missing if the session moved to a different project.</p>
-      <SourceFields label="Claude Code" value={value.claude} {...preferences("claude")} set={(claude) => updateSource({ ...value, claude }, "claude")} projects={current?.projects ?? []} labels={labels}
+      <SourceFields label="Claude Code" historyReady={historyReady} value={value.claude} {...preferences("claude")} set={(claude) => updateSource({ ...value, claude }, "claude")} projects={current?.projects ?? []} labels={labels}
         sessions={current?.claude ?? []} idOf={(session) => session.sessionId} />
-      <SourceFields label="Codex" value={value.codex} {...preferences("codex")} set={(codex) => updateSource({ ...value, codex }, "codex")} projects={current?.projects ?? []} labels={labels}
+      <SourceFields label="Codex" historyReady={historyReady} value={value.codex} {...preferences("codex")} set={(codex) => updateSource({ ...value, codex }, "codex")} projects={current?.projects ?? []} labels={labels}
         sessions={current?.codex ?? []} idOf={(session) => session.threadId} />
       {historyReady && assistant !== undefined && <ObservationHistoryFields value={value} set={set} scope={{ assistant }}
         projects={new Map((current?.projects ?? []).map((project) => [project, labels.get(project)?.name ?? project]))} />}

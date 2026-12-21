@@ -197,7 +197,10 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
       await sources.getByRole("button", { name: "Check this project" }).click();
       await expect(sources.getByText(/Title unavailable · 56789def/)).toBeVisible();
       await sources.getByRole("button", { name: "Add this session" }).click();
-      await sources.getByRole("button", { name: "Use for selected sessions" }).click();
+      await sources.getByText("Individual start times and labels", { exact: true }).click();
+      await expect(sources.getByRole("listitem").filter({ hasText: "56789abc" }).getByRole("paragraph")
+        .filter({ hasText: "From now" })).toBeVisible();
+      await sources.getByText("Individual start times and labels", { exact: true }).click();
       await sources.getByText("Individual start times and labels", { exact: true }).click();
       const older = sources.getByRole("listitem").filter({ hasText: "56789def" });
       await older.getByText("Edit start and label", { exact: true }).click();

@@ -68,9 +68,10 @@ export function WatcherSources({ folders, value, set, historyReady = false }: { 
 
   const choose = (row: Item) => {
     setReplace(undefined);
+    const history = historyReady ? { start: { kind: "now" as const } } : undefined;
     const next = row.client === "claude"
-      ? { ...value, claude: updateChoice(mode, value.claude, row.project, row.session, (item) => item.sessionId === row.id) }
-      : { ...value, codex: updateChoice(mode, value.codex, row.project, row.session, (item) => item.threadId === row.id) };
+      ? { ...value, claude: updateChoice(mode, value.claude, row.project, row.session && { ...row.session, ...(history ? { history } : {}) }, (item) => item.sessionId === row.id) }
+      : { ...value, codex: updateChoice(mode, value.codex, row.project, row.session && { ...row.session, ...(history ? { history } : {}) }, (item) => item.threadId === row.id) };
     if (next[row.client].mode === "none" && next.modes) {
       next.modes = { ...next.modes };
       delete next.modes[row.client];
@@ -98,7 +99,7 @@ export function WatcherSources({ folders, value, set, historyReady = false }: { 
       {(catalog.isError || current?.incomplete) && <p role="status">{catalog.isError ? "Sources could not be loaded." : "The source list is incomplete."}</p>}
     </div>
     {mode === "sessions" && catalog.changed && <p role="status">The list changed. Refresh sessions to continue.</p>}
-    {mode === "sessions" && <p className="org-muted">Select up to 32 sessions per client. Sessions are filtered by allowed folders. A title may be missing if the session moved to a different project.</p>}
+    {mode === "sessions" && <p className="org-muted">Select up to 32 sessions per client. {historyReady && "New selections start from now unless you choose an earlier start. "}Sessions are filtered by allowed folders. A title may be missing if the session moved to a different project.</p>}
     <ConfirmDialog leadwright open={Boolean(replacement)} title="Confirm source change" testId="watcher-confirm-source"
       text={replacement && (mode === "projects"
         ? `This selects current and future ${clientNames[replacement.client]} sessions in ${replacement.title}.` +
