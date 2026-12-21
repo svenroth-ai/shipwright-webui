@@ -34,10 +34,10 @@ export function AssistantItemDialog({ item, onClose, profile = false }: { profil
   const register = useDetailHost()?.register;
   useEffect(() => centered ? register?.() : undefined, [centered, register]);
   if (centered) {
-    return <FormDialog open onOpenChange={(next) => { if (!next) onClose(); }}
+    return <FormDialog ground="leadwright" open onOpenChange={(next) => { if (!next) onClose(); }}
       title={item.messageToName ? `Send to ${item.messageToName}?` : "Recipient unavailable"}
       subtitle={`From ${item.assistantName} · ${formatRelativeTime(item.at)}`}
-      testId={`inbox-assistant-item-detail-${key}`} ground="plain"
+      testId={`inbox-assistant-item-detail-${key}`}
       className="fixed left-1/2 top-1/2 z-50 flex max-h-[90dvh] w-[min(32rem,92vw)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl bg-white text-[var(--ink-fixed)] shadow-xl [overflow-wrap:anywhere]">
       <div className="min-h-0 overflow-y-auto px-5 py-5 text-sm leading-6">
         <p className="whitespace-pre-wrap" data-testid={`inbox-assistant-item-message-${key}`}>{item.messageText}</p>
@@ -49,7 +49,7 @@ export function AssistantItemDialog({ item, onClose, profile = false }: { profil
     </FormDialog>;
   }
   return (
-    <DetailFrame
+    <DetailFrame leadwright
       heading={capitalised(itemChip(item).toLowerCase())}
       name={itemTitle(item)}
       onClose={onClose}

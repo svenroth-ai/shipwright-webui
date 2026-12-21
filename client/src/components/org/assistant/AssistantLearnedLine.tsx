@@ -59,7 +59,7 @@ export function AssistantLearnedLine({ line, disabled, pending, onEdit, onRemove
   return (
     <li className={muted ? "assistant-line org-muted" : "assistant-line"} data-testid={`assistant-learned-line-${n}`} data-folded={line.folded ? "true" : "false"} data-valid={line.valid ? "true" : "false"}>
       {mode === "edit" ? (
-        <div className="flex flex-col gap-1.5">
+        <div className="lw-form-surface flex flex-col gap-2 rounded-lg p-3">
           <label className="text-[12px] text-[var(--muted)]" htmlFor={`assistant-learned-edit-${n}`}>
             What it learned (the date and the pointer stay)
           </label>
@@ -104,7 +104,7 @@ export function AssistantLearnedLine({ line, disabled, pending, onEdit, onRemove
             </span>
           )}
           {mode === "remove" ? (
-            <span className="inline-flex items-center gap-2 text-[12px]" role="group" aria-label={`Remove line ${n}`}>
+            <span className="lw-form-surface inline-flex flex-wrap items-center gap-2 rounded-lg p-2 text-[12px]" role="group" aria-label={`Remove line ${n}`}>
               <span>Remove this line?</span>
               <button type="button" className={btn} disabled={disabled} onClick={() => { onRemove(line); setMode("view"); }} data-testid={`assistant-learned-remove-confirm-${n}`}>
                 Remove

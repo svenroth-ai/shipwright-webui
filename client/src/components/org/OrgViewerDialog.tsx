@@ -23,12 +23,13 @@ interface Props {
   icon?: ReactNode;
   /** The title is a file name. */
   mono?: boolean;
+  leadwrightForm?: boolean;
   /** Size of the centred dialog. */
   size?: string;
   children: ReactNode;
 }
 
-export function OrgViewerDialog({ open, onOpenChange, testId, closeTestId, title, subtitle, icon, mono, size = "h-[80vh] w-[min(900px,92vw,var(--safe-w))]", children }: Props) {
+export function OrgViewerDialog({ open, onOpenChange, testId, closeTestId, title, subtitle, icon, mono, leadwrightForm, size = "h-[80vh] w-[min(900px,92vw,var(--safe-w))]", children }: Props) {
   return (
     <FormDialog
       open={open}
@@ -36,7 +37,7 @@ export function OrgViewerDialog({ open, onOpenChange, testId, closeTestId, title
       testId={testId}
       title={title}
       subtitle={subtitle}
-      ground="plain"
+      ground={leadwrightForm ? "leadwright" : "plain"}
       className={`${BOX} ${size}`}
       header={<DialogHeader title={title} description={subtitle} icon={icon} mono={mono} closeTestId={closeTestId} />}
     >

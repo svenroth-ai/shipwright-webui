@@ -1,0 +1,103 @@
+
+/* Scoped to Leadwright editing surfaces, including dialogs portalled to the document body. */
+:is(.lw-form-surface, [data-leadwright-form], .assistant-wizard-page .org-card,
+    .assistant-wizard-page .flightplan, .assistant-wizard-page .wz .fp-chip, .org-card:has(.org-form[data-leadwright-form])) {
+  color-scheme: dark;
+  --surface-form: #23211e;
+  --color-surface: #2b2825;
+  --color-muted-bg: #37332f;
+  --color-border: #57514b;
+  --color-text: #f7f5f2;
+  --color-muted: #d0c9c1;
+  --ink: var(--color-text);
+  --body: var(--color-muted);
+  --muted: var(--color-muted);
+  --faint: var(--color-muted);
+  --link: #91d7cb;
+  --link-hover: #b3e9df;
+  --line-strong: var(--color-border);
+  --card: var(--color-surface);
+  --g900: var(--color-text);
+  --g50: var(--lw-field);
+  --g300: var(--color-border);
+  --g800: var(--color-text);
+  --g700: var(--color-text);
+  --g500: var(--color-border);
+  --g200: var(--color-muted-bg);
+  --g100: var(--color-muted-bg);
+  --surface-form-divider: var(--color-border);
+  --surface-form-line: var(--color-border);
+  --surface-form-sunken-strong: var(--color-muted-bg);
+  --lw-field: #181715;
+  --field-line: #787169;
+  color: var(--color-text);
+  background: var(--surface-form);
+  border-color: var(--color-border);
+}
+:is(.lw-form-surface, [data-leadwright-form], .assistant-wizard-page .org-card)
+  :is(.org-muted, .org-meta, .wz-hint, .form-sheet-subtitle, .sw-confirm-text, .sw-sheet-title, .sw-sheet-close, .aw-label) {
+  color: var(--color-muted);
+}
+:is(.lw-form-surface, [data-leadwright-form], .assistant-wizard-page .org-card)
+  :is(.org-control, .wz-input, .btn-outline:not(.btn-outline--danger), .ac-options button, textarea, .sw-select) {
+  color: var(--color-text);
+  border-color: var(--color-border);
+  background-color: var(--lw-field);
+}
+:is(.lw-form-surface, [data-leadwright-form], .assistant-wizard-page .org-card) :is(input, textarea)::placeholder {
+  color: var(--color-muted);
+  opacity: 1;
+}
+:is(.lw-form-surface, [data-leadwright-form], .assistant-wizard-page .org-card) :is(.btn-outline:not(.btn-outline--danger), .ac-options button):hover {
+  background-color: var(--color-muted-bg);
+}
+:is(.lw-form-surface, [data-leadwright-form], .assistant-wizard-page .org-card) :focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+.lw-form-surface :is(.sw-sheet-bar, .form-sheet, .sw-confirm, .form-sheet-subtitle, .mde-foot) {
+  background: var(--surface-form);
+  color: var(--color-text);
+  border-color: var(--color-border);
+}
+.lw-form-surface :is(.org-fieldset, .org-choice, .sw-confirm-foot) { border-color: var(--color-border); }
+.lw-form-surface :is(.aw-error, [role="alert"]) { color: #ffb4ab; }
+.assistant-wizard-page .org-panel:has(.wz) { background: transparent; border: 0; box-shadow: none; padding: 0; }
+.assistant-wizard-page .wz .org-card, .assistant-wizard-page .wz .flightplan:not(.fp-sheet) {
+  background: var(--surface-form);
+  color: var(--color-text);
+}
+.assistant-wizard-page .wz .ac-options button { border-color: var(--color-border); }
+.lw-form-surface .skill-review { background: var(--surface-form); }
+.lw-form-surface .btn-outline--danger { --err: #ffb4ab; --err-tint: #432723; }
+.lw-form-surface .btn-outline--danger:hover { background: #57312b; }
+.lw-form-surface :is(.detail-icon[data-icon="assistant"], .inbox-dchip.is-assistant) {
+  background: var(--color-muted-bg);
+  border-color: var(--color-border);
+  color: var(--color-text);
+}
+:is(.detail-frame.lw-form-surface, .lw-form-surface .detail-frame) {
+  --detail-bg: var(--surface-form);
+  color: var(--color-text);
+}
+.lw-form-surface :is(.detail-head, .detail-foot, .detail-quote, .detail-mono, .detail-option, .detail-fact) {
+  border-color: var(--color-border);
+}
+:is(.lw-form-surface .detail-frame, .detail-frame.lw-form-surface) :is(.detail-facts, .detail-note, .detail-mono, .detail-option, .detail-close:hover) {
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+.lw-form-surface :is(.detail-label, .detail-muted, .detail-close, .detail-fact dt) { color: var(--color-muted); }
+.lw-form-surface input.sw-switch[type="checkbox"]::before { background: var(--color-text); }
+.lw-form-surface input.sw-switch[type="checkbox"]:checked { background: var(--color-primary); }
+.org-card:has(.org-form[data-leadwright-form]) .org-form { padding: clamp(12px, 3vw, 24px); }
+html[data-width="compact"] .assistant-wizard-page .org-ground:has(.wz) { background: #23211e; }
+html[data-width="compact"] .assistant-wizard-page .org-ground:has(.wz) > .page-container { padding: 0; }
+html[data-width="compact"] .assistant-wizard-page .wz .org-card { border-radius: 0; border-inline: 0; }
+html[data-width="compact"]:not([data-kbd-open]) .mde-dialog[data-leadwright-form] {
+  inset: 0;
+  transform: none;
+  width: 100%;
+  height: 100dvh;
+  border-radius: 0;
+}

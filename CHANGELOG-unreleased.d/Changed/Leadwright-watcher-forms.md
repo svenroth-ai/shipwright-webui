@@ -1,0 +1,1 @@
+Create watchers in three steps, search authorised sessions across Claude Code and Codex, and review selection before saving. Leadwright editing surfaces share a dark, neutral appearance on desktop and mobile.

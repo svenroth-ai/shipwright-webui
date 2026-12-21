@@ -164,8 +164,8 @@ for (const width of [390, 820, 1180, 1440]) {
       const acts = width === 1440;
       writeFileSync(path.join(leadsRoot, LEADWRIGHT_STATE_FILE), leadwrightStateJson({ [leadId]: { name: "Product Owner", stage: acts ? "acts" : "proposes" } }));
       await page.route(base + "observation-sources**", (route) => route.fulfill({ json: {
-        projects: [project], incomplete: false, claude: [{ project, sessionId, at }],
-        codex: [{ project, threadId: sessionId, at, rollout: "sessions/demo.jsonl" }],
+        projects: [project], incomplete: false, claude: [{ project, sessionId, at, title: "Launch preparation" }],
+        codex: [{ project, threadId: sessionId, at, rollout: "sessions/demo.jsonl", title: "Technical handover" }],
       } }));
       let sources = { claude: { mode: "none" }, codex: { mode: "projects", projects: [project] } };
       let revision = 1;
@@ -194,6 +194,16 @@ for (const width of [390, 820, 1180, 1440]) {
       const scope = page.getByTestId("assistant-observation-access");
       const messages = page.getByTestId("assistant-communication");
       await scope.getByText("Manage observation access").click();
+      const claude = scope.getByRole("group", { name: "Claude Code", exact: true });
+      await claude.getByLabel("Sessions to observe").selectOption("sessions");
+      await claude.getByRole("searchbox").fill("no matches");
+      await expect(claude.getByText("No matching sessions.")).toBeVisible();
+      await claude.getByRole("searchbox").fill("Launch");
+      const namedSession = claude.getByRole("checkbox", { name: /Launch preparation/ });
+      await expect(namedSession).toBeVisible();
+      await namedSession.evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await page.screenshot({ path: info.outputPath("session-picker-" + width + ".png"), animations: "disabled" });
+      await claude.getByLabel("Sessions to observe").selectOption("none");
       await expect(scope.getByLabel("Learn from me")).toBeChecked();
       await scope.getByLabel("Follow the work").check();
       await expect(scope.getByLabel("Learn from me")).toBeChecked();

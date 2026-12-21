@@ -67,7 +67,7 @@ export function AssistantWizard({ firstAssistant = false }: { firstAssistant?: b
   }
 
   if (watcher) {
-    return <div className="wz !grid-cols-1 mx-auto max-w-3xl" data-testid="lead-setup-wizard" data-first-assistant={firstAssistant ? "true" : undefined}><WatcherWizard assistants={assistants} create={create} back={() => {
+    return <div className="watcher-host" data-testid="lead-setup-wizard" data-first-assistant={firstAssistant ? "true" : undefined}><WatcherWizard assistants={assistants} create={create} back={() => {
       create.reset();
       setWatcher(false);
     }} /></div>;
@@ -113,7 +113,7 @@ export function AssistantWizard({ firstAssistant = false }: { firstAssistant?: b
   return (
     <div className={state.step === 0 ? "wz !grid-cols-1 mx-auto max-w-3xl" : "wz"} data-testid="lead-setup-wizard" data-first-assistant={firstAssistant ? "true" : undefined}>
       {body}
-      {state.step > 0 && <FlightPlanRail rows={deriveRows(a)} />}
+      {state.step > 0 && <FlightPlanRail leadwright rows={deriveRows(a)} />}
     </div>
   );
 }

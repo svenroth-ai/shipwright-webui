@@ -36,7 +36,11 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
         const granted = route.request().postDataJSON().protectedReadRoots.includes(project);
         return route.fulfill({ json: {
           projects: granted ? [project] : [], protectedProjects: granted ? [project] : [], incomplete: false,
-          claude: granted ? [{ sessionId, project, at }] : [], codex: [],
+          claude: granted ? [{ sessionId, project, at, title: "Release checklist" },
+            ...Array.from({ length: 25 }, (_, index) => ({ sessionId: `99999999-aaaa-bbbb-cccc-${String(index).padStart(12, "0")}`,
+              project, at: "2026-12-19T08:00:00Z", title: `Synthetic planning session ${index + 1}` }))] : [],
+          codex: granted ? [{ threadId: "abcdef11-1234-4123-8123-123456789abc", project,
+            rollout: "sessions/2026/12/20/rollout-synthetic.jsonl", at: "2026-12-20T08-40-00", title: "Development review" }] : [],
         } });
       });
       await page.route("**/api/org/assistants/daemon", (route) => route.fulfill({ json: { status: created ? "running" : "stopped" } }));
@@ -69,6 +73,7 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
       await org.click();
       await page.getByTestId("org-first-assistant-link").click();
       await expect(page.getByText("How would you like to start?")).toBeVisible();
+      if (compact) await expect(page.locator(".assistant-wizard-page .org-ground")).toHaveCSS("background-color", "rgb(35, 33, 30)");
       await shot("start");
       const watcher = page.getByRole("button", { name: /Create a watcher/ });
       if (touch) await watcher.tap();
@@ -76,32 +81,69 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
         await watcher.focus();
         await page.keyboard.press("Enter");
       }
+      const access = page.getByTestId("watcher-access");
       const sources = page.getByTestId("watcher-sources");
       if (width === 390 || width === 1180) {
-        await sources.getByLabel("Choose a registered project").selectOption(project);
+        await access.getByLabel("Choose a registered project").selectOption(project);
       } else {
-        await sources.getByLabel("Add a folder by its full path").fill(project);
-        await sources.getByRole("button", { name: "Add folder" }).click();
+        await access.getByLabel("Add a folder by its full path").fill(project);
+        await access.getByRole("button", { name: "Add folder" }).click();
       }
-      const claude = sources.getByRole("group", { name: "Claude Code" });
-      const codex = sources.getByRole("group", { name: "Codex" });
-      await claude.getByRole("combobox").selectOption("sessions");
-      await expect(claude.getByText("No sessions are available.")).toBeVisible();
-      const grant = sources.getByRole("checkbox", { name: /Allow.*protected/i });
+      const grant = access.getByRole("checkbox", { name: /Allow.*protected/i });
       await grant.check();
-      await claude.getByRole("checkbox", { name: new RegExp(sessionId) }).check();
-      await codex.getByRole("combobox").selectOption("projects");
-      await codex.getByRole("checkbox", { name: /Studio/ }).check();
-      await sources.getByLabel("Learning focus (optional)").fill("How I review releases");
+      await shot("access");
+      await access.getByTestId("assistant-wizard-next").click();
+      await expect(sources.getByRole("list", { name: "Watcher setup progress" }).locator('[aria-current="step"]')).toHaveText("2Sources");
+      const nextButton = sources.getByTestId("assistant-wizard-next");
+      await expect(sources.getByText("Development review")).toBeVisible();
+      await sources.getByRole("checkbox", { name: /Release checklist/ }).check();
+      const headerBox = await sources.getByRole("heading").boundingBox();
+      const nextBox = await nextButton.boundingBox();
+      await sources.getByText("Synthetic planning session 25", { exact: true }).scrollIntoViewIfNeeded();
+      expect((await sources.getByRole("heading").boundingBox())?.y).toBe(headerBox?.y);
+      expect((await nextButton.boundingBox())?.y).toBe(nextBox?.y);
+      const search = sources.getByRole("searchbox");
+      await search.fill("Release checklist");
+      await expect(sources.getByText("Development review")).toHaveCount(0);
+      await expect(sources.getByRole("checkbox", { name: /Release checklist/ })).toBeChecked();
+      await search.fill("");
       await shot("sources");
-      await sources.getByRole("heading").scrollIntoViewIfNeeded();
-      await shot("sources-top");
-      await sources.getByTestId("assistant-wizard-next").click();
+      if (compact) {
+        await page.setViewportSize({ width, height: 480 });
+        await search.focus();
+        await expect(search).toBeFocused();
+        const button = await nextButton.boundingBox();
+        expect(button!.y + button!.height).toBeLessThanOrEqual(480);
+        await shot("sources-reduced-height");
+        await page.setViewportSize({ width, height });
+      }
+      await sources.getByRole("radio", { name: "Entire projects" }).click();
+      await sources.getByRole("combobox", { name: "Filter by client" }).selectOption("codex");
+      await sources.getByRole("checkbox", { name: /Studio project/ }).click();
+      await sources.getByRole("button", { name: "Cancel" }).click();
+      await expect(sources.getByText("1 selected")).toBeVisible();
+      await sources.getByRole("checkbox", { name: /Studio project/ }).click();
+      await sources.getByRole("combobox", { name: "Filter by client" }).selectOption("claude");
+      await expect(sources.getByRole("group", { name: "Confirm source change" })).toHaveCount(0);
+      await sources.getByRole("combobox", { name: "Filter by client" }).selectOption("codex");
+      await sources.getByRole("checkbox", { name: /Studio project/ }).click();
+      await sources.getByRole("button", { name: "Allow entire project" }).click();
+      await expect(sources.getByText("2 selected")).toBeVisible();
+      await nextButton.click();
       const place = page.getByTestId("assistant-wizard-step-place");
       await place.getByLabel("Name", { exact: true }).fill("Release watcher");
+      await expect(place.getByLabel(/Weekly budget in USD/)).toHaveCSS("background-color", "rgb(24, 23, 21)");
+      await expect(place.getByLabel(/used in folder names/)).toBeHidden();
+      await place.getByText("Folder identifier", { exact: true }).click();
+      await expect(place.getByLabel(/used in folder names/)).toHaveValue("release-watcher");
+      await place.getByText("Folder identifier", { exact: true }).click();
+      await place.getByLabel("Name", { exact: true }).focus();
+      await shot("settings");
+      await place.getByLabel("Learning focus (optional)").fill("How I review releases");
       await place.getByTestId("assistant-wizard-back").click();
-      await expect(sources.getByLabel("Learning focus (optional)")).toHaveValue("How I review releases");
+      await expect(sources.getByText("2 selected")).toBeVisible();
       await sources.getByTestId("assistant-wizard-next").click();
+      await expect(place.getByLabel("Learning focus (optional)")).toHaveValue("How I review releases");
       const start = place.getByRole("checkbox", { name: "Start Leadwright after saving" });
       await expect(start).not.toBeChecked();
       await start.check();

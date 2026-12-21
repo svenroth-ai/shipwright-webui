@@ -41,7 +41,7 @@ export function OrgOnboarding() {
   const busy = save.isPending || status.isFetching;
   return (
     <Sheet title="Set up Leadwright" testId="org-page-not-installed">
-      <form className="org-form max-w-2xl" onSubmit={(e) => {
+      <form data-leadwright-form="" className="org-form max-w-2xl" onSubmit={(e) => {
         e.preventDefault();
         if (setupAllowed && !outcomeUnknown && !busy && validFolders) {
           save.mutate({ projectIds, ...(lines(projectFolders).length > 0 ? { projectFolders: lines(projectFolders) } : {}), skillRoots: lines(skills), syncRoots: folderMode === "local" ? [] : lines(sync), ...(folderMode === "local" ? { localOnly: true } : {}) });

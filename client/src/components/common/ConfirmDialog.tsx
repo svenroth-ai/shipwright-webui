@@ -17,6 +17,7 @@ import { Sheet } from "./Sheet";
 
 interface Props {
   open: boolean;
+  leadwright?: boolean;
   title: string;
   text: ReactNode;
   confirmIcon?: ReactNode;
@@ -30,7 +31,7 @@ interface Props {
   testIds?: { dialog: string; keep: string; confirm: string };
 }
 
-export function ConfirmDialog({ open, title, text, confirmIcon, tone = "danger", keepLabel, confirmLabel, onKeep, onConfirm, testId, testIds }: Props) {
+export function ConfirmDialog({ open, leadwright, title, text, confirmIcon, tone = "danger", keepLabel, confirmLabel, onKeep, onConfirm, testId, testIds }: Props) {
   const compactNow = useWidthClass() === "compact";
   // Chosen when it opens: turning the phone must not remount the question.
   const [atOpen, setAtOpen] = useState({ open, compact: compactNow });
@@ -55,7 +56,7 @@ export function ConfirmDialog({ open, title, text, confirmIcon, tone = "danger",
   );
   if (phone) {
     return (
-      <Sheet open={open} onOpenChange={onOpenChange} title={title} testId={ids.dialog} describedBy={textId}>
+      <Sheet open={open} onOpenChange={onOpenChange} title={title} testId={ids.dialog} contentClassName={leadwright ? "lw-form-surface" : undefined} describedBy={textId}>
         <div className="sw-confirm">{content}</div>
       </Sheet>
     );
@@ -64,7 +65,7 @@ export function ConfirmDialog({ open, title, text, confirmIcon, tone = "danger",
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="sw-sheet-scrim" />
-        <Dialog.Content className="sw-confirm sw-confirm--dialog" data-testid={ids.dialog} aria-describedby={textId}>
+        <Dialog.Content className={leadwright ? "sw-confirm sw-confirm--dialog lw-form-surface" : "sw-confirm sw-confirm--dialog"} data-testid={ids.dialog} aria-describedby={textId}>
           <div className="sw-sheet-bar">
             <Dialog.Title className="sw-sheet-title m-0">{title}</Dialog.Title>
             <Dialog.Close className="sw-sheet-close" aria-label="Close">

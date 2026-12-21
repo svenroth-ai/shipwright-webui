@@ -138,7 +138,7 @@ function ImprovementPanel({ id, target, expectedSkill }: { id: string; target: I
     setReceipt("Current improvements checked. Review the latest preview before applying.");
   };
   const held = decision;
-  return <div className="grid w-full min-w-0 gap-2" data-testid={skill ? "skill-improvements" : "learning-improvement"}>
+  return <div className="lw-form-surface grid w-full min-w-0 gap-2 rounded-lg p-3" data-testid={skill ? "skill-improvements" : "learning-improvement"}>
     {skill && <p className="org-meta">See what would change and who it would affect.</p>}
     {preview.isPending && <p className="org-meta" role="status">{skill ? "Looking for improvements…" : "Waiting for Claude’s assessment…"}</p>}
     {!skill && !preview.isError && preview.data && <AssessmentNote assessment={assessment} hasSuggestions={suggestions.length > 0} />}
@@ -199,7 +199,7 @@ function ImprovementPanel({ id, target, expectedSkill }: { id: string; target: I
       <button type="button" className={button} disabled={status.isFetching || preview.isFetching}
         onClick={() => void recover()}>Check current improvements</button>
     </div>}
-    <ConfirmDialog open={held !== null} title={held?.request.action === "undo" ? "Undo this improvement?" : held?.reviewed ? "Apply this output check?" : "Apply this shared improvement?"}
+    <ConfirmDialog leadwright open={held !== null} title={held?.request.action === "undo" ? "Undo this improvement?" : held?.reviewed ? "Apply this output check?" : "Apply this shared improvement?"}
       text={held && <>{held.title}. Affects <strong>{names(held.affected)}</strong>.
         {held.reviewed && <> {held.reviewed.change} This applies the check to Leadwright submissions.</>}</>}
       testId="skill-improvement-confirm" keepLabel="Cancel"

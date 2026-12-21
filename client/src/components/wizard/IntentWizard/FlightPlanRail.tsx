@@ -47,7 +47,7 @@ function FlightPlanRows({ rows }: { rows: FlightRow[] }) {
   );
 }
 
-export function FlightPlanRail({ rows }: { rows: FlightRow[] }) {
+export function FlightPlanRail({ rows, leadwright }: { rows: FlightRow[]; leadwright?: boolean }) {
   const isPhone = useIsPhoneViewport();
   const [open, setOpen] = useState(false);
 
@@ -78,7 +78,7 @@ export function FlightPlanRail({ rows }: { rows: FlightRow[] }) {
           <Dialog.Portal>
             <Dialog.Overlay className="fp-sheet-overlay" data-testid="wizard-flightplan-sheet-overlay" />
             <Dialog.Content
-              className="flightplan fp-sheet"
+              className={leadwright ? "flightplan fp-sheet lw-form-surface" : "flightplan fp-sheet"}
               data-testid="wizard-flightplan-sheet"
             >
               <div className="fp-sheet-head">

@@ -55,7 +55,7 @@ export function DeclineReasonForm({ item, decision, testIdBase, onDone, cancel }
   const blocked = decision.pending || decision.held;
   return (
     <form
-      className="decline-form"
+      className="decline-form lw-form-surface"
       onSubmit={(e) => {
         e.preventDefault();
         if (trimmed === "" || blocked) return;
@@ -119,7 +119,7 @@ export function DeclineDialog({
 }) {
   if (!open) return null;
   return (
-    <FormDialog
+    <FormDialog ground="leadwright"
       open
       onOpenChange={onOpenChange}
       testId={`${testIdBase}-decline-panel`}

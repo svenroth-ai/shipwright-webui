@@ -99,14 +99,13 @@ interface EditDialogFrameProps {
 export function EditDialogFrame({ title, testId, onClose, children, footer, fit }: EditDialogFrameProps) {
   useReturnFocus();
   return (
-    <FormDialog
+    <FormDialog ground="leadwright"
       open
       onOpenChange={(open) => !open && onClose()}
       testId={testId}
       title={title}
       subtitle={fit ? "" : "Saved through Leadwright."}
       fit={fit}
-      ground="plain"
       className="shared-select-fields fixed left-1/2 top-1/2 z-50 flex max-h-[90vh] w-[min(640px,94vw,var(--safe-w))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[var(--radius-card,12px)] bg-[var(--color-surface,#ffffff)] shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))]"
       header={<DialogHeader title={title} description={fit ? "" : "Saved through Leadwright."} />}
     >

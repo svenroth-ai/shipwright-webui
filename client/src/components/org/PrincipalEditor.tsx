@@ -64,7 +64,7 @@ function PrincipalEditor({ close }: { close: () => void }) {
     if (dirty) setDecision("close");
     else close();
   };
-  return <FormDialog open onOpenChange={(next) => { if (!next) requestClose(); }}
+  return <FormDialog ground="leadwright" open onOpenChange={(next) => { if (!next) requestClose(); }}
     className="form-dialog-box fixed left-1/2 top-1/2 z-50 flex max-h-[90dvh] w-[min(42rem,calc(100%-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl bg-[var(--surface-form,#f8f6f3)]"
     testId="org-principal-editor" title={title} subtitle="Optional context for every assistant from its next session. This does not grant permissions.">
     <form className="flex min-h-0 flex-col" onSubmit={(event) => {
@@ -108,7 +108,7 @@ function PrincipalEditor({ close }: { close: () => void }) {
         </button>}
       </div>
     </form>
-    <ConfirmDialog open={decision !== undefined} title="Discard this draft?" text="Your unsaved changes will be lost."
+    <ConfirmDialog leadwright open={decision !== undefined} title="Discard this draft?" text="Your unsaved changes will be lost."
       keepLabel="Keep editing" confirmLabel="Discard draft" testId="org-principal-discard"
       onKeep={() => setDecision(undefined)} onConfirm={() => {
         if (decision === "close") close();

@@ -15,6 +15,7 @@ import { ConfirmDialog } from "../../common/ConfirmDialog";
 import { keepDraftCopy, useUnloadPrompt } from "./keptDraft";
 
 interface Args {
+  leadwright?: boolean;
   draftKey: string | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -29,7 +30,7 @@ interface Args {
   changed: () => boolean;
 }
 
-export function useEditorClosing({ draftKey, open, onOpenChange, raw, opened, busy, dirty, unsaved, changed }: Args) {
+export function useEditorClosing({ draftKey, open, onOpenChange, raw, opened, busy, dirty, unsaved, changed, leadwright }: Args) {
   const touch = useInputMode() === "touch";
   const [asking, setAsking] = useState(false);
 
@@ -52,7 +53,7 @@ export function useEditorClosing({ draftKey, open, onOpenChange, raw, opened, bu
     },
     requestClose: () => ((raw || touch) && changed() ? setAsking(true) : close()),
     discardDialog: (
-      <ConfirmDialog
+      <ConfirmDialog leadwright={leadwright}
         open={asking}
         title="Discard your changes?"
         text="The text you changed is not saved."

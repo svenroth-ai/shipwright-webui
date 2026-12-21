@@ -51,11 +51,11 @@ html[data-input="touch"] :is(input:not([type="checkbox"], [type="radio"], [type=
 html[data-input="touch"] [data-testid$="-chips"]:not(:focus-within) { border-color: var(--g400); }
 
 /* ── form sheet and dialog: white, normal-case labels ────────────────────── */
-html[data-input="touch"] [role="dialog"] {
+html[data-input="touch"] [role="dialog"]:not(.lw-form-surface) {
   --surface-form: #fff; --surface-form-sunken: var(--g100); --surface-form-sunken-strong: var(--g200);
   --surface-form-line: var(--g400); --surface-form-divider: var(--g300);
 }
-html[data-input="touch"] .sw-sheet:has(.form-sheet) { background: #fff; }
+html[data-input="touch"] .sw-sheet:has(.form-sheet):not(.lw-form-surface) { background: #fff; }
 html[data-input="touch"] .sw-field-label { font-size: 16px; font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--ink); }
 /* Only these compact forms use labels outside the shared FieldLabel. */
 html[data-width="compact"][data-input="touch"] :is(
@@ -68,7 +68,7 @@ html[data-width="compact"][data-input="touch"] :is(
   font-size: 16px; font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--ink);
 }
 html[data-input="touch"] [data-testid="new-issue-footer-hint"] { visibility: hidden; }
-html[data-input="touch"] [role="dialog"] form > :last-child:has(> button) { background: #fff; }
+html[data-input="touch"] [role="dialog"]:not(.lw-form-surface) form:not(.lw-form-surface) > :last-child:has(> button) { background: #fff; }
 
 html[data-width="compact"] .sw-sheet-bar { padding-left: 20px; }
 html[data-width="compact"] .sw-sheet-title { font-size: 17px; }

@@ -13,6 +13,7 @@ import { useDetailHost } from "./detailSelection";
 import { Sheet } from "./Sheet";
 
 interface Props {
+  leadwright?: boolean;
   /** The kind of entry, shown as the frame's heading. */
   heading: string;
   /** The entry's own title, the accessible name of the panel. */
@@ -54,7 +55,7 @@ function focusSurvivor(returnFocus: string, order: readonly string[], within?: s
   }, 0);
 }
 
-export function DetailFrame({ heading, name, onClose, returnFocus, returnWithin, testId, describedBy, children }: Props) {
+export function DetailFrame({ heading, name, onClose, returnFocus, returnWithin, testId, describedBy, children, leadwright }: Props) {
   const host = useDetailHost();
   const panel = host?.panel ?? null;
   const body = useRef<HTMLDivElement>(null);
@@ -94,7 +95,7 @@ export function DetailFrame({ heading, name, onClose, returnFocus, returnWithin,
         aria-label={name}
         aria-describedby={describedBy}
         tabIndex={-1}
-        className="detail-frame detail-frame--panel"
+        className={leadwright ? "detail-frame detail-frame--panel lw-form-surface" : "detail-frame detail-frame--panel"}
         data-testid={testId}
         onClick={(e) => e.stopPropagation()}
       >
@@ -119,7 +120,7 @@ export function DetailFrame({ heading, name, onClose, returnFocus, returnWithin,
   }
 
   return (
-    <Sheet
+    <Sheet contentClassName={leadwright ? "lw-form-surface" : undefined}
       open
       onOpenChange={(open) => {
         if (open) return;
