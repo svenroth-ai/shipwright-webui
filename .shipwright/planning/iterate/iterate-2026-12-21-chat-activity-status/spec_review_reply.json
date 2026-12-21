@@ -1,0 +1,298 @@
+{
+ "reviewed_commit": "a5785ea077ed57c8677e98efc133251a9462b56c",
+ "verdict": "pass",
+ "criteria": [
+  {
+   "ref": "AC-1",
+   "met": true,
+   "evidence": "client/src/components/external/mission/MissionInfoPanel.tsx:100-112 (isChat -> RemoteControlRow); every MissionInfoPanel mount (MissionInfoSidebar via MissionBody/FilesTerminalSides) sits inside TaskViewContext.Provider in pages/TaskDetailPage.tsx:320-386; test MissionInfoPanel.remote.test.tsx 'a task shown as a chat gets the switchable row in place of the pill'"
+  },
+  {
+   "ref": "AC-2",
+   "met": true,
+   "evidence": "server/src/chat/chat-remote.ts set/onAnswer/onBridge; chat-remote.test.ts 'writes the request, shows connecting, then connected with the link'; RemoteControlRow.tsx link only when connected; e2e chat-remote.spec.ts 'switch on connects and shows the link'"
+  },
+  {
+   "ref": "AC-3",
+   "met": true,
+   "evidence": "chat-remote.ts set() without write -> waiting, attach() sends on spawn; chat-manager.remote.test.ts 'a wish stored before the process connects with the next message'; row label 'Connects with your next message'"
+  },
+  {
+   "ref": "AC-4",
+   "met": true,
+   "evidence": "server/src/chat/chat-reducer-remote.ts + chat-reducer.ts onUser (remote:true item); ChatFeed.tsx UserBubble ChatRemoteLabel; chat-session.remote.test.ts 'becomes a user item marked remote, followed by the reply'; e2e 'a message from the phone is labelled'"
+  },
+  {
+   "ref": "AC-5",
+   "met": true,
+   "evidence": "Current wording: chat-remote.ts set(false) -> off, url null; onExit -> waiting when wish on; chat-remote.test.ts 'off writes enabled:false, shows off and no link at once' and 'the process ends while wanted: waiting and no link'"
+  },
+  {
+   "ref": "AC-6",
+   "met": true,
+   "evidence": "chat-remote.ts onAnswer !ok -> failed + clipped CLI error; RemoteControlRow env-rc-problem 'The chat keeps working'; chat-remote.test.ts 'a refusal shows failed with the reason'; e2e 'a refusal shows the problem and the chat keeps working'"
+  },
+  {
+   "ref": "AC-7",
+   "met": true,
+   "evidence": "chat-manager.ts start() Promise.all(taskView, chatRemoteControl) -> launch -> remote.attach(..., remoteSetting); setting absent by default (settings-chat-remote.test.ts 'is absent by default'); e2e 'the setting connects a new chat without a click'"
+  },
+  {
+   "ref": "AC-8",
+   "met": true,
+   "evidence": "client/src/components/chat/ChatRunning.tsx (Bot symbol, description + last tool/steps); ChatActivity.tsx TaskStep; ChatActivity.task.test.tsx 'lists running agents...'; e2e chat-activity.spec.ts 'an agent runs: a strip names it'"
+  },
+  {
+   "ref": "AC-9",
+   "met": true,
+   "evidence": "ChatActivity.tsx TaskStep: ChatText for result + differing summary, 'failed' marker; tests 'a finished agent step opens to what it returned as formatted text' and 'a failed agent is marked failed'"
+  },
+  {
+   "ref": "AC-10",
+   "met": true,
+   "evidence": "chat-session-status.ts background on meta, not cleared at turn end; ChatRunning shell rows; chat-session.status.test.ts 'shows the recorded shell after the turn and drops it when the list empties'; e2e 'a shell keeps running after the turn'"
+  },
+  {
+   "ref": "AC-11",
+   "met": true,
+   "evidence": "ChatFeed.tsx:166/175 working line shows meta.activity; test 'shows the CLI's own text instead of the fixed line'; e2e expects 'Reading README.md'"
+  },
+  {
+   "ref": "AC-12",
+   "met": true,
+   "evidence": "chat-protocol.ts IGNORED_SYSTEM + tool_progress ignored; chat-session-status.ts noticeFor once per kind, level info; chat-session.status.test.ts 'known status lines raise no notice' and 'noted once per kind'; e2e 'unknown status lines raise no warning'"
+  },
+  {
+   "ref": "AC-13",
+   "met": true,
+   "evidence": "Current wording: MissionInfoPanel.tsx keeps the read-only pill for non-chat view; MissionInfoPanel.remote.test.tsx 'a terminal task ... keep the read-only pill, without a control and without a chat request'"
+  },
+  {
+   "ref": "R-1",
+   "met": true,
+   "evidence": "RemoteControlRow keeps env-remote-control, inner ids env-rc-state/switch/link/problem; MissionInfoPanel header comment amended"
+  },
+  {
+   "ref": "R-2",
+   "met": true,
+   "evidence": "ChatMeta has no remote field (chat-types.ts); ChatRemote store keyed by task id; view() creates nothing; chat-remote-routes.test.ts 'creates no chat entry and reads no file'; setting supplied via noteSetting from wiring"
+  },
+  {
+   "ref": "R-3",
+   "met": true,
+   "evidence": "chat-manager.ts onLine remote.handle before feed (remote_state + rc- responses), attach after initialize write, onExit, endTask, endAll->dropAll; chat-manager.remote.test.ts 'each end that takes the task away ... leaves off and no link'"
+  },
+  {
+   "ref": "R-4",
+   "met": true,
+   "evidence": "chat-remote.ts onBridge guards (process, wish, state, epoch); tests 'on, off, then a late connected', 'on, off, on: ... the second counts', 'any other bridge value while connected goes back to connecting', 'a rejected switch-off sets failed'"
+  },
+  {
+   "ref": "R-5",
+   "met": true,
+   "evidence": "chat-remote.ts expire() on view and sweep (manager.sweepIdle); REMOTE_WAIT_MS 30000; tests 'connecting times out after 30 s', 'a switch-on while connecting or connected writes nothing', refusal then new request"
+  },
+  {
+   "ref": "R-6",
+   "met": true,
+   "evidence": "safeRemoteUrl server and client (protocol, host, credentials, href); tests with evil host, http, userinfo, port, non-string; address absent from items/meta; POST 1 KB cap, non-boolean 400"
+  },
+  {
+   "ref": "R-7",
+   "met": true,
+   "evidence": "chat-reducer-remote.ts takes() with awaitsLocal; onResult skips turnEnded for a remote turn; 64-id set, completed removes; three named tests in chat-session.remote.test.ts"
+  },
+  {
+   "ref": "R-8",
+   "met": true,
+   "evidence": "chat-reducer.ts onRequest mark remote; ChatPermissionCard/ChatQuestionCard/ChatPlanCard show ChatRemoteLabel; chat-session.remote.test.ts + ChatRemoteLabel.test.tsx"
+  },
+  {
+   "ref": "R-9",
+   "met": true,
+   "evidence": "chat-manager.remote.test.ts 'the start line sets running, the limit and the taken-check leave it alone, the result returns it to idle'"
+  },
+  {
+   "ref": "R-10",
+   "met": true,
+   "evidence": "chat-reducer-task.ts TaskLinker (64, outside per-turn reset, cleared in endSession on end and revive); test 'the link outlives the turn'"
+  },
+  {
+   "ref": "R-11",
+   "met": true,
+   "evidence": "ChatRunning.runningEntries; chat-protocol-status.ts taskStatusOf; tests 'maps statuses' and 'a shell leaves with the list'"
+  },
+  {
+   "ref": "R-12",
+   "met": true,
+   "evidence": "chat-protocol-status.ts summary clipped to toolResultBytes; chat-budget.ts measure + stub pass for task.summary"
+  },
+  {
+   "ref": "R-13",
+   "met": true,
+   "evidence": "chat-session-status.ts noticeFor keeps warn for non-status reasons; test 'an unknown request ... names its subtype'"
+  },
+  {
+   "ref": "R-14",
+   "met": true,
+   "evidence": "chat-session-status.ts split; chat-manager.ts gains call sites (+ finishStart extraction to stay under 300 lines); routes use manager.remote directly; ChatRunning mounted in ChatFeed.tsx; setting read in start(), launch() takes a parameter"
+  },
+  {
+   "ref": "R-15",
+   "met": true,
+   "evidence": "client/src/hooks/useChatRemote.ts remoteInterval(active, state, visible) 3 s / 15 s, retry excludes 404/409; useChatRemote.test.tsx"
+  },
+  {
+   "ref": "R-16",
+   "met": true,
+   "evidence": "commit ba570bd12 (activity) precedes a5785ea07 (Remote Control)"
+  },
+  {
+   "ref": "E-1",
+   "met": true,
+   "evidence": "chat-protocol.ts encodeRemoteControl, user_replay.uuid, ignored kinds; chat-protocol-status.ts sibling imported only by chat-protocol.ts (and its test); fields type-checked and clipped"
+  },
+  {
+   "ref": "E-2",
+   "met": true,
+   "evidence": "chat-types.ts / chatWire.ts ChatTask, remote on user, ChatMeta.background/activity (optional in the type, always filled by SessionStatus.forMeta); generic mirror test chat-types-mirror.test.ts compares both files"
+  },
+  {
+   "ref": "E-3",
+   "met": true,
+   "evidence": "TaskLinker; stoppedTaskPatches + st.endSession on session end; activity cleared in onResult; test 'a turn's end leaves a running task alone; the session's end stops it'"
+  },
+  {
+   "ref": "E-5",
+   "met": true,
+   "evidence": "chat-remote.ts (parts not overridden: url from success, connecting without one, failed on error, exit -> waiting/off, superseded ids ignored)"
+  },
+  {
+   "ref": "E-6",
+   "met": true,
+   "evidence": "chat-remote-routes.ts behind /api/chat/* guard; refusals 404/409; POST starts no process; chat-remote-routes.test.ts"
+  },
+  {
+   "ref": "E-7",
+   "met": true,
+   "evidence": "settings types both packages; routes/settings.ts boolean validation; settings-chat-remote.test.ts; read at each spawn via ChatDeps.chatRemoteControl"
+  },
+  {
+   "ref": "E-8",
+   "met": true,
+   "evidence": "chat-session-status.ts text 'Claude Code sent a status line this version does not know (<reason>).', info, no content; counter counts every line (test expects 5)"
+  },
+  {
+   "ref": "E-9",
+   "met": true,
+   "evidence": "chatToolSummary.ts Agent + task.description; ChatActivity TaskStep; ChatRunning role=status, Bot/SquareTerminal, no timer, no motion"
+  },
+  {
+   "ref": "E-10",
+   "met": true,
+   "evidence": "useChatRemote in client/src/hooks; RemoteControlRow imports nothing from components/chat; link target/rel + client host check; remote bubble label (ids per R-1)"
+  },
+  {
+   "ref": "E-11",
+   "met": true,
+   "evidence": "TaskViewSettingRows.tsx toggle visible only for chat, help line 'reachable from the Claude app'; TaskViewSettingRows.test.tsx"
+  },
+  {
+   "ref": "E-12",
+   "met": true,
+   "evidence": "no package changes, no ~/.claude writes, terminal path untouched (pill kept), idle/limit unchanged"
+  },
+  {
+   "ref": "E-13",
+   "met": true,
+   "evidence": "All named cases present and exercise real code (parser, session, store, manager with fake child, real guard, real settings route): chat-protocol-status.test.ts, chat-session.status/remote.test.ts, chat-remote.test.ts, chat-manager.remote.test.ts, chat-remote-routes.test.ts, settings-chat-remote.test.ts, live contract steps 10c-10e, fake-claude agent/shell/remote, client unit tests, e2e chat-activity.spec.ts + chat-remote.spec.ts"
+  },
+  {
+   "ref": "E-14",
+   "met": true,
+   "evidence": ".shipwright/agent_docs/architecture.md:404; regression_guards.md:49-51 (Remote Control only through chat-remote.ts); CLAUDE.md not in diff"
+  }
+ ],
+ "spec_citations": [],
+ "ac_verdicts": [
+  {
+   "ac": "item-1",
+   "verdict": "matches",
+   "diff_location": "client/src/components/external/mission/MissionInfoPanel.tsx:100",
+   "reason": "Judged against the current wording: a chat task gets the row with state and one switch, in both MissionInfoSidebar mounts, which all sit under TaskDetailPage's TaskViewContext."
+  },
+  {
+   "ac": "item-2",
+   "verdict": "matches",
+   "diff_location": "server/src/chat/chat-remote.ts",
+   "reason": "The switch writes the request, goes connecting, then connected on bridge_state with the checked claude.ai link; the task view is not touched."
+  },
+  {
+   "ac": "item-3",
+   "verdict": "matches",
+   "diff_location": "server/src/chat/chat-remote.ts",
+   "reason": "Without a process set() stores the wish as waiting, and attach() on the next spawn sends the request."
+  },
+  {
+   "ac": "item-4",
+   "verdict": "matches",
+   "diff_location": "server/src/chat/chat-reducer.ts",
+   "reason": "An announced uuid becomes a remote user item with the label, followed by the streamed reply, over the open socket."
+  },
+  {
+   "ac": "item-5",
+   "verdict": "matches",
+   "diff_location": "server/src/chat/chat-remote.ts",
+   "reason": "Judged against the current wording: switch-off gives off with no link, and a process exit with the wish on gives waiting with no link (the claims file's first wording, off on exit, no longer applies)."
+  },
+  {
+   "ac": "item-6",
+   "verdict": "matches",
+   "diff_location": "server/src/chat/chat-remote.ts",
+   "reason": "An error answer gives failed with the clipped CLI text, shown in env-rc-problem; the chat path is untouched."
+  },
+  {
+   "ac": "item-7",
+   "verdict": "matches",
+   "diff_location": "server/src/chat/chat-manager.ts:190",
+   "reason": "The setting is read before the spawn and passed to attach, which sends the request; absent means off."
+  },
+  {
+   "ac": "item-8",
+   "verdict": "matches",
+   "diff_location": "client/src/components/chat/ChatRunning.tsx",
+   "reason": "A running agent task shows a Bot row with its description and last tool and step count, updated by task_progress patches."
+  },
+  {
+   "ac": "item-9",
+   "verdict": "matches",
+   "diff_location": "client/src/components/chat/ChatActivity.tsx",
+   "reason": "The opened agent step renders the result and a differing summary through ChatText and marks failure."
+  },
+  {
+   "ac": "item-10",
+   "verdict": "matches",
+   "diff_location": "server/src/chat/chat-session-status.ts",
+   "reason": "The background list lives on the meta beyond the turn's end and leaves when the CLI's list no longer holds it."
+  },
+  {
+   "ac": "item-11",
+   "verdict": "matches",
+   "diff_location": "client/src/components/chat/ChatFeed.tsx:175",
+   "reason": "The working line shows meta.activity when it is set, and the fixed text otherwise."
+  },
+  {
+   "ac": "item-12",
+   "verdict": "matches",
+   "diff_location": "server/src/chat/chat-session-status.ts",
+   "reason": "Known status lines are parsed or ignored; an unknown kind gets one info line per session without its content."
+  },
+  {
+   "ac": "item-13",
+   "verdict": "matches",
+   "diff_location": "client/src/components/external/mission/MissionInfoPanel.tsx:103",
+   "reason": "Judged against the current wording: a terminal task keeps the On/Off/Unknown pill with no control and no chat request (the claims file's first wording, no row at all, would diverge)."
+  }
+ ],
+ "summary": "PASS. All 13 acceptance criteria (1, 5 and 13 in the spec's current wording), R-1 to R-16 and the E-1 to E-14 parts they do not override are present and faithful, and each one has a real test that runs the actual code. Builder decisions: (1) ChatMeta.background/activity are optional in the type, but SessionStatus always fills them, so this is harmless. (2) canSwitch is always true in 200 answers because every refusal is a non-200, so the field carries no information but breaks no criterion. (3) The remote message takes its ts from Date.now(); the spec sets no rule for this. (4) The working line also shows under a live activity row while activity text is set; AC-11 needs this, since the last row of an agent turn is the activity row. (5) The url is returned while connecting, but the row shows the link only when connected, so AC-2 and AC-5 hold. Nits, none of them a rejection: E-13 asks for the new line shapes as files in server/src/chat/fixtures/, but only the agent-task and background-shell runs are fixture files (recorded). task_progress, tool_progress, permission_check_status, task_summary, post_turn_summary, bridge_state and command_lifecycle are written out inside the tests from the spec's shapes. The fake CLI triggers the phone message by task title '[remote-message]', not by a prompt. chat-remote.spec.ts runs on the mobile-chromium project's 393 px viewport, not an explicit 390 px. The link in the info panel uses --accent, not the --chat-link of the Design Notes. Stage 2 (code-reviewer) may run."
+}

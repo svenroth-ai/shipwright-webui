@@ -4,15 +4,16 @@
   "reviews": {
     "self": {
       "review_type": "self",
-      "status": "pending",
+      "status": "not_applicable",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
-      "disposition": null,
-      "recorded_by": null,
+      "completed_at": "2026-12-21T10:53:31.010917+00:00",
+      "disposition": "closed by reason_code independent-review-follows",
+      "recorded_by": "none",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "reason_code": "independent-review-follows"
     },
     "plan": {
       "review_type": "plan",
@@ -97,15 +98,77 @@
     },
     "code": {
       "review_type": "code",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "not_run",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": null,
+          "file": "server/src/chat/chat-remote.ts",
+          "line": 149,
+          "finding": "The 'failed' state treats every failure as 'did not start' and only offers 'Switch on', even when the bridge may still be live. Path 1: a refused switch-off (R-4). set(false) writes enabled:false, the CLI answers with an error, and onAnswer sets state 'failed' (chat-remote.ts:149-153). The bridge is still connected and the session can still be reached from the phone. Yet the row reads 'Remote Control did not start: <reason>. The chat keeps working.' and its only button is 'Switch on' (RemoteControlRow.tsx:23 sets `on` false for failed, :36-37 and :43-44). The user who wanted it off is told it never started and cannot retry the switch-off. Path 2: the 30 s timeout (R-5). expire() moves 'connecting' to 'failed' (chat-remote.ts:73-78). After that a late success answer (line 155) and a late bridge_state 'connected' (line 163) are both dropped. A slow connection therefore ends up remotely reachable while the row shows 'Failed' and offers no way to switch it off. The tests pin this behaviour: chat-remote.test.ts:146-150 (rejected switch-off reads as failed) and :193-201 (a late answer after the timeout changes nothing). Neither test checks what the user can do next.",
+          "suggestion": null,
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": null,
+          "file": "server/src/chat/chat-remote.ts",
+          "line": 163,
+          "finding": "onBridge decides whether Remote Control is wanted from the live setting (`this.wanted(r)` reads `this.setting`, refreshed on every guard read via chat-wiring noteSetting). E-7 says the setting value read at spawn decides. Suppose a chat was spawned with wish=null and the setting on, and the operator switches the setting off within 30 s. The 'connected' line is then ignored, and R-5 turns the row into 'failed' while the CLI actually connected (the session is reachable). Once connected, later 'reconnecting' or 'connected' lines are also ignored, so the row freezes on 'Connected'. This contradicts 'Changing it does not touch running chats'.",
+          "suggestion": null,
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": null,
+          "file": "client/src/components/chat/ChatRunning.tsx",
+          "line": 555,
+          "finding": "ChatRunning puts role=\"status\" on the <ul>. That replaces the list role, so its <li> children are no longer inside a list (axe rule 'listitem' fails). The live region also re-announces on every task_progress tick (step count changes), which makes a screen reader chatty while an agent works.",
+          "suggestion": null,
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": null,
+          "file": "server/src/chat/chat-remote-routes.ts",
+          "line": 52,
+          "finding": "The POST body cap applies only when Content-Length is present. A chunked or length-less request is read fully by `c.req.text()` before the length check at line 53. The guard limits callers to allowed origins, so this is a robustness gap, not an exposure. The paste route on the same router requires Content-Length (411).",
+          "suggestion": null,
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": null,
+          "file": "server/src/chat/chat-reducer.ts",
+          "line": 226,
+          "finding": "The activity text is cleared only at a turn's result (chat-reducer.ts:226) and at session end. A task_summary line from a background agent that arrives after the result sets meta.activity while the chat is idle. When the next turn starts, the working line shows that stale text instead of 'Claude is working...' until a new task_summary arrives (ChatFeed.tsx:375).",
+          "suggestion": null,
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": null,
+          "file": "client/src/components/chat/ChatActivity.tsx",
+          "line": 286,
+          "finding": "TaskStep shows a stopped agent (task.status 'stopped': killed, cancelled, or ended with the session) with the success check mark and no qualifier, the same as 'completed'. AC-9 asks that the step show whether the agent failed; a stopped agent currently reads as a successful run.",
+          "suggestion": null,
+          "source": "code-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
-      "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "completed_at": "2026-12-21T11:02:12.243958+00:00",
+      "disposition": "closed by reason_code stage-2-rejected",
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": "{\n \"reviewed_commit\": \"a5785ea077ed57c8677e98efc133251a9462b56c\",\n \"verdict\": \"reject\",\n \"summary\": \"The architecture matches R-1 to R-16. Remote Control state lives only in chat-remote.ts. Remote Control lines never reach the reducer, and the session address stays out of items, notices and logs (a manager test checks this). The client re-checks the link with the same host rule. The route guards and refusals match the socket's. The announced set and the task-link map are both capped at 64, the background list at 20, and the per-kind notice set at 50 behind the existing diagnosticItems cap. The remote turn skips the ledger's turn end as R-7 requires. No CLAUDE.md violation found: touched files stay under 300 lines (chat-session.ts 299), there are no cross-package imports, and motion uses only the existing pulse. The blocking defect is C-1: after a refused switch-off or a timeout the bridge can still be live, but the row says 'did not start' and offers only 'Switch on'. The user cannot switch off a session that is still reachable from the phone. That is wrong for the user and touches security, so the verdict is reject. C-2 to C-6 are low and can be fixed in the same pass. Notes: no OpenRouter or OpenAI external review was run from this subagent. The architecture-rules block in .shipwright/agent_docs/conventions.md was not checked.\",\n \"review\": [\n  {\n   \"id\": \"C-1\",\n   \"severity\": \"medium\",\n   \"finding\": \"The 'failed' state treats every failure as 'did not start' and only offers 'Switch on', even when the bridge may still be live. Path 1: a refused switch-off (R-4). set(false) writes enabled:false, the CLI answers with an error, and onAnswer sets state 'failed' (chat-remote.ts:149-153). The bridge is still connected and the session can still be reached from the phone. Yet the row reads 'Remote Control did not start: <reason>. The chat keeps working.' and its only button is 'Switch on' (RemoteControlRow.tsx:23 sets `on` false for failed, :36-37 and :43-44). The user who wanted it off is told it never started and cannot retry the switch-off. Path 2: the 30 s timeout (R-5). expire() moves 'connecting' to 'failed' (chat-remote.ts:73-78). After that a late success answer (line 155) and a late bridge_state 'connected' (line 163) are both dropped. A slow connection therefore ends up remotely reachable while the row shows 'Failed' and offers no way to switch it off. The tests pin this behaviour: chat-remote.test.ts:146-150 (rejected switch-off reads as failed) and :193-201 (a late answer after the timeout changes nothing). Neither test checks what the user can do next.\",\n   \"file\": \"server/src/chat/chat-remote.ts\",\n   \"line\": 149,\n   \"recommendation\": \"Record which direction failed, e.g. failed with `detail` plus `wasOff: true`, or keep state 'connected' and set a problem detail when a switch-off is refused. In the row, offer 'Switch off' whenever the bridge may still be live: after a refused switch-off, and after a timeout while the request is still current. Fix the text so a refused switch-off does not say 'did not start'. Optionally accept a late 'connected' for the current requestId after the timeout, so the row matches reality. Add a row test and a store test for both paths that assert the offered action.\"\n  },\n  {\n   \"id\": \"C-2\",\n   \"severity\": \"low\",\n   \"finding\": \"onBridge decides whether Remote Control is wanted from the live setting (`this.wanted(r)` reads `this.setting`, refreshed on every guard read via chat-wiring noteSetting). E-7 says the setting value read at spawn decides. Suppose a chat was spawned with wish=null and the setting on, and the operator switches the setting off within 30 s. The 'connected' line is then ignored, and R-5 turns the row into 'failed' while the CLI actually connected (the session is reachable). Once connected, later 'reconnecting' or 'connected' lines are also ignored, so the row freezes on 'Connected'. This contradicts 'Changing it does not touch running chats'.\",\n   \"file\": \"serve […truncated]",
+      "model_tier": "opus",
+      "reason_code": "stage-2-rejected",
+      "verdict": "reject",
+      "reviewed_commit": "a5785ea077ed57c8677e98efc133251a9462b56c",
+      "payload_sha256": "ec73152379399751ef6ec6f2b272915b8544c8000864980eccd2bfdf5bf7afc8",
+      "payload_reviewed_commit": "a5785ea077ed57c8677e98efc133251a9462b56c",
+      "rejection_reply": "{\n \"reviewed_commit\": \"a5785ea077ed57c8677e98efc133251a9462b56c\",\n \"verdict\": \"reject\",\n \"summary\": \"The architecture matches R-1 to R-16. Remote Control state lives only in chat-remote.ts. Remote Control lines never reach the reducer, and the session address stays out of items, notices and logs (a manager test checks this). The client re-checks the link with the same host rule. The route guards and refusals match the socket's. The announced set and the task-link map are both capped at 64, the background list at 20, and the per-kind notice set at 50 behind the existing diagnosticItems cap. The remote turn skips the ledger's turn end as R-7 requires. No CLAUDE.md violation found: touched files stay under 300 lines (chat-session.ts 299), there are no cross-package imports, and motion uses only the existing pulse. The blocking defect is C-1: after a refused switch-off or a timeout the bridge can still be live, but the row says 'did not start' and offers only 'Switch on'. The user cannot switch off a session that is still reachable from the phone. That is wrong for the user and touches security, so the verdict is reject. C-2 to C-6 are low and can be fixed in the same pass. Notes: no OpenRouter or OpenAI external review was run from this subagent. The architecture-rules block in .shipwright/agent_docs/conventions.md was not checked.\",\n \"review\": [\n  {\n   \"id\": \"C-1\",\n   \"severity\": \"medium\",\n   \"finding\": \"The 'failed' state treats every failure as 'did not start' and only offers 'Switch on', even when the bridge may still be live. Path 1: a refused switch-off (R-4). set(false) writes enabled:false, the CLI answers with an error, and onAnswer sets state 'failed' (chat-remote.ts:149-153). The bridge is still connected and the session can still be reached from the phone. Yet the row reads 'Remote Control did not start: <reason>. The chat keeps working.' and its only button is 'Switch on' (RemoteControlRow.tsx:23 sets `on` false for failed, :36-37 and :43-44). The user who wanted it off is told it never started and cannot retry the switch-off. Path 2: the 30 s timeout (R-5). expire() moves 'connecting' to 'failed' (chat-remote.ts:73-78). After that a late success answer (line 155) and a late bridge_state 'connected' (line 163) are both dropped. A slow connection therefore ends up remotely reachable while the row shows 'Failed' and offers no way to switch it off. The tests pin this behaviour: chat-remote.test.ts:146-150 (rejected switch-off reads as failed) and :193-201 (a late answer after the timeout changes nothing). Neither test checks what the user can do next.\",\n   \"file\": \"server/src/chat/chat-remote.ts\",\n   \"line\": 149,\n   \"recommendation\": \"Record which direction failed, e.g. failed with `detail` plus `wasOff: true`, or keep state 'connected' and set a problem detail when a switch-off is refused. In the row, offer 'Switch off' whenever the bridge may still be live: after a refused switch-off, and after a timeout while the request is still current. Fix the text so a refused switch-off does not say 'did not start'. Optionally accept a late 'connected' for the current requestId after the timeout, so the row matches reality. Add a row test and a store test for both paths that assert the offered action.\"\n  },\n  {\n   \"id\": \"C-2\",\n   \"severity\": \"low\",\n   \"finding\": \"onBridge decides whether Remote Control is wanted from the live setting (`this.wanted(r)` reads `this.setting`, refreshed on every guard read via chat-wiring noteSetting). E-7 says the setting value read at spawn decides. Suppose a chat was spawned with wish=null and the setting on, and the operator switches the setting off within 30 s. The 'connected' line is then ignored, and R-5 turns the row into 'failed' while the CLI actually connected (the session is reachable). Once connected, later 'reconnecting' or 'connected' lines are also ignored, so the row freezes on 'Connected'. This contradicts 'Changing it does not touch running chats'.\",\n   \"file\": \"server/src/chat/chat-remote.ts\",\n   \"line\": 163,\n   \"recommendation\": \"At attach(), freeze the effective wish for that process (e.g. `r.armed = wanted(r)`). Gate onBridge on the frozen value or the explicit wish, not on the live setting.\"\n  },\n  {\n   \"id\": \"C-3\",\n   \"severity\": \"low\",\n   \"finding\": \"ChatRunning puts role=\\\"status\\\" on the <ul>. That replaces the list role, so its <li> children are no longer inside a list (axe rule 'listitem' fails). The live region also re-announces on every task_progress tick (step count changes), which makes a screen reader chatty while an agent works.\",\n   \"file\": \"client/src/components/chat/ChatRunning.tsx\",\n   \"line\": 555,\n   \"recommendation\": \"Wrap the list in a <div role=\\\"status\\\" aria-label=\\\"Running now\\\"> and keep the <ul> as a plain list. Consider announcing only additions and removals (put the progress text outside the live region or mark it aria-live=off).\"\n  },\n  {\n   \"id\": \"C-4\",\n   \"severity\": \"low\",\n   \"finding\": \"The POST body cap applies only when Content-Length is present. A chunked or length-less request is read fully by `c.req.text()` before the length check at line 53. The guard limits callers to allowed origins, so this is a robustness gap, not an exposure. The paste route on the same router requires Content-Length (411).\",\n   \"file\": \"server/src/chat/chat-remote-routes.ts\",\n   \"line\": 52,\n   \"recommendation\": \"Refuse a missing Content-Length with 411 as the paste route does, or read the stream with a byte cap.\"\n  },\n  {\n   \"id\": \"C-5\",\n   \"severity\": \"low\",\n   \"finding\": \"The activity text is cleared only at a turn's result (chat-reducer.ts:226) and at session end. A task_summary line from a background agent that arrives after the result sets meta.activity while the chat is idle. When the next turn starts, the working line shows that stale text instead of 'Claude is working...' until a new task_summary arrives (ChatFeed.tsx:375).\",\n   \"file\": \"server/src/chat/chat-reducer.ts\",\n   \"line\": 226,\n   \"recommendation\": \"Also clear activity when a turn starts (onInit or the first user replay of a new turn), or ignore task_summary while the status is idle.\"\n  },\n  {\n   \"id\": \"C-6\",\n   \"severity\": \"low\",\n   \"finding\": \"TaskStep shows a stopped agent (task.status 'stopped': killed, cancelled, or ended with the session) with the success check mark and no qualifier, the same as 'completed'. AC-9 asks that the step show whether the agent failed; a stopped agent currently reads as a successful run.\",\n   \"file\": \"client/src/components/chat/ChatActivity.tsx\",\n   \"line\": 286,\n   \"recommendation\": \"Give 'stopped' its own mark or a short 'stopped' label, and add a case to ChatActivity.task.test.tsx.\"\n  }\n ]\n}"
     },
     "doubt": {
       "review_type": "doubt",
@@ -133,15 +196,113 @@
     },
     "spec": {
       "review_type": "spec",
-      "status": "pending",
+      "status": "completed",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-21T11:02:03.735634+00:00",
       "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "a5785ea077ed57c8677e98efc133251a9462b56c",
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "client/src/components/external/mission/MissionInfoPanel.tsx:100",
+          "reason": "Judged against the current wording: a chat task gets the row with state and one switch, in both MissionInfoSidebar mounts, which all sit under TaskDetailPage's TaskViewContext.",
+          "weakens": null
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-remote.ts",
+          "reason": "The switch writes the request, goes connecting, then connected on bridge_state with the checked claude.ai link; the task view is not touched.",
+          "weakens": null
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-remote.ts",
+          "reason": "Without a process set() stores the wish as waiting, and attach() on the next spawn sends the request.",
+          "weakens": null
+        },
+        {
+          "ac": "item-4",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-reducer.ts",
+          "reason": "An announced uuid becomes a remote user item with the label, followed by the streamed reply, over the open socket.",
+          "weakens": null
+        },
+        {
+          "ac": "item-5",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-remote.ts",
+          "reason": "Judged against the current wording: switch-off gives off with no link, and a process exit with the wish on gives waiting with no link (the claims file's first wording, off on exit, no longer applies).",
+          "weakens": null
+        },
+        {
+          "ac": "item-6",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-remote.ts",
+          "reason": "An error answer gives failed with the clipped CLI text, shown in env-rc-problem; the chat path is untouched.",
+          "weakens": null
+        },
+        {
+          "ac": "item-7",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-manager.ts:190",
+          "reason": "The setting is read before the spawn and passed to attach, which sends the request; absent means off.",
+          "weakens": null
+        },
+        {
+          "ac": "item-8",
+          "verdict": "matches",
+          "diff_location": "client/src/components/chat/ChatRunning.tsx",
+          "reason": "A running agent task shows a Bot row with its description and last tool and step count, updated by task_progress patches.",
+          "weakens": null
+        },
+        {
+          "ac": "item-9",
+          "verdict": "matches",
+          "diff_location": "client/src/components/chat/ChatActivity.tsx",
+          "reason": "The opened agent step renders the result and a differing summary through ChatText and marks failure.",
+          "weakens": null
+        },
+        {
+          "ac": "item-10",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-session-status.ts",
+          "reason": "The background list lives on the meta beyond the turn's end and leaves when the CLI's list no longer holds it.",
+          "weakens": null
+        },
+        {
+          "ac": "item-11",
+          "verdict": "matches",
+          "diff_location": "client/src/components/chat/ChatFeed.tsx:175",
+          "reason": "The working line shows meta.activity when it is set, and the fixed text otherwise.",
+          "weakens": null
+        },
+        {
+          "ac": "item-12",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-session-status.ts",
+          "reason": "Known status lines are parsed or ignored; an unknown kind gets one info line per session without its content.",
+          "weakens": null
+        },
+        {
+          "ac": "item-13",
+          "verdict": "matches",
+          "diff_location": "client/src/components/external/mission/MissionInfoPanel.tsx:103",
+          "reason": "Judged against the current wording: a terminal task keeps the On/Off/Unknown pill with no control and no chat request (the claims file's first wording, no row at all, would diverge).",
+          "weakens": null
+        }
+      ],
+      "payload_sha256": "9368f51e5a8816865fe1b011cb842c5e2808d34165ec751788c2eea38b291a7a",
+      "payload_reviewed_commit": "a5785ea077ed57c8677e98efc133251a9462b56c"
     },
     "plan_internal": {
       "review_type": "plan_internal",

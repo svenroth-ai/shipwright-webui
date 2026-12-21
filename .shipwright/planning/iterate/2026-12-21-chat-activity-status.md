@@ -138,6 +138,11 @@ The documentation states no idle end for a local session or for Remote Control; 
 
 - Late `bridge_state` after a switch-off: R-4. No exit from connecting and the contradiction between criterion 5 and E-5: R-5, criterion 5. Remote turn against the local queue: R-7, assumption 6. Bridge when the task leaves the chat: R-3. Shell listed twice: R-11. State on two transports: R-2. Overflow of the announced set: R-7. Permission during a phone turn: R-8; the measurement itself needs a phone and is listed under the open points for the operator.
 
+## Code Review Round 1 (code-reviewer, reject; fixed in 3425ad2d0)
+
+- **R-17 (C-1, overrides R-4's last sentence and R-5 where they differ).** A failure after which the session may still be reachable is told apart from one where nothing started. The row's data carries `mayBeLive`: true for `failed` after a refused switch-off and for `failed` by the 30-second wait of an on-request that is still the current one. Then the row says that Remote Control may still be on, with the reason, and offers "Switch off". After that wait, a late answer and a late `connected` line of the current request are accepted and lead to `connected` with the link; those of a superseded request stay ignored.
+- **C-2:** the wish in effect is frozen when the process starts and changed only by the switch; a later change of the setting does not touch a running chat (E-7). **C-3:** the strip is a status region around a plain list, the changing progress text is kept out of the announcement. **C-4:** the POST refuses a missing Content-Length with 411. **C-5:** the activity text is cleared when a turn starts and ignored while the chat is idle. **C-6:** a stopped agent is labelled "stopped" and carries no success mark.
+
 ## Spec Impact
 
 - **Classification:** add
