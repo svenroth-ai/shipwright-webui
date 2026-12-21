@@ -58,6 +58,8 @@
 .watcher-list-row input { flex: 0 0 auto; width: 19px; height: 19px; accent-color: var(--color-primary); }
 .watcher-list-row small { display: block; color: var(--color-muted); font-size: 13px; }
 .watcher-settings-fields { min-width: 0; display: grid; align-content: start; gap: 8px; padding: 14px 16px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface); }
+.watcher-frame :is(.watcher-settings-fields, .watcher-list) { background: #3a3632; border-color: #81786f; }
+.watcher-list > .watcher-list-row, .watcher-frame .watcher-learning { border-color: #81786f; }
 .watcher-settings-fields h2 { font-size: 17px; font-weight: 650; }
 .watcher-details-fields, .watcher-learning > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 234px), 1fr)); gap: 8px 16px; }
 .watcher-details-fields > div { min-width: 0; }

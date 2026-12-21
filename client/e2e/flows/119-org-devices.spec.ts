@@ -54,9 +54,25 @@ const PAGES = {
   wizard: { url: "/org/new-lead", ready: "lead-setup-wizard" },
 } as const;
 
-async function open(browser: Browser, size: Size, name: keyof typeof PAGES) {
+async function open(browser: Browser, size: Size, name: keyof typeof PAGES, screenshot = false) {
   const context = await browser.newContext(SIZES[size]);
   const page = await context.newPage();
+  if (screenshot && name === "org") {
+    await page.route("**/api/org/assistants/daemon", (route) => route.fulfill({ json: { status: "running" } }));
+  }
+  if (screenshot && name === "assistant") {
+    await page.route("**/api/org/leads/planner/skill-overview", (route) => route.fulfill({ json: {
+      skill: "planner", baseline: "present", capabilitiesExcerpt: false,
+      intent: { purpose: "Prepare clear release notes for the studio.", source: "written", confirmed: true,
+        capabilities: [{ id: "CAP-1", text: "Group changes by what users can do." }, { id: "CAP-2", text: "Flag changes that need action." }],
+        scenarios: [{ id: "SCN-1", text: "Draft notes when a release is ready." }],
+        nonGoals: [{ id: "NG-1", text: "Never publish or deploy a release." }] },
+    } }));
+    await page.route("**/api/org/leads/planner/messages", (route) => route.fulfill({ json: { messages: [], total: 0 } }));
+    await page.route("**/api/org/leads/planner/learnings/list", (route) => route.fulfill({ json: {
+      lines: [], unfolded: 0, listHash: "0123456789abcdef", remind: false,
+    } }));
+  }
   await page.goto(PAGES[name].url);
   await expect(page.getByTestId(PAGES[name].ready)).toBeVisible();
   await page.waitForLoadState("networkidle");
@@ -97,8 +113,18 @@ test.describe("org on phone, tablet and desktop", () => {
       for (const name of Object.keys(PAGES) as (keyof typeof PAGES)[]) {
         const { context, page } = await open(browser, size, name);
         if (name === "org") {
-          await expect(page.getByTestId("org-chart")).toHaveCSS("background-color", "rgb(35, 33, 30)");
-          await expect(page.getByTestId("lead-card").first()).toHaveCSS("background-color", "rgb(43, 40, 37)");
+          await expect(page.getByTestId("org-chart")).toHaveCSS("background-color", "rgba(53, 45, 37, 0.76)");
+          await expect(page.getByTestId("org-chart-node").first()).toHaveCSS("color", "rgb(28, 25, 23)");
+          await expect(page.getByTestId("lead-card").first()).toHaveCSS("background-color", "rgb(252, 251, 248)");
+          if (size !== "390") await expect(page.locator(".org-ground")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+        }
+        if (name === "assistant") {
+          const job = page.getByTestId("assistant-job");
+          await expect(job.locator(".org-card")).toHaveCSS("background-color", "rgb(252, 251, 248)");
+          await expect(job.getByTestId("assistant-skill-edit")).toHaveCSS("color", "rgb(28, 25, 23)");
+          await expect(page.getByText(/Discuss has none to open/)).toHaveCSS("color", "rgb(87, 83, 78)");
+          await expect(page.getByTestId("assistant-settings").locator(".settings-rows")).toHaveCSS("background-color", "rgb(55, 51, 47)");
+          if (size !== "390") await expect(page.locator(".org-ground")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
         }
         expect(await overflow(page), `${name} overflow`).toEqual([]);
         expect(await clippedLabels(page), `${name} clipped`).toEqual([]);
@@ -263,8 +289,29 @@ test.describe("org on phone, tablet and desktop", () => {
     mkdirSync(SHOTS!, { recursive: true });
     const shot = (page: Page, name: string) => page.screenshot({ path: path.join(SHOTS!, `${name}.png`) });
     for (const size of Object.keys(SIZES) as Size[]) {
+      if (size === "390" || size === "1440") {
+        const reference = await browser.newContext(SIZES[size]);
+        const referencePage = await reference.newPage();
+        await referencePage.route("**/api/projects", (route) => route.fulfill({ json: { data: [{
+          id: "review", name: "Studio", path: "C:/Synthetic/Studio", profile: "demo", status: "active", lastActive: AT, createdAt: AT,
+        }] } }));
+        await referencePage.route("**/api/external/tasks", (route) => route.fulfill({ json: { tasks: [{
+          taskId: "review-card", sessionUuid: "11111111-1111-4111-8111-111111111111", cwd: "C:/Synthetic/Studio", pluginDirs: [],
+          title: "Prepare release notes", projectId: "review", state: "draft", boardColumn: "backlog", createdAt: AT,
+          inbox: { pendingToolUseIds: [], dismissedToolUseIds: [], lastProcessedByteOffset: 0 },
+        }] } }));
+        for (const [name, url] of Object.entries({ board: "/", triage: "/triage", inbox: "/inbox", settings: "/settings" })) {
+          await referencePage.goto(url);
+          await referencePage.waitForLoadState("networkidle");
+          if (name === "board") await expect(referencePage.getByTestId("task-card-review-card")).toBeVisible();
+          await shot(referencePage, `${size}-reference-${name}`);
+        }
+        await reference.close();
+      }
       for (const name of Object.keys(PAGES) as (keyof typeof PAGES)[]) {
-        const { context, page } = await open(browser, size, name);
+        const { context, page } = await open(browser, size, name, true);
+        if (name === "assistant") await expect(page.getByText("Prepare clear release notes for the studio.")).toBeVisible();
+        if (name === "org") await expect(page.getByText("Leadwright is running.")).toBeVisible();
         await shot(page, `${size}-${name}`);
         // The same page with its scroller unrolled, so the whole content is on one picture.
         const height = await page.evaluate(() => {

@@ -64,14 +64,14 @@ function AssistantBody({ view }: { view: AssistantPageView }) {
     <>
       <div className="assistant-columns">
         <div className="assistant-grid">
-          <div className="assistant-col">
+          <div className="assistant-col assistant-reading">
             <AssistantJob view={view} />
             <AssistantWaiting id={view.id} />
             <AssistantDoingNow id={view.id} />
             <AssistantLearned id={view.id} skill={view.skill} />
             <AssistantFinished view={view} />
           </div>
-          <div className="assistant-col">
+          <div className="assistant-col assistant-controls">
             <AssistantSettings view={view} />
             <ObservationScopeLink id={view.id} stage={view.stage} />
             <AssistantCommunication id={view.id} stage={view.stage} />

@@ -28,7 +28,7 @@ export function AssistantJob({ view }: { view: AssistantPageView }) {
   const [editOpen, setEditOpen] = useState(false);
 
   return (
-    <section className="org-panel lw-form-surface assistant-job" aria-labelledby="assistant-job-h" data-testid="assistant-job">
+    <section className="org-panel assistant-job" aria-labelledby="assistant-job-h" data-testid="assistant-job">
       <div className="org-panel-h">
         <h2 id="assistant-job-h">Its job</h2>
       </div>

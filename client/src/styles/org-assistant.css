@@ -27,12 +27,40 @@ html[data-width="compact"] .assistant-setting-value { max-width: 100%; }
   color: var(--color-text); font-size: 17px; line-height: 24px; letter-spacing: normal; text-transform: none;
 }
 .assistant-grid .org-panel-sub { color: var(--color-muted); }
-.assistant-grid .org-panel > .org-card { background: transparent; color: inherit; border: 0; }
+.assistant-grid .org-panel > .org-card { color: inherit; }
+.assistant-reading .org-panel {
+  padding: 16px 12px 12px;
+  gap: 8px;
+  background: rgb(53 45 37 / .76);
+  border-color: rgb(255 255 255 / .34);
+}
+.assistant-reading .org-panel-h { padding-inline: 4px; }
+.assistant-reading .org-panel-h h2 { color: #fff; }
+.assistant-reading .org-panel-sub { color: #f1eae1; }
+.assistant-reading :is(.org-panel > .org-card, .assistant-wait-row) {
+  --color-surface: #fcfbf8;
+  --color-text: #1c1917;
+  --color-muted: #57534e;
+  --ink: var(--color-text);
+  --muted: var(--color-muted);
+  --err: #b42318;
+  --color-border: #ccc4ba;
+  --color-muted-bg: #efebe5;
+  --link: #1c1917;
+  --link-hover: #44403c;
+  --surface-form-line: #aaa094;
+  background: var(--color-surface);
+  color: var(--color-text);
+  border-color: var(--color-border);
+}
+.assistant-reading .org-card .ax-btn2 { background: var(--color-surface); color: var(--color-text); }
+.assistant-reading .org-card .ax-btn2:hover { background: var(--color-muted-bg); }
+.assistant-controls .org-panel { --color-border: #81786f; }
+.assistant-controls .org-panel > .org-card { background: #37332f; border: 0; }
 .assistant-grid .org-card:is(.org-rows, .settings-rows) > * + * { border-top-color: var(--color-border); }
 .assistant-grid .org-card a { color: var(--link); }
 .assistant-grid .org-card a:hover { color: var(--link-hover); }
 .assistant-grid .ax-state.is-idle { background: var(--color-surface); color: var(--color-muted); border-color: var(--color-border); }
-html[data-width="compact"] .org-ground:has(.assistant-columns) { background: #181715; }
 @media (forced-colors: none) {
   .assistant-grid .org-panel [data-testid="assistant-stage"] { background: var(--lw-field); }
   .assistant-grid [data-testid="assistant-stage"] .sw-seg-item { color: var(--color-muted); }
@@ -66,7 +94,7 @@ html[data-width="compact"] .assistant-job-main { flex-basis: 100%; }
   .assistant-setting-value { grid-column: 1; grid-row: 2; }
   .assistant-setting > button { grid-column: 2; grid-row: 1 / span 2; }
 }
-.assistant-grid .org-panel > [role="list"]:has(.assistant-wait-row) { padding: 8px 16px 16px; }
+.assistant-reading .org-panel > [role="list"]:has(.assistant-wait-row) { padding: 0; }
 .assistant-grid .assistant-wait-row.rowc { color: var(--color-text); background: var(--color-surface); }
 .assistant-grid .assistant-wait-row.rowc .rowc-card { background: var(--color-surface); border-color: var(--color-border); box-shadow: none; }
 .assistant-grid .assistant-wait-row :is(.rowc-title, .inbox-row-title) { color: var(--color-text); font-weight: 600; }

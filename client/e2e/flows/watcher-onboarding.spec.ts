@@ -64,11 +64,11 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
       await page.goto("/org");
       await page.getByRole("radio", { name: /Local only/ }).check();
       const setup = page.getByTestId("org-page-not-installed");
-      await expect(setup.locator(".org-card")).toHaveCSS("background-color", "rgb(35, 33, 30)");
+      await expect(setup.locator(".org-card")).toHaveCSS("background-color", "rgb(41, 38, 34)");
       await shot("setup-org");
       await page.getByRole("button", { name: "Set up Leadwright", exact: true }).click();
       await expect(page.getByRole("heading", { name: "Welcome to Org" })).toBeVisible();
-      await expect(page.getByTestId("org-first-assistant-panel")).toHaveCSS("background-color", "rgb(35, 33, 30)");
+      await expect(page.getByTestId("org-first-assistant-panel").locator(".org-card")).toHaveCSS("background-color", "rgb(252, 251, 248)");
       await shot("empty-org");
       await page.goto(compact ? "/more" : "/projects");
       await expect(org).toBeVisible();

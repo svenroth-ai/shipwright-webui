@@ -1,24 +1,33 @@
 /*
  * org.css — the Org page (FR-01.71): chart, archived list, organization
  * documents and the assistant cards, as in the signed-off mobile-app design
- * (layout from org-panels.css). Landing-page colours are scoped under
+ * (dark panels with light cards, org-panels.css). Everything is scoped under
  * `.org-page` to avoid colliding with other `.badge` / `.switch` classes.
  */
 
-.org-page .org-ground.lw-form-surface { background: var(--lw-field); }
-.org-page .org-stack { color: var(--color-text); }
-.org-page .org-ground :is(.org-panel, .org-note) { background: var(--surface-form); border-color: var(--color-border); }
-.org-page .org-ground .org-note { --color-text: #f7f5f2; --color-muted: #d0c9c1; color: var(--color-text); --ink: var(--color-text); }
-.org-page .org-ground .org-note[role="alert"] { color: #ffb4ab; }
-.org-page .org-ground .org-card { background: var(--color-surface); color: var(--color-text); border-color: var(--color-border); }
-.org-page .org-ground .org-rows > * + * { border-color: var(--color-border); }
-.org-page .org-ground :is(.ax-stage, .ax-state) {
-  background: var(--color-muted-bg);
+/* Keep the deck visible between these groups on tablet and desktop. */
+.org-page .org-ground :is(.org-panel, .org-note) {
+  background: rgb(53 45 37 / .76);
+  border-color: rgb(255 255 255 / .34);
+}
+.org-page .org-ground .org-note { color: #fff; }
+.org-page .org-ground .org-note[role="alert"] { color: #ffd1ca; }
+
+/* Board-like reading surfaces on top of the dark grouping. */
+.org-page .org-ground .org-card {
+  --color-surface: #fcfbf8;
+  --color-text: #1c1917;
+  --color-muted: #57534e;
+  --color-border: #ccc4ba;
+  background: var(--color-surface);
   color: var(--color-text);
   border-color: var(--color-border);
 }
-.org-page .org-ground .nm2 a { color: var(--link); }
-.org-page .org-ground .nm2 a:hover { color: var(--link-hover); }
+.org-page .org-ground .org-card:has(> .org-form[data-leadwright-form]) { background: #292622; }
+.org-page a.ax-node.org-card:hover { background: #f3eee6; border-color: #75695d; box-shadow: none; }
+.org-page .org-ground .org-phone-tools { --color-surface: #fcfbf8; --color-text: #1c1917; --color-border: #ccc4ba; }
+.org-page .org-ground .nm2 a { color: #1c1917; }
+.org-page .org-ground .nm2 a:hover { text-decoration: underline; }
 
 /* ── org chart: a tree from reports_to under the operator, on the panel ──── */
 .org-page .ax-tree { padding: 8px 0 12px; overflow-x: auto; --ax-line: rgba(255, 255, 255, .55); }
@@ -46,12 +55,11 @@
 .org-page .ax-tree li:first-child::after { border-radius: 4px 0 0 0; }
 .org-page .ax-tree ul::before { content: ""; position: absolute; top: 0; left: 50%; width: 0; height: 20px; border-left: 2px solid var(--ax-line); }
 .org-page .ax-node { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 192px; padding: 12px; text-decoration: none; }
-.org-page a.ax-node:hover { border-color: var(--field-line); background: var(--color-muted-bg); }
 .org-page .ax-node:focus-visible { outline: 3px solid rgba(255, 255, 255, .85); outline-offset: 2px; }
 .org-page .ax-node-h b, .org-page .ax-you b { font-weight: 600; }
 .org-page .ax-node-m { display: flex; flex-wrap: wrap; gap: 8px; }
-.org-page .ax-node-l.is-warn { color: #ffc58c; }
-.org-page .org-ground .ax-node.is-off { border-style: dashed; background: var(--surface-form); }
+.org-page .ax-node-l.is-warn { color: #93370d; }
+.org-page .org-ground .ax-node.is-off { border-style: dashed; background: #efebe5; }
 .org-page .org-chart-empty { margin: 16px 0 0; text-align: center; color: rgba(255, 255, 255, .7); font-size: 14px; }
 html[data-width="compact"] .org-page .ax-tree { overflow-x: visible; }
 html[data-width="compact"] .org-page .ax-you { max-width: none; }
@@ -72,12 +80,12 @@ html[data-width="compact"] .org-page .org-chart-hint { display: none; }
   border: 1px solid rgba(255, 255, 255, .2); border-radius: 999px; background: var(--triage-lane-solid); color: #fff;
   font-size: 14px; box-shadow: 0 1px 2px rgb(0 0 0 / .25);
 }
-html[data-width="compact"] .org-page .org-archived-link { border-color: var(--color-border); background: var(--surface-form); color: var(--color-text); box-shadow: none; }
+html[data-width="compact"] .org-page .org-archived-link { border-color: #d6d3d1; background: #fff; color: #1c1917; box-shadow: none; }
 html[data-input="touch"] .org-page .org-archived-link { min-height: 44px; font-size: 16px; }
 .org-page .org-archived > .org-panel { width: 100%; }
 .org-page .org-archived-list { margin: 0; padding: 0; list-style: none; }
 .org-page .org-archived-name { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
-.org-page .org-archived-err { flex-basis: 100%; color: #ffb4ab; font-size: 12px; }
+.org-page .org-archived-err { flex-basis: 100%; color: #b42318; font-size: 12px; }
 
 /* Stage / state pills: unscoped because the restore confirmation renders in a
    portal outside .org-page. */
@@ -95,5 +103,5 @@ html[data-input="touch"] .org-page .org-archived-link { min-height: 44px; font-s
 .org-page .doctiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(168px, 1fr)); gap: 12px; }
 html[data-width="compact"] .org-page .doctiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .org-page .dtile { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px; border-radius: 8px; text-align: left; cursor: pointer; }
-.org-page button.dtile:hover { background: var(--color-muted-bg); }
+.org-page button.dtile:hover { background: #f5f5f4; }
 .org-page .dtile .dn { max-width: 100%; font-family: var(--font-mono, monospace); font-size: 13px; line-height: 18px; font-weight: 600; overflow-wrap: anywhere; }

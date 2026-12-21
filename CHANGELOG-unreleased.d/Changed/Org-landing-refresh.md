@@ -1,1 +1,1 @@
-Use a dark neutral surface on the Org landing page and refresh sessions in observation pickers without losing the current selection.
+Improve Org contrast with light assistant cards over the deck backdrop, and refresh observation sessions without losing the current selection.

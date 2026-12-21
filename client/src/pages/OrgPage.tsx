@@ -100,10 +100,10 @@ export default function OrgPage() {
           leads={roster.leads.map((l) => ({ leadId: l.leadId, name: l.name }))}
         />
       )}
-      <div className="org-ground lw-form-surface flex-1 overflow-y-auto">
+      <div className="org-ground flex-1 overflow-y-auto">
         <div className="page-container org-stack w-full">
           {phone && present ? (
-            <div className="flex flex-wrap gap-2" data-testid="org-phone-tools">
+            <div className="org-phone-tools flex flex-wrap gap-2" data-testid="org-phone-tools">
               {activity("btn-outline btn-row-level")}
               {lastNight("btn-outline btn-row-level")}
             </div>
