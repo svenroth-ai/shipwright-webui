@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import { AssistantFormGroup } from "./assistant/AssistantFormGroup";
-import { useQuery } from "@tanstack/react-query";
+import { ObservationHistoryFields } from "./ObservationHistoryFields";
+import { useObservationCatalogue } from "../../hooks/useObservationCatalogue";
 import { fetchObservationCatalog, previewWatcherSources, type WatcherReadFolders, type ObservationMode, type ObservationSources, type SourceChoice } from "../../lib/assistantWizardApi";
 import { WrappedSelect } from "../common/WrappedSelect";
 import { useProjects } from "../../hooks/useProjects";
@@ -176,8 +177,8 @@ function SourceFields<T extends Session>({ label, value, set, projects, sessions
   );
 }
 
-export function ObservationSourceFields({ value, set, assistant, watcherFolders }: {
-  value: ObservationSources; set: (value: ObservationSources) => void; assistant?: string; watcherFolders?: WatcherReadFolders;
+export function ObservationSourceFields({ value, set, assistant, watcherFolders, historyReady = false }: {
+  value: ObservationSources; set: (value: ObservationSources) => void; assistant?: string; watcherFolders?: WatcherReadFolders; historyReady?: boolean;
 }) {
   const [search, setSearch] = useState("");
   const [session, setSession] = useState<string>();
@@ -198,12 +199,10 @@ export function ObservationSourceFields({ value, set, assistant, watcherFolders 
     set(next);
   }
   const valid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(search.trim());
-  const catalog = useQuery({
-    queryKey: ["org-observation-catalog", assistant, session, watcherFolders],
-    queryFn: ({ signal }) => watcherFolders === undefined ? fetchObservationCatalog(session, assistant) : previewWatcherSources(watcherFolders, session, signal),
-    retry: false,
-  });
-  const current = catalog.isError ? undefined : catalog.data;
+  const catalog = useObservationCatalogue(["org-observation-catalog", assistant, session, watcherFolders],
+    (page, signal) => watcherFolders === undefined ? fetchObservationCatalog(session, assistant, page, signal)
+      : previewWatcherSources(watcherFolders, session, signal, page));
+  const current = catalog.current;
   const projectPaths = new Set(current?.projects ?? []);
   for (const item of [...(current?.claude ?? []), ...(current?.codex ?? [])]) projectPaths.add(item.project);
   for (const source of [value.claude, value.codex]) {
@@ -230,15 +229,20 @@ export function ObservationSourceFields({ value, set, assistant, watcherFolders 
       {catalog.isFetching && <p role="status">Checking available sources…</p>}
       <div className="org-actions">
         <button type="button" className="btn-outline btn-row-level" disabled={catalog.isFetching}
-          onClick={() => void catalog.refetch()}>Refresh sessions</button>
+          onClick={() => void catalog.refresh()}>Refresh sessions</button>
         {(catalog.isError || current?.incomplete === true) &&
           <p role="status">{catalog.isError ? "Available sources could not be listed." : "The source list is incomplete."}</p>}
       </div>
-      <p className="org-muted">Sessions are filtered by allowed folders. A title may be missing if the session moved to a different project.</p>
+      {catalog.hasNextPage && <button type="button" className="btn-outline self-start" disabled={catalog.isFetching}
+        onClick={() => void catalog.fetchNextPage()}>Load older sessions</button>}
+      {catalog.changed && <p role="status">The list changed. Refresh sessions to continue.</p>}
+      <p className="org-muted">Select up to 32 sessions per client. Sessions are filtered by allowed folders. A title may be missing if the session moved to a different project.</p>
       <SourceFields label="Claude Code" value={value.claude} {...preferences("claude")} set={(claude) => updateSource({ ...value, claude }, "claude")} projects={current?.projects ?? []} labels={labels}
         sessions={current?.claude ?? []} idOf={(session) => session.sessionId} />
       <SourceFields label="Codex" value={value.codex} {...preferences("codex")} set={(codex) => updateSource({ ...value, codex }, "codex")} projects={current?.projects ?? []} labels={labels}
         sessions={current?.codex ?? []} idOf={(session) => session.threadId} />
+      {historyReady && assistant !== undefined && <ObservationHistoryFields value={value} set={set} scope={{ assistant }}
+        projects={new Map((current?.projects ?? []).map((project) => [project, labels.get(project)?.name ?? project]))} />}
     </div>
   );
 }

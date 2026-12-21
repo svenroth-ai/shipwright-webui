@@ -73,8 +73,10 @@ export interface AssistantCreatedView {
 }
 
 export type DaemonView = NonNullable<AssistantCreatedView["daemon"]>;
-export type ClaudeObservation = { sessionId: string; project: string };
-export type CodexObservation = { threadId: string; rollout: string; project: string };
+export type ObservationHistoryStart = { kind: "now" } | { kind: "all" } | { kind: "date"; at: string };
+export type ObservationHistory = { start: ObservationHistoryStart; alias?: string };
+export type ClaudeObservation = { sessionId: string; project: string; history?: ObservationHistory };
+export type CodexObservation = { threadId: string; rollout?: string; project: string; history?: ObservationHistory };
 export type SourceChoice<T> = { mode: "none" } | { mode: "projects"; projects: string[] } | { mode: "sessions"; sessions: T[] };
 export type ObservationMode = { learnFromMe: boolean; followWork: boolean };
 export interface ObservationSources {
@@ -83,13 +85,15 @@ export interface ObservationSources {
   codex: SourceChoice<CodexObservation>;
 }
 export interface ObservationCatalog {
+  nextPage?: string;
+  pageChanged?: true;
   projects: string[];
   protectedProjects?: string[];
   claude: (ClaudeObservation & { at: string; title?: string })[];
   codex: (CodexObservation & { at: string; title?: string })[];
   incomplete: boolean;
 }
-export interface SetupView { setup: "ready" | "missing" | "blocked"; findings: string[]; observerSkill?: string; watcherReady?: true }
+export interface SetupView { setup: "ready" | "missing" | "blocked"; findings: string[]; observerSkill?: string; watcherReady?: true; historyReady?: true }
 export interface OnboardingView extends SetupView { canSetup: boolean; projects: { id: string; name: string }[] }
 export interface LeadwrightFolderInput { skillRoots: string[]; projectIds: string[]; projectFolders?: string[] }
 export interface OnboardingInput extends LeadwrightFolderInput { syncRoots: string[]; localOnly?: true }
@@ -202,17 +206,25 @@ export async function checkReadFolder(folder: string): Promise<{ access: "local"
 
 export interface WatcherReadFolders { readRoots: string[]; protectedReadRoots: string[] }
 
-export async function previewWatcherSources(folders: WatcherReadFolders, session?: string, signal?: AbortSignal): Promise<ObservationCatalog> {
-  return json(await call(`${BASE}/watcher-sources`, { ...postJson({ ...folders, session }), signal }));
+export async function previewWatcherSources(folders: WatcherReadFolders, session?: string, signal?: AbortSignal, sourcePage?: string): Promise<ObservationCatalog> {
+  return json(await call(`${BASE}/watcher-sources`, { ...postJson({ ...folders, session, sourcePage }), signal }));
 }
 
-export async function fetchObservationCatalog(session?: string, assistant?: string): Promise<ObservationCatalog> {
+export async function fetchObservationCatalog(session?: string, assistant?: string, sourcePage?: string, signal?: AbortSignal): Promise<ObservationCatalog> {
   const query = new URLSearchParams();
   if (session !== undefined) query.set("session", session);
   if (assistant !== undefined) query.set("assistant", assistant);
-  return json(await call(`${BASE}/observation-sources${query.size ? `?${query}` : ""}`));
+  if (sourcePage !== undefined) query.set("page", sourcePage);
+  return json(await call(`${BASE}/observation-sources${query.size ? `?${query}` : ""}`, { signal }));
 }
 
+export type HistoricalSourceView = { status: "available"; project: string; firstAt: string; lastAt: string; incomplete: boolean } |
+  { status: "unavailable" | "incomplete" | "unsupported" };
+
+export async function findHistoricalSource(input: { session: string; client: "claude" | "codex"; project: string } &
+  (WatcherReadFolders | { assistant: string }), signal?: AbortSignal): Promise<HistoricalSourceView> {
+  return json(await call(`${BASE}/observation-history-source`, { ...postJson(input), signal }));
+}
 export type CommunicationAccess = {
   rev: number;
   enabled: boolean;
@@ -228,7 +240,7 @@ export async function saveCommunication(id: string, change: Omit<CommunicationAc
   return json(await call(`${BASE}/${encodeURIComponent(id)}/communication`, postJson(change)));
 }
 
-export async function fetchObservationScope(id: string): Promise<{ rev: number; sources: ObservationSources | null; editable: boolean }> {
+export async function fetchObservationScope(id: string): Promise<{ rev: number; sources: ObservationSources | null; editable: boolean; historyReady?: boolean }> {
   return json(await call(`${BASE}/${encodeURIComponent(id)}/observation-scope`));
 }
 

@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useObservationCatalogue } from "../../../hooks/useObservationCatalogue";
 import { Folder, MessagesSquare, Search } from "lucide-react";
 import { useProjects } from "../../../hooks/useProjects";
 import { previewWatcherSources, type ClaudeObservation, type CodexObservation, type ObservationSources, type SourceChoice, type WatcherReadFolders } from "../../../lib/assistantWizardApi";
+import { ObservationHistoryFields } from "../../org/ObservationHistoryFields";
 import { observationProjectLabels, sessionDate } from "../../org/ObservationSourceFields";
 import { ConfirmDialog } from "../../common/ConfirmDialog";
 import { SegmentedControl } from "../../common/SegmentedControl";
@@ -39,18 +40,16 @@ function updateChoice<T>(mode: PickMode, current: SourceChoice<T>, project: stri
   return sessions.length ? { mode, sessions } : none;
 }
 
-export function WatcherSources({ folders, value, set }: { folders: WatcherReadFolders; value: ObservationSources; set: (value: ObservationSources) => void }) {
+export function WatcherSources({ folders, value, set, historyReady = false }: { folders: WatcherReadFolders; value: ObservationSources; set: (value: ObservationSources) => void; historyReady?: boolean }) {
   const [mode, setMode] = useState<PickMode>("sessions");
   const [client, setClient] = useState<Client | "all">("all");
   const [search, setSearch] = useState("");
   const [lookup, setLookup] = useState<string>();
   const [replace, setReplace] = useState<Item>();
   const registry = useProjects();
-  const catalog = useQuery({
-    queryKey: ["watcher-catalog", folders, lookup], queryFn: ({ signal }) => previewWatcherSources(folders, lookup, signal),
-    retry: false, staleTime: 30_000, refetchOnWindowFocus: false, refetchOnReconnect: false,
-  });
-  const current = catalog.isError ? undefined : catalog.data;
+  const catalog = useObservationCatalogue(["watcher-catalog", folders, lookup],
+    (page, signal) => previewWatcherSources(folders, lookup, signal, page));
+  const current = catalog.current;
   const labels = observationProjectLabels(current?.projects ?? [], Array.isArray(registry.data) ? registry.data : []);
   const rows: Item[] = mode === "projects" ? (current?.projects ?? []).flatMap((project) =>
     clients.map((source) => ({ client: source, id: project, project, title: labels.get(project)?.name ?? project, at: "" }))) : [
@@ -95,10 +94,11 @@ export function WatcherSources({ folders, value, set }: { folders: WatcherReadFo
     {catalog.isFetching && <p role="status">Checking available sources…</p>}
     <div className="org-actions">
       <button type="button" className="btn-outline btn-row-level" disabled={catalog.isFetching}
-        onClick={() => { setReplace(undefined); void catalog.refetch(); }}>Refresh sessions</button>
+        onClick={() => { setReplace(undefined); void catalog.refresh(); }}>Refresh sessions</button>
       {(catalog.isError || current?.incomplete) && <p role="status">{catalog.isError ? "Sources could not be loaded." : "The source list is incomplete."}</p>}
     </div>
-    {mode === "sessions" && <p className="org-muted">Sessions are filtered by allowed folders. A title may be missing if the session moved to a different project.</p>}
+    {mode === "sessions" && catalog.changed && <p role="status">The list changed. Refresh sessions to continue.</p>}
+    {mode === "sessions" && <p className="org-muted">Select up to 32 sessions per client. Sessions are filtered by allowed folders. A title may be missing if the session moved to a different project.</p>}
     <ConfirmDialog leadwright open={Boolean(replacement)} title="Confirm source change" testId="watcher-confirm-source"
       text={replacement && (mode === "projects"
         ? `This selects current and future ${clientNames[replacement.client]} sessions in ${replacement.title}.` +
@@ -130,19 +130,23 @@ export function WatcherSources({ folders, value, set }: { folders: WatcherReadFo
         </label>;
       })}
     </div>
+    {mode === "sessions" && catalog.hasNextPage && <button type="button" className="btn-outline self-start" disabled={catalog.isFetching}
+      onClick={() => void catalog.fetchNextPage()}>Load older sessions</button>}
+    {historyReady && mode === "sessions" && <ObservationHistoryFields value={value} set={set} scope={folders}
+      projects={new Map((current?.projects ?? []).map((project) => [project, labels.get(project)?.name ?? project]))} />}
     {selectedSourceCount(value) > 0 && <details className="org-fieldset">
       <summary>Review selection ({selectedSourceCount(value)})</summary>
       <ul className="watcher-selected">
         {clients.flatMap((source) => {
           const choice = value[source];
-          const picks = choice.mode === "projects" ? choice.projects.map((project) => ({ id: project, project, entire: true })) :
+          const picks = choice.mode === "projects" ? choice.projects.map((project) => ({ id: project, project, entire: true, alias: undefined })) :
             choice.mode === "sessions" ? choice.sessions.map((session) => ({
-              id: "sessionId" in session ? session.sessionId : session.threadId, project: session.project, entire: false,
+              id: "sessionId" in session ? session.sessionId : session.threadId, project: session.project, entire: false, alias: session.history?.alias,
             })) : [];
-          return picks.map(({ id, project, entire }) => {
+          return picks.map(({ id, project, entire, alias }) => {
             const name = labels.get(project)?.name ?? project;
             const title = current?.[source].find((session) => ("sessionId" in session ? session.sessionId : session.threadId) === id)?.title;
-            return <li key={source + ":" + id}>{entire ? name : title || `Title unavailable · ${id.slice(-8)}`} · {clientNames[source]}
+            return <li key={source + ":" + id}>{entire ? name : alias || title || `Title unavailable · ${id.slice(-8)}`} · {clientNames[source]}
               {entire ? " · Entire project" : ` · ${name}`}</li>;
           });
         })}

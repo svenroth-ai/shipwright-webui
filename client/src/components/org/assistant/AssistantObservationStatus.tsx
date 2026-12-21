@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
-import { fetchObservationStatus, type ObservationSourceStatus } from "../../../lib/observationApi";
+import { fetchObservationStatus, type ObservationSourceStatus, type HistoricalObservationStatus } from "../../../lib/observationApi";
 import { Sheet, SheetNote } from "./assistantBits";
 
 const LABELS = {
@@ -30,6 +30,18 @@ function SourceStatus({ name, status, expanded }: { expanded: boolean; name: str
   );
 }
 
+const HISTORY_STATES = { queued: "waiting to scan", working: "in progress", ready: "caught up",
+  incomplete: "partially available", unavailable: "unavailable" } as const;
+
+function HistoricalStatus({ summary }: { summary: HistoricalObservationStatus | null | undefined }) {
+  if (!summary) return null;
+  const counts = Object.entries(HISTORY_STATES).flatMap(([key, label]) => {
+    const total = summary[key as keyof HistoricalObservationStatus];
+    return total > 0 ? [total + " " + label] : [];
+  });
+  return counts.length > 0 ? <p className="org-muted">Historical intake · {counts.join(", ")}</p> : null;
+}
+
 export function AssistantObservationStatus({ id }: { id: string }) {
   const [expanded, setExpanded] = useState(false);
   const status = useQuery({
@@ -42,8 +54,8 @@ export function AssistantObservationStatus({ id }: { id: string }) {
       {status.isPending && <SheetNote testId="observation-status-loading">Loading observation status…</SheetNote>}
       {status.isError && <p className="org-row" role="alert">Could not load observation status.</p>}
       {!status.isPending && !status.isError && <>
-        <div className="org-form"><SourceStatus expanded={expanded} name="Claude" status={status.data.claude} /></div>
-        <div className="org-form"><SourceStatus expanded={expanded} name="Codex" status={status.data.codex} /></div>
+        <div className="org-form"><SourceStatus expanded={expanded} name="Claude" status={status.data.claude} /><HistoricalStatus summary={status.data.historical?.claude} /></div>
+        <div className="org-form"><SourceStatus expanded={expanded} name="Codex" status={status.data.codex} /><HistoricalStatus summary={status.data.historical?.codex} /></div>
       </>}
       <div className="org-row">
         {status.isSuccess && <button type="button" className="btn-outline btn-row-level" aria-expanded={expanded}

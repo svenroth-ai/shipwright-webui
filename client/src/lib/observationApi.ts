@@ -38,7 +38,19 @@ export interface ObservationSourceStatus {
   problem: ObservationProblem | null;
 }
 
-export async function fetchObservationStatus(id: string, signal: AbortSignal): Promise<Record<"claude" | "codex", ObservationSourceStatus | null>> {
+export interface HistoricalObservationStatus {
+  queued: number;
+  working: number;
+  ready: number;
+  incomplete: number;
+  unavailable: number;
+}
+
+type ObservationStatus = Record<"claude" | "codex", ObservationSourceStatus | null> & {
+  historical?: Record<"claude" | "codex", HistoricalObservationStatus | null>;
+};
+
+export async function fetchObservationStatus(id: string, signal: AbortSignal): Promise<ObservationStatus> {
   const response = await fetch(ORG_API + "/leads/" + encodeURIComponent(id) + "/observation-status", { cache: "no-store", signal });
   if (!response.ok) throw new Error("Observation status unavailable");
   return response.json();

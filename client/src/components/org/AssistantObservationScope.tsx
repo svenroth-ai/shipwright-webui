@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useOrgOnboardingStatus } from "../../hooks/useOrgOnboardingStatus";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { fetchObservationScope, postObservationScope, type ObservationSources } from "../../lib/assistantWizardApi";
 import { completeObservationChoice, NO_OBSERVATION, ObservationSourceFields } from "./ObservationSourceFields";
@@ -26,11 +27,12 @@ function ScopeForm({ id, stage, rev, current, refresh, close }: {
   id: string; stage: string; rev: number; current: ObservationSources | null; refresh: () => void; close: () => void;
 }) {
   const [draft, setDraft] = useState<ObservationSources | null>(current);
+  const setup = useOrgOnboardingStatus();
   const save = useMutation({ mutationFn: (value: ObservationSources) => postObservationScope(id, rev, value), onSuccess: () => { refresh(); close(); } });
   return <>
     {draft === null
       ? <p>{stage === "acts" ? "This assistant has no explicit observation access." : "This assistant uses its existing observation settings."} Choose access to set it explicitly.</p>
-      : <ObservationSourceFields value={draft} set={setDraft} assistant={id} />}
+      : <ObservationSourceFields value={draft} set={setDraft} assistant={id} historyReady={setup.data?.historyReady === true && !setup.isError} />}
     {save.isError && <div className="org-actions"><p role="alert">Access could not be confirmed.</p><button type="button" className="btn-outline btn-row-level"
       onClick={() => { save.reset(); refresh(); }}>Reload saved access</button></div>}
     <div className="org-actions">
