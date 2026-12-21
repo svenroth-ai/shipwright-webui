@@ -53,10 +53,6 @@
   margin: 14px 0;
   max-width: 640px;
 }
-.aw-fs legend {
-  font-weight: 600;
-  padding: 0 4px;
-}
 .aw-row {
   display: flex;
   align-items: center;

@@ -71,7 +71,11 @@ describe("AssistantApprovedRun", () => {
     const row = screen.getAllByTestId("assistant-setting").find((r) => r.getAttribute("data-setting") === "Stage") as HTMLElement;
     expect(within(row).getByTestId("assistant-approved-run").textContent).toBe("50 proposals in a row approved");
     expect(within(row).queryAllByRole("link")).toHaveLength(0);
-    expect(within(row).getAllByRole("radio").map((b) => b.textContent)).toEqual(["watches", "proposes", "acts"]);
+    const [watches, proposes, acts, ...otherStages] = within(row).getAllByRole("radio");
+    expect(otherStages).toHaveLength(0);
+    expect(watches).toHaveAccessibleName("watches");
+    expect(proposes).toHaveAccessibleName("proposes");
+    expect(acts).toHaveAccessibleName("acts");
     expect(within(row).getByTestId("assistant-stage-proposes").getAttribute("aria-checked")).toBe("true");
     expect(within(row).queryAllByRole("button")).toHaveLength(0);
     expect(within(row).getByTestId("assistant-approved-run").closest("button")).toBeNull();

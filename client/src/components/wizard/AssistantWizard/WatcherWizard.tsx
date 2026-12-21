@@ -6,6 +6,7 @@ import { INITIAL_STATE, assistantWizardReducer, pathLines, type AssistantWizardA
 import { PlaceStep } from "./PlaceStep";
 import type { ExistingAssistant } from "./SkillStep";
 import type { useCreateAssistant } from "./useAssistantWizardQueries";
+import { AssistantFormGroup } from "../../org/assistant/AssistantFormGroup";
 import { WatcherFrame } from "./WatcherFrame";
 import { WatcherSources, clientNames, clients, selectedSourceCount } from "./WatcherSources";
 import { RootsFields } from "./wizardFields";
@@ -49,14 +50,14 @@ export function WatcherWizard({ assistants, create, back }: {
       learning: <>
         {clients.filter((client) => sources[client].mode !== "none").map((client) => {
           const learning = sources.modes?.[client] ?? defaultLearning;
-          return <fieldset key={client} className="watcher-learning"><legend>{clientNames[client]}</legend>
+          return <AssistantFormGroup key={client} className="watcher-learning" title={clientNames[client]}>
             <div>{learningOptions.map(([key, label, hint]) => <label key={key} className="watcher-list-row">
               <input type="checkbox" checked={learning[key]} onChange={(event) => setSources({
                 ...sources, modes: { ...sources.modes, [client]: { ...learning, [key]: event.target.checked } },
               })} />
               <span><strong>{label}</strong><small>{hint}</small></span>
             </label>)}</div>
-          </fieldset>;
+          </AssistantFormGroup>;
         })}
         <label className="org-field" htmlFor="watcher-focus">Learning focus (optional)</label>
         <input id="watcher-focus" className="org-control" maxLength={500} value={focus}

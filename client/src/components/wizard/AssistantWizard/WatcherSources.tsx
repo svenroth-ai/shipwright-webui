@@ -81,7 +81,7 @@ export function WatcherSources({ folders, value, set }: { folders: WatcherReadFo
   };
 
   return <>
-    <SegmentedControl options={segments} value={mode} onChange={(next) => { setMode(next); setSearch(""); setLookup(undefined); setReplace(undefined); }} label="Source type" tone="dark" />
+    <SegmentedControl options={segments} value={mode} onChange={(next) => { setMode(next); setSearch(""); setLookup(undefined); setReplace(undefined); }} label="Source type" />
     {mode === "projects" && <p className="org-muted">Entire projects include future sessions for the selected client.</p>}
     <div className="watcher-search">
       <label className="watcher-search-field"><Search size={18} aria-hidden="true" /><input type="search" aria-label={mode === "sessions" ? "Search sessions" : "Search projects"}
@@ -93,8 +93,12 @@ export function WatcherSources({ folders, value, set }: { folders: WatcherReadFo
     {mode === "sessions" && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(search.trim()) && lookup !== search.trim() &&
       <button type="button" className="btn-outline" onClick={() => { setLookup(search.trim()); setReplace(undefined); }}>Find session by ID</button>}
     {catalog.isFetching && <p role="status">Checking available sources…</p>}
-    {(catalog.isError || current?.incomplete) && <div className="org-actions"><p role="status">{catalog.isError ? "Sources could not be loaded." : "The source list is incomplete."}</p>
-      <button type="button" className="btn-outline" disabled={catalog.isFetching} onClick={() => { setReplace(undefined); void catalog.refetch(); }}>Check again</button></div>}
+    <div className="org-actions">
+      <button type="button" className="btn-outline btn-row-level" disabled={catalog.isFetching}
+        onClick={() => { setReplace(undefined); void catalog.refetch(); }}>Refresh sessions</button>
+      {(catalog.isError || current?.incomplete) && <p role="status">{catalog.isError ? "Sources could not be loaded." : "The source list is incomplete."}</p>}
+    </div>
+    {mode === "sessions" && <p className="org-muted">Sessions are filtered by allowed folders. A title may be missing if the session moved to a different project.</p>}
     <ConfirmDialog leadwright open={Boolean(replacement)} title="Confirm source change" testId="watcher-confirm-source"
       text={replacement && (mode === "projects"
         ? `This selects current and future ${clientNames[replacement.client]} sessions in ${replacement.title}.` +
@@ -117,7 +121,7 @@ export function WatcherSources({ folders, value, set }: { folders: WatcherReadFo
         return <label className="watcher-list-row" key={row.client + ":" + row.id} title={mode === "sessions" ? row.id : row.project}>
           <input type="checkbox" checked={checked} disabled={catalog.isFetching || (!checked && choice.mode === mode && count(choice) >= limit)}
             onChange={() => (!checked && mode === "projects") || (choice.mode !== "none" && choice.mode !== mode) ? setReplace(row) : choose(row)} />
-          <span><strong>{row.title || `Unnamed session · ${row.id.slice(-8)}`}</strong>
+          <span><strong>{row.title || `Title unavailable · ${row.id.slice(-8)}`}</strong>
             <small>{mode === "sessions" && `${project?.name ?? row.project} · `}{clientNames[row.client]}
               {time && <> · <time dateTime={time.dateTime}>{time.label}</time></>}
               {project?.detail && ` · ${project.detail}`}
@@ -138,7 +142,7 @@ export function WatcherSources({ folders, value, set }: { folders: WatcherReadFo
           return picks.map(({ id, project, entire }) => {
             const name = labels.get(project)?.name ?? project;
             const title = current?.[source].find((session) => ("sessionId" in session ? session.sessionId : session.threadId) === id)?.title;
-            return <li key={source + ":" + id}>{entire ? name : title || `Session · ${id.slice(-8)}`} · {clientNames[source]}
+            return <li key={source + ":" + id}>{entire ? name : title || `Title unavailable · ${id.slice(-8)}`} · {clientNames[source]}
               {entire ? " · Entire project" : ` · ${name}`}</li>;
           });
         })}

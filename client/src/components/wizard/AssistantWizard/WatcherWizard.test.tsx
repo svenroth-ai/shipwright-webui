@@ -134,7 +134,7 @@ it("searches scoped sources and confirms replacements without losing the other c
   render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><TestPicker /></MemoryRouter></QueryClientProvider>);
   const first = await screen.findByRole("checkbox", { name: /Planning.*56789abc/ });
   expect(screen.getByRole("checkbox", { name: /Planning.*56789fed/ })).toBeVisible();
-  fireEvent.click(screen.getByRole("checkbox", { name: /Unnamed session.*56789fed/ }));
+  fireEvent.click(screen.getByRole("checkbox", { name: /Title unavailable.*56789fed/ }));
   fireEvent.click(first);
   expect(screen.getByText(/replaces your whole-project selection/)).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
@@ -154,7 +154,7 @@ it("searches scoped sources and confirms replacements without losing the other c
   expect(selection().claude.sessions[0]).not.toHaveProperty("title");
   expect(calls.some(({ init }) => JSON.parse(String(init?.body ?? "{}")).session === sessionId)).toBe(true);
   expect(screen.getByText("The source list is incomplete.")).toBeVisible();
-  fireEvent.click(screen.getByRole("button", { name: "Check again" }));
+  fireEvent.click(screen.getByRole("button", { name: "Refresh sessions" }));
   fireEvent.click(screen.getByText("Review selection (2)"));
   fireEvent.click(screen.getByRole("button", { name: "Clear selection" }));
   expect(selection()).toEqual({ claude: { mode: "none" }, codex: { mode: "none" } });

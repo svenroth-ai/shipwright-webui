@@ -1,6 +1,7 @@
 import { useId } from "react";
 import type { OnboardingView } from "../../lib/assistantWizardApi";
 import { OrgSetupHelp } from "./OrgSetupHelp";
+import { AssistantFormGroup } from "./assistant/AssistantFormGroup";
 
 interface Props {
   projects: OnboardingView["projects"];
@@ -12,8 +13,7 @@ interface Props {
 
 export function OrgProjectFolders({ projects, selected, setSelected, folders, setFolders }: Props) {
   const id = useId();
-  return <fieldset className="org-fieldset">
-    <legend>Projects eligible for observation (optional)</legend>
+  return <AssistantFormGroup className="org-fieldset" title="Projects eligible for observation (optional)">
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
       <p className="org-muted">Choose registered projects or enter local project folders. Each assistant still needs its own read-folder approval and observation selection.</p>
       <OrgSetupHelp topic="project eligibility">
@@ -30,5 +30,5 @@ export function OrgProjectFolders({ projects, selected, setSelected, folders, se
     <p className="org-meta" id={id + "-hint"}>Enter one full folder path per line, for example <code>C:/Projects/Shipwright</code> or <code>/home/sam/projects/shipwright</code>.</p>
     <textarea className="org-control" id={id} aria-describedby={id + "-hint"} value={folders}
       onChange={(event) => setFolders(event.target.value)} />
-  </fieldset>;
+  </AssistantFormGroup>;
 }

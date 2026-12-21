@@ -5,6 +5,30 @@
  * `.org-page` to avoid colliding with other `.badge` / `.switch` classes.
  */
 
+/* Keep the deck visible between these groups on tablet and desktop. */
+.org-page .org-ground :is(.org-panel, .org-note) {
+  background: rgb(53 45 37 / .76);
+  border-color: rgb(255 255 255 / .34);
+}
+.org-page .org-ground .org-note { color: #fff; }
+.org-page .org-ground .org-note[role="alert"] { color: #ffd1ca; }
+
+/* Board-like reading surfaces on top of the dark grouping. */
+.org-page .org-ground .org-card {
+  --color-surface: #fcfbf8;
+  --color-text: #1c1917;
+  --color-muted: #57534e;
+  --color-border: #ccc4ba;
+  background: var(--color-surface);
+  color: var(--color-text);
+  border-color: var(--color-border);
+}
+.org-page .org-ground .org-card:has(> .org-form[data-leadwright-form]) { background: #292622; }
+.org-page a.ax-node.org-card:hover { background: #f3eee6; border-color: #75695d; box-shadow: none; }
+.org-page .org-ground .org-phone-tools { --color-surface: #fcfbf8; --color-text: #1c1917; --color-border: #ccc4ba; }
+.org-page .org-ground .nm2 a { color: #1c1917; }
+.org-page .org-ground .nm2 a:hover { text-decoration: underline; }
+
 /* ── org chart: a tree from reports_to under the operator, on the panel ──── */
 .org-page .ax-tree { padding: 8px 0 12px; overflow-x: auto; --ax-line: rgba(255, 255, 255, .55); }
 .org-page .ax-you {
@@ -31,12 +55,11 @@
 .org-page .ax-tree li:first-child::after { border-radius: 4px 0 0 0; }
 .org-page .ax-tree ul::before { content: ""; position: absolute; top: 0; left: 50%; width: 0; height: 20px; border-left: 2px solid var(--ax-line); }
 .org-page .ax-node { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 192px; padding: 12px; text-decoration: none; }
-.org-page a.ax-node:hover { border-color: #1c1917; box-shadow: 0 0 0 2px #1c1917; }
 .org-page .ax-node:focus-visible { outline: 3px solid rgba(255, 255, 255, .85); outline-offset: 2px; }
 .org-page .ax-node-h b, .org-page .ax-you b { font-weight: 600; }
 .org-page .ax-node-m { display: flex; flex-wrap: wrap; gap: 8px; }
 .org-page .ax-node-l.is-warn { color: #93370d; }
-.org-page .ax-node.is-off { border-style: dashed; background: #e7e5e4; }
+.org-page .org-ground .ax-node.is-off { border-style: dashed; background: #efebe5; }
 .org-page .org-chart-empty { margin: 16px 0 0; text-align: center; color: rgba(255, 255, 255, .7); font-size: 14px; }
 html[data-width="compact"] .org-page .ax-tree { overflow-x: visible; }
 html[data-width="compact"] .org-page .ax-you { max-width: none; }

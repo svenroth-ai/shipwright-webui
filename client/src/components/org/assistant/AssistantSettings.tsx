@@ -5,7 +5,7 @@
  * gets WU 6's "Trust its approvals" switch (`AssistantTrust`).
  *
  * WU 9B (AS-14): each row's Edit opens the same wizard step as a dialog
- * (`SettingsEditDialog`); "Wakes" and "Hands on" share one dialog, as they
+ * (`SettingsEditDialog`); "Runs" and "Delivers" share one dialog, as they
  * share one Leadwright group (wake-output), and so do "Reads" and "Writes"
  * (roots). Status follows mockup 07 marker 3 instead of an Edit: inline
  * "Make inactive" / "Make active" and "Archive…" (asks once; an archived
@@ -49,12 +49,12 @@ function rootsText(roots: string[], none: string): string {
 
 const STAGES = ["watches", "proposes", "acts"] as const;
 
-function Row({ label, value, edit, onEdit, muted = false }: { label: string; value: ReactNode; edit?: string; onEdit?: () => void; muted?: boolean }) {
+function Row({ label, value, edit, editLabel, onEdit, muted = false }: { label: string; value: ReactNode; edit?: string; editLabel?: string; onEdit?: () => void; muted?: boolean }) {
   return (
     <div className="assistant-setting" data-testid="assistant-setting" data-setting={label}>
       <span className="assistant-setting-label">{label}</span>
       <div className={`assistant-setting-value${muted ? " org-muted" : ""}`}>{value}</div>
-      {edit !== undefined && onEdit !== undefined && <EditButton ariaLabel={`Edit ${edit}`} testId={`assistant-edit-${edit.replace(/\s+/g, "-")}`} onClick={onEdit} />}
+      {edit !== undefined && onEdit !== undefined && <EditButton ariaLabel={editLabel ?? `Edit ${edit}`} testId={`assistant-edit-${edit.replace(/\s+/g, "-")}`} onClick={onEdit} />}
     </div>
   );
 }
@@ -90,11 +90,16 @@ function StageSwitch({ view }: { view: AssistantPageView }) {
         <SegmentedControl
           label="Stage"
           testId="assistant-stage"
+          className="assistant-stage"
           manual
           disabled={save.isPending}
           value={view.stage}
           onChange={pick}
-          options={STAGES.map((stage) => ({ value: stage, label: pending === stage ? `${stage}…` : stage, testId: `assistant-stage-${stage}` }))}
+          options={STAGES.map((stage) => ({
+            value: stage,
+            label: <>{stage === view.stage && <span className="assistant-stage-check" aria-hidden="true">✓</span>}{pending === stage ? `${stage}…` : stage}</>,
+            testId: `assistant-stage-${stage}`,
+          }))}
         />
       </span>
       {confirming !== null ? (
@@ -177,8 +182,8 @@ export function AssistantSettings({ view }: { view: AssistantPageView }) {
   return (
     <Sheet title="Settings" caption="each Edit opens that wizard step" testId="assistant-settings" rows="settings-rows">
       <Row label="Reports to" value={view.reportsTo?.name ?? "You"} edit="reports to" onEdit={open("reporting")} />
-      <Row label="Wakes" value={wakeText(view.wake)} edit="wakes" onEdit={open("wake-output")} />
-      <Row label="Hands on" value={<b>{view.output}</b>} edit="hands on" onEdit={open("wake-output")} />
+      <Row label="Runs" value={wakeText(view.wake)} edit="wakes" editLabel="Edit when it runs" onEdit={open("wake-output")} />
+      <Row label="Delivers" value={<b>{view.output}</b>} edit="hands on" editLabel="Edit what it delivers" onEdit={open("wake-output")} />
       <Row
         label="Approved by"
         value={

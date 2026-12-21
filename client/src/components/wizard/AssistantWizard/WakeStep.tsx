@@ -10,6 +10,7 @@
 import { WizardStep } from "./WizardStep";
 import type { AssistantWizardAction, AssistantWizardAnswers } from "./assistantWizardState";
 import { useWakeOptions } from "./useAssistantWizardQueries";
+import { AssistantFormGroup } from "../../org/assistant/AssistantFormGroup";
 import { ApproverField, OutputField, StageField, WakeFields } from "./wizardFields";
 
 export function WakeStep({ answers, dispatch }: { answers: AssistantWizardAnswers; dispatch: (a: AssistantWizardAction) => void }) {
@@ -22,22 +23,23 @@ export function WakeStep({ answers, dispatch }: { answers: AssistantWizardAnswer
     <WizardStep
       step={3}
       testId="assistant-wizard-step-wake"
-      question="When does it wake, what does it hand on, who approves?"
+      question="When does it run, what does it deliver, and who approves?"
       onBack={() => dispatch({ t: "back" })}
       onNext={() => dispatch({ t: "next" })}
       nextDisabled={!canNext}
-      blocker={!wakeOk ? "Pick the event that wakes it." : "Say what it hands on."}
+      blocker={!wakeOk ? "Pick the event that starts it." : "Name what it delivers."}
     >
       <WakeFields answers={answers} set={set} options={options} />
 
-      <fieldset className="aw-fs">
-        <legend>Hands on</legend>
+      <AssistantFormGroup className="aw-fs" title="What it delivers">
         <OutputField answers={answers} set={set} />
+      </AssistantFormGroup>
+      <AssistantFormGroup className="aw-fs" title="Stage and approval">
         <StageField answers={answers} set={set} />
         <p className="aw-muted">New assistants start in watches; you may start higher.</p>
         <ApproverField answers={answers} set={set} />
         <p className="aw-muted">In watches nobody approves: it only reads and learns. An output counts once approved.</p>
-      </fieldset>
+      </AssistantFormGroup>
     </WizardStep>
   );
 }

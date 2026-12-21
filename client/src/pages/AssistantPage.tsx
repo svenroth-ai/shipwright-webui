@@ -127,7 +127,7 @@ export default function AssistantPage() {
   const [panel, setPanel] = useState<HTMLElement | null>(null);
 
   return (
-    <div className="flex h-full flex-col bg-[var(--color-bg)]" data-testid="assistant-page">
+    <div className="assistant-page flex h-full flex-col bg-[var(--color-bg)]" data-testid="assistant-page">
       <PageHead
         title={page.data?.name ?? known?.name ?? "Assistant"}
         sub={page.data ? subline(page.data) : undefined}

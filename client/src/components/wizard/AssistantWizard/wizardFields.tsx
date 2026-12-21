@@ -6,6 +6,7 @@
  * keeps its own copy of the answers and the wizard keeps its reducer.
  */
 import { useState } from "react";
+import { AssistantFormGroup } from "../../org/assistant/AssistantFormGroup";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { useProjects } from "../../../hooks/useProjects";
 import { WrappedSelect } from "../../common/WrappedSelect";
@@ -48,8 +49,7 @@ export function WakeFields({
   const eventLabel = pickedOption ? `${pickedOption.label}${pickedOption.sourceStatus === "inactive" ? " (wakes on an inactive assistant)" : ""}` : picked?.label;
   const keepLabel = currentCron ? `Keep the current schedule (${currentCron})` : undefined;
   return (
-    <fieldset className="aw-fs">
-      <legend>Wakes</legend>
+    <AssistantFormGroup className="aw-fs" title="When it runs">
       <label className="aw-row">
         <input type="radio" name="aw-wake" data-testid="assistant-wizard-wake-schedule" checked={answers.wakeKind === "schedule"} onChange={() => set({ wakeKind: "schedule" })} />
         <span>On a schedule</span>
@@ -106,7 +106,7 @@ export function WakeFields({
           {wizardErrorText(options.error)} A schedule still works.
         </p>
       ) : null}
-    </fieldset>
+    </AssistantFormGroup>
   );
 }
 
@@ -115,7 +115,7 @@ export function OutputField({ answers, set }: { answers: AssistantWizardAnswers;
   return (
     <>
       <label className="aw-label" htmlFor="assistant-wizard-output">
-        Output (the one thing it hands on)
+        Output name
       </label>
       <input
         id="assistant-wizard-output"
@@ -207,8 +207,7 @@ export function RootsFields({ answers, set, readOnly = false }: { answers: Assis
   };
   return (
     <>
-      <fieldset className="org-fieldset min-w-0" data-testid="assistant-read-folders">
-        <legend>Allowed read folders</legend>
+      <AssistantFormGroup className="org-fieldset min-w-0" data-testid="assistant-read-folders" title="Allowed read folders">
         <p className="org-muted">{readOnly ? "Add the folders your watcher may read."
           : "Choose each external folder this assistant may read. With no folders, it has no external read access from this list. Selecting a source later grants no folders."}</p>
         <ul className="grid min-w-0 gap-2">
@@ -237,7 +236,7 @@ export function RootsFields({ answers, set, readOnly = false }: { answers: Assis
         </div>
         {folders.some((folder) => answers.protectedReadRoots.includes(folder)) &&
           <p className="org-meta">For observation, approve the exact project or worktree folder.{!readOnly && " Acts can observe approved sources but cannot directly read their synced files."}</p>}
-      </fieldset>
+      </AssistantFormGroup>
       {!readOnly && <><label className="aw-label" htmlFor="assistant-wizard-write-roots">
         May write (one absolute folder per line)
       </label>

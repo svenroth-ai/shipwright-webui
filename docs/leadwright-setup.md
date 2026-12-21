@@ -99,6 +99,8 @@ loading the current profile.
 
 ## Start with a watcher
 
+Use **Refresh sessions** in the watcher’s Sources step or in an existing assistant’s observation editor to fetch the latest list with the same folder permissions. Your selections stay in place. The list only covers allowed folders. A title can be unavailable if the session moved to a different project or its current folder could not be verified.
+
 After setup, open **Org** from the sidebar, **More** on mobile, or the command palette. Select **Create the first assistant** or **New assistant**, then **Create a watcher**.
 
 1. **Access.** Allow the folders the watcher may read. Give separate approval for any protected folder it needs.

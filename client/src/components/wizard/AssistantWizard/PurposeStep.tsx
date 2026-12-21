@@ -1,7 +1,7 @@
 import { BookOpen, Eye, Sparkles, ChevronRight } from "lucide-react";
 
 export function PurposeStep({ start }: { start: (mode: "watcher" | "new" | "existing") => void }) {
-  return <div className="wz-left wz-block org-card aw-creator" data-testid="assistant-wizard-step-purpose">
+  return <div className="wz-left wz-block org-card aw-creator lw-task-form assistant-start" data-testid="assistant-wizard-step-purpose">
     <h1 className="wz-q">How would you like to start?</h1>
     <div className="ac-options">
       <button type="button" onClick={() => start("watcher")} data-testid="assistant-wizard-watcher">

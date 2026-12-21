@@ -32,7 +32,9 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
         { id: "studio-fixture", name: "Studio project", path: project },
       ] } }));
       await page.route("**/api/org/assistants/read-folder-check", (route) => route.fulfill({ json: { access: "protected" } }));
+      let catalogReads = 0;
       await page.route("**/api/org/assistants/watcher-sources", (route) => {
+        catalogReads++;
         const granted = route.request().postDataJSON().protectedReadRoots.includes(project);
         return route.fulfill({ json: {
           projects: granted ? [project] : [], protectedProjects: granted ? [project] : [], incomplete: false,
@@ -61,8 +63,12 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
       await expect(org).toHaveCount(0);
       await page.goto("/org");
       await page.getByRole("radio", { name: /Local only/ }).check();
+      const setup = page.getByTestId("org-page-not-installed");
+      await expect(setup.locator(".org-card")).toHaveCSS("background-color", "rgb(41, 38, 34)");
+      await shot("setup-org");
       await page.getByRole("button", { name: "Set up Leadwright", exact: true }).click();
       await expect(page.getByRole("heading", { name: "Welcome to Org" })).toBeVisible();
+      await expect(page.getByTestId("org-first-assistant-panel").locator(".org-card")).toHaveCSS("background-color", "rgb(252, 251, 248)");
       await shot("empty-org");
       await page.goto(compact ? "/more" : "/projects");
       await expect(org).toBeVisible();
@@ -75,7 +81,9 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
       await org.click();
       await page.getByTestId("org-first-assistant-link").click();
       await expect(page.getByText("How would you like to start?")).toBeVisible();
-      if (compact) await expect(page.locator(".assistant-wizard-page .org-ground")).toHaveCSS("background-color", "rgb(35, 33, 30)");
+      await expect(page.locator(".assistant-wizard-page .org-ground")).toHaveCSS("background-color", compact ? "rgb(35, 33, 30)" : "rgba(0, 0, 0, 0.1)");
+      if (!touch) await page.mouse.move(0, 0);
+      await expect(page.getByRole("button", { name: /Create a watcher/ })).toHaveCSS("background-color", "rgb(255, 255, 255)");
       await shot("start");
       const watcher = page.getByRole("button", { name: /Create a watcher/ });
       if (touch) await watcher.tap();
@@ -110,6 +118,14 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
       await expect(sources.getByText("Development review")).toHaveCount(0);
       await expect(sources.getByRole("checkbox", { name: /Release checklist/ })).toBeChecked();
       await search.fill("");
+      const beforeRefresh = catalogReads;
+      await sources.getByRole("button", { name: "Refresh sessions" }).click();
+      await expect.poll(() => catalogReads).toBe(beforeRefresh + 1);
+      await expect(sources.getByRole("checkbox", { name: /Release checklist/ })).toBeChecked();
+      await expect(sources).toHaveCSS("background-color", "rgb(237, 234, 231)");
+      await expect(sources.getByText("Choose the sessions it can learn from.")).toHaveCSS("color", "rgb(68, 64, 60)");
+      await expect(sources.getByRole("radio", { name: "Sessions", checked: true })).toHaveCSS("background-color", "rgb(255, 255, 255)");
+      await expect(sources.getByRole("radio", { name: "Entire projects", checked: false })).toHaveCSS("color", "rgb(68, 64, 60)");
       await shot("sources");
       if (compact) {
         await page.setViewportSize({ width, height: 480 });
@@ -121,6 +137,9 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
         await page.setViewportSize({ width, height });
       }
       await sources.getByRole("radio", { name: "Entire projects" }).click();
+      await expect(sources.getByRole("radio", { name: "Entire projects", checked: true })).toHaveCSS("background-color", "rgb(255, 255, 255)");
+      await expect(sources.getByRole("radio", { name: "Sessions", checked: false })).toHaveCSS("color", "rgb(68, 64, 60)");
+      await shot("projects-mode");
       await sources.getByRole("combobox", { name: "Filter by client" }).selectOption("codex");
       await sources.getByRole("checkbox", { name: /Studio project/ }).click();
       const sourceApproval = page.getByRole("dialog", { name: "Confirm source change" });
@@ -145,7 +164,7 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
       await nextButton.click();
       const place = page.getByTestId("assistant-wizard-step-place");
       await place.getByLabel("Name", { exact: true }).fill("Release watcher");
-      await expect(place.getByLabel(/Weekly budget in USD/)).toHaveCSS("background-color", "rgb(24, 23, 21)");
+      await expect(place.getByLabel(/Weekly budget in USD/)).toHaveCSS("background-color", "rgb(255, 255, 255)");
       await expect(place.getByLabel(/used in folder names/)).toBeHidden();
       await place.getByText("Folder identifier", { exact: true }).click();
       await expect(place.getByLabel(/used in folder names/)).toHaveValue("release-watcher");

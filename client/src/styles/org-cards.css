@@ -41,7 +41,7 @@ html[data-width="compact"] .org-page .rcard2 .ctl { flex-basis: 100%; padding-le
 
 /* FR-04.41's beat-register finding under the Now line. */
 .org-page .register-finding { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; padding: 8px 12px; border-radius: 8px; }
-.org-page .register-finding.attn { border: 1px solid #fedf89; background: #fffaeb; color: #93370d; }
+.org-page .register-finding.attn { border: 1px solid #d6d3d1; background: #f5f5f4; color: #93370d; }
 .org-page .register-finding.muted { border: 1px solid #e7e5e4; background: #f5f5f4; color: #57534e; }
 .org-page .register-finding-error { flex: 1 0 100%; font-size: 12px; color: #b42318; }
 
@@ -74,4 +74,4 @@ html[data-input="touch"] .org-page .stat .k { font-size: 13px; }
 .org-page .thread-line + .thread-line { margin-top: 4px; }
 .org-page .thread-label { flex: none; width: 20px; text-align: center; font-weight: 600; color: #6f6862; }
 .org-page .thread-text { min-width: 0; color: #44403c; white-space: pre-wrap; overflow-wrap: anywhere; }
-.org-page .thread-open { display: inline-block; margin: 4px 0 0 28px; padding: 4px 8px; border-radius: 999px; background: #fffaeb; color: #93370d; font-size: 12px; font-weight: 600; }
+.org-page .thread-open { display: inline-block; margin: 4px 0 0 28px; padding: 4px 8px; border-radius: 999px; background: #efebe5; color: #93370d; font-size: 12px; font-weight: 600; }

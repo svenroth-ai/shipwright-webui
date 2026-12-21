@@ -34,6 +34,7 @@ import { useReturnFocus } from "../../common/useReturnFocus";
 import { useWakeOptions } from "../../wizard/AssistantWizard/useAssistantWizardQueries";
 import { ApproverField, BudgetField, OutputField, RootsFields, WakeFields } from "../../wizard/AssistantWizard/wizardFields";
 import { isBudgetModel, type AssistantWizardAnswers } from "../../wizard/AssistantWizard/assistantWizardState";
+import { AssistantFormGroup } from "./AssistantFormGroup";
 import { answersFromSnapshot, changeFor, currentCron, snapshotLines } from "./assistantEditState";
 import "../../wizard/IntentWizard/intent-wizard.css";
 import "../../wizard/IntentWizard/intent-wizard-panels.css";
@@ -106,14 +107,15 @@ export function EditDialogFrame({ title, testId, onClose, children, footer, fit 
       title={title}
       subtitle={fit ? "" : "Saved through Leadwright."}
       fit={fit}
-      className="shared-select-fields fixed left-1/2 top-1/2 z-50 flex max-h-[90vh] w-[min(640px,94vw,var(--safe-w))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[var(--radius-card,12px)] bg-[var(--color-surface,#ffffff)] shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))]"
+      sheetClassName="lw-task-form"
+      className="shared-select-fields lw-task-form fixed left-1/2 top-1/2 z-50 flex max-h-[90vh] w-[min(640px,94vw,var(--safe-w))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[var(--radius-card,12px)] bg-[var(--color-surface,#ffffff)] shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))]"
       header={<DialogHeader title={title} description={fit ? "" : "Saved through Leadwright."} />}
     >
       <form className="flex min-h-0 flex-1 flex-col" onSubmit={(e) => e.preventDefault()}>
         <div className="flex min-h-0 flex-1 flex-col">
           <ModalScrollBody className="max-h-full gap-2">{children}</ModalScrollBody>
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--color-border,#e0dbd4)] px-4 py-3">{footer}</div>
+        <div className="lw-task-form-footer flex flex-wrap items-center justify-end gap-2 border-t border-[var(--color-border,#e0dbd4)] px-4 py-3">{footer}</div>
       </form>
     </FormDialog>
   );
@@ -140,7 +142,7 @@ export function SaveButtons({ onCancel, onSave, disabled, pending, label = "Save
 }
 
 const TITLES: Record<SettingsGroup, string> = {
-  "wake-output": "When it wakes and what it hands on",
+  "wake-output": "When it runs and what it delivers",
   approver: "Who approves its output",
   roots: "What it may read and write",
   budget: "Its weekly budget",
@@ -177,10 +179,9 @@ export function SettingsEditDialog({ group, view, onClose }: { group: SettingsGr
       fields = (
         <>
           <WakeFields answers={answers} set={set} options={options} currentCron={currentCron(base)} wrapSelectedLabels />
-          <fieldset className="aw-fs">
-            <legend>Hands on</legend>
+          <AssistantFormGroup className="aw-fs" title="What it delivers">
             <OutputField answers={answers} set={set} />
-          </fieldset>
+          </AssistantFormGroup>
         </>
       );
       break;
