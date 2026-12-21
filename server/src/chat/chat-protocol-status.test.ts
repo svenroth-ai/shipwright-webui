@@ -85,6 +85,23 @@ describe("chat-protocol: background list, activity and ignored lines", () => {
   });
 });
 
+describe("chat-protocol: final and unknown task status words (D-5)", () => {
+  it("a notification with a status word we do not know ends the task as stopped; the other lines keep running", () => { // @covers FR-01.86
+    expect(parse({ type: "system", subtype: "task_notification", task_id: "a1", status: "timed_out" })).toMatchObject({ kind: "task", patch: { status: "stopped" } });
+    expect(parse({ type: "system", subtype: "task_updated", task_id: "a1", patch: { status: "timed_out" } })).toMatchObject({ kind: "task", patch: { status: "running" } });
+    expect(parse({ type: "system", subtype: "task_started", task_id: "a1", description: "x", status: "timed_out" })).toMatchObject({ kind: "task" });
+  });
+});
+
+describe("chat-protocol: damaged Remote Control lines carry no sample (D-3)", () => {
+  it("a bridge_state without a usable state and a control_response without a response give the reason only", () => { // @covers FR-01.86
+    const bridge = parse({ type: "system", subtype: "bridge_state", session_url: "https://claude.ai/code/session_FIXTURE" });
+    expect(bridge).toEqual({ kind: "diagnostic", reason: "bridge_state without state", sample: "" });
+    const resp = parse({ type: "control_response", request_id: "rc-1", error: "https://claude.ai/code/session_FIXTURE" });
+    expect(JSON.stringify(resp)).not.toContain("claude.ai");
+  });
+});
+
 describe("chat-protocol: Remote Control lines", () => {
   // The request and its answer are byte-exact against what the CLI accepted (measured on 2.1.353; see the live contract test).
   it("encodes the remote_control request, on and off, as one LF-terminated line", () => { // @covers FR-01.86

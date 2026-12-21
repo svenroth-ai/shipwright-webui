@@ -58,7 +58,7 @@ describe("chat-session: tasks (E-3, R-10)", () => {
     expect(tool(s, "toolu_a").task?.status).toBe("running");
     expect(s.meta().background).toHaveLength(1);
     s.end("closed");
-    expect(tool(s, "toolu_a").task?.status).toBe("stopped");
+    expect(tool(s, "toolu_a")).toMatchObject({ status: "done", task: { status: "stopped" } }); // D-6: the item is settled with its task
     expect(s.meta().background).toEqual([]);
     feedJson(s, { type: "system", subtype: "task_updated", task_id: "k1", patch: { status: "completed" } }); // the link is gone with the session
     expect(tool(s, "toolu_a").task?.status).toBe("stopped");
@@ -123,6 +123,13 @@ describe("chat-session: background list and activity (E-3, AC 10, AC 11)", () =>
     s.setStatus("idle"); // the turn ended without a result line reaching us
     s.feed({ kind: "init", model: "m", permissionMode: "default", sessionId: "s", capabilities: null });
     expect(s.meta().activity).toBeNull();
+  });
+
+  it("a damaged bridge_state line with an address makes no notice that contains it (D-3)", () => { // @covers FR-01.86
+    const s = new ChatSession("t1");
+    feedJson(s, { type: "system", subtype: "bridge_state", session_url: "https://claude.ai/code/session_FIXTURE" });
+    expect(JSON.stringify(s.items)).not.toContain("claude.ai");
+    expect(JSON.stringify(s.meta())).not.toContain("claude.ai");
   });
 
   it("an unchanged background list or activity sends no frame", () => { // @covers FR-01.86

@@ -26,7 +26,7 @@ export interface RemoteView { state: RemoteState; url: string | null; detail?: s
 export const REMOTE_WAIT_MS = 30_000;
 const ID_PREFIX = "rc-";
 const DETAIL_CHARS = 200;
-/** Reasons that take the task away from the chat: its wish and state go with it (R-3). */
+/** Reasons that take the task away from the chat: its state and an on-wish go with it, an explicit off-wish stays (R-3, D-4). */
 const TAKEN_AWAY: readonly ChatEndReason[] = ["task_closed", "view_switched", "task_taken"];
 
 /** The session address, or null: `https:` and the host exactly `claude.ai` (a port is refused), no user name or password (R-6). */
@@ -61,7 +61,9 @@ interface Rec {
   eff: boolean;
   /** The current on-request ran out of time; a late answer and a late `connected` of the same request are still accepted. */
   timedOut: boolean;
-  /** A switch-off was refused. */
+  /** The current switch-off was written and has not been answered. */
+  offPending: boolean;
+  /** A switch-off was refused, did not get an answer in time, or could not be written. */
   offRefused: boolean;
   /** When the current wait for `connected` began. */
   since: number;
@@ -89,6 +91,10 @@ export class ChatRemote {
       r.state = "failed";
       r.timedOut = true;
       r.detail = "Claude Code did not answer.";
+    } else if (r.state === "off" && r.offPending && this.now() - r.since >= REMOTE_WAIT_MS) {
+      r.state = "failed"; // the switch-off was never confirmed: the bridge may still be up (D-2)
+      r.offRefused = true;
+      r.detail = "Claude Code did not confirm switching off.";
     }
   }
 
@@ -104,7 +110,7 @@ export class ChatRemote {
   /** The user's switch. With a process it writes the request; without one it only stores the wish. */
   set(taskId: string, enabled: boolean): RemoteView {
     let r = this.recs.get(taskId);
-    if (r === undefined) this.recs.set(taskId, (r = { wish: null, state: "off", url: null, requestId: null, dir: "on", answered: false, held: null, eff: false, timedOut: false, offRefused: false, epoch: null, since: this.now(), write: null }));
+    if (r === undefined) this.recs.set(taskId, (r = { wish: null, state: "off", url: null, requestId: null, dir: "on", answered: false, held: null, eff: false, timedOut: false, offRefused: false, offPending: false, epoch: null, since: this.now(), write: null }));
     r.wish = enabled;
     r.eff = enabled;
     if (!enabled) {
@@ -124,7 +130,7 @@ export class ChatRemote {
   attach(taskId: string, write: (line: string) => void, setting?: boolean): void {
     if (setting !== undefined) this.setting = setting;
     let r = this.recs.get(taskId);
-    if (r === undefined) this.recs.set(taskId, (r = { wish: null, state: "off", url: null, requestId: null, dir: "on", answered: false, held: null, eff: false, timedOut: false, offRefused: false, epoch: null, since: this.now(), write }));
+    if (r === undefined) this.recs.set(taskId, (r = { wish: null, state: "off", url: null, requestId: null, dir: "on", answered: false, held: null, eff: false, timedOut: false, offRefused: false, offPending: false, epoch: null, since: this.now(), write }));
     r.write = write;
     r.state = "off";
     r.url = null;
@@ -148,11 +154,14 @@ export class ChatRemote {
     r.url = null;
     r.detail = undefined;
     r.state = enabled ? "connecting" : "off";
+    r.offPending = !enabled;
     try {
       r.write?.(encodeRemoteControl(id, enabled));
     } catch {
       r.requestId = null;
+      r.offPending = false;
       r.state = "failed";
+      r.offRefused = !enabled; // a switch-off that could not be written leaves the bridge as it was (D-2)
       r.detail = "Claude Code could not be reached.";
     }
   }
@@ -170,12 +179,21 @@ export class ChatRemote {
   }
 
   private onAnswer(r: Rec, ev: Extract<CliEvent, { kind: "control_response" }>): void {
+    const offAnswer = r.dir === "off" && r.offPending;
+    if (offAnswer) r.offPending = false;
+    if (ev.ok && offAnswer) { // the switch-off was confirmed, in time or late
+      r.state = "off";
+      r.offRefused = false;
+      r.url = null;
+      r.detail = undefined;
+      return;
+    }
     if (!ev.ok) {
       r.state = "failed";
       r.url = null;
       r.offRefused = r.dir === "off";
       r.timedOut = false;
-      r.detail = clip(ev.error ?? "Claude Code did not accept the change.", DETAIL_CHARS); // a rejected switch-off too (R-4)
+      r.detail = clip((ev.error ?? "Claude Code did not accept the change.").replace(/https?:\/\/\S+/gi, "[address]"), DETAIL_CHARS); // the CLI's text may quote the session address (R-6, D-3); a rejected switch-off too (R-4)
       return;
     }
     const late = r.state === "failed" && r.timedOut && r.dir === "on"; // a slow connection: the same request, still current
@@ -219,6 +237,7 @@ export class ChatRemote {
     r.write = null;
     r.requestId = null;
     r.held = null;
+    r.offPending = false;
     r.timedOut = false;
     r.offRefused = false;
     r.epoch = null;
@@ -229,7 +248,18 @@ export class ChatRemote {
 
   /** The chat of the task ended for `reason`: when that takes the task away from the chat, wish and state go too (R-3). */
   endTask(taskId: string, reason: ChatEndReason): void {
-    if (TAKEN_AWAY.includes(reason)) this.recs.delete(taskId);
+    if (!TAKEN_AWAY.includes(reason)) return;
+    const r = this.recs.get(taskId);
+    if (r?.wish !== false) { this.recs.delete(taskId); return; }
+    // An explicit switch-off of THIS task outlives the chat: the setting must not switch it on again at the next spawn (D-4).
+    r.state = "off";
+    r.url = null;
+    r.detail = undefined;
+    r.requestId = null;
+    r.offPending = false;
+    r.offRefused = false;
+    r.timedOut = false;
+    r.held = null;
   }
 
   /** The chat setting was switched away from chat: every wish and state go (R-3). */

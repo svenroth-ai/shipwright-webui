@@ -24,11 +24,12 @@ export class RemoteTurn {
   }
 
   /**
-   * True when the user line is a message from another device: its uuid was announced AND its text is not one a local
-   * message still waits for (a CLI that one day announces stdin messages too must not break local sending, R-7).
+   * True when the user line is a message from another device: its uuid was announced, and that alone decides (the text is
+   * never consulted: a phone message that says "yes" must not be taken for a local "yes"). A CLI that one day announces stdin
+   * messages too is caught by the live contract test.
    */
-  takes(ev: Extract<CliEvent, { kind: "user_replay" }>, waitsLocally: (text: string) => boolean): boolean {
-    if (ev.uuid === undefined || ev.text === null || !this.announced.has(ev.uuid) || waitsLocally(ev.text)) return false;
+  takes(ev: Extract<CliEvent, { kind: "user_replay" }>): boolean {
+    if (ev.uuid === undefined || ev.text === null || !this.announced.has(ev.uuid)) return false;
     this.active = true;
     return true;
   }

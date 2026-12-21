@@ -61,12 +61,15 @@ describe("a remote user message (E-4, R-7)", () => {
     expect(s.hasUnconfirmedSend()).toBe(false);
   });
 
-  it("an announced uuid whose text a local message still waits for takes the ledger path (a CLI that announces stdin messages too)", () => { // @covers FR-01.86
+  it("an announced uuid decides alone: a phone message with the text of a queued local message is shown as remote and confirms nothing (D-1)", () => { // @covers FR-01.86
     const s = new ChatSession("t1");
-    s.addUserMessage("same text");
-    feed(s, life("u9", "queued"), INIT, userLine("u9", "same text"));
-    expect(users(s)).toHaveLength(1);
-    expect(users(s)[0]?.remote).toBeUndefined();
+    s.addUserMessage("yes");
+    feed(s, life("u9", "queued"), INIT, userLine("u9", "yes"));
+    expect(users(s).map((u) => [u.text, u.remote])).toEqual([["yes", undefined], ["yes", true]]);
+    expect(s.hasUnconfirmedSend()).toBe(true); // the local message waits for its own replay
+    feed(s, { type: "control_request", request_id: "r9", request: { subtype: "can_use_tool", tool_name: "Write", input: { file_path: "a.txt" }, tool_use_id: "toolu_r9" } });
+    expect(s.getItem("req:r9")).toMatchObject({ kind: "permission", remote: true });
+    feed(s, RESULT, life("u9", "completed"), INIT, userLine("local-own", "yes"), RESULT);
     expect(s.hasUnconfirmedSend()).toBe(false);
   });
 

@@ -47,7 +47,7 @@ export class SessionStatus {
    * info without the line's content; anything else (a damaged line, an unknown request) stays a warning with a short sample (R-13).
    */
   noticeFor(reason: string, sample: string): { text: string; level: "info" | "warn" } | null {
-    if (!STATUS_KIND.test(reason)) return { text: `The CLI sent something this version does not understand (${clip(reason, 80)}): ${clip(sample, 120)}`, level: "warn" };
+    if (!STATUS_KIND.test(reason)) return { text: `The CLI sent something this version does not understand (${clip(reason, 80)})${sample === "" ? "" : `: ${clip(sample, 120)}`}`, level: "warn" };
     const kind = clip(reason, 80);
     if (this.kinds.has(kind)) return null;
     if (this.kinds.size < MAX_KINDS) this.kinds.add(kind);
@@ -57,5 +57,5 @@ export class SessionStatus {
 
 /** The patches that stop every task still marked running (the session ended). */
 export function stoppedTaskPatches(items: readonly ChatItem[]): { id: string; patch: Partial<ChatItem> }[] {
-  return items.flatMap((i) => (i.kind === "tool" && i.task?.status === "running" ? [{ id: i.id, patch: { task: { ...i.task, status: "stopped" as const } } }] : []));
+  return items.flatMap((i) => (i.kind === "tool" && i.task?.status === "running" ? [{ id: i.id, patch: { task: { ...i.task, status: "stopped" as const }, ...(i.status === "running" ? { status: "done" as const } : {}) } }] : []));
 }

@@ -180,7 +180,6 @@ export class ChatSession {
   /** A user line the CLI printed, and the end of a turn: which message of ours it confirms (E-10). */
   userLine(replay: boolean, text: string | null): void { this.ledger.userLine(replay, text); }
   turnEnded(localCommand: string | null = null): void { this.ledger.turnEnded(localCommand); }
-  awaitsLocal(text: string): boolean { return this.ledger.awaits(text); }
 
   /** The `initialize` request that asks the CLI for its command list (E-1); its answer is read by the reducer. */
   requestCommands(): string { return encodeInitialize(this.cmds.ask()); }
@@ -280,7 +279,7 @@ export class ChatSession {
     if (this.status === "ended") return;
     this.expirePending();
     for (const i of this.items) {
-      if (i.kind === "tool" && i.status === "running") this.patch(i.id, { status: "error" });
+      if (i.kind === "tool" && i.status === "running" && i.task?.status !== "running") this.patch(i.id, { status: "error" }); // a running task is settled below
       if ((i.kind === "assistant_text" || i.kind === "thinking") && !i.done) this.patch(i.id, { done: true });
     }
     this.clearQueued();

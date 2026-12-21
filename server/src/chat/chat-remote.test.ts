@@ -251,6 +251,49 @@ describe("ChatRemote: waiting, exit, timeout and drops", () => {
     }
   });
 
+  it("an unanswered switch-off fails after the wait with mayBeLive; a late success answer sets off (D-2)", () => { // @covers FR-01.86
+    const s = setup();
+    s.remote.attach("t1", s.write);
+    s.remote.set("t1", true);
+    s.remote.set("t1", false);
+    expect(s.remote.view("t1")).toMatchObject({ state: "off", mayBeLive: false }); // pending: the row may show off
+    s.clock.t += REMOTE_WAIT_MS;
+    expect(s.remote.view("t1")).toMatchObject({ state: "failed", mayBeLive: true, detail: "Claude Code did not confirm switching off." });
+    s.remote.handle("t1", s.answer(s.lastId(), { session_url: undefined }));
+    expect(s.remote.view("t1")).toMatchObject({ state: "off", mayBeLive: false });
+  });
+
+  it("a write failure while switching off gives failed with mayBeLive (D-2)", () => { // @covers FR-01.86
+    const s = setup();
+    let broken = false;
+    s.remote.attach("t1", (l) => { if (broken) throw new Error("EPIPE"); s.write(l); });
+    s.remote.set("t1", true);
+    broken = true;
+    expect(s.remote.set("t1", false)).toMatchObject({ state: "failed", mayBeLive: true, detail: "Claude Code could not be reached." });
+  });
+
+  it("a refusal text that quotes an address shows [address] (D-3)", () => { // @covers FR-01.86
+    const s = setup();
+    s.remote.attach("t1", s.write);
+    s.remote.set("t1", true);
+    s.remote.handle("t1", parseCliLine(JSON.stringify({ type: "control_response", response: { subtype: "error", request_id: s.lastId(), error: "Cannot reach https://claude.ai/code/session_FIXTURE now" } })));
+    const v = s.remote.view("t1");
+    expect(v.detail).toBe("Cannot reach [address] now");
+    expect(JSON.stringify(v)).not.toContain("claude.ai");
+  });
+
+  it("an explicit switch-off survives the task being taken away: with the setting on, the next spawn writes no request (D-4)", () => { // @covers FR-01.86
+    const s = setup(true);
+    s.remote.attach("t1", s.write);
+    s.remote.set("t1", false);
+    s.remote.endTask("t1", "task_taken");
+    s.remote.onExit("t1");
+    const before = s.written.length;
+    s.remote.attach("t1", s.write);
+    expect(s.written).toHaveLength(before);
+    expect(s.remote.view("t1").state).toBe("off");
+  });
+
   it("a late line after a timeout is ignored when the request was superseded or the wish is off (C-1)", () => { // @covers FR-01.86
     const s = setup();
     s.remote.attach("t1", s.write);

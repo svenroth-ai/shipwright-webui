@@ -178,7 +178,7 @@ export class CliEventReducer {
       if (t && t.kind === "tool") this.s.setToolResult(t.id, r.content, r.isError);
     }
     if (ev.toolResults.length > 0) return;
-    if (this.remote.takes(ev, (t) => this.s.awaitsLocal(t))) this.s.add({ kind: "user", id: `u-${randomUUID()}`, text: (ev.text ?? "").slice(0, CHAT_LIMITS.textChars), ts: Date.now(), remote: true }); // from another device: no ledger (R-7)
+    if (this.remote.takes(ev)) this.s.add({ kind: "user", id: `u-${randomUUID()}`, text: (ev.text ?? "").slice(0, CHAT_LIMITS.textChars), ts: Date.now(), remote: true }); // from another device: no ledger (R-7)
     else this.s.userLine(ev.isReplay !== false, ev.text); // the CLI replays a user message when it starts on it (E-10)
   }
 

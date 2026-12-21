@@ -209,7 +209,7 @@ export function parseCliLine(line: string): CliEvent {
       return parseControlRequest(m, line);
     case "control_response": {
       const r = isObj(m.response) ? m.response : null;
-      if (r === null) return diag("control_response without response", line);
+      if (r === null) return { kind: "diagnostic", reason: "control_response without response", sample: "" }; // may quote a Remote Control request: never a sample (R-6)
       return { kind: "control_response", requestId: str(r.request_id) ?? "", ok: r.subtype === "success", response: isObj(r.response) ? r.response : null, error: str(r.error) };
     }
     case "result":

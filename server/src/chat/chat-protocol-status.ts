@@ -58,9 +58,10 @@ export function taskTypeOf(raw: unknown): ChatTaskType {
 }
 
 /** Status words of the CLI: completed and failed are final, killed/stopped/cancelled mean it was stopped, anything else is still running (R-11). */
-export function taskStatusOf(raw: unknown): ChatTaskStatus {
+export function taskStatusOf(raw: unknown, final = false): ChatTaskStatus {
   if (raw === "completed" || raw === "failed") return raw;
-  return raw === "killed" || raw === "stopped" || raw === "cancelled" ? "stopped" : "running";
+  if (raw === "killed" || raw === "stopped" || raw === "cancelled") return "stopped";
+  return final && raw !== "running" ? "stopped" : "running"; // a notification is a final line: a word we do not know ends the task (D-5)
 }
 
 function usageOf(u: unknown): Pick<CliTaskPatch, "toolUses" | "totalTokens" | "durationMs"> {
@@ -94,7 +95,7 @@ function parseTask(subtype: string, m: Json, line: string): CliStatusEvent {
     return { kind: "task", phase: "updated", taskId, toolUseId, patch: withDefined({ status: str(p.status) === null ? undefined : taskStatusOf(p.status), description: short(p.description) }) };
   }
   const summary = str(m.summary);
-  return { kind: "task", phase: "notification", taskId, toolUseId, patch: withDefined({ status: str(m.status) === null ? undefined : taskStatusOf(m.status), summary: summary === null ? undefined : clip(summary, CHAT_LIMITS.toolResultBytes), ...usageOf(m.usage) }) };
+  return { kind: "task", phase: "notification", taskId, toolUseId, patch: withDefined({ status: str(m.status) === null ? undefined : taskStatusOf(m.status, true), summary: summary === null ? undefined : clip(summary, CHAT_LIMITS.toolResultBytes), ...usageOf(m.usage) }) };
 }
 
 function parseBackground(m: Json, line: string): CliStatusEvent {
@@ -125,7 +126,7 @@ export function parseStatusSystem(subtype: string, m: Json, line: string): CliSt
       return parseBackground(m, line);
     case "bridge_state": {
       const state = str(m.state);
-      return state === null || state === "" ? bad("bridge_state without state", line) : { kind: "remote_state", state: clip(state, 40), epoch: count(m.bridge_epoch) ?? null };
+      return state === null || state === "" ? { kind: "diagnostic", reason: "bridge_state without state", sample: "" } : { kind: "remote_state", state: clip(state, 40), epoch: count(m.bridge_epoch) ?? null };
     }
     case "task_summary": {
       const detail = short(m.detail);
