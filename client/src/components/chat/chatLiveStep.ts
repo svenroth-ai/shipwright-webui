@@ -13,12 +13,14 @@ export const COMPACTING_TEXT = "Compacting the conversation";
 
 export function liveStep(items: ChatItem[], activity: string | null | undefined, compacting: boolean | undefined): string {
   if (compacting) return COMPACTING_TEXT;
+  let thinking = false;
   for (let n = items.length - 1; n >= 0; n--) {
     const i = items[n]!;
-    if (i.kind === "tool" && i.status === "running" && i.task === undefined) return liveToolLine(i);
-    if (i.kind === "thinking" && !i.done) return "Thinking";
+    if (i.kind === "tool" && i.status === "running" && i.task === undefined) return liveToolLine(i); // a running tool wins over any thinking
+    if (i.kind === "thinking" && !i.done) thinking = true;
     if (i.kind === "user") break; // nothing earlier than the message this turn answers
   }
+  if (thinking) return "Thinking";
   return activity ? activity : "Working";
 }
 

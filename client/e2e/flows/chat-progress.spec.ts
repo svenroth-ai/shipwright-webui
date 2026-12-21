@@ -31,12 +31,15 @@ test.describe("chat progress", () => {
       await noOverflow(page);
       const lines = await page.getByTestId("chat-working").evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight || "20")));
       expect(lines).toBeLessThanOrEqual(2); // one line (padding included)
-      const before = await page.getByTestId("chat-status-time").textContent();
+      const sec = (t: string | null) => { const [m, s] = (t ?? "0:00").split(":").map(Number); return (m ?? 0) * 60 + (s ?? 0); };
+      await expect(page.getByTestId("chat-status-time")).toHaveText(/^0:0[3-9]$/, { timeout: 10_000 }); // the turn has run a few seconds
+      const before = sec(await page.getByTestId("chat-status-time").textContent());
       await page.reload(); // a reload must not restart the clock
       await expect(page.getByTestId("chat-status-step")).toHaveText("Run npm test", { timeout: 15_000 });
-      const after = await page.getByTestId("chat-status-time").textContent();
-      const sec = (t: string | null) => { const [m, s] = (t ?? "0:00").split(":").map(Number); return (m ?? 0) * 60 + (s ?? 0); };
-      expect(sec(after)).toBeGreaterThanOrEqual(sec(before));
+      const after = sec(await page.getByTestId("chat-status-time").textContent());
+      expect(before).toBeGreaterThanOrEqual(3);
+      expect(after).toBeGreaterThanOrEqual(before); // not lower than before the reload
+      expect(after).toBeGreaterThanOrEqual(3); // and clearly not restarted at zero
       await idle(page);
       await expect(page.getByTestId("chat-working")).toHaveCount(0);
     });

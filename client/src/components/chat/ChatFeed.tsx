@@ -171,7 +171,9 @@ export function ChatFeed({ items, running, ready, active, place, livePlace, empt
               <Row row={r} last={i === rows.length - 1} running={running} ready={ready} previews={previews} onAnswer={onAnswer} onPlan={onPlan} />
             </div>
           ))}
-          {showWorking && <ChatStatusLine step={liveStep(items, activity, compacting)} startedAt={turnStartedAt} skew={clockSkew} />}
+          <div role="status" data-testid="chat-status-live">{/* one live region for the life of the feed (empty while idle), so the first step is announced */}
+            {showWorking && <ChatStatusLine step={liveStep(items, activity, compacting)} startedAt={turnStartedAt} skew={clockSkew} />}
+          </div>
         </div>
       </div>
       <ChatRunning items={items} background={background} />

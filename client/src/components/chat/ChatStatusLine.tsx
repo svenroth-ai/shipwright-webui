@@ -2,7 +2,7 @@
  * ChatStatusLine — the one line that says something is happening (FR-01.86, R-6, R-7, R-8).
  *
  * A moving sign, the step Claude is on (replaced by the next, never stacked), and the time since the
- * turn began. The step is the only part a screen reader hears (a polite live region); the time is its
+ * turn began. The step is the only part a screen reader hears (the polite live region is the feed's own wrapper, mounted for the life of the feed so the first step is announced too); the time is its
  * own leaf, hidden from assistive technology, so a tick is never announced and the feed does not
  * re-render every second. The time is counted from the server's `turnStartedAt`, corrected by the
  * difference between the server's clock and this page's, so a reload does not restart it at zero.
@@ -35,7 +35,7 @@ interface Props {
 export function ChatStatusLine({ step, startedAt, skew = 0 }: Props) {
   return (
     <div className="chat-working" data-testid="chat-working">
-      <span className="chat-status-main" role="status">
+      <span className="chat-status-main">
         <LoaderCircle size={14} className="chat-status-sign" aria-hidden="true" data-testid="chat-status-sign" />
         <span className="chat-status-step" data-testid="chat-status-step" title={step}>{step}</span>
       </span>

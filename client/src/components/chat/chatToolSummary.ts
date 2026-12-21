@@ -97,40 +97,41 @@ export function decisionLine(item: Of<"permission"> | Of<"question"> | Of<"plan"
   return answers.length > 0 ? `Answered: ${answers.join("; ")}` : "Question answered";
 }
 
+/** The counted parts of a group ("read 2 files", "updated the task list"), in the fixed order; one mapping for the live and the finished headline. */
+function countParts(counts: Map<Category | "think", number>): string[] {
+  return ORDER.flatMap((c) => {
+    const n = counts.get(c) ?? 0;
+    if (n === 0) return [];
+    return [c === "plan" ? "updated the task list" : PLURAL[c][n === 1 ? 0 : 1].replace("{n}", String(n))];
+  });
+}
+
 export function groupInfo(items: ChatItem[], liveTurn: boolean): GroupInfo {
   let failed = false;
-  let current: string | null = null;
-  let hidden = false; // a step runs that the status line names, not this headline (R-7)
+  let hidden = false; // a step runs: no headline names it (R-7). The status line names a foreground step, the strip an agent or a shell.
   const counts = new Map<Category | "think", number>();
   const decided: string[] = []; // each decided request is named in the headline, in the order it happened
   for (const i of items) {
     if (i.kind === "tool") {
       if (i.status === "error") failed = true;
-      if (i.status === "running") { if (liveTurn && i.task === undefined) { hidden = true; continue; } current = toolLine(i); } // while the turn runs the status line names the running step, the headline does not (R-7)
+      if (i.status === "running" && liveTurn) { hidden = true; continue; } // not counted either: it is not done
       const c = toolCategory(i.name);
       counts.set(c, (counts.get(c) ?? 0) + 1);
     } else if (i.kind === "thinking") {
       if (!i.done && liveTurn) hidden = true; // the status line says Thinking
-      else if (!i.done && current === null) current = "Thinking";
-      if (!(liveTurn && !i.done)) counts.set("think", 1);
+      else counts.set("think", 1);
     } else if (i.kind === "permission" || i.kind === "question" || i.kind === "plan") {
       if (i.state !== "pending") decided.push(decisionLine(i));
     }
   }
-  if (liveTurn && current !== null) return { headline: `${current}...`, running: true, failed }; // an agent: the strip and this line name it
   if (liveTurn && hidden) {
-    const done = ORDER.flatMap((c) => { const n = counts.get(c as Category) ?? 0; return n === 0 || c === "plan" ? [] : [PLURAL[c as Exclude<Category, "plan">][n === 1 ? 0 : 1].replace("{n}", String(n))]; });
+    const done = countParts(counts);
     return { headline: done.length > 0 ? `${capital(done.join(", "))}...` : "Working...", running: true, failed };
   }
   const only = items.length === 1 ? items[0] : undefined; // one item: say what it is, not "1 decision"
   if (only && only.kind === "tool") return { headline: only.status === "error" ? `${toolLine(only)} (failed)` : toolLine(only), running: false, failed };
   if (only && (only.kind === "permission" || only.kind === "question" || only.kind === "plan")) return { headline: decisionLine(only), running: false, failed };
-  const parts: string[] = [];
-  for (const c of ORDER) {
-    const n = counts.get(c) ?? 0;
-    if (n === 0) continue;
-    parts.push(c === "plan" ? "updated the task list" : PLURAL[c][n === 1 ? 0 : 1].replace("{n}", String(n)));
-  }
+  const parts = countParts(counts);
   if (counts.has("think") && parts.length === 0) parts.push("thought it through");
   const tools = capital(parts.join(", "));
   const text = [...(tools !== "" ? [tools] : []), ...decided].join(" \u00b7 ") || "Activity"; // tools stay summarised, decisions are named

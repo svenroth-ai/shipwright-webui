@@ -20,13 +20,13 @@ describe("Agent tool line and agent step", () => {
   it("knows Agent beside Task and prefers the description the CLI reported", () => {
     expect(toolLine({ name: "Agent", input: { description: "From input" }, status: "running" })).toBe("Running a sub-agent: From input");
     expect(toolLine({ name: "Agent", input: { description: "From input" }, status: "done", task: task({ description: "From task" }) })).toBe("Ran a sub-agent: From task");
-    expect(groupInfo([agent()], true)).toMatchObject({ running: true, headline: "Running a sub-agent: Check the readme..." });
+    expect(groupInfo([agent()], true)).toMatchObject({ running: true, headline: "Working..." }); // the strip names the running agent, the headline does not (R-7)
   });
 
   // @covers FR-01.86
   it("a running agent step shows the agent symbol, its last tool and step count", () => {
     render(<ChatActivity items={[agent({ task: task({ lastTool: "Read", toolUses: 2 }) })]} live />);
-    fireEvent.click(screen.getByRole("button", { name: /sub-agent/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Working/ }));
     expect(screen.getByTestId("chat-task-agent")).toBeInTheDocument();
     expect(screen.getByTestId("chat-task-progress")).toHaveTextContent("Read, 2 steps");
   });

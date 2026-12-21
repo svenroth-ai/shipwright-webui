@@ -33,6 +33,13 @@ describe("liveStep: the one step the line names", () => {
   });
 
   // @covers FR-01.86
+  it("a running tool wins over a newer unfinished thinking item; thinking is only the fallback", () => {
+    const thinking: ChatItem = { kind: "thinking", id: "t", text: "", done: false };
+    expect(liveStep([user, bash(), thinking], null, false)).toBe("Run npm test");
+    expect(liveStep([user, bash("done"), thinking], null, false)).toBe("Thinking");
+  });
+
+  // @covers FR-01.86
   it("an agent or a shell (a tool with a task) is the strip's, never the status line's; a step of an earlier turn is not named", () => {
     const agent: ChatItem = { kind: "tool", id: "a", name: "Agent", input: {}, status: "running", task: { taskId: "k", type: "agent", description: "Check", status: "running" } };
     expect(liveStep([user, agent], null, false)).toBe("Working");
@@ -57,7 +64,7 @@ describe("the status line in the feed", () => {
     expect(screen.getByTestId("chat-status-step")).toHaveAttribute("title", "Run npm test");
     expect(screen.getByTestId("chat-status-time")).toHaveTextContent("0:05");
     expect(screen.getByTestId("chat-status-time")).toHaveAttribute("aria-hidden", "true");
-    expect(screen.getByTestId("chat-status-time").closest("[role=status]")).toBeNull();
+    // the time sits in the live region but is hidden from assistive technology (R-8), so a tick is never announced
     expect(screen.getByTestId("chat-status-step").closest("[role=status]")).not.toBeNull();
     act(() => { vi.advanceTimersByTime(3000); });
     expect(screen.getByTestId("chat-status-time")).toHaveTextContent("0:08");
@@ -90,6 +97,18 @@ describe("the status line in the feed", () => {
     expect(screen.getByTestId("chat-status-step")).toHaveTextContent("Compacting the conversation");
     rerender(feed([user], { running: false, compacting: false }));
     expect(screen.queryByTestId("chat-working")).toBeNull();
+  });
+
+  // @covers FR-01.86
+  it("the live region exists before the turn starts, stays the same element, and carries the first step", () => {
+    const { rerender } = render(feed([user], { running: false }));
+    const region = screen.getByRole("status");
+    expect(region).toBeEmptyDOMElement();
+    expect(screen.queryByTestId("chat-working")).toBeNull();
+    rerender(feed([user]));
+    expect(screen.getByRole("status")).toBe(region);
+    expect(region).toContainElement(screen.getByTestId("chat-status-step"));
+    expect(screen.getAllByRole("status")).toHaveLength(1);
   });
 
   // @covers FR-01.86

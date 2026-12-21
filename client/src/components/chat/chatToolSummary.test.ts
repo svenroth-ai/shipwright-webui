@@ -44,6 +44,21 @@ describe("groupInfo", () => {
   });
 
   // @covers FR-01.86
+  it("no running thing is named by the headline while the turn runs: not an agent, not a background shell", () => {
+    const agent = { ...tool("Agent", { description: "Check the readme" }, "running"), task: { taskId: "k", type: "agent", description: "Check the readme", status: "running" } } as ChatItem;
+    expect(groupInfo([agent], true).headline).toBe("Working...");
+    expect(groupInfo([tool("Read", { file_path: "a.ts" }), agent], true).headline).toBe("Read 1 file...");
+    expect(groupInfo([tool("Bash", { command: "npm start", run_in_background: true }, "running")], true).headline).toBe("Working...");
+  });
+
+  // @covers FR-01.86
+  it("the live and the finished headline count the same way: a finished task-list update is kept in a live turn", () => {
+    const g = groupInfo([tool("TodoWrite", { todos: [] }), tool("Bash", { command: "ls" }, "running")], true);
+    expect(g.headline).toBe("Updated the task list...");
+    expect(groupInfo([tool("TodoWrite", { todos: [] })], false).headline).toMatch(/task list/i);
+  });
+
+  // @covers FR-01.86
   it("summarises when done and marks a failed step", () => {
     const items = [tool("Read", { file_path: "a" }), tool("Read", { file_path: "b" }), tool("Bash", { command: "x" }, "error")];
     const g = groupInfo(items, false);
