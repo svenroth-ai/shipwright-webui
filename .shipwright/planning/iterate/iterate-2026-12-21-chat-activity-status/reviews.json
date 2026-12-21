@@ -232,30 +232,30 @@
       "findings_count": 5,
       "findings": [
         {
-          "severity": "medium",
-          "category": "state",
+          "severity": "low",
+          "category": "contract",
           "file": null,
           "line": null,
-          "finding": "Claim under doubt: 1. A message from the phone can never confirm, swallow or reorder a locally sent message, and a locally sent message is never shown as 'from another device' (requests in a phone-started turn are marked remote) — The user types 'yes' in the web chat while a turn is running, so it is queued. On the phone they also type 'yes'. The phone's command_lifecycle lines announce u-phone, and its user line (isReplay:true, uuid u-phone) arrives first. RemoteTurn.takes() returns false because waitsLocally('yes') is true (server/src/chat/chat-reducer-remote.ts:31). The line goes to s.userLine(true,'yes'), and ConfirmLedger.userLine matches the queued local 'yes' and confirms it (server/src/chat/chat-confirm.ts:56-57). Result: the phone message confirms the local one and is shown as a local message without the 'from another device' marker. remote.active stays false, so any permission, question or plan card raised in that phone-started turn has no remote mark (chat-reducer.ts:188), which breaks R-8. When the CLI later replays the real local 'yes', it no longer matches anything. If nothing was confirmed in that turn, the `first` fallback confirms sent[0] (chat-confirm.ts:58): a different queued message is confirmed wrongly. Short repeated texts ('yes', 'continue', 'ok') make this realistic.",
-          "suggestion": "Let the CLI's announced uuid decide alone that the line came from the phone; do not let a text match override it. If a guard for a future CLI that announces stdin messages is kept, check that the announced uuid is not one the app itself sent (e.g. a uuid the app attaches to its own stdin messages), not compare texts.",
+          "finding": "Claim under doubt: 1. A phone message can never confirm, swallow or reorder a local message, and a local message is never shown as from another device (R-21, the decision now rests on the uuid alone) — I replayed the duplicate-text case. A queued local 'yes' is waiting; the phone's 'yes' arrives with an announced uuid. RemoteTurn.takes() now checks only the announced uuid (chat-reducer-remote.ts:31), so the phone line becomes a remote item. The ledger is not touched. The permission card gets remote:true. The local 'yes' is confirmed by its own later replay, which the extended chat-session.remote.test.ts asserts. I found no way for a local stdin line to carry an announced uuid at the current CLI. The remaining risk is a contract risk, not a code defect. If a future CLI announces stdin messages through command_lifecycle, every local message would show as 'from another device', every request would be marked remote, and the ledger would never confirm. hasUnconfirmedSend would then stay true, so the chat never counts as resting. Today only the live contract test catches that change (step 10e), and it does not run in CI.",
+          "suggestion": "Optional: give the app's own stdin user messages a uuid the app generates (if stream-json input accepts one), and refuse to treat a line carrying one of our own uuids as remote. Otherwise state in writing that the live contract test is the accepted guard.",
           "source": "doubt-reviewer"
         },
         {
-          "severity": "medium",
+          "severity": "low",
           "category": "state",
           "file": null,
           "line": null,
-          "finding": "Claim under doubt: 3. Whenever the session may still be reachable from the phone, the row either shows Connected or offers 'Switch off' — (a) With the session connected, the user clicks Switch off. send(r,false) sets r.state='off' at once, before the CLI answers (server/src/chat/chat-remote.ts:150). If the CLI never answers or answers late, nothing times out: expire() only handles 'connecting' (chat-remote.ts:88), and a later bridge_state 'connected' is ignored because eff is false (chat-remote.ts:203). The row shows 'Off' with a 'Switch on' button (RemoteControlRow.tsx:24,38) while the phone can still drive the session. Only an explicit error answer sets offRefused. (b) The process's stdin write throws while switching off (send catch, chat-remote.ts:153-156). The state becomes 'failed' with timedOut and offRefused both reset to false by send() (lines 144-145), so mayBeLive is false (line 101). The row shows 'Failed / Remote Control did not start' with a 'Switch on' button, although the bridge connected earlier and the process may still be alive. (c) Lower: endTask with task_taken or view_switched deletes the record at once (chat-remote.ts:232), while killEntry may give up after KILL_ATTEMPTS (chat-reaper.ts:22). A process that survives keeps its bridge, and the row says 'Not available'.",
-          "suggestion": "Keep a pending-off state until the switch-off is acknowledged. Count it as 'may be live' and let it time out like the switch-on does (REMOTE_WAIT_MS) into failed with mayBeLive. Treat a write failure on a switch-off as offRefused. Alternatively, keep honouring a bridge 'connected' after a switch-off that has not been acknowledged, shown as 'may still be on'.",
+          "finding": "Claim under doubt: 3. Whenever the session may still be reachable from the phone, the row shows Connected or offers 'Switch off' (R-22, the pending switch-off with its 30 s wait) — The fix holds after the wait. expire() turns an off request that stays unanswered into failed with offRefused set (chat-remote.ts expire, new else-if). offPending is deliberately kept, so a late success still sets off and a late error stays failed with mayBeLive. A write failure now sets offRefused (send catch). onExit clears offPending, and so does endTask with an off-wish. I found no stale offPending: attach never runs without a prior onExit or a fresh record. Inside the window the claim still fails by design. For up to 30 s after clicking Switch off, view() returns state 'off' with mayBeLive false. RemoteControlRow then shows 'Off' and a 'Switch on' button (RemoteControlRow.tsx:24,38), although the bridge is still up until the CLI answers. Clicking 'Switch on' in that window sends a new on request and silently supersedes the pending off. That is consistent, but the user never sees that the off was unconfirmed. R-22 accepts this window ('pending: the row may show off'), so it is a judgement call, not a defect.",
+          "suggestion": "Optional: while offPending is set, report mayBeLive:true (or a 'switching off' label) so that the row says 'Switching off…' and not 'Off'. Otherwise record in writing that the 30 s window is accepted.",
           "source": "doubt-reviewer"
         },
         {
-          "severity": "medium",
+          "severity": "low",
           "category": "security",
           "file": null,
           "line": null,
-          "finding": "Claim under doubt: 4. The session address never reaches a log, a notice, a diagnostic or a chat item — Take a system/bridge_state line that carries session_url (the shape in chat-protocol-status.test.ts:97) but whose state is missing, null, an empty string or not a string (e.g. an object). It becomes bad('bridge_state without state', line) with the raw line as sample (server/src/chat/chat-protocol-status.ts:128, :51-52). remote.handle() does not consume kind 'diagnostic' (chat-remote.ts:163-167), so it reaches the reducer and then noteUnknown. The reason does not match STATUS_KIND, so noticeFor() builds a warn notice that includes clip(sample,120) (server/src/chat/chat-session-status.ts:50). With the usual key order ('{\"type\":\"system\",\"subtype\":\"bridge_state\",\"session_url\":\"https://claude.ai/code/session_...'), the address falls within the first 120 characters and is shown in the chat feed as a notice item. In the same way, ev.error of a rejected answer goes unfiltered into `detail` (chat-remote.ts:178), which the row renders (RemoteControlRow.tsx:45/49). An error text that quotes the session address ('already connected at https://claude.ai/...') would show it there.",
-          "suggestion": "For bridge_state and for control_response lines with the rc- request prefix, produce a diagnostic without the raw sample (reason only), or strip any claude.ai URL from diagnostic samples and from `detail` before they leave the protocol layer. Add a test with a damaged bridge_state line that carries a session_url.",
+          "finding": "Claim under doubt: 4. The session address never reaches a log, a notice, a diagnostic or a chat item (R-23: 'cannot reach a notice') — The two channels I named are closed. bridge_state without a usable state and control_response without a response now carry sample:'' (chat-protocol-status.ts:128, chat-protocol.ts:212), and noticeFor drops the empty sample. Two other routes still carry raw CLI text into a notice. (i) A plain-text or non-JSON stdout line goes to diag('line is not JSON', line) (chat-protocol.ts:188) with a sample, and noticeFor shows 120 characters of it. (ii) At process exit the last 400 characters of stderr go verbatim into the end notice (chat-manager.ts:252-253). If the CLI ever prints the bridge address as text on stdout, or on stderr (a debug or banner line), it lands in the chat. The redaction for `detail` (chat-remote.ts onAnswer, /https?:\\/\\/\\S+/) also misses an address written without a scheme ('claude.ai/code/session_…'). None of this is observed in the fixtures, so the claim cannot be disproved from the code, only shown to be unguarded.",
+          "suggestion": "Apply one redaction helper (a scheme-optional claude.ai pattern plus the existing https pattern) to every diagnostic sample, to the stderr tail and to `detail` before they become a notice. Add a test with a non-JSON line and a stderr tail that both contain a session address.",
           "source": "doubt-reviewer"
         },
         {
@@ -263,8 +263,8 @@
           "category": "state",
           "file": null,
           "line": null,
-          "finding": "Claim under doubt: 8. Task links and the list of running work cannot show a finished agent as running forever — ChatRunning lists an agent purely on task.status==='running' (client/src/components/chat/ChatRunning.tsx:19). The tool item's own tool_result never settles item.task (chat-session.ts:134-137 patches only the item status), and onResult deliberately leaves an item whose task is running alone (chat-reducer.ts:220). The agent therefore stays 'running' until a final task line arrives and can be linked. It stays running until the session ends in three cases. (i) The final word is not one of completed, failed, killed, stopped or cancelled (e.g. 'error', 'timeout', 'interrupted'): taskStatusOf maps every unknown word to 'running' (chat-protocol-status.ts:63). (ii) The final status arrives only as task_updated, which carries no tool_use_id (agent-task fixture, code.diff line 3782), after the link was evicted by more than 64 newer tasks in the session. TaskLinker then drops it (chat-reducer-task.ts:22-27; the test at chat-session.status.test.ts:81 asserts the evicted task stays 'running'). (iii) An interrupt after which the CLI prints no task_notification. The code cannot rule out any of these; only the happy-path fixture shows the final lines.",
-          "suggestion": "For a foreground agent (background false), settle the task from its tool_result (the user line's tool_use_result.status is available). Map unknown final-looking words conservatively, or treat any word other than 'running' in task_notification as final. Optionally, expire a foreground agent that is still running after its turn ended.",
+          "finding": "Claim under doubt: 2. After a switch-off, the row never shows Connected again without a new switch-on (R-24) — endTask with a TAKEN_AWAY reason now keeps a record with wish=false and resets its state (chat-remote.ts endTask). The next attach computes eff = wanted(r) = false, so no request is written; the D-4 test covers this. dropAll still clears everything, but in that case the chat setting has left chat mode and the route refuses. A record kept for a closed and deleted task leaks one entry per task, which is negligible. I found no path back to connected without set(true).",
+          "suggestion": "Nothing needed.",
           "source": "doubt-reviewer"
         },
         {
@@ -272,22 +272,22 @@
           "category": "state",
           "file": null,
           "line": null,
-          "finding": "Claim under doubt: 2. After the user switched Remote Control off, the row never shows Connected again without a new switch-on — The global setting 'Remote Control for every chat' is on, and the user switches one task off (wish=false). The reaper's taken-check ends that chat with task_taken, or the task is switched to the terminal and back. endTask deletes the record including wish=false (chat-remote.ts:30, :232). When the task next runs as a chat, attach() sees no wish, falls back to the setting (line 134), sends the switch-on and reaches Connected, although the user had switched this task off and never switched it on again. This contradicts the claim if 'switch-on' means the user's action. It holds only if the setting counts as one.",
-          "suggestion": "Keep an explicit wish=false across TAKEN_AWAY reasons (drop only the state, not the opt-out), or state in the spec that leaving the chat resets the per-task choice to the setting.",
+          "finding": "Claim under doubt: 8. The running list and task links cannot show a finished agent as running forever, nor a running one as failed (R-25, and the D-6 change to end()) — An unknown final word in task_notification now maps to stopped. The notification carries tool_use_id (agent-task fixture), so evicting the 64-entry link map no longer matters for the closing line. end() no longer marks an item with a running task as error, and stoppedTaskPatches settles it to done with its task stopped in the same step. ChatRunning and TaskStep read task.status, so an agent at session end shows 'stopped', not running and not failed. The claim holds. New side effect of D-6: the settled item gets status 'done', and groupInfo or the non-agent Step render from item.status (chatToolSummary.ts:98-111, ChatActivity.tsx:58-63). A non-agent tool with a running task (a foreground shell task, if the CLI emits one) that is cut off by a crash or a kill therefore shows a check mark. The group headline does not say a step was interrupted, whereas before the change it said '(failed)'. This is cosmetic. One other gap remains: an agent interrupted mid-turn without a closing line stays running until the session ends. That depends on the CLI and cannot be checked from the code.",
+          "suggestion": "Optional: settle such items to 'error', or render a stopped task as 'stopped' in Step and groupInfo too, not only in TaskStep.",
           "source": "doubt-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-21T13:08:44.261026+00:00",
+      "completed_at": "2026-12-21T13:08:52.911514+00:00",
       "disposition": null,
       "recorded_by": "doubt-reviewer",
       "parse_status": "structured",
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "33aaad854bc9ff217a013b090343e2713f80005d",
-      "payload_sha256": "31167e16353239769cd646476b091b2962b2b25785a8e52cca1b1ac2e8cc445a",
-      "payload_reviewed_commit": "33aaad854bc9ff217a013b090343e2713f80005d"
+      "reviewed_commit": "81345c7c8d838fe1757033215bddfe1e32939ee9",
+      "payload_sha256": "77de959097dc6fa4eaa96cd6895cf52cc2e2fdaba9bea83838755256848dcfab",
+      "payload_reviewed_commit": "81345c7c8d838fe1757033215bddfe1e32939ee9"
     },
     "external_code": {
       "review_type": "external_code",
