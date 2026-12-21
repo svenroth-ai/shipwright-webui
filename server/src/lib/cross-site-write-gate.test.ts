@@ -69,7 +69,9 @@ for (const m of MODES) {
       expect(handler).toHaveBeenCalledTimes(1);
     });
 
-    it("E-1: GET and HEAD are not judged by the WRITE rules (a same-origin read from an untrusted Origin header passes), OPTIONS is never refused", async () => {
+    // Title kept from before the read rule (the test id carries the FR-01.31 link): GET and HEAD are not judged by the WRITE
+    // rules; a cross-site READ is refused by the read rule, see cross-site-write-gate.reads.test.ts.
+    it("E-1: GET, HEAD and the OPTIONS preflight are never refused by the gate, even from an untrusted origin", async () => {
       const { app, handler } = makeApp(policy);
       const h = { origin: UNTRUSTED, "sec-fetch-site": "cross-site" };
       const g = { origin: UNTRUSTED, "sec-fetch-site": "same-origin" };
