@@ -75,6 +75,13 @@ for (const [width, height, touch] of sizes) {
         const foreground = await text.evaluate((element) => getComputedStyle(element).color);
         expect(contrastRatio(foreground, background)).toBeGreaterThanOrEqual(4.5);
       }
+      for (const button of [job.getByTestId("assistant-skill-edit"), job.getByTestId("assistant-skillmd-edit")]) {
+        const [foreground, fill] = await button.evaluate((element) => {
+          const style = getComputedStyle(element);
+          return [style.color, style.backgroundColor];
+        });
+        expect(contrastRatio(foreground, fill)).toBeGreaterThanOrEqual(4.5);
+      }
       const check = panel.getByRole("button", { name: "Check against baseline" });
       await expect(check).toHaveAccessibleDescription(/can run the skill’s tests/);
       const name = page.locator(".assistant-job-main");

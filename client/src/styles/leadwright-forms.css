@@ -39,7 +39,7 @@
   color: var(--color-muted);
 }
 :is(.lw-form-surface, [data-leadwright-form], .assistant-wizard-page .org-card)
-  :is(.org-control, .wz-input, .btn-outline:not(.btn-outline--danger), .ac-options button, textarea, .sw-select) {
+  :is(.org-control, .wz-input, .btn-outline:not(.btn-outline--danger), .ax-btn2, .ac-options button, textarea, .sw-select) {
   color: var(--color-text);
   border-color: var(--color-border);
   background-color: var(--lw-field);
@@ -48,7 +48,7 @@
   color: var(--color-muted);
   opacity: 1;
 }
-:is(.lw-form-surface, [data-leadwright-form], .assistant-wizard-page .org-card) :is(.btn-outline:not(.btn-outline--danger), .ac-options button):hover {
+:is(.lw-form-surface, [data-leadwright-form], .assistant-wizard-page .org-card) :is(.btn-outline:not(.btn-outline--danger), .ax-btn2, .ac-options button):hover {
   background-color: var(--color-muted-bg);
 }
 :is(.lw-form-surface, [data-leadwright-form], .assistant-wizard-page .org-card) :focus-visible {
