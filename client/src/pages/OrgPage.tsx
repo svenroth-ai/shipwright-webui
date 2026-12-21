@@ -11,7 +11,7 @@
  * header's "Last night" / "New assistant" links render only when `present`
  * (assistant-sessions WU B1). The one exception (WU 9A): with no state file
  * but a Leadwright CLI that answers contract version 1, the "not set up"
- * state offers to create the first assistant (`FirstAssistantLink`).
+ * state offers to create the first assistant (`OrgFirstAssistant`).
  *
  * WU 14A (AS-8, AS-18): the chart is the tree of who steers whom; archived assistants are off it and sit behind the
  * "n archived assistants" link right below it, each with Restore. Both

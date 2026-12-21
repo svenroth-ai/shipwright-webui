@@ -13,7 +13,7 @@ test.afterEach(() => removeLeadsPath(root));
 for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, height: 1180 }, { width: 1180, height: 820 }, { width: 1440, height: 900 }]) {
   test(`first watcher after setup at ${width}px`, async ({ browser }) => { // @covers FR-01.71
     const touch = width < 1440;
-    const context = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch });
+    const context = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, reducedMotion: "reduce" });
     try {
       const page = await context.newPage();
       const shot = async (name: string) => {
@@ -21,6 +21,12 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
       };
       let ready = false;
       let created = 0;
+      let profileReads = 0;
+      await page.route("**/api/org/principal", (route) => {
+        expect(route.request().method()).toBe("GET");
+        profileReads++;
+        return route.fulfill({ json: { revision: null, before: "", approved: "", after: "" } });
+      });
       await page.route("**/api/org/assistants/setup-presence", (route) => route.fulfill({ json: { ready } }));
       await page.route("**/api/org/assistants/onboarding", (route) => {
         if (route.request().method() === "POST") ready = true;
@@ -67,9 +73,41 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
       await expect(setup.locator(".org-card")).toHaveCSS("background-color", "rgb(41, 38, 34)");
       await shot("setup-org");
       await page.getByRole("button", { name: "Set up Leadwright", exact: true }).click();
-      await expect(page.getByRole("heading", { name: "Welcome to Org" })).toBeVisible();
-      await expect(page.getByTestId("org-first-assistant-panel").locator(".org-card")).toHaveCSS("background-color", "rgb(252, 251, 248)");
+      const welcome = page.getByTestId("org-first-assistant-panel");
+      const title = welcome.getByRole("heading", { name: "Create your first assistant" });
+      const create = welcome.getByRole("link", { name: "Create assistant" });
+      const profile = welcome.getByRole("button", { name: "Set up shared profile" });
+      await expect(title).toBeVisible();
+      await expect(title).toHaveCSS("font-size", "30px");
+      await expect(title).toHaveCSS("font-weight", "600");
+      await expect(welcome).toHaveCSS("background-color", "rgb(252, 251, 248)");
+      await expect(create).toHaveAttribute("href", "/org/new-lead");
+      await expect(profile).toBeInViewport();
+      const bounds = await welcome.boundingBox();
+      expect(bounds?.width).toBeLessThanOrEqual(680);
+      expect(bounds?.x).toBeGreaterThanOrEqual(0);
+      expect((bounds?.x ?? 0) + (bounds?.width ?? 0)).toBeLessThanOrEqual(width);
+      if (touch) {
+        expect((await create.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+        expect((await profile.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+      }
+      const family = await page.getByTestId("org-header").evaluate((element) => getComputedStyle(element).fontFamily);
+      for (const text of [title, welcome.getByText("Start with one task you’d like help with."), create, profile]) {
+        await expect(text).toHaveCSS("font-family", family);
+      }
+      console.log(`Org at ${width}px uses ${family}`);
       await shot("empty-org");
+      expect(profileReads).toBe(0);
+      if (touch) await profile.tap();
+      else {
+        await profile.focus();
+        await expect(profile).toBeFocused();
+        await page.keyboard.press("Enter");
+      }
+      await expect(page.getByRole("textbox", { name: "Profile text" })).toBeVisible();
+      expect(profileReads).toBe(1);
+      await page.getByRole("button", { name: "Close editor", exact: true }).click();
+      await expect(page.getByTestId("org-principal-editor")).toHaveCount(0);
       await page.goto(compact ? "/more" : "/projects");
       await expect(org).toBeVisible();
       await page.reload();

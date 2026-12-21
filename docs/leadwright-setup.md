@@ -4,7 +4,7 @@
 
 Open **Settings > Leadwright > Go to setup** from the Command Center host or
 from that host's Tailscale HTTPS address. When the organisation is ready,
-**Open Org** takes you to its chart or to **Create the first assistant**.
+**Open Org** takes you to its chart or to **Create assistant**.
 
 For remote setup, sign in to Tailscale on your device with the account that owns
 the untagged Command Center host. Use the private [Tailscale Serve HTTPS address](https://tailscale.com/docs/features/tailscale-serve)
@@ -101,7 +101,7 @@ loading the current profile.
 
 Use **Refresh sessions** in the watcher’s Sources step or in an existing assistant’s observation editor to fetch the latest list with the same folder permissions. Your selections stay in place. The list only covers allowed folders. A title can be unavailable if the session moved to a different project or its current folder could not be verified.
 
-After setup, open **Org** from the sidebar, **More** on mobile, or the command palette. Select **Create the first assistant** or **New assistant**, then **Create a watcher**.
+After setup, open **Org** from the sidebar, **More** on mobile, or the command palette. Select **Create assistant** or **New assistant**, then **Create a watcher**.
 
 1. **Access.** Allow the folders the watcher may read. Give separate approval for any protected folder it needs.
 2. **Sources.** Search recent sessions by title, project or full session ID, or filter by Claude Code or Codex. When a title is unavailable, use the project, date and short session ID to identify it. Confirm each whole-project choice. It includes future sessions and can replace individual selections for that client. Choosing a source never grants folder access.

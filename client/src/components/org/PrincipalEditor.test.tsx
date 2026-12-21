@@ -19,7 +19,7 @@ function open(replies: Response[], afterSetup = false) {
 it("creates the optional profile only on save and sends no local path", async () => {
   const fetcher = open([Response.json({ revision: null, before: "", approved: "", after: "" }),
     Response.json({ ...base, before: "Keep notes short.", approved: "", after: "" })], true);
-  expect(screen.getByTestId("org-principal-edit")).toHaveTextContent("optional");
+  expect(screen.getByTestId("org-principal-edit")).toHaveTextContent("Set up shared profile");
   const input = await screen.findByRole("textbox", { name: "Profile text" });
   expect(screen.getByRole("button", { name: "Create profile" })).toBeDisabled();
   fireEvent.change(input, { target: { value: "Keep notes short." } });

@@ -74,7 +74,7 @@ for (const { width, height, touch } of sizes) {
       credentialConflict = false;
       await page.getByRole("button", { name: "Check again" }).click();
       await init.click();
-      await expect(page.getByRole("link", { name: "Create the first assistant" })).toBeVisible();
+      await expect(page.getByRole("link", { name: "Create assistant" })).toBeVisible();
       expect(writes).toHaveLength(2);
       expect(writes[0]).toEqual(writes[1]);
       expect(writes.slice(1)).toEqual([{

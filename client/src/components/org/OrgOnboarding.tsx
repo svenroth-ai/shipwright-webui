@@ -5,8 +5,7 @@ import { ORG_ONBOARDING_QUERY_KEY, setupAccessHelp, setupFindingText, useOrgOnbo
 import { ORG_SETUP_PRESENCE_QUERY_KEY } from "../../hooks/useShowOrg";
 import { ApiError } from "../../lib/externalApi";
 import { postOrgOnboarding } from "../../lib/assistantWizardApi";
-import { PrincipalEditorButton } from "./PrincipalEditor";
-import { FirstAssistantLink } from "./FirstAssistantLink";
+import { OrgFirstAssistant } from "./OrgFirstAssistant";
 import { OrgProjectFolders } from "./OrgProjectFolders";
 import { OrgSetupHelp } from "./OrgSetupHelp";
 import { Sheet } from "./assistant/assistantBits";
@@ -30,7 +29,7 @@ export function OrgOnboarding() {
     }
   }, onSettled: () => void cache.invalidateQueries({ queryKey: ORG_ONBOARDING_QUERY_KEY }) });
   if (status.isPending) return <p className="org-note" data-testid="org-page-not-installed" role="status">Checking Leadwright setup…</p>;
-  if (status.data?.setup === "ready") return <Sheet title="Welcome to Org" testId="org-first-assistant-panel"><FirstAssistantLink /><div className="org-row"><PrincipalEditorButton afterSetup /></div></Sheet>;
+  if (status.data?.setup === "ready") return <OrgFirstAssistant />;
   const setup = status.isError ? undefined : status.data;
   const findings = setup?.findings ?? ["setup-unavailable"];
   const saveFindings = save.data?.setup === "blocked" ? save.data.findings : [];
