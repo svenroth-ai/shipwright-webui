@@ -25,6 +25,7 @@ export function WatcherWizard({ assistants, create, back }: {
   const [sources, setSources] = useState(NO_OBSERVATION);
   const [focus, setFocus] = useState("");
   const [step, setStep] = useState(0);
+  const [historyPending, setHistoryPending] = useState(false);
   const [scopeChange, setScopeChange] = useState<Partial<AssistantWizardAnswers>>();
   const [state, dispatch] = useReducer(assistantWizardReducer, {
     ...INITIAL_STATE,
@@ -67,8 +68,9 @@ export function WatcherWizard({ assistants, create, back }: {
 
   if (step === 1) return <WatcherFrame step={1} testId="watcher-sources" title="What should the watcher observe?"
     hint="Choose the sessions it can learn from." back={() => setStep(0)} next={() => setStep(2)}
-    disabled={!available || !selectionCount} count={count} blocker="Choose at least one session or project.">
-    <WatcherSources folders={{ readRoots, protectedReadRoots }} value={sources} set={setSources} historyReady={setup.data?.historyReady === true} />
+    disabled={!available || !selectionCount || historyPending} count={count}
+    blocker={historyPending ? "Apply the selected observation start or keep the current start." : "Choose at least one session or project."}>
+    <WatcherSources folders={{ readRoots, protectedReadRoots }} value={sources} set={setSources} onHistoryPending={setHistoryPending} historyReady={setup.data?.historyReady === true} />
   </WatcherFrame>;
 
   return <WatcherFrame step={0} testId="watcher-access" title="Which folders can it read?"

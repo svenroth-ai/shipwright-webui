@@ -221,7 +221,7 @@ for (const width of [390, 820, 1180, 1440]) {
       await byId.fill(sessionId);
       await scope.getByRole("button", { name: "Find session", exact: true }).click();
       await expect(scope.getByText("The title could not be verified.")).toBeVisible();
-      await scope.getByRole("button", { name: "Check older sessions" }).click();
+      await expect(scope.getByLabel("Allowed project")).toBeFocused();
       await expect(scope.getByLabel("Full session ID", { exact: true })).toHaveValue(sessionId);
       await expect(scope.getByLabel("Client for exact lookup")).toHaveValue("claude");
       await expect(scope.getByLabel("Allowed project")).toHaveValue("");
@@ -230,17 +230,31 @@ for (const width of [390, 820, 1180, 1440]) {
       await scope.getByLabel("Session label (optional)").fill("Marketing handover");
       await claude.getByRole("searchbox").fill("Marketing handover");
       await expect(claude.getByRole("checkbox", { name: /Marketing handover/ })).toBeChecked();
-      await claude.getByLabel("Sessions to observe").selectOption("none");
-      await expect(scope.getByLabel("Learn from me")).toBeChecked();
-      await scope.getByLabel("Follow the work").check();
-      await expect(scope.getByLabel("Learn from me")).toBeChecked();
-      await scope.getByLabel("Follow the work").evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await scope.getByRole("button", { name: "Show recent sessions" }).click();
+      const codex = scope.getByRole("group", { name: "Codex", exact: true });
+      await codex.getByLabel("Sessions to observe").selectOption("sessions");
+      await codex.getByRole("checkbox", { name: /Technical handover/ }).check();
+      await codex.getByLabel("Follow the work").check();
+      await expect(codex.getByLabel("Learn from me")).toBeChecked();
+      await scope.getByLabel("Start for selected sessions").selectOption("all");
+      const saveScope = scope.getByText("Save observation access", { exact: true });
+      await expect(saveScope).toBeDisabled();
+      await scope.getByRole("button", { name: "Use for selected sessions" }).click();
+      await expect(saveScope).toBeEnabled();
+      await expect(scope.getByText("2 of 2 selected sessions start before confirmation.")).toBeVisible();
+      await codex.getByLabel("Follow the work").evaluate((el) => el.scrollIntoView({ block: "center" }));
       await page.screenshot({ path: info.outputPath("modes-screen-" + width + ".png"), animations: "disabled" });
       await scope.screenshot({ path: info.outputPath("modes-" + width + ".png"), animations: "disabled" });
       await scope.getByText("Save observation access").click();
       await scope.getByText("Manage observation access").click();
-      await expect(scope.getByLabel("Follow the work")).toBeChecked();
-      await expect(scope.getByLabel("Learn from me")).toBeChecked();
+      await expect(scope.getByRole("group", { name: "Codex", exact: true }).getByLabel("Follow the work")).toBeChecked();
+      await expect(scope.getByRole("group", { name: "Codex", exact: true }).getByLabel("Learn from me")).toBeChecked();
+      await scope.getByText("Older sessions and start times", { exact: true }).click();
+      await expect(scope.getByLabel("Start for selected sessions")).toHaveValue("all");
+      expect(sources).toMatchObject({
+        claude: { sessions: [{ history: { start: { kind: "all" }, alias: "Marketing handover" } }] },
+        codex: { sessions: [{ history: { start: { kind: "all" } } }] },
+      });
       expect(sources).toMatchObject({ modes: { codex: { learnFromMe: true, followWork: true } } });
       expect(access.enabled).toBe(false);
       await scope.getByText("Cancel").click();

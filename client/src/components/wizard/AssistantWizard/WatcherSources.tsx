@@ -40,7 +40,7 @@ function updateChoice<T>(mode: PickMode, current: SourceChoice<T>, project: stri
   return sessions.length ? { mode, sessions } : none;
 }
 
-export function WatcherSources({ folders, value, set, historyReady = false }: { folders: WatcherReadFolders; value: ObservationSources; set: (value: ObservationSources) => void; historyReady?: boolean }) {
+export function WatcherSources({ folders, value, set, historyReady = false, onHistoryPending }: { folders: WatcherReadFolders; value: ObservationSources; set: (value: ObservationSources) => void; historyReady?: boolean; onHistoryPending?: (pending: boolean) => void }) {
   const [mode, setMode] = useState<PickMode>("sessions");
   const [client, setClient] = useState<Client | "all">("all");
   const [search, setSearch] = useState("");
@@ -109,7 +109,7 @@ export function WatcherSources({ folders, value, set, historyReady = false }: { 
     {mode === "sessions" && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(search.trim()) && lookup !== search.trim() &&
       <button type="button" className="btn-outline" onClick={() => { setLookup(search.trim()); setReplace(undefined); }}>Find session by ID</button>}
     {olderLookup && <HistoryLookupFallback lookup={olderLookup} found={matches.length > 0} open={setHistoryLookup} />}
-    {catalog.isFetching && <p role="status">Checking available sources…</p>}
+    {catalog.isFetching && <p role="status">{lookup ? "Checking this session ID…" : "Checking available sources…"}</p>}
     <div className="org-actions">
       <button type="button" className="btn-outline btn-row-level" disabled={catalog.isFetching}
         onClick={() => { setReplace(undefined); void catalog.refresh(); }}>Refresh sessions</button>
@@ -150,7 +150,7 @@ export function WatcherSources({ folders, value, set, historyReady = false }: { 
     </div>
     {mode === "sessions" && catalog.hasNextPage && <button type="button" className="btn-outline self-start" disabled={catalog.isFetching}
       onClick={() => void catalog.fetchNextPage()}>Load older sessions</button>}
-    {historyReady && mode === "sessions" && <ObservationHistoryFields value={value} set={set} scope={folders} seed={historyLookup}
+    {historyReady && mode === "sessions" && <ObservationHistoryFields value={value} set={set} scope={folders} seed={historyLookup} onPending={onHistoryPending}
       projects={new Map((current?.projects ?? []).map((project) => [project, labels.get(project)?.name ?? project]))} />}
     {selectedSourceCount(value) > 0 && <details className="org-fieldset">
       <summary>Review selection ({selectedSourceCount(value)})</summary>
