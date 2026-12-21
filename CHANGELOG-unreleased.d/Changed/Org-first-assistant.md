@@ -1,0 +1,1 @@
+- Give the empty Org page a clear starting point for a first assistant, with optional shared profile setup.

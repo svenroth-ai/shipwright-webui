@@ -144,7 +144,7 @@ describe("OrgPage — presence-state branches", () => {
     try {
       renderPage();
       expect(screen.getByRole("status")).toHaveTextContent("Checking Leadwright setup");
-      const link = await screen.findByTestId("org-first-assistant-link");
+      const link = await screen.findByRole("link", { name: "Create assistant" });
       expect(link).toHaveAttribute("href", "/org/new-lead");
       expect(screen.queryByTestId("org-page-not-installed")).not.toBeInTheDocument();
       expect(screen.queryByTestId("org-new-lead-button")).toBeNull();
@@ -152,7 +152,30 @@ describe("OrgPage — presence-state branches", () => {
     } finally {
       vi.unstubAllGlobals();
     }
-    expect(screen.getByRole("button", { name: "Set up shared profile (optional)" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Set up shared profile" })).toBeVisible();
+  });
+
+  // @covers FR-01.71
+  it.each([Response.json({ availability: "absent", reason: null }), new Response(null, { status: 503 })])(
+    "keeps the shared profile accessible and lets the operator recheck unavailable creation (%s)", async (unavailable) => {
+    mockedPresence.mockReturnValue("absent");
+    mockedChart.mockReturnValue(chartQuery());
+    mockedRoster.mockReturnValue(rosterQuery());
+    let reads = 0;
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => url.endsWith("/onboarding")
+      ? Response.json({ setup: "ready", findings: [], canSetup: true, projects: [] })
+      : reads++ === 0 ? unavailable : Response.json({ availability: "cli_ready", reason: null })));
+    try {
+      renderPage();
+      expect(await screen.findByText(/Assistant creation is unavailable/)).toBeVisible();
+      expect(screen.queryByRole("link", { name: "Create assistant" })).toBeNull();
+      expect(screen.getByRole("button", { name: "Set up shared profile" })).toBeVisible();
+      fireEvent.click(screen.getByRole("button", { name: "Check again" }));
+      expect(await screen.findByRole("link", { name: "Create assistant" })).toBeVisible();
+      expect(reads).toBe(2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   // @covers FR-01.71

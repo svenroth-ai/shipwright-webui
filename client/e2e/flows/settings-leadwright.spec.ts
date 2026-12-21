@@ -96,7 +96,7 @@ for (const { width, height, touch } of viewports) {
       await capture("remote-setup");
       await action.click();
       await expect(page.getByRole("radio", { name: /Local only/ })).toHaveCount(0);
-      await expect(page.getByText(/browser on the Command Center computer/)).toBeVisible();
+      await expect(page.getByText(/Open Command Center on the host computer/)).toBeVisible();
 
       setup = "ready";
       findings = [];
@@ -104,7 +104,7 @@ for (const { width, height, touch } of viewports) {
       await expect(card).toHaveText(/Ready for the first assistant/);
       await capture("first-assistant");
       await action.click();
-      await expect(page.getByRole("link", { name: "Create the first assistant" })).toHaveAttribute("href", "/org/new-lead");
+      await expect(page.getByRole("link", { name: "Create assistant" })).toHaveAttribute("href", "/org/new-lead");
 
       setup = "blocked";
       findings = ["install-missing"];

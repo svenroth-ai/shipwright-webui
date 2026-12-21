@@ -28,7 +28,7 @@ export function PrincipalEditorButton({ afterSetup = false }: { afterSetup?: boo
   const [open, setOpen] = useState(false);
   return <>
     <button type="button" className={button} onClick={() => setOpen(true)} data-testid="org-principal-edit">
-      {afterSetup ? "Set up shared profile (optional)" : "Edit shared profile"}
+      {afterSetup ? "Set up shared profile" : "Edit shared profile"}
     </button>
     {open && <PrincipalEditor close={() => setOpen(false)} />}
   </>;
