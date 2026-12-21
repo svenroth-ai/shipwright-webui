@@ -102,6 +102,7 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
       await expect(create).toHaveAttribute("href", "/org/new-lead");
       await expect(profile).toBeInViewport();
       const bounds = await welcome.boundingBox();
+      const welcomeHeading = await title.boundingBox();
       expect(bounds?.width).toBeLessThanOrEqual(680);
       expect(bounds?.x).toBeGreaterThanOrEqual(0);
       expect((bounds?.x ?? 0) + (bounds?.width ?? 0)).toBeLessThanOrEqual(width);
@@ -136,7 +137,10 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
       await page.keyboard.press("Escape");
       await org.click();
       await page.getByTestId("org-first-assistant-link").click();
-      await expect(page.getByText("How would you like to start?")).toBeVisible();
+      const nextHeading = page.getByText("How would you like to start?", { exact: true });
+      await expect(nextHeading).toBeVisible();
+      const nextHeadingBox = await nextHeading.boundingBox();
+      expect(Math.abs((nextHeadingBox?.y ?? 0) - (welcomeHeading?.y ?? 0))).toBeLessThanOrEqual(2);
       const stepBounds = await page.getByTestId("assistant-wizard-step-purpose").boundingBox();
       expect(Math.abs((stepBounds?.y ?? 0) - (bounds?.y ?? 0))).toBeLessThanOrEqual(2);
       await expect(page.locator(".assistant-wizard-page .org-ground")).toHaveCSS("background-color", compact ? "rgb(35, 33, 30)" : "rgba(0, 0, 0, 0.1)");
