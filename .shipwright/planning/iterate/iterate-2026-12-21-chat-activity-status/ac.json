@@ -3,7 +3,7 @@
   {
    "kind": "add",
    "owner_fr": "FR-01.86",
-   "new_text": "Given a task shown as chat, when the info panel is open, then its Environment section shows a row \"Remote Control\" with the state and one control to switch it on or off, in every place the info panel is shown.",
+   "new_text": "Given a task shown as chat, when the info panel is open, then the row \"Remote Control\" of its Environment section shows the state and one control to switch it on or off, in every place the info panel is shown.",
    "files": [
     "client/src/components/external/mission/RemoteControlRow.tsx"
    ]
@@ -35,7 +35,7 @@
   {
    "kind": "add",
    "owner_fr": "FR-01.86",
-   "new_text": "Given a chat connected to Remote Control, when the user switches it off or the chat process ends, then the row shows it as off and no link.",
+   "new_text": "Given a chat connected to Remote Control, when the user switches it off, then the row shows it as off and no link; and when the chat process ends while Remote Control is still wanted, then the row says that it connects with the next message and shows no link.",
    "files": [
     "server/src/chat/chat-remote.ts"
    ]
@@ -99,7 +99,7 @@
   {
    "kind": "add",
    "owner_fr": "FR-01.86",
-   "new_text": "Given Terminal selected in Settings or a task switched to the terminal, when the task page is open, then there is no \"Remote Control\" row and nothing else differs from today.",
+   "new_text": "Given Terminal selected in Settings or a task switched to the terminal, when the task page is open, then the row \"Remote Control\" shows On, Off or Unknown as today, without a control, and nothing else differs from today.",
    "files": [
     "client/src/components/chat/ChatActivity.tsx"
    ]

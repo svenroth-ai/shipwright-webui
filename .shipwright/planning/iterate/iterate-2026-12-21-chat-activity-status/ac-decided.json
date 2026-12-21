@@ -1,10 +1,10 @@
 {
-  "unattended": true,
+  "unattended": false,
   "resolved_items": [
     {
       "kind": "add",
       "owner_fr": "FR-01.86",
-      "new_text": "Given a task shown as chat, when the info panel is open, then its Environment section shows a row \"Remote Control\" with the state and one control to switch it on or off, in every place the info panel is shown.",
+      "new_text": "Given a task shown as chat, when the info panel is open, then the row \"Remote Control\" of its Environment section shows the state and one control to switch it on or off, in every place the info panel is shown.",
       "files": [
         "client/src/components/external/mission/RemoteControlRow.tsx"
       ],
@@ -44,7 +44,7 @@
     {
       "kind": "add",
       "owner_fr": "FR-01.86",
-      "new_text": "Given a chat connected to Remote Control, when the user switches it off or the chat process ends, then the row shows it as off and no link.",
+      "new_text": "Given a chat connected to Remote Control, when the user switches it off, then the row shows it as off and no link; and when the chat process ends while Remote Control is still wanted, then the row says that it connects with the next message and shows no link.",
       "files": [
         "server/src/chat/chat-remote.ts"
       ],
@@ -124,7 +124,7 @@
     {
       "kind": "add",
       "owner_fr": "FR-01.86",
-      "new_text": "Given Terminal selected in Settings or a task switched to the terminal, when the task page is open, then there is no \"Remote Control\" row and nothing else differs from today.",
+      "new_text": "Given Terminal selected in Settings or a task switched to the terminal, when the task page is open, then the row \"Remote Control\" shows On, Off or Unknown as today, without a control, and nothing else differs from today.",
       "files": [
         "client/src/components/chat/ChatActivity.tsx"
       ],
@@ -265,15 +265,74 @@
   },
   "status": "ok",
   "ac_mode": {
-    "mode": "auto",
-    "source": "default (unattended)"
+    "mode": "ask",
+    "source": "default"
   },
   "run_id": "iterate-2026-12-21-chat-activity-status",
   "bind_id": "iterate-2026-12-21-chat-activity-status",
-  "exemption_check": "tested against the current diff (4 file(s), 4 not observable)",
+  "exemption_check": "tested against the current diff (92 file(s), 34 not observable)",
   "surface": {
-    "observable": false,
-    "files": [],
-    "ignored": 4
+    "observable": true,
+    "files": [
+      "client/e2e/flows/chat-activity.spec.ts",
+      "client/e2e/flows/chat-remote.spec.ts",
+      "client/playwright.config.ts",
+      "client/src/components/chat/ChatActivity.task.test.tsx",
+      "client/src/components/chat/ChatActivity.tsx",
+      "client/src/components/chat/ChatFeed.tsx",
+      "client/src/components/chat/ChatPane.tsx",
+      "client/src/components/chat/ChatPermissionCard.tsx",
+      "client/src/components/chat/ChatPlanCard.tsx",
+      "client/src/components/chat/ChatQuestionCard.tsx",
+      "client/src/components/chat/ChatRemoteLabel.test.tsx",
+      "client/src/components/chat/ChatRemoteLabel.tsx",
+      "client/src/components/chat/ChatRunning.tsx",
+      "client/src/components/chat/chatToolSummary.ts",
+      "client/src/components/external/mission/MissionInfoPanel.remote.test.tsx",
+      "client/src/components/external/mission/MissionInfoPanel.tsx",
+      "client/src/components/external/mission/RemoteControlRow.test.tsx",
+      "client/src/components/external/mission/RemoteControlRow.tsx",
+      "client/src/components/settings/TaskViewSettingRows.test.tsx",
+      "client/src/components/settings/TaskViewSettingRows.tsx",
+      "client/src/hooks/useChatRemote.test.tsx",
+      "client/src/hooks/useChatRemote.ts",
+      "client/src/lib/chatRemoteApi.test.ts",
+      "client/src/lib/chatRemoteApi.ts",
+      "client/src/styles/chat.css",
+      "client/src/styles/mission-sidebar.css",
+      "client/src/types/chatWire.ts",
+      "client/src/types/settings.ts",
+      "server/src/chat/chat-accepted-ids.ts",
+      "server/src/chat/chat-budget.ts",
+      "server/src/chat/chat-cli-contract.live.test.ts",
+      "server/src/chat/chat-deps.ts",
+      "server/src/chat/chat-manager-start.ts",
+      "server/src/chat/chat-manager.remote.test.ts",
+      "server/src/chat/chat-manager.ts",
+      "server/src/chat/chat-protocol-status.test.ts",
+      "server/src/chat/chat-protocol-status.ts",
+      "server/src/chat/chat-protocol.ts",
+      "server/src/chat/chat-reducer-remote.ts",
+      "server/src/chat/chat-reducer-task.ts",
+      "server/src/chat/chat-reducer.ts",
+      "server/src/chat/chat-remote-routes.test.ts",
+      "server/src/chat/chat-remote-routes.ts",
+      "server/src/chat/chat-remote.test.ts",
+      "server/src/chat/chat-remote.ts",
+      "server/src/chat/chat-session-status.ts",
+      "server/src/chat/chat-session.remote.test.ts",
+      "server/src/chat/chat-session.status.test.ts",
+      "server/src/chat/chat-session.ts",
+      "server/src/chat/chat-types.ts",
+      "server/src/chat/chat-wiring.ts",
+      "server/src/chat/fixtures/agent-task.stream.txt",
+      "server/src/chat/fixtures/background-shell.stream.txt",
+      "server/src/chat/fixtures/fake-claude.mjs",
+      "server/src/chat/routes.ts",
+      "server/src/routes/settings-chat-remote.test.ts",
+      "server/src/routes/settings.ts",
+      "server/src/types/settings.ts"
+    ],
+    "ignored": 34
   }
 }
