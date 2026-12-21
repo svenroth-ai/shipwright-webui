@@ -59,7 +59,7 @@ Rejected: guarding only the terminal routes with the operator guard (leaves abou
 ## Known residuals (not closed by this change)
 
 - Under the mode `any` without `Sec-Fetch-Site` (plain http), a DNS-rebinding page passes the Origin-equals-Host check. The operator chose to trust every origin in that mode.
-- `GET /api/org/assistants/skill-check` starts a check process and has no site guard (GET is outside this gate).
+- Correction: `GET /api/org/assistants/skill-check` was already guarded by `sameSiteReadsOnly`; unguarded side-effecting reads are closed by iterate-2026-12-21-side-effect-get-same-site.
 - No audit file for refusals; the request log carries them.
 - Remote access: without `Sec-Fetch-Site` (every WebSocket handshake) the https front passes as an own origin only on the default port 443 and only when the MagicDNS name was readable at server start; otherwise it passes only if the front forwards the browser's `Host` and sends `X-Forwarded-Proto: https`. `server/src/core/setup-access.ts` already relies on the `tailscale serve` front sending `X-Forwarded-Proto: https` and an `X-Forwarded-Host` equal to `Host`; a real browser over that front was not run in this change. The boot warning names the terminal.
 - Chrome sends no `Sec-Fetch-*` headers on a WebSocket handshake (measured, Chrome 147), so the terminal check always decides by own origin or Host.

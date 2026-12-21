@@ -69,11 +69,14 @@ for (const m of MODES) {
       expect(handler).toHaveBeenCalledTimes(1);
     });
 
+    // Title kept from before the read rule (the test id carries the FR-01.31 link): GET and HEAD are not judged by the WRITE
+    // rules; a cross-site READ is refused by the read rule, see cross-site-write-gate.reads.test.ts.
     it("E-1: GET, HEAD and the OPTIONS preflight are never refused by the gate, even from an untrusted origin", async () => {
       const { app, handler } = makeApp(policy);
       const h = { origin: UNTRUSTED, "sec-fetch-site": "cross-site" };
-      expect((await send(app, h, { method: "GET" })).status).toBe(200);
-      expect((await send(app, h, { method: "HEAD" })).status).toBe(200);
+      const g = { origin: UNTRUSTED, "sec-fetch-site": "same-origin" };
+      expect((await send(app, g, { method: "GET" })).status).toBe(200);
+      expect((await send(app, g, { method: "HEAD" })).status).toBe(200);
       const pre = await send(app, { ...h, "access-control-request-method": "POST", "access-control-request-headers": "content-type" }, { method: "OPTIONS" });
       expect(pre.status).toBeLessThan(300);
       expect(handler).toHaveBeenCalledTimes(2);
