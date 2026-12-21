@@ -80,6 +80,12 @@ export interface ChatCommand {
   kind: ChatCommandKind;
 }
 
+/** What a model alias of the menu resolves to now (`sonnet` -> `claude-sonnet-5-5`), as the CLI listed it. */
+export interface ChatModelChoice {
+  value: string;
+  model: string;
+}
+
 /** Everything a screen shows about the session besides its items. */
 export interface ChatMeta {
   taskId: string;
@@ -95,6 +101,8 @@ export interface ChatMeta {
   background?: ChatBackgroundTask[];
   /** What Claude Code says it is doing right now, or null. */
   activity?: string | null;
+  /** The model aliases of the menu and the ids they resolve to, once the CLI listed them. */
+  models?: ChatModelChoice[];
   /** Claude is compacting the conversation right now (absent: not). Set by the CLI's status line, cleared by the boundary, the turn's end and the exit. */
   compacting?: boolean;
   /** When the running turn (or the compaction) began, as the server's clock read it (ms since the epoch); absent when nothing runs. */

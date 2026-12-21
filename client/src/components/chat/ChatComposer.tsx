@@ -5,11 +5,11 @@
  * touch device (the Send button sends). While a turn runs Stop is shown, and Send stays available as
  * soon as the field has content so a message can be queued. While the chat is starting the button is
  * disabled for the first 10 s, then reads "Cancel start" (ending a start discards the conversation).
- * Model and mode chips, the plus (image) button and the microphone each drop out without blocking
- * the conversation (E-21).
+ * Model and mode chips and the plus (image) button each drop out without blocking the conversation (E-21).
+ * There is no microphone (unit 2: removed with its hook, notice and styles).
  */
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
-import { ArrowUp, Mic, Plus, Square, X } from "lucide-react";
+import { ArrowUp, Plus, Square, X } from "lucide-react";
 
 import type { ChatCommand, ChatMeta, ChatMode } from "../../types/chatWire";
 import { ChatCommandMenu, optionId } from "./ChatCommandMenu";
@@ -18,7 +18,6 @@ import { ChatNotice } from "./ChatNotice";
 import { IMAGE_ACCEPT } from "./chatImages";
 import type { ChatDraft } from "./useChatDraft";
 import { pickedText } from "./slashSuggest";
-import { useChatSpeech, type SpeechEnv } from "./useChatSpeech";
 import { useSlashSuggest } from "./useSlashSuggest";
 
 export const START_CANCEL_AFTER_MS = 10_000;
@@ -38,7 +37,6 @@ interface Props {
   onCancelStart: () => void;
   onModel: (model: string | null) => void;
   onMode: (mode: ChatMode) => void;
-  speechEnv?: SpeechEnv;
 }
 
 function useCoarsePointer(): boolean {
@@ -53,14 +51,13 @@ function useCoarsePointer(): boolean {
   return coarse;
 }
 
-export function ChatComposer({ draft, meta, commands = [], ready, sending, onSend, onStop, onCancelStart, onModel, onMode, speechEnv }: Props) {
+export function ChatComposer({ draft, meta, commands = [], ready, sending, onSend, onStop, onCancelStart, onModel, onMode }: Props) {
   const area = useRef<HTMLTextAreaElement | null>(null);
   const files = useRef<HTMLInputElement | null>(null);
   const coarse = useCoarsePointer();
   const status = meta?.status ?? "idle";
   const running = status === "running";
   const starting = status === "starting";
-  const speech = useChatSpeech((t) => draft.setText((prev) => (prev === "" ? t : `${prev} ${t}`)), speechEnv);
   const [canCancelStart, setCanCancelStart] = useState(false);
 
   useEffect(() => {
@@ -109,14 +106,8 @@ export function ChatComposer({ draft, meta, commands = [], ready, sending, onSen
   return (
     <div className="chat-composer" data-testid="chat-composer">
       {draft.imageError && <ChatNotice level="warn" onDismiss={draft.dismissImageError} testId="chat-image-error">{draft.imageError}</ChatNotice>}
-      {speech.blocked && <ChatNotice level="warn" onDismiss={speech.dismissBlocked} testId="chat-mic-blocked">The microphone is blocked for this page. Allow it in the browser's site settings to dictate.</ChatNotice>}
-      {speech.noteOpen && (
-        <ChatNotice action={{ label: "Start dictation", onClick: speech.confirmNote, testId: "chat-mic-note-ok" }} onDismiss={speech.cancelNote} testId="chat-mic-note">
-          Dictation uses your browser's speech recognition. The browser sends the audio to its vendor to turn it into text.
-        </ChatNotice>
-      )}
       {slash.open && <ChatCommandMenu id={listId} matches={slash.matches} active={slash.active} onPick={pick} />}
-      <div className="chat-box" data-listening={speech.listening ? "" : undefined}>
+      <div className="chat-box">
         {draft.attachments.length > 0 && (
           <div className="chat-thumbs" data-testid="chat-thumbs">
             {draft.attachments.map((a) => (
@@ -163,9 +154,6 @@ export function ChatComposer({ draft, meta, commands = [], ready, sending, onSen
         <div className="chat-bar">
           <input ref={files} type="file" accept={IMAGE_ACCEPT} multiple hidden onChange={(e) => { draft.addFiles(Array.from(e.target.files ?? [])); e.target.value = ""; }} data-testid="chat-file-input" />
           <button type="button" className="chat-icon-btn" onClick={() => files.current?.click()} aria-label="Add an image" data-testid="chat-attach"><Plus size={20} aria-hidden="true" /></button>
-          {speech.supported && (
-            <button type="button" className="chat-icon-btn" data-active={speech.listening ? "" : undefined} onClick={speech.toggle} aria-label={speech.listening ? "Stop dictation" : "Dictate"} aria-pressed={speech.listening} data-testid="chat-mic"><Mic size={20} aria-hidden="true" /></button>
-          )}
           <ChatChips meta={meta} disabled={!ready || running || starting} onModel={onModel} onMode={onMode} />
         </div>
       </div>

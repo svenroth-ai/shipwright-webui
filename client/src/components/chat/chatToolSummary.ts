@@ -7,23 +7,23 @@ import type { ChatItem } from "../../types/chatWire";
 type Tool = Extract<ChatItem, { kind: "tool" }>;
 export type Category = "read" | "edit" | "run" | "search" | "web" | "agent" | "plan" | "other";
 
-interface ToolWords { category: Category; running: string; done: string; field: string }
+interface ToolWords { category: Category; running: string; done: string; field: string; /** The status line's word: what Claude is doing right now, as an instruction ("Run npm test"). */ now: string }
 
 const TOOLS: Record<string, ToolWords> = {
-  Read: { category: "read", running: "Reading", done: "Read", field: "file_path" },
-  NotebookRead: { category: "read", running: "Reading", done: "Read", field: "notebook_path" },
-  Write: { category: "edit", running: "Writing", done: "Wrote", field: "file_path" },
-  Edit: { category: "edit", running: "Editing", done: "Edited", field: "file_path" },
-  MultiEdit: { category: "edit", running: "Editing", done: "Edited", field: "file_path" },
-  NotebookEdit: { category: "edit", running: "Editing", done: "Edited", field: "notebook_path" },
-  Bash: { category: "run", running: "Running", done: "Ran", field: "command" },
-  Grep: { category: "search", running: "Searching for", done: "Searched for", field: "pattern" },
-  Glob: { category: "search", running: "Looking for", done: "Looked for", field: "pattern" },
-  WebFetch: { category: "web", running: "Fetching", done: "Fetched", field: "url" },
-  WebSearch: { category: "web", running: "Searching the web for", done: "Searched the web for", field: "query" },
-  Task: { category: "agent", running: "Running a sub-agent:", done: "Ran a sub-agent:", field: "description" },
-  Agent: { category: "agent", running: "Running a sub-agent:", done: "Ran a sub-agent:", field: "description" },
-  TodoWrite: { category: "plan", running: "Updating the task list", done: "Updated the task list", field: "" },
+  Read: { category: "read", running: "Reading", done: "Read", field: "file_path", now: "Read" },
+  NotebookRead: { category: "read", running: "Reading", done: "Read", field: "notebook_path", now: "Read" },
+  Write: { category: "edit", running: "Writing", done: "Wrote", field: "file_path", now: "Write" },
+  Edit: { category: "edit", running: "Editing", done: "Edited", field: "file_path", now: "Edit" },
+  MultiEdit: { category: "edit", running: "Editing", done: "Edited", field: "file_path", now: "Edit" },
+  NotebookEdit: { category: "edit", running: "Editing", done: "Edited", field: "notebook_path", now: "Edit" },
+  Bash: { category: "run", running: "Running", done: "Ran", field: "command", now: "Run" },
+  Grep: { category: "search", running: "Searching for", done: "Searched for", field: "pattern", now: "Search for" },
+  Glob: { category: "search", running: "Looking for", done: "Looked for", field: "pattern", now: "Look for" },
+  WebFetch: { category: "web", running: "Fetching", done: "Fetched", field: "url", now: "Fetch" },
+  WebSearch: { category: "web", running: "Searching the web for", done: "Searched the web for", field: "query", now: "Search the web for" },
+  Task: { category: "agent", running: "Running a sub-agent:", done: "Ran a sub-agent:", field: "description", now: "Run a sub-agent:" },
+  Agent: { category: "agent", running: "Running a sub-agent:", done: "Ran a sub-agent:", field: "description", now: "Run a sub-agent:" },
+  TodoWrite: { category: "plan", running: "Updating the task list", done: "Updated the task list", field: "", now: "Update the task list" },
 };
 
 const MAX_TARGET = 60;
@@ -41,6 +41,15 @@ function baseName(path: string): string {
 
 export function toolCategory(name: string): Category {
   return TOOLS[name]?.category ?? "other";
+}
+
+/** The status line's words for a running tool: "Run npm test", "Read chat.css", "Edit ChatFeed.tsx" (R-7). Same target rules as `toolLine`. */
+export function liveToolLine(tool: Pick<Tool, "name" | "input" | "task">): string {
+  const words = TOOLS[tool.name];
+  if (!words) return `Use ${tool.name}`;
+  const raw = tool.task?.description ? tool.task.description : words.field ? tool.input[words.field] : undefined;
+  if (typeof raw !== "string" || raw === "") return words.now;
+  return `${words.now} ${words.category === "read" || words.category === "edit" ? baseName(raw) : clip(raw)}`;
 }
 
 /** "Reading app.ts" while it runs, "Read app.ts" when done, "Used Foo" for a tool this screen does not know. */
@@ -91,22 +100,28 @@ export function decisionLine(item: Of<"permission"> | Of<"question"> | Of<"plan"
 export function groupInfo(items: ChatItem[], liveTurn: boolean): GroupInfo {
   let failed = false;
   let current: string | null = null;
+  let hidden = false; // a step runs that the status line names, not this headline (R-7)
   const counts = new Map<Category | "think", number>();
   const decided: string[] = []; // each decided request is named in the headline, in the order it happened
   for (const i of items) {
     if (i.kind === "tool") {
       if (i.status === "error") failed = true;
-      if (i.status === "running") current = toolLine(i);
+      if (i.status === "running") { if (liveTurn && i.task === undefined) { hidden = true; continue; } current = toolLine(i); } // while the turn runs the status line names the running step, the headline does not (R-7)
       const c = toolCategory(i.name);
       counts.set(c, (counts.get(c) ?? 0) + 1);
     } else if (i.kind === "thinking") {
-      if (!i.done && current === null) current = "Thinking";
-      counts.set("think", 1);
+      if (!i.done && liveTurn) hidden = true; // the status line says Thinking
+      else if (!i.done && current === null) current = "Thinking";
+      if (!(liveTurn && !i.done)) counts.set("think", 1);
     } else if (i.kind === "permission" || i.kind === "question" || i.kind === "plan") {
       if (i.state !== "pending") decided.push(decisionLine(i));
     }
   }
-  if (current !== null && liveTurn) return { headline: `${current}...`, running: true, failed };
+  if (liveTurn && current !== null) return { headline: `${current}...`, running: true, failed }; // an agent: the strip and this line name it
+  if (liveTurn && hidden) {
+    const done = ORDER.flatMap((c) => { const n = counts.get(c as Category) ?? 0; return n === 0 || c === "plan" ? [] : [PLURAL[c as Exclude<Category, "plan">][n === 1 ? 0 : 1].replace("{n}", String(n))]; });
+    return { headline: done.length > 0 ? `${capital(done.join(", "))}...` : "Working...", running: true, failed };
+  }
   const only = items.length === 1 ? items[0] : undefined; // one item: say what it is, not "1 decision"
   if (only && only.kind === "tool") return { headline: only.status === "error" ? `${toolLine(only)} (failed)` : toolLine(only), running: false, failed };
   if (only && (only.kind === "permission" || only.kind === "question" || only.kind === "plan")) return { headline: decisionLine(only), running: false, failed };

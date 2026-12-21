@@ -8,18 +8,17 @@ import type { ChatMeta } from "../../types/chatWire";
 import { ChatComposer, START_CANCEL_AFTER_MS } from "./ChatComposer";
 import { ImagePreviews } from "./chatImages";
 import { useChatDraft } from "./useChatDraft";
-import type { RecognitionCtor } from "./useChatSpeech";
 
 const meta = (status: ChatMeta["status"] = "idle", over: Partial<ChatMeta> = {}): ChatMeta => ({ taskId: "t", status, model: null, mode: null, sessionId: null, unknownLines: 0, ...over });
 
 interface Handlers { onSend: () => void; onStop: () => void; onCancelStart: () => void; onModel: (m: string | null) => void; onMode: (m: "default" | "acceptEdits" | "auto" | "plan") => void }
-function Harness({ status = "idle", ready = true, sending = false, handlers, speech, initial = "", model = null }: { status?: ChatMeta["status"]; ready?: boolean; sending?: boolean; handlers: Handlers; speech?: { ctor: RecognitionCtor | undefined; secure: boolean }; initial?: string; model?: string | null }) {
+function Harness({ status = "idle", ready = true, sending = false, handlers, initial = "", model = null }: { status?: ChatMeta["status"]; ready?: boolean; sending?: boolean; handlers: Handlers; initial?: string; model?: string | null }) {
   const previews = new ImagePreviews();
   const draft = useChatDraft("t1", previews);
   return (
     <>
       <button data-testid="seed" onClick={() => draft.setText(initial)} />
-      <ChatComposer draft={draft} meta={meta(status, { model })} ready={ready} sending={sending} {...handlers} speechEnv={speech ?? { ctor: undefined, secure: true }} />
+      <ChatComposer draft={draft} meta={meta(status, { model })} ready={ready} sending={sending} {...handlers} />
     </>
   );
 }
@@ -118,15 +117,14 @@ describe("model and mode chips (AC-6)", () => {
 
 describe("layout of the field (two rows)", () => {
   // @covers FR-01.86
-  it("row 1 holds the text field with stop and send at its right end; row 2 holds plus, microphone, model, mode", () => {
-    class Rec { start() { /* */ } stop() { /* */ } }
-    render(<Harness handlers={handlers()} status="running" speech={{ ctor: Rec as unknown as RecognitionCtor, secure: true }} />);
+  it("row 1 holds the text field with stop and send at its right end; row 2 holds plus, model, mode and there is no microphone", () => {
+    render(<Harness handlers={handlers()} status="running" />);
     const field = screen.getByTestId("chat-input").parentElement!;
     expect(field.className).toContain("chat-field");
     expect(Array.from(field.querySelectorAll("button")).map((b) => b.getAttribute("data-testid"))).toEqual(["chat-stop", "chat-send"]);
     const bar = screen.getByTestId("chat-attach").parentElement!;
     expect(bar.className).toContain("chat-bar");
-    expect(Array.from(bar.querySelectorAll("button")).map((b) => b.getAttribute("data-testid"))).toEqual(["chat-attach", "chat-mic", "chat-chip-model", "chat-chip-mode"]);
+    expect(Array.from(bar.querySelectorAll("button")).map((b) => b.getAttribute("data-testid"))).toEqual(["chat-attach", "chat-chip-model", "chat-chip-mode"]);
   });
 
   // @covers FR-01.86
@@ -177,27 +175,15 @@ describe("images (AC-7)", () => {
   });
 });
 
-describe("dictation (AC-8, E-20, E-21)", () => {
+describe("no microphone", () => {
   // @covers FR-01.86
-  it("renders no microphone button where the browser has no speech recognition", () => {
+  it("the field has no microphone and no dictation notice, whatever the browser supports", () => {
+    (window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition = class { start() { /* */ } stop() { /* */ } };
     render(<Harness handlers={handlers()} />);
     expect(screen.queryByTestId("chat-mic")).toBeNull();
-    expect(screen.getByTestId("chat-attach")).toBeInTheDocument(); // the rest of the field is unaffected
-  });
-
-  // @covers FR-01.86
-  it("with support the first use shows the privacy note, dictated text lands in the field, a blocked notice can be dismissed", () => {
-    localStorage.clear();
-    class Rec { lang = ""; continuous = false; interimResults = false; onresult: ((e: never) => void) | null = null; onerror: ((e: { error?: string }) => void) | null = null; onend: (() => void) | null = null; static last: Rec; constructor() { Rec.last = this; } start() { /* listening */ } stop() { this.onend?.(); } }
-    render(<Harness handlers={handlers()} speech={{ ctor: Rec as unknown as RecognitionCtor, secure: true }} />);
-    fireEvent.click(screen.getByTestId("chat-mic"));
-    expect(screen.getByTestId("chat-mic-note")).toHaveTextContent("browser sends the audio");
-    fireEvent.click(screen.getByTestId("chat-mic-note-ok"));
-    act(() => Rec.last.onresult?.({ results: [[{ transcript: "dictated words" }]] } as never));
-    expect((screen.getByTestId("chat-input") as HTMLTextAreaElement).value).toBe("dictated words");
-    act(() => Rec.last.onerror?.({ error: "not-allowed" }));
-    expect(screen.getByTestId("chat-mic-blocked")).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId("chat-notice-dismiss"));
+    expect(screen.queryByTestId("chat-mic-note")).toBeNull();
     expect(screen.queryByTestId("chat-mic-blocked")).toBeNull();
+    expect(screen.getByTestId("chat-attach")).toBeInTheDocument(); // the rest of the field is unaffected
+    delete (window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition;
   });
 });

@@ -118,11 +118,11 @@ describe("the working line (AC 11)", () => {
     render(<ChatFeed items={[{ kind: "user", id: "u", text: "hi", ts: 1 }]} running={running} ready active previews={previews} activity={activity} onAnswer={vi.fn()} onPlan={vi.fn()} />);
 
   // @covers FR-01.86
-  it("shows the CLI's own text instead of the fixed line, and the fixed line without one", () => {
+  it("shows the CLI's own text when no step is running, and a plain Working without one", () => {
     const { unmount } = feed("Writing test.txt");
-    expect(screen.getByTestId("chat-working")).toHaveTextContent("Writing test.txt");
+    expect(screen.getByTestId("chat-status-step")).toHaveTextContent("Writing test.txt");
     unmount();
     feed(null);
-    expect(screen.getByTestId("chat-working")).toHaveTextContent("Claude is working...");
+    expect(screen.getByTestId("chat-status-step")).toHaveTextContent("Working");
   });
 });

@@ -65,7 +65,12 @@ describe("TaskViewSettingRows (E-17, E-20)", () => {
     const toggle = await screen.findByTestId("settings-chat-remote-switch");
     expect(toggle).not.toBeChecked();
     expect(screen.getByText("Remote Control for every chat")).toBeInTheDocument();
+    expect(toggle).toHaveClass("sw-switch"); // the same sliding switch the other settings use
+    expect(toggle).toHaveAttribute("role", "switch");
     expect(screen.getByText(/reachable from the Claude app/)).toBeInTheDocument();
+    const help = screen.getByTestId("settings-chat-remote-help");
+    expect(help).toHaveTextContent(/chats that are running now/);
+    expect(help).toHaveTextContent(/chats you switched by hand/);
     fireEvent.click(toggle);
     await waitFor(() => expect(puts).toEqual([{ chatRemoteControl: true }]));
     await waitFor(() => expect(screen.getByTestId("settings-chat-remote-switch")).toBeChecked());

@@ -13,6 +13,7 @@
 import { randomUUID } from "node:crypto";
 
 import { readCommands } from "./chat-commands.js";
+import { readModels } from "./chat-models.js";
 import { SESSION_SWITCHED_TEXT } from "./chat-end-text.js";
 import { CHAT_LIMITS } from "./chat-limits.js";
 import type { CliAssistantBlock, CliEvent } from "./chat-protocol.js";
@@ -203,6 +204,8 @@ export class CliEventReducer {
     if (asked !== "none") {
       const set = asked === "ok" && ev.ok ? readCommands(ev.response) : null; // anything else means "no list" and changes nothing
       if (set) this.s.cmds.set(set, true);
+      const models = asked === "ok" && ev.ok ? readModels(ev.response) : null;
+      if (models) this.s.st.setModels(models);
       return;
     }
     const kind = this.s.takeControl(ev.requestId); // anything else is the CLI echoing one of our own answers

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ChatItem } from "../../types/chatWire";
-import { groupInfo, toolCategory, toolLine } from "./chatToolSummary";
+import { groupInfo, liveToolLine, toolCategory, toolLine } from "./chatToolSummary";
 
 const tool = (name: string, input: Record<string, unknown>, status: "running" | "done" | "error" = "done"): ChatItem => ({ kind: "tool", id: `${name}-${status}`, name, input, status });
 
@@ -37,9 +37,10 @@ describe("toolLine", () => {
 
 describe("groupInfo", () => {
   // @covers FR-01.86
-  it("names the current step while it runs", () => {
+  it("does not name the running step while the turn runs: the status line does (R-7); it counts what is done", () => {
     const g = groupInfo([tool("Read", { file_path: "a.ts" }), tool("Bash", { command: "ls" }, "running")], true);
-    expect(g).toEqual({ headline: "Running ls...", running: true, failed: false });
+    expect(g).toEqual({ headline: "Read 1 file...", running: true, failed: false });
+    expect(groupInfo([tool("Bash", { command: "ls" }, "running")], true).headline).toBe("Working...");
   });
 
   // @covers FR-01.86
@@ -54,12 +55,26 @@ describe("groupInfo", () => {
   it("a decided request counts as a decision, thinking alone reads as thought", () => {
     expect(groupInfo([{ kind: "permission", id: "p", toolName: "Write", input: { file_path: "hello.txt" }, state: "allowed" }, tool("Read", { file_path: "a" })], false).headline).toBe("Read 1 file \u00b7 Allowed: Wrote hello.txt");
     expect(groupInfo([{ kind: "thinking", id: "t", text: "", done: true }], false).headline).toBe("Thought it through");
-    expect(groupInfo([{ kind: "thinking", id: "t", text: "", done: false }], true).headline).toBe("Thinking...");
+    expect(groupInfo([{ kind: "thinking", id: "t", text: "", done: false }], true).headline).toBe("Working..."); // the status line says Thinking
   });
 
   // @covers FR-01.86
   it("a running tool of a finished turn no longer claims to run", () => {
     expect(groupInfo([tool("Bash", { command: "ls" }, "running")], false).running).toBe(false);
+  });
+});
+
+describe("liveToolLine: the status line's words", () => {
+  // @covers FR-01.86
+  it.each([
+    [{ name: "Bash", input: { command: "npm test" } }, "Run npm test"],
+    [{ name: "Read", input: { file_path: "C:\\a\\chat.css" } }, "Read chat.css"],
+    [{ name: "Edit", input: { file_path: "/x/ChatFeed.tsx" } }, "Edit ChatFeed.tsx"],
+    [{ name: "Grep", input: { pattern: "foo" } }, "Search for foo"],
+    [{ name: "Bash", input: {} }, "Run"],
+    [{ name: "Mystery", input: {} }, "Use Mystery"],
+  ])("%j is %s", (t, want) => {
+    expect(liveToolLine(t as never)).toBe(want);
   });
 });
 

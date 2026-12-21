@@ -17,7 +17,7 @@ const ctx = (view: TaskViewValue["view"]): TaskViewValue => ({ view, settingChan
 
 function mount(view: TaskViewValue["view"] | null) {
   const f = vi.fn(async (url: string) => String(url).includes("/remote")
-    ? new Response(JSON.stringify({ state: "off", url: null, canSwitch: true, mayBeLive: false }), { status: 200, headers: { "content-type": "application/json" } })
+    ? new Response(JSON.stringify({ state: "off", canSwitch: true, mayBeLive: false, on: false, pending: false, own: false }), { status: 200, headers: { "content-type": "application/json" } })
     : new Response(JSON.stringify(info), { status: 200, headers: { "content-type": "application/json" } }));
   vi.stubGlobal("fetch", f);
   const panel = <MissionInfoPanel task={task} onOpenOutput={() => undefined} />;

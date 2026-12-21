@@ -1,6 +1,6 @@
 /*
  * ChatNotice — one quiet notice line above the message field: connection lost, a refusal with
- * "Try again", the setting changed, the microphone note and "microphone blocked" (FR-01.86, AC-8,
+ * "Try again", the setting changed (FR-01.86, AC-8,
  * AC-9, AC-10, E-3, E-10, E-20).
  */
 import { X } from "lucide-react";

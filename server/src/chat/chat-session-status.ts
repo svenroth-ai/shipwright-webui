@@ -4,7 +4,7 @@
  * line were already noted. Split out of chat-session.ts (R-14).
  */
 import { clip } from "./chat-limits.js";
-import type { ChatBackgroundTask, ChatItem, ChatMeta } from "./chat-types.js";
+import type { ChatBackgroundTask, ChatItem, ChatMeta, ChatModelChoice } from "./chat-types.js";
 
 /** Reasons that mean "a status line of a kind this version does not know" (E-8): noted once per kind, quietly. */
 const STATUS_KIND = /^unknown (system subtype|line type) /;
@@ -14,6 +14,7 @@ const MAX_KINDS = 50;
 export class SessionStatus {
   activity: string | null = null;
   compacting = false;
+  models: ChatModelChoice[] = [];
   background: ChatBackgroundTask[] = [];
   private readonly kinds = new Set<string>();
 
@@ -23,8 +24,8 @@ export class SessionStatus {
   /** `changed` tells the clients that the meta differs; `turnRunning` says whether a turn runs. */
   constructor(private readonly changed: () => void, private readonly now: () => number, private readonly turnRunning: () => boolean) {}
 
-  forMeta(): Pick<ChatMeta, "background" | "activity" | "compacting" | "turnStartedAt" | "serverNow"> {
-    return { background: this.background, activity: this.activity, ...(this.compacting ? { compacting: true } : {}), ...(this.turnStartedAt !== null ? { turnStartedAt: this.turnStartedAt, serverNow: this.now() } : {}) };
+  forMeta(): Pick<ChatMeta, "background" | "activity" | "models" | "compacting" | "turnStartedAt" | "serverNow"> {
+    return { background: this.background, activity: this.activity, ...(this.models.length > 0 ? { models: this.models } : {}), ...(this.compacting ? { compacting: true } : {}), ...(this.turnStartedAt !== null ? { turnStartedAt: this.turnStartedAt, serverNow: this.now() } : {}) };
   }
 
   /** The clock runs while a turn runs or a compaction does; it starts once and stops when both are over. Called before every frame that may change either. */
@@ -44,6 +45,12 @@ export class SessionStatus {
   setActivity(text: string | null): void {
     if (text === this.activity) return;
     this.activity = text;
+    this.changed();
+  }
+
+  setModels(list: ChatModelChoice[]): void {
+    if (JSON.stringify(list) === JSON.stringify(this.models)) return;
+    this.models = list;
     this.changed();
   }
 

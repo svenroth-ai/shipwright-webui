@@ -2,7 +2,7 @@
  * ChatChips — the model and permission-mode controls inside the message field (FR-01.86, AC-6).
  * They show the value the ENGINE confirmed (meta), never a local guess, and are disabled while a
  * turn runs or the chat is starting. Menus sit on the app's menu layer (non-modal, no bare portal). The pills
- * show no arrow; the model pill names family and version.
+ * show no arrow; the model pill names family and version, and so does every entry of the model menu (from the ids the CLI listed).
  */
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Check } from "lucide-react";
@@ -10,7 +10,7 @@ import { Check } from "lucide-react";
 import { useChatAppearanceValue } from "../../hooks/useChatAppearance";
 import { menuLayer } from "../../lib/menuLayer";
 import type { ChatMeta, ChatMode } from "../../types/chatWire";
-import { MODE_OPTIONS, MODEL_OPTIONS, hasLiveProcess, modeLabel, modeShort, modelChecked, modelLabel, modelShort } from "./chatModelMode";
+import { MODE_OPTIONS, MODEL_OPTIONS, hasLiveProcess, modeLabel, modeShort, modelChecked, modelLabel, modelOptionLabel, modelShort } from "./chatModelMode";
 
 interface Props {
   meta: ChatMeta | null;
@@ -39,7 +39,7 @@ export function ChatChips({ meta, disabled, onModel, onMode }: Props) {
             {MODEL_OPTIONS.map((o) => (
               <DropdownMenu.Item key={o.label} className="chat-menu-item" disabled={o.value === null && live} onSelect={() => onModel(o.value)} data-testid="chat-menu-model-item">
                 <span className="chat-menu-check">{modelChecked(model, o) && <Check size={14} aria-hidden="true" />}</span>
-                <span><span className="chat-menu-label">{o.label}</span>{o.value === null && live && <span className="chat-menu-hint">Only before Claude has started</span>}</span>
+                <span><span className="chat-menu-label" data-testid="chat-menu-model-name">{modelOptionLabel(o, meta?.models)}</span>{o.value === null && live && <span className="chat-menu-hint">Only before Claude has started</span>}</span>
               </DropdownMenu.Item>
             ))}
           </DropdownMenu.Content>

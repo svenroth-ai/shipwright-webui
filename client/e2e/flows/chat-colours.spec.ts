@@ -103,7 +103,7 @@ for (const mode of ["dark", "light"] as const) {
         const ok = await allow.boundingBox();
         expect(deny && ok && deny.height === 44 && ok.height === 44 && Math.abs(ok.x - (deny.x + deny.width) - 12) <= 1).toBe(true);
         const send = await page.getByTestId("chat-send").boundingBox();
-        expect(send && Math.abs(send.height - (phone ? 44 : 36)) <= 1).toBe(true);
+        expect(send && Math.abs(send.height - (phone ? 44 : 32)) <= 1).toBe(true);
       });
     });
   });

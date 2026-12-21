@@ -34,7 +34,7 @@ describe("useChatRemote", () => {
     let state = "off";
     vi.stubGlobal("fetch", vi.fn(async (_u: string, init?: RequestInit) => {
       if (init?.method === "POST") state = JSON.parse(String(init.body)).enabled ? "waiting" : "off";
-      return new Response(JSON.stringify({ state, url: null, canSwitch: true, mayBeLive: false }), { status: 200, headers: { "content-type": "application/json" } });
+      return new Response(JSON.stringify({ state, canSwitch: true, mayBeLive: false, on: state === "waiting", pending: false, own: false }), { status: 200, headers: { "content-type": "application/json" } });
     }));
     const { result } = renderHook(() => useChatRemote("t1", true), { wrapper: wrap() });
     await waitFor(() => expect(result.current.view?.state).toBe("off"));

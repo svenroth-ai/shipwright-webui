@@ -1,0 +1,29 @@
+/*
+ * chatLiveStep — the one step the status line names while a turn runs (FR-01.86, R-7).
+ *
+ * Derived on the client from items the model already has: the compaction first, then the LAST tool
+ * that is running and is not an agent or a shell (those belong to the strip of running agents), then
+ * a thinking block that is not done, then the CLI's own activity text, else a plain "Working".
+ * The words of a tool come from chatToolSummary, so the line and the finished step agree. Pure.
+ */
+import type { ChatItem } from "../../types/chatWire";
+import { liveToolLine } from "./chatToolSummary";
+
+export const COMPACTING_TEXT = "Compacting the conversation";
+
+export function liveStep(items: ChatItem[], activity: string | null | undefined, compacting: boolean | undefined): string {
+  if (compacting) return COMPACTING_TEXT;
+  for (let n = items.length - 1; n >= 0; n--) {
+    const i = items[n]!;
+    if (i.kind === "tool" && i.status === "running" && i.task === undefined) return liveToolLine(i);
+    if (i.kind === "thinking" && !i.done) return "Thinking";
+    if (i.kind === "user") break; // nothing earlier than the message this turn answers
+  }
+  return activity ? activity : "Working";
+}
+
+/** "m:ss" of an elapsed time (minutes are not capped: 75 minutes read 75:00). */
+export function formatElapsed(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+}

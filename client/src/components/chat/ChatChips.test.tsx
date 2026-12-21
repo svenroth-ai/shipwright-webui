@@ -78,3 +78,12 @@ describe("the pills (FR-01.86 colours, AC 7, AC 8, E-3)", () => {
     expect(screen.getByTestId("chat-menu-mode")).toHaveAttribute("data-chat-appearance", "light");
   });
 });
+
+describe("the model menu names family and version (unit 2)", () => {
+  // @covers FR-01.86
+  it("every entry reads like the pill, from the ids the CLI listed", () => {
+    render(<ChatChips meta={meta("idle", { model: "claude-sonnet-5-5", models: [{ value: "opus", model: "claude-opus-5-5" }, { value: "sonnet", model: "claude-sonnet-5-5" }, { value: "haiku", model: "claude-haiku-5-5" }] })} disabled={false} onModel={vi.fn()} onMode={vi.fn()} />);
+    open();
+    expect(screen.getAllByTestId("chat-menu-model-name").map((n) => n.textContent)).toEqual(["Default", "Opus 5.5", "Sonnet 5.5", "Haiku 5.5"]);
+  });
+});
