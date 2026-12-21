@@ -6,7 +6,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { Hono } from "hono";
 
-import { decideCrossSiteRead, mountCrossSiteGates } from "./cross-site-write-gate.js";
+import { READ_EXEMPT_ROUTES, decideCrossSiteRead, isReadExemptPath, mountCrossSiteGates } from "./cross-site-write-gate.js";
 import { requestLogger } from "../middleware/logger.js";
 import { MODES } from "./cross-site-write-gate.fixtures.js";
 
@@ -25,6 +25,10 @@ function makeApp(mode = MODES[0]!) {
   app.get("/api/external/pr-status", (c) => {
     handler("pr-status");
     return c.json({ ok: true });
+  });
+  app.get("/api/external/projects/:projectId/designs/:rest{.+}", (c) => {
+    handler("designs");
+    return c.text("design");
   });
   app.get("/index.html", (c) => c.text("page"));
   return { app, handler };
@@ -114,3 +118,53 @@ for (const m of MODES) {
     });
   });
 }
+
+const DESIGN = "/api/external/projects/p1/designs";
+
+// @covers FR-01.31
+describe("cross-site read rule - the closed exemption for the design viewer (E-9, E-11)", () => {
+  it("E-11: the exempt list names exactly one route and fails when it grows", () => {
+    expect([...READ_EXEMPT_ROUTES]).toEqual(["/api/external/projects/:projectId/designs/*"]);
+  });
+
+  it("E-9: a cross-site GET and HEAD of a designs file pass, whatever Sec-Fetch-Site says", async () => {
+    const { app, handler } = makeApp();
+    for (const site of ["cross-site", "same-site", "weird"]) {
+      for (const method of ["GET", "HEAD"]) {
+        expect((await get(app, { "sec-fetch-site": site }, `${DESIGN}/screens/01%20dash.html`, method)).status).toBe(200);
+      }
+    }
+    expect(handler).toHaveBeenCalledTimes(6);
+  });
+
+  it("E-9: look-alike paths get no exemption", async () => {
+    const { app } = makeApp();
+    const lookalikes = [
+      "/api/external/projects/p1/designs",
+      "/api/external/projects/p1/designs/",
+      "/api/external/projects/p1/designsX/y",
+      "/api/external/projects/p1/y/designs/z",
+      "/api/external/projects/a/b/designs/z",
+      "/api/external/designs/p1/designs/z",
+      "/x/api/external/projects/p1/designs/z",
+      `${DESIGN}//z`,
+      `${DESIGN}/../tasks`,
+      `${DESIGN}/a/../../x`,
+      `${DESIGN}/a/./b`,
+      `${DESIGN}/%2e%2e/x`,
+      `${DESIGN}/a%2Fb`,
+      `${DESIGN}/a%5Cb`,
+    ];
+    for (const path of lookalikes) {
+      expect(isReadExemptPath(path), path).toBe(false);
+      expect(decideCrossSiteRead("GET", "cross-site", path), path).toBe(true);
+    }
+    expect((await get(app, { "sec-fetch-site": "cross-site" }, "/api/external/projects/p1/designs")).status).toBe(403);
+  });
+
+  it("the exemption does not widen writes or other methods", async () => {
+    const { app } = makeApp();
+    const w = await app.request(`http://localhost:3847${DESIGN}/x.html`, { method: "POST", headers: { origin: "http://evil.example", "sec-fetch-site": "cross-site" } });
+    expect(w.status).toBe(403);
+  });
+});

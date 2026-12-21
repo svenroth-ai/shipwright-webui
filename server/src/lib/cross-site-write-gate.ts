@@ -25,7 +25,7 @@
  * A refusal is 403 `{ error: "cross_site_write_refused", reason }` before any handler, and in the request log.
  * The terminal upgrade (a GET that gives keyboard input to a shell) applies rules 2 to 4 and still refuses a missing
  * Origin. Not an authentication: a deliberate caller can set any header.
- * Read rule (GET and HEAD on /api/*, `decideCrossSiteRead`): `Sec-Fetch-Site` cross-site, same-site or unknown is
+ * Read rule (GET and HEAD on /api/*, `decideCrossSiteRead`; the closed exemption list is READ_EXEMPT_ROUTES): `Sec-Fetch-Site` cross-site, same-site or unknown is
  * refused with 403 `{ error: "cross_site_read_refused" }`, because several GET handlers run programs or write state.
  */
 import { Hono, type Context, type MiddlewareHandler } from "hono";
@@ -98,12 +98,31 @@ export function decideCrossSiteWrite(method: string, headers: WriteRequestHeader
 }
 
 /**
+ * The CLOSED list of read paths exempt from the read rule (exemption 2a): the design viewer's own files. The viewer
+ * runs in a sandboxed frame with an opaque origin (design-review/serve.ts), so its relative stylesheets, scripts and
+ * screens arrive as `cross-site`. The route serves only files below the project's designs folder through the path
+ * guard, starts nothing and writes nothing. Matched on the raw request path: `/api/external/projects/<id>/designs/<file>`,
+ * one project segment, a non-empty file part, no `.`/`..` segment, no encoded slash, backslash or dot. Adding an entry
+ * means adding it to READ_EXEMPT_ROUTES and to the test that names the list.
+ */
+export const READ_EXEMPT_ROUTES = ["/api/external/projects/:projectId/designs/*"] as const;
+const DESIGN_FILE_PATH = /^\/api\/external\/projects\/[^/]+\/designs\/.+$/;
+
+export function isReadExemptPath(path: string): boolean {
+  if (!DESIGN_FILE_PATH.test(path)) return false;
+  if (/%(?:2f|5c|2e|00)/i.test(path) || path.includes("\\")) return false;
+  const rest = path.split("/").slice(6);
+  return rest.length > 0 && rest.every((seg) => seg !== "" && seg !== "." && seg !== "..");
+}
+
+/**
  * Read rule (iterate-2026-12-21-side-effect-get-same-site): true = refuse. A GET or HEAD whose `Sec-Fetch-Site` is
  * anything but same-origin / none (absent and empty pass: a local program, or plain http) is refused, so `cross-site`,
  * `same-site` (another port of this computer) and an unknown value (fail closed). Value compared trimmed, lowercase.
  */
-export function decideCrossSiteRead(method: string, secFetchSite: string | undefined): boolean {
+export function decideCrossSiteRead(method: string, secFetchSite: string | undefined, path = ""): boolean {
   if (method !== "GET" && method !== "HEAD") return false;
+  if (isReadExemptPath(path)) return false;
   const site = secFetchSite?.trim().toLowerCase();
   return site !== undefined && site !== "" && site !== "same-origin" && site !== "none";
 }
@@ -116,7 +135,7 @@ const refuse = (c: Context, reason: CrossSiteWriteRefusal) => c.json({ error: "c
 
 export function createCrossSiteWriteGate(policy: TrustedOriginPolicy, viteDev: boolean): MiddlewareHandler {
   return async (c, next) => {
-    if (decideCrossSiteRead(c.req.method, c.req.header("sec-fetch-site"))) return c.json({ error: "cross_site_read_refused" }, 403);
+    if (decideCrossSiteRead(c.req.method, c.req.header("sec-fetch-site"), c.req.path)) return c.json({ error: "cross_site_read_refused" }, 403);
     const reason = decideCrossSiteWrite(c.req.method, readHeaders(c), policy, viteDev);
     return reason === undefined ? next() : refuse(c, reason);
   };
