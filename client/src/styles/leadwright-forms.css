@@ -134,6 +134,9 @@ html[data-width="expanded"][data-input="mouse"] .lw-desktop-form .btn-outline--d
   --err-tint: #fef3f2;
 }
 html[data-width="expanded"][data-input="mouse"] .lw-desktop-form .btn-outline--danger:hover { background: #fee4e2; }
+html[data-width="expanded"][data-input="mouse"] .lw-desktop-form input:is([type="radio"], [type="checkbox"]) {
+  accent-color: #0e7a6b;
+}
 html[data-width="expanded"][data-input="mouse"] .lw-desktop-form .lw-desktop-form-footer {
   background: var(--lw-task-form-inset);
   border-color: var(--lw-task-form-divider);

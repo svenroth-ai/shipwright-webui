@@ -72,6 +72,11 @@ async function open(browser: Browser, size: Size, name: keyof typeof PAGES, scre
     await page.route(/\/api\/org\/assistants\/wake-options(?:\?|$)/, (route) => route.fulfill({ json: { options: [
       { type: "task_done", from: null, label: "When a task is done", sourceStatus: null },
     ] } }));
+    await page.route("**/api/org/assistants/planner/communication", (route) => route.fulfill({ json: {
+      rev: 1, enabled: true, recipients: ["writer"], people: [{ id: "writer", name: "Content writer" }],
+    } }));
+    const scanned = { lastAttemptAt: AT, lastSuccessAt: AT, pending: 0, excluded: 0, problem: null };
+    await page.route("**/api/org/leads/planner/observation-status", (route) => route.fulfill({ json: { claude: scanned, codex: scanned } }));
     await page.route("**/api/org/leads/planner/messages", (route) => route.fulfill({ json: { messages: [], total: 0 } }));
     await page.route("**/api/org/leads/planner/learnings/list", (route) => route.fulfill({ json: {
       lines: [], unfolded: 0, listHash: "0123456789abcdef", remind: false,
@@ -391,6 +396,7 @@ test.describe("org on phone, tablet and desktop", () => {
         await expect(dialog.getByTestId("assistant-edit-save")).toBeInViewport();
         await expect(dialog.getByRole("button", { name: "Cancel" })).toBeInViewport();
         await expect(dialog.getByText(/Leadwright is not configured/)).toHaveCount(0);
+        await expect(dialog.getByRole("radio", { name: "On a schedule", checked: true })).toHaveCSS("accent-color", "rgb(14, 122, 107)");
       }
       await e.page.waitForTimeout(500);
       await shot(e.page, `${size}-assistant-edit`);
