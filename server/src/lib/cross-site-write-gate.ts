@@ -25,6 +25,8 @@
  * A refusal is 403 `{ error: "cross_site_write_refused", reason }` before any handler, and in the request log.
  * The terminal upgrade (a GET that gives keyboard input to a shell) applies rules 2 to 4 and still refuses a missing
  * Origin. Not an authentication: a deliberate caller can set any header.
+ * Read rule (GET and HEAD on /api/*, `decideCrossSiteRead`): `Sec-Fetch-Site` cross-site, same-site or unknown is
+ * refused with 403 `{ error: "cross_site_read_refused" }`, because several GET handlers run programs or write state.
  */
 import { Hono, type Context, type MiddlewareHandler } from "hono";
 import { cors } from "hono/cors";
@@ -95,6 +97,17 @@ export function decideCrossSiteWrite(method: string, headers: WriteRequestHeader
   return decideOwnPage(headers, policy, viteDev);
 }
 
+/**
+ * Read rule (iterate-2026-12-21-side-effect-get-same-site): true = refuse. A GET or HEAD whose `Sec-Fetch-Site` is
+ * anything but same-origin / none (absent and empty pass: a local program, or plain http) is refused, so `cross-site`,
+ * `same-site` (another port of this computer) and an unknown value (fail closed). Value compared trimmed, lowercase.
+ */
+export function decideCrossSiteRead(method: string, secFetchSite: string | undefined): boolean {
+  if (method !== "GET" && method !== "HEAD") return false;
+  const site = secFetchSite?.trim().toLowerCase();
+  return site !== undefined && site !== "" && site !== "same-origin" && site !== "none";
+}
+
 function readHeaders(c: Context): WriteRequestHeaders {
   return { origin: c.req.header("origin"), secFetchSite: c.req.header("sec-fetch-site"), host: c.req.header("host"), forwardedHost: c.req.header("x-forwarded-host"), forwardedProto: c.req.header("x-forwarded-proto") };
 }
@@ -103,6 +116,7 @@ const refuse = (c: Context, reason: CrossSiteWriteRefusal) => c.json({ error: "c
 
 export function createCrossSiteWriteGate(policy: TrustedOriginPolicy, viteDev: boolean): MiddlewareHandler {
   return async (c, next) => {
+    if (decideCrossSiteRead(c.req.method, c.req.header("sec-fetch-site"))) return c.json({ error: "cross_site_read_refused" }, 403);
     const reason = decideCrossSiteWrite(c.req.method, readHeaders(c), policy, viteDev);
     return reason === undefined ? next() : refuse(c, reason);
   };
