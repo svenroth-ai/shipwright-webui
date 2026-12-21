@@ -16,8 +16,8 @@ function localDateAndTime(at: string, zone: string): string {
   return [parts.year, parts.month, parts.day].join("-") + "T" + [parts.hour, parts.minute].join(":");
 }
 
-function StartChoice({ action, apply, initial = now }: {
-  action: string; apply: (value: ObservationHistoryStart) => void; initial?: ObservationHistoryStart;
+function StartChoice({ action, apply, label = "Start observing", initial = now }: {
+  action: string; label?: string; apply: (value: ObservationHistoryStart) => void; initial?: ObservationHistoryStart;
 }) {
   const id = useId();
   const [kind, setKind] = useState(initial.kind);
@@ -29,7 +29,7 @@ function StartChoice({ action, apply, initial = now }: {
   const chosen = times.length === 1 ? times[0] : instant;
   const valid = chosen !== undefined && times.includes(chosen) && Date.parse(chosen) <= Date.now();
   return <div className="grid gap-2">
-    <label htmlFor={id} className="org-field">Start observing</label>
+    <label htmlFor={id} className="org-field">{label}</label>
     <WrappedSelect id={id} className="org-control" value={kind} onChange={(event) => setKind(event.target.value as ObservationHistoryStart["kind"])}>
       <option value="now">From now</option><option value="date">From a date and time</option><option value="all">All available history</option>
     </WrappedSelect>
@@ -97,9 +97,9 @@ export function ObservationHistoryFields({ value, set, projects, scope }: {
   return <details className="org-fieldset">
     <summary>Older sessions and start times</summary>
     <div className="grid gap-3 pt-2">
-      <p className="org-muted">Choose an individual session and when to begin. Only activity recorded in its allowed project can be used. s’s budget.</p>
+      <p className="org-muted">Choose an individual session and when to begin. Only activity recorded in its allowed project can be used. The host scans earlier activity in batches. Reviews use the usual schedule and budget.</p>
       {sessions.length > 0 && <>
-        <StartChoice action="Use for selected sessions" apply={setCommon} />
+        <StartChoice label="Start for selected sessions" action="Use for selected sessions" apply={setCommon} />
         <details>
           <summary>Individual start times and labels</summary>
           <ul className="grid gap-3">
