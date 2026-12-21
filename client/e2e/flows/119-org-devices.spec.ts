@@ -394,10 +394,14 @@ test.describe("org on phone, tablet and desktop", () => {
       for (const groupName of ["When it runs", "What it delivers"]) {
         const group = dialog.getByRole("group", { name: groupName });
         await expect(group).toHaveCSS("background-color", "rgb(255, 255, 255)");
-        const box = await group.boundingBox();
-        const title = await group.getByText(groupName, { exact: true }).boundingBox();
-        expect(title!.y).toBeGreaterThanOrEqual(box!.y + 10);
-        expect(title!.x).toBeGreaterThanOrEqual(box!.x + 10);
+        const inset = await group.evaluate((element) => {
+          const box = element.getBoundingClientRect();
+          const label = document.getElementById(element.getAttribute("aria-labelledby") ?? "");
+          const title = label!.getBoundingClientRect();
+          return { top: title.top - box.top, left: title.left - box.left };
+        });
+        expect(inset.top).toBeGreaterThanOrEqual(10);
+        expect(inset.left).toBeGreaterThanOrEqual(10);
       }
       await expect(dialog.getByTestId("assistant-edit-save")).toBeInViewport();
       await expect(dialog.getByRole("button", { name: "Cancel" })).toBeInViewport();

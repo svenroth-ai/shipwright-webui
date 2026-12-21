@@ -194,7 +194,12 @@ describe("organisation controls", () => {
     expect(screen.getByText("Title unavailable · 56789abe")).toBeVisible();
     fireEvent.click(within(screen.getByRole("group", { name: "Codex" })).getByRole("button", { name: "Show full session IDs" }));
     expect([...document.querySelectorAll("code")].some((node) => node.textContent === session)).toBe(true);
-    fireEvent.click(screen.getByRole("checkbox", { name: new RegExp(`Registered Alpha.*${session}`) }));
+    const selectedSession = screen.getByRole("checkbox", { name: new RegExp(`Registered Alpha.*${session}`) });
+    fireEvent.click(selectedSession);
+    const observations = fetch.mock.calls.filter(([url]) => url.endsWith(`?session=${session}&assistant=observer`));
+    fireEvent.click(screen.getByRole("button", { name: "Refresh sessions" }));
+    await waitFor(() => expect(fetch.mock.calls.filter(([url]) => url.endsWith(`?session=${session}&assistant=observer`))).toHaveLength(observations.length + 1));
+    expect(selectedSession).toBeChecked();
     const learn = screen.getByRole("checkbox", { name: "Learn from me" });
     const work = screen.getByRole("checkbox", { name: "Follow the work" });
     expect(learn).toBeChecked();
