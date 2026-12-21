@@ -149,6 +149,17 @@ The documentation states no idle end for a local session or for Remote Control; 
 - **External code review (glm revise, openai revise), on the source diff without tests.** Accepted: **R-18** a `connected` line that arrives before the answer of the current on-request is held and applied only when the answer comes and the epochs do not differ, so a late line of an earlier attempt cannot show a new attempt as connected; **R-19** the POST repeats its task checks after the body is read; **R-20** a tool call whose agent is still running is not marked as failed when its turn ends, and the step and the strip take failed, stopped and completed from the task. Also: the step's status attribute for a stopped agent.
 - **Not accepted, with reason:** "a turn start clears the announced messages and the task links" (glm, high): the status setter does not call the session-end clean-up, which runs only at end and revive (`chat-session.ts`), and the browser flow with a phone message proves the label. "No tests, no docs" (both): the diff handed to the external reviewers left out tests and fixtures to stay within the size limit. "An activity text right before the start line is dropped" (glm): in the captured sessions the text follows the start line; kept as a known limit. "Switch on after a refused switch-off loses the link" (glm): the row offers only "Switch off" in that state.
 
+## Code Review Round 3 and Doubt Review (round 3 is the last fix round)
+
+- **Code review round 3 (code-reviewer, pass at 33aaad854):** one low note (C3-1): at session end a tool item stays `running` although its task is set to stopped. Covered by D-6.
+- **Doubt review (doubt-reviewer, reject at 33aaad854, advisory).** Accepted:
+  - **R-21 (D-1, overrides R-7's text fallback).** Only an announced message id decides that a user line came from another device; the text is not consulted. A phone message with the same text as a waiting local message no longer confirms the local one and no longer loses its label.
+  - **R-22 (D-2).** A switch-off waits at most 30 seconds for its answer, like a switch-on. Without an answer, or when the request cannot be written, the row shows `failed` with `mayBeLive` and "Claude Code did not confirm switching off."; a late success sets `off`.
+  - **R-23 (D-3).** A diagnostic for a `bridge_state` line or for an answer to a Remote Control request carries no sample of the line, and every web address in a failure text is replaced by `[address]` before it is stored. The session address cannot reach a notice.
+  - **R-24 (D-4, overrides R-3's "drops the wish").** When a task leaves the chat (closed, view switched, taken over) the state and the address go, and an explicit switch-off of this task is kept; switching the whole chat setting away still deletes everything.
+  - **R-25 (D-5).** An unknown final word in a task's closing line counts as stopped. **D-6:** a tool item whose task is stopped at session end is settled in the same step.
+- **Held against the doubt (no change):** five further claims were examined and not confirmed by the reviewer.
+
 ## Spec Impact
 
 - **Classification:** add
