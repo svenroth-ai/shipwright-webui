@@ -9,8 +9,8 @@
       "files": [
         "client/src/components/chat/ChatComposer.tsx"
       ],
-      "decided_by": "auto",
-      "confirmed": false
+      "decided_by": "operator",
+      "confirmed": true
     },
     {
       "kind": "change",
@@ -21,8 +21,8 @@
       "files": [
         "client/src/components/chat/ChatComposer.tsx"
       ],
-      "decided_by": "auto",
-      "confirmed": false
+      "decided_by": "operator",
+      "confirmed": true
     },
     {
       "kind": "change",
@@ -33,8 +33,8 @@
       "files": [
         "client/src/components/external/mission/RemoteControlRow.tsx"
       ],
-      "decided_by": "auto",
-      "confirmed": false
+      "decided_by": "operator",
+      "confirmed": true
     },
     {
       "kind": "change",
@@ -45,8 +45,8 @@
       "files": [
         "client/src/components/external/mission/RemoteControlRow.tsx"
       ],
-      "decided_by": "auto",
-      "confirmed": false
+      "decided_by": "operator",
+      "confirmed": true
     },
     {
       "kind": "change",
@@ -57,8 +57,8 @@
       "files": [
         "server/src/chat/chat-remote.ts"
       ],
-      "decided_by": "auto",
-      "confirmed": false
+      "decided_by": "operator",
+      "confirmed": true
     },
     {
       "kind": "change",
@@ -69,8 +69,8 @@
       "files": [
         "client/src/components/chat/ChatFeed.tsx"
       ],
-      "decided_by": "auto",
-      "confirmed": false
+      "decided_by": "operator",
+      "confirmed": true
     },
     {
       "kind": "add",
@@ -146,69 +146,57 @@
   "ac_decisions": [
     {
       "ac": "FR-01.86.AC22",
-      "mode": "auto-assigned",
-      "answer": "auto",
+      "mode": "asked",
+      "answer": "yes",
       "kind": "remove",
-      "answered_via": "none",
-      "unconfirmed": true,
-      "note": "removed FR-01.86.AC22: \"Given a browser with speech recognition on a secure connection, when the user presses the microphone, then speech is written into the message field; given a ...\"",
-      "decided_by": "auto",
-      "confirmed": false
+      "answered_via": "operator",
+      "decided_by": "operator",
+      "confirmed": true
     },
     {
       "ac": "FR-01.86.AC69",
-      "mode": "auto-assigned",
-      "answer": "auto",
+      "mode": "asked",
+      "answer": "yes",
       "kind": "change",
-      "answered_via": "none",
-      "unconfirmed": true,
-      "note": "changed FR-01.86.AC69: \"Given the message box, when it is shown, then plus and microphone are 20 px icons in a 32 px target, the two pills show no arrow, the send button is 36 px, a...\" -> \"Given the message box, when it is shown, then it has no microphone, plus is a 20 px icon in a 32 px target, the two pills show no arrow, the send button is 3...\"",
-      "decided_by": "auto",
-      "confirmed": false
+      "answered_via": "operator",
+      "decided_by": "operator",
+      "confirmed": true
     },
     {
       "ac": "FR-01.86.AC85",
-      "mode": "auto-assigned",
-      "answer": "auto",
+      "mode": "asked",
+      "answer": "yes",
       "kind": "change",
-      "answered_via": "none",
-      "unconfirmed": true,
-      "note": "changed FR-01.86.AC85: \"Given a chat with a running Claude process, when the user switches Remote Control on, then the row shows that it is connecting and then that it is connected,...\" -> \"Given a chat with a running Claude process, when the user switches Remote Control on, then the switch shows that it is switching and then stands on, the row ...\"",
-      "decided_by": "auto",
-      "confirmed": false
+      "answered_via": "operator",
+      "decided_by": "operator",
+      "confirmed": true
     },
     {
       "ac": "FR-01.86.AC88",
-      "mode": "auto-assigned",
-      "answer": "auto",
+      "mode": "asked",
+      "answer": "yes",
       "kind": "change",
-      "answered_via": "none",
-      "unconfirmed": true,
-      "note": "changed FR-01.86.AC88: \"Given a chat connected to Remote Control, when the user switches it off, then the row shows it as off and no link; and when the chat process ends while Remot...\" -> \"Given a chat connected to Remote Control, when the user switches it off, then the switch shows that it is switching and then stands off; and when the chat pr...\"",
-      "decided_by": "auto",
-      "confirmed": false
+      "answered_via": "operator",
+      "decided_by": "operator",
+      "confirmed": true
     },
     {
       "ac": "FR-01.86.AC90",
-      "mode": "auto-assigned",
-      "answer": "auto",
+      "mode": "asked",
+      "answer": "yes",
       "kind": "change",
-      "answered_via": "none",
-      "unconfirmed": true,
-      "note": "changed FR-01.86.AC90: \"Given the setting \"Remote Control for every chat\" switched on, when a chat process starts, then Remote Control is switched on for it without any further acti...\" -> \"Given the setting \"Remote Control for every chat\", when the user switches it on or off, then every chat follows at once, chats with a running process include...\"",
-      "decided_by": "auto",
-      "confirmed": false
+      "answered_via": "operator",
+      "decided_by": "operator",
+      "confirmed": true
     },
     {
       "ac": "FR-01.86.AC94",
-      "mode": "auto-assigned",
-      "answer": "auto",
+      "mode": "asked",
+      "answer": "yes",
       "kind": "change",
-      "answered_via": "none",
-      "unconfirmed": true,
-      "note": "changed FR-01.86.AC94: \"Given a running turn, when Claude Code reports what it is doing, then the working line shows that text instead of the fixed \"Claude is working...\".\" -> \"Given a running turn, when Claude runs a command, reads or edits a file or thinks, then one line names exactly that, for example \"Run npm test\", it is replac...\"",
-      "decided_by": "auto",
-      "confirmed": false
+      "answered_via": "operator",
+      "decided_by": "operator",
+      "confirmed": true
     },
     {
       "ac": "FR-01.86.new",
@@ -276,36 +264,90 @@
   ],
   "counts": {
     "total": 13,
-    "auto": 13,
-    "asked": 0,
+    "auto": 7,
+    "asked": 6,
     "exempt": 0,
     "restore": 0,
     "unchanged": 0,
     "answered_inline": 0,
-    "unconfirmed": 6,
+    "unconfirmed": 0,
     "exempt_share": 0.0,
     "restore_share": 0.0
   },
-  "unconfirmed_assignments": [
-    "Assignments made without you (auto-assigned, unconfirmed):",
-    "1. EXISTING CRITERION removed FR-01.86.AC22: \"Given a browser with speech recognition on a secure connection, when the user presses the microphone, then speech is written into the message field; given a ...\" (decided_by=auto, confirmed=false)",
-    "2. EXISTING CRITERION changed FR-01.86.AC69: \"Given the message box, when it is shown, then plus and microphone are 20 px icons in a 32 px target, the two pills show no arrow, the send button is 36 px, a...\" -> \"Given the message box, when it is shown, then it has no microphone, plus is a 20 px icon in a 32 px target, the two pills show no arrow, the send button is 3...\" (decided_by=auto, confirmed=false)",
-    "3. EXISTING CRITERION changed FR-01.86.AC85: \"Given a chat with a running Claude process, when the user switches Remote Control on, then the row shows that it is connecting and then that it is connected,...\" -> \"Given a chat with a running Claude process, when the user switches Remote Control on, then the switch shows that it is switching and then stands on, the row ...\" (decided_by=auto, confirmed=false)",
-    "4. EXISTING CRITERION changed FR-01.86.AC88: \"Given a chat connected to Remote Control, when the user switches it off, then the row shows it as off and no link; and when the chat process ends while Remot...\" -> \"Given a chat connected to Remote Control, when the user switches it off, then the switch shows that it is switching and then stands off; and when the chat pr...\" (decided_by=auto, confirmed=false)",
-    "5. EXISTING CRITERION changed FR-01.86.AC90: \"Given the setting \"Remote Control for every chat\" switched on, when a chat process starts, then Remote Control is switched on for it without any further acti...\" -> \"Given the setting \"Remote Control for every chat\", when the user switches it on or off, then every chat follows at once, chats with a running process include...\" (decided_by=auto, confirmed=false)",
-    "6. EXISTING CRITERION changed FR-01.86.AC94: \"Given a running turn, when Claude Code reports what it is doing, then the working line shows that text instead of the fixed \"Claude is working...\".\" -> \"Given a running turn, when Claude runs a command, reads or edits a file or thinks, then one line names exactly that, for example \"Run npm test\", it is replac...\" (decided_by=auto, confirmed=false)"
-  ],
   "status": "ok",
   "ac_mode": {
-    "mode": "auto",
+    "mode": "ask",
     "source": "--ac-mode"
   },
   "run_id": "iterate-2026-12-21-chat-composer-progress",
   "bind_id": "iterate-2026-12-21-chat-composer-progress",
-  "exemption_check": "tested against the current diff (10 file(s), 10 not observable)",
+  "exemption_check": "tested against the current diff (72 file(s), 10 not observable)",
   "surface": {
-    "observable": false,
-    "files": [],
+    "observable": true,
+    "files": [
+      "client/e2e/flows/chat-colours.spec.ts",
+      "client/src/components/chat/ChatActivity.task.test.tsx",
+      "client/src/components/chat/ChatCards.test.tsx",
+      "client/src/components/chat/ChatChips.test.tsx",
+      "client/src/components/chat/ChatChips.tsx",
+      "client/src/components/chat/ChatComposer.slash.test.tsx",
+      "client/src/components/chat/ChatComposer.test.tsx",
+      "client/src/components/chat/ChatComposer.tsx",
+      "client/src/components/chat/ChatFeed.tsx",
+      "client/src/components/chat/ChatNotice.tsx",
+      "client/src/components/chat/ChatPane.tsx",
+      "client/src/components/chat/ChatStatusLine.test.tsx",
+      "client/src/components/chat/ChatStatusLine.tsx",
+      "client/src/components/chat/__fixtures__/chat-frames.json",
+      "client/src/components/chat/chatComposer.css.test.ts",
+      "client/src/components/chat/chatLiveStep.ts",
+      "client/src/components/chat/chatModelMode.test.ts",
+      "client/src/components/chat/chatModelMode.ts",
+      "client/src/components/chat/chatReducer.test.ts",
+      "client/src/components/chat/chatReducer.ts",
+      "client/src/components/chat/chatToolSummary.test.ts",
+      "client/src/components/chat/chatToolSummary.ts",
+      "client/src/components/chat/useChatSpeech.test.tsx",
+      "client/src/components/chat/useChatSpeech.ts",
+      "client/src/components/external/mission/MissionInfoPanel.remote.test.tsx",
+      "client/src/components/external/mission/RemoteControlRow.test.tsx",
+      "client/src/components/external/mission/RemoteControlRow.tsx",
+      "client/src/components/settings/TaskViewSettingRows.test.tsx",
+      "client/src/components/settings/TaskViewSettingRows.tsx",
+      "client/src/hooks/useChatRemote.test.tsx",
+      "client/src/hooks/useChatRemote.ts",
+      "client/src/lib/chatRemoteApi.test.ts",
+      "client/src/lib/chatRemoteApi.ts",
+      "client/src/styles/chat-colours.contrast.test.ts",
+      "client/src/styles/chat.css",
+      "client/src/types/chatWire.ts",
+      "server/src/chat/chat-cli-contract.live.test.ts",
+      "server/src/chat/chat-deps.ts",
+      "server/src/chat/chat-fake-claude.commands.test.ts",
+      "server/src/chat/chat-limits.ts",
+      "server/src/chat/chat-manager.limit.test.ts",
+      "server/src/chat/chat-manager.remote.test.ts",
+      "server/src/chat/chat-manager.ts",
+      "server/src/chat/chat-models.test.ts",
+      "server/src/chat/chat-models.ts",
+      "server/src/chat/chat-protocol-status.ts",
+      "server/src/chat/chat-protocol.ts",
+      "server/src/chat/chat-redact.ts",
+      "server/src/chat/chat-reducer.ts",
+      "server/src/chat/chat-registry.ts",
+      "server/src/chat/chat-remote-routes.test.ts",
+      "server/src/chat/chat-remote.setting.test.ts",
+      "server/src/chat/chat-remote.test.ts",
+      "server/src/chat/chat-remote.ts",
+      "server/src/chat/chat-session-status.ts",
+      "server/src/chat/chat-session.compaction.test.ts",
+      "server/src/chat/chat-session.safety.test.ts",
+      "server/src/chat/chat-session.ts",
+      "server/src/chat/chat-types.ts",
+      "server/src/chat/chat-wiring.ts",
+      "server/src/routes/settings-chat-remote.test.ts",
+      "server/src/routes/settings.ts"
+    ],
     "ignored": 10
   }
 }
