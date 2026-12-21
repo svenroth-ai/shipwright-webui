@@ -1,0 +1,91 @@
+/*
+ * chat-progress.spec.ts — the status line, the compaction text, the model menu and the composer without a microphone
+ * (FR-01.86, unit 2) in a real browser on the isolated production stack. The CLI is the scripted stand-in fake-claude.mjs
+ * (prompts `step` and `autocompact`; the title "[slow-compact]" makes `/compact` visible for a moment).
+ */
+import { test, expect, type Page } from "@playwright/test";
+
+import { idle, openTracked, say, serverBase, withChatTask } from "../helpers/chat-task";
+
+const phone = (): boolean => test.info().project.name === "mobile-chromium";
+const open = async (page: Page, taskId: string) => {
+  await page.setViewportSize(phone() ? { width: 390, height: 844 } : { width: 1440, height: 900 });
+  await openTracked(page, `${serverBase()}/tasks/${taskId}`);
+  await expect(page.getByTestId("chat-input")).toBeEnabled({ timeout: 15_000 });
+};
+const noOverflow = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+
+test.describe("chat progress", () => {
+  // @covers FR-01.86
+  test("one status line names the tool being run with a time, is replaced by the next step, keeps counting after a reload and leaves with the turn", async ({ page, request }) => {
+    test.setTimeout(120_000);
+    await withChatTask(request, "Chat status line", true, async (taskId) => {
+      await open(page, taskId);
+      await say(page, "step");
+      const step = page.getByTestId("chat-status-step");
+      await expect(step).toHaveText("Run npm test", { timeout: 20_000 });
+      await expect(step).toHaveAttribute("title", "Run npm test");
+      await expect(page.getByTestId("chat-working")).toHaveCount(1);
+      await expect(page.getByTestId("chat-activity")).not.toContainText("npm test"); // one place names the step
+      await expect(page.getByTestId("chat-status-time")).toHaveText(/^0:0[1-9]$/, { timeout: 10_000 });
+      await noOverflow(page);
+      const lines = await page.getByTestId("chat-working").evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight || "20")));
+      expect(lines).toBeLessThanOrEqual(2); // one line (padding included)
+      const before = await page.getByTestId("chat-status-time").textContent();
+      await page.reload(); // a reload must not restart the clock
+      await expect(page.getByTestId("chat-status-step")).toHaveText("Run npm test", { timeout: 15_000 });
+      const after = await page.getByTestId("chat-status-time").textContent();
+      const sec = (t: string | null) => { const [m, s] = (t ?? "0:00").split(":").map(Number); return (m ?? 0) * 60 + (s ?? 0); };
+      expect(sec(after)).toBeGreaterThanOrEqual(sec(before));
+      await idle(page);
+      await expect(page.getByTestId("chat-working")).toHaveCount(0);
+    });
+  });
+
+  // @covers FR-01.86
+  test("a manual /compact says that the conversation is being compacted, also after a reload, and the line goes with it", async ({ page, request }) => {
+    test.setTimeout(120_000);
+    await withChatTask(request, "Chat compaction [slow-compact]", true, async (taskId) => {
+      await open(page, taskId);
+      await say(page, "hello");
+      await idle(page);
+      await say(page, "/compact");
+      await expect(page.getByTestId("chat-status-step")).toHaveText("Compacting the conversation", { timeout: 15_000 });
+      await page.reload();
+      await expect(page.getByTestId("chat-status-step")).toHaveText("Compacting the conversation", { timeout: 15_000 });
+      await expect(page.getByTestId("chat-working")).toHaveCount(0, { timeout: 20_000 });
+      await expect(page.getByTestId("chat-feed-notice").filter({ hasText: "Conversation compacted" })).toBeVisible();
+    });
+  });
+
+  // @covers FR-01.86
+  test("an automatic compaction inside a turn shows the same text and the turn ends normally", async ({ page, request }) => {
+    test.setTimeout(120_000);
+    await withChatTask(request, "Chat auto compaction", true, async (taskId) => {
+      await open(page, taskId);
+      await say(page, "autocompact");
+      await expect(page.getByTestId("chat-status-step")).toHaveText("Compacting the conversation", { timeout: 15_000 });
+      await idle(page);
+      await expect(page.getByTestId("chat-text").filter({ hasText: "Compacted on its own" })).toBeVisible();
+      await expect(page.getByTestId("chat-working")).toHaveCount(0);
+    });
+  });
+
+  // @covers FR-01.86
+  test("the message box has no microphone, a 32 px send button (44 px on touch), and the model menu names family and version", async ({ page, request }) => {
+    test.setTimeout(120_000);
+    await withChatTask(request, "Chat composer", true, async (taskId) => {
+      await open(page, taskId);
+      await say(page, "hello");
+      await idle(page);
+      await expect(page.getByTestId("chat-mic")).toHaveCount(0);
+      const send = await page.getByTestId("chat-send").boundingBox();
+      expect(Math.abs((send?.height ?? 0) - (phone() ? 44 : 32))).toBeLessThanOrEqual(1);
+      await page.getByTestId("chat-chip-model").click();
+      await expect(page.getByTestId("chat-menu-model")).toBeVisible();
+      await expect(page.getByTestId("chat-menu-model-name")).toHaveText(["Default", "Opus 5.5", "Sonnet 5.5", "Haiku 5.5"]);
+      const size = await page.getByTestId("chat-menu-model-item").first().evaluate((el) => getComputedStyle(el).fontSize);
+      expect(size).toBe("12px");
+    });
+  });
+});
