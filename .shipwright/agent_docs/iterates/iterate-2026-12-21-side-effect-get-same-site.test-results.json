@@ -59,13 +59,13 @@
       "exit_code": 0,
       "tests_run": 40,
       "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\side-effect-get-same-site\\.shipwright\\runs\\iterate-2026-12-21-side-effect-get-same-site\\surface_verification.log",
-      "timestamp": "2026-12-21T07:45:08.495Z",
+      "timestamp": "2026-12-21T08:27:25.300Z",
       "attempts": 1
     }
   },
   "source_state": {
     "run_id": "iterate-2026-12-21-side-effect-get-same-site",
-    "commit": "783ea84293685baf989cb3d1942c210c1d8a3e29",
+    "commit": "04b9dea8e18b08e6f4b4bc734764b34a93e6f4ae",
     "dirty": false,
     "base": null,
     "release": null
