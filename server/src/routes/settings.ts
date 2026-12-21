@@ -72,6 +72,9 @@ export function createSettingsRoutes(
     if ("chatDefaultMode" in body && !CHAT_DEFAULT_MODES.includes(body.chatDefaultMode)) {
       return c.json({ error: "invalid_chat_default_mode", detail: 'chatDefaultMode must be "default", "acceptEdits", "auto" or "plan".' }, 400);
     }
+    if ("chatRemoteControl" in body && typeof body.chatRemoteControl !== "boolean") {
+      return c.json({ error: "invalid_chat_remote_control", detail: "chatRemoteControl must be true or false." }, 400);
+    }
     const dir = settingsPath.substring(0, settingsPath.lastIndexOf("/"));
     if (dir && !deps.existsSync(dir)) {
       deps.mkdirSync(dir, { recursive: true });

@@ -25,16 +25,42 @@ export interface ChatQuestion {
 }
 
 export type ChatItem =
-  | { kind: "user"; id: string; text: string; ts: number; images?: string[]; queued?: boolean; truncated?: boolean; clientId?: string }
+  | { kind: "user"; id: string; text: string; ts: number; images?: string[]; queued?: boolean; truncated?: boolean; clientId?: string; remote?: true }
   | { kind: "assistant_text"; id: string; text: string; done: boolean; truncated?: boolean }
   | { kind: "thinking"; id: string; text: string; done: boolean; truncated?: boolean }
-  | { kind: "tool"; id: string; name: string; input: Record<string, unknown>; status: "running" | "done" | "error"; result?: string; truncated?: boolean }
-  | { kind: "permission"; id: string; toolName: string; input: Record<string, unknown>; description?: string; suggestions?: unknown[]; state: DecisionState; message?: string; truncated?: boolean }
-  | { kind: "question"; id: string; questions: ChatQuestion[]; state: DecisionState; answers?: Record<string, string>; truncated?: boolean }
-  | { kind: "plan"; id: string; plan: string; input: Record<string, unknown>; state: DecisionState; truncated?: boolean }
+  | { kind: "tool"; id: string; name: string; input: Record<string, unknown>; status: "running" | "done" | "error"; result?: string; truncated?: boolean; task?: ChatTask }
+  | { kind: "permission"; id: string; toolName: string; input: Record<string, unknown>; description?: string; suggestions?: unknown[]; state: DecisionState; message?: string; truncated?: boolean; remote?: true }
+  | { kind: "question"; id: string; questions: ChatQuestion[]; state: DecisionState; answers?: Record<string, string>; truncated?: boolean; remote?: true }
+  | { kind: "plan"; id: string; plan: string; input: Record<string, unknown>; state: DecisionState; truncated?: boolean; remote?: true }
   | { kind: "notice"; id: string; text: string; level: "info" | "warn" | "error" };
 
 export type ChatItemKind = ChatItem["kind"];
+
+export type ChatTaskType = "agent" | "shell" | "other";
+export type ChatTaskStatus = "running" | "completed" | "failed" | "stopped";
+
+/** What Claude Code reports about an agent or a shell it started: it hangs on the tool item that started it. */
+export interface ChatTask {
+  taskId: string;
+  type: ChatTaskType;
+  description: string;
+  subagentType?: string;
+  background?: boolean;
+  status: ChatTaskStatus;
+  lastTool?: string;
+  toolUses?: number;
+  totalTokens?: number;
+  durationMs?: number;
+  /** What the agent reported back when it ended (clipped to the tool-result limit). */
+  summary?: string;
+}
+
+/** A task the CLI lists as running in the background; the whole list is replaced every time. */
+export interface ChatBackgroundTask {
+  taskId: string;
+  type: ChatTaskType;
+  description: string;
+}
 
 export interface ChatUsage {
   inputTokens: number;
@@ -65,6 +91,10 @@ export interface ChatMeta {
   endedReason?: ChatEndReason;
   /** Counts of CLI lines the engine could not interpret (AC-12). */
   unknownLines: number;
+  /** Tasks running in the background (at most 20), also after the turn has ended. */
+  background?: ChatBackgroundTask[];
+  /** What Claude Code says it is doing right now, or null. */
+  activity?: string | null;
 }
 
 export type ChatEndReason =

@@ -17,6 +17,8 @@ import { CommandMemory } from "./chat-command-memory.js";
 import { taskImageOk } from "./chat-image-check.js";
 import { EndedHints } from "./chat-ended-hint.js";
 import { isLiveEntry, newEntry, writeLine, type Entry } from "./chat-manager-entry.js";
+import { finishStart } from "./chat-manager-start.js";
+import { ChatRemote } from "./chat-remote.js";
 import { OwnExitLedger } from "./chat-own-exit.js";
 import type { ChatDeps } from "./chat-deps.js";
 import { parseCliLine } from "./chat-protocol.js";
@@ -40,8 +42,11 @@ export class ChatManager {
   private readonly memory = new CommandMemory();
   /** Why a chat was ended from outside (made room, idle), until its next spawn: the next entry shows it (AC-2). Not kept across a restart. */
   private readonly hints = new EndedHints();
+  /** Remote Control of every chat: wish and state live in this store, beside the entries (chat-remote.ts). */
+  readonly remote: ChatRemote;
 
   constructor(private readonly deps: ChatDeps) {
+    this.remote = new ChatRemote(() => deps.now());
     this.ownExit = new OwnExitLedger(deps);
     this.reaper = new IdleReaper(() => this.entries.values(), () => deps.now(), deps.idleMs, killEntry, (id, reason) => this.endTask(id, reason), (id) => takenReasonOf(deps, id));
   }
@@ -182,10 +187,10 @@ export class ChatManager {
       else e.session.setStatus("starting");
       plan = await checkStart(this.deps, e.taskId, await this.ownExit.fingerprint(e.taskId));
       // The setting is read once more directly before the spawn: it may have been switched off while the checks awaited (AC-13).
-      const setting = await this.deps.taskView().catch(() => undefined);
+      const [setting, remoteSetting] = await Promise.all([this.deps.taskView().catch(() => undefined), this.deps.chatRemoteControl?.().catch(() => undefined)]);
       if (!settingAllowsChat(setting)) throw new ChatRefusal("chat_disabled", "chat is switched off in the settings");
       if (taskViewOf(setting, this.deps.getTask(e.taskId)) !== "chat") throw new ChatRefusal("task_view_terminal", "this task is switched to the terminal");
-      this.launch(e, plan);
+      this.launch(e, plan, remoteSetting);
     } catch (err) {
       if (!e.proc || e.proc.hasExited) {
         if (wasEnded) e.session.end(priorReason ?? "process_ended");
@@ -193,25 +198,12 @@ export class ChatManager {
       }
       throw err;
     }
-    // A child exists from here on. Anything that goes wrong now must not leave a live child behind a session that
-    // says "starting": a failed launch mark is a warning, every other failure kills the child and ends the session.
-    try {
-      try {
-        await this.deps.markLaunched(e.taskId);
-      } catch (err) {
-        e.session.addNotice(`The task could not be marked as launched (${String((err as Error).message ?? err).slice(0, 120)}); the chat continues.`, "warn");
-      }
-      if (plan.unverifiedCli) e.session.addNotice(`Claude Code ${plan.unverifiedCli} has not been verified for chat; some things may not work.`, "warn");
-      this.reaper.ensure();
-    } catch (err) {
-      this.kill(e);
-      e.session.end("spawn_failed", "The chat could not finish starting.");
-      throw new ChatRefusal("spawn_failed", String((err as Error).message ?? err).slice(0, 200));
-    }
+    // A child exists from here on (chat-manager-start.ts).
+    await finishStart(e, plan, { markLaunched: (id) => this.deps.markLaunched(id), ensureReaper: () => this.reaper.ensure(), kill: (x) => this.kill(x) });
   }
 
   /** The synchronous tail of a start: re-check the cancel flag, the task and the pty state right before the spawn (E-6), then spawn. */
-  private launch(e: Entry, plan: StartPlan): void {
+  private launch(e: Entry, plan: StartPlan, remoteSetting?: boolean): void {
     const { pty } = this.deps;
     if (e.cancelled) throw new ChatRefusal("start_cancelled", "the chat was ended while it was starting");
     if (isHandingOver(e.taskId)) throw new ChatRefusal("view_switching", "this task is being switched between chat and terminal"); // a handover began after checkStart
@@ -237,6 +229,7 @@ export class ChatManager {
     e.proc = proc;
     this.hints.forget(e.taskId);
     try { proc.write(e.session.requestCommands()); } catch { e.session.cancelCommands(); /* a dead child shows on the first message; the list is only a convenience (E-1) */ }
+    this.remote.attach(e.taskId, (l) => proc.write(l), remoteSetting); // an effective wish switches Remote Control on right after the spawn (R-3)
     e.freshSpawn = planOf(plan.task, plan.sessionExists) === "fresh"; // a fork resumes the parent's history: no start text goes in
     e.kills = 0; // the cap is per child
     e.killNoticed = false;
@@ -244,7 +237,9 @@ export class ChatManager {
 
   private onLine(e: Entry, line: string): void {
     e.lastActivity = this.deps.now();
-    const signal = e.session.feed(parseCliLine(line));
+    const ev = parseCliLine(line);
+    if (this.remote.handle(e.taskId, ev)) return; // Remote Control's lines never reach the reducer (R-3)
+    const signal = e.session.feed(ev);
     if (signal) {
       e.session.end(signal.fatal, signal.detail);
       this.kill(e);
@@ -253,6 +248,7 @@ export class ChatManager {
 
   private onExit(e: Entry, info: { code: number | null; signal: NodeJS.Signals | null; stderrTail: string }): void {
     this.ownExit.record(e.taskId);
+    this.remote.onExit(e.taskId);
     const tail = info.stderrTail.trim().slice(-400);
     e.session.end("process_ended", `The Claude process ended (${info.signal ?? `exit code ${info.code}`}).${tail ? ` ${tail}` : ""}`);
     if (e.discardOnExit || e.session.listenerCount === 0) this.discard(e);
@@ -266,6 +262,7 @@ export class ChatManager {
   /** End the chat of a task: tell its clients why, kill the process tree (E-12). Safe when there is none. */
   endTask(taskId: string, reason: ChatEndReason): void {
     this.hints.note(taskId, reason);
+    this.remote.endTask(taskId, reason);
     const e = this.entries.get(taskId);
     if (!e) return;
     e.session.end(reason, endText(reason));
@@ -284,10 +281,11 @@ export class ChatManager {
   }
 
   /** E-11 (see chat-reaper.ts); public so tests and the timer drive one sweep. */
-  sweepIdle(): Promise<void> { return this.reaper.sweep(); }
+  sweepIdle(): Promise<void> { this.remote.sweep(); return this.reaper.sweep(); } // a Remote Control request that stays unanswered fails here too (R-5)
 
   /** Setting switched away from chat: every live chat ends (E-12). */
   endAll(reason: ChatEndReason): void {
+    this.remote.dropAll();
     for (const id of Array.from(this.entries.keys())) this.endTask(id, reason);
   }
 }

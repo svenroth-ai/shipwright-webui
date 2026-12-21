@@ -225,6 +225,8 @@ function ChatPaneInner({ taskId, taskState, active, place, livePlace, onUnsuppor
         livePlace={livePlace}
         emptyHint={emptyHint}
         previews={previews}
+        activity={state.meta?.activity}
+        background={state.meta?.background}
         onAnswer={(id, answers) => act({ type: "answer", id, answers })}
         onPlan={(id, decision) => act({ type: "plan", id, decision })}
       />

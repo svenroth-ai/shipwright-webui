@@ -65,6 +65,17 @@ export function TaskViewSettingRows() {
         )}
         <span style={help} data-testid="settings-task-view-scope">Applies on every device.</span>
       </div>
+      {view === "chat" && (
+        <div className="flex flex-col gap-[6px]" data-testid="settings-chat-remote">
+          <label className="flex items-center gap-2 font-medium settings-label" style={{ ...title, minHeight: "44px" }}>
+            <input type="checkbox" role="switch" checked={settings?.chatRemoteControl === true} disabled={save.isPending} data-testid="settings-chat-remote-switch" onChange={(e) => save.mutate({ chatRemoteControl: e.target.checked })} />
+            Remote Control for every chat
+          </label>
+          <span style={help} data-settings-help="settings-chat-remote-switch">
+            Each new chat becomes reachable from the Claude app on your phone. Chats that are already running keep their state.
+          </span>
+        </div>
+      )}
       <div className="flex flex-col gap-[6px]" data-testid="settings-chat-mode">
         <span className="font-medium settings-label" style={title}>New chats start in</span>
         <SegmentedControl options={CHAT_MODE_OPTIONS.map((o) => ({ ...o, testId: `settings-chat-mode-${o.value}` }))} value={mode} onChange={(next) => save.mutate({ chatDefaultMode: next })} label="New chats start in" testId="settings-chat-mode-control" />

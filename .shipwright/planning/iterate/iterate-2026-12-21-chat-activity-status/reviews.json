@@ -1,0 +1,518 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-21-chat-activity-status",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-21T10:53:31.010917+00:00",
+      "disposition": "closed by reason_code independent-review-follows",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "independent-review-follows"
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 7,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "edge-case |",
+          "file": null,
+          "line": null,
+          "finding": "E-5 honors `bridge_state: connected` unconditionally, but bridge_state lines carry no request id. If the user switches Remote Control off (or the process answers a superseded on-request) and a late `connected` bridge_state arrives, the state machine flips back to `connected` while the effective wish is off — the row then shows connected with a link that no longer works.",
+          "suggestion": "Only apply `bridge_state` transitions when the latest request id is an \"on\" request (or the effective wish is on with no pending request); otherwise ignore, and add a unit test for off-then-late-`connected`.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case |",
+          "file": null,
+          "line": null,
+          "finding": "A remote message can arrive while a local turn is in progress (the user types while the phone-driven turn is queued or running). The spec handles the message (ledger bypass) but says nothing about interleaved turn state: `activity` clearing at \"turn end\", task linking, and the working line all assume one turn at a time. A remote turn's `task_started`/`result` lines interleaved with a local turn could clear the local turn's activity, mis-assign task links, or end the local turn early.",
+          "suggestion": "Decide explicitly (even if the decision is \"CLI serializes turns, we assume it\" with a probe) and note it in the spec; at minimum ensure `result`/turn-end handling is keyed to the turn that started it, not just \"a result arrived.\"",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "approach |",
+          "file": null,
+          "line": null,
+          "finding": "Remote state now has two transports: `ChatMeta.remote` over the socket (E-2) and the HTTP route polled by `useChatRemote` (E-10). Nothing says they must agree or which wins. The reducer will mutate `meta.remote` from socket frames while the row renders HTTP state; a disconnect/reconnect or a superseded response could make the two disagree visibly.",
+          "suggestion": "Pick one source of truth for the row (the HTTP route), keep `meta.remote` purely informational, or have the socket frame and the route serialize through the same `chat-remote.ts` entry so they can't diverge — state that in E-5.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case |",
+          "file": null,
+          "line": null,
+          "finding": "Server restart with Remote Control active: the process is gone, the in-memory wish is lost (assumption 5), and the previously connected session on the phone becomes unreachable while the phone may still send messages into a CLI process the server no longer owns. The row will correctly show waiting/off after restart, so this is mostly a UX surprise, not a bug — but the spawned-then-orphaned CLI process lifetime on server crash is worth a sentence.",
+          "suggestion": "Confirm the CLI child is killed on server shutdown (existing behavior for chat processes presumably covers this); optionally have the failed/exit path emit a one-line notice \"Remote Control ended with the session.\"",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case |",
+          "file": null,
+          "line": null,
+          "finding": "E-4 bounds the announced-uuid set at 64 but doesn't say what happens on overflow. If a phone-heavy session exceeds 64 queued/announced commands, the 65th remote user message would be treated as local: it would enter the confirmation ledger and could confirm a queued local message — exactly the bug E-4 exists to prevent.",
+          "suggestion": "Evict oldest (the ledger check is presumably recent-first anyway), and add a test that overflow degrades to \"unmarked user message\" without touching the ledger, or bound differently (e.g. clear with command_lifecycle completed).",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "dependency |",
+          "file": null,
+          "line": null,
+          "finding": "The `can_use_tool` interaction during a phone-driven turn is explicitly unmeasured (assumption 4), but E-12 keeps the rule that a `bypassPermissions` report ends the session. If a phone-driven turn triggers a permission request the chat answers per its existing policy, the operator's phone turn may silently stall or be auto-denied without any indication in the chat UI.",
+          "suggestion": "Acceptable to defer, but the live contract test in E-13 should be extended (cheaply) to probe one permission-requiring tool from a remote turn before F-1, so assumption 4 becomes measured rather than assumed.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "security |",
+          "file": null,
+          "line": null,
+          "finding": "URL handling is otherwise careful (host rule server- and client-side, userinfo checked, `rel=\"noopener noreferrer\"`). One gap: `connect_url` from the success response is parsed but not shown — confirm it is also never rendered or logged raw, since it contains an `environment=` query the spec shows may carry state.",
+          "suggestion": "Explicitly state in E-5 that only `session_url` is surfaced and `connect_url` is discarded after parsing.  Overall assessment: This is a well-scoped, unusually careful plan — the state machine, ledger bypass, and host-rule handling are all thought through, and the rejected alternatives are the right calls. The findings above are refinements: the late-`bridge_state`-after-off flip and the unhandled interleaved-turn case are worth fixing in the spec before implementation; the rest are confirmations or cheap test additions.  SHIPWRIGHT_VERDICT: approve",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-21T10:22:28.927624+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Review findings\n\n**Category:** edge-case | **Severity:** medium\n**Finding:** E-5 honors `bridge_state: connected` unconditionally, but bridge_state lines carry no request id. If the user switches Remote Control off (or the process answers a superseded on-request) and a late `connected` bridge_state arrives, the state machine flips back to `connected` while the effective wish is off — the row then shows connected with a link that no longer works.\n**Suggestion:** Only apply `bridge_state` transitions when the latest request id is an \"on\" request (or the effective wish is on with no pending request); otherwise ignore, and add a unit test for off-then-late-`connected`.\n\n**Category:** edge-case | **Severity:** medium\n**Finding:** A remote message can arrive while a local turn is in progress (the user types while the phone-driven turn is queued or running). The spec handles the *message* (ledger bypass) but says nothing about interleaved turn state: `activity` clearing at \"turn end\", task linking, and the working line all assume one turn at a time. A remote turn's `task_started`/`result` lines interleaved with a local turn could clear the local turn's activity, mis-assign task links, or end the local turn early.\n**Suggestion:** Decide explicitly (even if the decision is \"CLI serializes turns, we assume it\" with a probe) and note it in the spec; at minimum ensure `result`/turn-end handling is keyed to the turn that started it, not just \"a result arrived.\"\n\n**Category:** approach | **Severity:** low\n**Finding:** Remote state now has two transports: `ChatMeta.remote` over the socket (E-2) and the HTTP route polled by `useChatRemote` (E-10). Nothing says they must agree or which wins. The reducer will mutate `meta.remote` from socket frames while the row renders HTTP state; a disconnect/reconnect or a superseded response could make the two disagree visibly.\n**Suggestion:** Pick one source of truth for the row (the HTTP route), keep `meta.remote` purely informa […truncated]\n\n[openai] 1. **Category** risk · **Severity** high  \n   **Finding** Request IDs protect control responses, but `bridge_state` events can still arrive after a switch-off or during a subsequent enable. A delayed `connected` can restore the connected state after the link was cleared. The plan also displays `off` immediately on disable without defining what happens if the CLI rejects the request.  \n   **Suggestion** Scope bridge events to the current process and enable attempt. Use `bridge_epoch` when available and serialize transitions where events cannot be correlated. Track disable through acknowledgement and show a failure if it is rejected. Test delayed events across an on–off–on sequence.\n\n2. **Category** edge-case · **Severity** medium  \n   **Finding** The state machine has no deadline for a missing control response or a successful response followed by no usable URL or `connected` event. A chat can remain in `connecting` indefinitely. The specification also gives conflicting exit behavior. Acceptance criterion 5 says `off`, while E-5 says `waiting` when the effective wish is on.  \n   **Suggestion** Bound the connection attempt and expose a retryable failure on timeout. Require a validated URL before presenting the link-bearing connected state. Define the exit state explicitly and align the acceptance criterion and tests with it.\n\n3. **Category** risk · **Severity** high  \n   **Finding** Bypassing the confirmation ledger prevents a remote message from acknowledging a local send, but the plan does not say how a phone-started turn affects the session’s busy state or local queue. The proposed test can pass while the manager still dispatches a local prompt during a phone turn or associates the phone turn’s result with a pending local send.  \n   **Suggestion** Define how remote lifecycle events participate in existing turn and queue handling. Test a phone turn starting with a local message queued, and verify transcript ordering, result association, and that the queu […truncated]",
+      "verdicts": {
+        "glm": "approve",
+        "openai": "revise"
+      },
+      "contradiction_resolution": "glm asked to carry the Remote Control state on the socket meta instead of a polled route; openai and the internal architecture review chose the route. Resolved: one home for the state, the route (spec R-2), because the info panel is shown where no chat socket is open."
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 1,
+      "findings": [
+        {
+          "severity": "low",
+          "category": null,
+          "file": "server/src/chat/chat-session-status.ts",
+          "line": 60,
+          "finding": "Still open from the last pass, unchanged by this commit: D-6 marks a tool item 'done' when its task is stopped at session end. For a shell or 'other' task linked to a tool item, the plain Step reads only item.status, so a task killed by the session end shows the success check mark. Agents are not affected, because TaskStep reads the task's status. This is rare, because background shells usually get their tool_result at once.",
+          "suggestion": null,
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-21T11:32:39.010929+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "f967f90b7b62bcb0ea7b5dff6b2b4192dd9432d1",
+      "payload_sha256": "ac7389f4d1d30344669b4af0e6a0a8e625142a6f8da22bb53b3295a0e50351a6",
+      "payload_reviewed_commit": "f967f90b7b62bcb0ea7b5dff6b2b4192dd9432d1",
+      "superseded": [
+        {
+          "review_type": "code",
+          "status": "not_run",
+          "findings_count": 6,
+          "findings": [
+            {
+              "severity": "medium",
+              "category": null,
+              "file": "server/src/chat/chat-remote.ts",
+              "line": 149,
+              "finding": "The 'failed' state treats every failure as 'did not start' and only offers 'Switch on', even when the bridge may still be live. Path 1: a refused switch-off (R-4). set(false) writes enabled:false, the CLI answers with an error, and onAnswer sets state 'failed' (chat-remote.ts:149-153). The bridge is still connected and the session can still be reached from the phone. Yet the row reads 'Remote Control did not start: <reason>. The chat keeps working.' and its only button is 'Switch on' (RemoteControlRow.tsx:23 sets `on` false for failed, :36-37 and :43-44). The user who wanted it off is told it never started and cannot retry the switch-off. Path 2: the 30 s timeout (R-5). expire() moves 'connecting' to 'failed' (chat-remote.ts:73-78). After that a late success answer (line 155) and a late bridge_state 'connected' (line 163) are both dropped. A slow connection therefore ends up remotely reachable while the row shows 'Failed' and offers no way to switch it off. The tests pin this behaviour: chat-remote.test.ts:146-150 (rejected switch-off reads as failed) and :193-201 (a late answer after the timeout changes nothing). Neither test checks what the user can do next.",
+              "suggestion": null,
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": null,
+              "file": "server/src/chat/chat-remote.ts",
+              "line": 163,
+              "finding": "onBridge decides whether Remote Control is wanted from the live setting (`this.wanted(r)` reads `this.setting`, refreshed on every guard read via chat-wiring noteSetting). E-7 says the setting value read at spawn decides. Suppose a chat was spawned with wish=null and the setting on, and the operator switches the setting off within 30 s. The 'connected' line is then ignored, and R-5 turns the row into 'failed' while the CLI actually connected (the session is reachable). Once connected, later 'reconnecting' or 'connected' lines are also ignored, so the row freezes on 'Connected'. This contradicts 'Changing it does not touch running chats'.",
+              "suggestion": null,
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": null,
+              "file": "client/src/components/chat/ChatRunning.tsx",
+              "line": 555,
+              "finding": "ChatRunning puts role=\"status\" on the <ul>. That replaces the list role, so its <li> children are no longer inside a list (axe rule 'listitem' fails). The live region also re-announces on every task_progress tick (step count changes), which makes a screen reader chatty while an agent works.",
+              "suggestion": null,
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": null,
+              "file": "server/src/chat/chat-remote-routes.ts",
+              "line": 52,
+              "finding": "The POST body cap applies only when Content-Length is present. A chunked or length-less request is read fully by `c.req.text()` before the length check at line 53. The guard limits callers to allowed origins, so this is a robustness gap, not an exposure. The paste route on the same router requires Content-Length (411).",
+              "suggestion": null,
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": null,
+              "file": "server/src/chat/chat-reducer.ts",
+              "line": 226,
+              "finding": "The activity text is cleared only at a turn's result (chat-reducer.ts:226) and at session end. A task_summary line from a background agent that arrives after the result sets meta.activity while the chat is idle. When the next turn starts, the working line shows that stale text instead of 'Claude is working...' until a new task_summary arrives (ChatFeed.tsx:375).",
+              "suggestion": null,
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": null,
+              "file": "client/src/components/chat/ChatActivity.tsx",
+              "line": 286,
+              "finding": "TaskStep shows a stopped agent (task.status 'stopped': killed, cancelled, or ended with the session) with the success check mark and no qualifier, the same as 'completed'. AC-9 asks that the step show whether the agent failed; a stopped agent currently reads as a successful run.",
+              "suggestion": null,
+              "source": "code-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-21T11:02:12.243958+00:00",
+          "disposition": "closed by reason_code stage-2-rejected",
+          "recorded_by": "code-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": "{\n \"reviewed_commit\": \"a5785ea077ed57c8677e98efc133251a9462b56c\",\n \"verdict\": \"reject\",\n \"summary\": \"The architecture matches R-1 to R-16. Remote Control state lives only in chat-remote.ts. Remote Control lines never reach the reducer, and the session address stays out of items, notices and logs (a manager test checks this). The client re-checks the link with the same host rule. The route guards and refusals match the socket's. The announced set and the task-link map are both capped at 64, the background list at 20, and the per-kind notice set at 50 behind the existing diagnosticItems cap. The remote turn skips the ledger's turn end as R-7 requires. No CLAUDE.md violation found: touched files stay under 300 lines (chat-session.ts 299), there are no cross-package imports, and motion uses only the existing pulse. The blocking defect is C-1: after a refused switch-off or a timeout the bridge can still be live, but the row says 'did not start' and offers only 'Switch on'. The user cannot switch off a session that is still reachable from the phone. That is wrong for the user and touches security, so the verdict is reject. C-2 to C-6 are low and can be fixed in the same pass. Notes: no OpenRouter or OpenAI external review was run from this subagent. The architecture-rules block in .shipwright/agent_docs/conventions.md was not checked.\",\n \"review\": [\n  {\n   \"id\": \"C-1\",\n   \"severity\": \"medium\",\n   \"finding\": \"The 'failed' state treats every failure as 'did not start' and only offers 'Switch on', even when the bridge may still be live. Path 1: a refused switch-off (R-4). set(false) writes enabled:false, the CLI answers with an error, and onAnswer sets state 'failed' (chat-remote.ts:149-153). The bridge is still connected and the session can still be reached from the phone. Yet the row reads 'Remote Control did not start: <reason>. The chat keeps working.' and its only button is 'Switch on' (RemoteControlRow.tsx:23 sets `on` false for failed, :36-37 and :43-44). The user who wanted it off is told it never started and cannot retry the switch-off. Path 2: the 30 s timeout (R-5). expire() moves 'connecting' to 'failed' (chat-remote.ts:73-78). After that a late success answer (line 155) and a late bridge_state 'connected' (line 163) are both dropped. A slow connection therefore ends up remotely reachable while the row shows 'Failed' and offers no way to switch it off. The tests pin this behaviour: chat-remote.test.ts:146-150 (rejected switch-off reads as failed) and :193-201 (a late answer after the timeout changes nothing). Neither test checks what the user can do next.\",\n   \"file\": \"server/src/chat/chat-remote.ts\",\n   \"line\": 149,\n   \"recommendation\": \"Record which direction failed, e.g. failed with `detail` plus `wasOff: true`, or keep state 'connected' and set a problem detail when a switch-off is refused. In the row, offer 'Switch off' whenever the bridge may still be live: after a refused switch-off, and after a timeout while the request is still current. Fix the text so a refused switch-off does not say 'did not start'. Optionally accept a late 'connected' for the current requestId after the timeout, so the row matches reality. Add a row test and a store test for both paths that assert the offered action.\"\n  },\n  {\n   \"id\": \"C-2\",\n   \"severity\": \"low\",\n   \"finding\": \"onBridge decides whether Remote Control is wanted from the live setting (`this.wanted(r)` reads `this.setting`, refreshed on every guard read via chat-wiring noteSetting). E-7 says the setting value read at spawn decides. Suppose a chat was spawned with wish=null and the setting on, and the operator switches the setting off within 30 s. The 'connected' line is then ignored, and R-5 turns the row into 'failed' while the CLI actually connected (the session is reachable). Once connected, later 'reconnecting' or 'connected' lines are also ignored, so the row freezes on 'Connected'. This contradicts 'Changing it does not touch running chats'.\",\n   \"file\": \"serve […truncated]",
+          "model_tier": "opus",
+          "reason_code": "stage-2-rejected",
+          "verdict": "reject",
+          "reviewed_commit": "a5785ea077ed57c8677e98efc133251a9462b56c",
+          "payload_sha256": "ec73152379399751ef6ec6f2b272915b8544c8000864980eccd2bfdf5bf7afc8",
+          "payload_reviewed_commit": "a5785ea077ed57c8677e98efc133251a9462b56c",
+          "rejection_reply": "{\n \"reviewed_commit\": \"a5785ea077ed57c8677e98efc133251a9462b56c\",\n \"verdict\": \"reject\",\n \"summary\": \"The architecture matches R-1 to R-16. Remote Control state lives only in chat-remote.ts. Remote Control lines never reach the reducer, and the session address stays out of items, notices and logs (a manager test checks this). The client re-checks the link with the same host rule. The route guards and refusals match the socket's. The announced set and the task-link map are both capped at 64, the background list at 20, and the per-kind notice set at 50 behind the existing diagnosticItems cap. The remote turn skips the ledger's turn end as R-7 requires. No CLAUDE.md violation found: touched files stay under 300 lines (chat-session.ts 299), there are no cross-package imports, and motion uses only the existing pulse. The blocking defect is C-1: after a refused switch-off or a timeout the bridge can still be live, but the row says 'did not start' and offers only 'Switch on'. The user cannot switch off a session that is still reachable from the phone. That is wrong for the user and touches security, so the verdict is reject. C-2 to C-6 are low and can be fixed in the same pass. Notes: no OpenRouter or OpenAI external review was run from this subagent. The architecture-rules block in .shipwright/agent_docs/conventions.md was not checked.\",\n \"review\": [\n  {\n   \"id\": \"C-1\",\n   \"severity\": \"medium\",\n   \"finding\": \"The 'failed' state treats every failure as 'did not start' and only offers 'Switch on', even when the bridge may still be live. Path 1: a refused switch-off (R-4). set(false) writes enabled:false, the CLI answers with an error, and onAnswer sets state 'failed' (chat-remote.ts:149-153). The bridge is still connected and the session can still be reached from the phone. Yet the row reads 'Remote Control did not start: <reason>. The chat keeps working.' and its only button is 'Switch on' (RemoteControlRow.tsx:23 sets `on` false for failed, :36-37 and :43-44). The user who wanted it off is told it never started and cannot retry the switch-off. Path 2: the 30 s timeout (R-5). expire() moves 'connecting' to 'failed' (chat-remote.ts:73-78). After that a late success answer (line 155) and a late bridge_state 'connected' (line 163) are both dropped. A slow connection therefore ends up remotely reachable while the row shows 'Failed' and offers no way to switch it off. The tests pin this behaviour: chat-remote.test.ts:146-150 (rejected switch-off reads as failed) and :193-201 (a late answer after the timeout changes nothing). Neither test checks what the user can do next.\",\n   \"file\": \"server/src/chat/chat-remote.ts\",\n   \"line\": 149,\n   \"recommendation\": \"Record which direction failed, e.g. failed with `detail` plus `wasOff: true`, or keep state 'connected' and set a problem detail when a switch-off is refused. In the row, offer 'Switch off' whenever the bridge may still be live: after a refused switch-off, and after a timeout while the request is still current. Fix the text so a refused switch-off does not say 'did not start'. Optionally accept a late 'connected' for the current requestId after the timeout, so the row matches reality. Add a row test and a store test for both paths that assert the offered action.\"\n  },\n  {\n   \"id\": \"C-2\",\n   \"severity\": \"low\",\n   \"finding\": \"onBridge decides whether Remote Control is wanted from the live setting (`this.wanted(r)` reads `this.setting`, refreshed on every guard read via chat-wiring noteSetting). E-7 says the setting value read at spawn decides. Suppose a chat was spawned with wish=null and the setting on, and the operator switches the setting off within 30 s. The 'connected' line is then ignored, and R-5 turns the row into 'failed' while the CLI actually connected (the session is reachable). Once connected, later 'reconnecting' or 'connected' lines are also ignored, so the row freezes on 'Connected'. This contradicts 'Changing it does not touch running chats'.\",\n   \"file\": \"server/src/chat/chat-remote.ts\",\n   \"line\": 163,\n   \"recommendation\": \"At attach(), freeze the effective wish for that process (e.g. `r.armed = wanted(r)`). Gate onBridge on the frozen value or the explicit wish, not on the live setting.\"\n  },\n  {\n   \"id\": \"C-3\",\n   \"severity\": \"low\",\n   \"finding\": \"ChatRunning puts role=\\\"status\\\" on the <ul>. That replaces the list role, so its <li> children are no longer inside a list (axe rule 'listitem' fails). The live region also re-announces on every task_progress tick (step count changes), which makes a screen reader chatty while an agent works.\",\n   \"file\": \"client/src/components/chat/ChatRunning.tsx\",\n   \"line\": 555,\n   \"recommendation\": \"Wrap the list in a <div role=\\\"status\\\" aria-label=\\\"Running now\\\"> and keep the <ul> as a plain list. Consider announcing only additions and removals (put the progress text outside the live region or mark it aria-live=off).\"\n  },\n  {\n   \"id\": \"C-4\",\n   \"severity\": \"low\",\n   \"finding\": \"The POST body cap applies only when Content-Length is present. A chunked or length-less request is read fully by `c.req.text()` before the length check at line 53. The guard limits callers to allowed origins, so this is a robustness gap, not an exposure. The paste route on the same router requires Content-Length (411).\",\n   \"file\": \"server/src/chat/chat-remote-routes.ts\",\n   \"line\": 52,\n   \"recommendation\": \"Refuse a missing Content-Length with 411 as the paste route does, or read the stream with a byte cap.\"\n  },\n  {\n   \"id\": \"C-5\",\n   \"severity\": \"low\",\n   \"finding\": \"The activity text is cleared only at a turn's result (chat-reducer.ts:226) and at session end. A task_summary line from a background agent that arrives after the result sets meta.activity while the chat is idle. When the next turn starts, the working line shows that stale text instead of 'Claude is working...' until a new task_summary arrives (ChatFeed.tsx:375).\",\n   \"file\": \"server/src/chat/chat-reducer.ts\",\n   \"line\": 226,\n   \"recommendation\": \"Also clear activity when a turn starts (onInit or the first user replay of a new turn), or ignore task_summary while the status is idle.\"\n  },\n  {\n   \"id\": \"C-6\",\n   \"severity\": \"low\",\n   \"finding\": \"TaskStep shows a stopped agent (task.status 'stopped': killed, cancelled, or ended with the session) with the success check mark and no qualifier, the same as 'completed'. AC-9 asks that the step show whether the agent failed; a stopped agent currently reads as a successful run.\",\n   \"file\": \"client/src/components/chat/ChatActivity.tsx\",\n   \"line\": 286,\n   \"recommendation\": \"Give 'stopped' its own mark or a short 'stopped' label, and add a case to ChatActivity.task.test.tsx.\"\n  }\n ]\n}"
+        },
+        {
+          "review_type": "code",
+          "status": "completed",
+          "findings_count": 1,
+          "findings": [
+            {
+              "severity": "low",
+              "category": null,
+              "file": "server/src/chat/chat-session-status.ts",
+              "line": 60,
+              "finding": "D-6 marks a tool item 'done' when its task is stopped at session end (chat-session-status.ts:60). Before this diff, end() marked that item 'error'. For an agent this does not matter, because TaskStep reads the task's status and shows 'stopped'. A shell or 'other' task linked to a tool item renders through the plain Step, which reads only item.status. Such a task killed by the session end now shows the success check mark. The old 'error' was too strong, but 'done' reads as a success, which it was not. This is rare, because background shells usually get their tool_result at once.",
+              "suggestion": null,
+              "source": "code-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-21T11:28:47.747728+00:00",
+          "disposition": null,
+          "recorded_by": "code-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": null,
+          "model_tier": "opus",
+          "verdict": "pass",
+          "reviewed_commit": "81345c7c8d838fe1757033215bddfe1e32939ee9",
+          "payload_sha256": "dbb150befc8ea6daea0791a110a83422fdb76132b86b0c693cc06ff8a5e7f5cb",
+          "payload_reviewed_commit": "81345c7c8d838fe1757033215bddfe1e32939ee9"
+        }
+      ]
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 2,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "state",
+          "file": null,
+          "line": null,
+          "finding": "Claim under doubt: 3. Whenever the session may still be reachable from the phone, the row shows Connected or offers 'Switch off' (R-22, the pending switch-off with its 30 s wait) — Unchanged since 81345c7c8. For up to 30 s after a click on Switch off, view() returns state 'off' with mayBeLive false while offPending is set. RemoteControlRow then shows 'Off' with a 'Switch on' button (RemoteControlRow.tsx:24,38), although the bridge is up until the CLI answers. After the wait the fix behaves correctly (failed with mayBeLive, late answers honoured). R-22 accepts this window, so it is a judgement call, not a defect.",
+          "suggestion": "Optional: report mayBeLive:true (or a 'switching off' label) while offPending is set, or record in writing that the 30 s window is accepted.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "security",
+          "file": null,
+          "line": null,
+          "finding": "Claim under doubt: 4. The session address never reaches a log, a notice, a diagnostic or a chat item (R-23) — Unchanged since 81345c7c8. A non-JSON stdout line still becomes diag('line is not JSON', line) with a sample (chat-protocol.ts:188), and noticeFor shows 120 characters of it. At process exit, the last 400 characters of stderr go verbatim into the end notice (chat-manager.ts:252-253). The `detail` redaction (/https?:\\/\\/\\S+/) misses an address without a scheme. None of this is observed in the fixtures: the path is unguarded rather than shown to leak.",
+          "suggestion": "Run one redaction helper (claude.ai pattern without a required scheme, plus the https pattern) on every diagnostic sample, on the stderr tail and on `detail`, and add a test for a non-JSON line and a stderr tail that contain an address.",
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-21T13:08:53.540942+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "f967f90b7b62bcb0ea7b5dff6b2b4192dd9432d1",
+      "payload_sha256": "1c09280691ccbc18502fa9e071446106ac795baebab5730805d660a754d3b4a1",
+      "payload_reviewed_commit": "f967f90b7b62bcb0ea7b5dff6b2b4192dd9432d1"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 11,
+      "findings": [
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "call `reducer.endSession()` only from `ChatSession.end()` (and the revive path), not from `setStatus`; or split `endSession` so the per-turn-status change never clears `RemoteTurn`/`TaskLinker`.  2. Category: spec | Severity: high Diff-wide — E-13 and E-14 are not implemented at all. No server unit tests (fixtures, malformed variants, linking map, remote state machine incl. superseded answers, url host rule, remote-user-with-queued-local, route refusals, settings validation, one-notice-per-kind, idle-clock reset), no `fixtures/fake-claude.mjs` changes, no live contract test, no client unit or browser tests, no `architecture.md` / `regression_guards.md` updates. In particular the unit tests the reviews made mandatory (R-2 GET-creates-no-entry, R-4 late-line cases, R-7 overflow, R-10/R-11) are absent, so nothing pins the behaviours the plan reviews were added to protect.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "add the test files and doc updates before this can be considered done.  3. Category: edge-case | Severity: medium `server/src/chat/chat-remote.ts` — `onBridge`, epoch check R-4 requires: \"on, off, on with a late `connected` line of the first attempt\" stays ignored. In that sequence, the third `send()` resets `r.epoch = null` (its answer hasn't arrived), so the guard `r.epoch !== null && epoch !== null && ...` does not fire and the stale `connected` line is accepted — the row flips to `connected` with `url: null` (no link, wrong state). The epoch check only protects against a previous answered request, not a pending one.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "tag each request id with the epoch it may carry (e.g. remember the last accepted epoch per task and require a match once any epoch has ever been seen), or ignore `connected` while a request is pending whose answer hasn't set an epoch.  4. Category: bug | Severity: medium `server/src/chat/chat-reducer.ts`, `case \"activity\"` `if (ev.text === null || this.s.isRunning) this.s.st.setActivity(ev.text)` — a non-null activity line sent just before the init line of a new turn (a common CLI ordering: `task_summary` then `init`) is dropped because the session is still idle at that moment, so AC-11 intermittently misses the first activity text of a turn. Minor flakiness, but the \"cleared at turn start, ignored while idle\" rule (C-5) is implemented at the wrong granularity.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "accept non-null activity lines whenever a turn is running or one is starting (e.g. buffer the latest text and apply it on init), or accept them unconditionally and rely on the init-time clear.  5. Category: bug | Severity: low `client/src/components/chat/ChatActivity.tsx` — `TaskStep` `const stopped = task.status === \"stopped\" && !failed;` — but the mark for a `completed` agent shows `Check` even when the tool item is `done` with `task.status === \"completed\"`; fine. However `data-status` on the `<li>` uses `item.status`, so a stopped agent renders `data-status=\"done\"` while its inner span says \"stopped\" (C-6 asks the stopped agent to be labelled and carry no success mark — the mark is correctly suppressed, but the step's status attribute still claims done). Cosmetic/marker consistency; low.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "set `data-status` to `\"stopped\"` when `stopped`.  6. Category: edge-case | Severity: low `server/src/chat/chat-remote.ts` — `set()` when a process exists and state is `failed` with `offRefused` (session actually still connected) and the user presses \"Switch on\": `send(r, true)` is issued, discarding the existing live bridge url; if the CLI answers \"already on\" without a `session_url`, the state stays `connecting` until the 30 s timeout fails it — the user loses a working link by pressing \"on\". The row does offer \"Switch off\" for `mayBeLive`, so the escape exists; low severity, but \"Switch on\" in that state is a trap.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "in `set(true)` with a live process, treat `offRefused` like `connected` (write nothing) or re-request and keep the old url until answered.  7. Category: test | Severity: low No tests exist, so nothing would catch any of the above; noting explicitly that the two R-17 scenarios (late answer after the 30 s wait of the current request leading back to `connected`) are implemented in `onAnswer`/`onBridge` via the `late` flag but untested — the `late` flag is also not reset on a subsequent switch-off (`set(false)` → `send` resets `timedOut`, so it is fine in practice, but only by accident of `send` clearing it).",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "bug",
+          "file": "server/src/chat/chat-remote.ts",
+          "line": 187,
+          "finding": "R-4’s epoch check cannot reject a stale bridge event before the current enable response arrives. After on → off → on, the second enable clears the stored epoch. A delayed `connected` event from the first attempt can then mark the second attempt connected, even if the second request never answers. The state also bypasses the 30-second timeout once it is marked connected.",
+          "suggestion": "Hold bridge events received before the current enable response without publishing `connected`. When the response arrives, discard events with a mismatched epoch. Test the stale event arriving before the second response.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "server/src/chat/chat-remote-routes.ts",
+          "line": 62,
+          "finding": "POST checks task eligibility before awaiting the body, then updates the store without rechecking. If the task closes or switches to Terminal during that await, the handler can recreate the wish immediately after R-3 cleanup removed it. A later return to chat can then enable Remote Control using that stale wish.",
+          "suggestion": "Recheck task eligibility and handover state after reading the body, immediately before calling `remote.set`. Add a test that changes the task’s view while the body read is pending.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "server/src/chat/chat-reducer.ts",
+          "line": 220,
+          "finding": "A turn result marks every still-running tool item as `error`, even if its linked agent is still running. If a later `task_notification` reports successful completion, it patches only `task`, so `TaskStep` still displays “failed” because the outer tool status remains `error`. This also prevents a later session stop from displaying “stopped.”",
+          "suggestion": "Exempt tools with active linked tasks from generic turn-end error handling. Add a test that ends the turn before the agent’s completion notification and checks the final step.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "test",
+          "file": "server/src/chat/chat-remote.ts",
+          "line": 120,
+          "finding": "The supplied diff adds no tests or fixtures. E-13 expressly requires coverage for request supersession, remote turns overlapping local confirmation, route refusals, task lifecycle events, and the desktop and 390 px browser flows, among other cases. Existing test coverage could not be verified because workspace inspection was blocked.",
+          "suggestion": "Add the specified parser fixtures, server and client tests, stand-in CLI browser flows, and local-only live contract test.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "spec",
+          "file": "server/src/chat/routes.ts",
+          "line": 43,
+          "finding": "The diff introduces the Remote Control route and state machine without the E-14 updates to `architecture.md` and `regression_guards.md`.",
+          "suggestion": "Document the route, control message, and state machine in Architecture Updates, and record the single-owner rule for switching Remote Control under regression guard 1.  Ship-with-fixes. The overall design fits the specification, but stale bridge events can report a false connection and successful background agents can appear to have failed. Fix those lifecycle paths and add the required coverage before shipping.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-21T11:09:50.517342+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] ## Findings\n\n**1. Category: bug | Severity: high**\n`server/src/chat/chat-reducer.ts` (`endSession()`) + `server/src/chat/chat-session.ts` (`setStatus`)\n`setStatus` now calls `this.reducer.endSession()`, which clears the `RemoteTurn` announced set and the `TaskLinker` map. But `setStatus(\"running\")` is called from the reducer's `onInit` on **every turn start** — and per the measured protocol, a phone message arrives as `command_lifecycle` (queued/started) **before** the `system/init` line, then the `user` line. So: the uuid is announced while the chat is idle → `init` fires → `setStatus(\"running\")` → `endSession()` → `remote.clear()` wipes the announced set → the following user line's uuid is no longer known, so `RemoteTurn.takes()` returns false. The message goes down the ledger path (`s.userLine`), can confirm a queued local message (exactly what R-7 forbids), gets no `remote: true` label (breaks AC-4, R-8), and task links are dropped mid-session (breaks R-10).\nSuggestion: call `reducer.endSession()` only from `ChatSession.end()` (and the revive path), not from `setStatus`; or split `endSession` so the per-turn-status change never clears `RemoteTurn`/`TaskLinker`.\n\n**2. Category: spec | Severity: high**\nDiff-wide — E-13 and E-14 are not implemented at all. No server unit tests (fixtures, malformed variants, linking map, remote state machine incl. superseded answers, url host rule, remote-user-with-queued-local, route refusals, settings validation, one-notice-per-kind, idle-clock reset), no `fixtures/fake-claude.mjs` changes, no live contract test, no client unit or browser tests, no `architecture.md` / `regression_guards.md` updates. In particular the unit tests the reviews made mandatory (R-2 GET-creates-no-entry, R-4 late-line cases, R-7 overflow, R-10/R-11) are absent, so nothing pins the behaviours the plan reviews were added to protect.\nSuggestion: add the test files and doc updates before this can be considered done.\n\n**3. Category: edge-case | S […truncated]\n\n[openai] - **Category: bug**\n  **Severity: high**\n  **File:line:** `server/src/chat/chat-remote.ts:187`  \n  **Finding:** R-4’s epoch check cannot reject a stale bridge event before the current enable response arrives. After on → off → on, the second enable clears the stored epoch. A delayed `connected` event from the first attempt can then mark the second attempt connected, even if the second request never answers. The state also bypasses the 30-second timeout once it is marked connected.  \n  **Suggestion:** Hold bridge events received before the current enable response without publishing `connected`. When the response arrives, discard events with a mismatched epoch. Test the stale event arriving before the second response.\n\n- **Category: bug**\n  **Severity: medium**\n  **File:line:** `server/src/chat/chat-remote-routes.ts:62`  \n  **Finding:** POST checks task eligibility before awaiting the body, then updates the store without rechecking. If the task closes or switches to Terminal during that await, the handler can recreate the wish immediately after R-3 cleanup removed it. A later return to chat can then enable Remote Control using that stale wish.  \n  **Suggestion:** Recheck task eligibility and handover state after reading the body, immediately before calling `remote.set`. Add a test that changes the task’s view while the body read is pending.\n\n- **Category: bug**\n  **Severity: medium**\n  **File:line:** `server/src/chat/chat-reducer.ts:220`  \n  **Finding:** A turn result marks every still-running tool item as `error`, even if its linked agent is still running. If a later `task_notification` reports successful completion, it patches only `task`, so `TaskStep` still displays “failed” because the outer tool status remains `error`. This also prevents a later session stop from displaying “stopped.”  \n  **Suggestion:** Exempt tools with active linked tasks from generic turn-end error handling. Add a test that ends the turn before the agent’s completion notification […truncated]",
+      "verdicts": {
+        "openai": "revise",
+        "glm": "revise"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-21T11:02:03.735634+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "a5785ea077ed57c8677e98efc133251a9462b56c",
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "client/src/components/external/mission/MissionInfoPanel.tsx:100",
+          "reason": "Judged against the current wording: a chat task gets the row with state and one switch, in both MissionInfoSidebar mounts, which all sit under TaskDetailPage's TaskViewContext.",
+          "weakens": null
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-remote.ts",
+          "reason": "The switch writes the request, goes connecting, then connected on bridge_state with the checked claude.ai link; the task view is not touched.",
+          "weakens": null
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-remote.ts",
+          "reason": "Without a process set() stores the wish as waiting, and attach() on the next spawn sends the request.",
+          "weakens": null
+        },
+        {
+          "ac": "item-4",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-reducer.ts",
+          "reason": "An announced uuid becomes a remote user item with the label, followed by the streamed reply, over the open socket.",
+          "weakens": null
+        },
+        {
+          "ac": "item-5",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-remote.ts",
+          "reason": "Judged against the current wording: switch-off gives off with no link, and a process exit with the wish on gives waiting with no link (the claims file's first wording, off on exit, no longer applies).",
+          "weakens": null
+        },
+        {
+          "ac": "item-6",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-remote.ts",
+          "reason": "An error answer gives failed with the clipped CLI text, shown in env-rc-problem; the chat path is untouched.",
+          "weakens": null
+        },
+        {
+          "ac": "item-7",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-manager.ts:190",
+          "reason": "The setting is read before the spawn and passed to attach, which sends the request; absent means off.",
+          "weakens": null
+        },
+        {
+          "ac": "item-8",
+          "verdict": "matches",
+          "diff_location": "client/src/components/chat/ChatRunning.tsx",
+          "reason": "A running agent task shows a Bot row with its description and last tool and step count, updated by task_progress patches.",
+          "weakens": null
+        },
+        {
+          "ac": "item-9",
+          "verdict": "matches",
+          "diff_location": "client/src/components/chat/ChatActivity.tsx",
+          "reason": "The opened agent step renders the result and a differing summary through ChatText and marks failure.",
+          "weakens": null
+        },
+        {
+          "ac": "item-10",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-session-status.ts",
+          "reason": "The background list lives on the meta beyond the turn's end and leaves when the CLI's list no longer holds it.",
+          "weakens": null
+        },
+        {
+          "ac": "item-11",
+          "verdict": "matches",
+          "diff_location": "client/src/components/chat/ChatFeed.tsx:175",
+          "reason": "The working line shows meta.activity when it is set, and the fixed text otherwise.",
+          "weakens": null
+        },
+        {
+          "ac": "item-12",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-session-status.ts",
+          "reason": "Known status lines are parsed or ignored; an unknown kind gets one info line per session without its content.",
+          "weakens": null
+        },
+        {
+          "ac": "item-13",
+          "verdict": "matches",
+          "diff_location": "client/src/components/external/mission/MissionInfoPanel.tsx:103",
+          "reason": "Judged against the current wording: a terminal task keeps the On/Off/Unknown pill with no control and no chat request (the claims file's first wording, no row at all, would diverge).",
+          "weakens": null
+        }
+      ],
+      "payload_sha256": "9368f51e5a8816865fe1b011cb842c5e2808d34165ec751788c2eea38b291a7a",
+      "payload_reviewed_commit": "a5785ea077ed57c8677e98efc133251a9462b56c"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-21T10:22:28.407751+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-21T10:22:28.756351+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

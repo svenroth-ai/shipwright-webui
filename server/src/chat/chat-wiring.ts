@@ -59,9 +59,11 @@ export function idleLimitMs(env: NodeJS.ProcessEnv): number {
 export function wireChat(w: ChatWiringDeps): ChatManager {
   const env = w.env ?? process.env;
   // Every read of the setting by the chat side also notes it for the pty create gate, which needs it synchronously (R-16).
+  let remoteStore: { noteSetting(on: boolean): void } | undefined; // the manager's, once built; every read of the settings keeps it current
   const readSettings = async () => {
     const settings = await w.readSettings();
     noteTaskViewSetting(settings.taskView);
+    remoteStore?.noteSetting(settings.chatRemoteControl === true);
     return settings;
   };
   void readSettings().catch(() => undefined); // primed at boot
@@ -82,6 +84,7 @@ export function wireChat(w: ChatWiringDeps): ChatManager {
     resolveCli: () => chooseCli({ env, host: w.honoHost, warn: (m) => console.warn(`[chat] ${m}`) }),
     taskView: async () => (await readSettings()).taskView,
     chatDefaultMode: async () => (await readSettings()).chatDefaultMode,
+    chatRemoteControl: async () => (await readSettings()).chatRemoteControl === true,
     spawn: realSpawn,
     env: () => toSpawnEnv(buildChatEnv(env)),
     now: () => Date.now(),
@@ -89,6 +92,7 @@ export function wireChat(w: ChatWiringDeps): ChatManager {
     maxProcesses: chatMaxProcesses(env), // SHIPWRIGHT_CHAT_MAX_PROCESSES
   };
   const manager = new ChatManager(deps);
+  remoteStore = manager.remote;
   const setting = async () => (await readSettings()).taskView;
   const audit = sharedOperatorRouteAudit(w.config.registryDir);
   installChatRuntime(Object.assign(manager, {

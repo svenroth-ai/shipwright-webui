@@ -1,0 +1,338 @@
+{
+  "unattended": false,
+  "resolved_items": [
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.86",
+      "new_text": "Given a task shown as chat, when the info panel is open, then the row \"Remote Control\" of its Environment section shows the state and one control to switch it on or off, in every place the info panel is shown.",
+      "files": [
+        "client/src/components/external/mission/RemoteControlRow.tsx"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.86",
+      "new_text": "Given a chat with a running Claude process, when the user switches Remote Control on, then the row shows that it is connecting and then that it is connected, with a link that opens the session on claude.ai, and the task stays a chat.",
+      "files": [
+        "server/src/chat/chat-remote.ts"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.86",
+      "new_text": "Given a chat without a running Claude process, when the user switches Remote Control on, then the row says that it connects with the next message, and the next message connects it.",
+      "files": [
+        "server/src/chat/chat-remote.ts"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.86",
+      "new_text": "Given a chat connected to Remote Control, when a message is sent to the session from the Claude app, then the chat shows that message as a user message marked as sent from another device, followed by Claude's reply, without a reload.",
+      "files": [
+        "server/src/chat/chat-remote.ts"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.86",
+      "new_text": "Given a chat connected to Remote Control, when the user switches it off, then the row shows it as off and no link; and when the chat process ends while Remote Control is still wanted, then the row says that it connects with the next message and shows no link.",
+      "files": [
+        "server/src/chat/chat-remote.ts"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.86",
+      "new_text": "Given Claude Code refuses Remote Control (not signed in with a Claude subscription, switched off by the organisation), when the user switches it on, then the row says that it failed, with the reason Claude Code gave, and the chat keeps working.",
+      "files": [
+        "server/src/chat/chat-remote.ts"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.86",
+      "new_text": "Given the setting \"Remote Control for every chat\" switched on, when a chat process starts, then Remote Control is switched on for it without any further action; the setting is off by default.",
+      "files": [
+        "server/src/chat/chat-remote.ts"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.86",
+      "new_text": "Given a turn in which Claude starts an agent, when the agent is running, then the chat shows a line with an agent symbol that names the agent and what it is doing, and updates it while the agent works.",
+      "files": [
+        "client/src/components/chat/ChatRunning.tsx"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.86",
+      "new_text": "Given an agent that has finished, when the user opens its step in the chat, then the step shows what the agent returned, as formatted text, and whether it failed.",
+      "files": [
+        "client/src/components/chat/ChatActivity.tsx"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.86",
+      "new_text": "Given a shell that keeps running in the background, when the turn has ended, then the chat still shows that the shell is running, with its description, until it ends.",
+      "files": [
+        "client/src/components/chat/ChatActivity.tsx"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.86",
+      "new_text": "Given a running turn, when Claude Code reports what it is doing, then the working line shows that text instead of the fixed \"Claude is working...\".",
+      "files": [
+        "client/src/components/chat/ChatActivity.tsx"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.86",
+      "new_text": "Given a running chat, when Claude Code prints one of its known status lines, then no warning appears in the chat; a line of a kind the chat does not know is noted once per kind as one quiet line.",
+      "files": [
+        "client/src/components/chat/ChatActivity.tsx"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.86",
+      "new_text": "Given Terminal selected in Settings or a task switched to the terminal, when the task page is open, then the row \"Remote Control\" shows On, Off or Unknown as today, without a control, and nothing else differs from today.",
+      "files": [
+        "client/src/components/chat/ChatActivity.tsx"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    }
+  ],
+  "ac_decisions": [
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    }
+  ],
+  "counts": {
+    "total": 13,
+    "auto": 13,
+    "asked": 0,
+    "exempt": 0,
+    "restore": 0,
+    "unchanged": 0,
+    "answered_inline": 0,
+    "unconfirmed": 0,
+    "exempt_share": 0.0,
+    "restore_share": 0.0
+  },
+  "status": "ok",
+  "ac_mode": {
+    "mode": "ask",
+    "source": "default"
+  },
+  "run_id": "iterate-2026-12-21-chat-activity-status",
+  "bind_id": "iterate-2026-12-21-chat-activity-status",
+  "exemption_check": "tested against the current diff (92 file(s), 34 not observable)",
+  "surface": {
+    "observable": true,
+    "files": [
+      "client/e2e/flows/chat-activity.spec.ts",
+      "client/e2e/flows/chat-remote.spec.ts",
+      "client/playwright.config.ts",
+      "client/src/components/chat/ChatActivity.task.test.tsx",
+      "client/src/components/chat/ChatActivity.tsx",
+      "client/src/components/chat/ChatFeed.tsx",
+      "client/src/components/chat/ChatPane.tsx",
+      "client/src/components/chat/ChatPermissionCard.tsx",
+      "client/src/components/chat/ChatPlanCard.tsx",
+      "client/src/components/chat/ChatQuestionCard.tsx",
+      "client/src/components/chat/ChatRemoteLabel.test.tsx",
+      "client/src/components/chat/ChatRemoteLabel.tsx",
+      "client/src/components/chat/ChatRunning.tsx",
+      "client/src/components/chat/chatToolSummary.ts",
+      "client/src/components/external/mission/MissionInfoPanel.remote.test.tsx",
+      "client/src/components/external/mission/MissionInfoPanel.tsx",
+      "client/src/components/external/mission/RemoteControlRow.test.tsx",
+      "client/src/components/external/mission/RemoteControlRow.tsx",
+      "client/src/components/settings/TaskViewSettingRows.test.tsx",
+      "client/src/components/settings/TaskViewSettingRows.tsx",
+      "client/src/hooks/useChatRemote.test.tsx",
+      "client/src/hooks/useChatRemote.ts",
+      "client/src/lib/chatRemoteApi.test.ts",
+      "client/src/lib/chatRemoteApi.ts",
+      "client/src/styles/chat.css",
+      "client/src/styles/mission-sidebar.css",
+      "client/src/types/chatWire.ts",
+      "client/src/types/settings.ts",
+      "server/src/chat/chat-accepted-ids.ts",
+      "server/src/chat/chat-budget.ts",
+      "server/src/chat/chat-cli-contract.live.test.ts",
+      "server/src/chat/chat-deps.ts",
+      "server/src/chat/chat-manager-start.ts",
+      "server/src/chat/chat-manager.remote.test.ts",
+      "server/src/chat/chat-manager.ts",
+      "server/src/chat/chat-protocol-status.test.ts",
+      "server/src/chat/chat-protocol-status.ts",
+      "server/src/chat/chat-protocol.ts",
+      "server/src/chat/chat-reducer-remote.ts",
+      "server/src/chat/chat-reducer-task.ts",
+      "server/src/chat/chat-reducer.ts",
+      "server/src/chat/chat-remote-routes.test.ts",
+      "server/src/chat/chat-remote-routes.ts",
+      "server/src/chat/chat-remote.test.ts",
+      "server/src/chat/chat-remote.ts",
+      "server/src/chat/chat-session-status.ts",
+      "server/src/chat/chat-session.remote.test.ts",
+      "server/src/chat/chat-session.status.test.ts",
+      "server/src/chat/chat-session.ts",
+      "server/src/chat/chat-types.ts",
+      "server/src/chat/chat-wiring.ts",
+      "server/src/chat/fixtures/agent-task.stream.txt",
+      "server/src/chat/fixtures/background-shell.stream.txt",
+      "server/src/chat/fixtures/fake-claude.mjs",
+      "server/src/chat/routes.ts",
+      "server/src/routes/settings-chat-remote.test.ts",
+      "server/src/routes/settings.ts",
+      "server/src/types/settings.ts"
+    ],
+    "ignored": 34
+  }
+}

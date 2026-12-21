@@ -16,7 +16,10 @@
  */
 import { CHAT_LIMITS, clip } from "./chat-limits.js";
 import { readTerminalNames } from "./chat-commands.js";
+import { parseCommandLifecycle, parseStatusSystem, type CliStatusEvent } from "./chat-protocol-status.js";
 import { isChatMode } from "./chat-types.js";
+
+export type { CliTaskPatch } from "./chat-protocol-status.js";
 
 type Json = Record<string, unknown>;
 
@@ -45,16 +48,17 @@ export type CliEvent =
   | { kind: "stream"; event: CliStreamEvent }
   | { kind: "assistant"; messageId: string; blocks: CliAssistantBlock[] }
   /** `isReplay` is true for a line the CLI echoes back (the text of a message it starts on); a summary or tool result is not a replay. Absent = a replay (hand-built test events). */
-  | { kind: "user_replay"; text: string | null; toolResults: CliToolResult[]; isReplay?: boolean }
+  | { kind: "user_replay"; text: string | null; toolResults: CliToolResult[]; isReplay?: boolean; /** The line's own id: a message that came from another device carries the id its `command_lifecycle` lines announced. */ uuid?: string }
   | { kind: "compact_boundary" }
   | { kind: "permission_request"; requestId: string; toolName: string; input: Record<string, unknown>; description?: string; suggestions?: unknown[]; toolUseId?: string }
   | { kind: "control_response"; requestId: string; ok: boolean; response: Json | null; error: string | null }
   | { kind: "result"; subtype: string; isError: boolean; usage: CliUsage; costUsd: number | null; durationMs: number | null; text: string | null; /** The `local_command` field of a result for a command answered without a model turn (compact, clear, ...). */ localCommand?: string | null }
   | { kind: "ignored"; reason: string }
-  | { kind: "diagnostic"; reason: string; sample: string };
+  | { kind: "diagnostic"; reason: string; sample: string }
+  | Exclude<CliStatusEvent, { kind: "diagnostic" | "ignored" }>;
 
 /** `system` subtypes the CLI is known to send besides `init`; they carry nothing the chat model needs. */
-const IGNORED_SYSTEM = new Set(["hook_started", "hook_response", "hook_progress", "status", "thinking_tokens", "background_tasks_changed", "api_retry", "task_started", "task_progress", "task_notification", "files_persisted", "session_title_changed"]);
+const IGNORED_SYSTEM = new Set(["hook_started", "hook_response", "hook_progress", "status", "thinking_tokens", "api_retry", "files_persisted", "session_title_changed", "permission_check_status", "post_turn_summary"]);
 
 const isObj = (v: unknown): v is Json => typeof v === "object" && v !== null && !Array.isArray(v);
 const str = (v: unknown): string | null => (typeof v === "string" ? v : null);
@@ -123,7 +127,8 @@ function parseAssistant(m: Json, line: string): CliEvent {
 function parseUser(m: Json): CliEvent {
   const content = isObj(m.message) ? m.message.content : undefined;
   const isReplay = m.isReplay === true;
-  if (typeof content === "string") return { kind: "user_replay", text: content, toolResults: [], isReplay };
+  const uuid = typeof m.uuid === "string" && m.uuid !== "" ? { uuid: clip(m.uuid, 80) } : {};
+  if (typeof content === "string") return { kind: "user_replay", text: content, toolResults: [], isReplay, ...uuid };
   const toolResults: CliToolResult[] = [];
   let text: string | null = null;
   for (const b of Array.isArray(content) ? content : []) {
@@ -131,7 +136,7 @@ function parseUser(m: Json): CliEvent {
     if (b.type === "tool_result") toolResults.push({ toolUseId: str(b.tool_use_id) ?? "", content: resultText(b.content), isError: b.is_error === true });
     else if (b.type === "text" && text === null) text = str(b.text);
   }
-  return { kind: "user_replay", text, toolResults, isReplay };
+  return { kind: "user_replay", text, toolResults, isReplay, ...uuid };
 }
 
 /**
@@ -188,6 +193,10 @@ export function parseCliLine(line: string): CliEvent {
       if (m.subtype === "status" && str(m.permissionMode) !== null) return { kind: "mode_status", permissionMode: str(m.permissionMode) as string };
       if (m.subtype === "compact_boundary") return { kind: "compact_boundary" };
       if (m.subtype === "init") return { kind: "init", model: str(m.model), permissionMode: str(m.permissionMode), sessionId: str(m.session_id), capabilities: m.capabilities ?? null, terminalCommands: readTerminalNames(m.terminal_slash_commands) };
+      if (typeof m.subtype === "string") {
+        const status = parseStatusSystem(m.subtype, m, line);
+        if (status !== null) return status;
+      }
       return typeof m.subtype === "string" && IGNORED_SYSTEM.has(m.subtype) ? { kind: "ignored", reason: `system:${m.subtype}` } : diag(`unknown system subtype ${str(m.subtype) ?? "?"}`, line);
     case "stream_event":
       if (m.parent_tool_use_id) return { kind: "ignored", reason: "subagent stream" };
@@ -200,13 +209,17 @@ export function parseCliLine(line: string): CliEvent {
       return parseControlRequest(m, line);
     case "control_response": {
       const r = isObj(m.response) ? m.response : null;
-      if (r === null) return diag("control_response without response", line);
+      if (r === null) return { kind: "diagnostic", reason: "control_response without response", sample: "" }; // may quote a Remote Control request: never a sample (R-6)
       return { kind: "control_response", requestId: str(r.request_id) ?? "", ok: r.subtype === "success", response: isObj(r.response) ? r.response : null, error: str(r.error) };
     }
     case "result":
       return parseResult(m);
     case "rate_limit_event":
       return { kind: "ignored", reason: "rate_limit_event" };
+    case "command_lifecycle":
+      return parseCommandLifecycle(m, line);
+    case "tool_progress": // a heartbeat of a running tool; the chat shows tools by their own lines
+      return { kind: "ignored", reason: "tool_progress" };
     case "conversation_reset": // `/clear`: the session id changes with the next start line, which ends the chat (E-7)
       return { kind: "ignored", reason: "conversation_reset" };
     default:
@@ -234,6 +247,9 @@ export const encodeDeny = (requestId: string, message: string): string => respon
 
 /** Asks the CLI for its command list; answered without a model turn (unit 3b, E-1). */
 export const encodeInitialize = (requestId: string): string => line({ type: "control_request", request_id: requestId, request: { subtype: "initialize" } });
+
+/** Switches Remote Control on or off (`remote_control`: found in the CLI, not documented; proven by the live contract test). */
+export const encodeRemoteControl = (requestId: string, enabled: boolean): string => line({ type: "control_request", request_id: requestId, request: { subtype: "remote_control", enabled } });
 
 export const encodeInterrupt = (requestId: string): string => line({ type: "control_request", request_id: requestId, request: { subtype: "interrupt" } });
 

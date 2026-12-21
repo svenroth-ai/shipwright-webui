@@ -1,0 +1,7 @@
+{
+ "run_id": "iterate-2026-12-21-chat-activity-status",
+ "goal": "A chat can be switched to Remote Control from the info panel and by a setting, and the chat shows which agents and background shells are running and what an agent returned.",
+ "reason": "The operator named both as blocking daily use of the chat: his sessions must be reachable from the Claude mobile app, and he could not see in the chat whether anything was running.",
+ "ref": ".shipwright/planning/iterate/2026-12-21-chat-activity-status.md",
+ "ac_decision": ".shipwright/planning/iterate/iterate-2026-12-21-chat-activity-status/ac-decided.json"
+}

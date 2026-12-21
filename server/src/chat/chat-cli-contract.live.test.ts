@@ -31,8 +31,9 @@ import { resolveClaudeExecutable } from "../external/assistant-start/claude-laun
 import { buildChatArgv } from "./chat-argv.js";
 import { buildChatEnv, toSpawnEnv } from "./chat-env.js";
 import { createSanitizer } from "./chat-fixture-sanitize.js";
+import { safeRemoteUrl } from "./chat-remote.js";
 import { assistantText, diagnostics, initOf, LiveChild, resultOf, type RequestHandler } from "./chat-live-harness.js";
-import { encodeAllow, encodeDeny, encodeInitialize, encodeInterrupt, encodeSetModel, encodeSetPermissionMode, encodeUserMessage, type CliEvent } from "./chat-protocol.js";
+import { encodeAllow, encodeDeny, encodeInitialize, encodeInterrupt, encodeRemoteControl, encodeSetModel, encodeSetPermissionMode, encodeUserMessage, type CliEvent } from "./chat-protocol.js";
 
 function liveTestsRequested(): boolean {
   return process.env.SHIPWRIGHT_WEBUI_LIVE_CLAUDE_TESTS === "1";
@@ -266,6 +267,69 @@ describe.skipIf(!liveTestsRequested())("LIVE: the claude CLI keeps the stream-js
       slash.kill();
     }
   }, TURN_MS + 10_000);
+
+  it("step 10c: an agent started by Claude reports task lines that parse, and the tool result carries what it returned", async () => { // @covers FR-01.86
+    const child = spawnChild(randomUUID(), "chat contract agent");
+    try {
+      const events = await child.turn("agent task", encodeUserMessage("Use the Agent tool exactly once to start a sub-agent whose only job is to reply with the single word ok. When it has answered, reply with the single word done."), (r) => {
+        if (r.toolName === "Agent" || r.toolName === "Task") return encodeAllow(r.requestId, r.input);
+        return denyUnexpected(r);
+      }, undefined, TURN_MS);
+      const tasks = child.events.filter((e): e is Extract<CliEvent, { kind: "task" }> => e.kind === "task");
+      expect(resultOf(events).subtype).toBe("success");
+      expect(tasks.some((t) => t.phase === "started" && t.toolUseId !== null && t.patch.type === "agent"), "a task_started line for an agent with its tool_use_id").toBe(true);
+      expect(tasks.some((t) => t.phase === "notification" || t.phase === "updated"), "a task_notification or task_updated line").toBe(true);
+      noDiagnostics(child);
+      record("agent-task", child, 0);
+    } finally {
+      child.kill();
+    }
+  }, TURN_MS + 10_000);
+
+  it("step 10d: a shell left running in the background is listed by background_tasks_changed", async () => { // @covers FR-01.86
+    const child = spawnChild(randomUUID(), "chat contract shell");
+    try {
+      await child.turn("background shell", encodeUserMessage("Start the command sleep 25 as a background shell with the Bash tool (run_in_background true). Then reply with the single word started and do nothing else."), (r) => {
+        if (r.toolName === "Bash" && JSON.stringify(r.input).includes("sleep")) return encodeAllow(r.requestId, r.input);
+        return denyUnexpected(r);
+      }, undefined, TURN_MS);
+      const lists = child.events.filter((e): e is Extract<CliEvent, { kind: "background_tasks" }> => e.kind === "background_tasks");
+      expect(lists.some((l) => l.tasks.some((t) => t.type === "shell")), "a background list that names a shell").toBe(true);
+      noDiagnostics(child);
+      record("background-shell", child, 0);
+    } finally {
+      child.kill();
+    }
+  }, TURN_MS + 10_000);
+
+  it("step 10e: remote_control on answers success with a claude.ai address and a bridge that connects, off answers success, and a stdin message announces no command_lifecycle", async () => { // @covers FR-01.86
+    // Creates a Remote Control session for a few seconds and switches it off again. The address is checked here and never recorded or printed.
+    const child = spawnChild(randomUUID(), "chat contract remote");
+    try {
+      child.send(encodeInitialize("rc-init"));
+      expect((await child.controlResponse("rc-init", 60_000)).ok).toBe(true);
+      child.send(encodeRemoteControl("rc-on", true));
+      const on = await child.controlResponse("rc-on", 60_000);
+      expect(on.ok, `remote_control on: ${on.error ?? ""}`).toBe(true);
+      expect(safeRemoteUrl(on.response?.session_url), "the session address is https://claude.ai/...").not.toBeNull();
+      const connected = async (): Promise<boolean> => {
+        for (let i = 0; i < 150; i++) {
+          if (child.events.some((e) => e.kind === "remote_state" && e.state === "connected")) return true;
+          await new Promise((r) => setTimeout(r, 200));
+        }
+        return false;
+      };
+      expect(await connected(), "a bridge_state line with state connected").toBe(true);
+      const events = await child.turn("message while connected", encodeUserMessage("Reply with the single word ok and nothing else."), denyUnexpected, undefined, TURN_MS);
+      expect(resultOf(events).subtype).toBe("success");
+      expect(child.events.filter((e) => e.kind === "remote_command"), "a message written to stdin is not announced as a command").toEqual([]);
+      child.send(encodeRemoteControl("rc-off", false));
+      expect((await child.controlResponse("rc-off", 60_000)).ok, "remote_control off").toBe(true);
+      noDiagnostics(child);
+    } finally {
+      child.kill();
+    }
+  }, 2 * TURN_MS + 60_000);
 
   it("step 11: the CLI exits on stdin EOF", async () => { // @covers FR-01.86
     main.endStdin();

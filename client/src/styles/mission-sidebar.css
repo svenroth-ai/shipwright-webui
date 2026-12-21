@@ -82,3 +82,8 @@
 .sv-outside-copy:focus-visible { outline: none; box-shadow: var(--focus); }
 .sv-outside-path { margin-top: 4px; font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
 @media (max-width: 1023px) { .sv-outside-copy { min-height: 44px; } }
+
+/* Remote Control row of a chat task: state, link and switch wrap instead of cutting each other off (FR-01.86). */
+.env-v.env-v-wrap { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; white-space: normal; overflow: visible; }
+.env-pill[data-state="failed"] { background: var(--err-tint); color: var(--err); border-color: var(--err-line); }
+.env-v-wrap > a.env-pill-btn { text-decoration: none; color: var(--accent); }

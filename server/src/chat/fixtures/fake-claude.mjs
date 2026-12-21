@@ -9,7 +9,12 @@
 //   /compact   the compact sequence (status lines, boundary, summary line, local echo, result)
 //   garbage    unknown and non-JSON lines first  big     a 100 KB tool result
 //   die        exits with code 3 mid-turn        split   a text turn with a multi-byte character cut across two writes
-// Control requests (interrupt, set_model, set_permission_mode, initialize) are answered like the real CLI.
+//   agent      plays one agent task (status lines of the real CLI, constructed from the field lists), ~2 s while it runs
+//   shell      leaves a background shell running after the turn   shellstop  the shell ends (an empty background list)
+// Control requests (interrupt, set_model, set_permission_mode, initialize, remote_control) are answered like the real CLI.
+// `remote_control` on answers with a session address `https://claude.ai/code/session_FIXTURE` and then prints bridge_state ready and connected;
+// a title with "[remote-off-refuse]" refuses the switch-off (the bridge stays up); a task title with "[remote-refuse]" answers it with an error instead, one with "[remote-message]" sends a message "from the phone" 700 ms after connecting
+// (command_lifecycle queued and started, init, the user line with the announced uuid, a reply, the result, command_lifecycle completed).
 // `initialize` answers with a small fixed command list; it stays unanswered when the task title contains
 // "[no-commands]" or SHIPWRIGHT_CHAT_FAKE_NO_INITIALIZE=1 (the "no list" case).
 // stdin EOF ends the process with code 0.
@@ -144,6 +149,32 @@ async function turn(text) {
   } else if (word === "plan") {
     const decision = await ask("ExitPlanMode", { plan: "1. do the thing" });
     await say(decision.behavior === "allow" ? "plan approved" : "keep planning");
+  } else if (word === "agent") {
+    // Shapes of the task_* lines are constructed from the field lists of the spec, not captured.
+    const toolId = id("toolu");
+    const input = { description: "Check the readme", subagent_type: "general-purpose", prompt: "Read the readme and report." };
+    out({ type: "assistant", message: { id: id("msg"), role: "assistant", content: [{ type: "tool_use", id: toolId, name: "Agent", input }] } });
+    out({ type: "system", subtype: "task_started", task_id: "task_agent_1", tool_use_id: toolId, description: "Check the readme", subagent_type: "general-purpose", is_backgrounded: false, task_type: "local_agent", prompt: input.prompt });
+    out({ type: "system", subtype: "task_summary", detail: "Reading README.md" });
+    await sleep(1200);
+    out({ type: "system", subtype: "task_progress", task_id: "task_agent_1", tool_use_id: toolId, description: "Check the readme", usage: { total_tokens: 1200, tool_uses: 2, duration_ms: 1200 }, last_tool_name: "Read" });
+    await sleep(800);
+    out({ type: "system", subtype: "task_updated", task_id: "task_agent_1", patch: { status: "completed", end_time: 1 } });
+    out({ type: "system", subtype: "task_notification", task_id: "task_agent_1", tool_use_id: toolId, status: "completed", summary: "The readme explains the setup", usage: { total_tokens: 1500, tool_uses: 3, duration_ms: 2000 } });
+    out({ type: "user", message: { role: "user", content: [{ type: "tool_result", tool_use_id: toolId, content: "## Findings\n\n- **Setup** is described\n- Licence is MIT", is_error: false }] } });
+    out({ type: "system", subtype: "task_summary", detail: null });
+    await say("The agent is done.");
+  } else if (word === "shell") {
+    const toolId = id("toolu");
+    const input = { command: "npm run dev", run_in_background: true, description: "Dev server" };
+    out({ type: "assistant", message: { id: id("msg"), role: "assistant", content: [{ type: "tool_use", id: toolId, name: "Bash", input }] } });
+    out({ type: "system", subtype: "task_started", task_id: "task_shell_1", tool_use_id: toolId, description: "Dev server", is_backgrounded: true, task_type: "local_bash" });
+    out({ type: "system", subtype: "background_tasks_changed", tasks: [{ task_id: "task_shell_1", task_type: "local_bash", description: "Dev server", start_time: 1 }] });
+    out({ type: "user", message: { role: "user", content: [{ type: "tool_result", tool_use_id: toolId, content: "Started in the background", is_error: false }] } });
+    await say("The dev server runs.");
+  } else if (word === "shellstop") {
+    out({ type: "system", subtype: "background_tasks_changed", tasks: [] });
+    await say("The dev server stopped.");
   } else if (word === "code") {
     await say("Here is a small script:\n\n```ts\nexport const add = (a: number, b: number) => a + b;\n```\n\nIt adds two numbers.", 4);
   } else if (word === "big") {
@@ -156,6 +187,32 @@ async function turn(text) {
     if (interrupted) return result("error_during_execution");
   } else await say(word === "hello" ? "Hello from the stand-in" : `echo: ${text}`);
   result();
+}
+
+const PHONE_UUID = "00000000-0000-4000-8000-0000000000bb";
+async function phoneTurn() {
+  out({ type: "command_lifecycle", command_uuid: PHONE_UUID, state: "queued" });
+  out({ type: "command_lifecycle", command_uuid: PHONE_UUID, state: "started" });
+  init();
+  out({ type: "user", message: { role: "user", content: [{ text: "Hello from the phone", type: "text" }] }, parent_tool_use_id: null, uuid: PHONE_UUID, isReplay: true, origin: { kind: "human" } });
+  await say("Reply to the phone");
+  result();
+  out({ type: "command_lifecycle", command_uuid: PHONE_UUID, state: "completed" });
+}
+const remoteTitle = flag("--name") ?? "";
+let bridgeOn = false;
+function remoteControl(m) {
+  if (m.request.enabled !== true && remoteTitle.includes("[remote-off-refuse]")) return out({ type: "control_response", response: { subtype: "error", request_id: m.request_id, error: "Cannot disconnect now." } }); // a refused switch-off: the bridge stays up
+  if (m.request.enabled !== true) { bridgeOn = false; return out({ type: "control_response", response: { subtype: "success", request_id: m.request_id } }); }
+  if (remoteTitle.includes("[remote-refuse]")) return out({ type: "control_response", response: { subtype: "error", request_id: m.request_id, error: "Remote Control is not available for this account." } });
+  bridgeOn = true;
+  out({ type: "control_response", response: { subtype: "success", request_id: m.request_id, response: { session_url: "https://claude.ai/code/session_FIXTURE", connect_url: "https://claude.ai/code?environment=", environment_id: "", bridge_epoch: 1, bridge_session_id: "cse_FIXTURE", keeps_session_on_exit: false } } });
+  out({ type: "system", subtype: "bridge_state", state: "ready" });
+  setTimeout(() => {
+    if (!bridgeOn) return;
+    out({ type: "system", subtype: "bridge_state", state: "connected", bridge_epoch: 1 });
+    if (remoteTitle.includes("[remote-message]")) setTimeout(() => { if (bridgeOn) chain = chain.then(phoneTurn); }, 700);
+  }, 400);
 }
 
 let chain = Promise.resolve();
@@ -175,6 +232,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
       if (!noInitialize) out({ type: "control_response", response: { subtype: "success", request_id: m.request_id, response: { commands: COMMANDS, models: [] } } });
       return;
     }
+    if (sub === "remote_control") return remoteControl(m);
     if (sub === "interrupt") { interrupted = true; for (const [k, r] of waiting) { r({ behavior: "deny", message: "interrupted" }); waiting.delete(k); } }
     if (sub === "set_model") model = m.request.model;
     if (sub === "set_permission_mode") mode = m.request.mode;

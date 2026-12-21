@@ -52,4 +52,22 @@ describe("TaskViewSettingRows (E-17, E-20)", () => {
     fireEvent.click(screen.getByTestId("settings-chat-mode-acceptEdits"));
     await waitFor(() => expect(puts).toEqual([{ chatDefaultMode: "acceptEdits" }]));
   });
+
+  // @covers FR-01.86
+  it("the Remote Control toggle shows only while Chat is selected, is off by default, and saves at once", async () => {
+    stored = { taskView: "terminal" };
+    const first = mount();
+    await waitFor(() => expect(screen.getByTestId("settings-task-view-terminal")).toHaveAttribute("aria-checked", "true"));
+    expect(screen.queryByTestId("settings-chat-remote")).toBeNull();
+    first.unmount();
+    stored = { taskView: "chat" };
+    mount();
+    const toggle = await screen.findByTestId("settings-chat-remote-switch");
+    expect(toggle).not.toBeChecked();
+    expect(screen.getByText("Remote Control for every chat")).toBeInTheDocument();
+    expect(screen.getByText(/reachable from the Claude app/)).toBeInTheDocument();
+    fireEvent.click(toggle);
+    await waitFor(() => expect(puts).toEqual([{ chatRemoteControl: true }]));
+    await waitFor(() => expect(screen.getByTestId("settings-chat-remote-switch")).toBeChecked());
+  });
 });

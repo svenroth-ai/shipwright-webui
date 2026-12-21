@@ -3,6 +3,7 @@
  *
  *   GET  /api/chat/:taskId/ws           WebSocket upgrade
  *   POST /api/chat/:taskId/paste-image  store an image, types nothing anywhere
+ *   GET/POST /api/chat/:taskId/remote   Remote Control state and switch (chat-remote-routes.ts)
  *
  * Every refusal that rejects the UPGRADE is thrown inside the `upgradeWebSocket`
  * factory (a throw there rejects the HTTP upgrade; one inside `onOpen` only closes
@@ -17,12 +18,13 @@ import { ImagePasteError, savePastedImage } from "../terminal/image-paste.js";
 import { realCwdOf, upgradeRefusal } from "./chat-checks.js";
 import type { ChatDeps } from "./chat-deps.js";
 import type { ChatManager } from "./chat-manager.js";
+import { mountRemoteRoutes } from "./chat-remote-routes.js";
 import { chatWsEvents } from "./chat-ws.js";
 import { taskOverridesToTerminal } from "./task-view.js";
 
 export interface ChatRoutesDeps {
   manager: ChatManager;
-  deps: Pick<ChatDeps, "getTask" | "folderTrust" | "pastesDir">;
+  deps: Pick<ChatDeps, "getTask" | "folderTrust" | "pastesDir" | "classifyAssistant">;
   guard: MiddlewareHandler;
   upgradeWebSocket: UpgradeWebSocket<WebSocket, { onError: (err: unknown) => void }>;
   /** Central data dir for the task's (non-shared) project; null = paste under the cwd. */
@@ -38,6 +40,7 @@ const MAX_BODY = 9 * 1024 * 1024; // 8 MiB image + multipart envelope, as the te
 export function createChatRoutes(d: ChatRoutesDeps) {
   return (app: Hono): Hono => {
     app.use("/api/chat/*", d.guard);
+    mountRemoteRoutes(app, { remote: d.manager.remote, deps: d.deps });
 
     app.get(
       "/api/chat/:taskId/ws",

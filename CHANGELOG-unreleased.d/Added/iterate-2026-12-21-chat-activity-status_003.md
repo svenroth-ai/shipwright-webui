@@ -1,0 +1,1 @@
+The chat shows what is running: a line above the message box names running agents and background shells, an agent's step shows what the agent returned as formatted text, and the working line shows what Claude Code says it is doing.

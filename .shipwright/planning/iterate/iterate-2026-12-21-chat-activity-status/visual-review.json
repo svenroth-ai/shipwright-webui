@@ -1,0 +1,240 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-21-chat-activity-status",
+    "revision": "243ea40d05d44d9063b593aa3ca8ebc077a4c6f45ba4cb4a789e6e5f45c99306",
+    "screens": [
+      {
+        "id": "chat-agent-running",
+        "route": "/tasks/11111111-1111-4111-8111-111111111106",
+        "state": "mid-turn while an agent runs: the strip above the message box names the agent with its symbol and what it is doing, the grey activity line says a sub-agent is running, and the working line shows Claude Code's own words",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "fab1858a0cb40e9662cfbb9c39fb89dd7c8a4319520001c5ec33b336de1e6867",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "c0f9d1426838560a9e6ef7672b1a12848bfdcb9b7ebea52627ecfd7ff606bc1f",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "chat-agent-result",
+        "route": "/tasks/11111111-1111-4111-8111-111111111101",
+        "state": "a chat after an agent ran and the turn ended: the grey activity line is open, the agent's step is open and shows what the agent returned as formatted text (heading, bold, summary)",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "ecbeea461032afebe847f2b092563a3ed4f0fd3cac514a94bf985d4cef58ec20",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "f4e2ebe042329d3caaa145f621b9c993af06dc0bbef34050c6b2e30ae1ef6dff",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "chat-shell-running",
+        "route": "/tasks/11111111-1111-4111-8111-111111111102",
+        "state": "a chat whose turn ended while a background shell keeps running: the strip above the message box names it",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "3eaeddc5f5bdfc9a73d6f88bbd7b716128d2faa3e06f975202652d2069a76486",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "f2c5f2e8c6d37706a41e0338f6898b1e84b08ffc6ca1ae9304eb80717ea82fe5",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "chat-remote-message",
+        "route": "/tasks/11111111-1111-4111-8111-111111111103",
+        "state": "a chat with Remote Control connected: a message that came from another device carries the label 'from another device' in the feed",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "d21449120a41c67bfdc90b997dbba367acf15f524e98e6a3b0bf08e44d8b60ca",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "595319f0ea23a438d7bae279600d92162b46ff237df224d9e163d9e1a1b26d43",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "remote-row-connected",
+        "route": "/tasks/11111111-1111-4111-8111-111111111103",
+        "state": "the same chat, info panel (Info tab on the phone): the row Remote Control shows Connected, the link 'Open in Claude' and 'Switch off'",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "1116892bc53bd6c32ed6fe942c2e3679b918c6c68e402db9eca5533f7c876cd4",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "2aa375df2bac77e1c771b7c61c82055d752c8f09d0c02cc56b065c834531203c",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "remote-row-may-be-on",
+        "route": "/tasks/11111111-1111-4111-8111-111111111104",
+        "state": "Claude Code refused to switch Remote Control off: the row says it may still be on, gives the reason and offers 'Switch off' again",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "c3f7988b48ba6608a049646b12adcd46361e98414e810f9f673f98a5ede9df3e",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "5622e75766b1d220dda8dbd3288a3dbc7bc625142a385e33a0e8ab1ee2089ea4",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "remote-row-waiting",
+        "route": "/tasks/11111111-1111-4111-8111-111111111105",
+        "state": "a chat that has not started yet while 'Remote Control for every chat' is on: the row says it connects with the next message",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "a9b32d2447c3abddb5a9bf621628247ba260afdf7f97b18a096bdc14cf5c05e5",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "30c8abb3b7e7858a0fdbf5eb3c51a664ba22845cdcda6ba59f18e7ea7cc6b7eb",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "settings-chat-remote",
+        "route": "/settings/terminal",
+        "state": "Settings, Terminal section with Chat stored: the row 'Remote Control for every chat' with its switch on",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "84a272f2a11142cc801584a83003b404061ee55311982d32d16a41a7963aa9ae",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "0b484f443912a5b2af54f9c9982cf3de08ee9c70e8f6f292b77dbc701ba25cbb",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "4be2360fa170cfffc004511c82db8c31f5f752b3639fc92e554dedfbc11fd5a3",
+    "verdict": "approve",
+    "scope": "The eight screens cover every visible change: running-agent strip and working line (crit. 8, 11), returned text (9), shell strip after the turn (10), remote label (4), Connected, May be on and Waiting rows (1, 2, 3, 5, 17), and the setting (7). Off, Connecting and Failed at switch-on reuse the row styles shown here and are covered by chat-remote.spec.ts and unit tests, so that gap is acceptable. Phone pills render at 44 px only under pointer: coarse (mission-sidebar.css:62).",
+    "screens": {
+      "chat-agent-running": {
+        "desktop": {
+          "layout": "Mid-turn. The grey line 'Running a sub-agent: Check the readme...', then the working line 'Reading README.md' in Claude Code's words. The strip above the composer shows the agent symbol and 'Check the readme', and the stop button is visible. No clipping. The row still says 'Connects with your next message' mid-turn, which is a poll lag of up to 3 s and not material.",
+          "usability": "It is clear that an agent is running and what it is doing. The strip and the working line are muted but legible. Stop and the composer are reachable. The strip carries no live step text yet on desktop, so the progress line had not arrived at capture time."
+        },
+        "phone": {
+          "layout": "Same order at 390 px. The strip reads 'Check the readme (Read, 2 steps)' on one line without overflow. The word 'agent' left in the message box is a harness artefact.",
+          "usability": "The live step text sits in a muted secondary tone that is still readable. Stop and send are reachable beside the box. The running state is unambiguous."
+        }
+      },
+      "chat-agent-result": {
+        "desktop": {
+          "layout": "Turn ended. The activity line is open and the agent step shows a check mark. The returned text is a bordered card: 'Findings' heading, a list with bold 'Setup', a dashed rule, then the summary. The row shows Connected, Open in Claude and Switch off, with Switch off wrapped onto its own line. No overflow.",
+          "usability": "The formatted result is easy to read, and no strip shows because nothing is running. The composer and its controls are reachable."
+        },
+        "phone": {
+          "layout": "The card fits at 390 px. The second run shows collapsed under its own 'Ran a sub-agent' line. The model chip is cut to 'claude-fa...', which predates this change.",
+          "usability": "Legible, and the collapsed step's chevron opens it. The composer is reachable."
+        }
+      },
+      "chat-shell-running": {
+        "desktop": {
+          "layout": "Turn ended ('The dev server runs.'). The strip shows a terminal symbol and 'Dev server' between feed and composer. The row shows Connected and the link. No clipping.",
+          "usability": "The background shell stays visible after the turn without blocking the composer. No stop button shows, which is correct after the turn."
+        },
+        "phone": {
+          "layout": "Two shell turns. The strip 'Dev server' sits full-width above the composer. No overflow.",
+          "usability": "Readable, and the composer is reachable."
+        }
+      },
+      "chat-remote-message": {
+        "desktop": {
+          "layout": "The phone message is a right-aligned bubble with a small muted 'from another device' label above 'Hello from the phone', followed by 'Reply to the phone'. The row shows Connected with Open in Claude.",
+          "usability": "The label sets the remote message apart from local messages without competing with the text. The feed order is right and the composer is reachable."
+        },
+        "phone": {
+          "layout": "Same bubble and label at 390 px, no clipping. An unsent 'hello' draft in the box is a harness artefact.",
+          "usability": "The label is legible and the send button is reachable."
+        }
+      },
+      "remote-row-connected": {
+        "desktop": {
+          "layout": "The row sits between Project folder and View: a green Connected pill, an Open in Claude pill, and Switch off wrapped right-aligned below. It is consistent with the View row's pill.",
+          "usability": "State, link and switch are distinct. The link looks like a pill rather than a link, but its label makes the purpose clear. Everything is reachable."
+        },
+        "phone": {
+          "layout": "Info tab, Environment card: Connected and Open in Claude on one line, Switch off below. No overflow.",
+          "usability": "Readable. Touch targets reach 44 px on touch devices through the coarse-pointer rule."
+        }
+      },
+      "remote-row-may-be-on": {
+        "desktop": {
+          "layout": "A red 'May still be on' pill sits next to Switch off. Two lines of explanation run across the row width. The hierarchy is clear.",
+          "usability": "Colour, reason and the adjacent Switch off make the next step obvious. Cosmetic: '(Cannot disconnect now.).' has a doubled full stop."
+        },
+        "phone": {
+          "layout": "Same, with the explanation wrapping to three lines inside the card.",
+          "usability": "Readable and reachable. The same doubled full stop appears here."
+        }
+      },
+      "remote-row-waiting": {
+        "desktop": {
+          "layout": "Chat not started. The 'Connects with your next message' pill wraps to two lines as a large grey block, with Switch off below. Nothing clips.",
+          "usability": "Understandable and Switch off is reachable. Optional: the status-only pill looks like a large button, so shorter text or plain text would read better."
+        },
+        "phone": {
+          "layout": "Same two-line pill and Switch off. The View row is below the fold and the panel scrolls.",
+          "usability": "Legible and reachable."
+        }
+      },
+      "settings-chat-remote": {
+        "desktop": {
+          "layout": "'Remote Control for every chat' sits ticked under 'Open tasks as', with one line of help text. The spacing matches the neighbouring rows.",
+          "usability": "Clear and reachable. Judgement call: it is a native checkbox, while 'Use GPU acceleration' in the same section uses the app's toggle switch."
+        },
+        "phone": {
+          "layout": "The label and help text wrap cleanly at 390 px. The bottom navigation does not cover the row.",
+          "usability": "Tappable and self-explanatory. It has the same checkbox-versus-toggle mismatch as on desktop."
+        }
+      }
+    }
+  }
+}
