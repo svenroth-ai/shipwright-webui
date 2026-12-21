@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-21-side-effect-get-same-site",
+  "date": "2026-12-21",
+  "section": "Iterate — bug: reads from a foreign web page are refused",
+  "title": "API reads marked cross-site or same-site by the browser are refused",
+  "context": "The cross-site gate of iterate-2026-12-20 refused only writes. Several GET handlers start programs, call GitHub or write the task store, and a foreign page can fire a GET without a preflight.",
+  "decision": "One rule in the existing gate: GET and HEAD on /api/* with Sec-Fetch-Site other than same-origin or none (absent and empty pass) get 403 before any handler. One closed exemption serves the sandboxed design viewer its files.",
+  "consequences": "Foreign pages can no longer trigger side-effect reads. Links to /api opened from another site or a sandboxed preview get 403. Not covered: plain-http hosts without Fetch Metadata, links opened from outside the browser, content rendered on the WebUI's own origin.",
+  "rationale": "A per-route guard list rots with the next handler, which is how these routes were missed; a rule on every read does not.",
+  "rejected": "Guarding the listed routes one by one; converting side-effect GETs to POST (larger client change, kept as the lasting fix).",
+  "commit": "",
+  "architecture_impact": "none",
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
+}

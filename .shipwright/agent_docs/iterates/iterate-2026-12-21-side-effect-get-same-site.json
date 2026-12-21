@@ -1,0 +1,51 @@
+{
+  "run_id": "iterate-2026-12-21-side-effect-get-same-site",
+  "date": "2026-12-21T07:46:32.309475Z",
+  "event_at": "2026-12-20T21:00:00.929966+00:00",
+  "type": "bug",
+  "complexity": "small",
+  "branch": "iterate/side-effect-get-same-site",
+  "spec": ".shipwright/planning/iterate/2026-12-21-side-effect-get-same-site.md",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-21-side-effect-get-same-site",
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": [],
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "Given a web page that is not the WebUI's own page, when it makes the browser send a reading request to the API (an image, a link, a script request, a navigation), then the request is refused with 403 before any handler runs.",
+        "disposition": "tested",
+        "evidence": "server/src/lib/cross-site-write-gate.reads.test.ts (E-1, E-2, E-4, E-7 through the real gate mount, handler spy never called) + client/e2e/flows/cross-site-read-refused.spec.ts (real browser, foreign page gets 403 on three side-effect routes): passed"
+      },
+      {
+        "behavior": "Given the WebUI's own pages, an address typed into the browser, or a local program without browser headers, when they read from the API, then everything works as before.",
+        "disposition": "tested",
+        "evidence": "cross-site-write-gate.reads.test.ts (E-3, E-5, E-6) + the own-page half of cross-site-read-refused.spec.ts + board, inbox, terminal and chat browser flows in the F0.5 run: passed"
+      },
+      {
+        "behavior": "The sandboxed design viewer and the design-gate thumbnails still load a mockup with its relative stylesheet and script (the one closed exemption), and paths that only resemble a designs file get no exemption.",
+        "disposition": "tested",
+        "evidence": "cross-site-write-gate.reads.test.ts (E-9 look-alike paths, E-11 pinned list the gate derives its matchers from) + client/e2e/flows/design-viewer-relative-resources.spec.ts (red on the first build, green with the exemption) + 100-design-gate-review.spec.ts: passed"
+      }
+    ],
+    "counts": {
+      "testable": 3,
+      "tested": 3,
+      "untestable": 0,
+      "untested_testable": 0
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "runner": "npm.cmd --prefix client run test:e2e:chromium -- e2e/flows/cross-site-read-refused.spec.ts e2e/flows/cross-site-write-refused.spec.ts e2e/flows/design-viewer-relative-resources.spec.ts e2e/flows/100-design-gate-review.spec.ts e2e/flows/01-board-navigation.spec.ts e2e/flows/02-inbox.spec.ts e2e/flows/73-embedded-terminal.spec.ts e2e/flows/chat-start.spec.ts e2e/flows/chat-terminal-handover.spec.ts e2e/flows/35-no-chat-panel.spec.ts",
+    "exit_code": 0,
+    "tests_run": 40,
+    "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\side-effect-get-same-site\\.shipwright\\runs\\iterate-2026-12-21-side-effect-get-same-site\\surface_verification.log",
+    "timestamp": "2026-12-21T07:45:08.495Z",
+    "attempts": 1
+  }
+}
