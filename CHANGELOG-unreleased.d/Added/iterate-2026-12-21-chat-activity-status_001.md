@@ -1,0 +1,1 @@
+A task shown as a chat can be made reachable from the Claude app: the info panel's row "Remote Control" has a switch, shows Connected with a link "Open in Claude", and the task stays a chat. A message sent from the app appears in the chat marked "from another device". Without a running chat the switch takes effect with your next message.

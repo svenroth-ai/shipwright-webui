@@ -1,0 +1,12 @@
+{
+  "screens": {
+    "chat-agent-running": null,
+    "chat-agent-result": null,
+    "chat-shell-running": null,
+    "chat-remote-message": null,
+    "remote-row-connected": null,
+    "remote-row-may-be-on": null,
+    "remote-row-waiting": null,
+    "settings-chat-remote": null
+  }
+}

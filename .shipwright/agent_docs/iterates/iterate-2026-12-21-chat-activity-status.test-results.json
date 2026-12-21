@@ -1,0 +1,155 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-21-chat-activity-status",
+    "date": "2026-12-21",
+    "unit": {
+      "status": "passed",
+      "passed": 1264,
+      "skipped": 24,
+      "total": 1288
+    },
+    "integration": {
+      "status": "not_run"
+    },
+    "pgtap": {
+      "status": "not_run"
+    },
+    "e2e": {
+      "status": "partial",
+      "passed": 66,
+      "skipped": 3,
+      "total": 69
+    },
+    "design_fidelity": {
+      "status": "not_run"
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "AC-1 chat task: the info panel's Remote Control row shows state and one switch in every place the panel is shown",
+          "disposition": "tested",
+          "evidence": "client/src/components/external/mission/RemoteControlRow.test.tsx, client/src/components/external/mission/MissionInfoPanel.remote.test.tsx, client/e2e/flows/chat-remote.spec.ts (desktop and phone) (PASSED)"
+        },
+        {
+          "behavior": "AC-2 switch on with a running process: connecting, then connected with a link to claude.ai; the task stays a chat",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-remote.test.ts, server/src/chat/chat-manager.remote.test.ts, server/src/chat/chat-remote-routes.test.ts, client/e2e/flows/chat-remote.spec.ts (PASSED)"
+        },
+        {
+          "behavior": "AC-3 switch on without a process: the row says it connects with the next message, and the next message connects it",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-remote.test.ts, server/src/chat/chat-manager.remote.test.ts, client/src/components/external/mission/RemoteControlRow.test.tsx (PASSED)"
+        },
+        {
+          "behavior": "AC-4 a message from the Claude app appears as a user message marked as sent from another device, with the reply, without reload",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-session.remote.test.ts, client/src/components/chat/ChatRemoteLabel.test.tsx, client/e2e/flows/chat-remote.spec.ts (PASSED)"
+        },
+        {
+          "behavior": "AC-5 switch off shows off and no link; process end with the wish kept says it connects with the next message",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-remote.test.ts, client/e2e/flows/chat-remote.spec.ts (PASSED)"
+        },
+        {
+          "behavior": "AC-6 a refusal by Claude Code shows failed with its reason and the chat keeps working",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-remote.test.ts, client/e2e/flows/chat-remote.spec.ts (refusal flow) (PASSED)"
+        },
+        {
+          "behavior": "AC-7 the setting 'Remote Control for every chat' connects each starting chat; off by default",
+          "disposition": "tested",
+          "evidence": "server/src/routes/settings-chat-remote.test.ts, client/src/components/settings/TaskViewSettingRows.test.tsx, server/src/chat/chat-manager.remote.test.ts, client/e2e/flows/chat-remote.spec.ts (setting flow) (PASSED)"
+        },
+        {
+          "behavior": "AC-8 a running agent is named in a strip with what it is doing",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-session.status.test.ts, server/src/chat/chat-protocol-status.test.ts, client/src/components/chat/ChatActivity.task.test.tsx, client/e2e/flows/chat-activity.spec.ts (PASSED)"
+        },
+        {
+          "behavior": "AC-9 a finished agent's step shows what it returned as formatted text and whether it failed",
+          "disposition": "tested",
+          "evidence": "client/src/components/chat/ChatActivity.task.test.tsx, server/src/chat/chat-session.status.test.ts, client/e2e/flows/chat-activity.spec.ts (PASSED)"
+        },
+        {
+          "behavior": "AC-10 a background shell stays listed after the turn until it ends",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-session.status.test.ts, client/e2e/flows/chat-activity.spec.ts (shell flow) (PASSED)"
+        },
+        {
+          "behavior": "AC-11 the working line shows the text Claude Code reports",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-session.status.test.ts, client/e2e/flows/chat-activity.spec.ts (PASSED)"
+        },
+        {
+          "behavior": "AC-12 known status lines raise no warning; an unknown kind is one quiet line per kind",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-protocol-status.test.ts, server/src/chat/chat-session.status.test.ts, client/e2e/flows/chat-activity.spec.ts (quiet flow) (PASSED)"
+        },
+        {
+          "behavior": "AC-13 terminal view: the row is read-only as before and nothing else differs",
+          "disposition": "tested",
+          "evidence": "client/src/components/external/mission/MissionInfoPanel.remote.test.tsx, client/e2e/flows/chat-terminal-handover.spec.ts, client/e2e/flows/35-no-chat-panel.spec.ts (PASSED)"
+        },
+        {
+          "behavior": "R-21 only an announced message id marks a user line as remote; a phone message with the text of a waiting local one confirms nothing",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-session.remote.test.ts (PASSED)"
+        },
+        {
+          "behavior": "R-22 an unanswered or unwritable switch-off becomes failed with 'may still be on'; a late success sets off",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-remote.test.ts, client/e2e/flows/chat-remote.spec.ts (refused switch-off flow) (PASSED)"
+        },
+        {
+          "behavior": "R-23 the session address reaches no notice: no sample for bridge lines, addresses in failure texts replaced",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-protocol-status.test.ts, server/src/chat/chat-session.status.test.ts, server/src/chat/chat-remote.test.ts (PASSED)"
+        },
+        {
+          "behavior": "R-19 the remote route is guarded, refuses a missing length and repeats its task checks after the body is read",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-remote-routes.test.ts, client/src/lib/chatRemoteApi.test.ts, client/src/hooks/useChatRemote.test.tsx (PASSED)"
+        },
+        {
+          "behavior": "Route, remote state, chat engine, socket, page and the stand-in CLI compose in a real browser: switch on, connected with link, phone message labelled, switch off",
+          "disposition": "tested",
+          "category": "integration",
+          "evidence": "client/e2e/flows/chat-remote.spec.ts on the isolated production stack (PASSED)"
+        },
+        {
+          "behavior": "The installed Claude CLI answers the remote_control request, prints bridge and task lines in the recorded shapes and does not announce a stdin message",
+          "disposition": "untestable",
+          "reason_code": "requires-external-nondeterministic-service",
+          "evidence": "server/src/chat/chat-cli-contract.live.test.ts, run by hand against CLI 2.1.353 on 21 December 2026: 15 passed"
+        }
+      ],
+      "counts": {
+        "testable": 18,
+        "tested": 18,
+        "untestable": 1,
+        "untested_testable": 0
+      }
+    },
+    "surface_verification": {
+      "surface": "web",
+      "runner": "npm.cmd --prefix client run test:e2e:chromium -- e2e/flows/chat-remote.spec.ts e2e/flows/chat-activity.spec.ts e2e/flows/chat-pane.spec.ts e2e/flows/chat-start.spec.ts e2e/flows/chat-commands.spec.ts e2e/flows/chat-mission-tab.spec.ts e2e/flows/chat-mission-tab-scroll.spec.ts e2e/flows/chat-terminal-handover.spec.ts e2e/flows/chat-history-after-restart.spec.ts e2e/flows/chat-process-limit.spec.ts e2e/flows/chat-colours.spec.ts e2e/flows/chat-engine-ws.spec.ts e2e/flows/35-no-chat-panel.spec.ts e2e/flows/M5-mission-desktop-chat.spec.ts",
+      "exit_code": 0,
+      "tests_run": 66,
+      "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\chat-activity-status\\.shipwright\\runs\\iterate-2026-12-21-chat-activity-status\\surface_verification.log",
+      "timestamp": "2026-12-21T11:37:07.774Z",
+      "attempts": 1
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-21-chat-activity-status",
+    "commit": "8a9e7c9bb193530f8ad4af4fd83655050b9ef946",
+    "dirty": true,
+    "base": null,
+    "release": null
+  }
+}

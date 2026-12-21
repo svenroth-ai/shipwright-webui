@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-21-chat-activity-status",
+  "date": "2026-12-21",
+  "section": "Iterate - feature: chat Remote Control and what runs",
+  "title": "Remote Control is switched over the chat's own channel, and the chat shows running agents and shells",
+  "context": "A task shown as a chat could not be reached from the Claude app, which the operator named a condition for keeping the chat. A live test showed that the headless process accepts a remote_control request. Running agents and background shells were invisible in the chat, and status lines appeared as warnings.",
+  "decision": "One control request on the chat's stdin switches Remote Control; its state lives outside the conversation in chat-remote.ts behind a guarded route, shown in the info panel's row with a link and a switch. Only a message id the CLI announced marks a message as coming from another device. The chat reads the CLI's task lines into a strip and the agent's step.",
+  "consequences": "The control request is undocumented; the live contract test, run by hand, is the guard. A switch never starts a process. For up to 30 seconds after Switch off the row shows Off unconfirmed. A chat with Remote Control on still counts toward the process limit and the idle end.",
+  "rationale": "The headless channel is the only place the chat process can be told to open the bridge, and keeping the state out of the replayed conversation prevents a stale address after a reconnect.",
+  "rejected": "Starting a process on switch-on; keeping the state in the conversation's meta data; deciding by text whether a replayed message is the page's own; exempting such a chat from the limit and the idle end.",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-21-chat-activity-status-remote-control.md",
+  "kind": "decision",
+  "supersedes_none": true
+}
