@@ -106,13 +106,23 @@ export function decideCrossSiteWrite(method: string, headers: WriteRequestHeader
  * means adding it to READ_EXEMPT_ROUTES and to the test that names the list.
  */
 export const READ_EXEMPT_ROUTES = ["/api/external/projects/:projectId/designs/*"] as const;
-// The matchers are DERIVED from the list, so the list the test pins is the list the gate decides from.
-const READ_EXEMPT_MATCHERS = READ_EXEMPT_ROUTES.map((route) => new RegExp(`^${route.split("/").map((seg) => (seg === "*" ? ".+" : seg.startsWith(":") ? "[^/]+" : seg.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))).join("/")}$`));
+// Matched segment by segment against the list itself (no RegExp built from data), so the list the test pins is the
+// list the gate decides from: `:name` is one non-empty segment, a final `*` is one or more, anything else is literal.
+function matchesExemptRoute(route: string, segments: string[]): boolean {
+  const pattern = route.split("/").slice(1);
+  for (let i = 0; i < pattern.length; i++) {
+    const want = pattern[i]!;
+    if (want === "*" && i === pattern.length - 1) return segments.length > i;
+    if (segments[i] === undefined || (!want.startsWith(":") && want !== segments[i])) return false;
+  }
+  return segments.length === pattern.length;
+}
 
 export function isReadExemptPath(path: string): boolean {
   if (/%(?:2f|5c|2e|00)/i.test(path) || path.includes("\\")) return false;
-  if (path.split("/").slice(1).some((seg) => seg === "" || seg === "." || seg === "..")) return false;
-  return READ_EXEMPT_MATCHERS.some((matcher) => matcher.test(path));
+  const segments = path.split("/").slice(1);
+  if (!path.startsWith("/") || segments.some((seg) => seg === "" || seg === "." || seg === "..")) return false;
+  return READ_EXEMPT_ROUTES.some((route) => matchesExemptRoute(route, segments));
 }
 
 /**
