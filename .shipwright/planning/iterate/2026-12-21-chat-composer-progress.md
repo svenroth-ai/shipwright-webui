@@ -107,3 +107,7 @@ External, two models: both approve option A. GLM: gate the compaction field on t
 ## External Plan Review (glm no verdict line, openai revise)
 
 OpenAI: in-flight requests and stale completions (R-3), automatic compaction measured separately (R-6), redaction in the shared path (R-5), attachment scope (moved with the image slice). GLM: save while pending (R-3), diagnose-then-fix slices (moved), elapsed time and exit (R-8), dedup rule (R-7), distinguishable browser tests (R-9), no other consumer of `url` (builder verifies).
+
+## Added by the operator during planning (22 December 2026)
+
+- R-11 The operator switched Remote Control on AFTER he had written messages; the Claude app on his phone then did not show those earlier messages. Whether the CLI hands earlier messages to the app when Remote Control is switched on later is unknown. The builder measures it at the real CLI in a throwaway folder: two turns, then the control request, and every line the CLI prints from then on; and reads the CLI's `--help` and the binary's strings around `remote_control` for an option that sends the history. If such an option exists and works, it is used. If not, nothing is faked (the chat never re-sends old messages as new ones), and the finding is reported so the operator knows that only the setting "for every chat" (on from the first message) gives a complete view on the phone. This item has no acceptance criterion; it is a measurement with a report.
