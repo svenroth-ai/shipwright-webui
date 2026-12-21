@@ -1,4 +1,11 @@
 import { serve } from "@hono/node-server";
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { createOrgApiRouter } from "./org.js";
+import { runLeadwrightCli, runLeadwrightOperatorCli } from "../core/leadwright-cli-client.js";
+import type { AssistantWizardRouteDeps } from "./org-assistant-wizard.js";
 import { request } from "node:http";
 import type { AddressInfo } from "node:net";
 import { describe, expect, it, vi } from "vitest";
@@ -26,7 +33,7 @@ const viaServe = {
 const localOnly = { projectIds: [], skillRoots: [], syncRoots: [], localOnly: true };
 const extension = { projectIds: [], projectFolders: ["C:/Synthetic/Project"], skillRoots: ["C:/Synthetic/Skills"] };
 
-async function fixture() {
+async function fixture(over: Partial<AssistantWizardRouteDeps> = {}) {
   const policy = resolveTrustedOrigins({ WEBUI_TRUSTED_ORIGINS: [origin, localOrigin, "https://" + otherAuthority].join(",") });
   const node = { BackendState: "Running", Self: { DNSName: authority + ".", UserID: 42, Tags: [] as string[] },
     User: { 42: { LoginName: owner } } };
@@ -40,8 +47,9 @@ async function fixture() {
   const access = createSetupAccess({ host: "127.0.0.1", port: 3847, originAllowed: policy.isAllowed }, load);
   const app = setup({ setupPort: 3847, setupAccess: access,
     setupProjects: () => [{ id: "fixture", name: "Synthetic Project", path: "C:/private-fixture" }],
-    operatorGuard: createOperatorRouteGuard({ policy, audit: () => {} }),
+    operatorGuard: createOperatorRouteGuard({ policy, audit: () => {} }), ...over,
   });
+  if (over.leadsRoot) app.router.route("/", createOrgApiRouter({ leadsRoot: over.leadsRoot, honoHost: "127.0.0.1" }));
   const server = serve({ hostname: "127.0.0.1", port: 0, fetch: app.router.fetch });
   await new Promise<void>((resolve, reject) => { server.once("listening", resolve); server.once("error", reject); });
   const serverPort = (server.address() as AddressInfo).port;
@@ -49,7 +57,7 @@ async function fixture() {
   function call(suffix: string, input?: unknown, headers: Record<string, string> = viaServe) {
     return new Promise<{ status: number | undefined; body: unknown; cache?: string }>((resolve, reject) => {
       const req = request({
-        hostname: "127.0.0.1", port: serverPort, path: base + suffix, method: input === undefined ? "GET" : "POST",
+        hostname: "127.0.0.1", port: serverPort, path: suffix.startsWith("/api/") ? suffix : base + suffix, method: input === undefined ? "GET" : "POST",
         headers: input === undefined ? headers : { origin, "content-type": "application/json", ...headers },
       }, (res) => {
         res.setEncoding("utf8");
@@ -170,3 +178,76 @@ describe("Leadwright setup through the private Tailscale HTTPS front", () => {
     }
   });
 });
+
+// Set this to the built, pinned Leadwright checkout on authorized paired runners.
+// Ordinary WebUI CI still covers the Serve guard and stored-state schema independently.
+const pairedCheckout = process.env.SHIPWRIGHT_TEST_BUILT_LEADWRIGHT;
+
+it.skipIf(!pairedCheckout)("finds a moved source and reads the first real historical watcher after a Serve create", async () => {
+  const checkout = pairedCheckout!;
+  expect(existsSync(path.join(checkout, "dist/scripts/leadwright.js"))).toBe(true);
+  const root = realpathSync(mkdtempSync(path.join(tmpdir(), "lw-http-history-")));
+  const leadsRoot = path.join(root, "leads");
+  const sdkSessionsPath = path.join(root, "sdk-sessions.json");
+  const configPath = path.join(leadsRoot, "daemon-config.json");
+  const secretsDir = path.join(root, "secrets");
+  const project = path.join(root, "approved");
+  const outside = path.join(root, "scratch");
+  const claude = path.join(root, "claude-config");
+  const native = path.join(claude, "projects", "scratch");
+  const session = "12345678-1234-4123-8123-123456789abc";
+  const codex = path.join(root, "codex");
+  const rollout = path.join(codex, "sessions", "2026", "12", "02", "rollout-2026-12-02T12-00-00-" + session + ".jsonl");
+  const first = "2026-12-01T12:00:00.000Z";
+  const later = "2026-12-02T12:00:00.000Z";
+  const row = (cwd: string, timestamp: string) => JSON.stringify({
+    type: "user", sessionId: session, cwd, timestamp, message: { role: "user", content: "Synthetic input." },
+  });
+  let app: Awaited<ReturnType<typeof fixture>> | undefined;
+  try {
+    for (const folder of [leadsRoot, secretsDir, project, outside, native, path.dirname(rollout)]) mkdirSync(folder, { recursive: true, mode: 0o700 });
+    writeFileSync(path.join(secretsDir, "operator.secret"), randomBytes(32).toString("base64url"), { mode: 0o600 });
+    writeFileSync(configPath, JSON.stringify({ leadsRoot, sdkSessionsPath, secretsDir, webuiBaseUrl: "http://127.0.0.1:1",
+      readableProjects: [project], skillRoots: [], localOnly: true, syncRoots: [] }));
+    writeFileSync(sdkSessionsPath, JSON.stringify({ schemaVersion: 4, sessions: {} }));
+    writeFileSync(path.join(native, session + ".jsonl"), [row(outside, first), row(project, later), ""].join("\n"));
+    const codexRow = (type: string, payload: object) => JSON.stringify({ type, payload, timestamp: later });
+    writeFileSync(rollout, [
+      codexRow("session_meta", { id: session, cwd: project, timestamp: later, source: "vscode", cli_version: "0.171.0" }),
+      codexRow("event_msg", { type: "task_started", turn_id: "t", turn_attribution: { turn_id: "t", turn_trigger: "user" } }),
+      codexRow("turn_context", { turn_id: "t", cwd: project }),
+      codexRow("event_msg", { type: "user_message", message: "Synthetic input." }), "",
+    ].join("\n"));
+    vi.stubEnv("CODEX_HOME", codex);
+    vi.stubEnv("CLAUDE_CONFIG_DIR", claude);
+    vi.stubEnv("LEADWRIGHT_DAEMON_CONFIG", configPath);
+    app = await fixture({ leadsRoot, sdkSessionsPath, leadwrightCheckoutRoot: checkout, readState: undefined,
+      runCli: runLeadwrightCli, runOperatorCli: runLeadwrightOperatorCli, checkContract: undefined });
+    expect(await app.call("/api/org/assistants/create-availability")).toMatchObject({ status: 200, body: { availability: "cli_ready" } });
+    const lookup = { client: "claude", project, session, readRoots: [project], protectedReadRoots: [] };
+    expect(await app.call("/api/org/assistants/observation-history-source", lookup, { ...viaServe, origin: "https://invalid.example" })).toMatchObject({ status: 403 });
+    expect(await app.call("/api/org/assistants/observation-history-source", lookup)).toMatchObject({
+      status: 200, body: { status: "available", project, firstAt: later, lastAt: later },
+    });
+    const sources = (kind: "now" | "all") => ({
+      claude: { mode: "sessions", sessions: [{ sessionId: session, project, history: { start: { kind } } }] },
+      codex: { mode: "sessions", sessions: [{ threadId: session, project, history: { start: { kind } } }] },
+    });
+    const created = await app.call("/api/org/assistants", { id: "watcher", watcher: true, startDaemon: false, record: {
+      name: "Synthetic watcher", reports_to: null, readRoots: [project], protectedReadRoots: [],
+      budget: { usd: 0, window: "rolling-7d" }, observationSources: sources("now"),
+    } });
+    expect(created).toMatchObject({ status: 200, body: { id: "watcher", stage: "watches" } });
+    expect(await app.call("/api/org/org-chart")).toMatchObject({ status: 200 });
+    expect(await app.call("/api/org/assistants/create-availability")).toMatchObject({ status: 200, body: { availability: "present" } });
+    const scope = "/api/org/assistants/watcher/observation-scope";
+    expect(await app.call(scope)).toMatchObject({ status: 200, body: { rev: 1, sources: sources("now") } });
+    expect(await app.call(scope, { rev: 1, sources: sources("all") })).toMatchObject({ status: 200, body: { saved: true } });
+    expect(await app.call(scope)).toMatchObject({ status: 200, body: { rev: 2, sources: sources("all") } });
+    expect(await app.call("/api/org/org-chart")).toMatchObject({ status: 200 });
+  } finally {
+    app?.close();
+    vi.unstubAllEnvs();
+    rmSync(root, { recursive: true, force: true });
+  }
+}, 30_000);

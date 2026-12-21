@@ -28,18 +28,20 @@ function ScopeForm({ id, stage, rev, current, refresh, close }: {
 }) {
   const [draft, setDraft] = useState<ObservationSources | null>(current);
   const setup = useOrgOnboardingStatus();
+  const [historyPending, setHistoryPending] = useState(false);
   const save = useMutation({ mutationFn: (value: ObservationSources) => postObservationScope(id, rev, value), onSuccess: () => { refresh(); close(); } });
   return <>
     {draft === null
       ? <p>{stage === "acts" ? "This assistant has no explicit observation access." : "This assistant uses its existing observation settings."} Choose access to set it explicitly.</p>
-      : <ObservationSourceFields value={draft} set={setDraft} assistant={id} historyReady={setup.data?.historyReady === true && !setup.isError} />}
+      : <ObservationSourceFields value={draft} set={setDraft} assistant={id} onHistoryPending={setHistoryPending} historyReady={setup.data?.historyReady === true && !setup.isError} />}
+    {historyPending && <p role="status">Apply the selected observation start or keep the current start before saving.</p>}
     {save.isError && <div className="org-actions"><p role="alert">Access could not be confirmed.</p><button type="button" className="btn-outline btn-row-level"
       onClick={() => { save.reset(); refresh(); }}>Reload saved access</button></div>}
     <div className="org-actions">
       <button type="button" className="btn-outline btn-row-level" disabled={save.isPending} onClick={close}>Cancel</button>
       {draft === null
         ? <button type="button" className="btn-primary" onClick={() => setDraft(NO_OBSERVATION)}>Choose new access</button>
-        : <button type="button" className="btn-primary" disabled={!completeObservationChoice(draft) || save.isPending || save.isError}
+        : <button type="button" className="btn-primary" disabled={historyPending || !completeObservationChoice(draft) || save.isPending || save.isError}
           onClick={() => save.mutate(draft)}>Save observation access</button>}
     </div>
   </>;

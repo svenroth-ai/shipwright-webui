@@ -34,6 +34,26 @@ describe("readLeadwrightState — presence and success", () => {
   });
 
   // @covers FR-01.71
+  it("reads a watcher with historical Claude and Codex grants and still rejects an invalid proof", () => {
+    const at = "2026-12-01T12:00:00.000Z";
+    const session = "12345678-1234-4123-8123-123456789abc";
+    const project = path.join(leadsRoot, "project");
+    const history = { window: { from: at, mode: "now", confirmedAt: at, throughByte: 256 },
+      identity: "1:2:3", prefix: { bytes: 256, digest: "a".repeat(64) }, alias: "Synthetic handoff" };
+    const makeWatcher = (digest: string) => makeAssistant("watcher", { stage: "watches", observationSources: {
+      claude: { mode: "sessions", sessions: [{ sessionId: session, project, history }] },
+      codex: { mode: "sessions", sessions: [{ threadId: session, project,
+        rollout: "sessions/2026/12/01/rollout-2026-12-01T12-00-00-" + session + ".jsonl",
+        history: { ...history, prefix: { ...history.prefix, digest } } }] },
+    } });
+    writeAssistants(leadsRoot, { watcher: makeWatcher(history.prefix.digest) });
+    expect(readLeadwrightState(leadsRoot)).toMatchObject({ ok: true });
+    resetLeadwrightStateCache();
+    writeAssistants(leadsRoot, { watcher: makeWatcher("invalid") });
+    expect(readLeadwrightState(leadsRoot)).toMatchObject({ ok: false, reason: "invalid" });
+  });
+
+  // @covers FR-01.71
   it("accepts an archived assistant (its own oneOf arm)", () => {
     writeAssistants(leadsRoot, {
       old: makeAssistant("old", { status: "archived", statusBeforeArchive: "active" }),

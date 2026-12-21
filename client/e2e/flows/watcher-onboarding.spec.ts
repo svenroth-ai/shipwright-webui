@@ -137,6 +137,8 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
       await org.click();
       await page.getByTestId("org-first-assistant-link").click();
       await expect(page.getByText("How would you like to start?")).toBeVisible();
+      const stepBounds = await page.getByTestId("assistant-wizard-step-purpose").boundingBox();
+      expect(Math.abs((stepBounds?.y ?? 0) - (bounds?.y ?? 0))).toBeLessThanOrEqual(2);
       await expect(page.locator(".assistant-wizard-page .org-ground")).toHaveCSS("background-color", compact ? "rgb(35, 33, 30)" : "rgba(0, 0, 0, 0.1)");
       if (!touch) await page.mouse.move(0, 0);
       await expect(page.getByRole("button", { name: /Create a watcher/ })).toHaveCSS("background-color", "rgb(255, 255, 255)");
@@ -187,8 +189,10 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
         await page.setViewportSize({ width, height: 480 });
         await search.focus();
         await expect(search).toBeFocused();
-        const button = await nextButton.boundingBox();
-        expect(button!.y + button!.height).toBeLessThanOrEqual(480);
+        await expect.poll(async () => {
+          const button = await nextButton.boundingBox();
+          return button ? button.y + button.height : Infinity;
+        }).toBeLessThanOrEqual(480);
         await shot("sources-reduced-height");
         await page.setViewportSize({ width, height });
       }
@@ -200,7 +204,7 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
       await sources.getByRole("button", { name: "Find session by ID" }).click();
       const olderFallback = sources.getByRole("button", { name: "Check older sessions" });
       await expect(olderFallback).toBeVisible();
-      if (touch) await olderFallback.tap(); else await olderFallback.click();
+      await expect(sources.getByLabel("Allowed project", { exact: true })).toBeFocused();
       await expect(sources.getByLabel("Full session ID")).toHaveValue(moved);
       await expect(sources.getByLabel("Client for exact lookup")).toHaveValue("claude");
       await expect(sources.getByLabel("Allowed project", { exact: true })).toBeFocused();
@@ -279,7 +283,10 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
       await expect(place.getByLabel("Learning focus (optional)")).toHaveValue("How I review releases");
       const start = place.getByRole("checkbox", { name: "Start Leadwright after saving" });
       await expect(start).not.toBeChecked();
+      const switchThumb = () => start.evaluate((element) => getComputedStyle(element, "::before").backgroundColor);
+      expect(await switchThumb()).toBe("rgb(255, 255, 255)");
       await start.check();
+      expect(await switchThumb()).toBe("rgb(255, 255, 255)");
       const finish = place.getByRole("button", { name: "Create watcher" });
       if (compact) {
         await finish.evaluate((button) => button.scrollIntoView({ block: "end" }));

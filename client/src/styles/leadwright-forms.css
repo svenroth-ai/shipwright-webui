@@ -90,6 +90,9 @@
 .lw-form-surface :is(.detail-label, .detail-muted, .detail-close, .detail-fact dt) { color: var(--color-muted); }
 :is(.lw-form-surface) input.sw-switch[type="checkbox"]::before { background: var(--color-text); }
 :is(.lw-form-surface) input.sw-switch[type="checkbox"]:checked { background: var(--color-primary); }
+html[data-width] .lw-form-surface.lw-task-form input.sw-switch[type="checkbox"]::before {
+  background: var(--color-surface);
+}
 .org-card:has(.org-form[data-leadwright-form]) .org-form { padding: clamp(12px, 3vw, 24px); }
 html[data-width="compact"] .assistant-wizard-page .org-ground:has(.wz) { background: #23211e; }
 html[data-width="compact"] .assistant-wizard-page .org-ground:has(.wz) > .page-container { padding: 0; }

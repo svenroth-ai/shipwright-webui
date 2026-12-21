@@ -28,6 +28,9 @@ export const VENDORED_LEADWRIGHT_BUDGET_REVISION = "ba73a5d944d840af44324a701591
 /** Source of the vendored CLI and state contracts carrying local onboarding and observation scopes. */
 export const VENDORED_LEADWRIGHT_ONBOARDING_REVISION = "482c6ed72d5694254cb5e88d3aee02299600e3b0";
 
+/** Source of both generated CLI and state contracts for historical observation. */
+export const VENDORED_LEADWRIGHT_HISTORY_REVISION = "d37694fdac345af1437e4ec53e033012cd1ad05a";
+
 /** Source of the preflight input, opt-in observation modes and assistant communication contracts. */
 export const VENDORED_LEADWRIGHT_MESSAGING_REVISION = "19f2880a5c9230f397084e7c1a10bbe20d8e43a5";
 

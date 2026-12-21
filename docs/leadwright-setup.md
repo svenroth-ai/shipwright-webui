@@ -124,7 +124,8 @@ set your own label to recognize the session later. Select up to 32 sessions
 per client.
 
 Apply **From now**, **From a date and time**, or **All available history** to
-the selected sessions. Use **Individual start times and labels** to override
+the selected sessions with **Use for selected sessions** before saving. Use
+**Individual start times and labels** to override
 one selection. Custom dates use the browser's local time zone. **From now**
 starts after confirmation. Earlier selections keep their existing window
 until you set a start.
