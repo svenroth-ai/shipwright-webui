@@ -5,12 +5,15 @@ export type SkillPlan = {
   name: string; intent: string; capabilities: string[]; scenarios: string[]; boundaries: string[]; instructions: string;
   step?: { name: string; config: Record<string, unknown>; transform: { code: string; tests: { input: string; expected: string }[] } };
 };
+export type CreatorLearningRef = { line: number; hash: string };
+export type CreatorLearningSource = { assistantId: string; learnings: CreatorLearningRef[] };
 export type SkillDraft = {
   revision: number; messages: { role: "user" | "assistant"; text: string }[];
-  base?: string; plan?: SkillPlan; ready: boolean; folder?: string; audit?: string; costUsd: number | null;
+  base?: string; source?: CreatorLearningSource; plan?: SkillPlan; ready: boolean; folder?: string; audit?: string; costUsd: number | null;
 };
 export type DraftRequest = { action: "read" } | { action: "discard" | "save"; revision: number } |
-  { action: "turn"; revision: number; message: string; base?: string };
+  { action: "turn"; revision: number; message: string; base?: string; source?: CreatorLearningSource } |
+  { action: "activate"; revision: number; assistantRevision: number };
 
 export async function skillDraft(request: DraftRequest): Promise<SkillDraft> {
   const response = await fetch(ORG_API + "/skill-creator", {

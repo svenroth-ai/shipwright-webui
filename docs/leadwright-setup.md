@@ -81,6 +81,12 @@ redeployed. In Org, select **Check again**. If setup is still needed, submit
 Keep credential files private. Never delete, share or overwrite them to get
 past a setup error.
 
+## Approve Claude Code folder trust
+
+Org shows a folder trust check before a Claude Code run. You can set up Leadwright and create assistants first. Existing approval of an assistant's work folder still counts.
+
+Choose **Show setup instructions** in Org and copy the folder path. On the computer running Command Center, open a terminal in that folder and run `claude`. Review the folder Claude Code presents and approve it if you recognise it. Approving the shared leads folder covers all assistant work folders inside it, including future ones. You can instead approve individual assistant work folders. Use the same Claude Code profile as Command Center. Return to Org and select **Check again**.
+
 ## Add a shared profile (optional)
 
 After setup, choose **Set up shared profile (optional)**. Later, open **Org >
@@ -96,6 +102,12 @@ confirmed. The existing document viewer stays read-only. Approved learnings are
 shown separately and kept exactly as recorded. If the profile changes
 before you save, the editor keeps your draft so you can review it before
 loading the current profile.
+
+## Edit the learning focus
+
+Open **Its job > Learning focus** on any assistant. Set a priority for learning from authorized work, or clear it. It stays with the assistant across changes of skill or stage and never changes its job or permissions.
+
+**Help me refine** optionally sends your line and follow-up answers to Claude Code, with an estimated limit of USD 0.50 per explicit request. Up to three answers are accepted. The operator’s Claude account covers this outside the assistant budget. Compare the draft with the saved line, edit it, then choose **Accept and save**. Cancel discards the draft. You can always edit manually without Claude. Update Leadwright if the focus command is unavailable.
 
 ## Start with a watcher
 
@@ -301,3 +313,22 @@ Check the recipient and wording before choosing **Send message**. Choose
 **Decline** to stop it or **Discuss** to return to the conversation when
 available. See sent and received messages under **Doing now**. Observing a project
 or session does not give permission to send messages.
+
+
+## Review observation progress and create a skill
+
+On the assistant page, **Observation sources** shows each client's scan status
+and historical progress. **Show details** separates the last scan from the
+last reviewed batch. It also shows which selected historical sessions are
+caught up, incomplete or unavailable. The status refreshes after access changes.
+A running daemon can still have a failed scheduled start.
+If the assistant needs folder trust, open Claude Code on the host in that
+assistant's own work folder and confirm the known folder. Leadwright retries
+through its ordinary schedule and budget checks.
+
+Under **What it learned**, choose **Create a skill from learnings** and select
+up to six confirmed personal learnings with available evidence. Claude uses the
+selected rules and learning focus to propose a skill. Each reply and prompt
+review uses the assistant's budget. Save the separate skill, then check and
+explicitly use it on the same assistant. Stage, access, reporting and learnings
+stay with that assistant. Review later changes with **Improve skill**.

@@ -30,6 +30,13 @@ export function learningLineWords(text: string): string | null {
   return LINE_WORDS_RE.exec(text)?.groups?.words ?? null;
 }
 
+export function isConfirmedPersonalLearning(line: LearningLineView): boolean {
+  const fields = line.valid ? LINE_WORDS_RE.exec(line.text)?.groups : undefined;
+  const tags = fields?.tags?.slice(1, -1).split(/ +/) ?? [];
+  return tags.includes("source=operator") && tags.includes("scope=lead") &&
+    /^decision_log\.md ADR-\d+ \(learning\.[a-z0-9-]+\)$/.test(fields?.pointer ?? "");
+}
+
 export interface LearnedLineProps {
   improvement?: import("react").ReactNode;
   line: LearningLineView;

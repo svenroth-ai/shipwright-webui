@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { StepDots } from "../IntentWizard/StepDots";
 import { ApiError } from "../../../lib/externalApi";
-import { skillDraft, type SkillDraft, type DraftRequest, type SkillPlan } from "../../../lib/skillCreatorApi";
+import { skillDraft, type SkillDraft, type DraftRequest, type SkillPlan, type CreatorLearningSource } from "../../../lib/skillCreatorApi";
+import { ConfirmDialog } from "../../common/ConfirmDialog";
 import { TOTAL_STEPS } from "./assistantWizardState";
+import "./assistant-wizard.css";
 
 function Items({ values }: { values: string[] }) {
   return <ul>{values.map((v, i) => <li key={i}>{v}</li>)}</ul>;
@@ -38,13 +40,15 @@ function failure(error: unknown) {
   return "We couldn’t confirm the latest draft. Check again before resending.";
 }
 
-type Props = { base?: string; back: () => void; useSkill: (folder: string, intent: string) => void };
-export function CreatorChat({ base, back, useSkill }: Props) {
+type Props = { base?: string; back: () => void; useSkill?: (folder: string, intent: string) => void; onBusy?: (busy: boolean) => void;
+  learning?: { source: CreatorLearningSource; assistantName: string; assistantRevision: number; activated: () => void } };
+export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
   const [message, setMessage] = useState("");
+  const [activate, setActivate] = useState(false);
   const [resume, setResume] = useState(false);
   const [discard, setDiscard] = useState(false);
   const [latest, setLatest] = useState<SkillDraft>();
-  const read = useQuery({ queryKey: ["skill-creator"], queryFn: () => skillDraft({ action: "read" }),
+  const read = useQuery({ queryKey: ["skill-creator", learning?.source.assistantId], queryFn: () => skillDraft({ action: "read" }),
     retry: false, gcTime: 0, refetchOnWindowFocus: false, refetchOnReconnect: false });
   const change = useMutation({
     mutationFn: (q: DraftRequest) => skillDraft(q), retry: false,
@@ -53,48 +57,58 @@ export function CreatorChat({ base, back, useSkill }: Props) {
       setResume(q.action === "turn" || q.action === "save");
       setDiscard(false);
       if (q.action !== "read") setMessage("");
-      if (q.action === "save" && data.folder && data.plan) useSkill(data.folder, data.plan.intent);
+      if (q.action === "save" && data.folder && data.plan) useSkill?.(data.folder, data.plan.intent);
+      if (q.action === "activate") learning?.activated();
     },
   });
   const d = latest ?? read.data;
   const busy = read.isFetching || change.isPending;
+  useEffect(() => { onBusy?.(busy); }, [busy, onBusy]);
   const error = change.error ?? (latest ? null : read.error);
   const last = d?.messages.at(-1);
   const hasDraft = !!d?.messages.length;
-  const mismatch = hasDraft && !!base && !resume;
+  const sourceMismatch = hasDraft && d?.source?.assistantId !== learning?.source.assistantId;
+  const differentLearningSelection = !!learning && !!d?.source && !sourceMismatch &&
+    (learning.source.learnings.length !== d.source.learnings.length ||
+      !learning.source.learnings.every((ref) => d.source!.learnings.some((row) => row.line === ref.line && row.hash === ref.hash)));
+  const mismatch = sourceMismatch || (hasDraft && !resume && (!!base || differentLearningSelection));
   const limit = (d?.messages.length ?? 0) >= 24;
   const send = () => {
     if (d && !busy && !error && message.trim()) change.mutate({ action: "turn", message: message.trim(),
-      revision: d.revision, ...(!hasDraft && base ? { base } : {}) });
+      revision: d.revision, ...(!hasDraft && base ? { base } : {}), ...(!hasDraft && learning ? { source: learning.source } : {}) });
   };
-  return <div className="wz-left wz-block org-card aw-creator" data-testid="skill-creator">
-    <StepDots total={TOTAL_STEPS} current={1} />
-    <h1 className="wz-q">{d?.folder ? "Your skill is saved" : hasDraft ? "Your skill draft" : "What should your assistant do?"}</h1>
-    {hasDraft && d ? <details className="ac-history"><summary>Conversation so far</summary>
+  return <div className={learning ? "aw-creator aw-creator--learning" : "wz-left wz-block org-card aw-creator"} data-testid="skill-creator">
+    {!learning && <StepDots total={TOTAL_STEPS} current={1} />}
+    <h1 className="wz-q">{sourceMismatch ? "Skill conversation" : d?.folder ? "Your skill is saved" : hasDraft ? "Your skill draft" : "What should your assistant do?"}</h1>
+    {hasDraft && d && !sourceMismatch ? <details className="ac-history"><summary>Conversation so far</summary>
       {d.messages.map((m, i) => <p key={i}><strong>{m.role === "user" ? "You" : "Claude"}</strong>{m.text}</p>)}
     </details> : <p>{base ? "Describe what to change. Claude will use the selected skill as a reference and leave the original intact." :
       "Describe one job and the result you want. Claude will ask about anything unclear."}</p>}
-    {hasDraft && d?.base && <p>Based on <strong>{d.base.split(/[\\/]/).pop()}</strong></p>}
+    {hasDraft && !sourceMismatch && d?.base && <p>Based on <strong>{d.base.split(/[\\/]/).pop()}</strong></p>}
     {mismatch && !discard && <div className="ac-save">
-      <p>This organisation already has a conversation. Continue it or start over to use the skill you selected.</p>
-      <button className="btn-primary" disabled={busy || !!error} onClick={() => setResume(true)}>Continue previous conversation</button>
+      <p>{sourceMismatch ? "Another skill conversation is saved. Open it from where it started, or start over to replace that draft."
+        : differentLearningSelection ? "This assistant already has a draft based on a different selection. Continue that draft or start over with the learnings you just chose."
+        : "This organisation already has a conversation. Continue it or start over to use the skill you selected."}</p>
+      {!sourceMismatch && <button className="btn-primary" disabled={busy || !!error} onClick={() => setResume(true)}>Continue previous conversation</button>}
     </div>}
     {d && !discard && !mismatch && <>
       {!d.folder && last?.role === "assistant" && <p role="status" className="ac-answer"><span className="ac-author">Claude</span>{last.text}</p>}
       {d.plan && <Preview plan={d.plan} audit={d.audit} />}
-      {d.folder && d.plan && <button type="button" className="btn-primary" disabled={busy || !!error}
-        onClick={() => useSkill(d.folder!, d.plan!.intent)}>Continue to skill check</button>}
+      {d.folder && d.plan && (learning ? <button type="button" className="btn-primary" disabled={busy || !!error}
+        onClick={() => setActivate(true)}>Check and use this skill</button> : <button type="button" className="btn-primary" disabled={busy || !!error}
+        onClick={() => useSkill?.(d.folder!, d.plan!.intent)}>Continue to skill check</button>)}
       {!d.folder && <>
         {d.ready && d.audit && d.plan && <div className="ac-save">
-          <p>Save <strong>{d.plan.name}</strong> as a reusable skill. You’ll check it before creating the assistant.</p>
+          <p>Save <strong>{d.plan.name}</strong> as a reusable skill. {learning ? "Your assistant will keep its current skill until you choose to use this one." : "You’ll check it before creating the assistant."}</p>
           <button type="button" className="btn-primary" disabled={busy || !!error || !!message.trim()}
-            onClick={() => change.mutate({ action: "save", revision: d.revision })}>Save and check skill</button>
+            onClick={() => change.mutate({ action: "save", revision: d.revision })}>{learning ? "Save skill" : "Save and check skill"}</button>
         </div>}
         {!limit ? <form className={d.plan ? "ac-revise" : undefined} onSubmit={e => { e.preventDefault(); send(); }}>
           <label htmlFor="ac-message">{d.plan ? "What would you change?" : last ? "Your reply" : "Your goal"}</label>
           <textarea id="ac-message" className="wz-input" rows={3} maxLength={1800} value={message} disabled={busy}
             placeholder={last ? "Reply to Claude…" : "My assistant should…"} onChange={e => setMessage(e.target.value)} />
-          <p>Estimated limit per reply USD 0.50, plus USD 0.50 when Claude reviews a draft.</p>
+          <p>Estimated limit per reply USD 0.50, plus USD 0.50 when Claude reviews a draft.
+            {learning ? " Both use this assistant’s budget. Claude uses the learning focus and selected, confirmed learnings." : ""}</p>
           <button type="submit" className={d.ready ? "btn-outline" : "btn-primary"} disabled={busy || !!error || !message.trim()}>Send to Claude</button>
         </form> : <p>Conversation limit reached. Save a reviewed draft or start over.</p>}
       </>}
@@ -110,6 +124,11 @@ export function CreatorChat({ base, back, useSkill }: Props) {
     {busy && <p role="status">{change.variables?.action === "turn" ? "Claude is working on your skill…" : "Checking your draft…"}</p>}
     {error && <div role="alert"><p>{failure(error)}</p>
       <button className="btn-outline" disabled={busy} onClick={() => change.mutate({ action: "read" })}>Check again</button></div>}
+    {learning && d && !sourceMismatch && <ConfirmDialog leadwright tone="primary" open={activate}
+      title={`Use this skill for ${learning.assistantName}?`} testId="learning-skill-confirm"
+      text="The new skill takes effect in new sessions. The assistant keeps its stage, access and learnings."
+      keepLabel="Cancel" confirmLabel="Use skill" onKeep={() => setActivate(false)}
+      onConfirm={() => { setActivate(false); change.mutate({ action: "activate", revision: d.revision, assistantRevision: learning.assistantRevision }); }} />}
     <div className="ac-foot">
       <button className="btn-outline" disabled={busy} onClick={back}>Back</button>
       {hasDraft && !discard && <button className="btn-outline" disabled={busy} onClick={() => setDiscard(true)}>Start over</button>}

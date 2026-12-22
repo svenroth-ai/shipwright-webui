@@ -15,7 +15,7 @@ import { cliErrorText, type AssistantPageView } from "./assistantApi";
 import { NetworkError } from "./assistantWizardApi";
 
 /** One edit dialog: Leadwright's `state update --group` groups. */
-export type AssistantEditGroup = "skill" | "approver" | "reporting" | "wake-output" | "stage" | "roots" | "budget" | "status";
+export type AssistantEditGroup = "focus" | "skill" | "approver" | "reporting" | "wake-output" | "stage" | "roots" | "budget" | "status";
 
 /** What a saved edit did: the record's new revision, and whether anything changed. */
 export interface AssistantSettingsSavedView {
@@ -105,6 +105,8 @@ export function editErrorText(err: unknown): string {
   if (p.outcomeUnknown === true) return "Leadwright did not answer clearly, so it is not known whether this was saved. The page reads it again; check it before trying again.";
   if (err.status === 412) return "Someone else changed this assistant while the dialog was open. Nothing was saved.";
   switch (err.code) {
+    case "focus_update_required":
+      return "Update Leadwright to save learning focus changes. Nothing was saved.";
     case "skill_not_checked":
       return "Run the skill check on this skill first; a skill is changed only after its check. Nothing was saved.";
     case "operator_route_refused":
@@ -122,4 +124,13 @@ export function editErrorText(err: unknown): string {
     default:
       return err.status < 500 ? `The server refused (${err.code}). Nothing was saved.` : `Couldn't save: ${cliErrorText(err)}.`;
   }
+}
+
+export async function refineFocus(id: string, text: string, turns: { question: string; answer: string }[]) {
+  const response = await fetch(`${ORG_API}/leads/${encodeURIComponent(id)}/refine-focus`, {
+    method: "POST", cache: "no-store", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ text, turns }),
+  });
+  if (!response.ok) throw await decodeApiError(response);
+  return await response.json() as { question: string; draft: string; costUsd: number };
 }

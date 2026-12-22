@@ -54,3 +54,24 @@ it("rejects incomplete reports, malformed steps, stale writes and unverified sav
   expect(await (await post({ action: "read" })).json()).toEqual(draft);
   expect((await post({ action: "discard", revision: 1 })).status).toBe(200);
 });
+
+
+// @covers FR-01.84
+it("forwards a learning draft and explicit activation with exact source and revisions", async () => {
+  const source = { assistantId: "planner", learnings: [{ line: 1, hash: "a".repeat(16) }] };
+  const saved = { ...draft, plan, folder: "/skills/review", audit: "Reviewed", source };
+  const { post, run } = fixture(success({ ...draft, source }), success(saved), success({ ...draft, source: { ...source, assistantId: "other" } }));
+  const turn = { action: "turn", message: "Make the weekly brief.", revision: 0, source };
+  expect((await post({ ...turn, base: "notes" })).status).toBe(400);
+  expect((await post({ ...turn, source: { ...source, learnings: [{ ...source.learnings[0], text: "unverified" }] } })).status).toBe(400);
+  expect((await post({ ...turn, source: { ...source, learnings: [...source.learnings, ...source.learnings] } })).status).toBe(400);
+  expect((await post({ ...turn, source: { ...source, assistantId: "../other" } })).status).toBe(400);
+  expect((await post({ action: "activate", revision: 1, assistantRevision: 3, folder: "/untrusted" })).status).toBe(400);
+  expect(run).not.toHaveBeenCalled();
+  expect(await (await post(turn)).json()).toEqual({ ...draft, source });
+  const activate = { action: "activate", revision: 1, assistantRevision: 3 };
+  expect((await post(activate, "cross-site")).status).toBe(403);
+  expect(await (await post(activate)).json()).toEqual(saved);
+  expect(run.mock.calls[1]?.[2].input).toEqual({ creator: activate });
+  expect((await post(turn)).status).toBe(502);
+});
