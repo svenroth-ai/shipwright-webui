@@ -1,0 +1,296 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-21-chat-composer-progress",
+    "revision": "7af80c34522b4ac27ed97d6e311ad2f061edf04b9ca0609b9bd78ed14acaa872",
+    "screens": [
+      {
+        "id": "chat-status-running",
+        "route": "/tasks/11111111-1111-4111-8111-111111111101",
+        "state": "A turn is running: the status line shows the moving sign, the real step and the elapsed time",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "09eb29c52c0e68980bb3aac6adbc5f05a67936cdf2c5a41365bfa7eb0e78e85a",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "8bfd6306dd74b7f7b4054f8d2a62ecf91c18cd9f906fe6bd870cb874672fff6d",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "chat-compacting",
+        "route": "/tasks/11111111-1111-4111-8111-111111111102",
+        "state": "A manual /compact is running: the status line says Compacting the conversation",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "217e65574c204d99be0d228e3a6271f45ba9ef74e36900d3749536fd120fd9b2",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "0aeb253b619ba0bab461da801030df6404bdc21cc0078081d72277ba8b42671d",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "composer-rest",
+        "route": "/tasks/11111111-1111-4111-8111-111111111103",
+        "state": "The message box at rest: no microphone, the 32 px send button, the spacing above the pills",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "6b79a1be81337c3743c3ab2a80370eab02dcfb62f17b95e7c60b3165aa1c14de",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "7344e44f3dde9de2a88bdaf5d3624c621ecc63cb22f322be5f986ad8e1a7bc8c",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "composer-model-menu",
+        "route": "/tasks/11111111-1111-4111-8111-111111111105",
+        "state": "The model menu open: entries with family and version",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "1510da0f25a14226e49630832e89ce119e63a51631a218b95c4bf7d1ac83acca",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "d7f74ab7cd52cfccf99aae7dba26aa3c9b07af97e801152b1dc7610a5302558f",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "composer-mode-menu",
+        "route": "/tasks/11111111-1111-4111-8111-111111111103",
+        "state": "The permission mode menu open",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "936030d8d171c72969c92b335829569d3308f200583a2d41f56c5cccb89d9dd9",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "719e695589d9ca2a801dc3a1f3e86f895359f56c71cf942df979035a52c7128e",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "rc-connected",
+        "route": "/tasks/11111111-1111-4111-8111-111111111105",
+        "state": "Info panel Remote Control row: on and connected",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "a0ab160fdc7e3b1fc2b853f9fb1d18e7c648aeffa449f54423945d7988bc2040",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "98ad94e8d72780f2ee4b451684789104e764dbec6f2fa4b0a64015b3b7d081aa",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "rc-waiting",
+        "route": "/tasks/11111111-1111-4111-8111-111111111106",
+        "state": "Info panel Remote Control row: switch on, no process yet, Connects with your next message",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "889bf5849f3f429a5d1dea86962a35d4984987ae59d1ab76ba6f39c7262ccca4",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "df932860a39d9e03f436bbffd6046507524d25a43a49e96e26ae68ab269d9f95",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "rc-may-still-be-on",
+        "route": "/tasks/11111111-1111-4111-8111-111111111104",
+        "state": "Info panel Remote Control row after a refused switch-off: May still be on",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "efc4cfc7a1a6f5089c65c27bdb5e695984018dde8608200e902b2be4d80d1c83",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "a1f3a8c4be9356905bfa1a738923f747eedae06faa687ae9a5d41d56248e9a0a",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "settings-remote-control",
+        "route": "/settings/terminal",
+        "state": "Settings: the row Remote Control for every chat with its help text",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "c9abb2cf0c02e5b3e497c5bc89a5a66e3edfb435cb1d3dfd93d11f00cbe25230",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "5abfadecd81a04647a07e7b93400384a16887ad20aa7def6d7d25a03b3971f65",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "rc-off",
+        "route": "/tasks/11111111-1111-4111-8111-111111111103",
+        "state": "Info panel Remote Control row: switched off (the setting is off, no process)",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "a876cbf71b515c9a05ec90d05bad19d2685bdf51def057a1dbedaab005001044",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "7d518f152832ff443c99d1b85cdf236bc042d47b081431c9b116cdb2ba016ddf",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "4c783fcdd21454626c8043e91d8a52993cf547bd6e7408d02e4f692279d4f01d",
+    "verdict": "approve",
+    "scope": "All 20 images read: 10 declared screens at 1440 and 390, none blank, behind a login or in the wrong state. Together they cover the diff: the status line (running step, compacting), the message box (no microphone, smaller send), the model and mode menus (including fix3's 8 px collisionPadding), the Remote Control row (connected, waiting, may still be on, off; fix3 centres switch and label) and the Settings row with its help text. No design is referenced, so no differences are given.",
+    "screens": {
+      "chat-status-running": {
+        "desktop": {
+          "layout": "The middle column shows 'Working...' and below it one status line: a spinner, 'Run npm test' and '0:03' on the right. Nothing is clipped and nothing overflows sideways. The info panel switch sits on the same centre line as its label.",
+          "usability": "The running step and elapsed time are readable. The stop button sits beside the send button in the message box and is reachable. Only the status line names the step; the 'Working...' headline does not repeat it."
+        },
+        "phone": {
+          "layout": "The status line 'Run npm test' with 0:03 fits the full width, below the earlier finished step 'Ran npm test'. The message box is pinned at the bottom and nothing overflows sideways.",
+          "usability": "Stop (a white circle) and send are large touch targets and reachable. The model pill is cut to 'claude-fa...' and the mode pill reads 'Ask' (fake model id in test data). Both stay tappable. Not blocking."
+        }
+      },
+      "chat-compacting": {
+        "desktop": {
+          "layout": "Below the /compact bubble the line 'Compacting the conversation' has a spinner and 0:00. Nothing is clipped. The info panel shows the waiting text under the Remote Control row.",
+          "usability": "It is clear that a compaction is running, which was the operator's complaint. Stop and send are visible in the message box."
+        },
+        "phone": {
+          "layout": "Two /compact bubbles, then 'Compacting the conversation' with 0:01 on one line with no overflow. The title is cut with an ellipsis, as on other task pages.",
+          "usability": "The status is readable and the stop button is reachable at the bottom right."
+        }
+      },
+      "composer-rest": {
+        "desktop": {
+          "layout": "Empty chat with 'Write a message to begin.' The message box has the placeholder, a small round send button of about 32 px, and the + and pills below with visible spacing. No microphone.",
+          "usability": "The send button is clearly placed at the right edge of the box. The pills 'Default' and 'Ask before edits' are readable."
+        },
+        "phone": {
+          "layout": "The message box spans the full width at the bottom with the send circle on the right, and + / Default / Ask below. No microphone and no overflow.",
+          "usability": "On phone the send button is a larger touch target than the 32 px on desktop. That is reasonable for touch. All controls can be tapped."
+        }
+      },
+      "composer-model-menu": {
+        "desktop": {
+          "layout": "The menu opens upwards from the model pill: Default (checked, with the hint 'Only before Claude has started'), Opus 5.5, Sonnet 5.5, Haiku 5.5. Small text, fully inside the chat column.",
+          "usability": "Family and version names are readable. The menu covers the placeholder, as expected for an open menu. Each entry is clearly separated and selectable."
+        },
+        "phone": {
+          "layout": "The menu opens above the pills and keeps clear distance from both viewport edges (fix3 collision padding). All four entries and the hint are fully visible.",
+          "usability": "Entries have a comfortable tap height and the names are legible. Nothing is clipped."
+        }
+      },
+      "composer-mode-menu": {
+        "desktop": {
+          "layout": "The menu shows Ask before edits (checked), Accept edits, Auto and Plan mode, each with a smaller description line. It is fully on screen and stays inside the chat column next to the send button. Entries sit fairly close together, but still apart.",
+          "usability": "Titles in bold and descriptions in muted text are readable. The current mode is marked with a check. The rows are tight on desktop, but each one is still a clear target."
+        },
+        "phone": {
+          "layout": "The menu is aligned to the right, about 8 px inside the viewport edge, which matches fix3. All four entries have descriptions, there is more space between rows than on desktop, and nothing is clipped.",
+          "usability": "Legible and easy to tap. The check marks the current mode."
+        }
+      },
+      "rc-connected": {
+        "desktop": {
+          "layout": "The Remote Control row has its label on the left and a dark switch, on, on the right, centred on the label line. There is no link and no pill, and the row is the same height as its neighbours.",
+          "usability": "A single sliding switch, clearly on and reachable. There is no extra text in the connected state, which matches the operator's choice of a plain switch."
+        },
+        "phone": {
+          "layout": "Info tab, ENVIRONMENT card: the Remote Control row shows the switch on and aligned with the label, with no overflow. Path ellipsis as before.",
+          "usability": "The switch is a good touch target and its state is clear."
+        }
+      },
+      "rc-waiting": {
+        "desktop": {
+          "layout": "The switch is on. One quiet muted line, 'Connects with your next message', sits below the row inside the card. There is no pill and no clipping.",
+          "usability": "The state is explained in plain words and the switch can still be operated."
+        },
+        "phone": {
+          "layout": "The switch is on with the waiting line below it, inside the card and with no overflow.",
+          "usability": "Readable, and the switch is reachable."
+        }
+      },
+      "rc-may-still-be-on": {
+        "desktop": {
+          "layout": "The switch is on. Below it, 'May still be on. Switch it off again. (Cannot disconnect now.)' wraps cleanly onto two lines inside the card.",
+          "usability": "It tells the user what to do next, and the switch is still available to try again. The text is legible in muted colour."
+        },
+        "phone": {
+          "layout": "The same text wraps onto two lines within the card width, and the switch is aligned with the label. No overflow.",
+          "usability": "Clear, and the switch can be tapped."
+        }
+      },
+      "settings-remote-control": {
+        "desktop": {
+          "layout": "Settings, Terminal page: the row 'Remote Control for every chat' has the switch on the right and a four-line help text below it. The row sits between 'Open tasks as' and 'New chats start in', and the switch matches the GPU acceleration switch.",
+          "usability": "The help text says that the switch also changes running chats and chats switched by hand, and that a restart resets them. Readable, with the switch at the right edge."
+        },
+        "phone": {
+          "layout": "The row and switch fit the card. The help text wraps onto six lines. The segmented control below wraps its labels onto two lines but is not clipped. The bottom navigation is visible.",
+          "usability": "The switch is reachable and the text is legible. The page scrolls on to Appearance without overflow."
+        }
+      },
+      "rc-off": {
+        "desktop": {
+          "layout": "The switch is off (light track, knob on the left), with no extra text. The row is aligned and the card is compact.",
+          "usability": "The off state is clearly different from on, and the switch is reachable to turn it on."
+        },
+        "phone": {
+          "layout": "The switch is off and aligned in the ENVIRONMENT card, with no overflow.",
+          "usability": "Clear state and a good touch target."
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,1 @@
+While Claude works, the chat shows one status line with the step that runs right now (for example "Run npm test" or "Thinking") and the time since the turn began. When Claude compacts the conversation, the chat says so for as long as it takes.
