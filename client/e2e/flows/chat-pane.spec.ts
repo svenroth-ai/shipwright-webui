@@ -255,7 +255,9 @@ test.describe("chat pane", () => {
       await page.getByTestId("chat-chip-model").click();
       await expect(page.getByTestId("chat-menu-model-item").filter({ hasText: "Default" })).not.toHaveAttribute("data-disabled", "");
       await page.getByTestId("chat-menu-model-item").filter({ hasText: "Default" }).click();
-      await expect(page.getByTestId("chat-chip-model")).toContainText("Default");
+      // the pill names what Default stands for once the CLI listed its models (O-3), else it says Default
+      await expect(page.getByTestId("chat-chip-model")).toContainText(/Default|Opus 5\.5/);
+      await expect(page.getByTestId("chat-chip-model")).not.toContainText("Sonnet");
       await say(page, "argv");
       await expect(page.getByTestId("chat-text").last()).toContainText("--permission-mode", { timeout: 20_000 });
       expect(await page.getByTestId("chat-text").last().innerText()).not.toContain("--model");

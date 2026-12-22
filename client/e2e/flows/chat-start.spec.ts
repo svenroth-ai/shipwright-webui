@@ -125,7 +125,7 @@ test.describe("starting a task in the chat", () => {
     await withTask(request, { title: "Board card task", description: "from the card" }, async (taskId) => {
       await page.addInitScript(() => localStorage.removeItem("webui.activeProjectId")); // show every project's cards
       await page.goto(`${serverBase()}/`);
-      await page.getByTestId(`task-card-launch-${taskId}`).click({ timeout: 20_000 });
+      await page.getByTestId(`task-card-start-${taskId}`).click({ timeout: 20_000 }); // chat view: the card offers Start
       await page.waitForURL(new RegExp(`/tasks/${taskId}`));
       await expect(page.getByTestId("chat-pane")).toBeVisible();
       await expect(page.getByTestId("chat-user").first()).toContainText("from the card", { timeout: 20_000 });

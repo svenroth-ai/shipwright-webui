@@ -117,7 +117,9 @@ test.describe("chat progress", () => {
     await withChatTask(request, "Chat models one", true, async (first) => {
       await open(page, first);
       await say(page, "hello"); // the CLI tells its list
+      await expect(page.getByTestId("chat-text").first()).toBeVisible({ timeout: 20_000 }); // the turn has really run before "idle" is read
       await idle(page);
+      await expect(page.getByTestId("chat-chip-model")).toBeEnabled({ timeout: 15_000 }); // the turn is over before the menu is used
       await page.getByTestId("chat-chip-model").click();
       await page.getByTestId("chat-menu-model-item").filter({ hasText: "Fable 5.2" }).click();
       await expect(page.getByTestId("chat-chip-model")).toContainText("Fable 5.2", { timeout: 15_000 });
