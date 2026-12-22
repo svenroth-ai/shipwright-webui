@@ -1,67 +1,20 @@
 {
-  "reviewed_commit": "4701fa3664a1424635ed194b4697f6c83993249d",
+  "reviewed_commit": "c4c78ade56b4a0c71166ccc1d21a4c9593e181c4",
   "stage": "doubt",
   "gating": "advisory-must-address",
   "trigger": "async / concurrency; irreversible operations (unattended process start on an existing session)",
   "resolutions": [
     {
-      "objection": 1,
-      "topic": "a narrowed mode is reverted by the reconnect",
+      "objection": "entries kept by the loop guard never age while another chat keeps the record fresh",
       "status": "resolved",
-      "evidence": "chat-manager.ts:132-143 calls lifecycle.chose for an accepted set_mode / set_model without a process; chat-lifecycle.ts:61-65 replaces the restored value and patches the record; forget() clears it (line 128). chat-reconnect-repair.test.ts:37-74 covers page leave, the skipped start and stop."
+      "evidence": "chat-live-record.ts:195-199 stamps aliveAt only for the chats lifecycle reports as running (chat-lifecycle.ts:53). chat-restart-reconnect.ts:139-141 judges the age per entry, line 152 takes only fresh entries as wanted, and lines 157-163 drop aged ones, also in a loop-guarded round. chat-reconnect-ageing.test.ts:16-42 runs the t1/t2 sequence and expects only t1 to start."
     },
     {
-      "objection": 2,
-      "topic": "the live-holder check fails open on another procStart format",
+      "objection": "residual note 2: a pre-boot pid with a registration in an unknown format",
       "status": "resolved",
-      "evidence": "chat-restart-reconnect.ts:81,93 needs both values FILETIME-shaped and the current start later; ISO, millisecond, missing and later values count as held (holder test, lines 28-39). Residual, low: the live contract test asserts only the shape. Asserting that processStartTime(pid) equals the registered value would also catch a rounded FILETIME, which would compare as later and still fail open."
-    },
-    {
-      "objection": 3,
-      "topic": "the loop guard deletes all entries",
-      "status": "resolved",
-      "evidence": "chat-restart-reconnect.ts:154 resets the rounds and returns before dropCandidate; chat-reconnect-safety.test.ts:260 runs the following round without re-creating the entry. Keeping the entries has a side effect, see the new doubt."
-    },
-    {
-      "objection": 4,
-      "topic": "a failed last removal is never repaired",
-      "status": "resolved",
-      "evidence": "chat-live-record.ts:161-166,180-203: dirty flag, unref'd retry independent of live chats, one more try in flush(). Tests cover the last removal, an explicit off without a process, and the shutdown flush."
-    },
-    {
-      "objection": 5,
-      "topic": "the quiet wait is measured only once",
-      "status": "resolved",
-      "evidence": "chat-restart-reconnect.ts:69-76 measures again after every sleep with a 3 minute cap, then makes one attempt behind the unchanged gate."
-    },
-    {
-      "objection": 6,
-      "topic": "a momentary lock at boot loses the record",
-      "status": "resolved",
-      "evidence": "chat-live-record.ts:73-90 retries EBUSY/EPERM/EACCES up to five reads; a file that stays unusable is moved to .unreadable before the first write (lines 187-194)."
-    },
-    {
-      "objection": 7,
-      "topic": "a reused pid after a reboot locks a chat out",
-      "status": "resolved",
-      "evidence": "chat-restart-reconnect.ts:89-90,97,166-167: recorded pids from before the boot no longer hold, a registration dated after the boot still does. Residual, low and in the safe direction: without a reboot, an unreadable or never recorded start time still refuses the chat."
-    },
-    {
-      "objection": 8,
-      "topic": "the record is written before the server listens",
-      "status": "resolved",
-      "evidence": "hold() in planReconnect (line 135), release() only in the function called from the listen callback (line 146); flush() writes nothing while held. The test with a second server that never listens leaves the file byte-identical."
+      "evidence": "chat-restart-reconnect.ts:90 calls it stale outright only when the registration is FILETIME-shaped and older than the boot; any other format goes on to the process check, which holds unless staleness is shown. Tests at chat-reconnect-ageing.test.ts:83-95. The equality assertion in the live contract test was taken from your description; I did not read that file again."
     }
   ],
-  "doubts": [
-    {
-      "severity": "medium",
-      "lens": "hidden coupling & blast radius",
-      "claim_under_doubt": "Only chats whose process was alive when the server went away come back, never from a record older than the idle limit (D-1, regression_guards.md 'DO NOT widen any bound').",
-      "disproof_attempt": "Introduced by the fix for objection 3. 1) The fourth restart within ten minutes trips the loop guard; t1 and t2 stay in the record without a process. 2) The user goes on with t1 only and never opens t2. 3) The server runs for five days. Every write and the heartbeat for t1 refresh the single, record-wide aliveAt (chat-live-record.ts:178, chat-lifecycle.ts:93), so the record always looks fresh. Nothing removes t2: forget() needs an end of that chat, the idle limit only looks at chats with a process, and dropCandidate is not called on this path. 4) On the next restart t2 counts as wanted (chat-restart-reconnect.ts:149) and tooOld is false, so its Claude process starts unattended with Remote Control on, although t2 had no process for five days and was not running when the server went down. The age limit, which would have excluded it, is bypassed.",
-      "file": "server/src/chat/chat-restart-reconnect.ts:154 (with server/src/chat/chat-live-record.ts:178)",
-      "what_would_resolve_it": "Give a kept entry its own age: store a last-alive time per entry, refreshed only for chats with a process, and apply the idle limit per entry; or drop entries kept by the loop guard that still have no process once the ten minute window has passed. Test: loop-guarded start with t1 and t2, start t1 by a message, advance the clock past idleMs with heartbeats, restart, expect only t1 to start. If this is accepted instead, state the exception in the guard note."
-    }
-  ],
-  "summary": "All eight objections are resolved, two with a low residual note (2, 7). One new medium doubt: entries kept by the loop guard never age while another chat keeps the record fresh, so a chat without a process for days can be started unattended at a later restart. Also attacked without a finding of medium or higher: the dirty/retry/flush ordering, hold/release, moving the unusable file aside, the boot-time calculation, the repeated quiet wait, and chose() during a start. Checked by reading only; no test was run."
+  "doubts": [],
+  "summary": "The doubt is resolved and this commit introduces no new objection of medium or higher. Attacked without finding a concrete failure: stamping during the 5 s own-exit grace, entries still waiting for their reconnect across several restarts, the fallback for entries without their own aliveAt, the per-entry boot comparison, and the write back-off (a state change, the heartbeat and flush still write at once, so the growing delay applies only to the record's own retries). Checked by reading only; no test was run."
 }
