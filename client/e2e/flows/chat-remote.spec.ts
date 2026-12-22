@@ -25,6 +25,9 @@ test.describe("chat Remote Control", () => {
       await say(page, "hello");
       await idle(page);
       await showInfo(page);
+      const centre = async (loc: ReturnType<typeof vis>) => { const b = await loc.boundingBox(); return (b?.y ?? 0) + (b?.height ?? 0) / 2; };
+      const label = page.locator("[data-testid=env-remote-control]:visible label").first();
+      expect(Math.abs((await centre(rcSwitch(page))) - (await centre(label)))).toBeLessThanOrEqual(2); // switch and label share one centre line
       await rcSwitch(page).click();
       await rcState(page, "connected");
       await expect(rcSwitch(page)).toBeChecked();

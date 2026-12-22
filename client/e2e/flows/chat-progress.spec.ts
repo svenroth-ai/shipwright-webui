@@ -89,6 +89,14 @@ test.describe("chat progress", () => {
       await expect(page.getByTestId("chat-menu-model-name")).toHaveText(["Default", "Opus 5.5", "Sonnet 5.5", "Haiku 5.5"]);
       const size = await page.getByTestId("chat-menu-model-item").first().evaluate((el) => getComputedStyle(el).fontSize);
       expect(size).toBe("12px");
+      const edges = async (id: string) => { const box = await page.getByTestId(id).boundingBox(); const vw = page.viewportSize()?.width ?? 0; return { left: box?.x ?? -1, right: vw - ((box?.x ?? 0) + (box?.width ?? 0)) }; };
+      const model = await edges("chat-menu-model");
+      expect(Math.min(model.left, model.right)).toBeGreaterThanOrEqual(8); // never touches a viewport edge
+      await page.keyboard.press("Escape");
+      await page.getByTestId("chat-chip-mode").click();
+      await expect(page.getByTestId("chat-menu-mode")).toBeVisible();
+      const mode = await edges("chat-menu-mode");
+      expect(Math.min(mode.left, mode.right)).toBeGreaterThanOrEqual(8);
     });
   });
 });

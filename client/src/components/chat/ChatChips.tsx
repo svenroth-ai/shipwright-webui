@@ -35,7 +35,7 @@ export function ChatChips({ meta, disabled, onModel, onMode }: Props) {
           </button>
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal container={menuLayer()}>
-          <DropdownMenu.Content className="chat-menu" data-chat-appearance={appearance} side="top" align="start" sideOffset={6} data-testid="chat-menu-model">
+          <DropdownMenu.Content className="chat-menu" data-chat-appearance={appearance} side="top" align="start" sideOffset={6} collisionPadding={8} data-testid="chat-menu-model">
             {MODEL_OPTIONS.map((o) => (
               <DropdownMenu.Item key={o.label} className="chat-menu-item" disabled={o.value === null && live} onSelect={() => onModel(o.value)} data-testid="chat-menu-model-item">
                 <span className="chat-menu-check">{modelChecked(model, o) && <Check size={14} aria-hidden="true" />}</span>
@@ -52,7 +52,7 @@ export function ChatChips({ meta, disabled, onModel, onMode }: Props) {
           </button>
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal container={menuLayer()}>
-          <DropdownMenu.Content className="chat-menu" data-chat-appearance={appearance} side="top" align="start" sideOffset={6} data-testid="chat-menu-mode">
+          <DropdownMenu.Content className="chat-menu" data-chat-appearance={appearance} side="top" align="start" sideOffset={6} collisionPadding={8} data-testid="chat-menu-mode">
             {MODE_OPTIONS.map((o) => (
               <DropdownMenu.Item key={o.value} className="chat-menu-item" onSelect={() => onMode(o.value)} data-testid="chat-menu-mode-item">
                 <span className="chat-menu-check">{(mode ?? "default") === o.value && <Check size={14} aria-hidden="true" />}</span>

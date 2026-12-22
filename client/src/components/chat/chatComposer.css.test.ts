@@ -30,3 +30,19 @@ describe("composer measures", () => {
     expect(composer).not.toMatch(/speech|Mic\b|chat-mic/i);
   });
 });
+
+describe("round 3: menus keep off the viewport edge, the Remote Control row is centred", () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  // @covers FR-01.86
+  it("both composer menus keep 8 px from the viewport edges", () => {
+    const chips = readFileSync(resolve(here, "ChatChips.tsx"), "utf8");
+    expect(chips.match(/collisionPadding=\{8\}/g)).toHaveLength(2);
+  });
+
+  // @covers FR-01.86
+  it("a row with a switch centres switch and label on one line", () => {
+    const side = readFileSync(resolve(here, "..", "..", "styles", "mission-sidebar.css"), "utf8");
+    expect(side).toMatch(/\.env-row:has\(\.sw-switch\) \{ align-items: center; \}/);
+    expect(side).toMatch(/\.env-v:has\(> \.sw-switch\) \{ display: flex; align-items: center;/);
+  });
+});
