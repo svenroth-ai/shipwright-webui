@@ -188,6 +188,15 @@ export async function fetchOrgSetupPresence(): Promise<boolean> {
   return result.ready === true;
 }
 
+export interface ClaudeFolderTrustView {
+  state: "root_trusted" | "current_trusted" | "needed" | "partial" | "unknown" | "unavailable";
+  folder?: string;
+}
+
+export async function fetchClaudeFolderTrust(guidance: boolean, signal: AbortSignal): Promise<ClaudeFolderTrustView> {
+  return json(await call(`${BASE}/claude-trust${guidance ? "?guidance=1" : ""}`, { signal }));
+}
+
 export async function fetchOrgOnboarding(): Promise<OnboardingView> {
   return json(await call(`${BASE}/onboarding`));
 }

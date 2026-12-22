@@ -1,4 +1,7 @@
+import path from "node:path";
 import type { Hono, MiddlewareHandler } from "hono";
+import { readLeadwrightState } from "../core/leadwright-state-reader.js";
+import { folderTrustLookup } from "../external/assistant-start/folder-trust.js";
 import { checkLeadwrightConfigAgreement } from "../core/leadwright-cli-env.js";
 import { createSetupAccess } from "../core/setup-access.js";
 import { isAbsoluteFolder } from "./org-assistant-edit.js";
@@ -93,6 +96,22 @@ export function mountOrgOnboarding(app: Hono, deps: AssistantWizardRouteDeps, ca
     if (!await canSetup(c)) return c.json({ error: accessRequired }, 403);
     await next();
   };
+  app.get(BASE + "/claude-trust", browserIntent, requireSetupAccess, deps.operatorGuard, (c) => {
+    c.header("Cache-Control", "no-store");
+    if (!checkout || !path.isAbsolute(deps.leadsRoot)) return c.json({ state: "unavailable" });
+    const guidance = c.req.query("guidance") === "1" ? { folder: deps.leadsRoot } : {};
+    const trust = folderTrustLookup(deps.folderTrustDeps, true);
+    if (!trust) return c.json({ state: "unknown", ...guidance });
+    if (trust(deps.leadsRoot).trusted) return c.json({ state: "root_trusted" });
+
+    const saved = (deps.readState ?? readLeadwrightState)(deps.leadsRoot);
+    if (!saved.ok && saved.reason !== "absent") return c.json({ state: "unknown", ...guidance });
+    const active = Object.entries(saved.ok ? saved.state.assistants ?? {} : {})
+      .filter(([id, assistant]) => ID.test(id) && assistant.status === "active");
+    const trusted = active.filter(([id]) => trust(path.join(deps.leadsRoot, id, "work")).trusted).length;
+    const state = active.length === 0 || trusted === 0 ? "needed" : trusted === active.length ? "current_trusted" : "partial";
+    return c.json({ state, ...guidance });
+  });
   app.post(BASE + "/onboarding", cap, deps.operatorGuard, browserIntent, requireSetupAccess, async (c) => {
     const input = object(await c.req.json().catch(() => null));
     const readableProjects = input === null ? null : projectFolders(input, projects());

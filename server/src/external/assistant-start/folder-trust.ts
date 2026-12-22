@@ -54,7 +54,8 @@ function selfAndParents(folder: string): string[] {
   }
 }
 
-export function checkFolderTrust(folder: string, deps: FolderTrustDeps = {}): FolderTrust {
+/** Load once when inspecting the root and several assistant work folders. */
+export function folderTrustLookup(deps: FolderTrustDeps = {}, allowMissing = false): ((folder: string) => FolderTrust) | undefined {
   const platform = deps.platform ?? process.platform;
   let projects: Record<string, unknown>;
   try {
@@ -62,8 +63,9 @@ export function checkFolderTrust(folder: string, deps: FolderTrustDeps = {}): Fo
     const parsed: unknown = JSON.parse((deps.readFileSync ?? realReadFileSync)(file, "utf8"));
     const map = typeof parsed === "object" && parsed !== null ? (parsed as { projects?: unknown }).projects : undefined;
     projects = typeof map === "object" && map !== null && !Array.isArray(map) ? (map as Record<string, unknown>) : {};
-  } catch {
-    return { trusted: false, reason: "Claude Code's settings file (.claude.json) could not be read" };
+  } catch (error) {
+    if (!allowMissing || (error as NodeJS.ErrnoException).code !== "ENOENT") return undefined;
+    projects = {};
   }
   const accepted = new Map<string, string>();
   for (const [key, entry] of Object.entries(projects)) {
@@ -71,9 +73,16 @@ export function checkFolderTrust(folder: string, deps: FolderTrustDeps = {}): Fo
       accepted.set(normalise(key, platform), key);
     }
   }
-  for (const candidate of selfAndParents(folder)) {
-    const hit = accepted.get(normalise(candidate, platform));
-    if (hit !== undefined) return { trusted: true, by: hit };
-  }
-  return { trusted: false, reason: "neither the working folder nor a folder above it is trusted in Claude Code" };
+  return (folder) => {
+    for (const candidate of selfAndParents(folder)) {
+      const hit = accepted.get(normalise(candidate, platform));
+      if (hit !== undefined) return { trusted: true, by: hit };
+    }
+    return { trusted: false, reason: "neither the working folder nor a folder above it is trusted in Claude Code" };
+  };
+}
+
+export function checkFolderTrust(folder: string, deps: FolderTrustDeps = {}): FolderTrust {
+  return folderTrustLookup(deps)?.(folder)
+    ?? { trusted: false, reason: "Claude Code's settings file (.claude.json) could not be read" };
 }

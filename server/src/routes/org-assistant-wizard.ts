@@ -115,6 +115,7 @@ export interface AssistantWizardRouteDeps {
   setupPort?: number;
   setupAccess?: (c: Context) => Promise<boolean>;
   setupProjects?: () => readonly { id: string; name: string; path: string }[];
+  folderTrustDeps?: import("../external/assistant-start/folder-trust.js").FolderTrustDeps;
   readState?: (leadsRoot: string) => LeadwrightStateResult;
   runCli?: typeof runLeadwrightCli;
   runOperatorCli?: typeof runLeadwrightOperatorCli;

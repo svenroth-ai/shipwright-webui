@@ -84,6 +84,33 @@ async function fixture(over: Partial<AssistantWizardRouteDeps> = {}) {
 }
 
 describe("Leadwright setup through the private Tailscale HTTPS front", () => {
+  it("reports narrower Claude folder trust and discloses the root only on verified request", async () => { // @covers FR-01.73
+    const leadsRoot = path.resolve("synthetic-leads");
+    const trusted = { hasTrustDialogAccepted: true };
+    let projects = { [path.join(leadsRoot, "first", "work")]: trusted };
+    let assistants = { first: { status: "active" }, archived: { status: "archived" } };
+    const readFileSync = vi.fn(() => JSON.stringify({ projects }));
+    const state = vi.fn(() => ({ ok: true, state: { schemaVersion: 1, assistants } } as const));
+    const app = await fixture({ leadsRoot, folderTrustDeps: { readFileSync }, readState: state as AssistantWizardRouteDeps["readState"] });
+    const route = "/api/org/assistants/claude-trust";
+    try {
+      expect(await app.call(route, undefined, localBrowser)).toEqual({ status: 200, cache: "no-store", body: { state: "current_trusted" } });
+      expect(readFileSync).toHaveBeenCalledTimes(1);
+      assistants = { ...assistants, second: { status: "active" } };
+      expect((await app.call(route + "?guidance=1")).body).toEqual({ state: "partial", folder: leadsRoot });
+      projects = { [path.dirname(leadsRoot)]: trusted };
+      expect((await app.call(route + "?guidance=1")).body).toEqual({ state: "root_trusted" });
+      app.setOwner("second-owner@example.test");
+      expect((await app.call(route + "?guidance=1")).status).toBe(403);
+      expect((await app.call(route + "?guidance=1", undefined, { ...localBrowser, "x-shipwright-client": "other" })).status).toBe(403);
+      expect(readFileSync).toHaveBeenCalledTimes(3);
+      expect(state).toHaveBeenCalledTimes(2);
+      expect(app.runCli).not.toHaveBeenCalled();
+    } finally {
+      app.close();
+    }
+  });
+
   // @covers FR-01.73
   it("uses the production socket and Serve headers for owner status, setup and folder extensions", async () => {
     const app = await fixture();
