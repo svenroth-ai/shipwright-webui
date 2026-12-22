@@ -37,17 +37,24 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-22T20:26:32.448736+00:00",
+      "completed_at": "2026-12-22T21:28:13.373607+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": "structured",
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "46820142d94f5fa37e751ce28b22ae9790d20c82",
-      "reviewer_notes": "misfit verdicts: none. Every added or edited test I read in chat-reconnect-review.test.ts and chat-reconnect-holder.test.ts carries `@covers FR-01.86`; I had no git diff. All six changes are confirmed by reading at this pin, and I found no defect this commit introduces. (1) Registration: isStale is true only for a FILETIME from before the boot on a recorded pid, or, where the field is comparable, for two FILETIME values with a later running process. A reused pid alone, another format, a missing or unreadable time and a system without a comparable field all hold; the holder table covers these cases. (2) dropCandidate clears the staged mode and model unless the chat has a process; the loop guard and round_not_recorded paths do not call it for kept entries, so those keep their values. (3) The round is queued before flush is awaited, so a true result means it is on disk; a failed or hanging write returns false and nothing starts. A write that completes later only counts a roun […truncated]",
-      "payload_sha256": "9c25402101f1c4bab5df23799c59dd0c3ebc23696e117734d92a0b4201391017",
-      "payload_reviewed_commit": "46820142d94f5fa37e751ce28b22ae9790d20c82"
+      "reviewed_commit": "ceb7bfe382730ab0576eb41e96c5ac2f60ca217f",
+      "reviewer_notes": "misfit verdicts: server/src/chat/chat-argv.test.ts::is ok on the verified version, unverified above it, unsupported below the minimum or when unreadable::FR-01.86=accept. Reason: a rename, not a lost test. The test at server/src/chat/chat-argv.test.ts:107 still carries `// @covers FR-01.86`, its new title matches the verdicts in chat-cli-version.ts, and it still asserts all four outcomes; the changed expectation for a newer version follows from R-7. PIN: the corrected pin equals the branch head I had read from the repository (refs/heads/iterate/chat-stays-reachable and the worktree's HEAD log). UNCHANGED CODE: only partly confirmed, as in my previous reply. I have no git diff, so I cannot prove that no file under server/src, client/src or client/e2e changed since 46820142d. The version test, judgeCliVersion and the marker lines of the last fix in chat-restart-reconnect.ts were as reviewed there. The head commit ceb7bfe38 has a `feat(chat)` subject, so please check with `gi […truncated]",
+      "payload_sha256": "736e0904292f1b0b6d88d5682befce8ddb60e687108809a3d99403aeee220d2b",
+      "payload_reviewed_commit": "ceb7bfe382730ab0576eb41e96c5ac2f60ca217f",
+      "misfit_verdicts": [
+        {
+          "kind": "verdict",
+          "scope": "server/src/chat/chat-argv.test.ts::is ok on the verified version, unverified above it, unsupported below the minimum or when unreadable::FR-01.86",
+          "reason_code": "accept"
+        }
+      ]
     },
     "doubt": {
       "review_type": "doubt",
