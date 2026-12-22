@@ -136,3 +136,10 @@ At commit fb79878f8. The confirming code review found all six of its findings fi
 - R-16 (doubt 4): a message queued during a running turn does not end the scan for the running step.
 - R-17 (doubt 5): the 16 KiB stderr window is cut at the first whitespace when it was truncated, before redaction; the scheme-less pattern accepts a port.
 - Doubt 6, ACCEPTED: during an unanswered switch-off the row is marked busy, not settled; and when a task is taken away from the chat the record goes at once while the process is being killed. Both are windows of seconds, and in the second the row is no longer shown for a chat.
+
+## Visual Review and Finalization Round
+
+- **Two cosmetic defects seen in the first capture, fixed (56f00583b):** the Remote Control switch sat about 6 px above its label in the info panel; the composer's menus touched the viewport edge on the phone. Both are pinned by a class fence and a geometry assertion in the browser specs.
+- **Visual review:** ten screens on desktop and phone, approved; recaptured and approved again after the refresh with main.
+- **Confirming code review at 56f00583b:** one low finding, accepted and moved to the next unit: the helper `centre` in `client/e2e/flows/chat-remote.spec.ts` turns a missing bounding box into 0.
+- **Lost test links:** 21 tests that carried FR-01.86 were deleted or rewritten on purpose (microphone removed, link and address removed, step naming and compaction parsing changed). Each is recorded as `tag-misfit` in the run entry; the code reviewer judges each one.
