@@ -17,6 +17,17 @@ describe("composer measures", () => {
   });
 
   // @covers FR-01.86
+  it("send and stop stay at the bottom of the field row, also beside a field of several lines", () => {
+    expect(css).toMatch(/\.chat-field \{ display: flex; align-items: flex-end;/);
+    expect(css).not.toMatch(/\.chat-actions-end \{[^}]*align-self/);
+  });
+
+  // @covers FR-01.86
+  it("the user's bubble has corners of 10 px", () => {
+    expect(css).toMatch(/\.chat-bubble \{[^}]*border-radius: 10px;/);
+  });
+
+  // @covers FR-01.86
   it("the box has more air around the text than before, and menu items are 12 px", () => {
     expect(css).toMatch(/\.chat-box \{ display: grid; gap: 8px; padding: 10px 10px 8px 14px;/);
     expect(css).toMatch(/\.chat-menu-item \{[^}]*font-size: 12px;/);

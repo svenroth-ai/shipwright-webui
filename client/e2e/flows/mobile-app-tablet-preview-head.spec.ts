@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { cleanupBoard, seedBoard } from '../helpers/board-fixture';
 import { clearOfEdges, SIDE_INSET, TOP_INSET, BOTTOM_INSET } from '../helpers/safe-edge-geometry';
 import { sampleTabletHeader } from '../helpers/tablet-header-geometry';
+import { touchOf } from "../helpers/touch-area";
 
 for (const width of [768, 820, 888, 892]) test.describe(`Board search at ${width} touch with expanded navigation`, { tag: ['@FR-01.38'] }, () => {
   const viewport = { width, height: 1024 };
@@ -58,11 +59,23 @@ for (const width of [768, 820, 888, 892]) test.describe(`Board search at ${width
         head.getByTestId('create-menu-primary'), head.getByTestId('create-menu-caret'),
         head.getByRole('button', { name: 'Close search' })]) {
         await clearOfEdges(control, viewport.width, viewport.height, SIDE_INSET);
-        const box = (await control.boundingBox())!;
-        expect(box.width).toBeGreaterThanOrEqual(44);
-        expect(box.height).toBeGreaterThanOrEqual(44);
+        // drawn at the mouse size; in the narrow Preview header (4px gaps) the areas split at the midpoint, 40px wide
+        const touch = await touchOf(control);
+        expect(touch.areaW).toBeGreaterThanOrEqual(40);
+        expect(touch.areaH).toBeGreaterThanOrEqual(44);
         await control.tap({ trial: true });
       }
+      // a finger between two neighbours reaches one of them only: no touch area runs into the next
+      const overlaps = await head.locator('button:visible, a[href]:visible').evaluateAll((els) => {
+        const areas = els.map((el) => {
+          const r = el.getBoundingClientRect();
+          const before = getComputedStyle(el, '::before');
+          const w = before.content === 'none' ? r.width : Math.max(r.width, parseFloat(before.width) || 0);
+          return { id: el.getAttribute('data-testid') ?? '?', y: r.y + r.height / 2, left: r.x + r.width / 2 - w / 2, right: r.x + r.width / 2 + w / 2 };
+        }).sort((p, q) => p.left - q.left);
+        return areas.slice(1).flatMap((next, i) => (Math.abs(next.y - areas[i].y) < 20 && areas[i].right - next.left > 0.5 ? [`${areas[i].id} into ${next.id}: ${areas[i].right - next.left}`] : []));
+      });
+      expect(overlaps).toEqual([]);
       const picker = head.getByTestId('project-filter-dropdown');
       expect((await picker.locator('.truncate').boundingBox())!.width).toBeGreaterThanOrEqual(64);
       expect(await picker.evaluate(el => {

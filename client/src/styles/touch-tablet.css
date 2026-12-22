@@ -2,53 +2,79 @@
    TABLET DENSITY (touch, width 600px and up): a control is PAINTED at the size
    a mouse sees, and keeps an invisible touch area of at least 44px.
    Phone (data-width="compact") and mouse are not touched: every rule here keys on
-   html[data-input="touch"]:not([data-width="compact"]).
+   html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]).
 
+   The base it takes back from is styles/touch.css (16px fields, 44px halos).
    How the 44px survives (the shared mechanism, same pattern as the chat in chat.css):
    - buttons, links, tabs: the global transparent ::before halo of touch.css stays;
      this file only takes the painted size back to the mouse size.
-   - controls without that halo (tabs, segments, the switch): ONE vertical-only
-     ::after area, below (it never widens into a neighbour, never changes layout).
+   - tabs, segments and the switch get ONE vertical-only ::after area, below (never
+     wider than the control, no layout change). Tabs and segments that are buttons
+     also keep the halo; the ::after is what an input or a clipped one relies on.
    - stacked rows (file tree, outputs, artifacts): rows cannot keep a 44px area at a
      smaller pitch without covering their neighbours, so the row IS the touch area
      and its pitch is the compromise below. A decision for the operator.
    - text fields keep 16px (iOS zooms the page into a field below 16px) and their
-     44px height: a field cannot carry a pseudo-element.
+     44px height: a field cannot carry a pseudo-element. The ONE exception is the
+     chat's message field (mouse size, 14px): on iOS and iPadOS the focus zoom is
+     held off by maximum-scale=1 in the viewport meta while the field has the
+     focus (lib/iosViewport.ts). Fallback if a device still zooms: set the rule
+     below to 16px; the hook in ChatComposer is then unused.
    ============================================================================ */
 
 /* ── pills: Triage tiles, Inbox and Board filter pills ───────────────────── */
-html[data-input="touch"]:not([data-width="compact"]) .toggle-pill { height: 32px; }
-html[data-input="touch"]:not([data-width="compact"]) :is(.toggle-pill, .toggle-pill-count, .triage-tile) { font-size: 13px; }
+html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) .toggle-pill { height: 32px; }
+/* wrapped rows: 32px pills + 12px row gap = 44px pitch, so two rows' areas meet and never overlap */
+html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) .toggle-pills { row-gap: 12px; }
+/* below 1200px the Triage row scrolls sideways and clips at its padding box: room for the halo, nothing moves */
+html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) .triage-pills { padding-block: 6px; margin-block: -6px; }
+html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) :is(.toggle-pill, .toggle-pill-count, .triage-tile) { font-size: 13px; }
 
-/* ── page header tools: 36px like the mouse (the halo makes them 44px) ───── */
-html[data-input="touch"]:not([data-width="compact"]) .page-head :is(
-  [data-testid="project-filter-dropdown"], [data-testid="create-menu-cascade-trigger"], [data-testid="inbox-new-reminder"],
+/* ── title bar tools: 36px like the mouse (the halo makes them 44px) ─────── */
+html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) .page-head :is(button, a[href]):not(.sw-seg-item, .page-head-search-close, [data-testid="task-detail-back"], [data-testid="task-title-display"]) { height: 36px; min-height: 36px; }
+html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) .page-head :is(
   .tablet-board-filter, .triage-view-button, .page-head-search-toggle, [data-testid="plain-cascade-trigger"],
-  [data-testid="triage-legend-button"], [data-testid="triage-search-toggle"]
-) { height: 36px; min-height: 36px; }
-html[data-input="touch"]:not([data-width="compact"]) .page-head :is(
-  .tablet-board-filter, .triage-view-button, .page-head-search-toggle, [data-testid="plain-cascade-trigger"],
-  [data-testid="triage-legend-button"], [data-testid="triage-search-toggle"]
+  [data-testid="plain-claude-button"], [data-testid="triage-legend-button"], [data-testid="density-toggle"], [data-testid="page-back"],
+  [data-testid$="filter-trigger"], [data-testid$="filter-menu-trigger"], [data-testid$="filter-toggle"], [data-testid="board-lead-wait-toggle"],
+  [data-testid$="-search-toggle"], [data-testid$="-search-input-toggle"]
 ) { width: 36px; min-width: 36px; }
-html[data-input="touch"]:not([data-width="compact"]) .page-head [data-testid="project-filter-dropdown"] { font-size: 13px; }
-html[data-input="touch"]:not([data-width="compact"]) .page-head .page-head-search { height: 36px; }
+/* the split "New task" button: its wrapper takes the 36px too and stops clipping, so each half keeps the halo */
+html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) .page-head .btn-primary-split { height: 36px; overflow: visible; }
+html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) .page-head .btn-primary-split .bps-main { border-radius: var(--r-btn) 0 0 var(--r-btn); }
+html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) .page-head .btn-primary-split .bps-caret { border-radius: 0 var(--r-btn) var(--r-btn) 0; }
+/* a tool that has lost its label to a narrow or crowded bar is an icon tool too */
+html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) .page-head[data-single-row] [data-testid="preview-button"] { width: 36px; min-width: 36px; }
+html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) .page-head [data-testid="project-filter-dropdown"] { font-size: 13px; }
+/* shell.css clips the single-row picker (overflow: hidden); its label truncates by itself and the halo must not be cut */
+html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) .page-head[data-single-row] .page-head-lead > [data-testid="project-filter-dropdown"] { overflow: visible; }
+/* the lead clips at its padding box: give the 36px picker's halo 4px above and below without moving anything */
+html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) .page-head[data-single-row] .page-head-lead { padding-block: 4px; margin-block: -4px; }
+/* the search field stays 44px high: every text field keeps that height (frozen criterion) */
+/* narrow Preview header: 4px between the tools, so each area grows 2px per side and two meet at the midpoint */
+@container tablet-page-head (max-width: 680px) {
+  html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) .page-head[data-single-row]:has([data-testid="preview-button"]) :is(button, a[href])::before { width: max(100%, 40px); }
+}
 
 /* ── task header: chips and tabs ─────────────────────────────────────────── */
-html[data-input="touch"]:not([data-width="compact"]) [data-testid="task-detail-page"] [data-testid="project-chip-trigger"] { min-height: 24px; }
-html[data-input="touch"]:not([data-width="compact"]) [data-testid="mission-open-ships-log-header"] { height: 32px; min-height: 32px; }
-html[data-input="touch"]:not([data-width="compact"]) [data-testid="task-detail-menu-trigger"] { width: 32px; height: 32px; min-width: 32px; min-height: 32px; }
-html[data-input="touch"]:not([data-width="compact"]) :is([data-testid="mission-tab-mission"], [data-testid^="pane-tab-"]:not([data-testid="pane-tab-expand"])) { min-height: 32px; height: 32px; font-size: 13px; }
+html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) [data-testid="task-detail-page"] [data-testid="project-chip-trigger"] { min-height: 24px; }
+html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) [data-testid="task-detail-page"] :is([data-testid="mission-open-ships-log-header"], [data-testid="mission-open-ships-log"]) { height: 32px; min-height: 32px; }
+html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) [data-testid="task-detail-menu-trigger"] { width: 32px; height: 32px; min-width: 32px; min-height: 32px; }
+html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) :is(.mc-tab, [data-testid^="pane-tab-"]:not([data-testid="pane-tab-expand"])) { min-height: 32px; height: 32px; font-size: 13px; }
+
+/* the smaller chips sit closer to their neighbours: give each row of the header the room for a 44px area */
+html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) .task-head-sub { margin-top: 6px; row-gap: 16px; }
+html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) [data-testid="task-detail-header"] { padding-bottom: 10px; }
 
 /* ── segmented choices (Settings, dialogs, sheets) ───────────────────────── */
-html[data-input="touch"]:not([data-width="compact"]) .sw-seg-item:not(.board-view-switch *, .watcher-frame *) { min-height: 32px; font-size: 13px; line-height: 18px; }
+html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) .sw-seg-item:not(.board-view-switch *, .watcher-frame *) { min-height: 32px; font-size: 13px; line-height: 18px; }
 
 /* ── the one vertical-only touch area (44px tall, as wide as the control) ─── */
-html[data-input="touch"]:not([data-width="compact"]) :is(
-  [data-testid="mission-tab-mission"], [data-testid^="pane-tab-"]:not([data-testid="pane-tab-expand"]),
+html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) :is(
+  .mc-tab, [data-testid^="pane-tab-"]:not([data-testid="pane-tab-expand"]),
   .sw-seg-item:not(.board-view-switch *, .watcher-frame *)
 ) { position: relative; }
-html[data-input="touch"]:not([data-width="compact"]) :is(
-  [data-testid="mission-tab-mission"], [data-testid^="pane-tab-"]:not([data-testid="pane-tab-expand"]),
+html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) :is(
+  .mc-tab, [data-testid^="pane-tab-"]:not([data-testid="pane-tab-expand"]),
   .sw-seg-item:not(.board-view-switch *, .watcher-frame *),
   input.sw-switch[type="checkbox"]
 )::after {
@@ -56,17 +82,27 @@ html[data-input="touch"]:not([data-width="compact"]) :is(
 }
 
 /* ── switch: painted at the mouse size (36x22), 44px tall touch area ─────── */
-html[data-input="touch"]:not([data-width="compact"]) input.sw-switch[type="checkbox"] {
+html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) input.sw-switch[type="checkbox"] {
   --switch-width: 36px; --switch-height: 22px; --switch-thumb: 18px; --switch-inset: 1px; --switch-travel: 14px;
 }
-html[data-input="touch"]:not([data-width="compact"]) input.sw-switch[type="checkbox"]::after { left: -6px; right: -6px; }
-html[data-input="touch"]:not([data-width="compact"]) :is(.sw-switch-row, label:has(> input.sw-switch)) { min-height: 32px; padding-block: 4px; }
-html[data-input="touch"]:not([data-width="compact"]) .ft-foot { min-height: 32px; }
+html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) input.sw-switch[type="checkbox"]::after { left: -6px; right: -6px; }
+/* switch ROWS keep their 44px pitch (stacked rows: two areas must not overlap); only the switch is painted small */
+
+/* a role="switch" input also gets touch.css's halo ::before, whose transform pushes the unchecked knob off its track */
+html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) input.sw-switch[type="checkbox"]:not(:checked)::before { transform: none; }
 
 /* ── rows: file tree, outputs, artifacts. The row is the touch area. ─────── */
-html[data-input="touch"]:not([data-width="compact"]) .ft-node { min-height: 32px; }
-html[data-input="touch"]:not([data-width="compact"]) .ft-node::before { content: none; }
-html[data-input="touch"]:not([data-width="compact"]) .ft-more { width: 32px; height: 32px; }
-html[data-input="touch"]:not([data-width="compact"]) .ft-more::before { content: none; }
-html[data-input="touch"]:not([data-width="compact"]) .env-output { min-height: 32px; }
-html[data-input="touch"]:not([data-width="compact"]) .rec-node { min-height: 0; }
+html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) .ft-node { min-height: 32px; }
+html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) .ft-node::before { content: none; }
+html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) .ft-more { width: 32px; height: 32px; }
+html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) .ft-more::before { content: none; }
+html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) .env-output { min-height: 32px; }
+html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) .env-output::before { content: none; }
+html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) .rec-node { min-height: 0; }
+html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) .rec-node::before { content: none; }
+
+/* ── chat: the message field (the one exception to the 16px floor) ───────── */
+html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) .chat-pane .chat-input { font-size: 14px !important; }
+
+/* ── Info panel: the line under the Remote Control switch and its action ──── */
+html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) [data-testid="env-rc-note"] { font-size: 12px; }

@@ -27,7 +27,7 @@
 .chat-empty { margin: 8vh 0 0; text-align: center; color: var(--chat-muted); }
 .chat-row { padding: 6px 0 14px; min-width: 0; }
 .chat-row-user { display: flex; justify-content: flex-end; padding: 8px 0 12px; }
-.chat-bubble { max-width: min(80%, 620px); padding: 9px 14px; border: 1px solid var(--chat-line-strong); border-radius: 16px; background: var(--chat-bubble); color: var(--chat-ink); overflow-wrap: anywhere; }
+.chat-bubble { max-width: min(80%, 620px); padding: 9px 14px; border: 1px solid var(--chat-line-strong); border-radius: 10px; background: var(--chat-bubble); color: var(--chat-ink); overflow-wrap: anywhere; }
 .chat-bubble[data-queued] { border-style: dashed; } /* the dashed border marks the state; no opacity, the text keeps its contrast */
 .chat-user-text { white-space: pre-wrap; }
 .chat-user-link { color: var(--chat-link); text-decoration: underline; text-underline-offset: 3px; }
@@ -125,6 +125,7 @@ html[data-kbd-open] .chat-dock { padding-bottom: 8px; }
 .chat-box:focus-within { border-color: var(--chat-focus); box-shadow: 0 0 0 1px var(--chat-focus); }
 .chat-input { width: 100%; min-height: 36px; max-height: 200px; padding: 8px 0 2px; resize: none; overflow-y: auto; border: 0; outline: none; background: transparent; color: var(--chat-ink); font: inherit; font-size: 14px; line-height: 1.45; box-shadow: none; }
 .chat-input::placeholder { color: var(--chat-faint); opacity: 1; }
+/* align-items: flex-end keeps Send and Stop at the BOTTOM of the field row at every width and input kind (beside the last line) */
 .chat-field { display: flex; align-items: flex-end; gap: 6px; min-width: 0; }
 .chat-field > .chat-input { flex: 1 1 0; min-width: 0; }
 .chat-actions-end { display: flex; align-items: center; gap: 4px; flex-shrink: 0; padding-bottom: 2px; }

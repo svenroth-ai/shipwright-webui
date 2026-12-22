@@ -1,5 +1,6 @@
 /* ============================================================================
    TOUCH BASICS (FR-01.38) — only under (pointer: coarse); a mouse sees nothing.
+   On a tablet, styles/touch-tablet.css takes the PAINTED sizes back to the mouse size.
    ============================================================================ */
 
 /* Fields at 16px, so iOS does not zoom in on focus. Unlayered + !important on

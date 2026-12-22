@@ -11,6 +11,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
 import { ArrowUp, Plus, Square, X } from "lucide-react";
 
+import { useIosFocusZoomGuard } from "../../lib/iosViewport";
 import type { ChatCommand, ChatMeta, ChatMode } from "../../types/chatWire";
 import { ChatCommandMenu, optionId } from "./ChatCommandMenu";
 import { ChatChips } from "./ChatChips";
@@ -44,6 +45,7 @@ export function ChatComposer({ draft, meta, commands = [], ready, sending, onSen
   const area = useRef<HTMLTextAreaElement | null>(null);
   const files = useRef<HTMLInputElement | null>(null);
   const enterSends = useEnterSends();
+  const zoomGuard = useIosFocusZoomGuard(); // the field is 14px on a tablet (styles/touch-tablet.css)
   const status = meta?.status ?? "idle";
   const running = status === "running";
   const starting = status === "starting";
@@ -128,7 +130,8 @@ export function ChatComposer({ draft, meta, commands = [], ready, sending, onSen
             enterKeyHint={enterSends ? "send" : "enter"}
             onChange={(e) => draft.setText(e.target.value)}
             onKeyDown={onKeyDown}
-            onBlur={resetComp}
+            onFocus={zoomGuard.onFocus}
+            onBlur={() => { resetComp(); zoomGuard.onBlur(); }}
             onCompositionStart={() => { comp.current.open = true; }}
             onCompositionEnd={() => { comp.current.open = false; comp.current.justEnded = true; setTimeout(() => { comp.current.justEnded = false; }, 0); }}
             onPaste={onPaste}

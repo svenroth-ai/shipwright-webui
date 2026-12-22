@@ -10,6 +10,7 @@ import { test, expect } from "@playwright/test";
 import { cleanupBoard, seedBoard, type BoardFixture } from "../helpers/board-fixture";
 import { measure } from "../helpers/touch-measure";
 import { endsAboveTabBar, helpAboveControl, open, overflow, touchRules } from "../helpers/settings-measure";
+import { touchOf } from "../helpers/touch-area";
 
 const PHONE = { width: 390, height: 844 };
 const TABLET = { width: 820, height: 1180 };
@@ -218,9 +219,9 @@ test.describe("tablet", { tag: ["@FR-01.38"] }, () => {
     await open(page, "/settings/task-states");
     await page.getByTestId("task-state-add").click();
     const drawn = [page.getByTestId("task-state-add"), page.getByRole("button", { name: "Move up" }).first()];
-    for (const button of drawn) expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    for (const button of drawn) expect((await touchOf(button)).areaH).toBeGreaterThanOrEqual(44);
     await open(page, "/settings/stack-profiles");
-    expect((await page.getByTestId("stack-profiles-create-btn").boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect((await touchOf(page.getByTestId("stack-profiles-create-btn"))).areaH).toBeGreaterThanOrEqual(44);
     await open(page, "/settings/terminal");
     const select = page.getByTestId("settings-terminal-appearance-select");
     await expect(select).toHaveCSS("appearance", "none");

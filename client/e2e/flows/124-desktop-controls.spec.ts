@@ -11,6 +11,7 @@ import { expectControlContrast } from "../helpers/desktop-control-contrast";
 import { captureEach, captureVisible, expectOutlinedSelect, provideProjectModelDefaults } from "../helpers/desktop-control-screenshots";
 import { verifySettingsControls } from "../helpers/desktop-control-settings";
 import { capture, verifySegmentKeyboard, verifySwitchKeyboard, tabTo, expectTealFocus, verifySelectKeyboard, verifyWrappedSelect, provideBundledProfiles, verifyForcedColorSelect, verifyForcedColorFocus, openAssistantWakeEdit, verifyAssistantWakeSelects, verifyInitialAssistantApprover } from "../helpers/desktop-control-proof";
+import { touchOf } from "../helpers/touch-area";
 
 const leadsRoot = guardedLeadsRoot();
 
@@ -141,9 +142,9 @@ for (const viewport of [PHONE, TABLET, TABLET_WIDE, DESKTOP]) {
         if (touch) {
           const autonomy = fix.getByRole("radiogroup", { name: "Autonomy" });
           for (const name of ["Guided", "Autonomous"]) {
-            const size = await autonomy.getByRole("radio", { name, exact: true }).boundingBox();
-            expect(size?.height, `${name} hit height`).toBeGreaterThanOrEqual(44);
-            expect(size?.width, `${name} hit width`).toBeGreaterThanOrEqual(44);
+            const size = await touchOf(autonomy.getByRole("radio", { name, exact: true }));
+            expect(size.areaH, `${name} hit height`).toBeGreaterThanOrEqual(44);
+            expect(size.areaW, `${name} hit width`).toBeGreaterThanOrEqual(44);
           }
         }
         const tiers = fix.getByTestId("model-tier-override-fields");

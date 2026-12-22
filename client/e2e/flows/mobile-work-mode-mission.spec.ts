@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { cleanupTaskCwd, seedTask, type SeededTask } from "../helpers/fixtures";
+import { touchOf } from "../helpers/touch-area";
 
 // Split out of mobile-work-mode.spec.ts (iterate-2026-08-13-mission-mobile-visual,
 // bloat gate — the terminal work-mode scenario and this Mission-tabs scenario are
@@ -49,7 +50,7 @@ test.describe("Mobile work mode — Mission tabs", () => {
     await expect(shiplog).toHaveAttribute("href", "/projects");
     await expect(shiplog).not.toHaveAttribute("role", "tab");
     await expect(shiplog).toHaveText("Shiplog");
-    const shiplogBox = await shiplog.boundingBox();
-    expect(shiplogBox?.height).toBeGreaterThanOrEqual(44);
+    // a tablet draws it at the mouse size: what a finger meets is the box with its transparent area
+    expect((await touchOf(shiplog)).areaH).toBeGreaterThanOrEqual(44);
   });
 });
