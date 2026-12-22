@@ -1,0 +1,1 @@
+- (2026-12-22) review — never dictate a reviewer's JSON layout: ask for its standard output format with the full pin; a reply in a foreign layout is unrecordable and blocks every later record of that review type. [→ iterate-2026-12-22-chat-stays-reachable]
