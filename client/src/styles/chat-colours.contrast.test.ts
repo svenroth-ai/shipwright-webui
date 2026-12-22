@@ -64,6 +64,11 @@ describe.each(["dark", "light"] as const)("chat colours, %s", (appearance) => {
   });
 
   // @covers FR-01.86
+  it("a link in the user's own bubble reaches 4.5:1 against the bubble", () => {
+    expect(ratio(c("link"), c("bubble"))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  // @covers FR-01.86
   it("inline code, the permission preview and the error tint keep their text readable", () => {
     for (const g of GROUNDS) {
       const inline = c("inline", ground(g));

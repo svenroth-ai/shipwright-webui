@@ -30,6 +30,7 @@
 .chat-bubble { max-width: min(80%, 620px); padding: 9px 14px; border: 1px solid var(--chat-line-strong); border-radius: 16px; background: var(--chat-bubble); color: var(--chat-ink); overflow-wrap: anywhere; }
 .chat-bubble[data-queued] { border-style: dashed; } /* the dashed border marks the state; no opacity, the text keeps its contrast */
 .chat-user-text { white-space: pre-wrap; }
+.chat-user-link { color: var(--chat-link); text-decoration: underline; text-underline-offset: 3px; }
 .chat-queued { margin-top: 4px; font-size: 12px; color: var(--chat-muted); }
 .chat-text { color: var(--chat-body); overflow-wrap: anywhere; }
 .chat-text pre { max-width: 100%; overflow-x: auto; }

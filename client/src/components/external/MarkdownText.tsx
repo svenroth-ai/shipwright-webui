@@ -17,7 +17,7 @@ import ReactMarkdown, { defaultUrlTransform, type Options as MarkdownOptions } f
 import remarkGfm from "remark-gfm";
 import rehypeHighlight from "rehype-highlight";
 
-import { ChatImage, ChatMarkdownContext, ChatPre, ChatSourceContext } from "./chatMarkdown";
+import { ChatImage, ChatLink, ChatMarkdownContext, ChatPre, ChatSourceContext } from "./chatMarkdown";
 
 export { ChatMarkdownContext };
 import { MermaidRenderer } from "./SmartViewer/MermaidRenderer";
@@ -120,7 +120,7 @@ function InlineCode({ children, ...rest }: { children?: ReactNode }) {
   );
 }
 
-function MarkdownLink(props: { children?: ReactNode; href?: string }) {
+export function MarkdownLink(props: { children?: ReactNode; href?: string }) {
   const target = useFileTarget(props.href ?? "", true); // hooks stay unconditional: the branch below only picks the output
   if (props.href?.startsWith(AGENT_HREF_PREFIX)) return <AgentChip agentId={props.href.slice(AGENT_HREF_PREFIX.length)} label={childrenToString(props.children)} />;
   if (target) {
@@ -166,6 +166,7 @@ const COMPONENTS_FOR_CHAT = {
   },
   pre: ChatPre,
   img: ChatImage,
+  a: ChatLink,
 };
 
 export function MarkdownText({ text, tableWrap = false }: Props) {

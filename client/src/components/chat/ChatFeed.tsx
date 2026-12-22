@@ -25,6 +25,7 @@ import { ChatText } from "./ChatText";
 import { buildFeed, type FeedRow } from "./chatGroups";
 import { liveStep } from "./chatLiveStep";
 import type { ImagePreviews } from "./chatImages";
+import { UserText } from "./UserText";
 
 type User = Extract<ChatItem, { kind: "user" }>;
 
@@ -101,7 +102,7 @@ function UserBubble({ item, previews }: { item: User; previews: ImagePreviews })
           </div>
         )}
         {item.remote && <ChatRemoteLabel />}
-        {item.text !== "" && <div className="chat-user-text">{item.text}</div>}
+        {item.text !== "" && <UserText text={item.text} />}
         {item.queued && <div className="chat-queued" data-testid="chat-queued">Waiting for Claude to finish</div>}
       </div>
     </div>

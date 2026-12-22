@@ -113,7 +113,7 @@ export default defineConfig({
     {
       name: 'mobile-chromium',
       use: { ...devices['Pixel 5'] },
-      testMatch: /(90-phone-responsive|90b-phone-new-task-touch-safety|90c-phone-up-band-guard|mobile-work-mode(-mission)?|A20-mobile-visual-fixes|mobile-taskdetail-polish|board-toolbar-equal-height|triage-card-block-display|leadwright-observation|chat-pane|chat-field-after-send|chat-activity|chat-remote|chat-colours|chat-mission-tab|chat-terminal-handover|terminal-take-over)\.spec\.ts/,
+      testMatch: /(90-phone-responsive|90b-phone-new-task-touch-safety|90c-phone-up-band-guard|mobile-work-mode(-mission)?|A20-mobile-visual-fixes|mobile-taskdetail-polish|board-toolbar-equal-height|triage-card-block-display|leadwright-observation|chat-pane|chat-field-after-send|chat-links|chat-activity|chat-remote|chat-colours|chat-mission-tab|chat-terminal-handover|terminal-take-over)\.spec\.ts/,
     },
     // A00 — visual regression. Deterministic capture is the whole game: a
     // baseline that drifts is worse than no baseline, because it trains people to
