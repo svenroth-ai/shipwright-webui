@@ -11,12 +11,10 @@ import { ChatLiveRecord } from "./chat-live-record.js";
 import { ChatManager } from "./chat-manager.js";
 import { after, before, captureLog, finish, onDisk, pause, recordOf, server, uuidOf, world } from "./chat-reconnect-test-deps.js";
 import { sendAs } from "./chat-test-deps.js";
-
 let log: ReturnType<typeof captureLog>;
 beforeEach(() => { log = captureLog(); });
 const flagOf = (argv: string[], name: string) => argv[argv.indexOf(name) + 1];
 const TEN_MIN = 10 * 60_000;
-
 describe("permission mode and model", () => {
   it("come back with the chat, whatever the Settings default says", async () => { // @covers FR-01.86
     const { h, at } = world("t1");
