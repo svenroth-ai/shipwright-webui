@@ -13,6 +13,7 @@ function stub() {
   const state = { status: "idle" };
   const entry = {
     proc: null as unknown,
+    starting: null as unknown,
     session: { cmds, items: [] as { kind: string }[], meta: () => ({ status: state.status }), setStatus: (s: string) => { state.status = s; } },
   };
   return { cmds, state, items: entry.session.items, entry: entry as unknown as Entry & { proc: unknown } };
