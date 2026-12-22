@@ -73,6 +73,30 @@
    "files": [
     "client/src/components/external/TaskCard.tsx"
    ]
+  },
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.86",
+   "new_text": "Given the message field on a tablet or a computer, when the user presses Enter, then the message is sent, and Shift and Enter insert a line break; given a phone-sized screen with a touch keyboard, when the user presses Enter, then a line break is inserted and the send button sends.",
+   "files": [
+    "client/src/components/chat/ChatComposer.tsx"
+   ]
+  },
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.86",
+   "new_text": "Given the message box on a touch device, when it is shown, then the send button, the plus button and the model and mode pills look the same size as with a mouse, and each still reacts to a touch within 44 pixels.",
+   "files": [
+    "client/src/styles/chat.css"
+   ]
+  },
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.86",
+   "new_text": "Given a chat before its first message, when the model pill is shown and Claude has reported its default model in any chat since the Command Center started, then the pill names that model with family and version instead of the word Default; and when it is not yet known, then the pill says Default.",
+   "files": [
+    "client/src/components/chat/ChatChips.tsx"
+   ]
   }
  ]
 }
