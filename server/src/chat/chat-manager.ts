@@ -45,11 +45,13 @@ export class ChatManager {
   /** Remote Control of every chat: wish and state live in this store, beside the entries (chat-remote.ts). */
   readonly remote: ChatRemote;
   /** The log line (and record) of every child start and end (chat-lifecycle.ts). */
-  readonly lifecycle = new ChatLifecycle();
+  readonly lifecycle: ChatLifecycle;
   private readonly child: ChildCallbacks;
 
   constructor(private readonly deps: ChatDeps) {
     this.remote = new ChatRemote(() => deps.now());
+    this.lifecycle = new ChatLifecycle((id) => this.remote.wishOf(id));
+    this.remote.onWishChange = () => this.lifecycle.wishesChanged();
     this.ownExit = new OwnExitLedger(deps);
     this.child = childCallbacks({ now: () => deps.now(), remote: this.remote, lifecycle: this.lifecycle, recordExit: (id) => this.ownExit.record(id), kill: (e) => this.kill(e), discard: (e) => this.discard(e) });
     this.reaper = new IdleReaper(() => this.entries.values(), () => deps.now(), deps.idleMs, killEntry, (id, reason) => this.endTask(id, reason), (id) => takenReasonOf(deps, id));
@@ -254,6 +256,7 @@ export class ChatManager {
   endTask(taskId: string, reason: ChatEndReason): void {
     this.hints.note(taskId, reason);
     this.remote.endTask(taskId, reason);
+    if (reason !== "server_shutdown") this.lifecycle.forget(taskId);
     const e = this.entries.get(taskId);
     if (!e) return;
     e.remoteStart = undefined;
@@ -269,6 +272,7 @@ export class ChatManager {
   private kill(e: Entry): void { killEntry(e); }
 
   killAll(): void {
+    this.lifecycle.close(); // the record stays: it is what ran when the server went away
     this.endAll("server_shutdown");
     this.reaper.stop();
   }

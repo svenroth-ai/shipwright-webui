@@ -1,0 +1,120 @@
+/*
+ * chat-live-record.test.ts — the durable record of the chats with a running process
+ * (FR-01.86, iterate-2026-12-22-chat-stays-reachable, R-1 and R-3).
+ */
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { describe, expect, it, vi } from "vitest";
+
+import { initLine } from "./chat-fake-child.js";
+import { ChatLiveRecord, liveRecordFile } from "./chat-live-record.js";
+import { ChatManager } from "./chat-manager.js";
+import { harness, sendAs } from "./chat-test-deps.js";
+
+const file = () => liveRecordFile(mkdtempSync(path.join(os.tmpdir(), "chat-live-")), 3847);
+const on = { wish: true, own: null };
+
+function setup(graceMs = 20) {
+  vi.spyOn(console, "log").mockImplementation(() => undefined);
+  const h = harness();
+  const at = file();
+  const record = new ChatLiveRecord(at);
+  const mgr = new ChatManager(h.deps);
+  mgr.lifecycle.use(record, graceMs);
+  /** What a freshly started server would read. */
+  const stored = async () => { await record.flush(); return Object.fromEntries(new ChatLiveRecord(at).readAll()); };
+  const say = () => sendAs(mgr, "t1", { type: "send", text: "hi" });
+  return { h, at, record, mgr, stored, say };
+}
+
+describe("the file", () => {
+  it("round-trips through a fresh reader, one file per server port", async () => { // @covers FR-01.86
+    const at = file();
+    expect(path.basename(at)).toBe("chat-live-3847.json");
+    const a = new ChatLiveRecord(at);
+    a.add("t1", { wish: true, own: null });
+    a.add("t2", { wish: false, own: false });
+    a.setWish("t2", { wish: true, own: true });
+    a.setWish("t9", on); // not recorded: a wish change adds nothing
+    a.add("t3", on);
+    a.remove("t3");
+    await a.flush();
+    expect(Object.fromEntries(new ChatLiveRecord(at).readAll())).toEqual({ t1: { wish: true, own: null }, t2: { wish: true, own: true } });
+  });
+
+  it.each(["", "{torn", "[]", "null", '{"schemaVersion":2,"chats":{"t1":{"wish":true,"own":null}}}', '{"schemaVersion":1,"chats":[1]}', '{"schemaVersion":1,"chats":{"t1":{"wish":"yes","own":null}}}'])("reads %j as empty and can be written again", async (text) => { // @covers FR-01.86
+    const at = file();
+    writeFileSync(at, text);
+    const r = new ChatLiveRecord(at);
+    expect(r.readAll().size).toBe(0);
+    r.add("t1", on);
+    await r.flush();
+    expect([...new ChatLiveRecord(at).readAll().keys()]).toEqual(["t1"]);
+  });
+
+  it("a missing file reads as empty, and a failed write is logged and breaks nothing", async () => { // @covers FR-01.86
+    const at = file();
+    expect(new ChatLiveRecord(at).readAll().size).toBe(0);
+    writeFileSync(at + ".blocker", "");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const r = new ChatLiveRecord(path.join(at + ".blocker", "x.json"));
+    expect(() => r.add("t1", on)).not.toThrow();
+    await r.flush();
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+  });
+});
+
+describe("what the manager writes", () => {
+  it("adds a started chat with its wish and follows a change of it", async () => { // @covers FR-01.86
+    const s = setup();
+    await s.say();
+    expect(await s.stored()).toEqual({ t1: { wish: false, own: null } });
+    s.mgr.remote.set("t1", true);
+    expect(await s.stored()).toEqual({ t1: { wish: true, own: true } });
+    s.mgr.remote.settingSaved(false); // clears every own choice
+    expect(await s.stored()).toEqual({ t1: { wish: false, own: null } });
+    s.mgr.remote.settingSaved(true);
+    expect(await s.stored()).toEqual({ t1: { wish: true, own: null } });
+    s.mgr.killAll();
+  });
+
+  it.each(["stopped", "idle_timeout", "made_room", "view_switched", "task_closed", "task_taken"] as const)("removes it when the server ends the chat as %s", async (reason) => { // @covers FR-01.86
+    const s = setup();
+    await s.say();
+    s.mgr.endTask("t1", reason);
+    expect(await s.stored()).toEqual({});
+  });
+
+  it("removes a process that ended by itself, only after the grace a dying server needs", async () => { // @covers FR-01.86
+    const s = setup(40);
+    await s.say();
+    s.h.children[0]!.line(initLine());
+    s.h.children[0]!.emitExit(1);
+    expect(Object.keys(await s.stored())).toEqual(["t1"]);
+    await new Promise((r) => setTimeout(r, 80));
+    expect(await s.stored()).toEqual({});
+  });
+
+  it("keeps the entry when the server shuts down, also for exits seen during the shutdown", async () => { // @covers FR-01.86
+    const s = setup(10);
+    await s.say();
+    s.h.children[0]!.emitExit(null, "SIGINT"); // the console signal reaches the child before the server is gone
+    s.mgr.killAll();
+    await new Promise((r) => setTimeout(r, 40));
+    expect(Object.keys(await s.stored())).toEqual(["t1"]);
+    const t = setup();
+    await t.say();
+    t.mgr.killAll();
+    expect(Object.keys(await t.stored())).toEqual(["t1"]);
+  });
+
+  it("writes nothing for a spawn that fails", async () => { // @covers FR-01.86
+    const s = setup();
+    s.h.deps.spawn = () => { throw new Error("spawn ENOENT"); };
+    expect((await s.say())?.code).toBe("spawn_failed");
+    await s.record.flush();
+    expect(() => readFileSync(s.at)).toThrow();
+  });
+});

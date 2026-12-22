@@ -29,6 +29,7 @@ import { chooseCli } from "./chat-cli.js";
 import { realCwdOf } from "./chat-checks.js";
 import type { ChatDeps } from "./chat-deps.js";
 import { chatMaxProcesses, DEFAULT_CHAT_IDLE_TIMEOUT_MS } from "./chat-limits.js";
+import { ChatLiveRecord, liveRecordFile } from "./chat-live-record.js";
 import { ChatManager } from "./chat-manager.js";
 import { realSpawn } from "./chat-process.js";
 import { installChatRuntime } from "./chat-registry.js";
@@ -91,6 +92,7 @@ export function wireChat(w: ChatWiringDeps): ChatManager {
   };
   const manager = new ChatManager(deps);
   remoteStore = manager.remote;
+  manager.lifecycle.use(new ChatLiveRecord(liveRecordFile(w.config.registryDir, w.config.port)));
   void readSettings().catch(() => undefined); // primed at boot (the gate's setting and the store's); a read that failed once is repaired by the next successful one
   const setting = async () => (await readSettings()).taskView;
   const audit = sharedOperatorRouteAudit(w.config.registryDir);
