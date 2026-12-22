@@ -115,22 +115,25 @@ test.describe("Spec 79 — v0.8.2 polish smoke", () => {
     }
   });
 
-  test("AC-4: paste-image roundtrip wall-clock < 1500 ms (Hono + fs against a real cwd)", async ({
+  test("AC-4: paste-image roundtrip wall-clock < 1500 ms (Hono + fs against a real cwd)", { tag: ["@FR-01.29"] }, async ({
     request,
   }) => {
     const cwd = await makeTaskCwd();
     const taskId = await createTask(request, cwd, "ac4-latency");
     try {
-      // Plant a few existing pasted images so prune actually has work
-      // to do — the pre-fix sequential fs.stat cascade was the
-      // primary tail. We seed 6 files; default keepLast is 20 so the
-      // prune walks all 6 + the new 7th, all in parallel after AC-4.
-      const pastesDir = path.join(cwd, ".shipwright-webui", "pastes");
-      await fs.mkdir(pastesDir, { recursive: true });
-      const png = Buffer.from([
-        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
-        0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
-      ]);
+      // A non-shared project pastes into its central data folder (<registryDir>/projects/<projectId>/pastes).
+      // A first paste reveals it; we plant 6 older images there so prune has real work (the pre-fix
+      // sequential fs.stat cascade was the tail); 8 files stay below the default keepLast of 20.
+      const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52]);
+      const paste = () =>
+        request.post(`/api/terminal/${taskId}/paste-image`, {
+          multipart: {
+            image: { name: "smoke.png", mimeType: "image/png", buffer: png },
+          },
+        });
+      const warmup = await paste();
+      expect(warmup.ok()).toBeTruthy();
+      const pastesDir = path.dirname(((await warmup.json()) as { path: string }).path);
       for (let i = 0; i < 6; i++) {
         await fs.writeFile(
           path.join(pastesDir, `img-${1700000000000 + i}-deadbeef.png`),
@@ -139,18 +142,7 @@ test.describe("Spec 79 — v0.8.2 polish smoke", () => {
       }
 
       const t0 = Date.now();
-      const res = await request.post(
-        `/api/terminal/${taskId}/paste-image`,
-        {
-          multipart: {
-            image: {
-              name: "smoke.png",
-              mimeType: "image/png",
-              buffer: png,
-            },
-          },
-        },
-      );
+      const res = await paste();
       const wallMs = Date.now() - t0;
 
       expect(res.ok()).toBeTruthy();
@@ -159,7 +151,10 @@ test.describe("Spec 79 — v0.8.2 polish smoke", () => {
         kind: string;
       };
       expect(body.kind).toBe("png");
-      expect(body.path).toContain(path.join(".shipwright-webui", "pastes"));
+      expect(body.path).toContain(
+        path.join("projects", project.projectId, "pastes"),
+      );
+      expect(path.dirname(body.path)).toBe(pastesDir);
 
       // The user-reported regression was ~5 s. Any value below 1500 ms
       // is a clear win and matches the AC-4 budget. Loopback POST + fs

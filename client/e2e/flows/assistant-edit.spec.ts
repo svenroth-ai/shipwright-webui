@@ -87,7 +87,7 @@ test.describe("Assistant page Edit dialogs (assistant-sessions WU 9B)", () => {
     });
     await page.goto("/org/assistants/planner");
     const settings = page.getByTestId("assistant-settings");
-    await expect(settings.getByRole("button", { name: /^Edit / })).toHaveCount(6);
+    await expect(settings.getByRole("button", { name: /^Edit / })).toHaveCount(7);
     await expect(page.getByTestId("assistant-skill-edit")).toBeEnabled();
     await page.getByTestId("assistant-stage-acts").click();
     await expect(page.getByTestId("assistant-stage-confirm")).toContainText("act on its own");

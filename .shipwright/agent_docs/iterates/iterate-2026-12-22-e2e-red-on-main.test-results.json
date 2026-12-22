@@ -1,0 +1,108 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-22-e2e-red-on-main",
+    "date": "2026-12-22",
+    "unit": {
+      "status": "passed",
+      "passed": 9,
+      "skipped": 0,
+      "total": 9
+    },
+    "integration": {
+      "status": "not_run"
+    },
+    "pgtap": {
+      "status": "not_run"
+    },
+    "e2e": {
+      "status": "partial",
+      "passed": 119,
+      "skipped": 3,
+      "total": 122
+    },
+    "design_fidelity": {
+      "status": "not_run"
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "Settings at tablet width: a short drop-down stays at the right end of its row although the scroll body reserves a scrollbar gutter (FR-01.38.AC93)",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/design-check-settings.spec.ts, client/src/test/settings-design-check.test.ts (PASSED)"
+        },
+        {
+          "behavior": "Settings: navigation and card are centred together, measured without the reserved gutter; no layout jump",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/design-check-settings.spec.ts, client/e2e/flows/settings-no-layout-jump.spec.ts (PASSED)"
+        },
+        {
+          "behavior": "Test harness proxy sends x-forwarded-for like the real dev proxy: a local browser sees ignored files, a proxied caller is still treated as remote",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/70-i-tree-file-routes.spec.ts, client/e2e/flows/124-desktop-controls.spec.ts (PASSED)"
+        },
+        {
+          "behavior": "Pasted images land in the project's central data folder",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/79-v0.8.2-polish-smoke.spec.ts (PASSED)"
+        },
+        {
+          "behavior": "Assistant settings: every setting has a keyboard-reachable Edit, including Reports to",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/assistant-edit.spec.ts (PASSED)"
+        },
+        {
+          "behavior": "Assistant page and org chart: panel and card colours with readable contrast",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/assistant-skill-overview.spec.ts, client/e2e/flows/org-chart-archived.spec.ts (PASSED)"
+        },
+        {
+          "behavior": "Inbox assistant detail names the assistant with a readable link on the dark form surface",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/125-polish-chips-menus.spec.ts (PASSED)"
+        },
+        {
+          "behavior": "Reports-to dialog uses the light form surface at four widths",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/reporting-output-review.spec.ts (PASSED)"
+        },
+        {
+          "behavior": "A malformed agent id is refused (400), a dot-segment id is refused before the route (404 Not found)",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/M4-mission-agents-window.spec.ts (PASSED)"
+        },
+        {
+          "behavior": "Proposal window: keyboard focus order including Check original",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/org-page.decisions-proposed-entry-view.spec.ts (PASSED)"
+        }
+      ],
+      "counts": {
+        "testable": 10,
+        "tested": 10,
+        "untestable": 0,
+        "untested_testable": 0
+      }
+    },
+    "surface_verification": {
+      "surface": "web",
+      "runner": "npm.cmd --prefix client run test:e2e:chromium -- e2e/flows/70-i-tree-file-routes.spec.ts e2e/flows/124-desktop-controls.spec.ts e2e/flows/125-polish-chips-menus.spec.ts e2e/flows/79-v0.8.2-polish-smoke.spec.ts e2e/flows/M4-mission-agents-window.spec.ts e2e/flows/assistant-edit.spec.ts e2e/flows/assistant-skill-overview.spec.ts e2e/flows/design-check-settings.spec.ts e2e/flows/settings-no-layout-jump.spec.ts e2e/flows/org-chart-archived.spec.ts e2e/flows/org-page.decisions-proposed-entry-view.spec.ts e2e/flows/reporting-output-review.spec.ts e2e/flows/mission-decisions-drops.spec.ts",
+      "exit_code": 0,
+      "tests_run": 119,
+      "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\e2e-red-on-main\\.shipwright\\runs\\iterate-2026-12-22-e2e-red-on-main\\surface_verification.log",
+      "timestamp": "2026-12-22T02:40:58.964Z",
+      "attempts": 1
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-22-e2e-red-on-main",
+    "commit": "bf9330e89ed5e69e3a0bf73db584b57bb136eb8d",
+    "dirty": false,
+    "base": null,
+    "release": null
+  }
+}

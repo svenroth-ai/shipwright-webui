@@ -1,0 +1,44 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-22-e2e-red-on-main",
+    "revision": "7458029e9024cea0c5f7039a8795ccf917fb9023d2571d1a87fc5ab8511055a2",
+    "screens": [
+      {
+        "id": "settings-reminder-mail",
+        "route": "/settings/reminder-mail",
+        "state": "Settings, Reminder mail: switch and the short time drop-down at the right end of their rows",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "0a6363cc935976dc4ea5afd2590ffdfeaaaaa448efdb75f1327d041716417166",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "95ed026e53e0b464a745cc2858c46ce599a1c420d2f1d589297942b8fdca4466",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "36b8fad26e2ea6fe251b5d1fc037f203de7530c84a88af30b1c90b79b9e1e267",
+    "verdict": "approve",
+    "scope": "The only application change is the settings-cards.css container query (inline rows stack at max-width 380px, was 400px); the rest is browser tests. Reminder mail has inline switches, a short select and a long select, so this rule affects it. Desktop shows the inline arm, phone the compact arm the rule excludes. The 820px state is not pictured; per the caller it is covered by design-check-settings.spec.ts.",
+    "screens": {
+      "settings-reminder-mail": {
+        "desktop": {
+          "layout": "Settings with Reminder mail active, nav left, card right. Both switches sit at the right end of their rows; the 08:00 time select sits at the right beside its label and help text; the long What to send select shows its whole value inline; text fields fill the card. Nothing is clipped, overlapping or overflowing sideways. The card goes on below the fold (SMTP server), which is normal scrolling.",
+          "usability": "Labels and help text are legible on the white card over the photo. Each control sits beside its label and is reachable. The page has no single primary action; switches and select triggers are full size and easy to hit."
+        },
+        "phone": {
+          "layout": "Compact layout: back-arrow title bar, bottom tab bar (More active). Rows stack the label above a full-width control; the switch stays at the right. The long What to send value wraps to two lines inside its field without clipping. No sideways overflow. Daily summary time starts at the bottom edge and is reached by scrolling. The changed rule excludes the compact layout, and the view matches that.",
+          "usability": "Text is legible at phone size. The switch and full-width fields are large enough to tap. The tab bar covers no control needed in this view, and the back button is reachable at top left."
+        }
+      }
+    }
+  }
+}

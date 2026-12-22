@@ -151,8 +151,13 @@ test.describe("M4 - Agents window", () => {
     await expect(panel).not.toContainText("delivered to you");
     await expect(panel.getByTestId("subrunner-no-report")).toBeVisible();
 
-    // A malformed id is refused by the real route.
-    const bad = await request.get(`/api/external/tasks/${taskId}/subagents/..%2Fx/transcript`);
+    // A malformed id is refused by the real route (400 "Invalid agent id").
+    const bad = await request.get(`/api/external/tasks/${taskId}/subagents/bad!id/transcript`);
     expect(bad.status()).toBe(400);
+    // A dot-leading id never reaches the route: the static delivery blocks any dot segment first (404).
+    const dot = await request.get(`/api/external/tasks/${taskId}/subagents/..%2Fx/transcript`);
+    expect(dot.status()).toBe(404);
+    // ... and it is that refusal, not "Task not found" from the route (the task exists).
+    expect((await dot.json()).error).toBe("Not found");
   });
 });

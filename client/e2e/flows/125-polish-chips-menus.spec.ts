@@ -295,7 +295,7 @@ for (const viewport of [PHONE, TABLET, TABLET_WIDE, DESKTOP]) {
       await page.goto("/inbox");
       await page.getByTestId("inbox-assistant-item-title-item-1").click();
       const link = page.getByTestId("inbox-assistant-item-detail-item-1").getByRole("link", { name: "Release writer" });
-      await expect(link).toHaveCSS("color", "rgb(11, 99, 85)");
+      await expect(link).toHaveCSS("color", "rgb(145, 215, 203)"); // --link of the dark Leadwright form surface (leadwright-forms.css)
       await shot(page, "inbox-detail");
     });
   });
