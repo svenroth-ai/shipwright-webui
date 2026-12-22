@@ -50,11 +50,11 @@ async function assertColours(page: Page, mode: Mode, phone: boolean): Promise<vo
   expect(await page.locator(".chat-text th").first().evaluate((el) => getComputedStyle(el).color)).toBe(printed(t.ink));
   expect(await page.locator(".chat-text h2").first().evaluate((el) => getComputedStyle(el).borderBottomColor)).toBe(printed(t["line-strong"]));
   expect(await page.locator(".chat-text h6").first().evaluate((el) => getComputedStyle(el).color)).toBe(printed(t.muted));
-  // the draft's marks: no dot, no arrow on the pills, 20 px icons in 32 px targets (44 px on touch)
+  // the draft's marks: no dot, no arrow on the pills, 20 px icons in 32 px buttons (painted 32 px on touch too; the 44 px target is an invisible hit area)
   await expect(page.locator(".chat-dot, .chat-act-dot")).toHaveCount(0);
   for (const id of ["chat-chip-model", "chat-chip-mode"]) await expect(page.getByTestId(id).locator("svg")).toHaveCount(0);
   const attach = await page.getByTestId("chat-attach").boundingBox();
-  const side = phone ? 44 : 32;
+  const side = 32;
   expect(attach && Math.abs(attach.width - side) <= 1 && Math.abs(attach.height - side) <= 1).toBe(true);
   expect(await page.getByTestId("chat-attach").locator("svg").evaluate((el) => el.getBoundingClientRect().width)).toBe(20);
 }
@@ -103,7 +103,7 @@ for (const mode of ["dark", "light"] as const) {
         const ok = await allow.boundingBox();
         expect(deny && ok && deny.height === 44 && ok.height === 44 && Math.abs(ok.x - (deny.x + deny.width) - 12) <= 1).toBe(true);
         const send = await page.getByTestId("chat-send").boundingBox();
-        expect(send && Math.abs(send.height - (phone ? 44 : 32)) <= 1).toBe(true);
+        expect(send && Math.abs(send.height - 32) <= 1).toBe(true);
       });
     });
   });

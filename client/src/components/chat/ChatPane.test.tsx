@@ -267,12 +267,17 @@ describe("layout fences (AC-12)", () => {
   });
 
   // @covers FR-01.86
-  it("feed and field sit in a reading column of at most 700 px, controls are 44 px on touch, and the sheet uses tokens only", () => {
+  it("feed and field sit in a reading column of at most 700 px, touch targets are 44 px (painted at the mouse size, hit area invisible), and the sheet uses tokens only", () => {
     expect(css).toMatch(/\.markdown-body \.chat-codeblock > pre code\.hljs \{[^}]*background: transparent/);
     expect(css).toMatch(/\.markdown-body \.chat-codeblock > pre \{ margin: 0; padding: 12px;[^}]*background: transparent/); // beats `.markdown-body pre` // one dark block, no inner band
     expect(css).toMatch(/\.chat-column \{[^}]*max-width: 700px/);
     expect(css).toMatch(/\.chat-dock > \* \{[^}]*max-width: 700px/);
-    expect(css).toMatch(/@media \(max-width: 640px\), \(pointer: coarse\) \{[\s\S]*\.chat-icon-btn \{ width: 44px; height: 44px; \}/);
+    const touch = css.slice(css.indexOf("@media (max-width: 640px), (pointer: coarse) {"));
+    expect(touch).toMatch(/\.chat-icon-btn::after, \.chat-send::after, \.chat-stop::after \{[^}]*height: 44px/);
+    expect(touch).toMatch(/\.chat-chip::after \{[^}]*top: -6px; bottom: -6px/);
+    expect(touch).toMatch(/\.chat-icon-btn, \.chat-chip, \.chat-send, \.chat-stop \{ position: relative; \}/);
+    // painted size is the mouse size on touch: no width/height of 44 px on the four controls
+    expect(touch.split("\n").filter((l) => /^\s*\.chat-(icon-btn|chip|send|stop)\b[^:]*\{[^}]*(width|height): 44px/.test(l))).toEqual([]);
     expect(css.replace(/\/\*[\s\S]*?\*\//g, "")).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     const sizes = Array.from(css.matchAll(/font-size: (\d+)px/g)).map((m) => m[1]);
     for (const s of sizes) expect(["12", "14", "16"]).toContain(s);

@@ -19,6 +19,7 @@ import { IMAGE_ACCEPT } from "./chatImages";
 import type { ChatDraft } from "./useChatDraft";
 import { pickedText } from "./slashSuggest";
 import { useSlashSuggest } from "./useSlashSuggest";
+import { useEnterSends } from "./useMediaQuery";
 
 export const START_CANCEL_AFTER_MS = 10_000;
 const MAX_FIELD_PX = 200;
@@ -39,22 +40,10 @@ interface Props {
   onMode: (mode: ChatMode) => void;
 }
 
-function useCoarsePointer(): boolean {
-  const [coarse, setCoarse] = useState(() => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches);
-  useEffect(() => {
-    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
-    const mq = window.matchMedia("(pointer: coarse)");
-    const on = (): void => setCoarse(mq.matches);
-    mq.addEventListener?.("change", on);
-    return () => mq.removeEventListener?.("change", on);
-  }, []);
-  return coarse;
-}
-
 export function ChatComposer({ draft, meta, commands = [], ready, sending, onSend, onStop, onCancelStart, onModel, onMode }: Props) {
   const area = useRef<HTMLTextAreaElement | null>(null);
   const files = useRef<HTMLInputElement | null>(null);
-  const coarse = useCoarsePointer();
+  const enterSends = useEnterSends();
   const status = meta?.status ?? "idle";
   const running = status === "running";
   const starting = status === "starting";
@@ -92,7 +81,7 @@ export function ChatComposer({ draft, meta, commands = [], ready, sending, onSen
       if ((e.key === "Enter" || (e.key === "Tab" && !e.shiftKey)) && chosen) { e.preventDefault(); pick(chosen); return; }
       if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); slash.dismiss(); return; }
     }
-    if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing || coarse) return;
+    if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing || !enterSends) return;
     e.preventDefault();
     if (canSend) onSend();
   };
@@ -128,7 +117,7 @@ export function ChatComposer({ draft, meta, commands = [], ready, sending, onSen
             aria-label="Message Claude"
             aria-autocomplete="list"
             {...(slash.open ? { "aria-controls": listId, "aria-activedescendant": optionId(listId, slash.active) } : {})}
-            enterKeyHint={coarse ? "enter" : "send"}
+            enterKeyHint={enterSends ? "send" : "enter"}
             onChange={(e) => draft.setText(e.target.value)}
             onKeyDown={onKeyDown}
             onPaste={onPaste}

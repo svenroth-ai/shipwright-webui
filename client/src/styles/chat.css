@@ -185,11 +185,12 @@ html[data-kbd-open] .chat-dock { padding-bottom: 8px; }
 .chat-code-copy[data-state="failed"] { color: var(--chat-err); }
 .chat-code-copy:focus-visible { outline: 2px solid var(--chat-code-ink); outline-offset: -2px; }
 
-/* ── touch / phone: every control is at least 44 px ── */
+/* ── touch / phone: every target is at least 44 px; the composer row's controls (plus, send, stop, the two pills) PAINT at the mouse size and
+   keep the 44 px target through an invisible hit area (O-2). The pills extend vertically only, so neighbouring pills do not overlap. ── */
 @media (max-width: 640px), (pointer: coarse) {
-  .chat-icon-btn { width: 44px; height: 44px; }
-  .chat-chip { min-height: 44px; padding: 0 10px; }
-  .chat-send, .chat-stop { min-width: 44px; height: 44px; }
+  .chat-icon-btn, .chat-chip, .chat-send, .chat-stop { position: relative; }
+  .chat-icon-btn::after, .chat-send::after, .chat-stop::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: 44px; transform: translate(-50%, -50%); }
+  .chat-chip::after { content: ""; position: absolute; left: 0; right: 0; top: -6px; bottom: -6px; }
   .chat-opt, .chat-other, .chat-menu-item, .chat-notice-btn, .chat-cmd { min-height: 44px; }
   .chat-notice-x { width: 44px; height: 44px; }
   .chat-act-line, .chat-step-btn { min-height: 44px; }

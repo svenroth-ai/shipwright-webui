@@ -21,7 +21,7 @@ const input = () => screen.getByTestId("chat-input") as HTMLTextAreaElement;
 const type = (text: string) => fireEvent.change(input(), { target: { value: text } });
 const key = (k: string, init: Record<string, unknown> = {}) => fireEvent.keyDown(input(), { key: k, ...init });
 const names = () => screen.queryAllByTestId("chat-command-name").map((n) => n.textContent);
-const coarse = (on: boolean) => { window.matchMedia = ((q: string) => ({ matches: on && q.includes("coarse"), media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as never; };
+const coarse = (on: boolean, phone = true) => { window.matchMedia = ((q: string) => ({ matches: on && (q.includes("coarse") || (phone && q.includes("max-width: 640px"))), media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as never; };
 
 beforeEach(() => coarse(false));
 afterEach(() => vi.restoreAllMocks());

@@ -1,0 +1,78 @@
+/*
+ * chat-touch.spec.ts - the chat on touch devices (FR-01.86 unit 3a: O-2 control sizes, O-4 Enter) in a real browser on the isolated
+ * stack. Runs on the tablet-touch project (820 px, coarse pointer; the spec also drives 1180 px landscape) and on the phone project.
+ * The CLI is the stand-in fake-claude.mjs.
+ */
+import { test, expect, type Page } from "@playwright/test";
+
+import { idle, serverBase, withChatTask } from "../helpers/chat-task";
+
+const phone = () => test.info().project.name === "mobile-chromium";
+const open = async (page: Page, taskId: string) => {
+  await page.goto(`${serverBase()}/tasks/${taskId}`);
+  await expect(page.getByTestId("chat-input")).toBeEnabled({ timeout: 15_000 });
+  if (phone()) await page.getByTestId("pane-tab-terminal").click().catch(() => undefined);
+};
+/** The testid of the element a touch at (x, y) would hit. */
+const hit = (page: Page, x: number, y: number) =>
+  page.evaluate(([px, py]) => (document.elementFromPoint(px as number, py as number)?.closest("[data-testid]") as HTMLElement | null)?.dataset.testid ?? null, [x, y]);
+
+test.describe("chat controls on touch", () => {
+  // @covers FR-01.86
+  test("send, plus and the two pills paint at the mouse size and keep a 44 px hit area that does not catch the field", { tag: ["@FR-01.86"] }, async ({ page, request }) => {
+    test.setTimeout(90_000);
+    await withChatTask(request, "Touch sizes", true, async (taskId) => {
+      for (const size of phone() ? [{ width: 390, height: 844 }] : [{ width: 820, height: 1180 }, { width: 1180, height: 820 }]) {
+        await page.setViewportSize(size);
+        await open(page, taskId);
+        await page.getByTestId("chat-input").fill("x");
+        const box = async (id: string) => (await page.getByTestId(id).boundingBox())!;
+        const send = await box("chat-send");
+        const plus = await box("chat-attach");
+        const model = await box("chat-chip-model");
+        const mode = await box("chat-chip-mode");
+        expect(Math.abs(send.height - 32)).toBeLessThanOrEqual(1);
+        expect(Math.abs(plus.width - 32) + Math.abs(plus.height - 32)).toBeLessThanOrEqual(2);
+        expect(Math.abs(model.height - 32)).toBeLessThanOrEqual(1);
+        expect(Math.abs(mode.height - 32)).toBeLessThanOrEqual(1);
+        // a touch 5 px beyond the painted box still reaches the control (vertical for all, horizontal for the round ones)
+        const cx = (b: { x: number; width: number }) => b.x + b.width / 2;
+        const cy = (b: { y: number; height: number }) => b.y + b.height / 2;
+        expect(await hit(page, cx(send), send.y + send.height + 5)).toBe("chat-send");
+        expect(await hit(page, cx(plus), plus.y + plus.height + 5)).toBe("chat-attach");
+        expect(await hit(page, cx(model), model.y + model.height + 5)).toBe("chat-chip-model");
+        expect(await hit(page, cx(mode), mode.y - 5)).toBe("chat-chip-mode");
+        expect(await hit(page, cx(plus), cy(plus))).toBe("chat-attach");
+        // the invisible area never takes a touch meant for the field
+        const field = await box("chat-input");
+        expect(await hit(page, field.x + 20, field.y + field.height / 2)).toBe("chat-input");
+        expect(await hit(page, field.x + field.width / 2, field.y + 6)).toBe("chat-input");
+      }
+    });
+  });
+});
+
+test.describe("Enter on touch (O-4)", () => {
+  // @covers FR-01.86
+  test("Enter sends on a tablet and breaks the line on a phone; Shift+Enter breaks the line everywhere", { tag: ["@FR-01.86"] }, async ({ page, request }) => {
+    test.setTimeout(90_000);
+    await withChatTask(request, "Touch enter", true, async (taskId) => {
+      await open(page, taskId);
+      const field = page.getByTestId("chat-input");
+      await expect(field).toHaveAttribute("enterkeyhint", phone() ? "enter" : "send");
+      await field.fill("line one");
+      await field.press("Shift+Enter");
+      await field.pressSequentially("line two");
+      await expect(field).toHaveValue("line one\nline two");
+      await field.press("Enter");
+      if (phone()) {
+        await expect(field).toHaveValue("line one\nline two\n");
+        await expect(page.getByTestId("chat-user")).toHaveCount(0);
+        await page.getByTestId("chat-send").click();
+      }
+      await expect(page.getByTestId("chat-user").first()).toContainText("line one", { timeout: 20_000 });
+      await expect(field).toHaveValue("");
+      await idle(page);
+    });
+  });
+});
