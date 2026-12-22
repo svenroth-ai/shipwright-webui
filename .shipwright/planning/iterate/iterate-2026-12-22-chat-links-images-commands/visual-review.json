@@ -2,7 +2,7 @@
   "capture": {
     "schema_version": 1,
     "run_id": "iterate-2026-12-22-chat-links-images-commands",
-    "revision": "a02ecbfeccde6c367bc07dfaaf7d8ded3e52f5cdcfba09acbbd92c19e63901c5",
+    "revision": "0440fe4dce7ea614eda49aced813757e088a6c539ceb6861066f6af096137768",
     "screens": [
       {
         "id": "chat-links",
@@ -53,7 +53,7 @@
           },
           "phone": {
             "width": 390,
-            "built": "1fe0039ae6130fbe5b51e2080829950bda701df01f7e4edcc26168aa9d811a98",
+            "built": "cf4f2dba02ce998fd6564a8c9b1b4ce18271a68797141f2e4ddd45dab6f2f033",
             "console_errors": 0
           }
         }
@@ -71,7 +71,7 @@
           },
           "phone": {
             "width": 390,
-            "built": "2333c1032c199350f654e2cab89966c6b271669951be5384f0da31ef56689abc",
+            "built": "2198f2505a65ff8d0bb5ee0a0d2a5a363b765c5a5969deac15e92192607f3015",
             "console_errors": 0
           }
         }
@@ -84,7 +84,7 @@
         "shots": {
           "desktop": {
             "width": 1440,
-            "built": "47aa84f5a2d4627bb9b8af81fa4a248e99f41bb674638969627fad4843fe2e89",
+            "built": "3445b7cd0131accb314faef208054d2e9c81703bac35635545e50ac66317a8a8",
             "console_errors": 0
           },
           "phone": {
@@ -125,7 +125,7 @@
           },
           "phone": {
             "width": 390,
-            "built": "a550ab59e46d7d0725828081a4d5501829af3a8bfe6624a1ace52a330de3559f",
+            "built": "1fbc49a3a6d59f779514e3e6fafbc11ed7e92f3244e302e33ba24d5e1ed174a4",
             "console_errors": 0
           }
         }
@@ -138,7 +138,7 @@
         "shots": {
           "desktop": {
             "width": 1440,
-            "built": "dac392d989731036f34eed0bb64f364f5f00fbde671cef2a2fdc2a90920c5655",
+            "built": "df54b2de1f72554886f4e77e8d5593f8fcb50c59631bd13cd987bbc4f104349c",
             "console_errors": 0
           },
           "phone": {
@@ -187,108 +187,108 @@
     ]
   },
   "review": {
-    "digest": "eafbedc416d1757c610c9df14ce344a1afc6154bb5f4a69375da7dbe32ab77ce",
+    "digest": "f099aa472f3f0a826eb3ca416188b2af0ed440aef260d6492b3a2bf780f77c9a",
     "verdict": "approve",
-    "scope": "All ten declared screens show their state on both widths. Links, reloaded image, live block, question card, model pill and menu, Connect now, board Start and the new commands /recap, /reload-skills and /skill-doctor are visible. /goal is not in this bundle; it showed in the unfiltered list of capture-fekufihk at the same revision a02ecbf. Not blocking: the task header says Draft with Start while a turn runs.",
+    "scope": "All 20 new images show their declared states: teal links in bubble and reply, reloaded thumbnail, two-row live block, question card with no status line, model pill and menu, teal Connect now, board Start only, /recap, /reload-skills and /skill-doctor in the filtered lists. /goal is not in this bundle; it showed in capture-fekufihk. Not blocking: during a run the task header reads Draft with Start; some phone fields keep text the capture step typed.",
     "screens": {
       "chat-links": {
         "desktop": {
-          "layout": "The user bubble and the echo reply both show https://example.com/docs as a teal underlined link. C:/work/notes.txt stays plain text. The text wraps cleanly inside the bubble, with nothing clipped and no horizontal overflow.",
-          "usability": "The link colour stands out clearly on both the dark bubble and the black feed. The message field, send button and the small pills Fake 1 and Ask before edits sit at the bottom and can be reached."
+          "layout": "The bubble and the echo reply both show https://example.com/docs as a teal underlined link. C:/work/notes.txt is plain text. The text wraps cleanly and nothing is clipped or overflows.",
+          "usability": "The link contrast is good on the dark bubble and the black feed. The composer with the small pills Fake 1 and Ask before edits and the send button can be reached at the bottom."
         },
         "phone": {
-          "layout": "Bubble and reply both show the teal underlined link and the plain-text path. The text wraps within 390 px and nothing overflows. The message field still holds the fixture text from the capture step, which comes from the capture, not from the app.",
-          "usability": "The link is legible and large enough to tap. The tabs and the back and menu controls in the header are about 40 px or larger. Fake 1 and Ask fit in one row next to the plus button."
+          "layout": "Bubble and reply show the teal underlined link and the plain path, and the text wraps within 390 px. The message field holds the text typed during the capture, which comes from the capture.",
+          "usability": "The link is legible and can be tapped. The header tabs and controls are about 40 px. The pills fit in one row."
         }
       },
       "chat-image-after-reload": {
         "desktop": {
-          "layout": "The earlier user message shows its image as a sharp gradient thumbnail with the caption below it in the same bubble. There is no broken-image icon and no 'no longer kept' marker. The reply follows below without overlap.",
-          "usability": "The thumbnail is readable at its size and the caption contrast is good. The info panel's Connect now sits in teal next to Refresh. The model pill shows Opus 5.5."
+          "layout": "The earlier message shows a sharp gradient thumbnail with its caption in the bubble. There is no broken image and no 'no longer kept' marker. The reply sits below without overlap.",
+          "usability": "The image and caption are clearly readable. The model pill shows Opus 5.5. Connect now appears in teal in the info panel."
         },
         "phone": {
-          "layout": "The thumbnail and caption sit inside a bubble that is right-aligned and fits 390 px. The reply wraps cleanly and nothing is clipped.",
-          "usability": "The image is clearly visible and the composer pills read Opus and Ask. Nothing blocks the message field."
+          "layout": "The thumbnail bubble is right-aligned and fits the width. The reply wraps cleanly.",
+          "usability": "The image is clearly visible. The pills Opus and Ask and the field are unobstructed."
         }
       },
       "chat-live-block": {
         "desktop": {
-          "layout": "One block with a single top border sits directly above the message field. Row 1 reads 'Run npm test 0:00' with a spinner; row 2 reads 'Check the readme (Read, 2 steps)' with an agent icon, both in the same small grey font. The feed holds only the finished 'Read README.md' line and the text.",
-          "usability": "The small grey text is readable on the dark card. The stop button sits beside send. The pills are dimmed while the turn runs. The header shows Draft with a Start button during the run; this is a header inconsistency outside the diff."
+          "layout": "One block with one top border sits above the field: row 1 'Run npm test 0:00' with a spinner, row 2 'Check the readme (Read, 2 steps)', both in the same small grey font. The feed holds only the finished 'Read README.md' line and the text.",
+          "usability": "The grey text is readable on the dark card, and stop sits beside send. The header shows Draft with Start during the run, which is outside the diff."
         },
         "phone": {
-          "layout": "The same two-row block sits above the field with one border: 'Run npm test 0:01' and the agent row. The feed shows only finished work. The field holds 'busy' from the capture step. Nothing overflows.",
-          "usability": "The rows are legible on the dark background. The stop button (white circle) and send button are about 32 px, which is small but in line with the rest of the composer."
+          "layout": "The same two-row block with one border sits above the field. The feed shows finished work plus the expected waiting message 'busy'. Nothing overflows.",
+          "usability": "The rows are legible. The stop and send buttons are about 32 px, small but consistent with the composer."
         }
       },
       "chat-question-card": {
         "desktop": {
-          "layout": "The finished step 'Read README.md' stays above the open CLAUDE ASKS card, which shows its question, two options, an Other field and a full-width Send answer button. There is no spinner status line above the message field. Spacing is even and nothing is clipped.",
-          "usability": "The options are large click targets and Send answer is prominent in teal. The 'r' and 'g' hints are faint but optional. The header again shows Draft with Start during the run, which is outside the diff."
+          "layout": "The finished 'Read README.md' step stays above the open CLAUDE ASKS card with two options, an Other field and a full-width Send answer button. There is no status line with a spinner, and the spacing is even.",
+          "usability": "The options are large targets and Send answer is prominent. The 'r' and 'g' hints are faint but secondary. The Draft header during the run is outside the diff."
         },
         "phone": {
-          "layout": "The card fills the width with comfortable padding and the finished step stays visible above it. The waiting message 'askafter' appears below the card, as expected for the phone pass. There is no status line.",
-          "usability": "The option rows are tall, at least 56 px, and Send answer is full width, so all are easy to tap. Text contrast is good."
+          "layout": "The card fills the width with the finished step above it and no status line. The field holds 'askafter' from the capture step. Nothing is clipped.",
+          "usability": "The option rows are at least 56 px tall and Send answer is full width, so both are easy to tap."
         }
       },
       "composer-rest": {
         "desktop": {
-          "layout": "The empty chat shows 'Write a message to begin.' The composer has a placeholder, a small greyed send arrow and the small pills '+', 'Opus 5.5' and 'Ask before edits', all aligned on one baseline.",
-          "usability": "The model pill names a model (Opus 5.5), not Default. The send button is disabled because the field is empty, which is correct. The header Start action is visible."
+          "layout": "The empty chat shows 'Write a message to begin.' The composer has a placeholder, a small disabled send arrow and the small pills '+', 'Opus 5.5' and 'Ask before edits', all aligned.",
+          "usability": "The pill names a model, not Default. Send is correctly disabled while the field is empty. The header Start is visible."
         },
         "phone": {
-          "layout": "The composer is pinned at the bottom and the pills read Opus and Ask. The title is truncated with an ellipsis so the Start button fits. Nothing overflows.",
-          "usability": "The model pill shows the family name Opus; the phone shortens the label, which is acceptable. The pills are about 30 px tall, small but tappable. The Start button and menu are easy to reach."
+          "layout": "The composer is pinned at the bottom with the pills Opus and Ask. The title is shortened with an ellipsis so Start fits. Nothing overflows.",
+          "usability": "The model is named (Opus; the phone shortens the label). The pills are about 30 px, small but tappable."
         }
       },
       "composer-model-menu": {
         "desktop": {
-          "layout": "The menu opens above the model pill and lists Default (checked), Opus 5.5, Sonnet 5.5, Haiku 5.5 and Fable 5.2. It covers the placeholder but not the pills. Its edges are clean.",
-          "usability": "Each item shows a family and version and is legible white on dark. The check mark on Default is clear and the rows are evenly spaced."
+          "layout": "The menu opens above the pill and lists Default (checked), Opus 5.5, Sonnet 5.5, Haiku 5.5 and Fable 5.2. It covers only the placeholder and its edges are clean.",
+          "usability": "Each entry shows a family and version and is legible white on dark. The check mark is clear."
         },
         "phone": {
-          "layout": "The menu sits above the pills inside the 390 px width, with five rows and a clear border.",
-          "usability": "The rows are about 44 px tall, a good touch target. The text is bold and legible."
+          "layout": "The five-row menu fits inside 390 px above the pills, with a clear border.",
+          "usability": "The rows are about 44 px tall, good for touch, and the text is bold and legible."
         }
       },
       "rc-connect-now": {
         "desktop": {
-          "layout": "The Environment card shows the Remote Control switch on. Below it reads 'Connects with your next message \u00b7 Connect now' in the same teal as Refresh, not browser blue. The row aligns with the card's other rows.",
-          "usability": "Connect now is readable and stands out as an action. It is small text, but consistent with the Refresh text action."
+          "layout": "The Environment card shows the Remote Control switch on and 'Connects with your next message \u00b7 Connect now'. Connect now is in the same teal as Refresh, not browser blue, and is aligned with the other rows.",
+          "usability": "Connect now reads clearly as an action that matches the Refresh text action."
         },
         "phone": {
-          "layout": "The Info tab shows the Environment card with the switch on and 'Connects with your next message \u00b7 Connect now' in teal, fitting on one line. The project folder is truncated with an ellipsis and nothing overflows.",
-          "usability": "Connect now is a text link about 20 px tall, small for touch but matching Refresh. The switch is large enough to tap."
+          "layout": "On the Info tab the Environment card shows the switch on and the Connect now line in teal on one line. The folder path is shortened with an ellipsis and nothing overflows.",
+          "usability": "Connect now is about 20 px tall, small for touch, but matches Refresh. The switch is easy to tap."
         }
       },
       "board-card-chat": {
         "desktop": {
-          "layout": "The Backlog column shows 'Summarise the readme' (Draft) with a teal Start button. The five In Progress cards show no Resume or Launch. The columns are aligned and nothing is clipped.",
-          "usability": "Start is clearly the only action on the never-started card. The badges are legible on the white cards."
+          "layout": "The Backlog card 'Summarise the readme' (Draft) offers a teal Start. The five In Progress cards show no Resume or Launch. The columns are aligned and nothing is clipped.",
+          "usability": "Start is the clear single action on the never-started card. The badges are legible."
         },
         "phone": {
-          "layout": "Only the Backlog tab is active and shows the one Draft card with Start at the right. The tab bar and bottom navigation fit the width.",
-          "usability": "Start is about 30 px tall, adequate to tap. The tab counts are readable and nothing overlaps."
+          "layout": "Only the Backlog tab is active, showing the one Draft card with Start on the right. The tab bar and bottom navigation fit the width.",
+          "usability": "Start is about 30 px and tappable. Counts and labels are readable."
         }
       },
       "commands-recap-reload": {
         "desktop": {
-          "layout": "Typing '/re' filters the list to /recap (highlighted, built-in), /reload-skills (built-in) and /demo:review. The list sits directly above the message field and the badges are aligned on the right.",
-          "usability": "The command names are bold and the descriptions are a readable grey. The highlighted first row has a clear teal outline, and the active send button is teal."
+          "layout": "'/re' lists /recap (highlighted, built-in), /reload-skills (built-in) and /demo:review directly above the field. The badges are aligned on the right.",
+          "usability": "The names are bold and the descriptions are readable grey. The selected row has a clear teal outline."
         },
         "phone": {
-          "layout": "The same three rows fit within 390 px: /recap, /reload-skills and /demo:review. The descriptions fit without clipping and the badges stay inside the row.",
-          "usability": "The rows are about 44 px tall, a good touch target, and the highlight is clear."
+          "layout": "The three rows fit within 390 px with descriptions and badges fully visible.",
+          "usability": "The rows are about 44 px, good for touch, and the selection is clear."
         }
       },
       "commands-skill-doctor": {
         "desktop": {
-          "layout": "Typing '/sk' filters the list to /skill-doctor (highlighted, built-in, 'Show the loaded skills'), /my-skill and /reload-skills. The layout is aligned with nothing clipped.",
-          "usability": "The new command leads the list and is selected. Text contrast is adequate."
+          "layout": "'/sk' lists /skill-doctor (highlighted, built-in, 'Show the loaded skills'), /my-skill and /reload-skills. Everything is aligned and nothing is clipped.",
+          "usability": "The new command leads the list and is selected. Contrast is adequate."
         },
         "phone": {
-          "layout": "Three rows fit the width with /skill-doctor first, and the descriptions and badges are fully visible.",
-          "usability": "The rows are large enough to tap and the selection outline is visible."
+          "layout": "The three rows fit the width with /skill-doctor first, and the badges and descriptions are complete.",
+          "usability": "The rows can be tapped and the selection outline is visible."
         }
       }
     }
