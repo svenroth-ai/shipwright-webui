@@ -1,0 +1,124 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-22-e2e-red-on-main",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-22T02:39:25.183773+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-22T02:39:33.219174+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 1,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "client/e2e/flows/79-v0.8.2-polish-smoke.spec.ts",
+          "line": 118,
+          "finding": "The title of the AC-4 test still says \"against a real cwd\", but a non-shared project pastes into the central data folder, as the test itself now asserts. Not fixed on purpose: a renamed tagged test would break its requirement link in the delivery gate. Recorded as a known low item.",
+          "suggestion": "Correct the wording the next time the delivery gate can carry the renamed test link, or fix the comment inside the test body instead of the title.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-22T02:39:25.662393+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "bf9330e89ed5e69e3a0bf73db584b57bb136eb8d",
+      "reviewer_notes": "Read fix1.diff and checked both fixes in the source at the new pin. Fix 1, client/e2e/isolated-stack.mjs:127: x-forwarded-for is now spread in only when remoteAddress is set. The undefined-header throw can no longer happen. With no address the request carries only X-Forwarded-Host/Proto, which request-locality.ts:116 treats as remote. That fails closed, and no loopback literal is invented. In that rare case a client-sent X-Forwarded-For still passes through unappended via `...headers`. It cannot make an unknown caller look local by itself, so it is no defect. Fix 2, client/e2e/flows/M4-mission-agents-window.spec.ts:160: the 404 is now tied to the static-delivery body `{error:\"Not found\"}` (static-delivery.ts:77), so it cannot be confused with the route's `Task not found`. The test still pins which layer refuses the request rather than only that it is refused. That is an accepted design choice, so the finding is withdrawn. I found no new defect in the delta. I did not inspe […truncated]",
+      "payload_sha256": "589273c89160f1714656d96c690ec0637657ecce1bb2030181fc676987f4aa71",
+      "payload_reviewed_commit": "bf9330e89ed5e69e3a0bf73db584b57bb136eb8d"
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-22T02:39:34.245754+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-22T02:39:33.840262+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-22T02:39:34.047146+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-22T02:39:33.417479+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-22T02:39:33.636472+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    }
+  }
+}
