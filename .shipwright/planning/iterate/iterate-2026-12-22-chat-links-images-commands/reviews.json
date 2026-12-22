@@ -115,15 +115,58 @@
     },
     "code": {
       "review_type": "code",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "completed",
+      "findings_count": 4,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "performance",
+          "file": "client/src/components/chat/splitLinks.ts",
+          "line": 24,
+          "finding": "Quadratic time on the bracket path. On every step back over a closing bracket, addressEnd re-slices the address and counts the opening and closing brackets twice. The cost is O(n) per step and O(n^2) for the address. User text may be up to 100,000 characters (CHAT_LIMITS.textChars), so a message like 'https://a' followed by tens of thousands of ')' freezes the tab. This also happens on every re-render of that item and on every device that shows it, because UserText does not memoise the result.",
+          "suggestion": "Count each bracket kind once over the full address, then decrement the counter as each character is trimmed: one pass, O(n). Add a splitLinks test with a 100k-character bracket run and a time budget.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/styles/chat.css",
+          "line": 192,
+          "finding": "On touch, the hit area of .chat-send/.chat-icon-btn is centred and max(100%, 44px) wide, so a 32 px button reaches 6 px past each side. The row gaps are only 4 px (.chat-actions-end and .chat-bar, lines 130-131). As a result Send's invisible hit area covers the rightmost 2 px of Stop and sits above it, being the later sibling, so a tap on Stop's right edge goes to Send. The Plus hit area also runs 2 px into the model pill, though the pill wins there by paint order. The comment at line 189 says neighbouring controls do not overlap; that holds only for the pills.",
+          "suggestion": "Make the gap in .chat-actions-end and .chat-bar at least 12 px on touch, or limit the send/icon ::after horizontally to the button's own width (as .chat-chip does). Add an E2E elementFromPoint check at Stop's right edge on the mobile project.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "security",
+          "file": "server/src/chat/chat-image-route.ts",
+          "line": 51,
+          "finding": "The resolved path is opened with open(resolved, 'r') before the handle shows it is a regular file. Suppose a FIFO (or another special file) with a valid img-<13 digits>-<8 hex>.png name sits in the pastes folder. The open() call then blocks until a writer appears, so the request hangs and holds a libuv threadpool slot. Repeated requests can use up the pool. Planting such a file needs local write access to the pastes folder, which keeps this low.",
+          "suggestion": "Open with constants.O_RDONLY | constants.O_NONBLOCK (POSIX), then do the isFile() check on the handle as now, or stat() the resolved path and refuse a non-file before open(). Add a test that uses a FIFO where the platform supports it.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/e2e/flows/chat-progress.spec.ts",
+          "line": 97,
+          "finding": "The renamed composer E2E now checks only the painted 32 px height. No real-browser test proves the 44 px touch target that O-2 keeps (the invisible ::after). Today it is shown only by CSS regex tests (chatComposer.css.test.ts:16, ChatPane.test.tsx:276). A regex cannot show that the pseudo-element is actually hit-testable or that it overlaps no neighbour (see the overlap finding above).",
+          "suggestion": "On the mobile-chromium project, call document.elementFromPoint at 20 px from Send's centre (and at the pill edges) and assert it resolves to the expected control.",
+          "source": "code-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-22T09:28:18.345961+00:00",
       "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "823d615476d8eec24ceeb073a73e0a2aad002cd0",
+      "reviewer_notes": "misfit verdicts:\nclient/e2e/flows/chat-progress.spec.ts::the message box has no microphone, a 32 px send button (44 px on touch), and the model menu names family and version::FR-01.86=accept\nclient/src/components/chat/ChatPane.test.tsx::feed and field sit in a reading column of at most 700 px, controls are 44 px on touch, and the sheet uses tokens only::FR-01.86=accept\nclient/src/components/chat/ChatStatusLine.test.tsx::one place names the running step: the status line, not the group's headline (R-7)::FR-01.86=accept\nclient/src/components/chat/chatComposer.css.test.ts::the send button is 32 px and 44 px on touch::FR-01.86=accept\nserver/src/chat/chat-models.test.ts::keeps the alias and the resolved id, nothing else of an entry::FR-01.86=accept\n\nWhy each was accepted. (1) chat-progress.spec.ts:89 is renamed, carries '// @covers FR-01.86', and still asserts no microphone, the send size (now painted at 32 px on touch, per O-2) and the family and version names in the model menu […truncated]",
+      "payload_sha256": "683f16638787a6e121eb56f7588bbd52011df6b5a3b245e8f456f887231119ef",
+      "payload_reviewed_commit": "823d615476d8eec24ceeb073a73e0a2aad002cd0"
     },
     "doubt": {
       "review_type": "doubt",
@@ -238,15 +281,120 @@
     },
     "spec": {
       "review_type": "spec",
-      "status": "pending",
+      "status": "completed",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-22T09:22:35.444062+00:00",
       "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "823d615476d8eec24ceeb073a73e0a2aad002cd0",
+      "ac_verdicts": [
+        {
+          "ac": "FR-01.86.AC86",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-remote-routes.ts:79",
+          "reason": "The switch-on stores the wish. When the state is waiting it calls startForRemote, which resumes only when an earlier conversation exists and a place is free (requireRoom). Otherwise it refuses silently and the row keeps 'Connects with your next message'.",
+          "weakens": false
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "client/src/components/external/mission/RemoteControlRow.tsx:49",
+          "reason": "The row offers Connect now while the state is waiting and canConnect is true (wanted, no process, an earlier conversation). The click goes through the same route with evict:false, and the socket attach never spawns.",
+          "weakens": false
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "client/src/components/chat/UserText.tsx:12",
+          "reason": "In the user's message, http and https addresses become anchors with chat-user-link (--chat-link) that open in a new tab. In Claude's reply, http, https and mailto delegate to MarkdownLink, which opens in a new tab.",
+          "weakens": false
+        },
+        {
+          "ac": "item-4",
+          "verdict": "matches",
+          "diff_location": "client/src/components/external/chatMarkdown.tsx:59",
+          "reason": "A non-web, non-mail address renders as a plain span. The file and agent chip exception is the deviation recorded in the External Code Review.",
+          "weakens": false
+        },
+        {
+          "ac": "item-5",
+          "verdict": "matches",
+          "diff_location": "client/src/components/chat/chatImages.ts:72",
+          "reason": "urlFor falls back to the image route after a reload or on another device. SentImage switches to the marker 'image no longer kept' when loading fails.",
+          "weakens": false
+        },
+        {
+          "ac": "item-6",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-image-route.ts:42",
+          "reason": "A name that fails the strict pattern, an unknown task, a path outside the realpath of the project's pastes folder, a file that is not regular, over the cap or fails the sniff all get one bodyless 404. A cross-site or same-site Sec-Fetch-Site is refused before any file lookup (chat-guard.ts:31-33).",
+          "weakens": false
+        },
+        {
+          "ac": "item-7",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-commands.ts:12",
+          "reason": "OFFERED_BUILTINS now includes recap, goal, skill-doctor and reload-skills.",
+          "weakens": false
+        },
+        {
+          "ac": "item-8",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-clear-check.ts:35",
+          "reason": "assertNotClear throws usage_credits_refused for /usage-credits or a reported alias. It runs before the process is ensured or anything is written (chat-frames.ts:28), and the code is mirrored on the client together with its refusal text.",
+          "weakens": false
+        },
+        {
+          "ac": "item-9",
+          "verdict": "matches",
+          "diff_location": "client/src/components/external/useTaskActions.tsx:51",
+          "reason": "In chat view, Resume returns nothing and a never-started task renders Start through the same launch call. Terminal view keeps the old Launch and Resume branch.",
+          "weakens": false
+        },
+        {
+          "ac": "item-10",
+          "verdict": "matches",
+          "diff_location": "client/src/components/chat/useMediaQuery.ts:27",
+          "reason": "Enter sends unless the screen is phone-sized with a coarse pointer, Shift+Enter is always a line break, and nothing is sent while the input method is composing (ChatComposer.tsx:84).",
+          "weakens": false
+        },
+        {
+          "ac": "item-11",
+          "verdict": "matches",
+          "diff_location": "client/src/styles/chat.css:192",
+          "reason": "Plus, send, stop and the pills keep their 32 px painted size on touch. An ::after layer gives a 44 px hit area, vertical only for the pills.",
+          "weakens": false
+        },
+        {
+          "ac": "item-12",
+          "verdict": "matches",
+          "diff_location": "client/src/components/chat/chatModelMode.ts:97",
+          "reason": "The pill reads the model behind the CLI's default entry from the remembered list, which the meta carries before a process exists (chat-session-status.ts:29). It shows Default while that is unknown.",
+          "weakens": false
+        },
+        {
+          "ac": "item-13",
+          "verdict": "matches",
+          "diff_location": "client/src/styles/mission-sidebar.css:67",
+          "reason": "The switch in an .env-row is compact on every pointer and centred with its label. The switch and the view pill buttons get a 44 px hit area through ::after. The 44 px output rows are the recorded deviation and are not part of this criterion.",
+          "weakens": false
+        },
+        {
+          "ac": "item-14",
+          "verdict": "matches",
+          "diff_location": "client/src/components/chat/chatModelMode.ts:84",
+          "reason": "The menu is Default followed by the CLI's listed models in the CLI's order with the CLI's display names. Before any list is known it falls back to Default, Opus, Sonnet and Haiku, and the server accepts only listed values.",
+          "weakens": false
+        }
+      ],
+      "payload_sha256": "aa5cefe9a7f06f8a5dafdb9cb96e38e9787fcd9a4a5f10016e29504d9f6a351a",
+      "payload_reviewed_commit": "823d615476d8eec24ceeb073a73e0a2aad002cd0"
     },
     "plan_internal": {
       "review_type": "plan_internal",
