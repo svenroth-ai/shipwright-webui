@@ -33,15 +33,76 @@
     },
     "code": {
       "review_type": "code",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "completed",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "server/src/chat/chat-manager.ts",
+          "line": 175,
+          "finding": "startForRemote can spawn a Claude child for an entry that is no longer registered. It takes `e = this.entry(taskId)`, then awaits connectBlocker (settings read, task refresh, pty preflight, session lookup). During that await e has neither `proc` nor `starting`, so isLive is false. A page that attaches and leaves runs dropIfIdle(e) (a seeded history still counts as isEmpty), and a stop runs endTask; both discard e. After the await only the wish is checked, then ensureProcess(e) runs on the discarded entry. The resulting child is not in `entries`: isLive says false (the terminal gate and the next message see no chat, so a second process can resume the same session, DO-NOT #5), the reaper and killAll never reach it, and it does not count towards the process limit. For a stop, the reconnect's own isForgotten check has already passed. The await predates the reconnect for 'Connect now', but this change makes the path unattended and runs it right after a server restart, when open pages reconnect.",
+          "suggestion": "After the await, check synchronously that `this.entries.get(taskId) === e && !e.discardOnExit`. If not, refuse with `start_cancelled` when the task was ended, or go on with the currently registered entry when the page merely left. For cause `restart`, also check `lifecycle.isForgotten(taskId)` there. Add tests that hold findSession, then (a) attach and detach, (b) call endTask, and assert that no untracked child exists.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/core/session-info/remote-control.ts",
+          "line": 74,
+          "finding": "liveSessionPid treats any live pid as the session holder. The server ends its children with a hard tree kill, and per this file's own comment a hard kill leaves `<pid>.json` behind, so stale registrations are the normal state after a restart. If Windows has given that pid to another program by then, the reconnect refuses with session_held_by_process and drops the record entry for good. It fails safe, but the chat does not come back and the logged reason is wrong. The earlier-child check handles pid reuse by start time; this one does not. The CLI's session files do contain a `procStart` field (field name seen in local files; value format not checked).",
+          "suggestion": "When the registered pid equals the recorded child's pid and the recorded procStart differs from the process's current start time, treat the registration as stale. Alternatively compare the file's own procStart once its format is confirmed. Keep refusing when the start time cannot be read.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/chat/chat-restart-reconnect.ts",
+          "line": 57,
+          "finding": "The function comment says a living pid whose start time cannot be read counts as the same process, but a recorded `procStart === null` returns null (not held) even when the pid is alive. procStart stays null until the PowerShell call has answered, and permanently if that call fails or times out. In those cases the orphan check is silently off and only the session registry protects the session.",
+          "suggestion": "Either treat a live pid with no recorded start time as held, or correct the comment to say this case relies on the registry check alone. Add a test for the chosen behaviour.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "performance",
+          "file": "server/src/chat/chat-restart-reconnect.ts",
+          "line": 96,
+          "finding": "An explicit 'off' choice is never removed: ChatRemote.endTask keeps it on task_closed, including for a deleted task, and it is now written to the record and restored at every start. Entries for tasks that no longer exist therefore accumulate in the file and in memory until the setting is saved. Before this change a restart cleared them.",
+          "suggestion": "In planReconnect restore only choices whose task still exists (`deps.getTask(taskId) !== undefined`); the next full-state write then prunes the file.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/chat/chat-restart-reconnect.test.ts",
+          "line": 127,
+          "finding": "The test 'starts the idle clock when the chat came back' does not prove R-4. The fake clock does not move between the creation of the entry and the end of the start, so lastActivity already has the asserted value from newEntry. The test would pass with the line in ChatManager.startForRemote that sets lastActivity for cause `restart` removed.",
+          "suggestion": "Create the entry first (attach and stay, or hold findSession), advance h.state.clock before the start completes, then detach if attached and assert that the chat survives until idleMs after the return and ends at that point. Take care that detach itself also sets lastActivity.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "server/src/chat/chat-argv.test.ts",
+          "line": 107,
+          "finding": "The test title still says 'unverified above it', but a version above the verified one now has the verdict `newer`; `unverified` covers a version between the minimum and the verified one.",
+          "suggestion": "Rename it to something like 'is ok on the verified version, newer above it, unverified between the minimum and it, unsupported below the minimum or when unreadable'.",
+          "source": "code-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-22T19:25:35.426479+00:00",
       "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "d46318dbaaad62e7eb463e3eb510c04ac0c89515",
+      "reviewer_notes": "misfit verdicts: none. All tests I read in the new and named test files carry an FR-01.86 tag, at test or describe level. I had no git diff, so I could not tell which older test files were edited; chat-manager.limit.test.ts has test lines with no tag next to them and I did not judge them because I could not see whether this change touched that file. Architecture rules: no rules block in .shipwright/agent_docs/conventions.md, so there were no declared rules to check. Read and found sound: full-state writes under proper-lockfile with temp file and rename; removals tied to the process object; the self-exit grace (5 s) longer than the 3 s shutdown cap; record left alone after close; the PowerShell call (integer-checked pid, argv array, timeout, null on failure); mode restore restricted to the four allowed modes with `default` as fallback; coded log reasons without raw error text; unref'd timers. Accepted by the plan reviews and not raised again: no retry after a temporary refu […truncated]",
+      "payload_sha256": "9100a4966d8379d51267882b8a10f16a5f5d11533b677e3fe24d97548257439f",
+      "payload_reviewed_commit": "d46318dbaaad62e7eb463e3eb510c04ac0c89515"
     },
     "doubt": {
       "review_type": "doubt",
@@ -69,15 +130,64 @@
     },
     "spec": {
       "review_type": "spec",
-      "status": "pending",
+      "status": "completed",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-22T19:25:08.818877+00:00",
       "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "d46318dbaaad62e7eb463e3eb510c04ac0c89515",
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-restart-reconnect.ts:104",
+          "reason": "Only recorded chats with the wish on are started, through startForRemote with an earlier conversation required, and they settle to idle without a message; ended and wish-off chats do not start, within the bounds the spec records (R-1a grace, record age, loop guard, live-process check).",
+          "weakens": false
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-restart-reconnect.ts:121",
+          "reason": "Two slots are held until each start has settled, evict:false stops no other chat, and a refused chat is dropped after one attempt.",
+          "weakens": false
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-restart-reconnect.ts:96",
+          "reason": "Each chat's own choice is put back into the Remote Control store before the server takes requests and before the reconnect runs.",
+          "weakens": false
+        },
+        {
+          "ac": "item-4",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-limits.ts:34",
+          "reason": "The default idle limit is 24 hours, and a sweep test shows the chat alive 1 ms before it and ended at it.",
+          "weakens": false
+        },
+        {
+          "ac": "item-5",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-lifecycle.ts:72",
+          "reason": "One line is logged per process start with its cause and one per end with its reason, carrying only task id, codes, exit code and signal.",
+          "weakens": false
+        },
+        {
+          "ac": "item-6",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-manager-start.ts:38",
+          "reason": "A newer version adds one info notice naming both versions instead of the warning, and the tested version adds none.",
+          "weakens": false
+        }
+      ],
+      "payload_sha256": "4e49eae90390f6788cae7a8bd56d2711ae338e5dedd5d522e4dbf700ee98246b",
+      "payload_reviewed_commit": "d46318dbaaad62e7eb463e3eb510c04ac0c89515"
     },
     "plan_internal": {
       "review_type": "plan_internal",
