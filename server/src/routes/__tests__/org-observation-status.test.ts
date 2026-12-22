@@ -66,6 +66,28 @@ describe("observations status display metadata", () => {
     expect(await (await request()).json()).toEqual({ claude, codex, historical: { claude: history, codex: null } });
   });
 
+  it("shows exact scoped session states and removes them immediately after an assistant edit", async () => {
+    const sessionId = "12345678-1234-4123-8123-123456789abc";
+    const other = "abcdabcd-abcd-4abc-8abc-abcdefabcdef";
+    const observationSources = {
+      claude: { mode: "sessions", sessions: [{ sessionId, project: root,
+        history: { alias: "Architecture handover", identity: "fixture", prefix: { bytes: 0, digest: "0".repeat(64) },
+          window: { mode: "all", from: null, confirmedAt: lastSuccessAt, throughByte: 0 } } }] },
+      codex: { mode: "none" },
+    };
+    writeAssistants(root, { planner: makeAssistant("planner", { observationSources }) });
+    writeFileSync(status, JSON.stringify({ version: 1, sources: { claude, codex }, historicalSessions: { revision: 1, sessions: [
+      { client: "claude", id: sessionId, status: "unavailable", lastAttemptAt, privateText: "hidden" },
+      { client: "claude", id: other, status: "working", lastAttemptAt },
+      { client: "claude", id: sessionId, status: "made_up", lastAttemptAt },
+    ] } }));
+    expect(await (await request()).json()).toEqual({ claude, codex,
+      sessions: [{ client: "claude", label: "Architecture handover · 56789abc", state: "unavailable", lastAttemptAt }],
+    });
+    writeAssistants(root, { planner: makeAssistant("planner", { rev: 2, observationSources }) });
+    expect(await (await request()).json()).toEqual({ claude, codex });
+  });
+
   it("keeps the healthy source when the other uses an unknown problem or has invalid fields", async () => {
     writeFileSync(status, JSON.stringify({ version: 1, sources: { claude, codex: { ...codex, problem: "raw error" } } }));
     expect(await (await request()).json()).toEqual({ claude, codex: null });

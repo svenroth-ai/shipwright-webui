@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
-import { fetchObservationStatus, type ObservationSourceStatus, type HistoricalObservationStatus, type ObservationWakeStatus } from "../../../lib/observationApi";
+import { fetchObservationStatus, type ObservationSourceStatus, type HistoricalObservationStatus, type HistoricalSessionStatus, type ObservationWakeStatus } from "../../../lib/observationApi";
 import { Sheet, SheetNote } from "./assistantBits";
 
 const LABELS = {
@@ -43,6 +43,16 @@ function HistoricalStatus({ summary }: { summary: HistoricalObservationStatus | 
   return counts.length > 0 ? <p className="org-muted">Historical intake · {counts.join(", ")}</p> : null;
 }
 
+function HistoricalSessions({ sessions }: { sessions?: HistoricalSessionStatus[] | undefined }) {
+  if (!sessions?.length) return null;
+  return <ul className="org-meta grid gap-2 border-t border-[var(--color-border)] pt-2 [overflow-wrap:anywhere]">
+    {sessions.map((session, index) => <li key={session.label + index}>
+      <strong>{session.label}</strong> · {HISTORY_STATES[session.state]}
+      {session.lastAttemptAt && <> · <time dateTime={session.lastAttemptAt}>{new Date(session.lastAttemptAt).toLocaleString()}</time></>}
+    </li>)}
+  </ul>;
+}
+
 function WakeStatus({ wake }: { wake?: ObservationWakeStatus | undefined }) {
   if (wake === undefined) return null;
   const label = wake.state === "started" ? "Last scheduled session started"
@@ -68,8 +78,14 @@ export function AssistantObservationStatus({ id }: { id: string }) {
       {status.isPending && <SheetNote testId="observation-status-loading">Loading observation status…</SheetNote>}
       {status.isError && <p className="org-row" role="alert">Could not load observation status.</p>}
       {!status.isPending && !status.isError && <>
-        <div className="org-form"><SourceStatus expanded={expanded} name="Claude" status={status.data.claude} /><HistoricalStatus summary={status.data.historical?.claude} /></div>
-        <div className="org-form"><SourceStatus expanded={expanded} name="Codex" status={status.data.codex} /><HistoricalStatus summary={status.data.historical?.codex} /></div>
+        <div className="org-form"><SourceStatus expanded={expanded} name="Claude" status={status.data.claude} />
+          <HistoricalStatus summary={status.data.historical?.claude} />
+          {expanded && <HistoricalSessions sessions={status.data.sessions?.filter((session) => session.client === "claude")} />}
+        </div>
+        <div className="org-form"><SourceStatus expanded={expanded} name="Codex" status={status.data.codex} />
+          <HistoricalStatus summary={status.data.historical?.codex} />
+          {expanded && <HistoricalSessions sessions={status.data.sessions?.filter((session) => session.client === "codex")} />}
+        </div>
         <WakeStatus wake={status.data.wake} />
         <p className="org-row org-meta">A scan finds observations. A review processes a batch. Approved learnings appear separately.</p>
       </>}

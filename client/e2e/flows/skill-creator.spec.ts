@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { guardedLeadsRoot, removeLeadsPath } from "../helpers/leads-home-guard";
@@ -107,11 +107,20 @@ for (const [width, height, touch] of sizes) {
       const ref = { line: 1, hash: "1".repeat(16) };
       const source = { assistantId: "planner", learnings: [ref] };
       const at = "2026-12-15T10:10:00.000Z";
+      const session = "12345678-1234-4123-8123-123456789abc";
+      const file = path.join(root, LEADWRIGHT_STATE_FILE);
+      const state = JSON.parse(readFileSync(file, "utf8"));
+      state.assistants.planner.observationSources = {
+        claude: { mode: "sessions", sessions: [{ sessionId: session, project: root,
+          history: { identity: "fixture", alias: "Architecture handover", prefix: { bytes: 0, digest: "0".repeat(64) },
+            window: { mode: "all", from: null, confirmedAt: at, throughByte: 0 } } }] }, codex: { mode: "none" },
+      };
+      writeFileSync(file, JSON.stringify(state));
       mkdirSync(path.join(root, "planner", "observations"), { recursive: true });
       writeFileSync(path.join(root, "planner", "observations", "status.json"), JSON.stringify({ version: 1, sources: {
         claude: { lastAttemptAt: at, lastSuccessAt: at, lastReviewAt: "2026-12-15T10:00:00.000Z", pending: 2, excluded: 0, problem: null },
         codex: { lastAttemptAt: at, lastSuccessAt: null, pending: null, excluded: null, problem: "read_failed" },
-      } }));
+      }, historicalSessions: { revision: 1, sessions: [{ client: "claude", id: session, status: "unavailable", lastAttemptAt: at }] } }));
       const auditFile = path.join(root, "planner", "audit.jsonl");
       const wake = (kind: string, data: object) => JSON.stringify({ ts: at, kind, lead_id: "planner", data }) + "\n";
       writeFileSync(auditFile, wake("wake_start_refused", { stage: "start", reason: "folder_untrusted: private path" }));
@@ -155,6 +164,7 @@ for (const [width, height, touch] of sizes) {
       await expect(status.getByText("private path")).toHaveCount(0);
       await status.getByRole("button", { name: "Show details" }).click();
       await expect(status.getByText("Last batch reviewed")).toHaveCount(2);
+      await expect(status.getByText("Architecture handover · 56789abc")).toBeVisible();
       await status.scrollIntoViewIfNeeded();
       await page.screenshot({ path: info.outputPath("processing-status.png"), animations: "disabled" });
       writeFileSync(auditFile, wake("wake_session_started", { unconfirmed: false }), { flag: "a" });

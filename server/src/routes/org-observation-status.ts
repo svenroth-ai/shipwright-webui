@@ -2,12 +2,14 @@ import { realpath } from "node:fs/promises";
 import path from "node:path";
 
 import type { Hono } from "hono";
+import { readLeadwrightState } from "../core/leadwright-state-reader.js";
 import { readRegularJsonlTail, readSmallRegularFile } from "../core/session-info/small-file.js";
 import { requireChartLead } from "./org-chart-lead-guard.js";
 
 const PROBLEMS = ["not_configured", "access_revoked", "unsupported_format", "source_changed", "read_failed", "capacity_reached"] as const;
 const UNKNOWN = { claude: null, codex: null };
-const MAX_STATUS_BYTES = 8192;
+const MAX_STATUS_BYTES = 16 * 1024;
+const HISTORY_STATES = ["queued", "working", "ready", "incomplete", "unavailable"] as const;
 const MAX_AUDIT_TAIL_BYTES = 256 * 1024;
 
 function object(value: unknown): Record<string, unknown> | null {
@@ -52,6 +54,34 @@ function historicalSource(value: unknown) {
   return { queued, working, ready, incomplete, unavailable };
 }
 
+function historicalSessions(value: unknown, leadsRoot: string, leadId: string) {
+  const report = object(value);
+  if (!report || !Array.isArray(report.sessions) || report.sessions.length > 64) return undefined;
+  const current = readLeadwrightState(leadsRoot);
+  const assistants = current.ok ? current.state.assistants : undefined;
+  const assistant = assistants && Object.hasOwn(assistants, leadId) ? assistants[leadId] : undefined;
+  if (!assistant || assistant.status !== "active" || assistant.rev !== report.revision) return undefined;
+  const sources = object(assistant.observationSources);
+  const seen = new Set<string>();
+  return report.sessions.flatMap((raw: unknown) => {
+    const row = object(raw);
+    if (!row || (row.client !== "claude" && row.client !== "codex") ||
+        typeof row.id !== "string" || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(row.id) ||
+        (row.lastAttemptAt !== null && !timestamp(row.lastAttemptAt))) return [];
+    const state = HISTORY_STATES.find((candidate) => candidate === row.status);
+    const choice = object(sources?.[row.client]);
+    if (!state || choice?.mode !== "sessions" || !Array.isArray(choice.sessions)) return [];
+    const idField = row.client === "claude" ? "sessionId" : "threadId";
+    const selected = choice.sessions.map(object).find((session) => session?.[idField] === row.id);
+    const history = object(selected?.history);
+    const key = row.client + ":" + row.id;
+    if (history === null || seen.has(key)) return [];
+    seen.add(key);
+    const alias = typeof history.alias === "string" ? history.alias : "Session";
+    return [{ client: row.client, label: alias + " · " + row.id.slice(-8), state, lastAttemptAt: row.lastAttemptAt }];
+  });
+}
+
 type WakeStatus = { at: string; state: "started" | "unconfirmed" | "refused"; problem?: "folder_untrusted" | "start_failed" };
 
 async function lastWake(leadsRoot: string, leadId: string): Promise<WakeStatus | undefined> {
@@ -91,7 +121,8 @@ async function readObservationStatus(leadsRoot: string, leadId: string) {
     const sources = object(doc?.sources);
     if (doc?.version !== 1 || sources === null) return UNKNOWN;
     const historical = object(doc.historical);
-    return { claude: source(sources.claude), codex: source(sources.codex), ...(historical === null ? {} : {
+    const sessions = historicalSessions(doc.historicalSessions, leadsRoot, leadId);
+    return { claude: source(sources.claude), codex: source(sources.codex), ...(sessions === undefined ? {} : { sessions }), ...(historical === null ? {} : {
       historical: { claude: historicalSource(historical.claude), codex: historicalSource(historical.codex) },
     }) };
   } catch {

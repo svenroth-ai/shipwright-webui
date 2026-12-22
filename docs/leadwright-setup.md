@@ -307,7 +307,9 @@ or session does not give permission to send messages.
 
 On the assistant page, **Observation sources** shows each client's scan status
 and historical progress. **Show details** separates the last scan from the
-last reviewed batch. A running daemon can still have a failed scheduled start.
+last reviewed batch. It also shows which selected historical sessions are
+caught up, incomplete or unavailable. The status refreshes after access changes.
+A running daemon can still have a failed scheduled start.
 If the assistant needs folder trust, open Claude Code on the host in that
 assistant's own work folder and confirm the known folder. Leadwright retries
 through its ordinary schedule and budget checks.
