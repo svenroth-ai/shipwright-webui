@@ -110,3 +110,4 @@ _Regenerate:_ `uv run {shared_root}/scripts/tools/rebuild_adr_index.py --project
 - [Slash commands in the chat: the list comes from Claude's own answer, and a command that would switch the session is refused](iterate-2026-12-20-chat-commands-mission-command-list.md)
 - [The chat in the Mission tab: one chat, moved between two places, not two chats](iterate-2026-12-20-chat-mission-tab-chat-slot.md)
 - [One task, one view: the switch between chat and terminal is stored on the task and enforced where a shell is created](iterate-2026-12-20-chat-terminal-handover-view-handover.md)
+- [Chat: Remote Control is switched over the chat's own channel, and the chat shows what runs](iterate-2026-12-21-chat-activity-status-remote-control.md)
