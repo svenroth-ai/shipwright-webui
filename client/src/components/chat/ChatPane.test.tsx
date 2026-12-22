@@ -275,8 +275,10 @@ describe("layout fences (AC-12)", () => {
     const touch = css.slice(css.indexOf("@media (max-width: 640px), (pointer: coarse) {"));
     expect(touch).toMatch(/\.chat-icon-btn::after, \.chat-send::after, \.chat-stop::after \{[^}]*height: 44px/);
     expect(touch).toMatch(/\.chat-send::before, \.chat-stop::before \{ content: none; \}/); // the global halo of touch.css never widens them
-    expect(touch).not.toMatch(/\.chat-(icon-btn|send|stop)::after[^}]*\bwidth:/); // vertical only: send and stop sit 4 px apart
-    expect(touch).toMatch(/\.chat-chip::after \{[^}]*top: -8px; bottom: -8px/);
+    expect(touch).not.toMatch(/\.chat-(icon-btn|send|stop)::after[^}]*\bwidth:/); // their width comes from the offsets, leaning away from the neighbour
+    expect(touch).toMatch(/\.chat-chip::after \{[^}]*width: max\(100% \+ 2px, 44px\); height: 44px;/);
+    expect(touch).toMatch(/\.chat-send::after \{ left: -2px; right: -14px; \}/);
+    expect(touch).toMatch(/\.chat-stop::after \{ left: -14px; right: -2px; \}/);
     expect(touch).toMatch(/\.chat-icon-btn, \.chat-chip, \.chat-send, \.chat-stop \{ position: relative; \}/);
     // painted size is the mouse size on touch: no width/height of 44 px on the four controls
     expect(touch.split("\n").filter((l) => /^\s*\.chat-(icon-btn|chip|send|stop)\b[^:]*\{[^}]*(width|height): 44px/.test(l))).toEqual([]);
