@@ -7,6 +7,7 @@
  * Remote Control request (R-4). A refusal sends no error frame and no notice: the row keeps "Connects with your next message".
  */
 import type { Entry } from "./chat-manager-entry.js";
+import { ChatRefusal } from "./chat-types.js";
 
 /** How long a chat started this way waits for the `initialize` answer before it counts as resting anyway (R-2). */
 export const SETTLE_FALLBACK_MS = 10_000;
@@ -17,6 +18,8 @@ export interface RemoteStartPorts {
   ensure(): Promise<void>;
   /** Forget the entry when nothing uses it (no process, no listener). */
   tidy(): void;
+  /** Told why the start was refused (the reconnect at start logs it). */
+  refused?(code: string): void;
 }
 
 /** True when a process runs for the task after the call (started now, or already running or starting); false on any refusal. */
@@ -28,7 +31,8 @@ export async function startForRemote(p: RemoteStartPorts): Promise<boolean> {
   if (!had) e.remoteStart = { baseline: null };
   try {
     await p.ensure();
-  } catch {
+  } catch (err) {
+    p.refused?.(err instanceof ChatRefusal ? err.code : "error");
     settling?.cancel();
     e.remoteStart = undefined;
     p.tidy();

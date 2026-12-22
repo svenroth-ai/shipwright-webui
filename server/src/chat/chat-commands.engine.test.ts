@@ -147,7 +147,7 @@ describe("the initialize request (E-1)", () => {
     await tick();
     const everything = JSON.stringify([frames, mgr.sessionOf("t1")!.snapshot(), mgr.sessionOf("t1")!.meta(), spies.map((s) => s.mock.calls)]);
     for (const s of [SECRET.email, "operator", SECRET.org, "424242", ".claude"]) expect(everything).not.toContain(s);
-    expect(spies.every((s) => s.mock.calls.length === 0)).toBe(true);
+    expect(spies.flatMap((s) => s.mock.calls).filter((c) => !String(c[0]).includes('"message":"chat process '))).toEqual([]); // the lifecycle line (R-6) is the one thing logged
   });
 });
 
