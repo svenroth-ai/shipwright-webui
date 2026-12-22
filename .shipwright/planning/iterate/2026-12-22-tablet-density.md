@@ -60,3 +60,55 @@ Client vitest; `tablet-touch` Playwright project; the changed touch specs; visua
 - iOS focus zoom: `maximum-scale=1` is the known remedy and cannot be proven in Chromium; if it fails on the device the message field goes back to 16 px (one rule).
 - Visual regression baselines (Linux only) shift for tablet states if any exist; phone and desktop baselines must not move.
 - Smaller painted controls with invisible areas: overlap of areas in dense rows is the failure to look for.
+
+## Amendments after the plan reviews (22 December 2026)
+- The promise "phone and mouse do not change" covers the density rule. Two chat changes apply at every width and input kind on purpose: send and stop sit at the bottom of the field row (T-6) and the user bubble has 10 px corners (T-7).
+- The row exception covers the file tree (with its menu button), the output rows of the info panel and the artifact rows: 32 px high, the whole row is the touch area. Confirmed by the operator.
+- Stacked switch rows keep a 44 px pitch; only the painted switch shrinks.
+- A phone held sideways stays a phone: the tablet rule needs the smaller screen side to be at least 600 px.
+- The viewport limit for the 14 px message field applies only on an Apple tablet and only while the field has focus; the original viewport value is restored on blur. The operator's device check covers both "focus does not zoom" and "pinch zoom still works", in Safari and in the installed app; if either fails, the field returns to 16 px and the limit is removed.
+- Touch areas are proven by hit-tests, not by geometry alone.
+
+## Internal Plan Review (opus-plan-reviewer)
+- **Ran:** yes
+- **Severity:** high
+- **Summary:** revise; the mechanism is right, but stacked rows at a 32 px pitch with 44 px areas send taps to the neighbour.
+- **Findings:**
+  - correctness, high, accepted: output and artifact rows take the file tree treatment, the row is the area (H1; operator confirmed the wider exception).
+  - correctness, high, accepted: stacked switch rows keep a 44 px pitch (H2).
+  - scope, medium, accepted: a phone held sideways is excluded from the tablet rule (M1).
+  - accessibility, medium, accepted: viewport limit only on an Apple tablet while the field has focus; pinch zoom is part of the device check (M2).
+  - layout, medium, accepted: shared switch-row padding no longer tightens rows below their mouse size (M3).
+  - layout, medium, accepted: title bar search field made coherent with its frame (M4).
+  - maintainability, medium, accepted: title bar icon tools are covered by a shared class or a walking test (M5).
+  - low, accepted: vertical-only areas for title bar tools with a horizontal hit-test; draft comment corrected; baseline risk restated.
+  - low, disclosed: the displaced "off" knob of switch inputs on a phone is measured and reported, not changed here.
+- **Known limitations:** tablet width has no visual baseline; the measuring spec is its only guard.
+- **Status:** 8 fixed, 1 disclosed
+
+## Internal Architecture Review (architecture-internal-reviewer)
+- **Ran:** yes
+- **Severity:** medium
+- **Summary:** approve; one tablet scope on the existing touch mechanism is the smallest thing that solves it.
+- **Findings:**
+  - completeness, medium, accepted: areas proven by hit-testing, clipping ancestors checked.
+  - completeness, medium, accepted: the two all-width chat changes are named as deliberate.
+  - smallest-option, medium, accepted: viewport change narrowed to tablets and to focus.
+  - completeness, low, accepted: the file tree's menu button is part of the row exception.
+  - complexity-cost, low, accepted: the two stylesheets cross-reference each other; the brief understated the standing cost (a second touch stylesheet that must follow the first).
+- **Known limitations:** none
+- **Status:** 5 fixed
+
+## Architecture Review
+- **Brief:** `.shipwright/planning/iterate/iterate-2026-12-22-tablet-density/architecture_brief.md`
+- **Verdicts:** glm=revise · openai=revise
+- **Smallest thing that would do (per reviewers):** the stylesheet as proposed, without the viewport change (message field stays at 16 px).
+- **Findings:**
+  - glm, medium, accepted-and-fixed in part: the viewport limit is set only while the message field has focus, not for the page lifetime.
+  - openai, medium, rejected-with-reason: keep the field at 16 px. The operator asked for the smaller text in the message field twice; the fallback to 16 px stays one rule and is taken if the device check fails.
+- **Reconciliation:** the plan had rejected lowering the global touch sizes (it would shrink the phone). No reviewer proposed that. Decision: build as proposed with the narrowed viewport rule.
+
+## External Plan Review
+- **Verdicts:** glm=revise · openai=revise
+- **Accepted and built:** pairwise overlap assertions and coordinate taps that assert which control reacts (glm 1, 3; openai 1, 2); send and stop alignment asserted at three widths and input kinds (glm 2); the viewport rule's moment and scope specified (glm 4; openai 3); stacked rows with their own action checked per family (openai 1).
+- **Disclosed:** on a hybrid device the input kind can flip mid-session and the sizes follow live (glm 5).

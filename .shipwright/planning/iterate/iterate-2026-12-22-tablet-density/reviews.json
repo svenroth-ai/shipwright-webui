@@ -1,0 +1,164 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-22-tablet-density",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-22T19:07:14.628929+00:00",
+      "disposition": "closed by reason_code independent-review-follows",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "independent-review-follows"
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "edge-case ·",
+          "file": null,
+          "line": null,
+          "finding": "T-3 requires that neighbouring touch areas never overlap, but the plan doesn't specify how this is verified beyond the new spec measuring one control at a time. Padded/stacked segments, adjacent tabs, and wrapped pills (T-3's own gap concern) can individually pass \"44 px touch area\" checks while overlapping pairwise.",
+          "suggestion": "The tablet-touch spec should include at least one pairwise test — e.g., measure the bounding boxes of two adjacent tabs/segments and assert no vertical-area intersection; same for two pills in a wrapped row.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case ·",
+          "file": null,
+          "line": null,
+          "finding": "Slice 4 moves chat send/stop to the bottom of the field row at every width (T-6), but the plan only measures at 820/390 px for the density rules. The send-button alignment change is a layout change affecting mouse and phone too, with no explicit test target and no mention of how the current layout is structured (is it `align-items: start` on a flex row?).",
+          "suggestion": "Name the mechanism in the plan (e.g., `align-items: flex-end` on the composer row) and add an assertion to the tablet-touch spec for multi-line input at least one other width/input kind, since T-6 says \"every width and input kind.\"",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "risk ·",
+          "file": null,
+          "line": null,
+          "finding": "T-9 modifies existing spec assertions from painted-box to touch-area. Reframing assertions on specs named \"…-touch-sizes\" weakens what they test unless the union-box measurement is implemented carefully — a `::after` that renders but is clipped (`overflow: hidden`, `max-height` on the parent, flex shrink) yields a full-size box in the union but no real hit area.",
+          "suggestion": "Assert via a hit-test (e.g., `elementFromPoint` at the center of the area's top edge) or at minimum assert the pseudo-element is actually rendered and unclipped, not just its computed geometry.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "dependency ·",
+          "file": null,
+          "line": null,
+          "finding": "maximum-scale=1` set at runtime (slice 3) — the plan doesn't state when it's applied. If set after first paint on an already-focused field, or reset on navigation in an SPA, iOS zoom behaviour can differ; also a runtime viewport-meta rewrite may fight with any existing meta tag management.",
+          "suggestion": "Specify: set at the same point `data-input` is written, before render, and only for the `iOS/iPadOS + touch` branch; note the fallback (revert to 16 px) is a one-rule change as the spec says.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case ·",
+          "file": null,
+          "line": null,
+          "finding": ":not([data-width=\"compact\"])` means non-touch devices with a compact width class or unknown `data-width` also get tablet styling if they're touch — fine — but hybrid devices (iPad with trackpad) may flip `data-input` mid-session; controls will resize live. Also `data-width` presumably has ≥3 classes (compact/tablet/desktop); a 1280 px iPad gets \"tablet density\" at full width — is that intended? The spec's rule says \"tablet width starts at 600 px\" with no upper bound.",
+          "suggestion": "Confirm with the operator that landscape iPad (1024–1366 px) should also get mouse-sized controls; if so, fine — but the plan should say so explicitly, since the operator complaint was about \"tablet\" and landscape is a plausible surprise.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "risk ·",
+          "file": null,
+          "line": null,
+          "finding": "The user bubble radius (T-7, 10 px) changes every width, but is bundled into this tablet-density change. If the operator's before/after sign-off was only on tablet states, the phone/desktop bubble change is unreviewed visual churn.",
+          "suggestion": "Include the bubble change in the delivery review's phone/desktop before/after pictures explicitly (the plan mentions tablet states added to both, but the bubble is a non-tablet change — make sure the baseline diff covers it).",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-22T19:07:14.339437+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] # Review: tablet density mini-plan\n\n- **Category: edge-case · Severity: medium**\n  **Finding:** T-3 requires that neighbouring touch areas never overlap, but the plan doesn't specify *how* this is verified beyond the new spec measuring one control at a time. Padded/stacked segments, adjacent tabs, and wrapped pills (T-3's own gap concern) can individually pass \"44 px touch area\" checks while overlapping pairwise.\n  **Suggestion:** The tablet-touch spec should include at least one pairwise test — e.g., measure the bounding boxes of two adjacent tabs/segments and assert no vertical-area intersection; same for two pills in a wrapped row.\n\n- **Category: edge-case · Severity: medium**\n  **Finding:** Slice 4 moves chat send/stop to the bottom of the field row at *every* width (T-6), but the plan only measures at 820/390 px for the density rules. The send-button alignment change is a layout change affecting mouse and phone too, with no explicit test target and no mention of how the current layout is structured (is it `align-items: start` on a flex row?).\n  **Suggestion:** Name the mechanism in the plan (e.g., `align-items: flex-end` on the composer row) and add an assertion to the tablet-touch spec for multi-line input at least one other width/input kind, since T-6 says \"every width and input kind.\"\n\n- **Category: risk · Severity: medium**\n  **Finding:** T-9 modifies existing spec assertions from painted-box to touch-area. Reframing assertions on specs named \"…-touch-sizes\" weakens what they test unless the union-box measurement is implemented carefully — a `::after` that renders but is clipped (`overflow: hidden`, `max-height` on the parent, flex shrink) yields a full-size box in the union but no real hit area.\n  **Suggestion:** Assert via a hit-test (e.g., `elementFromPoint` at the center of the area's top edge) or at minimum assert the pseudo-element is actually rendered and unclipped, not just its computed geometry.\n\n- **Category: dependency · Severity: lo […truncated]\n\n[openai] 1. **Category** edge-case · **Severity** high  \n   **Finding** The plan addresses overlap between wrapped pill rows, but leaves adjacent artifact and Info output rows unresolved. On a 32 px pitch, 44 px touch areas overlap by 12 px. If a row also contains a separate action, the expanded areas can compete for the same tap.  \n   **Suggestion** Check the rendered spacing for each vertically stacked control family. Where rows have independent actions, keep at least 44 px between target centers while preserving the requested painted heights. Keep the file tree’s explicit 32 px exception.\n\n2. **Category** risk · **Severity** medium  \n   **Finding** Measuring the union of a control box and its pseudo-element verifies geometry. A clipped pseudo-element, an overlay, or a neighboring target can still intercept taps while that measurement passes.  \n   **Suggestion** Keep the geometry assertions and add coordinate-based taps just outside the painted box for wrapped pills, a switch, and adjacent actionable rows. Assert which control activates. For the 390 px proof, preserve the existing control sizes while explicitly allowing the spec’s all-width chat alignment and bubble changes.\n\n3. **Category** dependency · **Severity** medium  \n   **Finding** The 14 px composer depends on a real-device check, and the proposed 16 px fallback leaves the scoped viewport change unaddressed. The verification plan also checks focus zoom but omits the requirement that pinch zoom remain available.  \n   **Suggestion** Make real-iPad verification a release condition for the 14 px composer. Check both focus and pinch zoom, and confirm the runtime viewport update preserves existing directives. If the device check fails, revert both the font override and the viewport change, and record the deviation from T-5.\n\nThe shared stylesheet is a sound, proportionate approach, and the plan introduces no apparent security concerns. This review is based on the supplied plan because workspace inspection  […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-22T19:07:13.495335+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-22T19:07:13.964024+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}
