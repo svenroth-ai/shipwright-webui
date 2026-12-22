@@ -586,7 +586,7 @@ if (isMainModule) {
       // factory, `injectWebSocket(server)` patches the underlying
       // http.Server (returned by `serve(...)`) to handle WS upgrades.
       const { upgradeWebSocket, injectWebSocket } = createNodeWebSocket({ app });
-      wireChat({ app, upgradeWebSocket, ptyManager, store: sdkSessionsStore, sessionWatcher, projectManager, config, policy: corsOriginPolicy, honoHost, readSettings }); // FR-01.86: before the external routes (gate composition)
+      const chat = wireChat({ app, upgradeWebSocket, ptyManager, store: sdkSessionsStore, sessionWatcher, projectManager, config, policy: corsOriginPolicy, honoHost, readSettings }); // FR-01.86: before the external routes (gate composition)
 
       app.route(
         "/",
@@ -823,6 +823,7 @@ if (isMainModule) {
         const hardCap = setTimeout(() => process.exit(0), 3000);
         hardCap.unref();
         try {
+          await chat.flushRecord(1_000); // FR-01.86: a stop right before the shutdown must not come back
           await scrollbackStore.shutdown(2000);
         } catch (err) {
           console.warn(
@@ -914,6 +915,7 @@ if (isMainModule) {
           // gate is loopback-only (the bug we just fixed) or widened.
           console.log(`Trusted-Origin policy: ${corsOriginPolicy.describe()}`);
           if (corsOriginPolicy.warning) console.warn(corsOriginPolicy.warning); // WU 4A3: e.g. tailscale, MagicDNS name unreadable
+          void chat.reconnectAfterRestart(); // FR-01.86: chats that ran with Remote Control connect again
         },
       );
       server.on("error", (err: unknown) => {

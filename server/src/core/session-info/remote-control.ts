@@ -32,20 +32,15 @@ export function defaultIsPidAlive(pid: number): boolean {
   }
 }
 
-export async function detectRemoteControl(
-  sessionUuid: string,
-  bridgeSeenInJsonl: boolean,
-  deps: RemoteControlDeps = {},
-): Promise<SessionRemoteControl> {
-  const dir = deps.sessionsDir ?? CLAUDE_SESSIONS_DIR;
-  const alive = deps.isPidAlive ?? defaultIsPidAlive;
+/** The records of `<sessionsDir>` that name this session id; an odd or half-written file is skipped. */
+async function sessionRecords(dir: string, sessionUuid: string): Promise<{ rec: Record<string, unknown>; pid: number }[]> {
   const wanted = sessionUuid.toLowerCase();
-  let onceEnabled = bridgeSeenInJsonl;
+  const found: { rec: Record<string, unknown>; pid: number }[] = [];
   let files: string[] = [];
   try {
     files = (await readdir(dir)).filter((f) => /^\d+\.json$/.test(f));
   } catch {
-    return { active: false, onceEnabled, pid: null };
+    return found;
   }
   for (const f of files) {
     let rec: Record<string, unknown>;
@@ -62,10 +57,43 @@ export async function detectRemoteControl(
       continue; // being rewritten / not JSON
     }
     if (typeof rec.sessionId !== "string" || rec.sessionId.toLowerCase() !== wanted) continue;
-    const pid = typeof rec.pid === "number" ? rec.pid : Number(f.replace(/\.json$/, ""));
+    found.push({ rec, pid: typeof rec.pid === "number" ? rec.pid : Number(f.replace(/\.json$/, "")) });
+  }
+  return found;
+}
+
+const isLivePid = (pid: number, alive: (pid: number) => boolean): boolean => Number.isInteger(pid) && pid > 0 && alive(pid);
+
+export interface LiveSessionDeps extends RemoteControlDeps {
+  /** True when the pid now belongs to another process than the one that registered (`procStart`: the file's own field). */
+  isStale?: (pid: number, procStart: string | null) => Promise<boolean>;
+}
+
+/**
+ * The pid of a live Claude process on this session id, or null (FR-01.86). Interactive and headless (`-p`) processes both
+ * register here (probed on CLI 2.1.355); a clean exit removes the file, a hard kill leaves it, hence the pid probe.
+ */
+export async function liveSessionPid(sessionUuid: string, deps: LiveSessionDeps = {}): Promise<number | null> {
+  const alive = deps.isPidAlive ?? defaultIsPidAlive;
+  for (const { rec, pid } of await sessionRecords(deps.sessionsDir ?? CLAUDE_SESSIONS_DIR, sessionUuid)) {
+    if (!isLivePid(pid, alive)) continue;
+    if (await deps.isStale?.(pid, typeof rec.procStart === "string" ? rec.procStart : null)) continue;
+    return pid;
+  }
+  return null;
+}
+
+export async function detectRemoteControl(
+  sessionUuid: string,
+  bridgeSeenInJsonl: boolean,
+  deps: RemoteControlDeps = {},
+): Promise<SessionRemoteControl> {
+  const alive = deps.isPidAlive ?? defaultIsPidAlive;
+  let onceEnabled = bridgeSeenInJsonl;
+  for (const { rec, pid } of await sessionRecords(deps.sessionsDir ?? CLAUDE_SESSIONS_DIR, sessionUuid)) {
     if (typeof rec.bridgeSessionId === "string" && rec.bridgeSessionId) {
       onceEnabled = true;
-      if (Number.isInteger(pid) && pid > 0 && alive(pid)) return { active: true, onceEnabled, pid };
+      if (isLivePid(pid, alive)) return { active: true, onceEnabled, pid };
     }
   }
   return { active: false, onceEnabled, pid: null };

@@ -1,0 +1,146 @@
+{
+  "unattended": false,
+  "resolved_items": [
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.86",
+      "new_text": "Given chats with a running Claude process and Remote Control on, when the Command Center is restarted, then each of them that has an earlier conversation connects again by itself without a message and shows as resting; a chat that had ended before the restart, or had Remote Control off, does not start.",
+      "files": [
+        "server/src/chat/"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.86",
+      "new_text": "Given several chats that connect again after a restart, when they start, then at most two start at the same time, no other chat is stopped for them, and a chat that cannot start is left out without a retry.",
+      "files": [
+        "server/src/chat/"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.86",
+      "new_text": "Given a chat that made its own choice for Remote Control and was running, when the Command Center is restarted and the chat connects again, then it keeps that choice.",
+      "files": [
+        "server/src/chat/"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.86",
+      "new_text": "Given a chat without an open view, when 24 hours pass without activity, then its Claude process is ended; before that it keeps running.",
+      "files": [
+        "server/src/chat/chat-limits.ts"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.86",
+      "new_text": "Given a chat process starts or ends, when the server log is read, then it holds one line for the start with its cause and one line for the end with its reason, and neither holds message text or the Remote Control address.",
+      "files": [
+        "server/src/chat/"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.86",
+      "new_text": "Given a Claude Code version newer than the one the chat was tested with, when a chat starts, then it shows one quiet line that names both versions instead of a warning; given the tested version, then it shows nothing.",
+      "files": [
+        "server/src/chat/chat-cli-version.ts"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    }
+  ],
+  "ac_decisions": [
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    }
+  ],
+  "counts": {
+    "total": 6,
+    "auto": 6,
+    "asked": 0,
+    "exempt": 0,
+    "restore": 0,
+    "unchanged": 0,
+    "answered_inline": 0,
+    "unconfirmed": 0,
+    "exempt_share": 0.0,
+    "restore_share": 0.0
+  },
+  "status": "ok",
+  "ac_mode": {
+    "mode": "ask",
+    "source": "--ac-mode"
+  },
+  "run_id": "iterate-2026-12-22-chat-stays-reachable",
+  "bind_id": "iterate-2026-12-22-chat-stays-reachable",
+  "exemption_check": "tested against the current diff (4 file(s), 4 not observable)",
+  "surface": {
+    "observable": false,
+    "files": [],
+    "ignored": 4
+  }
+}

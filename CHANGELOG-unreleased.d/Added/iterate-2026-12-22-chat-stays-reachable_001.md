@@ -1,0 +1,1 @@
+Chat: tasks that were running with Remote Control on connect again by themselves after the Command Center restarts, at most two at a time, and keep their own Remote Control choice, permission mode and model (FR-01.86).

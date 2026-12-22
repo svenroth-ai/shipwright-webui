@@ -30,8 +30,8 @@ export const CHAT_LIMITS = {
   textChars: 100_000,
 } as const;
 
-/** Default idle limit (no client, no turn, no pending request): the terminal's 12 h (E-11). */
-export const DEFAULT_CHAT_IDLE_TIMEOUT_MS = 12 * 60 * 60 * 1000;
+/** Default idle limit (no client, no turn, no pending request): 24 h, so work begun at night is still open the next day (E-11, R-5). */
+export const DEFAULT_CHAT_IDLE_TIMEOUT_MS = 24 * 60 * 60 * 1000;
 
 /** Default limit on chats running at once (unit 4c): each is one Claude process. */
 export const DEFAULT_CHAT_MAX_PROCESSES = 15;

@@ -1,0 +1,8 @@
+{
+  "reviewed_commit": "46820142d94f5fa37e751ce28b22ae9790d20c82",
+  "stage": "doubt",
+  "gating": "advisory-must-address",
+  "trigger": "async / concurrency; irreversible operations (unattended process start on an existing session)",
+  "doubts": [],
+  "summary": "No new objection of medium or higher. Attacked: the stricter holder check (it only blocks more; on systems whose file time cannot be compared, a reused pid with a leftover registration refuses the chat, which is the safe direction), the round_not_recorded path (nothing starts, entries stay, the queued round is still written later), the flush result while other writes are queued or hang, the catch around the run, and the 3 s re-check against the unchanged 30 s gate and the 3 minute cap. Two low notes, no action required: (1) with dropCandidate clearing the staged values, a chat recorded in plan mode that is dropped (Remote Control off, refused, too old) starts its next message in the Settings default, which can be wider, and a mode chosen during the wait is lost too if the chat is then refused and the page has left. This happens only on a user's own message and is pinned by a test as intended; the guard note could say so. (2) A server killed in the middle of a record write leaves a lock that can outlast the 2 s limit, so that one restart brings no chats back; it is logged and the entries stay. Checked by reading only; no test was run."
+}

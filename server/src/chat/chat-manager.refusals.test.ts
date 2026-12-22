@@ -63,7 +63,7 @@ describe("refusals without a spawn (AC-9)", () => {
     old.h.state.cli = { ok: true, file: "claude", prefix: [], version: { raw: "2.0.1 (Claude Code)", parsed: { major: 2, minor: 0, patch: 1 } } as never };
     expect((await send(old.mgr))?.code).toBe("chat_cli_unsupported");
     const newer = setup();
-    newer.h.state.cli = { ok: true, file: "claude", prefix: [], version: { raw: "2.9.0 (Claude Code)", parsed: { major: 2, minor: 9, patch: 0 } } as never };
+    newer.h.state.cli = { ok: true, file: "claude", prefix: [], version: { raw: "2.1.354 (Claude Code)", parsed: { major: 2, minor: 1, patch: 354 } } as never };
     expect(await send(newer.mgr)).toBeNull();
     expect(JSON.stringify(newer.mgr.sessionOf("t1")?.items)).toContain("not been verified");
   });

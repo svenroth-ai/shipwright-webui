@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-22-chat-stays-reachable",
+  "date": "2026-12-22",
+  "section": "Iterate — feature: chats with Remote Control come back after a restart",
+  "title": "Chats that ran with Remote Control reconnect by themselves after a server restart",
+  "context": "A restart of the Command Center ended every chat process, so a task taken along on the phone dropped out of the Claude app until someone sent a message from the WebUI. The idle limit of 12 hours ended a chat begun in the evening before the next day.",
+  "decision": "The server keeps a durable record of the chats with a running process. At start it resumes, without a message, those that had Remote Control on, two at a time, through the same path as Connect now. The idle limit is 24 hours, and chat start and end are logged.",
+  "consequences": "A third start without a message exists, bounded to chats alive at shutdown. It is refused while a live process holds the session, after three rounds in ten minutes, and when the round could not be written. Chats return about half a minute after a restart; an interrupted answer does not continue.",
+  "rationale": "Reusing the Connect now path keeps one set of gates (earlier conversation, task view chat, never beside a terminal, process limit) instead of a second start path with its own rules.",
+  "rejected": "Keeping the processes alive across a restart in a separate host process: larger, and the chat engine holds their pipes. Retrying a refused reconnect: a refusal is a safety answer, the next message of the user starts the chat anyway.",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
+}
