@@ -1,20 +1,8 @@
 {
-  "reviewed_commit": "c4c78ade56b4a0c71166ccc1d21a4c9593e181c4",
+  "reviewed_commit": "46820142d94f5fa37e751ce28b22ae9790d20c82",
   "stage": "doubt",
   "gating": "advisory-must-address",
   "trigger": "async / concurrency; irreversible operations (unattended process start on an existing session)",
-  "resolutions": [
-    {
-      "objection": "entries kept by the loop guard never age while another chat keeps the record fresh",
-      "status": "resolved",
-      "evidence": "chat-live-record.ts:195-199 stamps aliveAt only for the chats lifecycle reports as running (chat-lifecycle.ts:53). chat-restart-reconnect.ts:139-141 judges the age per entry, line 152 takes only fresh entries as wanted, and lines 157-163 drop aged ones, also in a loop-guarded round. chat-reconnect-ageing.test.ts:16-42 runs the t1/t2 sequence and expects only t1 to start."
-    },
-    {
-      "objection": "residual note 2: a pre-boot pid with a registration in an unknown format",
-      "status": "resolved",
-      "evidence": "chat-restart-reconnect.ts:90 calls it stale outright only when the registration is FILETIME-shaped and older than the boot; any other format goes on to the process check, which holds unless staleness is shown. Tests at chat-reconnect-ageing.test.ts:83-95. The equality assertion in the live contract test was taken from your description; I did not read that file again."
-    }
-  ],
   "doubts": [],
-  "summary": "The doubt is resolved and this commit introduces no new objection of medium or higher. Attacked without finding a concrete failure: stamping during the 5 s own-exit grace, entries still waiting for their reconnect across several restarts, the fallback for entries without their own aliveAt, the per-entry boot comparison, and the write back-off (a state change, the heartbeat and flush still write at once, so the growing delay applies only to the record's own retries). Checked by reading only; no test was run."
+  "summary": "No new objection of medium or higher. Attacked: the stricter holder check (it only blocks more; on systems whose file time cannot be compared, a reused pid with a leftover registration refuses the chat, which is the safe direction), the round_not_recorded path (nothing starts, entries stay, the queued round is still written later), the flush result while other writes are queued or hang, the catch around the run, and the 3 s re-check against the unchanged 30 s gate and the 3 minute cap. Two low notes, no action required: (1) with dropCandidate clearing the staged values, a chat recorded in plan mode that is dropped (Remote Control off, refused, too old) starts its next message in the Settings default, which can be wider, and a mode chosen during the wait is lost too if the chat is then refused and the page has left. This happens only on a user's own message and is pinned by a test as intended; the guard note could say so. (2) A server killed in the middle of a record write leaves a lock that can outlast the 2 s limit, so that one restart brings no chats back; it is logged and the entries stay. Checked by reading only; no test was run."
 }

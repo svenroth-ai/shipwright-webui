@@ -37,17 +37,17 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-22T20:11:53.674869+00:00",
+      "completed_at": "2026-12-22T20:26:32.448736+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": "structured",
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "c4c78ade56b4a0c71166ccc1d21a4c9593e181c4",
-      "reviewer_notes": "misfit verdicts: none. Every added or edited test I read carries `@covers FR-01.86`; I had no git diff and judged the files this commit is said to touch plus the record, repair and live tests. All four changes are confirmed by reading at this pin, and I found no defect they introduce. (1) Back-off: the delay doubles per failure and is capped at 5 minutes, only one unref'd timer exists, a success clears the failure count, the last code and the timer, and stop() ends the retries while flush can still make its one try. The warning depends on the error code, so the heartbeat, state changes and flush follow the same rule. While a chat runs, the heartbeat still tries once a minute, which is a bounded cost and no longer fills the log. (2) Ageing: put stamps an entry, every write stamps only chats with a process, and an entry kept by the loop guard keeps its old time, so it is dropped and logged as record_too_old at the next start past the idle limit while a fresh one starts. An e […truncated]",
-      "payload_sha256": "ae1eee08b883b00da27110879f308d102faed096f4d5c9d2f332044cc45189c1",
-      "payload_reviewed_commit": "c4c78ade56b4a0c71166ccc1d21a4c9593e181c4"
+      "reviewed_commit": "46820142d94f5fa37e751ce28b22ae9790d20c82",
+      "reviewer_notes": "misfit verdicts: none. Every added or edited test I read in chat-reconnect-review.test.ts and chat-reconnect-holder.test.ts carries `@covers FR-01.86`; I had no git diff. All six changes are confirmed by reading at this pin, and I found no defect this commit introduces. (1) Registration: isStale is true only for a FILETIME from before the boot on a recorded pid, or, where the field is comparable, for two FILETIME values with a later running process. A reused pid alone, another format, a missing or unreadable time and a system without a comparable field all hold; the holder table covers these cases. (2) dropCandidate clears the staged mode and model unless the chat has a process; the loop guard and round_not_recorded paths do not call it for kept entries, so those keep their values. (3) The round is queued before flush is awaited, so a true result means it is on disk; a failed or hanging write returns false and nothing starts. A write that completes later only counts a roun […truncated]",
+      "payload_sha256": "9c25402101f1c4bab5df23799c59dd0c3ebc23696e117734d92a0b4201391017",
+      "payload_reviewed_commit": "46820142d94f5fa37e751ce28b22ae9790d20c82"
     },
     "doubt": {
       "review_type": "doubt",
@@ -55,16 +55,16 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-22T20:11:53.959676+00:00",
+      "completed_at": "2026-12-22T20:26:33.246873+00:00",
       "disposition": null,
       "recorded_by": "doubt-reviewer",
       "parse_status": "structured",
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "c4c78ade56b4a0c71166ccc1d21a4c9593e181c4",
-      "payload_sha256": "2c201270d2b263689bff331fea64d17d1eadfa43d53ff7a4820551876249cc89",
-      "payload_reviewed_commit": "c4c78ade56b4a0c71166ccc1d21a4c9593e181c4"
+      "reviewed_commit": "46820142d94f5fa37e751ce28b22ae9790d20c82",
+      "payload_sha256": "bd636e4f0de71ddc8dc927ac8c8d2e95d15c6655f4d15e631d5884b603e0bc08",
+      "payload_reviewed_commit": "46820142d94f5fa37e751ce28b22ae9790d20c82"
     },
     "external_code": {
       "review_type": "external_code",
@@ -125,34 +125,34 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-22T20:11:53.395597+00:00",
+      "completed_at": "2026-12-22T20:26:31.634015+00:00",
       "disposition": null,
       "recorded_by": "spec-reviewer",
       "parse_status": "structured",
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "c4c78ade56b4a0c71166ccc1d21a4c9593e181c4",
+      "reviewed_commit": "46820142d94f5fa37e751ce28b22ae9790d20c82",
       "ac_verdicts": [
         {
           "ac": "item-1",
           "verdict": "matches",
-          "diff_location": "server/src/chat/chat-restart-reconnect.ts:152",
-          "reason": "Only recorded chats with the wish on whose own process was last seen within the idle limit are started, and ended or wish-off chats are not; the one doubt is an entry kept by a loop-guarded round, which may start at a later restart within that limit, as R-2a now specifies.",
+          "diff_location": "server/src/chat/chat-restart-reconnect.ts:156",
+          "reason": "Recorded chats with the wish on and seen running within the idle limit are started and settle to idle, others are not; the doubts are the safety skips (loop guard, a round that could not be written, a live holder), where a chat stays unstarted, and a kept entry that may start at a later restart within the limit.",
           "weakens": false
         },
         {
           "ac": "item-2",
           "verdict": "matches",
-          "diff_location": "server/src/chat/chat-restart-reconnect.ts:178",
+          "diff_location": "server/src/chat/chat-restart-reconnect.ts:183",
           "reason": "Two slots are held until each start has settled, no other chat is stopped, and a chat that cannot start is dropped after one attempt.",
           "weakens": false
         },
         {
           "ac": "item-3",
           "verdict": "matches",
-          "diff_location": "server/src/chat/chat-restart-reconnect.ts:142",
-          "reason": "Each existing task's own choice is put back into the Remote Control store before any request is served.",
+          "diff_location": "server/src/chat/chat-restart-reconnect.ts:146",
+          "reason": "Each existing task's own choice is put back into the Remote Control store before any request is served, and dropping a candidate leaves it untouched.",
           "weakens": false
         },
         {
@@ -177,8 +177,8 @@
           "weakens": false
         }
       ],
-      "payload_sha256": "151836e629423adab6a01e82bb6cbec0b0f760b6cdde9b12da4c6be406c1c814",
-      "payload_reviewed_commit": "c4c78ade56b4a0c71166ccc1d21a4c9593e181c4",
+      "payload_sha256": "cb2f4b699123b446dd06070a28625ebea91a4aa5ab14e72c0305b7602acf6ed6",
+      "payload_reviewed_commit": "46820142d94f5fa37e751ce28b22ae9790d20c82",
       "superseded": [
         {
           "review_type": "spec",
@@ -208,6 +208,67 @@
           "payload_sha256": "cae69369dc49273bbc197db5cefd75237e4a89ae0abfd0cc45734ddd20b4c353",
           "payload_reviewed_commit": "4701fa3664a1424635ed194b4697f6c83993249d",
           "rejection_reply": "{\"stage\":\"spec-compliance\",\"verdict\":\"REJECT\",\"reviewed_commit\":\"4701fa3664a1424635ed194b4697f6c83993249d\",\"spec_citations\":[{\"spec_ref\":\".shipwright/planning/iterate/2026-12-22-chat-stays-reachable.md:L15 (D-1: 'only chats whose process was alive when the server went down come back, never a chat that had ended before') and L19 (R-1: 'what is left in the record at start is exactly what ran when the server went away')\",\"divergence\":\"When the loop guard skips a round, the entries now stay in the record although those chats have no process, and nothing removes them while the server keeps running (except ending that chat or a later start and end of it). The age limit does not bound them either: aliveAt is one value for the whole file, setRounds([]) writes it anew, and the heartbeat refreshes it every minute while any other chat runs. Path: fourth restart within ten minutes skips the round and keeps chat A; chat B is used normally for days; the next restart reads a fresh aliveAt, empty rounds and A with its wish on, and starts A without a user act, although A had no process when the server went down. The spec does not describe this retention, and regression_guards.md:53 states both rules side by side ('only chats whose process was alive when the server went away' and 'its entries STAY'). Fix: keep the retention but bound it, for example by carrying the time each kept entry was last known running and dropping it past the idle limit or after a short window, with a test in which another chat keeps the record fresh; and state the retention in R-2. If the unbounded retention is wanted, D-1, R-1 and the first criterion must be changed first.\",\"diff_location\":\"server/src/chat/chat-restart-reconnect.ts:154\",\"kind\":\"unfaithful\"}],\"summary\":\"REJECT on one point: entries kept by the loop guard can start a chat after a later restart although it was not running when the server went down, with no age bound while another chat keeps the record fresh. The other changes of the two fix rounds hold on reading: the entry stays registered during the checks and an ended chat refuses with start_cancelled; the holder check treats an unknown start-time shape as held; a mode or model chosen without a process replaces the restored one; failed writes are retried; an unusable file is moved aside; nothing is written before the server listens; the longer quiet wait is still a single start attempt. Nothing listed as out of scope was found built, and all files re-read are under 300 lines. Not blocking: the plan-review note M-2 in the spec (L67) still says the quiet wait is up to 30 s, while it is now up to three minutes. By reading only: no tests were run and no git diff was available, so files you did not name were not checked for changes, apart from chat-wiring.ts, which I re-read.\",\"ac_verdicts\":[{\"ac\":\"item-1\",\"verdict\":\"diverges\",\"diff_location\":\"server/src/chat/chat-restart-reconnect.ts:154\",\"reason\":\"The normal restart works as promised, but after a round skipped by the loop guard a chat whose process ended with an earlier server stays recorded and can start after a later restart at which it was not running.\",\"weakens\":false},{\"ac\":\"item-2\",\"verdict\":\"matches\",\"diff_location\":\"server/src/chat/chat-restart-reconnect.ts:168\",\"reason\":\"Two slots are held until each start has settled, evict:false stops no other chat, and a chat that cannot start is dropped after one attempt; the repeated quiet measurement is a wait before that attempt, not a retry.\",\"weakens\":false},{\"ac\":\"item-3\",\"verdict\":\"matches\",\"diff_location\":\"server/src/chat/chat-restart-reconnect.ts:139\",\"reason\":\"Each existing task's own choice is put back into the Remote Control store before any request is served; only choices of tasks that are gone are dropped.\",\"weakens\":false},{\"ac\":\"item-4\",\"verdict\":\"matches\",\"diff_location\":\"server/src/chat/chat-limits.ts:34\",\"reason\":\"The 24 hour default was verified at the earlier pin and this file is not among those named as changed; the manager still passes the limit to the idle sweep.\",\"weakens\":false},{\"ac\":\"item-5\",\"verdict\":\"matches\",\"diff_location\":\"server/src/chat/chat-lifecycle.ts:79\",\"reason\":\"One line per process start with its cause and one per end with its reason, holding only task id, codes, exit code and signal.\",\"weakens\":false},{\"ac\":\"item-6\",\"verdict\":\"matches\",\"diff_location\":\"server/src/chat/chat-manager-start.ts:38\",\"reason\":\"The quiet line naming both versions was verified at the earlier pin and this file is not among those named as changed.\",\"weakens\":false}]}\n"
+        },
+        {
+          "review_type": "spec",
+          "status": "completed",
+          "findings_count": 0,
+          "findings": [],
+          "provider": null,
+          "completed_at": "2026-12-22T20:11:53.395597+00:00",
+          "disposition": null,
+          "recorded_by": "spec-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": null,
+          "model_tier": "opus",
+          "verdict": "pass",
+          "reviewed_commit": "c4c78ade56b4a0c71166ccc1d21a4c9593e181c4",
+          "ac_verdicts": [
+            {
+              "ac": "item-1",
+              "verdict": "matches",
+              "diff_location": "server/src/chat/chat-restart-reconnect.ts:152",
+              "reason": "Only recorded chats with the wish on whose own process was last seen within the idle limit are started, and ended or wish-off chats are not; the one doubt is an entry kept by a loop-guarded round, which may start at a later restart within that limit, as R-2a now specifies.",
+              "weakens": false
+            },
+            {
+              "ac": "item-2",
+              "verdict": "matches",
+              "diff_location": "server/src/chat/chat-restart-reconnect.ts:178",
+              "reason": "Two slots are held until each start has settled, no other chat is stopped, and a chat that cannot start is dropped after one attempt.",
+              "weakens": false
+            },
+            {
+              "ac": "item-3",
+              "verdict": "matches",
+              "diff_location": "server/src/chat/chat-restart-reconnect.ts:142",
+              "reason": "Each existing task's own choice is put back into the Remote Control store before any request is served.",
+              "weakens": false
+            },
+            {
+              "ac": "item-4",
+              "verdict": "matches",
+              "diff_location": "server/src/chat/chat-limits.ts:34",
+              "reason": "The 24 hour default was verified at the first pin, and this file is not among those named as changed since.",
+              "weakens": false
+            },
+            {
+              "ac": "item-5",
+              "verdict": "matches",
+              "diff_location": "server/src/chat/chat-lifecycle.ts:80",
+              "reason": "One line per process start with its cause and one per end with its reason, holding only task id, codes, exit code and signal.",
+              "weakens": false
+            },
+            {
+              "ac": "item-6",
+              "verdict": "matches",
+              "diff_location": "server/src/chat/chat-manager-start.ts:38",
+              "reason": "The quiet line naming both versions was verified at the first pin, and this file is not among those named as changed since.",
+              "weakens": false
+            }
+          ],
+          "payload_sha256": "151836e629423adab6a01e82bb6cbec0b0f760b6cdde9b12da4c6be406c1c814",
+          "payload_reviewed_commit": "c4c78ade56b4a0c71166ccc1d21a4c9593e181c4"
         }
       ]
     },
