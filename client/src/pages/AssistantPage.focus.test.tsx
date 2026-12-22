@@ -17,7 +17,7 @@ vi.mock("../lib/assistantApi", async (importOriginal) => {
 
 const ask = "POST /api/org/leads/planner/refine-focus";
 const save = "POST /api/org/leads/planner/settings/focus";
-const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+const click = (name: string) => fireEvent.click(within(screen.getByTestId("learning-focus-dialog")).getByRole("button", { name }));
 
 describe("Learning focus", () => {
   // @covers FR-01.71
