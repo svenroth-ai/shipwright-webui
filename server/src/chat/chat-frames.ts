@@ -5,6 +5,7 @@
  * and writes the line.
  */
 import { assertNotClear } from "./chat-clear-check.js";
+import { isOfferedModel } from "./chat-known-models.js";
 import { ChatSession } from "./chat-session.js";
 import { ChatRefusal, type ChatClientFrame } from "./chat-types.js";
 
@@ -66,7 +67,7 @@ export async function handleClientFrame(ctx: FrameContext, frame: ChatClientFram
       return;
     case "set_model": {
       const model = frame.model;
-      if (model !== null) ChatSession.checkModel(model);
+      if (model !== null && !isOfferedModel(ChatSession.checkModel(model))) throw new ChatRefusal("invalid_model", "that model is not on the list the CLI gave");
       if (session.meta().status === "starting") throw new ChatRefusal("turn_running", "the model changes between turns");
       if (!ctx.hasProcess()) { session.storeStartValue("model", model); return; }
       if (model === null) throw new ChatRefusal("invalid_model", "the default model can only be chosen before Claude has started"); // a live process cannot drop its model

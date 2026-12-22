@@ -39,6 +39,12 @@ describe("mode and model before a process exists (AC-13, E-6)", () => {
     expect((await sendAs(mgr, "t1", { type: "set_model", model: "bad model!" }))?.code).toBe("invalid_model");
   });
 
+  it("a well-formed model the CLI did not list is refused with no process and no stored value (O-6)", async () => { // @covers FR-01.86
+    const { mgr } = setup();
+    expect((await sendAs(mgr, "t1", { type: "set_model", model: "fable" }))?.code).toBe("invalid_model");
+    expect(await sendAs(mgr, "t1", { type: "set_model", model: "sonnet" })).toBeNull();
+  });
+
   it("while the status is starting both are refused with turn_running", async () => { // @covers FR-01.86
     const { h, mgr } = setup();
     let release!: () => void;

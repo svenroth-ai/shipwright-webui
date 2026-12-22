@@ -97,7 +97,7 @@ test.describe("chat progress", () => {
       expect(Math.abs((send?.height ?? 0) - 32)).toBeLessThanOrEqual(1); // painted 32 px on touch too (O-2)
       await page.getByTestId("chat-chip-model").click();
       await expect(page.getByTestId("chat-menu-model")).toBeVisible();
-      await expect(page.getByTestId("chat-menu-model-name")).toHaveText(["Default", "Opus 5.5", "Sonnet 5.5", "Haiku 5.5"]);
+      await expect(page.getByTestId("chat-menu-model-name")).toHaveText(["Default", "Opus 5.5", "Sonnet 5.5", "Haiku 5.5", "Fable 5.2"]);
       const size = await page.getByTestId("chat-menu-model-item").first().evaluate((el) => getComputedStyle(el).fontSize);
       expect(size).toBe("12px");
       const edges = async (id: string) => { const box = await page.getByTestId(id).boundingBox(); const vw = page.viewportSize()?.width ?? 0; return { left: box?.x ?? -1, right: vw - ((box?.x ?? 0) + (box?.width ?? 0)) }; };
@@ -108,6 +108,26 @@ test.describe("chat progress", () => {
       await expect(page.getByTestId("chat-menu-mode")).toBeVisible();
       const mode = await edges("chat-menu-mode");
       expect(Math.min(mode.left, mode.right)).toBeGreaterThanOrEqual(8);
+    });
+  });
+
+  // @covers FR-01.86
+  test("the menu offers the model the CLI listed besides the fixed ones, it can be chosen, and a chat without a model yet names what Default is (O-3, O-6)", { tag: ["@FR-01.86"] }, async ({ page, request }) => {
+    test.setTimeout(120_000);
+    await withChatTask(request, "Chat models one", true, async (first) => {
+      await open(page, first);
+      await say(page, "hello"); // the CLI tells its list
+      await idle(page);
+      await page.getByTestId("chat-chip-model").click();
+      await page.getByTestId("chat-menu-model-item").filter({ hasText: "Fable 5.2" }).click();
+      await expect(page.getByTestId("chat-chip-model")).toContainText("Fable 5.2", { timeout: 15_000 });
+    });
+    await withChatTask(request, "Chat models two", true, async (second) => {
+      await open(page, second);
+      await expect(page.getByTestId("chat-chip-model")).toContainText("Opus 5.5", { timeout: 15_000 }); // no message yet: the name of the default model, not "Default"
+      await page.getByTestId("chat-chip-model").click();
+      await page.getByTestId("chat-menu-model-item").filter({ hasText: "Fable 5.2" }).click();
+      await expect(page.getByTestId("chat-chip-model")).toContainText("Fable 5.2");
     });
   });
 });

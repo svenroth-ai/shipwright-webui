@@ -84,6 +84,8 @@ export interface ChatCommand {
 export interface ChatModelChoice {
   value: string;
   model: string;
+  /** The CLI's own display name for the entry, when it sent a plain one. */
+  name?: string;
 }
 
 /** Everything a screen shows about the session besides its items. */

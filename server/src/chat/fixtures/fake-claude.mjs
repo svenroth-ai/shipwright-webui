@@ -254,7 +254,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
   } else if (m.type === "control_request") {
     const sub = m.request?.subtype;
     if (sub === "initialize") {
-      if (!noInitialize) out({ type: "control_response", response: { subtype: "success", request_id: m.request_id, response: { commands: COMMANDS, models: [{ value: "default", resolvedModel: "claude-opus-5-5" }, { value: "opus", resolvedModel: "claude-opus-5-5" }, { value: "sonnet", resolvedModel: "claude-sonnet-5-5" }, { value: "haiku", resolvedModel: "claude-haiku-5-5" }] } } });
+      if (!noInitialize) out({ type: "control_response", response: { subtype: "success", request_id: m.request_id, response: { commands: COMMANDS, models: [{ value: "default", resolvedModel: "claude-opus-5-5" }, { value: "opus", resolvedModel: "claude-opus-5-5" }, { value: "sonnet", resolvedModel: "claude-sonnet-5-5" }, { value: "haiku", resolvedModel: "claude-haiku-5-5" }, { value: "fable", resolvedModel: "claude-fable-5-2", displayName: "Fable 5.2" }] } } });
       return;
     }
     if (sub === "remote_control") return remoteControl(m);
