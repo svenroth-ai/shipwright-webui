@@ -1,0 +1,72 @@
+/* ============================================================================
+   TABLET DENSITY (touch, width 600px and up): a control is PAINTED at the size
+   a mouse sees, and keeps an invisible touch area of at least 44px.
+   Phone (data-width="compact") and mouse are not touched: every rule here keys on
+   html[data-input="touch"]:not([data-width="compact"]).
+
+   How the 44px survives (the shared mechanism, same pattern as the chat in chat.css):
+   - buttons, links, tabs: the global transparent ::before halo of touch.css stays;
+     this file only takes the painted size back to the mouse size.
+   - controls without that halo (tabs, segments, the switch): ONE vertical-only
+     ::after area, below (it never widens into a neighbour, never changes layout).
+   - stacked rows (file tree, outputs, artifacts): rows cannot keep a 44px area at a
+     smaller pitch without covering their neighbours, so the row IS the touch area
+     and its pitch is the compromise below. A decision for the operator.
+   - text fields keep 16px (iOS zooms the page into a field below 16px) and their
+     44px height: a field cannot carry a pseudo-element.
+   ============================================================================ */
+
+/* ── pills: Triage tiles, Inbox and Board filter pills ───────────────────── */
+html[data-input="touch"]:not([data-width="compact"]) .toggle-pill { height: 32px; }
+html[data-input="touch"]:not([data-width="compact"]) :is(.toggle-pill, .toggle-pill-count, .triage-tile) { font-size: 13px; }
+
+/* ── page header tools: 36px like the mouse (the halo makes them 44px) ───── */
+html[data-input="touch"]:not([data-width="compact"]) .page-head :is(
+  [data-testid="project-filter-dropdown"], [data-testid="create-menu-cascade-trigger"], [data-testid="inbox-new-reminder"],
+  .tablet-board-filter, .triage-view-button, .page-head-search-toggle, [data-testid="plain-cascade-trigger"],
+  [data-testid="triage-legend-button"], [data-testid="triage-search-toggle"]
+) { height: 36px; min-height: 36px; }
+html[data-input="touch"]:not([data-width="compact"]) .page-head :is(
+  .tablet-board-filter, .triage-view-button, .page-head-search-toggle, [data-testid="plain-cascade-trigger"],
+  [data-testid="triage-legend-button"], [data-testid="triage-search-toggle"]
+) { width: 36px; min-width: 36px; }
+html[data-input="touch"]:not([data-width="compact"]) .page-head [data-testid="project-filter-dropdown"] { font-size: 13px; }
+html[data-input="touch"]:not([data-width="compact"]) .page-head .page-head-search { height: 36px; }
+
+/* ── task header: chips and tabs ─────────────────────────────────────────── */
+html[data-input="touch"]:not([data-width="compact"]) [data-testid="task-detail-page"] [data-testid="project-chip-trigger"] { min-height: 24px; }
+html[data-input="touch"]:not([data-width="compact"]) [data-testid="mission-open-ships-log-header"] { height: 32px; min-height: 32px; }
+html[data-input="touch"]:not([data-width="compact"]) [data-testid="task-detail-menu-trigger"] { width: 32px; height: 32px; min-width: 32px; min-height: 32px; }
+html[data-input="touch"]:not([data-width="compact"]) :is([data-testid="mission-tab-mission"], [data-testid^="pane-tab-"]:not([data-testid="pane-tab-expand"])) { min-height: 32px; height: 32px; font-size: 13px; }
+
+/* ── segmented choices (Settings, dialogs, sheets) ───────────────────────── */
+html[data-input="touch"]:not([data-width="compact"]) .sw-seg-item:not(.board-view-switch *, .watcher-frame *) { min-height: 32px; font-size: 13px; line-height: 18px; }
+
+/* ── the one vertical-only touch area (44px tall, as wide as the control) ─── */
+html[data-input="touch"]:not([data-width="compact"]) :is(
+  [data-testid="mission-tab-mission"], [data-testid^="pane-tab-"]:not([data-testid="pane-tab-expand"]),
+  .sw-seg-item:not(.board-view-switch *, .watcher-frame *)
+) { position: relative; }
+html[data-input="touch"]:not([data-width="compact"]) :is(
+  [data-testid="mission-tab-mission"], [data-testid^="pane-tab-"]:not([data-testid="pane-tab-expand"]),
+  .sw-seg-item:not(.board-view-switch *, .watcher-frame *),
+  input.sw-switch[type="checkbox"]
+)::after {
+  content: ""; position: absolute; left: 0; right: 0; top: 50%; height: max(100%, 44px); transform: translateY(-50%);
+}
+
+/* ── switch: painted at the mouse size (36x22), 44px tall touch area ─────── */
+html[data-input="touch"]:not([data-width="compact"]) input.sw-switch[type="checkbox"] {
+  --switch-width: 36px; --switch-height: 22px; --switch-thumb: 18px; --switch-inset: 1px; --switch-travel: 14px;
+}
+html[data-input="touch"]:not([data-width="compact"]) input.sw-switch[type="checkbox"]::after { left: -6px; right: -6px; }
+html[data-input="touch"]:not([data-width="compact"]) :is(.sw-switch-row, label:has(> input.sw-switch)) { min-height: 32px; padding-block: 4px; }
+html[data-input="touch"]:not([data-width="compact"]) .ft-foot { min-height: 32px; }
+
+/* ── rows: file tree, outputs, artifacts. The row is the touch area. ─────── */
+html[data-input="touch"]:not([data-width="compact"]) .ft-node { min-height: 32px; }
+html[data-input="touch"]:not([data-width="compact"]) .ft-node::before { content: none; }
+html[data-input="touch"]:not([data-width="compact"]) .ft-more { width: 32px; height: 32px; }
+html[data-input="touch"]:not([data-width="compact"]) .ft-more::before { content: none; }
+html[data-input="touch"]:not([data-width="compact"]) .env-output { min-height: 32px; }
+html[data-input="touch"]:not([data-width="compact"]) .rec-node { min-height: 0; }
