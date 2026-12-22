@@ -164,16 +164,23 @@ export class ChatManager {
   /** Start without a message for Remote Control, on an explicit act only: never ends another chat, needs an earlier conversation (chat-remote-start.ts). */
   async startForRemote(taskId: string): Promise<boolean> {
     const e = this.entry(taskId);
-    if (!this.isLive(taskId) && !(await this.canConnect(taskId))) { this.dropIfIdle(e); return false; } // checked before anything is registered; start() checks again
+    if (!this.isLive(taskId) && (!(await this.canConnect(taskId)) || !this.remote.view(taskId).on)) { this.dropIfIdle(e); return false; } // checked before anything is registered (start() checks again); the wish must still stand after the await: a switch-off during it spawns nothing
     return startForRemote({ entry: e, ensure: () => this.ensureProcess(e, { evict: false, needsConversation: true }), tidy: () => this.dropIfIdle(e) });
   }
 
-  /** Remote Control switched off: end a process that only a start without a message made (no user message since); a chat that has talked is left alone. */
+  /** Switch-off: end a process only a start without a message made (no user message, no send waiting); a chat in use is left alone. */
   endRemoteOnlyStart(taskId: string): boolean {
     const e = this.entries.get(taskId);
     if (!e || !startedOnlyForRemote(e) || !(e.starting || (e.proc && !e.proc.hasExited))) return false;
     this.endTask(taskId, "stopped");
     return true;
+  }
+
+  /** The setting was saved: switched off, a chat that follows it (no own choice of on) loses a process only a start without a message made. */
+  remoteSettingSaved(on: boolean): void {
+    const keep = new Set(Array.from(this.entries.keys()).filter((id) => { const v = this.remote.view(id); return v.own && v.on; }));
+    this.remote.settingSaved(on);
+    if (!on) for (const id of Array.from(this.entries.keys())) if (!keep.has(id)) this.endRemoteOnlyStart(id);
   }
 
   /** Whether "Connect now" makes sense: no process, none starting, and an earlier conversation exists. Creates no entry. */

@@ -73,8 +73,9 @@ export function ChatComposer({ draft, meta, commands = [], ready, sending, onSen
     area.current?.focus();
   };
 
-  /** Composing, also for the Enter that commits an input method: WebKit sends it after compositionend with isComposing false but key code 229. */
-  const composing = (e: KeyboardEvent<HTMLTextAreaElement>): boolean => e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229;
+  /** The composition itself is tracked: open between compositionstart and compositionend, and the commit Enter WebKit sends in the same event turn right after compositionend (isComposing already false). A bare key code 229 holds nothing back. */
+  const comp = useRef({ open: false, justEnded: false });
+  const composing = (e: KeyboardEvent<HTMLTextAreaElement>): boolean => e.nativeEvent.isComposing || comp.current.open || comp.current.justEnded;
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>): void => {
     // The list's keys come first, on every kind of pointer, and never while the input method is composing (E-14).
     if (slash.open && !composing(e)) {
@@ -124,6 +125,8 @@ export function ChatComposer({ draft, meta, commands = [], ready, sending, onSen
             enterKeyHint={enterSends ? "send" : "enter"}
             onChange={(e) => draft.setText(e.target.value)}
             onKeyDown={onKeyDown}
+            onCompositionStart={() => { comp.current.open = true; }}
+            onCompositionEnd={() => { comp.current.open = false; comp.current.justEnded = true; setTimeout(() => { comp.current.justEnded = false; }, 0); }}
             onPaste={onPaste}
             data-testid="chat-input"
           />

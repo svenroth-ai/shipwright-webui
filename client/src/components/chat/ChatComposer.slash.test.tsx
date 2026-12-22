@@ -135,12 +135,18 @@ describe("picking (AC-3, E-14)", () => {
   });
 
   // @covers FR-01.86
-  it("the committing Enter of an input method (key code 229) does not pick from the list", () => {
+  it("the commit Enter right after compositionend does not pick from the list, a later one does; key code 229 alone holds nothing back", async () => {
     render(<Harness onSend={vi.fn()} />);
     type("/co");
-    key("Enter", { keyCode: 229 });
+    fireEvent.compositionStart(input());
+    key("Enter");
+    fireEvent.compositionEnd(input());
+    key("Enter");
     expect(input().value).toBe("/co");
     expect(screen.getByTestId("chat-commands")).toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 5));
+    key("Enter", { keyCode: 229 }); // no composition seen: a plain Enter
+    expect(input().value).toBe("/compact ");
   });
 
   // @covers FR-01.86

@@ -117,6 +117,22 @@ describe("the status line in the feed", () => {
   });
 
   // @covers FR-01.86
+  it("a message queued after an open question card shows no status line and no step for the card's tool (fix round 4)", () => {
+    const askTool: ChatItem = { kind: "tool", id: "a", name: "AskUserQuestion", input: {}, status: "running" };
+    const question: ChatItem = { kind: "question", id: "q", questions: [{ question: "Colour?", options: [{ label: "Red" }] }], state: "pending" };
+    const queued: ChatItem = { kind: "user", id: "u2", text: "next", ts: 3, queued: true };
+    render(feed([user, askTool, question, queued]));
+    expect(screen.queryByTestId("chat-working")).toBeNull();
+    expect(screen.queryByTestId("chat-status-sign")).toBeNull();
+  });
+
+  // @covers FR-01.86
+  it("liveStep does not name a card tool as the step", () => {
+    const askTool: ChatItem = { kind: "tool", id: "a", name: "AskUserQuestion", input: {}, status: "running" };
+    expect(liveStep([user, askTool], null, false)).toBe("Working");
+  });
+
+  // @covers FR-01.86
   it("a finished group is never hidden, even as the last row of a running turn", () => {
     render(feed([user, bash("done")], { running: true }));
     expect(screen.getByTestId("chat-activity")).toBeInTheDocument();

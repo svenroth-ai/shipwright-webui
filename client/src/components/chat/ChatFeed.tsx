@@ -23,7 +23,7 @@ import { CARD_TOOLS } from "./chatToolSummary";
 import { ChatLiveBlock } from "./ChatLiveBlock";
 import { ChatText } from "./ChatText";
 import { buildFeed, type FeedRow } from "./chatGroups";
-import { liveStep } from "./chatLiveStep";
+import { liveStep, waitsForCard } from "./chatLiveStep";
 import type { ImagePreviews } from "./chatImages";
 import { UserText } from "./UserText";
 
@@ -166,9 +166,8 @@ export function ChatFeed({ items, running, ready, active, place, livePlace, empt
     const el = scroller.current;
     if (el && active && (before.place !== place || !before.active)) restorePosition(el, position.current);
   }, [place, active]);
-  const lastRow = rows[rows.length - 1];
   // The one status line (R-7): while a turn runs or a compaction does, except while the turn waits for an answer to an inline card.
-  const showWorking = (running || compacting === true) && (compacting === true || (lastRow?.type !== "question" && lastRow?.type !== "plan"));
+  const showWorking = (running || compacting === true) && (compacting === true || !waitsForCard(items));
 
   // The group whose step the status line names stays out of the feed (the block shows it); a card waiting for the user never counts, and without a status line nothing is hidden.
   const hiddenKey = showWorking ? [...rows].reverse().find((r) => r.type === "activity" && r.items.some((i) => (i.kind === "tool" && i.status === "running" && i.task === undefined && !CARD_TOOLS.has(i.name)) || (i.kind === "thinking" && !i.done)))?.key : undefined;

@@ -68,7 +68,7 @@ function armSettle(e: Entry): { bind(child: Entry["proc"]): void; cancel(): void
     cancel();
     if (child !== null && e.proc !== child) return; // another child has taken over
     if (e.proc !== null && e.proc.hasExited) return;
-    if (e.session.meta().status === "starting" && userCount(e) === baseline) e.session.setStatus("idle");
+    if (e.session.meta().status === "starting" && userCount(e) === baseline && (e.pendingSends ?? 0) === 0) e.session.setStatus("idle"); // a message waiting for this start means the chat is in use
   };
   e.session.cmds.onAnswered = settle;
   return {

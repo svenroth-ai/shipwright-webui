@@ -12,6 +12,7 @@ function stub() {
   const cmds: { onAnswered: (() => void) | undefined } = { onAnswered: undefined };
   const state = { status: "idle" };
   const entry = {
+    pendingSends: 0,
     proc: null as unknown,
     starting: null as unknown,
     session: { cmds, items: [] as { kind: string }[], meta: () => ({ status: state.status }), setStatus: (s: string) => { state.status = s; } },
@@ -79,6 +80,12 @@ describe("a start without a message is idle once no user message was sent since 
   // @covers FR-01.86
   it("a user message sent during the start keeps the normal flow (the chat stays starting)", async () => {
     const x = await go(() => undefined, (s) => s.items.push({ kind: "user" }));
+    expect(x.state.status).toBe("starting");
+  });
+
+  // @covers FR-01.86
+  it("an answer before bind with a send waiting keeps the chat starting", async () => {
+    const x = await go(() => undefined, (s) => { (s.entry as unknown as { pendingSends: number }).pendingSends = 1; });
     expect(x.state.status).toBe("starting");
   });
 });

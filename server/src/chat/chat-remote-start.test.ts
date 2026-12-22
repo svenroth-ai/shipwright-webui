@@ -34,6 +34,34 @@ const status = (mgr: ChatManager) => mgr.sessionOf("t1")!.meta().status;
 
 describe("the start without a message", () => {
   // @covers FR-01.86
+  it("a switch-off that lands while the connection is being checked spawns nothing", async () => {
+    const { h, mgr } = withConversation();
+    mgr.remote.set("t1", true);
+    const started = mgr.startForRemote("t1"); // awaits canConnect
+    mgr.remote.set("t1", false);
+    expect(await started).toBe(false);
+    expect(h.children).toHaveLength(0);
+  });
+
+  // @covers FR-01.86
+  describe("the global setting switched off", () => {
+    const run = async (own: boolean, message: boolean) => {
+      const { h, mgr } = withConversation();
+      if (own) mgr.remote.set("t1", true);
+      else mgr.remote.settingSaved(true);
+      await mgr.startForRemote("t1");
+      answerInit(h);
+      await tick();
+      if (message) await sendAs(mgr, "t1", { type: "send", text: "hello" });
+      mgr.remoteSettingSaved(false);
+      return h.children[0]!.killed;
+    };
+    it("ends a process only a start without a message made, for a chat that follows the setting", async () => { expect(await run(false, false)).toBe(true); });
+    it("leaves a chat alone whose own choice is on", async () => { expect(await run(true, false)).toBe(false); });
+    it("leaves a chat alone that has had a user message since", async () => { expect(await run(false, true)).toBe(false); });
+  });
+
+  // @covers FR-01.86
   it("a message whose start is in flight is not turned into a Remote Control start: no idle on the early answer, no kill on switch-off, one user line", async () => {
     const { h, mgr } = withConversation();
     const sent = sendAs(mgr, "t1", { type: "send", text: "hello" });
@@ -167,7 +195,7 @@ describe("the start without a message", () => {
     const started = mgr.startForRemote("t1");
     mgr.remote.set("t1", false);
     await started;
-    expect(lines(h).filter((m) => sub(m) === "remote_control" && (m.request as { enabled?: boolean }).enabled === true)).toHaveLength(0);
+    expect(h.children).toHaveLength(0); // nothing was spawned, so no on request can have been written
   });
 
   // @covers FR-01.86

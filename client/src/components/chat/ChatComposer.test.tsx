@@ -202,11 +202,24 @@ describe("Enter on each kind of screen (O-4)", () => {
   };
 
   // @covers FR-01.86
-  it("the Enter that commits an input method (key code 229, isComposing false) never sends", () => {
+  it("Enter during a composition and the commit Enter right after compositionend never send; a later plain Enter sends", async () => {
+    const h = run(false, false);
+    const field = screen.getByTestId("chat-input");
+    fireEvent.compositionStart(field);
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(h.onSend).not.toHaveBeenCalled();
+    fireEvent.compositionEnd(field);
+    fireEvent.keyDown(field, { key: "Enter" }); // WebKit: the commit Enter in the same event turn, isComposing already false
+    expect(h.onSend).not.toHaveBeenCalled();
+    await new Promise((r) => setTimeout(r, 5));
+    enter();
+    expect(h.onSend).toHaveBeenCalledTimes(1);
+  });
+
+  // @covers FR-01.86
+  it("a plain Enter reported as key code 229 with no composition seen still sends (iPad hardware keyboard with predictive text)", () => {
     const h = run(false, false);
     fireEvent.keyDown(screen.getByTestId("chat-input"), { key: "Enter", keyCode: 229 });
-    expect(h.onSend).not.toHaveBeenCalled();
-    enter();
     expect(h.onSend).toHaveBeenCalledTimes(1);
   });
 
