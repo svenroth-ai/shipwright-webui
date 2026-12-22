@@ -42,8 +42,6 @@ export interface ChatDeps {
   taskView(): Promise<"terminal" | "chat" | undefined>;
   /** Settings `chatDefaultMode` (E-12): the permission mode of a chat started without a choice. Absent in tests. */
   chatDefaultMode?(): Promise<string | undefined>;
-  /** Settings `chatRemoteControl`: switch Remote Control on for every chat at its start. Read fresh at each spawn; absent in tests. */
-  chatRemoteControl?(): Promise<boolean | undefined>;
   spawn: ChatSpawnFn;
   env(): NodeJS.ProcessEnv;
   now(): number;

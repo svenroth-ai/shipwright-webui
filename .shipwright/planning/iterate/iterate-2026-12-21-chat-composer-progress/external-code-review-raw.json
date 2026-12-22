@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "openai": {
+      "feedback": "- **Category** security \u00b7 **Severity** medium  \n  **File:line** `server/src/chat/chat-manager.ts:252`  \n  **Finding** The exit handler truncates stderr before redacting it. If a Remote Control URL starts before the 400-character cutoff and its session identifier falls after it, the browser receives the identifier because the redactor no longer sees the URL prefix.  \n  **Suggestion** Redact stderr before slicing it for display. If the process wrapper also truncates stderr, redact before that cutoff as well. Add an exit test with the cutoff inside the URL.\n\n- **Category** spec \u00b7 **Severity** medium  \n  **File:line** `server/src/routes/settings.ts:108`  \n  **Finding** The route calls the runtime whenever the request includes `chatRemoteControl`. R-2 requires comparing the saved value with the previous persisted value under the save lock. The store\u2019s own equality check can disagree with the file while the asynchronous boot read is pending. For example, saving an already-persisted `true` can clear a session override if the store still holds its initial `false`.  \n  **Suggestion** Compare the normalized `existing` and `merged` values inside the lock, and notify the runtime after a successful write only when they differ. Test a repeated save against a persisted value.\n\n- **Category** spec \u00b7 **Severity** medium  \n  **File:line** `client/src/components/chat/chatLiveStep.ts:19`  \n  **Finding** A newer unfinished thinking item wins over an earlier foreground tool that is still running. R-7 gives the running tool priority, so the status line can switch to \u201cThinking\u201d while a command is still running.  \n  **Suggestion** Remember whether thinking is active while scanning the current turn, then use it only if the scan finds no eligible running tool. Test a running tool followed by unfinished thinking.\n\n- **Category** test \u00b7 **Severity** low  \n  **File:line** `server/src/chat/chat-remote.setting.test.ts:127`  \n  **Finding** The stale-timeout test creates both requests at the same clock time and advances to one millisecond before either expires. It checks stale acknowledgement handling, but it would pass if the older request\u2019s timeout incorrectly settled the newer request.  \n  **Suggestion** Advance the fake clock between the requests, cross the older deadline while the newer request is still pending, and assert that the newer request can still complete.\n\n- **Category** test \u00b7 **Severity** low  \n  **File:line** `server/src/chat/chat-remote-routes.test.ts:37`  \n  **Finding** The GET test claims to verify `on`, `pending`, `own`, and the absence of an address, but its partial assertion checks none of those. The route could reintroduce `url` or omit the toggle fields and still pass.  \n  **Suggestion** Assert the complete response shape and check a connected response with a synthetic CLI address.\n\n**Overall assessment: ship-with-fixes.** The supplied diff supports these findings by inspection. Workspace commands were blocked, so I could not run the tests or verify the R-9 gate, the referenced acceptance criteria file, or the R-11 measurement report.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    },
+    "glm": {
+      "feedback": "Findings:\n\n- Category: spec | Severity: medium\n  File: server/src/chat/chat/chatToolSummary.ts (groupInfo, `if (i.status === \"running\") { if (liveTurn && i.task === undefined) { hidden = true; continue; } current = toolLine(i); }`)\n  Finding: R-7/E-7 require that a running step is named in exactly one place, and that agents/background shells belong exclusively to the strip (`ChatRunning`). The change suppresses the headline only for tools without a task; a running tool WITH a task (an agent or background shell) is still named by the group headline (`current = toolLine(i)` \u2192 \"Running a sub-agent: \u2026\") while `ChatRunning` names it too \u2014 the same thing stated twice. The code comment even asserts this deliberately (\"an agent: the strip and this line name it\"), contradicting the criterion.\n  Suggestion: while the turn runs, set `hidden = true` for any running tool (with or without `task`) and let `ChatRunning` be the only place that names agents/shells, matching R-7.\n\n- Category: spec | Severity: low\n  File: client/src/components/chat/chatLiveStep.ts (liveStep loop)\n  Finding: E-5/R-7 fix the priority as \"the last running tool item, else thinking, else the activity text\". The implementation scans backwards and returns the first match, so an unfinished thinking block that arrives after a running tool makes the line read \"Thinking\" while a tool is actually executing \u2014 the tool is silently dropped from the status line.\n  Suggestion: do two passes (or collect while scanning): prefer the last running non-task tool; only fall back to thinking if no such tool exists in the current turn.\n\n- Category: edge-case | Severity: low\n  File: server/src/chat/chat-remote.ts (`settingSaved`, `if (r.write === null) { this.recs.delete(id); continue; }`)\n  Finding: Every record without a live process is deleted, including one in state `failed` (a failed switch whose process has since exited is kept by `onExit` only when `wish === true`; other failed/no-process shapes exist transiently). Deleting is equivalent for wish-less records, but a `failed` record carries `detail`/`mayBeLive` the row may still be showing; the row's \"off/unknown\" fallback then replaces it mid-poll. Behavior is acceptable per Assumption 2, but the state jump is untested for the failed-without-process shape.\n  Suggestion: add a test asserting the row's transition when a failed, process-less record is swept by a save, or keep such records until the next poll.\n\n- Category: test | Severity: low\n  File: client/e2e/flows/chat-progress.spec.ts (first test, reload assertion)\n  Finding: The \"reload does not restart the clock\" check is `expect(sec(after)).toBeGreaterThanOrEqual(sec(before))` \u2014 a clock restarted at zero would still satisfy this whenever the elapsed time before reload was \u2264 the re-measured time, and the assertion is nearly unfalsifiable for a broken implementation (e.g., one that restarts at 0 would give after=0..N < before only sometimes).\n  Suggestion: Assert a concrete relationship, e.g. `after` \u2265 `before` AND `after - before` is within the reload duration, or capture the wall-clock delta around the reload and compare.\n\nEverything else checks out against the spec: `settingSaved` state-based selection, R-1 boot-read fencing, the address fully removed from the store/view/route (with \"never handed out\" tests), the shared redaction on all three paths, the compaction parser gated on the measured `status: \"compacting\"` line with clearing by boundary/turn-end/exit, the server-side turn clock with skew correction, the existing `sw-switch` reuse, the microphone fully removed (code, styles, tests), and `DEFAULT_CHAT_MAX_PROCESSES = 15`. The store's in-flight-request semantics (superseded ids ignored) are well covered by the new setting tests.\n\nOverall assessment: ship-with-fixes \u2014 the work is sound and thorough; fix the agent-headline duplication (R-7) and the liveStep priority deviation, and tighten the reload assertion.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "openrouter",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "code",
+  "capture": {
+    "run_id": "iterate-2026-12-21-chat-composer-progress",
+    "at": "2026-12-21T23:38:42.368819+00:00"
+  },
+  "verdicts": {
+    "openai": "revise",
+    "glm": "revise"
+  },
+  "statuses": {
+    "openai": "success",
+    "glm": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=revise, openai=revise"
+  }
+}

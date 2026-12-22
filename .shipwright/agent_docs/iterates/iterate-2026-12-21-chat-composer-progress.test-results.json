@@ -1,0 +1,149 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-21-chat-composer-progress",
+    "date": "2026-12-22",
+    "unit": {
+      "status": "passed",
+      "passed": 1304,
+      "skipped": 25,
+      "total": 1329
+    },
+    "integration": {
+      "status": "not_run"
+    },
+    "pgtap": {
+      "status": "not_run"
+    },
+    "e2e": {
+      "status": "partial",
+      "passed": 72,
+      "skipped": 3,
+      "total": 75
+    },
+    "design_fidelity": {
+      "status": "not_run"
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "AC22 removed: the message box has no microphone and no speech code",
+          "disposition": "tested",
+          "evidence": "client/src/components/chat/ChatComposer.test.tsx, client/src/components/chat/chatComposer.css.test.ts, client/e2e/flows/chat-progress.spec.ts (PASSED)"
+        },
+        {
+          "behavior": "AC69 message box geometry: no microphone, smaller send button, spacing between text and controls, 44 px targets on touch",
+          "disposition": "tested",
+          "evidence": "client/src/components/chat/chatComposer.css.test.ts, client/src/components/chat/ChatComposer.test.tsx, client/e2e/flows/chat-progress.spec.ts (desktop and phone) (PASSED)"
+        },
+        {
+          "behavior": "AC85 switch on with a running process: connecting then connected, no link to claude.ai anywhere, the task stays a chat",
+          "disposition": "tested",
+          "evidence": "client/src/components/external/mission/RemoteControlRow.test.tsx, server/src/chat/chat-remote.test.ts, server/src/chat/chat-remote-routes.test.ts, client/src/lib/chatRemoteApi.test.ts, client/e2e/flows/chat-remote.spec.ts (PASSED)"
+        },
+        {
+          "behavior": "AC88 switch off: row off; process ends while wanted: connects with the next message; no link",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-remote.test.ts, server/src/chat/chat-manager.remote.test.ts, client/src/components/external/mission/RemoteControlRow.test.tsx, client/e2e/flows/chat-remote.spec.ts (PASSED)"
+        },
+        {
+          "behavior": "AC90 the setting switches every chat at once, running and hand-switched ones included; a save is never swallowed by a concurrent read",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-remote.setting.test.ts, server/src/routes/settings-chat-remote.test.ts, server/src/chat/chat-wiring.test.ts, client/e2e/flows/chat-remote.spec.ts (PASSED)"
+        },
+        {
+          "behavior": "AC94 one line names the real running step (Run npm test, Thinking), replaced by the next, never stacked",
+          "disposition": "tested",
+          "evidence": "client/src/components/chat/ChatStatusLine.test.tsx, client/src/components/chat/chatToolSummary.test.ts, client/src/components/chat/ChatActivity.task.test.tsx, client/e2e/flows/chat-progress.spec.ts (PASSED)"
+        },
+        {
+          "behavior": "AC97 row and setting use the same sliding switch",
+          "disposition": "tested",
+          "evidence": "client/src/components/external/mission/RemoteControlRow.test.tsx, client/src/components/settings/TaskViewSettingRows.test.tsx, client/e2e/flows/chat-remote.spec.ts (PASSED)"
+        },
+        {
+          "behavior": "AC98 a chat's own switch changes only that chat and holds until the setting is switched again",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-remote.setting.test.ts, server/src/chat/chat-remote.test.ts (PASSED)"
+        },
+        {
+          "behavior": "AC99 compaction is announced while it runs, manual and automatic, also after a reload; a failed compaction ends the notice",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-session.compaction.test.ts, client/src/components/chat/chatReducer.test.ts, client/src/components/chat/ChatStatusLine.test.tsx, client/e2e/flows/chat-progress.spec.ts (PASSED)"
+        },
+        {
+          "behavior": "AC100 status line: moving sign and elapsed time, time survives a reload, reduced motion keeps the line complete, one live region not read every second",
+          "disposition": "tested",
+          "evidence": "client/src/components/chat/ChatStatusLine.test.tsx, client/src/components/chat/chatReducer.test.ts, client/e2e/flows/chat-progress.spec.ts (PASSED)"
+        },
+        {
+          "behavior": "AC101 model menu names family and version like the pill",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-models.test.ts, client/src/components/chat/chatModelMode.test.ts, client/src/components/chat/ChatChips.test.tsx (PASSED)"
+        },
+        {
+          "behavior": "AC102 unconfirmed switch-off: switch stands on with 'May still be on', never off; a timed-out switch-off frees the switch; a live bridge line while off is shown as may-be-live",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-remote.test.ts, server/src/chat/chat-remote.setting.test.ts, client/src/components/external/mission/RemoteControlRow.test.tsx, client/e2e/flows/chat-remote.spec.ts (PASSED)"
+        },
+        {
+          "behavior": "AC103 the setting's text says it also switches running and hand-switched chats",
+          "disposition": "tested",
+          "evidence": "client/src/components/settings/TaskViewSettingRows.test.tsx, client/e2e/flows/chat-remote.spec.ts (PASSED)"
+        },
+        {
+          "behavior": "Default limit of chats running at once is 15",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-manager.limit.test.ts (PASSED)"
+        },
+        {
+          "behavior": "The Remote Control address never reaches the view, a log line or an error text: shared redaction before truncation",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-process.test.ts, server/src/chat/chat-session.safety.test.ts, server/src/chat/chat-remote-routes.test.ts (PASSED)"
+        },
+        {
+          "behavior": "Messages written before Remote Control was switched on appear in the Claude app",
+          "disposition": "untestable",
+          "reason_code": "requires-external-nondeterministic-service",
+          "reason": "decided by Claude Code and the claude.ai relay; measured at CLI 2.1.353: no option exists, nothing is replayed (spec R-11)"
+        },
+        {
+          "behavior": "Wire shape of compaction status lines and model list at the installed CLI",
+          "disposition": "untestable",
+          "reason_code": "requires-prod-credential",
+          "reason": "the live contract test needs a logged-in Claude CLI, absent from CI; run locally by the builder after the first build (16 passed)"
+        }
+      ],
+      "counts": {
+        "testable": 15,
+        "tested": 15,
+        "untestable": 2,
+        "untested_testable": 0
+      },
+      "enumeration_basis": {
+        "acs": 13,
+        "covered_acs": 13
+      }
+    },
+    "surface_verification": {
+      "surface": "web",
+      "runner": "npm.cmd --prefix client run test:e2e:chromium -- e2e/flows/35-no-chat-panel.spec.ts e2e/flows/M5-mission-desktop-chat.spec.ts e2e/flows/chat-activity.spec.ts e2e/flows/chat-colours.spec.ts e2e/flows/chat-commands.spec.ts e2e/flows/chat-engine-ws.spec.ts e2e/flows/chat-history-after-restart.spec.ts e2e/flows/chat-mission-tab-scroll.spec.ts e2e/flows/chat-mission-tab.spec.ts e2e/flows/chat-pane.spec.ts e2e/flows/chat-process-limit.spec.ts e2e/flows/chat-progress.spec.ts e2e/flows/chat-remote.spec.ts e2e/flows/chat-start.spec.ts e2e/flows/chat-terminal-handover.spec.ts",
+      "exit_code": 0,
+      "tests_run": 72,
+      "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\chat-composer-progress\\.shipwright\\runs\\iterate-2026-12-21-chat-composer-progress\\surface_verification.log",
+      "timestamp": "2026-12-22T01:22:23.008Z",
+      "attempts": 1
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-21-chat-composer-progress",
+    "commit": "32cc7f3a4e086e79b05e0a7bf8832ddaa78b8b78",
+    "dirty": false,
+    "base": null,
+    "release": null
+  }
+}

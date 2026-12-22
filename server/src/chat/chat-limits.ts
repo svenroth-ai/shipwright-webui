@@ -34,7 +34,7 @@ export const CHAT_LIMITS = {
 export const DEFAULT_CHAT_IDLE_TIMEOUT_MS = 12 * 60 * 60 * 1000;
 
 /** Default limit on chats running at once (unit 4c): each is one Claude process. */
-export const DEFAULT_CHAT_MAX_PROCESSES = 8;
+export const DEFAULT_CHAT_MAX_PROCESSES = 15;
 
 /** `SHIPWRIGHT_CHAT_MAX_PROCESSES`: a positive integer; anything else (missing, zero, negative, not a number) means the default (E-5). */
 export function chatMaxProcesses(env: NodeJS.ProcessEnv): number {

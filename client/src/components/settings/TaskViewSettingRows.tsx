@@ -67,12 +67,12 @@ export function TaskViewSettingRows() {
       </div>
       {view === "chat" && (
         <div className="flex flex-col gap-[6px]" data-testid="settings-chat-remote">
-          <label className="flex items-center gap-2 font-medium settings-label" style={{ ...title, minHeight: "44px" }}>
-            <input type="checkbox" role="switch" checked={settings?.chatRemoteControl === true} disabled={save.isPending} data-testid="settings-chat-remote-switch" onChange={(e) => save.mutate({ chatRemoteControl: e.target.checked })} />
+          <label className="sw-switch-row flex items-center gap-2 font-medium settings-label" style={{ ...title, minHeight: "44px" }}>
+            <input type="checkbox" role="switch" className="sw-switch" checked={settings?.chatRemoteControl === true} disabled={save.isPending} aria-busy={save.isPending} data-testid="settings-chat-remote-switch" onChange={(e) => save.mutate({ chatRemoteControl: e.target.checked })} />
             Remote Control for every chat
           </label>
-          <span style={help} data-settings-help="settings-chat-remote-switch">
-            Each new chat becomes reachable from the Claude app on your phone. Chats that are already running keep their state.
+          <span style={help} data-settings-help="settings-chat-remote-switch" data-testid="settings-chat-remote-help">
+            Makes every chat reachable from the Claude app on your phone. Switching it also changes chats that are running now and chats you switched by hand in their info panel. A chat can be switched on its own again afterwards. After a restart of the Command Center every chat follows this switch again.
           </span>
         </div>
       )}

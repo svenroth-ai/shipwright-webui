@@ -146,10 +146,11 @@ describe("ChatActivity (AC-2)", () => {
   });
 
   // @covers FR-01.86
-  it("names the running step while it runs", () => {
+  it("is marked live while a step runs, and does not name the step: the status line does (R-7)", () => {
     render(<ChatActivity items={[{ kind: "tool", id: "x", name: "Bash", input: { command: "ls" }, status: "running" }]} live />);
     expect(screen.getByTestId("chat-activity")).toHaveAttribute("data-live");
-    expect(screen.getByText("Running ls...")).toBeInTheDocument();
+    expect(screen.getByText("Working...")).toBeInTheDocument();
+    expect(screen.queryByText(/ls/)).toBeNull();
   });
 });
 
@@ -174,7 +175,7 @@ describe("ChatActivity has no dot (FR-01.86 colours, AC 5, E-5)", () => {
   // @covers FR-01.86
   it("no dot leads the line or a step, but the chevron stays", () => {
     const { container } = render(<ChatActivity items={running} live />);
-    fireEvent.click(screen.getByRole("button", { name: /Running ls/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Working/ }));
     expect(container.querySelector(".chat-dot, .chat-act-dot")).toBeNull();
     expect(container.querySelector(".chat-act-line > svg.chat-chev")).not.toBeNull();
   });

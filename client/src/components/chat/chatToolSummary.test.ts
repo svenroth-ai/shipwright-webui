@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ChatItem } from "../../types/chatWire";
-import { groupInfo, toolCategory, toolLine } from "./chatToolSummary";
+import { groupInfo, liveToolLine, toolCategory, toolLine } from "./chatToolSummary";
 
 const tool = (name: string, input: Record<string, unknown>, status: "running" | "done" | "error" = "done"): ChatItem => ({ kind: "tool", id: `${name}-${status}`, name, input, status });
 
@@ -37,9 +37,25 @@ describe("toolLine", () => {
 
 describe("groupInfo", () => {
   // @covers FR-01.86
-  it("names the current step while it runs", () => {
+  it("does not name the running step while the turn runs: the status line does (R-7); it counts what is done", () => {
     const g = groupInfo([tool("Read", { file_path: "a.ts" }), tool("Bash", { command: "ls" }, "running")], true);
-    expect(g).toEqual({ headline: "Running ls...", running: true, failed: false });
+    expect(g).toEqual({ headline: "Read 1 file...", running: true, failed: false });
+    expect(groupInfo([tool("Bash", { command: "ls" }, "running")], true).headline).toBe("Working...");
+  });
+
+  // @covers FR-01.86
+  it("no running thing is named by the headline while the turn runs: not an agent, not a background shell", () => {
+    const agent = { ...tool("Agent", { description: "Check the readme" }, "running"), task: { taskId: "k", type: "agent", description: "Check the readme", status: "running" } } as ChatItem;
+    expect(groupInfo([agent], true).headline).toBe("Working...");
+    expect(groupInfo([tool("Read", { file_path: "a.ts" }), agent], true).headline).toBe("Read 1 file...");
+    expect(groupInfo([tool("Bash", { command: "npm start", run_in_background: true }, "running")], true).headline).toBe("Working...");
+  });
+
+  // @covers FR-01.86
+  it("the live and the finished headline count the same way: a finished task-list update is kept in a live turn", () => {
+    const g = groupInfo([tool("TodoWrite", { todos: [] }), tool("Bash", { command: "ls" }, "running")], true);
+    expect(g.headline).toBe("Updated the task list...");
+    expect(groupInfo([tool("TodoWrite", { todos: [] })], false).headline).toMatch(/task list/i);
   });
 
   // @covers FR-01.86
@@ -54,7 +70,7 @@ describe("groupInfo", () => {
   it("a decided request counts as a decision, thinking alone reads as thought", () => {
     expect(groupInfo([{ kind: "permission", id: "p", toolName: "Write", input: { file_path: "hello.txt" }, state: "allowed" }, tool("Read", { file_path: "a" })], false).headline).toBe("Read 1 file \u00b7 Allowed: Wrote hello.txt");
     expect(groupInfo([{ kind: "thinking", id: "t", text: "", done: true }], false).headline).toBe("Thought it through");
-    expect(groupInfo([{ kind: "thinking", id: "t", text: "", done: false }], true).headline).toBe("Thinking...");
+    expect(groupInfo([{ kind: "thinking", id: "t", text: "", done: false }], true).headline).toBe("Working..."); // the status line says Thinking
   });
 
   // @covers FR-01.86
@@ -63,9 +79,23 @@ describe("groupInfo", () => {
   });
 });
 
+describe("liveToolLine: the status line's words", () => {
+  // @covers FR-01.86
+  it.each([
+    [{ name: "Bash", input: { command: "npm test" } }, "Run npm test"],
+    [{ name: "Read", input: { file_path: "C:\\a\\chat.css" } }, "Read chat.css"],
+    [{ name: "Edit", input: { file_path: "/x/ChatFeed.tsx" } }, "Edit ChatFeed.tsx"],
+    [{ name: "Grep", input: { pattern: "foo" } }, "Search for foo"],
+    [{ name: "Bash", input: {} }, "Run"],
+    [{ name: "Mystery", input: {} }, "Use Mystery"],
+  ])("%j is %s", (t, want) => {
+    expect(liveToolLine(t as never)).toBe(want);
+  });
+});
+
+// @covers FR-01.86
 describe("groupInfo with exactly one item states that item", () => {
   const q = (answers: Record<string, string>): ChatItem => ({ kind: "question", id: "q", questions: [], state: "answered", answers });
-  // @covers FR-01.86
   it.each<[string, ChatItem, string]>([
     ["answered question", q({ "Which colour?": "Green" }), "Answered: Which colour? Green"],
     ["allowed permission", { kind: "permission", id: "p", toolName: "Write", input: { file_path: "hello.txt" }, state: "allowed" }, "Allowed: Wrote hello.txt"],
@@ -83,10 +113,10 @@ describe("groupInfo with exactly one item states that item", () => {
   });
 });
 
+// @covers FR-01.86
 describe("a group with several items names its decisions (R-9)", () => {
   const perm = (state: "allowed" | "denied", file: string): ChatItem => ({ kind: "permission", id: `p-${file}`, toolName: "Write", input: { file_path: file }, state });
   const ask: ChatItem = { kind: "question", id: "q", questions: [], state: "answered", answers: { "Which colour?": "Green" } };
-  // @covers FR-01.86
   it.each<[string, ChatItem[], string]>([
     ["one edit and one allowed permission", [tool("Edit", { file_path: "a.ts" }), perm("allowed", "hello.txt")], "Edited 1 file \u00b7 Allowed: Wrote hello.txt"],
     ["an answered question after reads", [tool("Read", { file_path: "a" }), tool("Read", { file_path: "b" }), ask], "Read 2 files \u00b7 Answered: Which colour? Green"],

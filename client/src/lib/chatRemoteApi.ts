@@ -1,6 +1,6 @@
 /*
- * chatRemoteApi.ts — fetch wrappers and the link rule for Remote Control of a chat (FR-01.86, E-6, R-6):
- *   GET  /api/chat/:taskId/remote            { state, url, detail?, canSwitch, mayBeLive }
+ * chatRemoteApi.ts — fetch wrappers for Remote Control of a chat (FR-01.86, E-6, R-4):
+ *   GET  /api/chat/:taskId/remote            { state, detail?, canSwitch, mayBeLive, on, pending, own }
  *   POST /api/chat/:taskId/remote { enabled }  the same shape
  *
  * SoT: `server/src/chat/chat-remote.ts` (RemoteView). The two workspaces never import each other (DO-NOT #7), so the shape
@@ -11,12 +11,17 @@ export type RemoteState = "off" | "waiting" | "connecting" | "connected" | "fail
 
 export interface RemoteView {
   state: RemoteState;
-  url: string | null;
   /** The reason Claude Code gave, when the state is "failed". */
   detail?: string;
   canSwitch: boolean;
   /** "failed", yet the session may still be reachable (a refused switch-off, or a request that timed out). */
   mayBeLive: boolean;
+  /** What the switch shows: waiting, connecting, connected, or failed while it may still be on (R-4). */
+  on: boolean;
+  /** A request is unconfirmed: the switch shows its target position and is busy. */
+  pending: boolean;
+  /** This chat's own switch was moved since the setting was last saved. */
+  own: boolean;
 }
 
 /** A non-2xx answer; `status` lets the caller tell "this task has no chat" (404, 409) from a passing error. */
@@ -29,21 +34,12 @@ export class ChatRemoteHttpError extends Error {
 
 const STATES: readonly string[] = ["off", "waiting", "connecting", "connected", "failed"];
 
-/** The session address, or null: `https:`, the host exactly `claude.ai` (a port is refused), no user name or password (same rule as the server). */
-export function safeRemoteUrl(raw: unknown): string | null {
-  if (typeof raw !== "string" || raw.length > 2048) return null;
-  try {
-    const url = new URL(raw);
-    return url.protocol === "https:" && url.host === "claude.ai" && url.username === "" && url.password === "" ? url.href : null;
-  } catch {
-    return null;
-  }
-}
-
 function readView(body: unknown): RemoteView {
   const o = (typeof body === "object" && body !== null ? body : {}) as Record<string, unknown>;
   const state = typeof o.state === "string" && STATES.includes(o.state) ? (o.state as RemoteState) : "off";
-  return { state, url: safeRemoteUrl(o.url), ...(typeof o.detail === "string" ? { detail: o.detail } : {}), canSwitch: o.canSwitch !== false, mayBeLive: o.mayBeLive === true };
+  const mayBeLive = o.mayBeLive === true;
+  const on = typeof o.on === "boolean" ? o.on : state === "waiting" || state === "connecting" || state === "connected" || (state === "failed" && mayBeLive);
+  return { state, ...(typeof o.detail === "string" ? { detail: o.detail } : {}), canSwitch: o.canSwitch !== false, mayBeLive, on, pending: o.pending === true, own: o.own === true };
 }
 
 async function call(taskId: string, init?: RequestInit): Promise<RemoteView> {

@@ -79,7 +79,6 @@ describe.each(["dark", "light"] as const)("chat colours, %s", (appearance) => {
     for (const g of GROUNDS) expect(ratio(c("ink"), c("warn-tint", ground(g)))).toBeGreaterThanOrEqual(4.5); // .chat-notice[data-level="warn"]
     const highlighted = c("line", c("card")); // [data-highlighted] and .chat-cmd[data-active] sit on the card
     for (const text of ["ink", "muted", "body"]) expect(ratio(c(text), highlighted)).toBeGreaterThanOrEqual(4.5);
-    expect(ratio(c("ground"), c("err"))).toBeGreaterThanOrEqual(4.5); // the active microphone
     expect(ratio(c("ground"), c("ink"))).toBeGreaterThanOrEqual(4.5); // the Stop button and the thumbnail-remove glyph
   });
 

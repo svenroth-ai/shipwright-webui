@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 
 import { parseCliLine, type CliEvent } from "./chat-protocol.js";
-import { ChatRemote, REMOTE_WAIT_MS, safeRemoteUrl } from "./chat-remote.js";
+import { ChatRemote, REMOTE_WAIT_MS } from "./chat-remote.js";
 
 const URL_OK = "https://claude.ai/code/session_FIXTURE";
 
@@ -21,26 +21,19 @@ function setup(setting = false) {
   return { clock, remote, written, write, lastId, answer, bridge };
 }
 
-describe("safeRemoteUrl (R-6)", () => {
-  it("accepts only https and the host exactly claude.ai, without credentials", () => { // @covers FR-01.86
-    expect(safeRemoteUrl(URL_OK)).toBe(URL_OK);
-    for (const bad of ["https://claude.ai.evil.example/code/s", "http://claude.ai/code/s", "https://user:pw@claude.ai/code/s", "https://user@claude.ai/", "https://claude.ai:8443/code/s", "https://evilclaude.ai/", "javascript:alert(1)", "claude.ai/code", "", null, undefined, 5, {}, `https://claude.ai/${"a".repeat(3000)}`]) expect(safeRemoteUrl(bad), String(bad)).toBeNull();
-  });
-});
-
 describe("ChatRemote: switching on with a process", () => {
   it("writes the request, shows connecting, then connected with the link", () => { // @covers FR-01.86
     const s = setup();
     s.remote.attach("t1", s.write);
-    expect(s.remote.view("t1")).toEqual({ state: "off", url: null, canSwitch: true, mayBeLive: false });
-    expect(s.remote.set("t1", true)).toMatchObject({ state: "connecting", url: null });
+    expect(s.remote.view("t1")).toMatchObject({ state: "off", canSwitch: true, mayBeLive: false });
+    expect(s.remote.set("t1", true)).toMatchObject({ state: "connecting" });
     expect(s.written).toEqual([expect.objectContaining({ type: "control_request", request: { subtype: "remote_control", enabled: true } })]);
     expect(s.remote.handle("t1", s.answer(s.lastId()))).toBe(true);
-    expect(s.remote.view("t1")).toMatchObject({ state: "connecting", url: URL_OK });
+    expect(s.remote.view("t1")).toMatchObject({ state: "connecting" });
     expect(s.remote.handle("t1", s.bridge("ready"))).toBe(true);
     expect(s.remote.view("t1").state).toBe("connecting");
     s.remote.handle("t1", s.bridge("connected", 1));
-    expect(s.remote.view("t1")).toEqual({ state: "connected", url: URL_OK, canSwitch: true, mayBeLive: false });
+    expect(s.remote.view("t1")).toMatchObject({ state: "connected", canSwitch: true, mayBeLive: false });
   });
 
   it("an answer without an address keeps connecting until the bridge says connected; a bad address is never shown", () => { // @covers FR-01.86
@@ -48,9 +41,9 @@ describe("ChatRemote: switching on with a process", () => {
     s.remote.attach("t1", s.write);
     s.remote.set("t1", true);
     s.remote.handle("t1", s.answer(s.lastId(), { session_url: "https://claude.ai.evil.example/x" }));
-    expect(s.remote.view("t1")).toMatchObject({ state: "connecting", url: null });
+    expect(s.remote.view("t1")).toMatchObject({ state: "connecting" });
     s.remote.handle("t1", s.bridge("connected"));
-    expect(s.remote.view("t1")).toMatchObject({ state: "connected", url: null });
+    expect(s.remote.view("t1")).toMatchObject({ state: "connected" });
   });
 
   it("a refusal shows failed with the reason the CLI gave, and a new switch-on writes a new request (R-5)", () => { // @covers FR-01.86
@@ -58,7 +51,7 @@ describe("ChatRemote: switching on with a process", () => {
     s.remote.attach("t1", s.write);
     s.remote.set("t1", true);
     s.remote.handle("t1", parseCliLine(JSON.stringify({ type: "control_response", response: { subtype: "error", request_id: s.lastId(), error: "Remote Control needs a Claude subscription." } })));
-    expect(s.remote.view("t1")).toMatchObject({ state: "failed", detail: "Remote Control needs a Claude subscription.", url: null });
+    expect(s.remote.view("t1")).toMatchObject({ state: "failed", detail: "Remote Control needs a Claude subscription." });
     expect(s.remote.set("t1", true).state).toBe("connecting");
     expect(s.written).toHaveLength(2);
   });
@@ -84,7 +77,8 @@ describe("ChatRemote: switching on with a process", () => {
     expect(off.written).toHaveLength(0);
     expect(off.remote.view("t1").state).toBe("off");
     const fresh = setup(false);
-    fresh.remote.attach("t1", fresh.write, true); // the setting read at the spawn
+    fresh.remote.noteSetting(true); // the boot read of the settings
+    fresh.remote.attach("t1", fresh.write);
     expect(fresh.written).toHaveLength(1);
   });
 });
@@ -96,7 +90,7 @@ describe("ChatRemote: switching off and late lines (R-4)", () => {
     s.remote.set("t1", true);
     s.remote.handle("t1", s.answer(s.lastId()));
     s.remote.handle("t1", s.bridge("connected", 1));
-    expect(s.remote.set("t1", false)).toEqual({ state: "off", url: null, canSwitch: true, mayBeLive: false });
+    expect(s.remote.set("t1", false)).toMatchObject({ state: "off", canSwitch: true, mayBeLive: false });
     expect(s.written[1]).toMatchObject({ request: { subtype: "remote_control", enabled: false } });
   });
 
@@ -106,7 +100,7 @@ describe("ChatRemote: switching off and late lines (R-4)", () => {
     s.remote.set("t1", true);
     s.remote.set("t1", false);
     s.remote.handle("t1", s.bridge("connected", 1));
-    expect(s.remote.view("t1")).toMatchObject({ state: "off", url: null });
+    expect(s.remote.view("t1")).toMatchObject({ state: "off" });
   });
 
   it("on, off, on: the answer and the lines of the first attempt are ignored, the second counts", () => { // @covers FR-01.86
@@ -119,12 +113,12 @@ describe("ChatRemote: switching off and late lines (R-4)", () => {
     const second = s.lastId();
     expect(second).not.toBe(first);
     s.remote.handle("t1", s.answer(first, { session_url: "https://claude.ai/code/session_FIRST", bridge_epoch: 1 }));
-    expect(s.remote.view("t1")).toMatchObject({ state: "connecting", url: null });
+    expect(s.remote.view("t1")).toMatchObject({ state: "connecting" });
     s.remote.handle("t1", s.answer(second, { bridge_epoch: 2 }));
     s.remote.handle("t1", s.bridge("connected", 1)); // a line of the first connection
     expect(s.remote.view("t1").state).toBe("connecting");
     s.remote.handle("t1", s.bridge("connected", 2));
-    expect(s.remote.view("t1")).toMatchObject({ state: "connected", url: URL_OK });
+    expect(s.remote.view("t1")).toMatchObject({ state: "connected" });
   });
 
   it("any other bridge value while connected goes back to connecting and restarts the wait", () => { // @covers FR-01.86
@@ -174,7 +168,7 @@ describe("ChatRemote: switching off and late lines (R-4)", () => {
 describe("ChatRemote: waiting, exit, timeout and drops", () => {
   it("without a process a switch-on stores the wish: 'waiting', no link; the next spawn connects", () => { // @covers FR-01.86
     const s = setup();
-    expect(s.remote.set("t1", true)).toEqual({ state: "waiting", url: null, canSwitch: true, mayBeLive: false });
+    expect(s.remote.set("t1", true)).toMatchObject({ state: "waiting", canSwitch: true, mayBeLive: false });
     expect(s.written).toHaveLength(0);
     s.remote.attach("t1", s.write);
     expect(s.remote.view("t1").state).toBe("connecting");
@@ -188,7 +182,7 @@ describe("ChatRemote: waiting, exit, timeout and drops", () => {
     s.remote.handle("t1", s.answer(s.lastId()));
     s.remote.handle("t1", s.bridge("connected", 1));
     s.remote.onExit("t1");
-    expect(s.remote.view("t1")).toEqual({ state: "waiting", url: null, canSwitch: true, mayBeLive: false });
+    expect(s.remote.view("t1")).toMatchObject({ state: "waiting", canSwitch: true, mayBeLive: false });
     s.remote.set("t1", false);
     expect(s.remote.view("t1").state).toBe("off");
   });
@@ -222,7 +216,7 @@ describe("ChatRemote: waiting, exit, timeout and drops", () => {
     expect(s.remote.view("t1")).toMatchObject({ state: "failed", mayBeLive: true });
     s.remote.handle("t1", s.answer(s.lastId()));
     s.remote.handle("t1", s.bridge("connected", 1));
-    expect(s.remote.view("t1")).toEqual({ state: "connected", url: URL_OK, canSwitch: true, mayBeLive: false });
+    expect(s.remote.view("t1")).toMatchObject({ state: "connected", canSwitch: true, mayBeLive: false });
   });
 
   it("on, off, on: a stale 'connected' of the first attempt before the second answer does not connect (X-1)", () => { // @covers FR-01.86
@@ -234,7 +228,7 @@ describe("ChatRemote: waiting, exit, timeout and drops", () => {
     s.remote.handle("t1", s.bridge("connected", 1)); // the first attempt's line
     expect(s.remote.view("t1").state).toBe("connecting");
     s.remote.handle("t1", s.answer(s.lastId(), { bridge_epoch: 2 }));
-    expect(s.remote.view("t1")).toMatchObject({ state: "connecting", url: URL_OK });
+    expect(s.remote.view("t1")).toMatchObject({ state: "connecting" });
     s.remote.handle("t1", s.bridge("connected", 2));
     expect(s.remote.view("t1").state).toBe("connected");
   });
@@ -247,7 +241,7 @@ describe("ChatRemote: waiting, exit, timeout and drops", () => {
       s.remote.handle("t1", s.bridge("connected", lineEpoch));
       expect(s.remote.view("t1").state).toBe("connecting");
       s.remote.handle("t1", s.answer(s.lastId(), { bridge_epoch: answerEpoch }));
-      expect(s.remote.view("t1")).toMatchObject({ state: "connected", url: URL_OK });
+      expect(s.remote.view("t1")).toMatchObject({ state: "connected" });
     }
   });
 
@@ -258,9 +252,26 @@ describe("ChatRemote: waiting, exit, timeout and drops", () => {
     s.remote.set("t1", false);
     expect(s.remote.view("t1")).toMatchObject({ state: "off", mayBeLive: false }); // pending: the row may show off
     s.clock.t += REMOTE_WAIT_MS;
-    expect(s.remote.view("t1")).toMatchObject({ state: "failed", mayBeLive: true, detail: "Claude Code did not confirm switching off." });
+    expect(s.remote.view("t1")).toMatchObject({ state: "failed", mayBeLive: true, pending: false, detail: "Claude Code did not confirm switching off." });
+    const first = s.lastId();
+    const n = s.written.length;
+    s.remote.set("t1", false); // the switch is free again: one new switch-off
+    expect(s.written).toHaveLength(n + 1);
+    s.remote.handle("t1", s.answer(first, { session_url: undefined })); // a late answer of the FIRST request is superseded
+    expect(s.remote.view("t1")).toMatchObject({ state: "off", pending: true });
     s.remote.handle("t1", s.answer(s.lastId(), { session_url: undefined }));
-    expect(s.remote.view("t1")).toMatchObject({ state: "off", mayBeLive: false });
+    expect(s.remote.view("t1")).toMatchObject({ state: "off", mayBeLive: false, pending: false });
+  });
+
+  it("a late ok answer of the timed-out switch-off itself settles to off", () => { // @covers FR-01.86
+    const s = setup();
+    s.remote.attach("t1", s.write);
+    s.remote.set("t1", true);
+    s.remote.set("t1", false);
+    s.clock.t += REMOTE_WAIT_MS;
+    expect(s.remote.view("t1")).toMatchObject({ state: "failed", pending: false });
+    s.remote.handle("t1", s.answer(s.lastId(), { session_url: undefined }));
+    expect(s.remote.view("t1")).toMatchObject({ state: "off", mayBeLive: false, pending: false });
   });
 
   it("a write failure while switching off gives failed with mayBeLive (D-2)", () => { // @covers FR-01.86
@@ -319,7 +330,7 @@ describe("ChatRemote: waiting, exit, timeout and drops", () => {
       s.remote.set("t1", true);
       s.remote.endTask("t1", reason);
       s.remote.onExit("t1");
-      expect(s.remote.view("t1"), reason).toEqual({ state: "off", url: null, canSwitch: true, mayBeLive: false });
+      expect(s.remote.view("t1"), reason).toMatchObject({ state: "off", canSwitch: true, mayBeLive: false });
     }
     const keep = setup();
     keep.remote.attach("t1", keep.write);
@@ -342,13 +353,15 @@ describe("ChatRemote: waiting, exit, timeout and drops", () => {
     expect(s.remote.view("t3").state).toBe("off");
   });
 
-  it("the address never appears in anything the store hands out besides `url`", () => { // @covers FR-01.86
+  it("the address is never handed out: the view has no field for it and nothing it holds contains it", () => { // @covers FR-01.86
     const s = setup();
     s.remote.attach("t1", s.write);
     s.remote.set("t1", true);
     s.remote.handle("t1", s.answer(s.lastId()));
-    const { url, ...rest } = s.remote.view("t1");
-    expect(url).toBe(URL_OK);
-    expect(JSON.stringify(rest)).not.toContain("session_");
+    s.remote.handle("t1", s.bridge("connected", 1));
+    const view = s.remote.view("t1");
+    expect(view).not.toHaveProperty("url");
+    expect(JSON.stringify(view)).not.toContain("session_");
+    expect(JSON.stringify(view)).not.toContain("claude.ai");
   });
 });

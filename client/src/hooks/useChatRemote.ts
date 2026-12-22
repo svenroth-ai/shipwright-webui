@@ -16,9 +16,9 @@ const key = (taskId: string) => ["chat-remote", taskId] as const;
 const visible = (): boolean => typeof document === "undefined" || document.visibilityState !== "hidden";
 
 /** How often to ask next, or false to stop: not while the panel is hidden or the document is in the background. */
-export function remoteInterval(active: boolean, state: RemoteView["state"] | undefined, isVisible: boolean): number | false {
+export function remoteInterval(active: boolean, state: RemoteView["state"] | undefined, isVisible: boolean, pending = false): number | false {
   if (!active || !isVisible) return false;
-  return state === "connecting" || state === "waiting" ? REMOTE_FAST_MS : REMOTE_SLOW_MS;
+  return pending || state === "connecting" || state === "waiting" ? REMOTE_FAST_MS : REMOTE_SLOW_MS;
 }
 
 export function useChatRemote(taskId: string, active: boolean) {
@@ -27,7 +27,7 @@ export function useChatRemote(taskId: string, active: boolean) {
     queryKey: key(taskId),
     queryFn: () => fetchChatRemote(taskId),
     enabled: active,
-    refetchInterval: (q) => remoteInterval(active, q.state.data?.state, visible()),
+    refetchInterval: (q) => remoteInterval(active, q.state.data?.state, visible(), q.state.data?.pending === true),
     refetchIntervalInBackground: false,
     staleTime: 0,
     retry: (count, err) => !(err instanceof ChatRemoteHttpError && (err.status === 404 || err.status === 409)) && count < 2,
@@ -44,6 +44,8 @@ export function useChatRemote(taskId: string, active: boolean) {
     /** The task has no chat (404, 409): the row says it is not available and offers no switch. */
     unavailable: query.error instanceof ChatRemoteHttpError && (query.error.status === 404 || query.error.status === 409),
     isError: query.isError,
+    /** The position a request in flight asks for (the switch shows it, busy), else undefined. */
+    target: mutation.isPending ? mutation.variables : undefined,
     pending: mutation.isPending,
     switchError: mutation.isError,
     setEnabled: (enabled: boolean) => mutation.mutate(enabled),

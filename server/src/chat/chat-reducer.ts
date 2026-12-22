@@ -13,6 +13,7 @@
 import { randomUUID } from "node:crypto";
 
 import { readCommands } from "./chat-commands.js";
+import { readModels } from "./chat-models.js";
 import { SESSION_SWITCHED_TEXT } from "./chat-end-text.js";
 import { CHAT_LIMITS } from "./chat-limits.js";
 import type { CliAssistantBlock, CliEvent } from "./chat-protocol.js";
@@ -48,11 +49,13 @@ export class CliEventReducer {
       case "mode_status":
         if (ev.permissionMode === "bypassPermissions") return { fatal: "bypass_detected", detail: "The CLI reports the bypassPermissions mode; chat never runs in it, the session was stopped." };
         this.s.setConfirmed(null, ev.permissionMode, null); // an unknown mode becomes null, as on init
+        this.s.st.setCompacting(ev.compacting); // the same line may name both (R-6)
         return null;
+      case "compaction": this.s.st.setCompacting(ev.on); return null; // a line with another or no status clears it
       case "stream": this.onStream(ev.event); return null;
       case "assistant": this.onAssistant(ev.messageId, ev.blocks); return null;
       case "user_replay": this.onUserReplay(ev); return null;
-      case "compact_boundary": this.s.addNotice("Conversation compacted"); return null; // the summary itself never becomes an item (E-9)
+      case "compact_boundary": this.s.st.setCompacting(false); this.s.addNotice("Conversation compacted"); return null; // the summary itself never becomes an item (E-9)
       case "permission_request": this.onRequest(ev); return null;
       case "control_response": this.onControlResponse(ev); return null;
       case "result": this.onResult(ev); return null;
@@ -201,6 +204,8 @@ export class CliEventReducer {
     if (asked !== "none") {
       const set = asked === "ok" && ev.ok ? readCommands(ev.response) : null; // anything else means "no list" and changes nothing
       if (set) this.s.cmds.set(set, true);
+      const models = asked === "ok" && ev.ok ? readModels(ev.response) : null;
+      if (models) this.s.st.setModels(models);
       return;
     }
     const kind = this.s.takeControl(ev.requestId); // anything else is the CLI echoing one of our own answers
@@ -225,6 +230,7 @@ export class CliEventReducer {
     this.reset();
     this.s.clearInterrupts();
     this.s.st.setActivity(null); // a running task outlives its turn, what Claude says it is doing does not
+    this.s.st.setCompacting(false);
     this.s.emit({ type: "turn_end", ok, subtype: ev.subtype, usage: ev.usage, costUsd: ev.costUsd, durationMs: ev.durationMs });
     this.s.setStatus("idle");
   }

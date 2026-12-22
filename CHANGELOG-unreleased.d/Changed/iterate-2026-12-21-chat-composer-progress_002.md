@@ -1,0 +1,1 @@
+The chat's message box has more room around the text and a smaller send button. The model menu names family and version, and the menus use smaller text. Up to 15 chats can run at once by default (was 8).

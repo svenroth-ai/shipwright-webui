@@ -2,10 +2,11 @@
  * settings-chat-remote.test.ts — the `chatRemoteControl` setting (FR-01.86, E-7): absent (off) by default,
  * a boolean round-trips, anything else is refused before it reaches the file.
  */
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Hono } from "hono";
 
 import { readGlobalSettings } from "../core/settings-reader.js";
+import { installChatRuntime } from "../chat/chat-registry.js";
 import { createSettingsRoutes } from "./settings.js";
 
 function setup() {
@@ -45,5 +46,48 @@ describe("chatRemoteControl setting", () => {
       expect(await res.json()).toMatchObject({ error: "invalid_chat_remote_control" });
     }
     expect(deps.writeFile).not.toHaveBeenCalled();
+  });
+});
+
+describe("saving chatRemoteControl reaches the chats (R-2)", () => {
+  afterEach(() => installChatRuntime(null));
+  const install = (calls: string[]) => installChatRuntime({ isLive: () => false, endTask: () => undefined, remoteSettingSaved: (on) => void calls.push(`saved:${on}`) });
+
+  it("calls the chat runtime after the file was written, with the saved value, and only when the body had the field", async () => { // @covers FR-01.86
+    const calls: string[] = [];
+    install(calls);
+    const { app, deps, storage } = setup();
+    deps.writeFile.mockImplementation(async (p: string, d: string) => { calls.push("write"); storage[p] = d; });
+    await put(app, { chatRemoteControl: true });
+    await put(app, { chatDefaultMode: "plan" });
+    await put(app, { chatRemoteControl: false });
+    expect(calls).toEqual(["write", "saved:true", "write", "write", "saved:false"]);
+  });
+
+  it("a repeated save of the value that is already persisted calls nothing; a changed value calls once", async () => { // @covers FR-01.86
+    const calls: string[] = [];
+    install(calls);
+    const { app } = setup();
+    await put(app, { chatRemoteControl: true });
+    await put(app, { chatRemoteControl: true });
+    await put(app, { chatRemoteControl: false });
+    await put(app, { chatRemoteControl: false });
+    expect(calls).toEqual(["saved:true", "saved:false"]);
+  });
+
+  it("is not called for a refused body, and a missing chat engine is no error", async () => { // @covers FR-01.86
+    const calls: string[] = [];
+    install(calls);
+    const { app } = setup();
+    expect((await put(app, { chatRemoteControl: "yes" })).status).toBe(400);
+    expect(calls).toEqual([]);
+    installChatRuntime(null);
+    expect((await put(app, { chatRemoteControl: true })).status).toBe(200);
+  });
+
+  it("a failing chat runtime never fails the save", async () => { // @covers FR-01.86
+    installChatRuntime({ isLive: () => false, endTask: () => undefined, remoteSettingSaved: () => { throw new Error("boom"); } });
+    const { app } = setup();
+    expect((await put(app, { chatRemoteControl: true })).status).toBe(200);
   });
 });

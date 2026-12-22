@@ -15,7 +15,7 @@ const COMMANDS = [cmd("compact", "builtin", { argumentHint: "[focus]" }), cmd("c
 
 function Harness({ commands = COMMANDS, onSend }: { commands?: ChatCommand[]; onSend: () => void }) {
   const draft = useChatDraft("t1", new ImagePreviews());
-  return <ChatComposer draft={draft} meta={meta} commands={commands} ready sending={false} onSend={onSend} onStop={vi.fn()} onCancelStart={vi.fn()} onModel={vi.fn()} onMode={vi.fn()} speechEnv={{ ctor: undefined, secure: true }} />;
+  return <ChatComposer draft={draft} meta={meta} commands={commands} ready sending={false} onSend={onSend} onStop={vi.fn()} onCancelStart={vi.fn()} onModel={vi.fn()} onMode={vi.fn()} />;
 }
 const input = () => screen.getByTestId("chat-input") as HTMLTextAreaElement;
 const type = (text: string) => fireEvent.change(input(), { target: { value: text } });

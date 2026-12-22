@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { CHAT_MODES } from "../../types/chatWire";
-import { MODE_OPTIONS, MODEL_OPTIONS, modeLabel, modeShort, modelChecked, modelLabel, modelShort } from "./chatModelMode";
+import { MODE_OPTIONS, MODEL_OPTIONS, modeLabel, modeShort, modelChecked, modelLabel, modelOptionLabel, modelShort } from "./chatModelMode";
 
 describe("model and mode tables", () => {
   // @covers FR-01.86
@@ -54,5 +54,18 @@ describe("short chip labels for narrow screens", () => {
     expect([null, "acceptEdits", "auto", "plan"].map((m) => modeShort(m as never))).toEqual(["Ask", "Edits", "Auto", "Plan"]);
     expect([null, "claude-opus-5", "sonnet", "claude-haiku-4"].map(modelShort)).toEqual(["Default", "Opus", "Sonnet", "Haiku"]); // the narrow label stays the family
     expect(modelShort("some-very-long-model-identifier")).toBe("some-very...");
+  });
+});
+
+describe("modelOptionLabel: the menu names family and version like the pill", () => {
+  // @covers FR-01.86
+  it("takes the id the CLI says each alias resolves to, the family name until it did, Default as it is", () => {
+    const [def, opus, sonnet] = [MODEL_OPTIONS[0]!, MODEL_OPTIONS[1]!, MODEL_OPTIONS[2]!];
+    const models = [{ value: "opus", model: "claude-opus-5-5" }, { value: "sonnet", model: "claude-sonnet-5-5[1m]" }];
+    expect(modelOptionLabel(def, models)).toBe("Default");
+    expect(modelOptionLabel(opus, models)).toBe("Opus 5.5");
+    expect(modelOptionLabel(sonnet, models)).toBe(modelLabel("claude-sonnet-5-5"));
+    expect(modelOptionLabel(sonnet, undefined)).toBe("Sonnet");
+    expect(modelOptionLabel(MODEL_OPTIONS[3]!, models)).toBe("Haiku");
   });
 });

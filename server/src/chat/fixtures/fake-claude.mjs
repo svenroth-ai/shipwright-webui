@@ -7,6 +7,8 @@
 //   long       a slow stream, ends on interrupt  argv    a turn that prints this process's argv
 //   /context   a local command: one assistant line, a result, no echo of the message
 //   /compact   the compact sequence (status lines, boundary, summary line, local echo, result)
+//   step       runs `npm test` as a tool for ~7 s, then a reply (the status line names it)
+//   autocompact  an automatic compaction inside a turn (~2.5 s: status compacting, status without, boundary), then a reply
 //   garbage    unknown and non-JSON lines first  big     a 100 KB tool result
 //   die        exits with code 3 mid-turn        split   a text turn with a multi-byte character cut across two writes
 //   agent      plays one agent task (status lines of the real CLI, constructed from the field lists), ~2 s while it runs
@@ -104,6 +106,7 @@ async function turn(text) {
   const word = text.trim().split(/\s+/)[0];
   if (word === "/compact") {
     out({ type: "system", subtype: "status", status: "compacting" });
+    if ((flag("--name") ?? "").includes("[slow-compact]")) await sleep(2500); // a visible compaction for the browser test
     out({ type: "system", subtype: "status", status: null, compact_result: "success" });
     init();
     out({ type: "system", subtype: "compact_boundary", compact_metadata: { trigger: "manual", pre_tokens: 4321 } });
@@ -164,6 +167,18 @@ async function turn(text) {
     out({ type: "user", message: { role: "user", content: [{ type: "tool_result", tool_use_id: toolId, content: "## Findings\n\n- **Setup** is described\n- Licence is MIT", is_error: false }] } });
     out({ type: "system", subtype: "task_summary", detail: null });
     await say("The agent is done.");
+  } else if (word === "step") {
+    const toolId = id("toolu");
+    out({ type: "assistant", message: { id: id("msg"), role: "assistant", content: [{ type: "tool_use", id: toolId, name: "Bash", input: { command: "npm test", description: "Run the tests" } }] } });
+    await sleep(7000);
+    out({ type: "user", message: { role: "user", content: [{ type: "tool_result", tool_use_id: toolId, content: "all green", is_error: false }] } });
+    await say("The tests passed.");
+  } else if (word === "autocompact") {
+    out({ type: "system", subtype: "status", status: "compacting", compact_output_chars: 0 });
+    await sleep(2500);
+    out({ type: "system", subtype: "status", status: null, compact_result: "success" });
+    out({ type: "system", subtype: "compact_boundary", compact_metadata: { trigger: "auto", pre_tokens: 152969 } });
+    await say("Compacted on its own.");
   } else if (word === "shell") {
     const toolId = id("toolu");
     const input = { command: "npm run dev", run_in_background: true, description: "Dev server" };
@@ -229,7 +244,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
   } else if (m.type === "control_request") {
     const sub = m.request?.subtype;
     if (sub === "initialize") {
-      if (!noInitialize) out({ type: "control_response", response: { subtype: "success", request_id: m.request_id, response: { commands: COMMANDS, models: [] } } });
+      if (!noInitialize) out({ type: "control_response", response: { subtype: "success", request_id: m.request_id, response: { commands: COMMANDS, models: [{ value: "default", resolvedModel: "claude-opus-5-5" }, { value: "opus", resolvedModel: "claude-opus-5-5" }, { value: "sonnet", resolvedModel: "claude-sonnet-5-5" }, { value: "haiku", resolvedModel: "claude-haiku-5-5" }] } } });
       return;
     }
     if (sub === "remote_control") return remoteControl(m);

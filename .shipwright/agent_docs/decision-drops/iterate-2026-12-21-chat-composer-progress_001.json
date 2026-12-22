@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-21-chat-composer-progress",
+  "date": "2026-12-22",
+  "section": "Iterate — feature: chat shows progress, Remote Control is a plain switch",
+  "title": "Chat: visible progress, Remote Control as one switch, quieter message box",
+  "context": "The operator stopped and resent messages because the chat only said that Claude is working while the conversation was compacted. The Remote Control row carried a link he does not want, and the setting for every chat did not reach running chats.",
+  "decision": "The chat reads the CLI's compaction status and shows one status line with the real running step and the elapsed time. Remote Control is one sliding switch per chat and one in Settings; the setting switches every chat at once, a chat may override it, the last action wins. The address is no longer stored or shown. The microphone is removed and the default limit is 15 chats.",
+  "consequences": "A chat's own choice is lost when the Command Center restarts; the settings text says so. Messages sent before Remote Control was switched on do not reach the Claude app, the CLI offers no option for that. An unconfirmed switch-off shows the switch on with a note, never off.",
+  "rationale": "Measured at CLI 2.1.353: compaction is announced as a status line for manual and automatic compaction. A switch that claims off while the bridge may be live is worse than one that stays on.",
+  "rejected": "A rotating word list as activity sign (operator chose the real step). Replaying old messages to the app as new ones (Claude would answer them again). Persisting each chat's own choice (own unit).",
+  "commit": "",
+  "architecture_impact": "none",
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
+}

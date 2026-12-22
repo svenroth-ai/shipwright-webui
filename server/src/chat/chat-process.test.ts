@@ -85,10 +85,26 @@ describe("stdout: split on LF (E-14)", () => {
 
   it("keeps only the last 16 KiB of stderr for the exit report", async () => { // @covers FR-01.86
     const { child, exits } = harness();
-    child.stderr.write("e".repeat(40_000));
+    child.stderr.write("word ".repeat(8_000));
     await wait(20);
     child.emitExit(1);
-    expect(exits[0]?.stderrTail.length).toBe(CHAT_LIMITS.stderrBytes);
+    const tail = exits[0]?.stderrTail ?? "";
+    expect(tail.length).toBeLessThanOrEqual(CHAT_LIMITS.stderrBytes);
+    expect(tail.length).toBeGreaterThan(CHAT_LIMITS.stderrBytes - 10);
+    expect(tail.startsWith("word")).toBe(true); // starts at a word, never in the middle of one
+  });
+
+  it("a window cut inside an address hands on nothing of that address; a window that was not cut is whole", async () => { // @covers FR-01.86
+    const a = harness();
+    a.child.stderr.write(`${"x".repeat(CHAT_LIMITS.stderrBytes - 30)}https://claude.ai/code/session_SECRET${"A".repeat(40)} end\n`);
+    await wait(20);
+    a.child.emitExit(1);
+    expect(a.exits[0]?.stderrTail).not.toMatch(/SECRET|claude\.ai|AAAA/);
+    const b = harness();
+    b.child.stderr.write("short line without a cut\n");
+    await wait(20);
+    b.child.emitExit(1);
+    expect(b.exits[0]?.stderrTail).toBe("short line without a cut\n");
   });
 });
 

@@ -143,3 +143,24 @@ describe("wiring order in index.ts (E-5)", () => {
     expect(src.match(/wireChat\(/g)).toHaveLength(1);
   });
 });
+
+describe("the Remote Control setting is fed by every successful read (round 1)", () => {
+  it("a first read that fails is repaired by a later one: a chat without a process then follows the file, and a save is never undone by a read", async () => { // @covers FR-01.86
+    const { wireChat } = await import("./chat-wiring.js");
+    const { Hono: H } = await import("hono");
+    let calls = 0;
+    let value = true;
+    const readSettings = vi.fn(async () => {
+      if (++calls === 1) throw new Error("EBUSY");
+      return { taskView: "chat", chatRemoteControl: value } as never;
+    });
+    const manager = wireChat({ app: new H(), upgradeWebSocket: (() => () => new Response()) as never, ptyManager: new PtyManager({ spawn: () => fakePty() }), store: store() as never, sessionWatcher: {} as never, projectManager: { getAll: () => [] } as never, config: { registryDir: dir, leadsRoot: dir, claudePastesKeepLast: 5 } as never, policy: resolveTrustedOrigins({}), honoHost: "127.0.0.1", readSettings });
+    await new Promise((r) => setTimeout(r, 20));
+    await (Reflect.get(manager, "deps") as { chatDefaultMode(): Promise<unknown> }).chatDefaultMode(); // any later successful read
+    expect(manager.remote.view("t9")).toMatchObject({ state: "waiting", on: true });
+    manager.remote.settingSaved(false);
+    value = true; // a read that still sees the old file lands after the save
+    await (Reflect.get(manager, "deps") as { chatDefaultMode(): Promise<unknown> }).chatDefaultMode();
+    expect(manager.remote.view("t9")).toMatchObject({ state: "off", on: false });
+  });
+});

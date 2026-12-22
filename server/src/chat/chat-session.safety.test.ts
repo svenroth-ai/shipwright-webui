@@ -35,8 +35,11 @@ describe("a status line that reports the mode", () => {
     expect(s.feed(parseCliLine(JSON.stringify({ type: "system", subtype: "status", permissionMode: "bypassPermissions" })))).toMatchObject({ fatal: "bypass_detected" });
   });
 
-  it("a status line without a mode is still ignored", () => { // @covers FR-01.86
-    expect(parseCliLine(JSON.stringify({ type: "system", subtype: "status", status: "compacting" }))).toMatchObject({ kind: "ignored" });
+  it("a status line without a mode carries only the compaction status, and one with a mode carries both", () => { // @covers FR-01.86
+    expect(parseCliLine(JSON.stringify({ type: "system", subtype: "status", status: "compacting" }))).toEqual({ kind: "compaction", on: true });
+    expect(parseCliLine(JSON.stringify({ type: "system", subtype: "status", status: null, compact_result: "success" }))).toEqual({ kind: "compaction", on: false });
+    expect(parseCliLine(JSON.stringify({ type: "system", subtype: "status", status: "compacting", permissionMode: "plan" }))).toEqual({ kind: "mode_status", permissionMode: "plan", compacting: true });
+    expect(parseCliLine(JSON.stringify({ type: "system", subtype: "status", permissionMode: "plan" }))).toEqual({ kind: "mode_status", permissionMode: "plan", compacting: false });
   });
 });
 

@@ -16,8 +16,9 @@ function setup(remoteSetting?: boolean, limit = 8) {
   const h = harness();
   (h.deps as { maxProcesses: number }).maxProcesses = limit;
   h.tasks.set("t2", makeTask({ taskId: "t2" }, h.cwd));
-  if (remoteSetting !== undefined) (h.deps as { chatRemoteControl?: () => Promise<boolean> }).chatRemoteControl = async () => remoteSetting;
-  return { h, mgr: new ChatManager(h.deps) };
+  const mgr = new ChatManager(h.deps);
+  if (remoteSetting !== undefined) mgr.remote.noteSetting(remoteSetting); // the boot read of the settings
+  return { h, mgr };
 }
 const rcRequests = (child: { sentAll: Record<string, unknown>[] }) => child.sentAll.filter((m) => sub(m)?.subtype === "remote_control");
 
@@ -36,7 +37,7 @@ describe("Remote Control in the manager (R-3)", () => {
     child.line({ type: "system", subtype: "bridge_state", state: "connected", bridge_epoch: 1 });
     child.line(initLine());
     await tick();
-    expect(mgr.remote.view("t1")).toMatchObject({ state: "connected", url: URL_OK });
+    expect(mgr.remote.view("t1")).toMatchObject({ state: "connected" });
     expect(session.meta().unknownLines).toBe(0);
     expect(session.items.filter((i) => i.kind === "notice")).toEqual([]);
     expect(JSON.stringify(session.items) + JSON.stringify(session.meta())).not.toContain("session_FIXTURE"); // the address is nowhere in the chat
@@ -66,10 +67,38 @@ describe("Remote Control in the manager (R-3)", () => {
     await tick();
     child.emitExit(0);
     await tick();
-    expect(mgr.remote.view("t1")).toEqual({ state: "waiting", url: null, canSwitch: true, mayBeLive: false });
+    expect(mgr.remote.view("t1")).toMatchObject({ state: "waiting", canSwitch: true, mayBeLive: false });
     await sendAs(mgr, "t1", { type: "send", text: "again" });
     expect(h.children).toHaveLength(2);
     expect(rcRequests(h.children[1]!)).toHaveLength(1);
+  });
+
+  it("the stderr tail at an exit never shows an address, with or without a scheme (R-5)", async () => { // @covers FR-01.86
+    const { h, mgr } = setup(false);
+    const session = mgr.attach("t1", () => undefined).session;
+    await sendAs(mgr, "t1", { type: "send", text: "hi" });
+    const child = h.children[0]!;
+    child.stderr.write("bridge failed for claude.ai/code/session_FIXTURE and https://claude.ai/code/session_FIXTURE\n");
+    await tick();
+    child.emitExit(1);
+    await tick();
+    const notices = session.items.filter((i) => i.kind === "notice").map((i) => (i as { text: string }).text).join("\n");
+    expect(notices).toContain("The Claude process ended");
+    expect(notices).not.toContain("session_FIXTURE");
+  });
+
+  it("an address that starts before the 400-character cut of the stderr tail leaks no tail (redact first, then cut)", async () => { // @covers FR-01.86
+    const { h, mgr } = setup(false);
+    const session = mgr.attach("t1", () => undefined).session;
+    await sendAs(mgr, "t1", { type: "send", text: "hi" });
+    const child = h.children[0]!;
+    child.stderr.write(`${"x".repeat(100)} https://claude.ai/code/session_${"A1b2".repeat(60)}TAILMARK ${"y".repeat(150)}\n`);
+    await tick();
+    child.emitExit(1);
+    await tick();
+    const notices = session.items.filter((i) => i.kind === "notice").map((i) => (i as { text: string }).text).join("\n");
+    expect(notices).toContain("[address]");
+    expect(notices).not.toMatch(/A1b2|TAILMARK|session_/);
   });
 
   it("a switch-off with a process writes enabled:false to that process", async () => { // @covers FR-01.86
@@ -91,7 +120,7 @@ describe("Remote Control in the manager (R-3)", () => {
       mgr.endTask("t1", reason);
       h.children[0]?.emitExit(null, "SIGKILL");
       await tick();
-      expect(mgr.remote.view("t1"), reason).toEqual({ state: "off", url: null, canSwitch: true, mayBeLive: false });
+      expect(mgr.remote.view("t1"), reason).toMatchObject({ state: "off", canSwitch: true, mayBeLive: false });
     }
     const { h, mgr } = setup(false);
     mgr.remote.set("t1", true);

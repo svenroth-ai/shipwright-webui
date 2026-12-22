@@ -1,0 +1,14 @@
+{
+  "screens": {
+    "chat-status-running": null,
+    "chat-compacting": null,
+    "composer-rest": null,
+    "composer-model-menu": null,
+    "composer-mode-menu": null,
+    "rc-connected": null,
+    "rc-waiting": null,
+    "rc-may-still-be-on": null,
+    "settings-remote-control": null,
+    "rc-off": null
+  }
+}

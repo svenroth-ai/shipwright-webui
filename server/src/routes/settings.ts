@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import type { GlobalSettings } from "../types/settings.js";
 import { migrateLegacyRuntimeDefault, withoutRetiredSettings } from "../core/settings-reader.js";
 import { isValidCodextenderPort } from "../core/codextender-proxy-probe.js";
-import { endAllChats } from "../chat/chat-registry.js";
+import { chatRemoteSettingSaved, endAllChats } from "../chat/chat-registry.js";
 import { noteTaskViewSetting } from "../chat/task-view.js";
 import { createTaskStatesRoutes } from "./task-states.js";
 
@@ -104,6 +104,9 @@ export function createSettingsRoutes(
       }
       const merged = { ...existing, ...withoutRetiredSettings(body) };
       await deps.writeFile(settingsPath, JSON.stringify(merged, null, 2));
+      // Inside the save's lock and after the write, so two saves reach the chat store in the order they reached the file (R-2).
+      // Only when the persisted value really changed: a repeated save must not clear any chat's own choice.
+      if ("chatRemoteControl" in body && (existing.chatRemoteControl === true) !== (merged.chatRemoteControl === true)) chatRemoteSettingSaved(merged.chatRemoteControl === true);
       return merged;
     };
 

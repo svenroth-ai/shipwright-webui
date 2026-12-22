@@ -1,10 +1,10 @@
 {
   "status": "completed",
-  "timestamp": "2026-12-21T10:22:28.934681+00:00",
-  "provider": "openrouter",
-  "findings_count": 7,
+  "timestamp": "2026-12-21T22:59:02.436776+00:00",
+  "provider": null,
+  "findings_count": 0,
   "self_review_fallback_ran": false,
-  "reason": "only some provider legs could be itemized \u2014 the count (7) may understate what was found",
+  "reason": "findings could not be itemized from the reviewer's prose \u2014 the count (0) is NOT a clean-review result",
   "review_mode": "iterate",
   "marker_schema": 4,
   "verdicts": {
@@ -17,5 +17,5 @@
     "requires_resolution": false,
     "reason": "verdicts agree within one step: glm=approve, openai=revise"
   },
-  "contradiction_resolution": "glm asked to carry the Remote Control state on the socket meta instead of a polled route; openai and the internal architecture review chose the route. Resolved: one home for the state, the route (spec R-2), because the info panel is shown where no chat socket is open."
+  "contradiction_resolution": null
 }

@@ -2,7 +2,7 @@
  * chatReducer.test — the frame fold, replayed against frames recorded from the real server session
  * (FR-01.86, E-5, AC-9). The fixture is written by server/src/chat/chat-frames-record.test.ts.
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { ChatItem, ChatMeta, ChatServerFrame } from "../../types/chatWire";
 import fixture from "./__fixtures__/chat-frames.json";
@@ -64,5 +64,21 @@ describe("sequence handling (E-5)", () => {
     expect(applyFrame(s0, { type: "pong" })).toBe(s0);
     const s1 = applyFrame(applyFrame(s0, { type: "error", code: "already_decided", message: "x" }), { type: "error", code: "already_decided", message: "x" });
     expect(s1.lastError?.nonce).toBe(2);
+  });
+});
+
+describe("the server's clock (R-8)", () => {
+  // @covers FR-01.86
+  it("a snapshot and a status frame carrying serverNow set the skew; one without keeps the last", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(50_000);
+    const meta = (over: object) => ({ taskId: "t", status: "running" as const, model: null, mode: null, sessionId: null, unknownLines: 0, ...over });
+    let s = applyFrame(INITIAL_CHAT_STATE, { type: "snapshot", seq: 1, meta: meta({ turnStartedAt: 10_000, serverNow: 80_000 }), items: [] });
+    expect(s.clockSkew).toBe(30_000);
+    s = applyFrame(s, { type: "status", seq: 2, meta: meta({}) });
+    expect(s.clockSkew).toBe(30_000);
+    s = applyFrame(s, { type: "status", seq: 3, meta: meta({ turnStartedAt: 10_000, serverNow: 51_000 }) });
+    expect(s.clockSkew).toBe(1000);
+    vi.useRealTimers();
   });
 });

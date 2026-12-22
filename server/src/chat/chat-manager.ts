@@ -30,6 +30,7 @@ import { ChatSession, type FrameListener } from "./chat-session.js";
 import { settingAllowsChat, taskViewOf } from "./task-view.js";
 import { isHandingOver } from "./handover-set.js";
 import { ChatRefusal, type ChatEndReason, type ChatMode, type ChatClientFrame } from "./chat-types.js";
+import { redactAddresses } from "./chat-redact.js";
 import { handleClientFrame } from "./chat-frames.js";
 import { runServerStart, type ServerStartResult } from "./chat-server-start.js";
 
@@ -187,10 +188,10 @@ export class ChatManager {
       else e.session.setStatus("starting");
       plan = await checkStart(this.deps, e.taskId, await this.ownExit.fingerprint(e.taskId));
       // The setting is read once more directly before the spawn: it may have been switched off while the checks awaited (AC-13).
-      const [setting, remoteSetting] = await Promise.all([this.deps.taskView().catch(() => undefined), this.deps.chatRemoteControl?.().catch(() => undefined)]);
+      const setting = await this.deps.taskView().catch(() => undefined);
       if (!settingAllowsChat(setting)) throw new ChatRefusal("chat_disabled", "chat is switched off in the settings");
       if (taskViewOf(setting, this.deps.getTask(e.taskId)) !== "chat") throw new ChatRefusal("task_view_terminal", "this task is switched to the terminal");
-      this.launch(e, plan, remoteSetting);
+      this.launch(e, plan);
     } catch (err) {
       if (!e.proc || e.proc.hasExited) {
         if (wasEnded) e.session.end(priorReason ?? "process_ended");
@@ -203,7 +204,7 @@ export class ChatManager {
   }
 
   /** The synchronous tail of a start: re-check the cancel flag, the task and the pty state right before the spawn (E-6), then spawn. */
-  private launch(e: Entry, plan: StartPlan, remoteSetting?: boolean): void {
+  private launch(e: Entry, plan: StartPlan): void {
     const { pty } = this.deps;
     if (e.cancelled) throw new ChatRefusal("start_cancelled", "the chat was ended while it was starting");
     if (isHandingOver(e.taskId)) throw new ChatRefusal("view_switching", "this task is being switched between chat and terminal"); // a handover began after checkStart
@@ -229,7 +230,7 @@ export class ChatManager {
     e.proc = proc;
     this.hints.forget(e.taskId);
     try { proc.write(e.session.requestCommands()); } catch { e.session.cancelCommands(); /* a dead child shows on the first message; the list is only a convenience (E-1) */ }
-    this.remote.attach(e.taskId, (l) => proc.write(l), remoteSetting); // an effective wish switches Remote Control on right after the spawn (R-3)
+    this.remote.attach(e.taskId, (l) => proc.write(l)); // an effective wish switches Remote Control on right after the spawn (R-3)
     e.freshSpawn = planOf(plan.task, plan.sessionExists) === "fresh"; // a fork resumes the parent's history: no start text goes in
     e.kills = 0; // the cap is per child
     e.killNoticed = false;
@@ -249,7 +250,7 @@ export class ChatManager {
   private onExit(e: Entry, info: { code: number | null; signal: NodeJS.Signals | null; stderrTail: string }): void {
     this.ownExit.record(e.taskId);
     this.remote.onExit(e.taskId);
-    const tail = info.stderrTail.trim().slice(-400);
+    const tail = redactAddresses(info.stderrTail).trim().slice(-400); // redact first, then cut: an address that straddles the cut must not leak its tail
     e.session.end("process_ended", `The Claude process ended (${info.signal ?? `exit code ${info.code}`}).${tail ? ` ${tail}` : ""}`);
     if (e.discardOnExit || e.session.listenerCount === 0) this.discard(e);
   }

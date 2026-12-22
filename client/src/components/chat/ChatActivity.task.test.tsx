@@ -20,13 +20,13 @@ describe("Agent tool line and agent step", () => {
   it("knows Agent beside Task and prefers the description the CLI reported", () => {
     expect(toolLine({ name: "Agent", input: { description: "From input" }, status: "running" })).toBe("Running a sub-agent: From input");
     expect(toolLine({ name: "Agent", input: { description: "From input" }, status: "done", task: task({ description: "From task" }) })).toBe("Ran a sub-agent: From task");
-    expect(groupInfo([agent()], true)).toMatchObject({ running: true, headline: "Running a sub-agent: Check the readme..." });
+    expect(groupInfo([agent()], true)).toMatchObject({ running: true, headline: "Working..." }); // the strip names the running agent, the headline does not (R-7)
   });
 
   // @covers FR-01.86
   it("a running agent step shows the agent symbol, its last tool and step count", () => {
     render(<ChatActivity items={[agent({ task: task({ lastTool: "Read", toolUses: 2 }) })]} live />);
-    fireEvent.click(screen.getByRole("button", { name: /sub-agent/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Working/ }));
     expect(screen.getByTestId("chat-task-agent")).toBeInTheDocument();
     expect(screen.getByTestId("chat-task-progress")).toHaveTextContent("Read, 2 steps");
   });
@@ -118,11 +118,11 @@ describe("the working line (AC 11)", () => {
     render(<ChatFeed items={[{ kind: "user", id: "u", text: "hi", ts: 1 }]} running={running} ready active previews={previews} activity={activity} onAnswer={vi.fn()} onPlan={vi.fn()} />);
 
   // @covers FR-01.86
-  it("shows the CLI's own text instead of the fixed line, and the fixed line without one", () => {
+  it("shows the CLI's own text when no step is running, and a plain Working without one", () => {
     const { unmount } = feed("Writing test.txt");
-    expect(screen.getByTestId("chat-working")).toHaveTextContent("Writing test.txt");
+    expect(screen.getByTestId("chat-status-step")).toHaveTextContent("Writing test.txt");
     unmount();
     feed(null);
-    expect(screen.getByTestId("chat-working")).toHaveTextContent("Claude is working...");
+    expect(screen.getByTestId("chat-status-step")).toHaveTextContent("Working");
   });
 });

@@ -2,7 +2,7 @@
  * chatModelMode — the model and permission-mode choices of the chat (FR-01.86, AC-6, E-17).
  * `bypassPermissions` is never offered. Pure tables with tests.
  */
-import type { ChatMode } from "../../types/chatWire";
+import type { ChatMode, ChatModelChoice } from "../../types/chatWire";
 
 export interface ModeOption { value: ChatMode; label: string; short: string; hint: string }
 
@@ -68,4 +68,11 @@ export function modelChecked(model: string | null, option: ModelOption): boolean
 export function modelShort(model: string | null): string {
   const full = family(model) ?? modelLabel(model);
   return full.length > 10 ? `${full.slice(0, 9)}...` : full;
+}
+
+/** The menu entry's words: family and version like the pill, from the id the CLI says the alias resolves to; the plain family name until it did. */
+export function modelOptionLabel(option: ModelOption, models: ChatModelChoice[] | undefined): string {
+  if (option.value === null) return option.label;
+  const id = models?.find((m) => m.value === option.value)?.model;
+  return id === undefined ? option.label : modelLabel(id);
 }

@@ -23,14 +23,21 @@ export interface ChatState {
   seq: number;
   /** Turns finished on this socket since its snapshot: lets the screen react to a `turn_end`. */
   turnsEnded: number;
+  /** The server's clock minus this page's, taken when the meta last carried the server's clock (R-8); 0 until then. */
+  clockSkew: number;
   lastError: ChatServerError | null;
 }
 
-export const INITIAL_CHAT_STATE: ChatState = { ready: false, meta: null, items: [], commands: [], seq: 0, turnsEnded: 0, lastError: null };
+export const INITIAL_CHAT_STATE: ChatState = { ready: false, meta: null, items: [], commands: [], seq: 0, turnsEnded: 0, clockSkew: 0, lastError: null };
 
 /** A new socket was opened: what is shown stays until its snapshot arrives, but nothing may act on it. */
 export function socketOpened(state: ChatState): ChatState {
   return { ...state, ready: false, seq: 0 };
+}
+
+/** The skew of a meta that carries the server's clock, else the last one known. */
+function skewOf(meta: ChatMeta, prior: number): number {
+  return typeof meta.serverNow === "number" ? meta.serverNow - Date.now() : prior;
 }
 
 function updateItem(items: ChatItem[], frame: Extract<ChatServerFrame, { type: "item_updated" }>): ChatItem[] {
@@ -45,7 +52,7 @@ function updateItem(items: ChatItem[], frame: Extract<ChatServerFrame, { type: "
 export function applyFrame(state: ChatState, frame: ChatServerFrame): ChatState {
   switch (frame.type) {
     case "snapshot":
-      return { ...state, ready: true, meta: frame.meta, items: frame.items, commands: frame.commands ?? [], seq: frame.seq };
+      return { ...state, ready: true, meta: frame.meta, clockSkew: skewOf(frame.meta, state.clockSkew), items: frame.items, commands: frame.commands ?? [], seq: frame.seq };
     case "error":
       return { ...state, lastError: { code: frame.code, message: frame.message, nonce: (state.lastError?.nonce ?? 0) + 1, ...(frame.clientId ? { clientId: frame.clientId } : {}) } };
     case "pong":
@@ -59,7 +66,7 @@ export function applyFrame(state: ChatState, frame: ChatServerFrame): ChatState 
     case "item_updated":
       return { ...base, items: updateItem(state.items, frame) };
     case "status":
-      return { ...base, meta: frame.meta };
+      return { ...base, meta: frame.meta, clockSkew: skewOf(frame.meta, state.clockSkew) };
     case "commands":
       return { ...base, commands: frame.commands };
     case "turn_end":

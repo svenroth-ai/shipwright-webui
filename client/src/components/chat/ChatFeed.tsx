@@ -20,8 +20,10 @@ import { ChatPlanCard } from "./ChatPlanCard";
 import { ChatQuestionCard } from "./ChatQuestionCard";
 import { ChatRemoteLabel } from "./ChatRemoteLabel";
 import { ChatRunning } from "./ChatRunning";
+import { ChatStatusLine } from "./ChatStatusLine";
 import { ChatText } from "./ChatText";
 import { buildFeed, type FeedRow } from "./chatGroups";
+import { liveStep } from "./chatLiveStep";
 import type { ImagePreviews } from "./chatImages";
 
 type User = Extract<ChatItem, { kind: "user" }>;
@@ -71,8 +73,13 @@ interface Props {
   /** What the empty conversation says; the default invites a first question (E-16). */
   emptyHint?: string;
   previews: ImagePreviews;
-  /** What Claude Code says it is doing now; replaces the fixed working line. */
+  /** What Claude Code says it is doing now; the status line shows it when no tool or thinking step is running. */
   activity?: string | null;
+  /** Claude is compacting the conversation: the status line says so (R-6). */
+  compacting?: boolean;
+  /** The server's start of the running turn and the server's clock minus this page's (R-8). */
+  turnStartedAt?: number;
+  clockSkew?: number;
   /** Tasks the CLI lists as running in the background. */
   background?: ChatBackgroundTask[];
   onAnswer: (id: string, answers: Record<string, string>) => void;
@@ -101,7 +108,7 @@ function UserBubble({ item, previews }: { item: User; previews: ImagePreviews })
   );
 }
 
-function Row({ row, last, running, ready, previews, onAnswer, onPlan }: { row: FeedRow; last: boolean } & Omit<Props, "items" | "active" | "emptyHint" | "activity" | "background">) {
+function Row({ row, last, running, ready, previews, onAnswer, onPlan }: { row: FeedRow; last: boolean } & Omit<Props, "items" | "active" | "emptyHint" | "activity" | "background" | "compacting" | "turnStartedAt" | "clockSkew">) {
   switch (row.type) {
     case "user": return <UserBubble item={row.item} previews={previews} />;
     case "text": return <div className="chat-row chat-row-text"><ChatText text={row.item.text} done={row.item.done} /></div>;
@@ -112,7 +119,7 @@ function Row({ row, last, running, ready, previews, onAnswer, onPlan }: { row: F
   }
 }
 
-export function ChatFeed({ items, running, ready, active, place, livePlace, emptyHint, previews, activity, background, onAnswer, onPlan }: Props) {
+export function ChatFeed({ items, running, ready, active, place, livePlace, emptyHint, previews, activity, compacting, turnStartedAt, clockSkew, background, onAnswer, onPlan }: Props) {
   const scroller = useRef<HTMLDivElement | null>(null);
   const rows = useMemo(() => buildFeed(items), [items]);
   const lastItem = items[items.length - 1];
@@ -151,7 +158,8 @@ export function ChatFeed({ items, running, ready, active, place, livePlace, empt
     if (el && active && (before.place !== place || !before.active)) restorePosition(el, position.current);
   }, [place, active]);
   const lastRow = rows[rows.length - 1];
-  const showWorking = running && (activity ? true : lastRow?.type !== "activity") && lastRow?.type !== "question" && lastRow?.type !== "plan"; // Claude's own words are shown even under a live activity line (AC 11)
+  // The one status line (R-7): while a turn runs or a compaction does, except while the turn waits for an answer to an inline card.
+  const showWorking = (running || compacting === true) && (compacting === true || (lastRow?.type !== "question" && lastRow?.type !== "plan"));
 
   return (
     <div className="chat-feed-wrap">
@@ -163,7 +171,9 @@ export function ChatFeed({ items, running, ready, active, place, livePlace, empt
               <Row row={r} last={i === rows.length - 1} running={running} ready={ready} previews={previews} onAnswer={onAnswer} onPlan={onPlan} />
             </div>
           ))}
-          {showWorking && <div className="chat-working" data-testid="chat-working" role="status">{activity ? activity : "Claude is working..."}</div>}
+          <div role="status" data-testid="chat-status-live">{/* one live region for the life of the feed (empty while idle), so the first step is announced */}
+            {showWorking && <ChatStatusLine step={liveStep(items, activity, compacting)} startedAt={turnStartedAt} skew={clockSkew} />}
+          </div>
         </div>
       </div>
       <ChatRunning items={items} background={background} />

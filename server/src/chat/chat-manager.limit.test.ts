@@ -179,8 +179,8 @@ describe("the count is one synchronous step (AC-5, E-1, E-2, E-3, E-4)", () => {
 // @covers FR-01.86
 describe("the limit from the environment (E-5)", () => {
   it("missing, zero, negative and not a number mean the default; a valid number is used", () => {
-    expect(DEFAULT_CHAT_MAX_PROCESSES).toBe(8);
-    for (const v of [undefined, "", "0", "-3", "abc", "NaN"]) expect(chatMaxProcesses({ SHIPWRIGHT_CHAT_MAX_PROCESSES: v })).toBe(8);
+    expect(DEFAULT_CHAT_MAX_PROCESSES).toBe(15);
+    for (const v of [undefined, "", "0", "-3", "abc", "NaN"]) expect(chatMaxProcesses({ SHIPWRIGHT_CHAT_MAX_PROCESSES: v })).toBe(15);
     expect(chatMaxProcesses({ SHIPWRIGHT_CHAT_MAX_PROCESSES: "3" })).toBe(3);
     expect(chatMaxProcesses({ SHIPWRIGHT_CHAT_MAX_PROCESSES: "1" })).toBe(1);
   });

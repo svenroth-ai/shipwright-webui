@@ -1,0 +1,1 @@
+Remote Control for a chat is one sliding switch, in the task's info panel and in Settings. There is no link to claude.ai any more. The setting "Remote Control for every chat" now switches every chat at once, also running ones; a single chat can still be switched on its own.

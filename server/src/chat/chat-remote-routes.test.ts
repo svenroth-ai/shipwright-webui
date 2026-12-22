@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 
 import type { TrustedOriginPolicy } from "../lib/resolveTrustedOrigins.js";
 import { ChatManager } from "./chat-manager.js";
+import { parseCliLine } from "./chat-protocol.js";
 import { createChatGuard } from "./chat-guard.js";
 import { mountRemoteRoutes } from "./chat-remote-routes.js";
 import { harness, makeTask } from "./chat-test-deps.js";
@@ -30,11 +31,11 @@ function boot(view: "chat" | "terminal" | undefined = "chat", over: object = {})
 }
 
 describe("GET /api/chat/:taskId/remote", () => {
-  it("answers state, url and canSwitch, and creates no chat entry and reads no file", async () => { // @covers FR-01.86
+  it("answers state, on, pending, own and canSwitch, and no address, and creates no chat entry and reads no file", async () => { // @covers FR-01.86
     const { manager, get, h } = boot();
     const res = await get();
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ state: "off", url: null, canSwitch: true, mayBeLive: false });
+    expect(await res.json()).toEqual({ state: "off", canSwitch: true, mayBeLive: false, on: false, pending: false, own: false });
     expect(manager.sessionOf("t1")).toBeUndefined();
     expect(h.children).toHaveLength(0);
   });
@@ -73,7 +74,7 @@ describe("POST /api/chat/:taskId/remote", () => {
     const { post, get, h, manager } = boot();
     const on = await post({ enabled: true });
     expect(on.status).toBe(200);
-    expect(await on.json()).toEqual({ state: "waiting", url: null, canSwitch: true, mayBeLive: false });
+    expect(await on.json()).toMatchObject({ state: "waiting", canSwitch: true, mayBeLive: false });
     expect(await (await get()).json()).toMatchObject({ state: "waiting" });
     expect(await (await post({ enabled: false })).json()).toMatchObject({ state: "off" });
     expect(h.children).toHaveLength(0);
@@ -85,7 +86,7 @@ describe("POST /api/chat/:taskId/remote", () => {
     manager.attach("t1", () => undefined);
     await manager.handle("t1", { type: "send", text: "hi" }, manager.sessionOf("t1")!);
     const res = await post({ enabled: true });
-    expect(await res.json()).toMatchObject({ state: "connecting", url: null });
+    expect(await res.json()).toMatchObject({ state: "connecting" });
     expect(h.children[0]?.sentAll.some((m) => (m.request as { subtype?: string } | undefined)?.subtype === "remote_control")).toBe(true);
   });
 
@@ -113,5 +114,20 @@ describe("POST /api/chat/:taskId/remote", () => {
     const res = await pending;
     expect(res.status).toBe(409);
     expect(manager.remote.view("t1").state).toBe("off");
+  });
+});
+
+describe("the answer never carries the session address", () => {
+  it("a connected chat fed with a synthetic CLI address answers the full shape and no field contains it", async () => { // @covers FR-01.86
+    const { manager, get } = boot();
+    const lines: string[] = [];
+    manager.remote.attach("t1", (l) => void lines.push(l));
+    manager.remote.set("t1", true);
+    const id = (JSON.parse(lines[lines.length - 1]!) as { request_id: string }).request_id;
+    manager.remote.handle("t1", parseCliLine(JSON.stringify({ type: "control_response", response: { subtype: "success", request_id: id, response: { session_url: "https://claude.ai/code/session_SYNTHETIC", connect_url: "https://claude.ai/code?x=SYNTHETIC", bridge_epoch: 1 } } })));
+    manager.remote.handle("t1", parseCliLine(JSON.stringify({ type: "system", subtype: "bridge_state", state: "connected", bridge_epoch: 1 })));
+    const body = (await (await get()).json()) as Record<string, unknown>;
+    expect(body).toEqual({ state: "connected", canSwitch: true, mayBeLive: false, on: true, pending: false, own: true });
+    expect(JSON.stringify(body)).not.toMatch(/SYNTHETIC|claude\.ai|session_/);
   });
 });
