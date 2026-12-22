@@ -4,7 +4,8 @@
  * triggers, so it is bounded:
  *   - only what the record holds (chat-live-record.ts): never a chat that had ended before, never with the wish off;
  *   - not when the record is older than the idle limit, nor after three rounds within ten minutes (skipped once);
- *   - never a session that a live process holds (its registration, or the earlier child by pid and start time);
+ *   - never a session that a live process holds (its registration, unless the pid is another process by now; or the earlier
+ *     child by pid and start time);
  *   - only through `startForRemote` (same gates, an earlier conversation, no other chat stopped, never beside a terminal);
  *   - two starting at once, one attempt each.
  * The CLI wrote its session file up to the restart, so a chat waits until that file has been quiet for the time the "open in
@@ -29,13 +30,15 @@ const QUIET_MARGIN_MS = 250;
 const REASONS = new Set(["no_conversation", "remote_off", "session_held_by_process", "orphan_process_alive", "task_not_found", "task_done", "task_view_terminal", "chat_disabled", "codex_task", "assistant_task", "terminal_session_running", "session_maybe_live_elsewhere", "too_many_chats", "view_switching", "cli_not_found", "chat_cli_unsupported", "spawn_failed", "start_cancelled", "folder_not_trusted", "task_cwd_unresolvable"]);
 
 export interface ReconnectProbes {
-  /** The pid of a live Claude process registered on the session id, else null. */
-  sessionHolder(sessionUuid: string): Promise<number | null>;
+  /** The pid of a live Claude process registered on the session id, else null; `isStale` drops a registration whose pid was reused. */
+  sessionHolder(sessionUuid: string, isStale: (pid: number, procStart: string | null) => Promise<boolean>): Promise<number | null>;
   isPidAlive(pid: number): boolean;
   processStart(pid: number): Promise<string | null>;
+  /** The registration's own `procStart` is in the same format as `processStart` (confirmed on Windows, CLI 2.1.355). */
+  fileStartComparable: boolean;
 }
 
-const realProbes: ReconnectProbes = { sessionHolder: (uuid) => liveSessionPid(uuid), isPidAlive: defaultIsPidAlive, processStart: processStartTime };
+const realProbes: ReconnectProbes = { sessionHolder: (uuid, isStale) => liveSessionPid(uuid, { isStale }), isPidAlive: defaultIsPidAlive, processStart: processStartTime, fileStartComparable: process.platform === "win32" };
 
 type Manager = Pick<ChatManager, "remote" | "lifecycle" | "isLive" | "sessionOf" | "startForRemote">;
 type Deps = Pick<ChatDeps, "getTask" | "findSession" | "now" | "idleMs">;
@@ -50,11 +53,19 @@ async function quietMs(deps: Deps, taskId: string): Promise<number> {
   return left > 0 ? Math.min(left, SESSION_BUSY_MS) + QUIET_MARGIN_MS : 0;
 }
 
-/** Why a live process forbids this start, or null. A pid that lives but whose start time cannot be read counts as the same one. */
+/** Why a live process forbids this start, or null. A pid that lives but whose start time is not known (not recorded, or not readable now) counts as the same one. */
 async function holder(deps: Deps, probes: ReconnectProbes, taskId: string, was: LiveChat): Promise<string | null> {
   const uuid = deps.getTask(taskId)?.sessionUuid;
-  if (uuid && (await probes.sessionHolder(uuid)) !== null) return "session_held_by_process";
-  if (was.pid === null || was.procStart === null || !probes.isPidAlive(was.pid)) return null;
+  // A registration left by a hard kill, its pid since given to another program: the file's own start time says so, else the recorded child's.
+  const isStale = async (pid: number, registered: string | null): Promise<boolean> => {
+    const current = await probes.processStart(pid);
+    if (current === null) return false;
+    if (probes.fileStartComparable && registered !== null) return current !== registered;
+    return pid === was.pid && was.procStart !== null && current !== was.procStart;
+  };
+  if (uuid && (await probes.sessionHolder(uuid, isStale)) !== null) return "session_held_by_process";
+  if (was.pid === null || !probes.isPidAlive(was.pid)) return null;
+  if (was.procStart === null) return "orphan_process_alive";
   const start = await probes.processStart(was.pid);
   return start === null || start === was.procStart ? "orphan_process_alive" : null;
 }
@@ -93,13 +104,14 @@ export function planReconnect(manager: Manager, record: ChatLiveRecord, deps: De
   const was = record.snapshot();
   const chats = Object.entries(was.chats);
   const tooOld = chats.length > 0 && deps.now() - was.aliveAt > deps.idleMs;
-  for (const [taskId, on] of Object.entries(was.choices)) manager.remote.set(taskId, on);
+  for (const [taskId, on] of Object.entries(was.choices)) if (deps.getTask(taskId)) manager.remote.set(taskId, on); // a task that is gone takes its choice with it
   for (const [taskId, c] of chats) manager.lifecycle.restore(taskId, { mode: isChatMode(c.mode) ? c.mode : "default", model: c.model });
   manager.lifecycle.use(record);
   let pending = true;
   return async () => {
     if (!pending) return;
     pending = false;
+    manager.lifecycle.wishesChanged(); // the choices as restored: the file loses those of tasks that are gone
     const skip = record.unreadable ? "record_unreadable" : tooOld ? "record_too_old" : null;
     const wanted = chats.filter(([id, c]) => was.choices[id] ?? c.wish);
     const recent = was.rounds.filter((t) => deps.now() - t < LOOP_WINDOW_MS);

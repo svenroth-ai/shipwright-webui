@@ -104,7 +104,7 @@ describe("chat env (E-15): a table pins what is kept and what is stripped", () =
 
 describe("CLI version (E-17)", () => {
   const info = (raw: string) => ({ raw, parsed: parseClaudeVersion(raw) });
-  it("is ok on the verified version, unverified above it, unsupported below the minimum or when unreadable", () => { // @covers FR-01.86
+  it("is ok on the verified version, newer above it, unverified between the minimum and it, unsupported below the minimum or when unreadable", () => { // @covers FR-01.86
     expect(CHAT_MIN_CLI).toBe("2.1.353");
     expect(judgeCliVersion(info(`${CHAT_VERIFIED_CLI} (Claude Code)`)).kind).toBe("ok");
     expect(judgeCliVersion(info("2.1.400 (Claude Code)")).kind).toBe("newer");

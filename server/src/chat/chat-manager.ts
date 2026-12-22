@@ -106,7 +106,7 @@ export class ChatManager {
 
   /** Forget an entry nobody needs: no process, no listener, and either ended or never used. Never one that a replacement took over. */
   private dropIfIdle(e: Entry): void {
-    if (this.entries.get(e.taskId) !== e) return;
+    if (this.entries.get(e.taskId) !== e || e.holds) return;
     if (isLiveEntry(e) || e.session.listenerCount > 0) return;
     if (e.session.isEnded || (e.proc === null && e.session.isEmpty)) this.discard(e);
   }
@@ -171,8 +171,12 @@ export class ChatManager {
   /** Start without a message for Remote Control, on an explicit act or for the reconnect at start: never ends another chat, needs an earlier conversation (chat-remote-start.ts). */
   async startForRemote(taskId: string, opts: { cause?: StartCause; refused?: (code: string) => void } = {}): Promise<boolean> {
     const e = this.entry(taskId);
-    if (!this.isLive(taskId)) { // checked before anything is registered (start() checks again); the wish must still stand after the await: a switch-off during it spawns nothing
-      const blocker = (await connectBlocker(this.deps, this.ownExit, taskId)) ?? (this.remote.view(taskId).on ? null : "remote_off");
+    if (!this.isLive(taskId)) { // checked before anything is registered (start() checks again)
+      e.holds = (e.holds ?? 0) + 1; // a page that leaves meanwhile must not drop the entry the child will hang on
+      const found = await connectBlocker(this.deps, this.ownExit, taskId).finally(() => { e.holds!--; });
+      // After the await: the chat may have been ended (a stop, a closed task), and the wish must still stand: a switch-off during it spawns nothing.
+      const ended = e.discardOnExit || this.entries.get(taskId) !== e || (opts.cause === "restart" && this.lifecycle.isForgotten(taskId));
+      const blocker = ended ? "start_cancelled" : (found ?? (this.remote.view(taskId).on ? null : "remote_off"));
       if (blocker !== null) { opts.refused?.(blocker); this.dropIfIdle(e); return false; }
     }
     const started = await startForRemote({ entry: e, ensure: () => this.ensureProcess(e, { evict: false, needsConversation: true, cause: opts.cause ?? "remote" }), tidy: () => this.dropIfIdle(e), refused: opts.refused });

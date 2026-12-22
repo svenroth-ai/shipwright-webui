@@ -21,6 +21,14 @@ describe("liveSessionPid", () => {
     expect(await liveSessionPid(ID, { sessionsDir: d, isPidAlive: () => true })).toBe(41);
   });
 
+  it("skips a registration the caller calls stale, handing it the file's own process start", async () => { // @covers FR-01.86
+    const d = dir({ "41.json": JSON.stringify({ pid: 41, sessionId: ID, procStart: "900" }) });
+    const seen: unknown[] = [];
+    const isStale = async (pid: number, procStart: string | null) => { seen.push([pid, procStart]); return true; };
+    expect(await liveSessionPid(ID, { sessionsDir: d, isPidAlive: () => true, isStale })).toBeNull();
+    expect(seen).toEqual([[41, "900"]]);
+  });
+
   it("answers null for a stale file, another session, odd files and a missing folder", async () => { // @covers FR-01.86
     const d = dir({ "41.json": JSON.stringify({ pid: 41, sessionId: ID }), "42.json": JSON.stringify({ pid: 42, sessionId: "other" }), "43.json": "{torn", "44.json": "null" });
     expect(await liveSessionPid(ID, { sessionsDir: d, isPidAlive: (p) => p !== 41 })).toBeNull();

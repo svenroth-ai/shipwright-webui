@@ -16,7 +16,7 @@ export const uuidOf = (i: number) => `${String(i).padStart(8, "0")}-2222-4333-84
 export const pause = (ms = 40) => new Promise((r) => setTimeout(r, ms));
 
 /** No process holds anything and no pid lives, unless a test says so. */
-export const nobody: ReconnectProbes = { sessionHolder: async () => null, isPidAlive: () => false, processStart: async () => null };
+export const nobody: ReconnectProbes = { sessionHolder: async () => null, isPidAlive: () => false, processStart: async () => null, fileStartComparable: false };
 
 export function captureLog(): { lines: string[]; of(part: string): Record<string, unknown>[] } {
   const lines: string[] = [];

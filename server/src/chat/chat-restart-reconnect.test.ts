@@ -127,11 +127,25 @@ describe("reconnect after a restart", () => {
   it("starts the idle clock when the chat came back", async () => { // @covers FR-01.86
     const { h, at } = world("t1");
     const n = await before(h, at, { t1: null }, true);
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    const find = h.deps.findSession;
+    let calls = 0;
+    h.deps.findSession = async (uuid) => { if (calls++ > 0) await gate; return find(uuid); }; // holds the start's check, not the history's read
     const s = after(h, at, true);
-    await finish(h, n, s.run());
+    s.mgr.remote.noteSetting(true);
+    const starting = s.mgr.startForRemote("t1", { cause: "restart" }); // the entry is made here
+    await pause();
+    h.state.clock += 30_000; // the start takes a while
+    release();
+    expect(await starting).toBe(true);
+    expect(h.children).toHaveLength(n + 1); // no answer from the child: nothing but the start itself moves the clock
     h.state.clock += h.deps.idleMs - 1;
     await s.mgr.sweepIdle();
     expect(s.mgr.isLive("t1")).toBe(true);
+    h.state.clock += 1;
+    await s.mgr.sweepIdle();
+    expect(s.mgr.isLive("t1")).toBe(false);
   });
 
   it("does not start a chat that was ended while it waited, or once the server is going away", async () => { // @covers FR-01.86

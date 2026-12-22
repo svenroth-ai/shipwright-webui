@@ -64,14 +64,23 @@ async function sessionRecords(dir: string, sessionUuid: string): Promise<{ rec: 
 
 const isLivePid = (pid: number, alive: (pid: number) => boolean): boolean => Number.isInteger(pid) && pid > 0 && alive(pid);
 
+export interface LiveSessionDeps extends RemoteControlDeps {
+  /** True when the pid now belongs to another process than the one that registered (`procStart`: the file's own field). */
+  isStale?: (pid: number, procStart: string | null) => Promise<boolean>;
+}
+
 /**
  * The pid of a live Claude process on this session id, or null (FR-01.86). Interactive and headless (`-p`) processes both
  * register here (probed on CLI 2.1.355); a clean exit removes the file, a hard kill leaves it, hence the pid probe.
  */
-export async function liveSessionPid(sessionUuid: string, deps: RemoteControlDeps = {}): Promise<number | null> {
+export async function liveSessionPid(sessionUuid: string, deps: LiveSessionDeps = {}): Promise<number | null> {
   const alive = deps.isPidAlive ?? defaultIsPidAlive;
-  const records = await sessionRecords(deps.sessionsDir ?? CLAUDE_SESSIONS_DIR, sessionUuid);
-  return records.find((r) => isLivePid(r.pid, alive))?.pid ?? null;
+  for (const { rec, pid } of await sessionRecords(deps.sessionsDir ?? CLAUDE_SESSIONS_DIR, sessionUuid)) {
+    if (!isLivePid(pid, alive)) continue;
+    if (await deps.isStale?.(pid, typeof rec.procStart === "string" ? rec.procStart : null)) continue;
+    return pid;
+  }
+  return null;
 }
 
 export async function detectRemoteControl(
