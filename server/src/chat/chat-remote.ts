@@ -235,7 +235,7 @@ export class ChatRemote {
         r.state = "failed";
         r.offRefused = true;
         r.offPending = false;
-        r.detail = "Remote Control may still be on.";
+        r.detail = "Claude Code reports a live connection.";
       }
       return;
     }
