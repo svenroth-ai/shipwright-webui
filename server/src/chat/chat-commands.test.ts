@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { isClearCommand } from "./chat-clear-check.js";
+import { assertNotClear, isClearCommand, isCreditsCommand } from "./chat-clear-check.js";
 import { CommandMemory, commandKey, MAX_FOLDERS } from "./chat-command-memory.js";
 import { COMMAND_LIMITS, readCommands } from "./chat-commands.js";
 
@@ -58,6 +58,13 @@ describe("what is offered (E-3)", () => {
   });
 
   // @covers FR-01.86
+  it("also offers recap, goal, skill-doctor and reload-skills, and never usage-credits or an alias of it", () => {
+    const res = { commands: [entry("recap", { builtin: true }), entry("goal", { builtin: true }), entry("skill-doctor", { builtin: true }), entry("reload-skills", { builtin: true }), entry("usage-credits", { builtin: true, aliases: ["credits"] }), entry("credits", { builtin: true }), entry("output-style", { builtin: true }), entry("autocompact", { builtin: true }), entry("list-agents", { builtin: true })] };
+    expect(names(res)).toEqual(["goal", "recap", "reload-skills", "skill-doctor"]);
+    expect(readCommands(res)!.clearNames).toContain("credits:credits");
+  });
+
+  // @covers FR-01.86
   it("never offers clear, reset or new in any case, nor an alias Claude reports for clear", () => {
     const res = { commands: [entry("clear", { builtin: true, aliases: ["reset", "new", "wipe"] }), entry("Reset"), entry("NEW"), entry("wipe"), entry("keep")] };
     const set = readCommands(res)!;
@@ -93,6 +100,25 @@ describe("the clear check is static (E-8)", () => {
   it("an alias learned for clear counts", () => {
     expect(isClearCommand("/wipe", ["clear", "wipe"])).toBe(true);
     expect(isClearCommand("/wipe")).toBe(false);
+  });
+});
+
+describe("the usage-credits refusal (E-6, R-12)", () => {
+  // @covers FR-01.86
+  it("the command and an alias Claude reported are refused, other commands are not", () => {
+    expect(isCreditsCommand("/usage-credits")).toBe(true);
+    expect(isCreditsCommand("  /Usage-Credits now")).toBe(true);
+    expect(isCreditsCommand("/credits")).toBe(false);
+    expect(isCreditsCommand("/credits", ["clear", "credits:credits"])).toBe(true);
+    for (const t of ["/usage", "/usage-credit", "usage-credits", "please /usage-credits", ""]) expect(isCreditsCommand(t)).toBe(false);
+  });
+
+  // @covers FR-01.86
+  it("the one function throws its own code with a plain reason", () => {
+    expect(() => assertNotClear("/usage-credits")).toThrow(/browser window/);
+    try { assertNotClear("/usage-credits"); } catch (e) { expect((e as { code: string }).code).toBe("usage_credits_refused"); }
+    try { assertNotClear("/clear"); } catch (e) { expect((e as { code: string }).code).toBe("session_clear_refused"); }
+    expect(() => assertNotClear("/recap")).not.toThrow();
   });
 });
 

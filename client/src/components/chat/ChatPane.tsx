@@ -92,7 +92,7 @@ function ChatPaneBody(props: ChatPaneProps) {
 function ChatPaneInner({ taskId, taskState, active, place, livePlace, onUnsupported, emptyHint, onOpenInTerminal, onTaskViewStale, afterTerminal, appearance }: ChatPaneProps & { appearance: string }) {
   const sock = useChatSocket(taskId);
   const { state } = sock;
-  const previews = useImagePreviews();
+  const previews = useImagePreviews(taskId);
   const draft = useChatDraft(taskId, previews);
   const [pending, setPending] = useState<{ clientId: string; submitted: DraftSnapshot } | null>(null);
   // A send whose acknowledgement was lost with the connection: the server may still deliver it, so its id is kept (C-1).

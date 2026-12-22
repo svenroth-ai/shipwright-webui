@@ -11,7 +11,7 @@ const answer = (status: number, body: unknown) => vi.fn(async () => new Response
 describe("wire wrappers", () => {
   it("GET reads the view, never an address, and computes on when the server sent none", async () => { // @covers FR-01.86
     vi.stubGlobal("fetch", answer(200, { state: "connected", url: "https://evil.example/x", canSwitch: true, mayBeLive: false, pending: true, own: true }));
-    expect(await fetchChatRemote("t 1")).toEqual({ state: "connected", canSwitch: true, mayBeLive: false, on: true, pending: true, own: true });
+    expect(await fetchChatRemote("t 1")).toEqual({ state: "connected", canSwitch: true, mayBeLive: false, on: true, pending: true, own: true, canConnect: false });
     expect((fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[0]?.[0]).toBe("/api/chat/t%201/remote");
   });
 
@@ -27,5 +27,13 @@ describe("wire wrappers", () => {
     vi.stubGlobal("fetch", answer(409, { error: "task_view_terminal" }));
     await expect(fetchChatRemote("t1")).rejects.toMatchObject({ status: 409, code: "task_view_terminal" });
     await expect(fetchChatRemote("t1")).rejects.toBeInstanceOf(ChatRemoteHttpError);
+  });
+
+  it("'connect' posts { connect: true } and no enabled field", async () => { // @covers FR-01.86
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ state: "connecting" }), { status: 200, headers: { "content-type": "application/json" } }));
+    vi.stubGlobal("fetch", fetchMock);
+    await setChatRemote("t1", "connect");
+    const init = (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1];
+    expect(init.body).toBe('{"connect":true}');
   });
 });

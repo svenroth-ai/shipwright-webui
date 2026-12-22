@@ -12,7 +12,7 @@ afterEach(() => vi.unstubAllGlobals());
 let view: RemoteView;
 let hold: Promise<void> | null = null;
 const posts: unknown[] = [];
-const V = (over: Partial<RemoteView> & Pick<RemoteView, "state">): RemoteView => ({ canSwitch: true, mayBeLive: false, on: false, pending: false, own: false, ...over });
+const V = (over: Partial<RemoteView> & Pick<RemoteView, "state">): RemoteView => ({ canSwitch: true, mayBeLive: false, on: false, pending: false, own: false, canConnect: false, ...over });
 
 function mount(active = true) {
   posts.length = 0;
@@ -20,8 +20,8 @@ function mount(active = true) {
     if (init?.method === "POST") {
       posts.push(JSON.parse(String(init.body)));
       if (hold) await hold;
-      const on = JSON.parse(String(init.body)).enabled as boolean;
-      view = V({ state: on ? "waiting" : "off", on, own: true });
+      const b = JSON.parse(String(init.body)) as { enabled?: boolean; connect?: true };
+      if (b.connect !== true) view = V({ state: b.enabled ? "waiting" : "off", on: b.enabled === true, own: true }); // "Connect now" stores no choice of the chat's own
     }
     return new Response(JSON.stringify(view), { status: 200, headers: { "content-type": "application/json" } });
   }));
@@ -129,5 +129,35 @@ describe("RemoteControlRow: one sliding switch", () => {
     mount(false);
     await new Promise((r) => setTimeout(r, 30));
     expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("RemoteControlRow: Connect now (unit 3a, R-1)", () => {
+  // @covers FR-01.86
+  it("a wanted chat with a conversation and no process offers Connect now inside the quiet line; a click asks the server to connect, not to switch on", async () => {
+    view = V({ state: "waiting", on: true, canConnect: true });
+    mount();
+    const btn = await screen.findByTestId("env-rc-connect");
+    expect(screen.getByTestId("env-rc-note")).toHaveTextContent("Connects with your next message");
+    expect(screen.getByTestId("env-rc-note")).toContainElement(btn);
+    expect(btn).toHaveTextContent("Connect now");
+    expect(btn.tagName).toBe("BUTTON");
+    expect(btn.className).not.toMatch(/text-info|blue/);
+    expect(screen.queryByTestId("env-rc-link")).toBeNull();
+    expect(document.querySelector("a[href*='claude.ai']")).toBeNull();
+    fireEvent.click(btn);
+    await waitFor(() => expect(posts).toEqual([{ connect: true }])); // the chat's own choice is not stored by this click
+  });
+
+  // @covers FR-01.86
+  it.each<[string, RemoteView]>([
+    ["no earlier conversation", V({ state: "waiting", on: true, canConnect: false })],
+    ["already connecting", V({ state: "connecting", on: true, pending: true, canConnect: true })],
+    ["switched off", V({ state: "off", canConnect: true })],
+  ])("no Connect now: %s", async (_label, v) => {
+    view = v;
+    mount();
+    await waitFor(() => expect(screen.getByTestId("env-rc-switch")).toBeInTheDocument());
+    expect(screen.queryByTestId("env-rc-connect")).toBeNull();
   });
 });

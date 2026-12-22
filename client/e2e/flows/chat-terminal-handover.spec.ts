@@ -332,8 +332,13 @@ test.describe("on a phone", () => {
       await expect(page.getByTestId("chat-pane")).toBeVisible({ timeout: 15_000 });
       await showInfo(page);
       await expect(row(page)).toContainText("Chat");
-      const box = await control(page).boundingBox();
-      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+      // The pill paints compact on touch (O-5); the 44 px target is an invisible hit area: 20 px above and below its centre still reaches it.
+      await control(page).scrollIntoViewIfNeeded();
+      const box = (await control(page).boundingBox())!;
+      for (const dy of [-20, 20]) {
+        const hit = await page.evaluate(([x, y]) => (document.elementFromPoint(x as number, y as number)?.closest("[data-testid]") as HTMLElement | null)?.dataset.testid ?? null, [box.x + box.width / 2, box.y + box.height / 2 + dy]);
+        expect(hit).toBe("env-view-switch");
+      }
       await control(page).click();
       await expect.poll(() => storedView(page, taskId), { timeout: 20_000 }).toBe("terminal");
       await expect(row(page)).toContainText("Terminal");

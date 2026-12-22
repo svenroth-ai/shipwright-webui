@@ -44,7 +44,15 @@ export function RemoteControlRow({ taskId, active }: { taskId: string; active: b
         </span>
       </div>
       {line !== null ? (
-        <p className="env-empty" role="status" data-testid={problem ? "env-rc-problem" : "env-rc-note"}>{line}</p>
+        <p className="env-empty" role="status" data-testid={problem ? "env-rc-problem" : "env-rc-note"}>
+          {line}
+          {state === "waiting" && view?.canConnect === true && !busy ? (
+            <>
+              {" \u00b7 "}
+              <button type="button" className="env-rc-connect" data-testid="env-rc-connect" onClick={() => rc.connect()}>Connect now</button>
+            </>
+          ) : null}
+        </p>
       ) : null}
     </>
   );

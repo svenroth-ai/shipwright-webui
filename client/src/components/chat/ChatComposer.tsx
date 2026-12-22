@@ -1,8 +1,8 @@
 /*
  * ChatComposer — the message field (FR-01.86, AC-5..AC-8, E-8, E-14, E-21).
  *
- * Grows with its text up to a limit; Enter sends with a mouse and keyboard, inserts a line break on a
- * touch device (the Send button sends). While a turn runs Stop is shown, and Send stays available as
+ * Grows with its text up to a limit; Enter sends on every screen except a phone-sized touch one, where it breaks the
+ * line and the Send button sends (O-4: a touch tablet sends like a keyboard). While a turn runs Stop is shown, and Send stays available as
  * soon as the field has content so a message can be queued. While the chat is starting the button is
  * disabled for the first 10 s, then reads "Cancel start" (ending a start discards the conversation).
  * Model and mode chips and the plus (image) button each drop out without blocking the conversation (E-21).
@@ -19,6 +19,7 @@ import { IMAGE_ACCEPT } from "./chatImages";
 import type { ChatDraft } from "./useChatDraft";
 import { pickedText } from "./slashSuggest";
 import { useSlashSuggest } from "./useSlashSuggest";
+import { useEnterSends } from "./useMediaQuery";
 
 export const START_CANCEL_AFTER_MS = 10_000;
 const MAX_FIELD_PX = 200;
@@ -39,22 +40,10 @@ interface Props {
   onMode: (mode: ChatMode) => void;
 }
 
-function useCoarsePointer(): boolean {
-  const [coarse, setCoarse] = useState(() => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches);
-  useEffect(() => {
-    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
-    const mq = window.matchMedia("(pointer: coarse)");
-    const on = (): void => setCoarse(mq.matches);
-    mq.addEventListener?.("change", on);
-    return () => mq.removeEventListener?.("change", on);
-  }, []);
-  return coarse;
-}
-
 export function ChatComposer({ draft, meta, commands = [], ready, sending, onSend, onStop, onCancelStart, onModel, onMode }: Props) {
   const area = useRef<HTMLTextAreaElement | null>(null);
   const files = useRef<HTMLInputElement | null>(null);
-  const coarse = useCoarsePointer();
+  const enterSends = useEnterSends();
   const status = meta?.status ?? "idle";
   const running = status === "running";
   const starting = status === "starting";
@@ -79,22 +68,28 @@ export function ChatComposer({ draft, meta, commands = [], ready, sending, onSen
 
   const listId = `${useId()}-cmds`;
   const slash = useSlashSuggest(draft.text, commands);
+  /** The composition itself is tracked: open between compositionstart and compositionend, and the commit Enter WebKit sends in the same event turn right after compositionend (isComposing already false). A bare key code 229 holds nothing back. */
+  const comp = useRef({ open: false, justEnded: false });
+  const resetComp = (): void => { comp.current.open = false; comp.current.justEnded = false; }; // a composition that lost its compositionend (blur, text set from code) must not hold Enter back
   const pick = (c: ChatCommand): void => {
+    resetComp();
     draft.setText(pickedText(c));
     area.current?.focus();
   };
 
+  const composing = (e: KeyboardEvent<HTMLTextAreaElement>): boolean => e.nativeEvent.isComposing || comp.current.open || comp.current.justEnded;
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>): void => {
+    if (!e.nativeEvent.isComposing && e.keyCode !== 229) comp.current.open = false; // a plain key proves the composition is over
     // The list's keys come first, on every kind of pointer, and never while the input method is composing (E-14).
-    if (slash.open && !e.nativeEvent.isComposing) {
+    if (slash.open && !composing(e)) {
       const chosen = slash.matches[slash.active];
       if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); slash.move(e.key === "ArrowDown" ? 1 : -1); return; }
       if ((e.key === "Enter" || (e.key === "Tab" && !e.shiftKey)) && chosen) { e.preventDefault(); pick(chosen); return; }
       if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); slash.dismiss(); return; }
     }
-    if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing || coarse) return;
+    if (e.key !== "Enter" || e.shiftKey || composing(e) || !enterSends) return;
     e.preventDefault();
-    if (canSend) onSend();
+    if (canSend) { resetComp(); onSend(); }
   };
   const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>): void => {
     const images = Array.from(e.clipboardData?.files ?? []).filter((f) => f.type.startsWith("image/"));
@@ -128,9 +123,14 @@ export function ChatComposer({ draft, meta, commands = [], ready, sending, onSen
             aria-label="Message Claude"
             aria-autocomplete="list"
             {...(slash.open ? { "aria-controls": listId, "aria-activedescendant": optionId(listId, slash.active) } : {})}
-            enterKeyHint={coarse ? "enter" : "send"}
+            spellCheck={false}
+            autoCorrect="off"
+            enterKeyHint={enterSends ? "send" : "enter"}
             onChange={(e) => draft.setText(e.target.value)}
             onKeyDown={onKeyDown}
+            onBlur={resetComp}
+            onCompositionStart={() => { comp.current.open = true; }}
+            onCompositionEnd={() => { comp.current.open = false; comp.current.justEnded = true; setTimeout(() => { comp.current.justEnded = false; }, 0); }}
             onPaste={onPaste}
             data-testid="chat-input"
           />
@@ -148,7 +148,7 @@ export function ChatComposer({ draft, meta, commands = [], ready, sending, onSen
                 {starting && canCancelStart ? <span className="chat-stop-text">Cancel start</span> : <Square size={14} aria-hidden="true" />}
               </button>
             )}
-            <button type="button" className="chat-send" disabled={!canSend} onClick={onSend} aria-label="Send" aria-busy={sending} data-testid="chat-send"><ArrowUp size={20} aria-hidden="true" /></button>
+            <button type="button" className="chat-send" disabled={!canSend} onClick={() => { resetComp(); onSend(); }} aria-label="Send" aria-busy={sending} data-testid="chat-send"><ArrowUp size={20} aria-hidden="true" /></button>
           </div>
         </div>
         <div className="chat-bar">

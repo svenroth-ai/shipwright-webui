@@ -3,6 +3,7 @@
  *   GET  /api/chat/:taskId/remote            { state, detail?, canSwitch, mayBeLive, on, pending, own }
  *   POST /api/chat/:taskId/remote { enabled }  the same shape
  *
+ * (`canConnect`: the row may offer "Connect now".)
  * SoT: `server/src/chat/chat-remote.ts` (RemoteView). The two workspaces never import each other (DO-NOT #7), so the shape
  * is written out here. This file imports nothing from components/chat/ (fence): the info panel is shown where no chat socket is open.
  */
@@ -22,6 +23,8 @@ export interface RemoteView {
   pending: boolean;
   /** This chat's own switch was moved since the setting was last saved. */
   own: boolean;
+  /** Remote Control is wanted, no process runs and an earlier conversation exists: the row may offer "Connect now" (unit 3a, R-1). */
+  canConnect: boolean;
 }
 
 /** A non-2xx answer; `status` lets the caller tell "this task has no chat" (404, 409) from a passing error. */
@@ -39,7 +42,7 @@ function readView(body: unknown): RemoteView {
   const state = typeof o.state === "string" && STATES.includes(o.state) ? (o.state as RemoteState) : "off";
   const mayBeLive = o.mayBeLive === true;
   const on = typeof o.on === "boolean" ? o.on : state === "waiting" || state === "connecting" || state === "connected" || (state === "failed" && mayBeLive);
-  return { state, ...(typeof o.detail === "string" ? { detail: o.detail } : {}), canSwitch: o.canSwitch !== false, mayBeLive, on, pending: o.pending === true, own: o.own === true };
+  return { state, ...(typeof o.detail === "string" ? { detail: o.detail } : {}), canSwitch: o.canSwitch !== false, mayBeLive, on, pending: o.pending === true, own: o.own === true, canConnect: o.canConnect === true };
 }
 
 async function call(taskId: string, init?: RequestInit): Promise<RemoteView> {
@@ -51,5 +54,6 @@ async function call(taskId: string, init?: RequestInit): Promise<RemoteView> {
 
 export const fetchChatRemote = (taskId: string): Promise<RemoteView> => call(taskId);
 
-export const setChatRemote = (taskId: string, enabled: boolean): Promise<RemoteView> =>
-  call(taskId, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled }) });
+/** `true` / `false` store the chat's own choice; `"connect"` ("Connect now") starts the connection of a wanted, resting chat and stores nothing. */
+export const setChatRemote = (taskId: string, change: boolean | "connect"): Promise<RemoteView> =>
+  call(taskId, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(change === "connect" ? { connect: true } : { enabled: change }) });

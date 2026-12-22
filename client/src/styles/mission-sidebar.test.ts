@@ -36,7 +36,12 @@ describe("mission info sidebar (V6)", () => {
     expect(out).toMatch(/min-height:\s*30px/);
     expect(out).toMatch(/width:\s*100%/);
     expect(out).toMatch(/font-size:\s*var\(--fs-row\)/);
-    expect(css).toMatch(/@media \(pointer: coarse\) \{ \.env-output, \.env-pill-btn \{ min-height: 44px; \} \}/);
+    expect(css).toMatch(/@media \(pointer: coarse\) \{ \.env-output \{ min-height: 44px; \} \}/);
+    // O-5: switch and pills paint compact on touch; the 44px target is an invisible hit area
+    expect(css).toMatch(/\.env-row input\.sw-switch\[type="checkbox"\] \{ --switch-width: 36px; --switch-height: 22px;/);
+    expect(css).toMatch(/\.env-row input\.sw-switch::after, \.env-row \.env-pill-btn::after \{[^}]*height: 44px;/);
+    expect(css).not.toMatch(/\.env-pill-btn \{ min-height: 44px/);
+    expect(css).toMatch(/\.env-v:has\(\.env-pill-btn\) \{ overflow: visible; \}/); // the value cell must not clip the invisible hit area
     // the tree uses the very same token
     const tree = readFileSync(path.join(dir, "folder-tree.css"), "utf8");
     expect(rule(tree, ".ft-tree")).toMatch(/font-size:\s*var\(--fs-row\)/);
@@ -62,5 +67,17 @@ describe("mission info sidebar (V6)", () => {
     const chip = rule(chat, ".mc-file");
     expect(chip).toMatch(/var\(--accent-tint\)/);
     expect(chip).not.toMatch(/#[0-9a-f]{3,8}/i);
+  });
+  // @covers FR-01.86
+  it("Connect now is the card's own action: the same colour token and weight as Refresh, no blue, no underline at rest, underline on hover and keyboard focus", () => {
+    const refresh = rule(css, ".env-refresh");
+    const connect = rule(css, ".env-rc-connect");
+    expect(refresh).toMatch(/color:\s*var\(--accent\)/);
+    expect(connect).toMatch(/color:\s*var\(--accent\)/);
+    expect(connect).toMatch(/font-weight:\s*600/);
+    expect(connect).toMatch(/text-decoration:\s*none/);
+    expect(connect).not.toMatch(/--info|text-info|#[0-9a-f]{3,8}|blue/i);
+    expect(css).toMatch(/\.env-rc-connect:hover,\s*\.env-rc-connect:focus-visible\s*\{\s*text-decoration:\s*underline/);
+    expect(css).toMatch(/@media \(pointer: coarse\)\s*\{\s*\.env-rc-connect::after\s*\{[^}]*height:\s*44px/); // the touch hit area stays
   });
 });

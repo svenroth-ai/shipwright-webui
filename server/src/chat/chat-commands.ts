@@ -9,10 +9,14 @@
 import type { ChatCommand, ChatCommandKind } from "./chat-types.js";
 
 /** The built-in commands that are proven to work in a chat (live contract). `model` is left out: the model control already does it. */
-export const OFFERED_BUILTINS: ReadonlySet<string> = new Set(["compact", "context", "usage", "effort", "mcp"]);
+export const OFFERED_BUILTINS: ReadonlySet<string> = new Set(["compact", "context", "usage", "effort", "mcp", "recap", "goal", "skill-doctor", "reload-skills"]);
 
 /** Never offered, whatever Claude reports; Claude's own aliases for `clear` are added to these at run time. */
 export const CLEAR_NAMES: readonly string[] = ["clear", "reset", "new"];
+
+/** The command that opens the credits page in a browser on the computer that runs the CLI: never passed on. Its aliases ride in `clearNames` behind this prefix. */
+export const CREDITS_NAME = "usage-credits";
+export const CREDITS_ALIAS_PREFIX = "credits:";
 
 export const COMMAND_LIMITS = { read: 1000, offered: 500, name: 120, description: 200, hint: 80 } as const;
 
@@ -57,6 +61,7 @@ export function readCommands(response: unknown): CommandSet | null {
   if (!isObj(response) || !Array.isArray(response.commands)) return null;
   const byName = new Map<string, ChatCommand>();
   const clear = new Set<string>(CLEAR_NAMES);
+  const credits = new Set<string>();
   for (const raw of response.commands.slice(0, COMMAND_LIMITS.read)) {
     if (!isObj(raw)) continue;
     const name = raw.name;
@@ -64,12 +69,15 @@ export function readCommands(response: unknown): CommandSet | null {
     if (name.toLowerCase() === "clear" && Array.isArray(raw.aliases)) {
       for (const a of raw.aliases) if (typeof a === "string" && a.length <= COMMAND_LIMITS.name && NAME_RE.test(a)) clear.add(a.toLowerCase());
     }
+    if (name.toLowerCase() === CREDITS_NAME && Array.isArray(raw.aliases)) {
+      for (const a of raw.aliases) if (typeof a === "string" && a.length <= COMMAND_LIMITS.name && NAME_RE.test(a)) credits.add(a.toLowerCase());
+    }
     if (byName.has(name)) continue;
     byName.set(name, { name, description: plain(raw.description, COMMAND_LIMITS.description), argumentHint: plain(raw.argumentHint, COMMAND_LIMITS.hint), kind: kindOf(raw) });
   }
   const commands = Array.from(byName.values())
-    .filter((c) => !clear.has(c.name.toLowerCase()) && (c.kind !== "builtin" || OFFERED_BUILTINS.has(c.name)))
+    .filter((c) => !clear.has(c.name.toLowerCase()) && !credits.has(c.name.toLowerCase()) && c.name.toLowerCase() !== CREDITS_NAME && (c.kind !== "builtin" || OFFERED_BUILTINS.has(c.name)))
     .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
     .slice(0, COMMAND_LIMITS.offered);
-  return { commands, clearNames: Array.from(clear) };
+  return { commands, clearNames: [...clear, ...Array.from(credits, (a) => CREDITS_ALIAS_PREFIX + a)] };
 }

@@ -6,7 +6,10 @@
  */
 import { createContext, useContext, type ReactNode } from "react";
 
+import { AGENT_HREF_PREFIX } from "../../lib/remarkAgentLinks";
 import { CodeCopyButton } from "./CodeCopyButton";
+import { useFileTarget } from "./FileOpenContext";
+import { MarkdownLink } from "./MarkdownText";
 
 export const ChatMarkdownContext = createContext(false);
 /** The Markdown source being rendered: the label after the fence is read from it (an auto-detected language is not a label). */
@@ -46,4 +49,17 @@ export function ChatPre(props: { children?: ReactNode; node?: HastNode }) {
 export function ChatImage(props: { src?: string | Blob; alt?: string; node?: unknown }) {
   const href = typeof props.src === "string" ? props.src : "";
   return href ? <a href={href} target="_blank" rel="noopener noreferrer" className="text-info underline">{props.alt || "image"}</a> : <span>{props.alt || "image"}</span>;
+}
+
+/**
+ * A link of Claude's reply in the chat (FR-01.86, E-4, R-11). http, https and mailto addresses are links (MarkdownLink);
+ * a file reference or an agent chip still becomes its chip. Any other address (a scheme the renderer blanks, a relative
+ * path, a bare #fragment) is shown as its text, never as an <a> that goes nowhere.
+ */
+export function ChatLink({ node: _node, ...props }: { children?: ReactNode; href?: string; node?: unknown }) {
+  const href = props.href ?? "";
+  const web = /^(https?:|mailto:)/i.test(href);
+  const chip = useFileTarget(web ? "" : href, true) !== null || href.startsWith(AGENT_HREF_PREFIX);
+  if (web || chip) return <MarkdownLink {...props} />;
+  return <span data-testid="chat-link-text">{props.children}</span>;
 }

@@ -1,0 +1,296 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-22-chat-links-images-commands",
+    "revision": "0440fe4dce7ea614eda49aced813757e088a6c539ceb6861066f6af096137768",
+    "screens": [
+      {
+        "id": "chat-links",
+        "route": "/tasks/11111111-1111-4111-8111-111111111101",
+        "state": "a reply with a web link and a non-web address, and a user message with a web address: the web address is a teal link in both",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "d615cf7d008890e2a2d36541bc49cc50eebd19b550f1a17841cb431f073c3c81",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "8726ef9b07e88dbb60afa2b469bacf7a1a38ddad5b8f76a9bf256cff5e5446ac",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "chat-image-after-reload",
+        "route": "/tasks/11111111-1111-4111-8111-111111111103",
+        "state": "an earlier message with a sent image, shown again after a reload (the earlier conversation is read back and the image comes from the server's image route)",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "05d9d7b4340c6d6b70f04810d56c0b2fe852b5c9cea51cd6f1a91593a6e71b0b",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "81e5d5489531502253222e41e6e617640eb449e885a44041a434518a9b63a8f3",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "chat-live-block",
+        "route": "/tasks/11111111-1111-4111-8111-111111111102",
+        "state": "a running turn: the status line with the step and a running agent sit in the one block above the message field; a finished group line stands in the feed",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "95b99098bcdb02a873288861f29db0ea565ef18f53457c96a62fe6a58554788a",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "cf4f2dba02ce998fd6564a8c9b1b4ce18271a68797141f2e4ddd45dab6f2f033",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "chat-question-card",
+        "route": "/tasks/11111111-1111-4111-8111-111111111105",
+        "state": "an open question card with the finished steps above it still visible and no status line",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "401eab557b321046710764837db79e81b2e8292d18e9666db4e2a599bcff00ec",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "2198f2505a65ff8d0bb5ee0a0d2a5a363b765c5a5969deac15e92192607f3015",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "composer-rest",
+        "route": "/tasks/11111111-1111-4111-8111-111111111106",
+        "state": "the message field before the first message: the model pill names the default model",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "3445b7cd0131accb314faef208054d2e9c81703bac35635545e50ac66317a8a8",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "9605c7b7a1370b8b5b84b9fc499d91173a0ec8e7e1e7ff26b008745f427bcd6e",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "composer-model-menu",
+        "route": "/tasks/11111111-1111-4111-8111-111111111106",
+        "state": "the open model menu with the CLI's own list",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "f190c0839ba7f271a642b239b9bb8f530e805a35826fa965e76e6a1b14d34db3",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "5f20c7ac0a68bfc14b6c252a1f6f6fcd1b87803e1cc3cd49e62fe4acea310b62",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "rc-connect-now",
+        "route": "/tasks/11111111-1111-4111-8111-111111111104",
+        "state": "the info panel row Remote Control: 'Connects with your next message' with the text button 'Connect now', for a chat with an earlier conversation and no running process",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "c09bd41bd85fc596c4ef21ed1826620b92498b55ea552dd643f41e0bfd21b785",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "1fbc49a3a6d59f779514e3e6fafbc11ed7e92f3244e302e33ba24d5e1ed174a4",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "board-card-chat",
+        "route": "/",
+        "state": "the board in chat view: a never-started task card offers Start and no card offers Resume (desktop shows all columns, phone the Backlog tab)",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "df54b2de1f72554886f4e77e8d5593f8fcb50c59631bd13cd987bbc4f104349c",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "f260f136669ef622a3879d6268e01e297b161daf72cc2ca9b8df1125a5d3fb31",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "commands-recap-reload",
+        "route": "/tasks/11111111-1111-4111-8111-111111111106",
+        "state": "the slash list filtered by typing '/re': the newly offered commands /recap and /reload-skills lead the list",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "8a99c6b580b412ddc3383f4b11863b40e84d7518a8602af9e690dcb816dea229",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "54d4eff7ec787e7b682b1cd82f773e6dd95850e2eeac8b8efca7f5b16540e87d",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "commands-skill-doctor",
+        "route": "/tasks/11111111-1111-4111-8111-111111111106",
+        "state": "the slash list filtered by typing '/sk': the newly offered command /skill-doctor leads the list",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "dc5179e2f83b548bd8fadb50be55b26df6e5946ce53c4912f9e1923ef46a7ffa",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "b50aaec855e4573904c5a02943a76320c169a70589b4c84cc1df7b123893f1c8",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "f099aa472f3f0a826eb3ca416188b2af0ed440aef260d6492b3a2bf780f77c9a",
+    "verdict": "approve",
+    "scope": "All 20 new images show their declared states: teal links in bubble and reply, reloaded thumbnail, two-row live block, question card with no status line, model pill and menu, teal Connect now, board Start only, /recap, /reload-skills and /skill-doctor in the filtered lists. /goal is not in this bundle; it showed in capture-fekufihk. Not blocking: during a run the task header reads Draft with Start; some phone fields keep text the capture step typed.",
+    "screens": {
+      "chat-links": {
+        "desktop": {
+          "layout": "The bubble and the echo reply both show https://example.com/docs as a teal underlined link. C:/work/notes.txt is plain text. The text wraps cleanly and nothing is clipped or overflows.",
+          "usability": "The link contrast is good on the dark bubble and the black feed. The composer with the small pills Fake 1 and Ask before edits and the send button can be reached at the bottom."
+        },
+        "phone": {
+          "layout": "Bubble and reply show the teal underlined link and the plain path, and the text wraps within 390 px. The message field holds the text typed during the capture, which comes from the capture.",
+          "usability": "The link is legible and can be tapped. The header tabs and controls are about 40 px. The pills fit in one row."
+        }
+      },
+      "chat-image-after-reload": {
+        "desktop": {
+          "layout": "The earlier message shows a sharp gradient thumbnail with its caption in the bubble. There is no broken image and no 'no longer kept' marker. The reply sits below without overlap.",
+          "usability": "The image and caption are clearly readable. The model pill shows Opus 5.5. Connect now appears in teal in the info panel."
+        },
+        "phone": {
+          "layout": "The thumbnail bubble is right-aligned and fits the width. The reply wraps cleanly.",
+          "usability": "The image is clearly visible. The pills Opus and Ask and the field are unobstructed."
+        }
+      },
+      "chat-live-block": {
+        "desktop": {
+          "layout": "One block with one top border sits above the field: row 1 'Run npm test 0:00' with a spinner, row 2 'Check the readme (Read, 2 steps)', both in the same small grey font. The feed holds only the finished 'Read README.md' line and the text.",
+          "usability": "The grey text is readable on the dark card, and stop sits beside send. The header shows Draft with Start during the run, which is outside the diff."
+        },
+        "phone": {
+          "layout": "The same two-row block with one border sits above the field. The feed shows finished work plus the expected waiting message 'busy'. Nothing overflows.",
+          "usability": "The rows are legible. The stop and send buttons are about 32 px, small but consistent with the composer."
+        }
+      },
+      "chat-question-card": {
+        "desktop": {
+          "layout": "The finished 'Read README.md' step stays above the open CLAUDE ASKS card with two options, an Other field and a full-width Send answer button. There is no status line with a spinner, and the spacing is even.",
+          "usability": "The options are large targets and Send answer is prominent. The 'r' and 'g' hints are faint but secondary. The Draft header during the run is outside the diff."
+        },
+        "phone": {
+          "layout": "The card fills the width with the finished step above it and no status line. The field holds 'askafter' from the capture step. Nothing is clipped.",
+          "usability": "The option rows are at least 56 px tall and Send answer is full width, so both are easy to tap."
+        }
+      },
+      "composer-rest": {
+        "desktop": {
+          "layout": "The empty chat shows 'Write a message to begin.' The composer has a placeholder, a small disabled send arrow and the small pills '+', 'Opus 5.5' and 'Ask before edits', all aligned.",
+          "usability": "The pill names a model, not Default. Send is correctly disabled while the field is empty. The header Start is visible."
+        },
+        "phone": {
+          "layout": "The composer is pinned at the bottom with the pills Opus and Ask. The title is shortened with an ellipsis so Start fits. Nothing overflows.",
+          "usability": "The model is named (Opus; the phone shortens the label). The pills are about 30 px, small but tappable."
+        }
+      },
+      "composer-model-menu": {
+        "desktop": {
+          "layout": "The menu opens above the pill and lists Default (checked), Opus 5.5, Sonnet 5.5, Haiku 5.5 and Fable 5.2. It covers only the placeholder and its edges are clean.",
+          "usability": "Each entry shows a family and version and is legible white on dark. The check mark is clear."
+        },
+        "phone": {
+          "layout": "The five-row menu fits inside 390 px above the pills, with a clear border.",
+          "usability": "The rows are about 44 px tall, good for touch, and the text is bold and legible."
+        }
+      },
+      "rc-connect-now": {
+        "desktop": {
+          "layout": "The Environment card shows the Remote Control switch on and 'Connects with your next message \u00b7 Connect now'. Connect now is in the same teal as Refresh, not browser blue, and is aligned with the other rows.",
+          "usability": "Connect now reads clearly as an action that matches the Refresh text action."
+        },
+        "phone": {
+          "layout": "On the Info tab the Environment card shows the switch on and the Connect now line in teal on one line. The folder path is shortened with an ellipsis and nothing overflows.",
+          "usability": "Connect now is about 20 px tall, small for touch, but matches Refresh. The switch is easy to tap."
+        }
+      },
+      "board-card-chat": {
+        "desktop": {
+          "layout": "The Backlog card 'Summarise the readme' (Draft) offers a teal Start. The five In Progress cards show no Resume or Launch. The columns are aligned and nothing is clipped.",
+          "usability": "Start is the clear single action on the never-started card. The badges are legible."
+        },
+        "phone": {
+          "layout": "Only the Backlog tab is active, showing the one Draft card with Start on the right. The tab bar and bottom navigation fit the width.",
+          "usability": "Start is about 30 px and tappable. Counts and labels are readable."
+        }
+      },
+      "commands-recap-reload": {
+        "desktop": {
+          "layout": "'/re' lists /recap (highlighted, built-in), /reload-skills (built-in) and /demo:review directly above the field. The badges are aligned on the right.",
+          "usability": "The names are bold and the descriptions are readable grey. The selected row has a clear teal outline."
+        },
+        "phone": {
+          "layout": "The three rows fit within 390 px with descriptions and badges fully visible.",
+          "usability": "The rows are about 44 px, good for touch, and the selection is clear."
+        }
+      },
+      "commands-skill-doctor": {
+        "desktop": {
+          "layout": "'/sk' lists /skill-doctor (highlighted, built-in, 'Show the loaded skills'), /my-skill and /reload-skills. Everything is aligned and nothing is clipped.",
+          "usability": "The new command leads the list and is selected. Contrast is adequate."
+        },
+        "phone": {
+          "layout": "The three rows fit the width with /skill-doctor first, and the badges and descriptions are complete.",
+          "usability": "The rows can be tapped and the selection outline is visible."
+        }
+      }
+    }
+  }
+}

@@ -26,8 +26,19 @@ test.describe("chat progress", () => {
       await expect(step).toHaveText("Run npm test", { timeout: 20_000 });
       await expect(step).toHaveAttribute("title", "Run npm test");
       await expect(page.getByTestId("chat-working")).toHaveCount(1);
-      await expect(page.getByTestId("chat-activity")).not.toContainText("npm test"); // one place names the step
+      await expect(page.getByTestId("chat-activity")).toHaveCount(0); // one place names the step: the block, not a running group in the feed
       await expect(page.getByTestId("chat-status-time")).toHaveText(/^0:0[1-9]$/, { timeout: 10_000 });
+      // O-7 / O-8: sign, step and time are 12 px; the time follows the step; the status row and the block share one left edge
+      const px = (id: string) => page.getByTestId(id).evaluate((el) => getComputedStyle(el).fontSize);
+      expect(await px("chat-working")).toBe("12px");
+      expect(await px("chat-status-step")).toBe("12px");
+      expect(await px("chat-status-time")).toBe("12px");
+      const stepBox = (await page.getByTestId("chat-status-step").boundingBox())!;
+      const timeBox = (await page.getByTestId("chat-status-time").boundingBox())!;
+      expect(timeBox.x - (stepBox.x + stepBox.width)).toBeLessThanOrEqual(10); // the line's own gap, not the far edge
+      const live = (await page.getByTestId("chat-live").boundingBox())!;
+      const sign = (await page.getByTestId("chat-status-sign").boundingBox())!;
+      expect(sign.x - live.x).toBeLessThanOrEqual(20); // the block's own padding
       await noOverflow(page);
       const lines = await page.getByTestId("chat-working").evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight || "20")));
       expect(lines).toBeLessThanOrEqual(2); // one line (padding included)
@@ -75,7 +86,7 @@ test.describe("chat progress", () => {
   });
 
   // @covers FR-01.86
-  test("the message box has no microphone, a 32 px send button (44 px on touch), and the model menu names family and version", async ({ page, request }) => {
+  test("the message box has no microphone, a 32 px send button (also on touch), and the model menu names family and version", async ({ page, request }) => {
     test.setTimeout(120_000);
     await withChatTask(request, "Chat composer", true, async (taskId) => {
       await open(page, taskId);
@@ -83,10 +94,10 @@ test.describe("chat progress", () => {
       await idle(page);
       await expect(page.getByTestId("chat-mic")).toHaveCount(0);
       const send = await page.getByTestId("chat-send").boundingBox();
-      expect(Math.abs((send?.height ?? 0) - (phone() ? 44 : 32))).toBeLessThanOrEqual(1);
+      expect(Math.abs((send?.height ?? 0) - 32)).toBeLessThanOrEqual(1); // painted 32 px on touch too (O-2)
       await page.getByTestId("chat-chip-model").click();
       await expect(page.getByTestId("chat-menu-model")).toBeVisible();
-      await expect(page.getByTestId("chat-menu-model-name")).toHaveText(["Default", "Opus 5.5", "Sonnet 5.5", "Haiku 5.5"]);
+      await expect(page.getByTestId("chat-menu-model-name")).toHaveText(["Default", "Opus 5.5", "Sonnet 5.5", "Haiku 5.5", "Fable 5.2"]);
       const size = await page.getByTestId("chat-menu-model-item").first().evaluate((el) => getComputedStyle(el).fontSize);
       expect(size).toBe("12px");
       const edges = async (id: string) => { const box = await page.getByTestId(id).boundingBox(); const vw = page.viewportSize()?.width ?? 0; return { left: box?.x ?? -1, right: vw - ((box?.x ?? 0) + (box?.width ?? 0)) }; };
@@ -97,6 +108,28 @@ test.describe("chat progress", () => {
       await expect(page.getByTestId("chat-menu-mode")).toBeVisible();
       const mode = await edges("chat-menu-mode");
       expect(Math.min(mode.left, mode.right)).toBeGreaterThanOrEqual(8);
+    });
+  });
+
+  // @covers FR-01.86
+  test("the menu offers the model the CLI listed besides the fixed ones, it can be chosen, and a chat without a model yet names what Default is (O-3, O-6)", { tag: ["@FR-01.86"] }, async ({ page, request }) => {
+    test.setTimeout(120_000);
+    await withChatTask(request, "Chat models one", true, async (first) => {
+      await open(page, first);
+      await say(page, "hello"); // the CLI tells its list
+      await expect(page.getByTestId("chat-text").first()).toBeVisible({ timeout: 20_000 }); // the turn has really run before "idle" is read
+      await idle(page);
+      await expect(page.getByTestId("chat-chip-model")).toBeEnabled({ timeout: 15_000 }); // the turn is over before the menu is used
+      await page.getByTestId("chat-chip-model").click();
+      await page.getByTestId("chat-menu-model-item").filter({ hasText: "Fable 5.2" }).click();
+      await expect(page.getByTestId("chat-chip-model")).toContainText("Fable 5.2", { timeout: 15_000 });
+    });
+    await withChatTask(request, "Chat models two", true, async (second) => {
+      await open(page, second);
+      await expect(page.getByTestId("chat-chip-model")).toContainText("Opus 5.5", { timeout: 15_000 }); // no message yet: the name of the default model, not "Default"
+      await page.getByTestId("chat-chip-model").click();
+      await page.getByTestId("chat-menu-model-item").filter({ hasText: "Fable 5.2" }).click();
+      await expect(page.getByTestId("chat-chip-model")).toContainText("Fable 5.2");
     });
   });
 });

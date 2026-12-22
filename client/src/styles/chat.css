@@ -30,6 +30,7 @@
 .chat-bubble { max-width: min(80%, 620px); padding: 9px 14px; border: 1px solid var(--chat-line-strong); border-radius: 16px; background: var(--chat-bubble); color: var(--chat-ink); overflow-wrap: anywhere; }
 .chat-bubble[data-queued] { border-style: dashed; } /* the dashed border marks the state; no opacity, the text keeps its contrast */
 .chat-user-text { white-space: pre-wrap; }
+.chat-user-link { color: var(--chat-link); text-decoration: underline; text-underline-offset: 3px; }
 .chat-queued { margin-top: 4px; font-size: 12px; color: var(--chat-muted); }
 .chat-text { color: var(--chat-body); overflow-wrap: anywhere; }
 .chat-text pre { max-width: 100%; overflow-x: auto; }
@@ -46,8 +47,8 @@
 :is(.chat-text, .chat-plan-body) .markdown-body hr { border-color: var(--chat-line-strong); }
 .chat-notice-line { margin: 4px 0 14px; padding: 8px 12px; border: 1px dashed var(--chat-line-strong); border-radius: 10px; font-size: 14px; color: var(--chat-muted); overflow-wrap: anywhere; }
 .chat-notice-line[data-level="error"] { color: var(--chat-err); border-color: var(--chat-err-line); background: var(--chat-err-tint); }
-.chat-working { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 0 0 14px; font-size: 14px; color: var(--chat-muted); } /* the status line: sign, the step (one line, cut with an ellipsis), the time */
-.chat-status-main { display: inline-flex; align-items: center; gap: 8px; min-width: 0; flex: 1 1 auto; }
+.chat-working { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0; font-size: 12px; color: var(--chat-muted); } /* the status line: sign, the step (one line, cut with an ellipsis), the time */
+.chat-status-main { display: inline-flex; align-items: center; gap: 8px; min-width: 0; flex: 0 1 auto; }
 .chat-status-sign { flex-shrink: 0; color: var(--chat-faint); }
 .chat-status-step { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-status-time { flex-shrink: 0; font-variant-numeric: tabular-nums; }
@@ -184,11 +185,13 @@ html[data-kbd-open] .chat-dock { padding-bottom: 8px; }
 .chat-code-copy[data-state="failed"] { color: var(--chat-err); }
 .chat-code-copy:focus-visible { outline: 2px solid var(--chat-code-ink); outline-offset: -2px; }
 
-/* ── touch / phone: every control is at least 44 px ── */
+/* ── touch / phone: every target is at least 44 px; the composer row's controls (plus, send, stop, the two pills) PAINT at the mouse size and
+   keep the 44 px target through an invisible hit area (O-2). Every hit area extends VERTICALLY only (44 px high, exactly the control's own width), so neighbours 4 px apart (send and stop) never overlap. ── */
 @media (max-width: 640px), (pointer: coarse) {
-  .chat-icon-btn { width: 44px; height: 44px; }
-  .chat-chip { min-height: 44px; padding: 0 10px; }
-  .chat-send, .chat-stop { min-width: 44px; height: 44px; }
+  .chat-icon-btn, .chat-chip, .chat-send, .chat-stop { position: relative; }
+  .chat-icon-btn::after, .chat-send::after, .chat-stop::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 44px; transform: translateY(-50%); }
+  .chat-icon-btn::before, .chat-chip::before, .chat-send::before, .chat-stop::before { content: none; } /* the app's global 44x44 halo (touch.css) is wider than these controls and than the 4 px between send and stop: the ::after areas below replace it */
+  .chat-chip::after { content: ""; position: absolute; left: 0; right: 0; top: -8px; bottom: -8px; }
   .chat-opt, .chat-other, .chat-menu-item, .chat-notice-btn, .chat-cmd { min-height: 44px; }
   .chat-notice-x { width: 44px; height: 44px; }
   .chat-act-line, .chat-step-btn { min-height: 44px; }
@@ -203,7 +206,9 @@ html[data-kbd-open] .chat-dock { padding-bottom: 8px; }
 /* ── what runs now: agents and background shells (AC-8, AC-10); static, no timer ── */
 .chat-running-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .chat-running-progress { flex-shrink: 0; color: var(--chat-faint); }
-.chat-running { margin: 0; padding: 6px 16px; border-top: 1px solid var(--chat-line); background: var(--chat-dock); font-size: 12px; color: var(--chat-muted); min-width: 0; }
+.chat-live { display: grid; gap: 2px; margin: 0; padding: 6px 16px; border-top: 1px solid var(--chat-line); background: var(--chat-dock); font-size: 12px; color: var(--chat-muted); min-width: 0; } /* O-8: the one block of what runs now: one border, no line between its rows */
+.chat-live[data-empty] { padding: 0; border-top: 0; }
+.chat-running { margin: 0; font-size: 12px; color: var(--chat-muted); min-width: 0; }
 .chat-running-item { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .chat-running-item > svg { flex-shrink: 0; color: var(--chat-faint); }
 .chat-running-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

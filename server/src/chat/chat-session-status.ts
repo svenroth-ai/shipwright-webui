@@ -3,6 +3,7 @@
  * the text of what Claude Code says it is doing, the background tasks, and which kinds of unknown status
  * line were already noted. Split out of chat-session.ts (R-14).
  */
+import { knownModels, rememberModels } from "./chat-known-models.js";
 import { clip } from "./chat-limits.js";
 import type { ChatBackgroundTask, ChatItem, ChatMeta, ChatModelChoice } from "./chat-types.js";
 
@@ -25,7 +26,7 @@ export class SessionStatus {
   constructor(private readonly changed: () => void, private readonly now: () => number, private readonly turnRunning: () => boolean) {}
 
   forMeta(): Pick<ChatMeta, "background" | "activity" | "models" | "compacting" | "turnStartedAt" | "serverNow"> {
-    return { background: this.background, activity: this.activity, ...(this.models.length > 0 ? { models: this.models } : {}), ...(this.compacting ? { compacting: true } : {}), ...(this.turnStartedAt !== null ? { turnStartedAt: this.turnStartedAt, serverNow: this.now() } : {}) };
+    return { background: this.background, activity: this.activity, ...(this.models.length > 0 ? { models: this.models } : knownModels().length > 0 ? { models: knownModels() } : {}), ...(this.compacting ? { compacting: true } : {}), ...(this.turnStartedAt !== null ? { turnStartedAt: this.turnStartedAt, serverNow: this.now() } : {}) };
   }
 
   /** The clock runs while a turn runs or a compaction does; it starts once and stops when both are over. Called before every frame that may change either. */
@@ -51,6 +52,7 @@ export class SessionStatus {
   setModels(list: ChatModelChoice[]): void {
     if (JSON.stringify(list) === JSON.stringify(this.models)) return;
     this.models = list;
+    rememberModels(list);
     this.changed();
   }
 

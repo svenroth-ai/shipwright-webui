@@ -106,6 +106,9 @@ function countParts(counts: Map<Category | "think", number>): string[] {
   });
 }
 
+/** The tools whose running item is a card waiting for the user: they never make a group count as running (the card is its own row). */
+export const CARD_TOOLS: ReadonlySet<string> = new Set(["AskUserQuestion", "ExitPlanMode"]);
+
 export function groupInfo(items: ChatItem[], liveTurn: boolean): GroupInfo {
   let failed = false;
   let hidden = false; // a step runs: no headline names it (R-7). The status line names a foreground step, the strip an agent or a shell.
@@ -114,6 +117,7 @@ export function groupInfo(items: ChatItem[], liveTurn: boolean): GroupInfo {
   for (const i of items) {
     if (i.kind === "tool") {
       if (i.status === "error") failed = true;
+      if (i.status === "running" && CARD_TOOLS.has(i.name)) continue; // a card waits for the user: not a step that runs
       if (i.status === "running" && liveTurn) { hidden = true; continue; } // not counted either: it is not done
       const c = toolCategory(i.name);
       counts.set(c, (counts.get(c) ?? 0) + 1);

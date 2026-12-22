@@ -35,6 +35,8 @@ export const ERROR_TEXT: Record<ChatErrorCode, string> = {
   start_cancelled: "The start was cancelled.",
   too_many_frames: "Too many things were sent at once. Wait a moment and try again.",
   session_clear_refused: "That command would detach this task from its history, so it was not sent. To start over, start a new task.",
+  usage_credits_refused: "That command opens a browser window on the computer that runs the Command Center, so the chat does not send it. Open the usage page yourself.",
+  no_conversation: "There is no earlier conversation to continue yet.",
   task_view_terminal: "This task is shown as a terminal. Use View in the info panel to switch it back to the chat.",
   chat_view: "This task is shown as a chat, so no terminal is opened for it. Use Open in terminal to switch it.",
   view_switching: "This task is being switched between chat and terminal. Try again in a moment.",

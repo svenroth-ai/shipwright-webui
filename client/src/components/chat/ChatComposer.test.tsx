@@ -1,7 +1,7 @@
 /*
  * ChatComposer (FR-01.86: AC-5, AC-6, AC-7, AC-8, E-8, E-14, E-21).
  */
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ChatMeta } from "../../types/chatWire";
@@ -24,7 +24,7 @@ function Harness({ status = "idle", ready = true, sending = false, handlers, ini
 }
 const handlers = (): Handlers => ({ onSend: vi.fn(), onStop: vi.fn(), onCancelStart: vi.fn(), onModel: vi.fn(), onMode: vi.fn() });
 const type = (text: string) => fireEvent.change(screen.getByTestId("chat-input"), { target: { value: text } });
-const coarse = (on: boolean) => { window.matchMedia = ((q: string) => ({ matches: on && q.includes("coarse"), media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as never; };
+const coarse = (on: boolean, phone = true) => { window.matchMedia = ((q: string) => ({ matches: on && (q.includes("coarse") || (phone && q.includes("max-width: 640px"))), media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as never; };
 
 beforeEach(() => coarse(false));
 afterEach(() => vi.useRealTimers());
@@ -179,11 +179,108 @@ describe("no microphone", () => {
   // @covers FR-01.86
   it("the field has no microphone and no dictation notice, whatever the browser supports", () => {
     (window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition = class { start() { /* */ } stop() { /* */ } };
+    try {
+      render(<Harness handlers={handlers()} />);
+      expect(screen.queryByTestId("chat-mic")).toBeNull();
+      expect(screen.queryByTestId("chat-mic-note")).toBeNull();
+      expect(screen.queryByTestId("chat-mic-blocked")).toBeNull();
+      expect(screen.getByTestId("chat-attach")).toBeInTheDocument(); // the rest of the field is unaffected
+    } finally {
+      delete (window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition;
+    }
+  });
+});
+
+describe("Enter on each kind of screen (O-4)", () => {
+  const enter = (shiftKey = false, composing = false) => fireEvent.keyDown(screen.getByTestId("chat-input"), { key: "Enter", shiftKey, ...(composing ? { isComposing: true } : {}) });
+  const run = (touch: boolean, phone: boolean) => {
+    window.matchMedia = ((q: string) => ({ matches: (touch && q.includes("coarse")) || (phone && q.includes("max-width: 640px")), media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as never;
+    const h = handlers();
+    render(<Harness handlers={h} />);
+    type("hello");
+    return h;
+  };
+
+  // @covers FR-01.86
+  it("Enter during a composition and the commit Enter right after compositionend never send; a later plain Enter sends", async () => {
+    const h = run(false, false);
+    const field = screen.getByTestId("chat-input");
+    fireEvent.compositionStart(field);
+    fireEvent.keyDown(field, { key: "Enter", isComposing: true }); // a real browser marks a key during composition
+    expect(h.onSend).not.toHaveBeenCalled();
+    fireEvent.compositionEnd(field);
+    fireEvent.keyDown(field, { key: "Enter" }); // WebKit: the commit Enter in the same event turn, isComposing already false
+    expect(h.onSend).not.toHaveBeenCalled();
+    await new Promise((r) => setTimeout(r, 5));
+    enter();
+    expect(h.onSend).toHaveBeenCalledTimes(1);
+  });
+
+  // @covers FR-01.86
+  it("a composition that lost its compositionend (blur) does not hold Enter back", () => {
+    const h = run(false, false);
+    const field = screen.getByTestId("chat-input");
+    fireEvent.compositionStart(field);
+    fireEvent.blur(field);
+    fireEvent.keyDown(field, { key: "Enter", keyCode: 229 }); // a held-back Enter that only the blur reset can free
+    expect(h.onSend).toHaveBeenCalledTimes(1);
+  });
+
+  // @covers FR-01.86
+  it("a composition that lost its compositionend ends at the next plain key (not composing, not 229)", () => {
+    const h = run(false, false);
+    const field = screen.getByTestId("chat-input");
+    fireEvent.compositionStart(field);
+    fireEvent.keyDown(field, { key: "a" });
+    enter();
+    expect(h.onSend).toHaveBeenCalledTimes(1);
+  });
+
+  // @covers FR-01.86
+  it("a plain Enter reported as key code 229 with no composition seen still sends (iPad hardware keyboard with predictive text)", () => {
+    const h = run(false, false);
+    fireEvent.keyDown(screen.getByTestId("chat-input"), { key: "Enter", keyCode: 229 });
+    expect(h.onSend).toHaveBeenCalledTimes(1);
+  });
+
+  // @covers FR-01.86
+  it("a mouse on a wide screen, a mouse on a narrow window and a touch tablet: Enter sends, Shift+Enter breaks the line", () => {
+    for (const [touch, phone] of [[false, false], [false, true], [true, false]] as const) {
+      const h = run(touch, phone);
+      expect(enter()).toBe(false); // prevented: the line break is not inserted
+      expect(h.onSend).toHaveBeenCalledTimes(1);
+      expect(enter(true)).toBe(true);
+      expect(h.onSend).toHaveBeenCalledTimes(1);
+      expect(screen.getByTestId("chat-input")).toHaveAttribute("enterkeyhint", "send");
+      cleanup();
+    }
+  });
+
+  // @covers FR-01.86
+  it("a phone-sized touch screen: Enter is a line break, only the button sends, the key hint says enter", () => {
+    const h = run(true, true);
+    expect(enter()).toBe(true);
+    expect(h.onSend).not.toHaveBeenCalled();
+    expect(screen.getByTestId("chat-input")).toHaveAttribute("enterkeyhint", "enter");
+    fireEvent.click(screen.getByTestId("chat-send"));
+    expect(h.onSend).toHaveBeenCalledTimes(1);
+  });
+
+  // @covers FR-01.86
+  it("never while the input method is composing", () => {
+    const h = run(false, false);
+    enter(false, true);
+    expect(h.onSend).not.toHaveBeenCalled();
+  });
+});
+
+// @covers FR-01.86
+describe("no system spell check in the field (O-9)", () => {
+  // @covers FR-01.86
+  it("the field turns spell check and auto-correct off", () => {
     render(<Harness handlers={handlers()} />);
-    expect(screen.queryByTestId("chat-mic")).toBeNull();
-    expect(screen.queryByTestId("chat-mic-note")).toBeNull();
-    expect(screen.queryByTestId("chat-mic-blocked")).toBeNull();
-    expect(screen.getByTestId("chat-attach")).toBeInTheDocument(); // the rest of the field is unaffected
-    delete (window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition;
+    const field = screen.getByTestId("chat-input");
+    expect(field.getAttribute("spellcheck")).toBe("false");
+    expect(field.getAttribute("autocorrect")).toBe("off");
   });
 });

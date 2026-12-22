@@ -85,10 +85,65 @@ describe("the status line in the feed", () => {
   });
 
   // @covers FR-01.86
-  it("one place names the running step: the status line, not the group's headline (R-7)", () => {
+  it("one place names the running step: the live block, and the running group is not in the feed (R-7, O-8)", () => {
     render(feed([user, bash()], { turnStartedAt: 99_000 }));
     expect(screen.getAllByText(/npm test/)).toHaveLength(1);
-    expect(screen.getByTestId("chat-activity")).toHaveTextContent("Working...");
+    expect(screen.queryByTestId("chat-activity")).toBeNull();
+    expect(screen.getByTestId("chat-live").contains(screen.getByTestId("chat-working"))).toBe(true);
+    expect(screen.getByTestId("chat-live")).not.toHaveAttribute("data-empty");
+  });
+
+  // @covers FR-01.86
+  it("a queued message after the running group causes no double display: the group stays out of the feed by its own state (fix round 1)", () => {
+    const queued: ChatItem = { kind: "user", id: "q", text: "next", ts: 2, queued: true };
+    render(feed([user, bash(), queued], { turnStartedAt: 99_000 }));
+    expect(screen.queryByTestId("chat-activity")).toBeNull();
+    expect(screen.getAllByText(/npm test/)).toHaveLength(1);
+  });
+
+  // @covers FR-01.86
+  it("an open question or plan card never hides the finished steps before it, also after a reload mid-turn (fix round 2)", () => {
+    const read: ChatItem = { kind: "tool", id: "r", name: "Read", input: { file_path: "/a.md" }, status: "done" };
+    const askTool: ChatItem = { kind: "tool", id: "a", name: "AskUserQuestion", input: {}, status: "running" };
+    const question: ChatItem = { kind: "question", id: "q", questions: [{ question: "Colour?", options: [{ label: "Red" }] }], state: "pending" };
+    const { unmount } = render(feed([user, read, askTool, question]));
+    expect(screen.getByTestId("chat-activity")).toBeInTheDocument();
+    expect(screen.queryByTestId("chat-working")).toBeNull();
+    unmount();
+    const planTool: ChatItem = { kind: "tool", id: "p", name: "ExitPlanMode", input: {}, status: "running" };
+    const plan: ChatItem = { kind: "plan", id: "pl", plan: "1. do", input: {}, state: "pending" };
+    render(feed([user, read, planTool, plan], { turnStartedAt: 1 }));
+    expect(screen.getByTestId("chat-activity")).toBeInTheDocument();
+  });
+
+  // @covers FR-01.86
+  it("a message queued after an open question card shows no status line and no step for the card's tool (fix round 4)", () => {
+    const askTool: ChatItem = { kind: "tool", id: "a", name: "AskUserQuestion", input: {}, status: "running" };
+    const question: ChatItem = { kind: "question", id: "q", questions: [{ question: "Colour?", options: [{ label: "Red" }] }], state: "pending" };
+    const queued: ChatItem = { kind: "user", id: "u2", text: "next", ts: 3, queued: true };
+    render(feed([user, askTool, question, queued]));
+    expect(screen.queryByTestId("chat-working")).toBeNull();
+    expect(screen.queryByTestId("chat-status-sign")).toBeNull();
+  });
+
+  // @covers FR-01.86
+  it("liveStep does not name a card tool as the step", () => {
+    const askTool: ChatItem = { kind: "tool", id: "a", name: "AskUserQuestion", input: {}, status: "running" };
+    expect(liveStep([user, askTool], null, false)).toBe("Working");
+  });
+
+  // @covers FR-01.86
+  it("a finished group is never hidden, even as the last row of a running turn", () => {
+    render(feed([user, bash("done")], { running: true }));
+    expect(screen.getByTestId("chat-activity")).toBeInTheDocument();
+  });
+
+  // @covers FR-01.86
+  it("the finished group appears in the feed once the turn is done and the block paints nothing (O-8)", () => {
+    render(feed([user, bash("done")], { running: false }));
+    expect(screen.getByTestId("chat-activity")).toBeInTheDocument();
+    expect(screen.queryByTestId("chat-working")).toBeNull();
+    expect(screen.getByTestId("chat-live")).toHaveAttribute("data-empty", "");
   });
 
   // @covers FR-01.86

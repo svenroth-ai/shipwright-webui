@@ -80,8 +80,8 @@ test.describe("slash commands in the chat, desktop", () => {
       // AC-1 and AC-5
       await page.getByTestId("chat-input").fill("/");
       await expect(page.getByRole("listbox")).toBeVisible();
-      expect(await names(page)).toEqual(["/compact", "/context", "/demo:review", "/my-skill", "/project-cmd"]);
-      await expect(page.getByTestId("chat-command-kind")).toHaveText(["built-in", "built-in", "skill", "skill", "project"]);
+      expect(await names(page)).toEqual(["/compact", "/context", "/demo:review", "/goal", "/my-skill", "/project-cmd", "/recap", "/reload-skills", "/skill-doctor"]);
+      await expect(page.getByTestId("chat-command-kind")).toHaveText(["built-in", "built-in", "skill", "built-in", "skill", "project", "built-in", "built-in", "built-in"]);
       for (const hidden of ["clear", "reset", "new", "config", "rename", "doctor"]) expect(await names(page)).not.toContain(`/${hidden}`);
       await shot(page, "list");
 

@@ -1,0 +1,458 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-22-chat-links-images-commands",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-22T07:42:14.074220+00:00",
+      "disposition": "closed by reason_code independent-review-follows",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "independent-review-follows"
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 9,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "E-3's fallback ordering isn't fully specified. `urlFor(name)` returns the object URL when present, the route otherwise — but a stale object URL (image pruned from the local map, or a different image re-uploaded with the same base name after a reload) can silently win over the authoritative route. Also unclear: after `send`, does the object URL get replaced by the route URL immediately, or only after reload?",
+          "suggestion": "Define the fallback as: use the route URL for any image belonging to a persisted (sent) message; use the object URL only for the unsent/draft preview. Add a test for the same-name-after-reload case.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "The image route's membership check depends on the session being loaded in memory (`images[]` of a user item of THIS task's chat session). If the session history isn't loaded (server restart, task not yet opened, history lazy-loaded), the route 404s a perfectly valid image, and the client shows the \"pruned\" marker — an incorrect signal to the user.",
+          "suggestion": "Specify the membership check reads from the persistent history store (`chat-history.ts`), not the in-memory session state, or explicitly load history on demand. Add a test: fetch an image after a server restart before any message is sent in that chat.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "E-2 says \"size checked against the 8 MiB paste cap before reading\" but the file lives on disk between attach-time validation and route-time read; the file could exceed the cap (a user dropped a file into the folder manually) or the size could change between `stat` and `read` (TOCTOU). The cap check is also a policy borrowed from the paste limit — a route-side limit is arguably independent.",
+          "suggestion": "Stat before open, then re-check via the read length (e.g., stream and abort past the cap), or at minimum document that stat-time check is best-effort. One test with a file > 8 MiB in the pastes folder.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "E-7's attach trigger fires on socket attach when the global setting is on. Combined with multiple tabs (the plan does test \"two tabs attach at once\"), a browser that auto-reconnects (page refresh loop, flaky network) can churn spawn/teardown cycles against the process cap — and each spawn runs `--resume`, i.e., a side-effect-producing resume with zero user intent beyond opening a page.",
+          "suggestion": "Add debounce/cooldown: don't start a second time for the same task within N seconds, and don't start if a start attempt is in flight (the plan says \"no second start while one is starting\" — extend this to a short post-failure cooldown so a spawn that dies instantly doesn't trigger a reconnect-spawn loop). Consider whether attach should only trigger once per task lifetime, not per socket.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "The DO-NOT #5 tension (resume as a side effect of opening a page) is acknowledged in Risks but the plan doesn't record a decision for it — slice 6 mentions a decision record generically. Also: switch-on via the Remote Control route presumably can happen for a chat the user has never opened (from a list?), which Assumption 2 says is out of scope (\"a task nobody opened\") — but the switch can only be flipped from the chat's page, so this is likely fine; confirm the switch doesn't exist anywhere else.",
+          "suggestion": "Make the DO-NOT #5 ruling an explicit item in slice 6's decision record, with the accepted condition (user toggled the switch / opened the page = explicit intent).",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "security",
+          "file": null,
+          "line": null,
+          "finding": "The image route's authorization is \"name is in this task's session images.\" Good, but confirm the guard on `/api/chat/` actually authenticates which task the caller may access — the route takes `:taskId` from the URL, and if the chat guard is coarse (session-valid ⇒ any task), one task's session could fetch another task's image if it knew the name. The membership check (images of THIS task's session) does mitigate this — verify the \"other task's image\" test covers guessing a name that exists in another task.",
+          "suggestion": "Ensure the cross-task test uses a real image name from task B's session requested via task A's route, expecting 404.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "E-5's trailing-punctuation rule is mentioned but the classic hard cases aren't enumerated: parentheses `(https://...),`, a bare domain without scheme (`example.com` — correctly excluded since only `http(s)://` matches), and addresses adjacent to non-ASCII text. Also markdown formatting in the user's message (if any) is not parsed — confirm the user text really is plain text only today.",
+          "suggestion": "Add unit tests for `foo (https://x.com/a).` and `https://x.com/a,b` to the pure splitter's test table. Keep the exclusion of scheme-less domains explicit.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "dependency",
+          "file": null,
+          "line": null,
+          "finding": "E-8 reads model/command list from the `initialize` answer, but no probe confirmed the stand-in CLI (and real CLI) return those fields in `initialize` before the first message — the Background says `system/init` arrives with the first message, and `initialize`'s payload contents were only implicitly probed. If `initialize` doesn't include the model, the UI will show an empty state until the first turn.",
+          "suggestion": "Add a probe (or stand-in CLI behavior spec) that the `initialize` response contains model and command list before any user message, before building slice 5 on it.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "E-6: `usage-credits` refusal is specified at \"all three call sites of the clear check\" — good — but the four new builtins were measured on the real CLI; the offered list must also not change behavior when the CLI version differs (an older CLI without `/reload-skills`). If the offered list is static, a CLI that errors on the command produces an ugly reply rather than a refusal.",
+          "suggestion": "Acceptable as-is (local text answer either way); note it as a known limitation rather than adding version sniffing.",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-22T07:42:13.506801+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Review Findings\n\n**Category:** edge-case — **Severity:** medium\n**Finding:** E-3's fallback ordering isn't fully specified. `urlFor(name)` returns the object URL when present, the route otherwise — but a stale object URL (image pruned from the local map, or a *different* image re-uploaded with the same base name after a reload) can silently win over the authoritative route. Also unclear: after `send`, does the object URL get replaced by the route URL immediately, or only after reload?\n**Suggestion:** Define the fallback as: use the route URL for any image belonging to a *persisted* (sent) message; use the object URL only for the unsent/draft preview. Add a test for the same-name-after-reload case.\n\n**Category:** risk — **Severity:** medium\n**Finding:** The image route's membership check depends on the session being loaded in memory (`images[]` of a user item of THIS task's chat session). If the session history isn't loaded (server restart, task not yet opened, history lazy-loaded), the route 404s a perfectly valid image, and the client shows the \"pruned\" marker — an incorrect signal to the user.\n**Suggestion:** Specify the membership check reads from the persistent history store (`chat-history.ts`), not the in-memory session state, or explicitly load history on demand. Add a test: fetch an image after a server restart before any message is sent in that chat.\n\n**Category:** edge-case — **Severity:** medium\n**Finding:** E-2 says \"size checked against the 8 MiB paste cap before reading\" but the file lives on disk between attach-time validation and route-time read; the file could exceed the cap (a user dropped a file into the folder manually) or the size could change between `stat` and `read` (TOCTOU). The cap check is also a *policy* borrowed from the paste limit — a route-side limit is arguably independent.\n**Suggestion:** Stat before open, then re-check via the read length (e.g., stream and abort past the cap), or at minimum document that stat-time ch […truncated]\n\n[openai] 1. **Dependency · High**  \n   **Finding** — The Remote Control test proves that the bridge reports `connected`. The user-facing requirement is that a resting task appears on the phone and accepts input before any new WebUI message. The current probe leaves that unverified.  \n   **Suggestion** — Before implementing the attach trigger, resume an existing conversation with the real CLI, open it from the phone, and send the first post-resume message there. Repeat after the chat has been idle beyond the current 60-second probe and verify the reply lands in the same conversation.\n\n2. **Risk · High**  \n   **Finding** — The startup tests cover competing Remote Control triggers, but omit an ordinary send racing startup and a switch-off while `initialize` is pending. Those races could drop or duplicate the first message, or connect Remote Control after the user disabled it.  \n   **Suggestion** — Reuse one in-flight startup for both send and Remote Control. Recheck the effective Remote Control setting before issuing the bridge request, and release the process slot on failed startup. Test send during startup, switch-off before initialization completes, and a successful retry after initialization fails.\n\n3. **Security · Medium**  \n   **Finding** — The image route’s proposed tests cover file and task membership checks, but omit authentication and task access. After reload the browser requests the image directly through `<img src>`, so it must carry the credentials the chat guard expects. Task membership establishes which conversation references the image.  \n   **Suggestion** — Confirm the image request uses the existing chat authentication and task-access checks. Add route tests for an unauthenticated request and, if the app scopes access by task, a signed-in caller without access to the requested task.\n\n4. **Edge-case · Medium**  \n   **Finding** — “Trailing punctuation” is underspecified for user-message links. A blanket trim can break balanced parentheses inside a  […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-22T12:58:22.423962+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "e204b2a03e2517f9703075eb6e298af9e84bd8d0",
+      "reviewer_notes": "misfit verdicts:\nclient/e2e/flows/chat-progress.spec.ts::the message box has no microphone, a 32 px send button (44 px on touch), and the model menu names family and version::FR-01.86=accept\nclient/src/components/chat/ChatPane.test.tsx::feed and field sit in a reading column of at most 700 px, controls are 44 px on touch, and the sheet uses tokens only::FR-01.86=accept\nclient/src/components/chat/ChatStatusLine.test.tsx::one place names the running step: the status line, not the group's headline (R-7)::FR-01.86=accept\nclient/src/components/chat/chatComposer.css.test.ts::the send button is 32 px and 44 px on touch::FR-01.86=accept\nserver/src/chat/chat-models.test.ts::keeps the alias and the resolved id, nothing else of an entry::FR-01.86=accept\nChecked: I searched the merged code and test files of PR #806 (CodexSessionRecovery and its test, AssistantObservationScope, AssistantObservationStatus, assistantWizardApi, observationApi, org-observation-status and its test, org-onbo […truncated]",
+      "payload_sha256": "707faf046810383e2208db74ed5d4466c0a29b43e980807bff2ddf8c39f3269b",
+      "payload_reviewed_commit": "e204b2a03e2517f9703075eb6e298af9e84bd8d0",
+      "misfit_verdicts": [
+        {
+          "kind": "verdict",
+          "scope": "client/e2e/flows/chat-progress.spec.ts::the message box has no microphone, a 32 px send button (44 px on touch), and the model menu names family and version::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/src/components/chat/ChatPane.test.tsx::feed and field sit in a reading column of at most 700 px, controls are 44 px on touch, and the sheet uses tokens only::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/src/components/chat/ChatStatusLine.test.tsx::one place names the running step: the status line, not the group's headline (R-7)::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/src/components/chat/chatComposer.css.test.ts::the send button is 32 px and 44 px on touch::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/chat/chat-models.test.ts::keeps the alias and the resolved id, nothing else of an entry::FR-01.86",
+          "reason_code": "accept"
+        }
+      ]
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 4,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "concurrency & ordering",
+          "file": "server/src/chat/chat-manager.ts",
+          "line": 167,
+          "finding": "Claim under doubt: Switching Remote Control off ends a process that only the start without a message made (objection 6) — Switch on, then off quickly. The POST {enabled:true} reaches manager.startForRemote, which awaits canConnect (chat-manager.ts:167) before it sets e.remoteStart or registers e.starting. A POST {enabled:false} that lands during that await runs remote.set(false) and then stopStarted -> endRemoteOnlyStart (chat-manager.ts:172-177). That finds no remoteStart and no starting, so it returns false and does nothing. The first request then resumes and spawns the process. ChatRemote.attach reads wish=false and sends no Remote Control request. Result: a resumed Claude process on the user's session that no one asked for and no one uses. It holds a cap place (counts in chat-room.ts:30) and keeps isLive true, which blocks the terminal gates, until the idle reaper ends it. The same window exists for {connect:true} (chat-remote-routes.ts:95), which also awaits start().",
+          "suggestion": null,
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "hidden coupling & blast radius",
+          "file": "server/src/chat/chat-remote.ts",
+          "line": 86,
+          "finding": "Claim under doubt: A process started only for Remote Control is ended when Remote Control is switched off — The only caller of endRemoteOnlyStart is the per-chat POST route (chat-remote-routes.ts:100, wired in routes.ts:45). Turning off the global Remote Control setting goes through ChatRemote.settingSaved(false) (chat-remote.ts:86, via chat-wiring.ts:102). That sends the off request to every process but never ends a start-without-message process. Scenario: the global setting is on, the user clicks 'Connect now' on a resting chat (it follows the setting, wish stays null), then switches the setting off in Settings. The process stays alive with no Remote Control, no message and no user. It holds a cap place and the terminal gate until the idle timeout, which is exactly what objection 6 was meant to prevent.",
+          "suggestion": null,
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "boundary & contract",
+          "file": "client/src/components/chat/ChatComposer.tsx",
+          "line": 77,
+          "finding": "Claim under doubt: Enter with key code 229 is only ever the commit of an input method (objection 4) — ChatComposer.tsx:77 treats every keydown with keyCode 229 as composing, and line 86 then returns without preventDefault. On iPadOS Safari, the operator's primary device, keydown for keys on a hardware keyboard can report keyCode 229 while auto-correction or inline predictive text has marked text pending. The operator reports spell-check suggestions in this exact field. If a plain Enter arrives as 229 in that state, it no longer sends and the textarea inserts a newline instead. That turns Enter-to-send into a silent newline on the device the fix targets. Nothing in the diff shows a test on a real iPad with a hardware keyboard.",
+          "suggestion": null,
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary & contract",
+          "file": "client/src/components/chat/ChatFeed.tsx",
+          "line": 171,
+          "finding": "Claim under doubt: The status line is hidden while the turn waits for an answer to an inline question or plan card (R-7, objection 2) — showWorking (ChatFeed.tsx:171) only looks at whether the LAST row is a question or plan. Suppose the user sends a message while a question card is pending: it is queued and becomes a user row after the card. lastRow is then 'user', so showWorking turns true. liveStep (chatLiveStep.ts:19) skips the queued user item, finds the running AskUserQuestion tool (task undefined, CARD_TOOLS not excluded there) and names it as the live step. The status line then shows a working spinner and timer for a step that waits for the user. hiddenKey excludes CARD_TOOLS, so no finished work is hidden, but the line and the feed disagree.",
+          "suggestion": null,
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-22T12:12:21.631167+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "750b13f65ae07cc81a2f9c20f8bc3dfb7c19e7aa",
+      "payload_sha256": "b573e342fa1d2c7b5785ea6f9c8ba63085e9bffde8d8b4b953d0a45479c92037",
+      "payload_reviewed_commit": "750b13f65ae07cc81a2f9c20f8bc3dfb7c19e7aa"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 9,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "security / spec",
+          "file": "server/src/chat/chat-guard.ts:31-36 — new image-read branch of the guard",
+          "line": null,
+          "finding": "The image branch replaces the entire `operator(c, …)` call with only `imageReadVerdict` (a `Sec-Fetch-Site` header check) plus the global chat setting. Spec R-9 explicitly requires the image GET to \"keep every other half of the chat guard (the setting, the locality and access checks that apply to `/api/chat/`)\" and replace only the origin proof. Whatever else `createOperatorRouteGuard` checks (locality of the caller, access policy beyond origin) is silently dropped for this route. The code comment even admits only \"no trusted-any-origin policy, the chat setting\" are kept — that is a spec deviation, not the implementation of R-9.",
+          "suggestion": "Run the same locality/access checks the operator guard performs (everything except the Origin/header-based origin proof) in the image branch, or refactor the operator guard to expose a `skipOrigin` mode so the image read provably keeps the other halves.",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "test",
+          "file": null,
+          "line": null,
+          "finding": "None of the tests the spec demands are in this diff: no tests for the image route's refusal branches (E-1/R-7..R-9: bad name, outside folder, oversize, bad magic, `Sec-Fetch-Site` variants), no `splitLinks` unit tests (R-11: brackets, query, fragment, trailing punctuation), no `chat-colours.contrast.test.ts` extension for the user-bubble link (E-5), no start-without-message tests (R-2, R-5, R-6), no fake-CLI/model-list reducer tests (O-6), no browser specs (`chat-touch`, `chat-links`, `chat-images`, `chat-remote-start` are referenced in `playwright.config.ts` but the files are absent), no E-11 `@covers` tags, and the E-9 leftovers (centre helper, `vi.stubGlobal` cleanup, empty-field-after-send) are not addressed anywhere visible. If the tests live in another commit, this cannot be verified here; as presented, acceptance is unproven.",
+          "suggestion": "Land the test files with the change, or state explicitly which commit carries them; the Playwright config referencing non-existent specs will fail to collect.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": "client/src/components/chat/ChatFeed.tsx:177 — `r.type === \"activity\" && running && i === rows.length - 1",
+          "line": null,
+          "finding": "The running group's activity row is hidden from the feed only when it is the last row. If anything renders after it (e.g. a queued user bubble, a notice row, or the activity row not being last in `buildFeed`'s output), the live step appears both in the feed and in the new live block — exactly the duplication O-8 forbids. Conversely, if `running` is true for a background task while the last activity row belongs to a finished group, that finished row is wrongly hidden from the feed (the feed must hold the past).",
+          "suggestion": "Hide based on the row's identity (the row that the live block mirrors, e.g. a `live` flag from `buildFeed`), not on \"last row while running\".",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "client/src/components/chat/ChatChips.tsx:31 — short label `modelShort(pill === \"Default\" ? null : pill)",
+          "line": null,
+          "finding": "modelShort` expects a model id and falls back to \"cut to 10 characters\" for unknown ids. Here it is fed a display label (`pill`, e.g. `\"Fable 5.2\"`, `\"Sonnet 5.5\"`), so any label longer than 10 chars is arbitrarily truncated on narrow screens, and label text is run through id-parsing logic (`family`/`GENERIC` regexes) it was never meant to see.",
+          "suggestion": "Pass the model id (or the resolved default id) to `modelShort`, deriving the short label from `model`/`meta.models[…].model`, not from the display label.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "spec",
+          "file": "client/src/components/chat/chatImages.ts:59 — `STORED_NAME` regex",
+          "line": null,
+          "finding": "R-7 says \"export one strict constant from `image-paste.ts` … do not write a second one\". The client hand-copies the pattern (comment even calls it a mirror). It currently matches, but it is exactly the drift the revision forbids: change the server pattern (e.g. add `jpeg`) and the client silently stops offering valid images.",
+          "suggestion": "Generate the client constant from the server source (shared fixture/codegen), or at least add a test that asserts both regexes against `savePastedImage` output for every kind.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "spec",
+          "file": "server/src/chat/chat-known-models.ts:26 — `isOfferedModel",
+          "line": null,
+          "finding": "O-6 requires the chosen value to be checked \"before `set_model` or a spawn argument is written\". Only the `set_model` frame path checks (`chat-frames.ts:70`). The spawn argv is built from `meta.model` with no `isOfferedModel` check, so a value remembered before a CLI list arrived (validated only against the three-alias FALLBACK, or against a stale list from an older CLI) flows into `--model` unchecked. This is mostly mitigated because `meta.model` is only set through the checked frame, but the spec asked for the spawn-side check and the remembered list can be stale across CLI upgrades.",
+          "suggestion": "Validate `meta.model` against `isOfferedModel` in `launchChild`/`buildChatArgv` preparation as well, or document why the frame check makes it unreachable.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "bug",
+          "file": "server/src/chat/chat-remote-routes.ts:50 — `answer()` calls `d.canConnect(taskId)` on every GET",
+          "line": null,
+          "finding": "canConnect` runs `checkStart` (a session-file read plus fingerprint) on every poll of the remote row, and the poll happens on every info-panel render. Not incorrect, but the row polls regularly (the component refetches), so this is a per-poll file read for every chat page opened, even for chats with a live process — well, those short-circuit; the cost lands on exactly the resting chats the feature targets. Also, `canConnect` is called even when `state !== \"waiting\"` is false first — fine — but note the `answer()` in the POST path runs it again right after a start, where it will now be `false` (isLive), which is correct.",
+          "suggestion": "Acceptable if polling is infrequent; otherwise cache the sessionExists result per task with a short TTL.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "regression",
+          "file": "client/src/components/external/useTaskActions.tsx:31 — `useTaskShownAsChat` hook inside `taskPrimaryAction` call sites",
+          "line": null,
+          "finding": "taskPrimaryAction` was a pure function; callers can now invoke it with `useTaskShownAsChat(task)`, a hook. Any existing caller (not shown in the diff) that calls `taskPrimaryAction` conditionally, in a loop, or after an early return will break React's hook order. Both shown call sites are unconditional top-of-render, but the exported signature now hides a hook requirement that nothing enforces.",
+          "suggestion": "Either move the `useSettings()` read up into the caller and pass a boolean, or rename/document the function so callers know it must be called unconditionally at the top of render.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "server/src/chat/chat-image-route.ts:39-41 — `realpathSync` after `imageInPastes",
+          "line": null,
+          "finding": "imageInPastes` guards, then the code re-realpaths and opens — a symlink swap between the guard's realpath and the `open` escapes the folder check (classic TOCTOU on a local multi-user machine). The route also allocates the full buffer from `st.size` before the sniff, so a file that grew between `stat` and `read` wastes up to 8 MiB — capped, fine. The symlink race is narrow and the threat model is a local user, hence low.",
+          "suggestion": "Open the candidate with `open(..., \"r\", O_NOFOLLOW)`-style handling, or `realpathSync` once and pass the resolved path to both the guard and `open` (currently the guard resolves internally and the route resolves again — use one resolution).",
+          "source": "external-review"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-22T09:03:13.340426+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Findings\n\n- Category: security / spec\n  Severity: high\n  File: server/src/chat/chat-guard.ts:31-36 — new image-read branch of the guard\n  Finding: The image branch replaces the entire `operator(c, …)` call with only `imageReadVerdict` (a `Sec-Fetch-Site` header check) plus the global chat setting. Spec R-9 explicitly requires the image GET to \"keep every other half of the chat guard (the setting, the locality and access checks that apply to `/api/chat/*`)\" and replace only the origin proof. Whatever else `createOperatorRouteGuard` checks (locality of the caller, access policy beyond origin) is silently dropped for this route. The code comment even admits only \"no trusted-any-origin policy, the chat setting\" are kept — that is a spec deviation, not the implementation of R-9.\n  Suggestion: Run the same locality/access checks the operator guard performs (everything except the Origin/header-based origin proof) in the image branch, or refactor the operator guard to expose a `skipOrigin` mode so the image read provably keeps the other halves.\n\n- Category: test\n  Severity: high\n  Diff overall\n  Finding: None of the tests the spec demands are in this diff: no tests for the image route's refusal branches (E-1/R-7..R-9: bad name, outside folder, oversize, bad magic, `Sec-Fetch-Site` variants), no `splitLinks` unit tests (R-11: brackets, query, fragment, trailing punctuation), no `chat-colours.contrast.test.ts` extension for the user-bubble link (E-5), no start-without-message tests (R-2, R-5, R-6), no fake-CLI/model-list reducer tests (O-6), no browser specs (`chat-touch`, `chat-links`, `chat-images`, `chat-remote-start` are referenced in `playwright.config.ts` but the files are absent), no E-11 `@covers` tags, and the E-9 leftovers (centre helper, `vi.stubGlobal` cleanup, empty-field-after-send) are not addressed anywhere visible. If the tests live in another commit, this cannot be verified here; as presented, acceptance is unproven.\n  Suggestion: Land the te […truncated]\n\n[openai] - **Category** spec · **Severity** high  \n  **File:line** `server/src/chat/chat-remote-start.ts:26`  \n  **Finding** The idle transition is registered after `ensure()` completes, but the launch path has already sent `initialize` by then. If the reply arrives while startup bookkeeping is still pending, `CommandState` consumes it before `onAnswered` is installed. The chat can remain `starting` until the 10-second fallback, during which model and mode changes are refused.  \n  **Suggestion** Register the idle transition before writing `initialize`. Bind the callback and fallback timer to that child and clear them on exit.\n\n- **Category** security · **Severity** medium  \n  **File:line** `server/src/chat/chat-image-route.ts:50`  \n  **Finding** The route checks containment with `imageInPastes`, then resolves the candidate again for `open`. If the filesystem entry changes between those operations, the route can open a file outside the project's pastes folder. The handle checks validate type and size, but never containment.  \n  **Suggestion** Open the same canonical path that passed the containment check. Use a guarded open that binds containment to the opened file wherever the directory can be modified concurrently.\n\n- **Category** spec · **Severity** medium  \n  **File:line** `server/src/chat/chat-manager-launch.ts:40`  \n  **Finding** The spawn path passes `meta.model` into the argv builder without checking the current CLI model list. A model selected while the chat was stopped can become stale if another chat refreshes the remembered list before launch. O-6 requires validation when the spawn argument is written.  \n  **Suggestion** Revalidate any non-null model immediately before building argv and return `invalid_model` if the current list excludes it.\n\n- **Category** spec · **Severity** medium  \n  **File:line** `client/src/styles/mission-sidebar.css:64`  \n  **Finding** `.env-output` still paints at a minimum height of 44 px on coarse pointers, and the new invis […truncated]",
+      "verdicts": {
+        "openai": "revise",
+        "glm": "revise"
+      },
+      "reviewed_commit": "c123547e987fd3af2c0f7a26ce97e2ba3d728292"
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-22T09:22:35.444062+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "823d615476d8eec24ceeb073a73e0a2aad002cd0",
+      "ac_verdicts": [
+        {
+          "ac": "FR-01.86.AC86",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-remote-routes.ts:79",
+          "reason": "The switch-on stores the wish. When the state is waiting it calls startForRemote, which resumes only when an earlier conversation exists and a place is free (requireRoom). Otherwise it refuses silently and the row keeps 'Connects with your next message'.",
+          "weakens": false
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "client/src/components/external/mission/RemoteControlRow.tsx:49",
+          "reason": "The row offers Connect now while the state is waiting and canConnect is true (wanted, no process, an earlier conversation). The click goes through the same route with evict:false, and the socket attach never spawns.",
+          "weakens": false
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "client/src/components/chat/UserText.tsx:12",
+          "reason": "In the user's message, http and https addresses become anchors with chat-user-link (--chat-link) that open in a new tab. In Claude's reply, http, https and mailto delegate to MarkdownLink, which opens in a new tab.",
+          "weakens": false
+        },
+        {
+          "ac": "item-4",
+          "verdict": "matches",
+          "diff_location": "client/src/components/external/chatMarkdown.tsx:59",
+          "reason": "A non-web, non-mail address renders as a plain span. The file and agent chip exception is the deviation recorded in the External Code Review.",
+          "weakens": false
+        },
+        {
+          "ac": "item-5",
+          "verdict": "matches",
+          "diff_location": "client/src/components/chat/chatImages.ts:72",
+          "reason": "urlFor falls back to the image route after a reload or on another device. SentImage switches to the marker 'image no longer kept' when loading fails.",
+          "weakens": false
+        },
+        {
+          "ac": "item-6",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-image-route.ts:42",
+          "reason": "A name that fails the strict pattern, an unknown task, a path outside the realpath of the project's pastes folder, a file that is not regular, over the cap or fails the sniff all get one bodyless 404. A cross-site or same-site Sec-Fetch-Site is refused before any file lookup (chat-guard.ts:31-33).",
+          "weakens": false
+        },
+        {
+          "ac": "item-7",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-commands.ts:12",
+          "reason": "OFFERED_BUILTINS now includes recap, goal, skill-doctor and reload-skills.",
+          "weakens": false
+        },
+        {
+          "ac": "item-8",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-clear-check.ts:35",
+          "reason": "assertNotClear throws usage_credits_refused for /usage-credits or a reported alias. It runs before the process is ensured or anything is written (chat-frames.ts:28), and the code is mirrored on the client together with its refusal text.",
+          "weakens": false
+        },
+        {
+          "ac": "item-9",
+          "verdict": "matches",
+          "diff_location": "client/src/components/external/useTaskActions.tsx:51",
+          "reason": "In chat view, Resume returns nothing and a never-started task renders Start through the same launch call. Terminal view keeps the old Launch and Resume branch.",
+          "weakens": false
+        },
+        {
+          "ac": "item-10",
+          "verdict": "matches",
+          "diff_location": "client/src/components/chat/useMediaQuery.ts:27",
+          "reason": "Enter sends unless the screen is phone-sized with a coarse pointer, Shift+Enter is always a line break, and nothing is sent while the input method is composing (ChatComposer.tsx:84).",
+          "weakens": false
+        },
+        {
+          "ac": "item-11",
+          "verdict": "matches",
+          "diff_location": "client/src/styles/chat.css:192",
+          "reason": "Plus, send, stop and the pills keep their 32 px painted size on touch. An ::after layer gives a 44 px hit area, vertical only for the pills.",
+          "weakens": false
+        },
+        {
+          "ac": "item-12",
+          "verdict": "matches",
+          "diff_location": "client/src/components/chat/chatModelMode.ts:97",
+          "reason": "The pill reads the model behind the CLI's default entry from the remembered list, which the meta carries before a process exists (chat-session-status.ts:29). It shows Default while that is unknown.",
+          "weakens": false
+        },
+        {
+          "ac": "item-13",
+          "verdict": "matches",
+          "diff_location": "client/src/styles/mission-sidebar.css:67",
+          "reason": "The switch in an .env-row is compact on every pointer and centred with its label. The switch and the view pill buttons get a 44 px hit area through ::after. The 44 px output rows are the recorded deviation and are not part of this criterion.",
+          "weakens": false
+        },
+        {
+          "ac": "item-14",
+          "verdict": "matches",
+          "diff_location": "client/src/components/chat/chatModelMode.ts:84",
+          "reason": "The menu is Default followed by the CLI's listed models in the CLI's order with the CLI's display names. Before any list is known it falls back to Default, Opus, Sonnet and Haiku, and the server accepts only listed values.",
+          "weakens": false
+        }
+      ],
+      "payload_sha256": "aa5cefe9a7f06f8a5dafdb9cb96e38e9787fcd9a4a5f10016e29504d9f6a351a",
+      "payload_reviewed_commit": "823d615476d8eec24ceeb073a73e0a2aad002cd0"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-22T07:42:13.694474+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-22T07:42:13.877291+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

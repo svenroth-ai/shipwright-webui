@@ -5,7 +5,7 @@
 //   hello      one streamed text turn            write   a Write permission request, then a result
 //   ask        an AskUserQuestion request        plan    an ExitPlanMode request
 //   long       a slow stream, ends on interrupt  argv    a turn that prints this process's argv
-//   /context   a local command: one assistant line, a result, no echo of the message
+//   /context, /recap, /goal, /skill-doctor, /reload-skills   a local command: one assistant line, a result, no echo of the message (/usage-credits is listed but the chat refuses it)
 //   /compact   the compact sequence (status lines, boundary, summary line, local echo, result)
 //   step       runs `npm test` as a tool for ~7 s, then a reply (the status line names it)
 //   autocompact  an automatic compaction inside a turn (~2.5 s: status compacting, status without, boundary), then a reply
@@ -86,6 +86,11 @@ const COMMANDS = [
   { name: "config", description: "Change settings", builtin: true },
   { name: "rename", description: "Rename the session", builtin: true },
   { name: "doctor", description: "Check the installation", builtin: true },
+  { name: "recap", description: "Recap the conversation so far", builtin: true },
+  { name: "goal", description: "Set a goal for the session", argumentHint: "[goal]", builtin: true },
+  { name: "skill-doctor", description: "Show the loaded skills", builtin: true },
+  { name: "reload-skills", description: "Reload the skills", builtin: true },
+  { name: "usage-credits", description: "Open the credits page", builtin: true, aliases: ["credits"] },
 ];
 // A title with "[many-commands]" advertises 41 more skills (one with a very long name) (a list that has to scroll on a short screen).
 const MANY = (flag("--name") ?? "").includes("[many-commands]");
@@ -93,7 +98,8 @@ if (MANY) for (let i = 1; i <= 40; i++) COMMANDS.push({ name: `bulk-${String(i).
 // ...and one name that does not fit a phone row, with a hint and a description (the name must win the space).
 if (MANY) COMMANDS.push({ name: "demo-plugin:a-very-long-command-name-for-phones", description: "A long description that has to give way first", argumentHint: "<some argument>" });
 const noInitialize = process.env.SHIPWRIGHT_CHAT_FAKE_NO_INITIALIZE === "1" || (flag("--name") ?? "").includes("[no-commands]");
-const isLocal = (text) => ["/context", "/compact"].includes(text.trim().split(/\s+/)[0]);
+const LOCAL_ANSWERS = { "/recap": "Recap: you said hello.", "/goal": "Goal set.", "/skill-doctor": "Skills loaded: my-skill, demo:review", "/reload-skills": "Skills reloaded." };
+const isLocal = (text) => ["/context", "/compact", ...Object.keys(LOCAL_ANSWERS)].includes(text.trim().split(/\s+/)[0]);
 const typedCommand = (text) => { const w = text.trim().split(/\s+/)[0]; return w.startsWith("/") ? COMMANDS.find((c) => !c.builtin && c.name === w.slice(1)) : undefined; };
 // The real CLI's echo of a typed command carries the arguments in a <command-args> element when there are any (recorded live, unit 3b).
 const commandEcho = (cmd, text) => {
@@ -121,6 +127,10 @@ async function turn(text) {
   }
   if (word === "/context") {
     out({ type: "assistant", message: { id: id("msg"), role: "assistant", content: [{ type: "text", text: "Context usage: 12,000 of 200,000 tokens (6%)" }] } });
+    return result();
+  }
+  if (LOCAL_ANSWERS[word]) {
+    out({ type: "assistant", message: { id: id("msg"), role: "assistant", content: [{ type: "text", text: LOCAL_ANSWERS[word] }] } });
     return result();
   }
   if (word === "die") process.exit(3);
@@ -244,7 +254,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
   } else if (m.type === "control_request") {
     const sub = m.request?.subtype;
     if (sub === "initialize") {
-      if (!noInitialize) out({ type: "control_response", response: { subtype: "success", request_id: m.request_id, response: { commands: COMMANDS, models: [{ value: "default", resolvedModel: "claude-opus-5-5" }, { value: "opus", resolvedModel: "claude-opus-5-5" }, { value: "sonnet", resolvedModel: "claude-sonnet-5-5" }, { value: "haiku", resolvedModel: "claude-haiku-5-5" }] } } });
+      if (!noInitialize) out({ type: "control_response", response: { subtype: "success", request_id: m.request_id, response: { commands: COMMANDS, models: [{ value: "default", resolvedModel: "claude-opus-5-5" }, { value: "opus", resolvedModel: "claude-opus-5-5" }, { value: "sonnet", resolvedModel: "claude-sonnet-5-5" }, { value: "haiku", resolvedModel: "claude-haiku-5-5" }, { value: "fable", resolvedModel: "claude-fable-5-2", displayName: "Fable 5.2" }] } } });
       return;
     }
     if (sub === "remote_control") return remoteControl(m);

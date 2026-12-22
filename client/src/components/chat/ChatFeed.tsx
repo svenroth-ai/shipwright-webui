@@ -10,7 +10,7 @@
  * whether it is at the end, else the first visible message and its offset; when the place changes or the
  * feed turns active again it puts that position back (a hidden or moved scroller loses its offset).
  */
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, Image as ImageIcon } from "lucide-react";
 
 import { useAutoScroll } from "../../hooks/useAutoScroll";
@@ -19,12 +19,13 @@ import { ChatActivity } from "./ChatActivity";
 import { ChatPlanCard } from "./ChatPlanCard";
 import { ChatQuestionCard } from "./ChatQuestionCard";
 import { ChatRemoteLabel } from "./ChatRemoteLabel";
-import { ChatRunning } from "./ChatRunning";
-import { ChatStatusLine } from "./ChatStatusLine";
+import { CARD_TOOLS } from "./chatToolSummary";
+import { ChatLiveBlock } from "./ChatLiveBlock";
 import { ChatText } from "./ChatText";
 import { buildFeed, type FeedRow } from "./chatGroups";
-import { liveStep } from "./chatLiveStep";
+import { liveStep, waitsForCard } from "./chatLiveStep";
 import type { ImagePreviews } from "./chatImages";
+import { UserText } from "./UserText";
 
 type User = Extract<ChatItem, { kind: "user" }>;
 
@@ -86,6 +87,16 @@ interface Props {
   onPlan: (id: string, decision: "approve" | "keep_planning") => void;
 }
 
+const ImageMarker = ({ gone }: { gone?: boolean }) => (
+  <span className="chat-image-marker" data-testid="chat-image-marker" data-gone={gone ? "" : undefined}><ImageIcon size={14} aria-hidden="true" />{gone ? "image no longer kept" : "image"}</span>
+);
+
+/** A sent image; one that cannot be loaded (no longer kept, refused) turns into the marker once and is not asked for again (R-9, R-10). */
+function SentImage({ url }: { url: string }) {
+  const [failed, setFailed] = useState(false);
+  return failed ? <ImageMarker gone /> : <img className="chat-thumb" src={url} alt="attached image" onError={() => setFailed(true)} />;
+}
+
 function UserBubble({ item, previews }: { item: User; previews: ImagePreviews }) {
   return (
     <div className="chat-row chat-row-user" data-testid="chat-user">
@@ -94,26 +105,24 @@ function UserBubble({ item, previews }: { item: User; previews: ImagePreviews })
           <div className="chat-thumbs chat-thumbs-sent">
             {item.images.map((name) => {
               const url = previews.urlFor(name);
-              return url
-                ? <img key={name} className="chat-thumb" src={url} alt="attached image" />
-                : <span key={name} className="chat-image-marker" data-testid="chat-image-marker"><ImageIcon size={14} aria-hidden="true" />image</span>;
+              return url ? <SentImage key={name} url={url} /> : <ImageMarker key={name} />;
             })}
           </div>
         )}
         {item.remote && <ChatRemoteLabel />}
-        {item.text !== "" && <div className="chat-user-text">{item.text}</div>}
+        {item.text !== "" && <UserText text={item.text} />}
         {item.queued && <div className="chat-queued" data-testid="chat-queued">Waiting for Claude to finish</div>}
       </div>
     </div>
   );
 }
 
-function Row({ row, last, running, ready, previews, onAnswer, onPlan }: { row: FeedRow; last: boolean } & Omit<Props, "items" | "active" | "emptyHint" | "activity" | "background" | "compacting" | "turnStartedAt" | "clockSkew">) {
+function Row({ row, running, ready, previews, onAnswer, onPlan }: { row: FeedRow } & Omit<Props, "items" | "active" | "emptyHint" | "activity" | "background" | "compacting" | "turnStartedAt" | "clockSkew">) {
   switch (row.type) {
     case "user": return <UserBubble item={row.item} previews={previews} />;
     case "text": return <div className="chat-row chat-row-text"><ChatText text={row.item.text} done={row.item.done} /></div>;
     case "notice": return <div className="chat-notice-line" data-level={row.item.level} data-testid="chat-feed-notice">{row.item.text}</div>;
-    case "activity": return <ChatActivity items={row.items} live={running && last} />;
+    case "activity": return <ChatActivity items={row.items} live={running} />;
     case "question": return <div className="chat-row"><ChatQuestionCard item={row.item} ready={ready} onAnswer={onAnswer} /></div>;
     case "plan": return <div className="chat-row"><ChatPlanCard item={row.item} ready={ready} onDecide={onPlan} /></div>;
   }
@@ -157,26 +166,25 @@ export function ChatFeed({ items, running, ready, active, place, livePlace, empt
     const el = scroller.current;
     if (el && active && (before.place !== place || !before.active)) restorePosition(el, position.current);
   }, [place, active]);
-  const lastRow = rows[rows.length - 1];
   // The one status line (R-7): while a turn runs or a compaction does, except while the turn waits for an answer to an inline card.
-  const showWorking = (running || compacting === true) && (compacting === true || (lastRow?.type !== "question" && lastRow?.type !== "plan"));
+  const showWorking = (running || compacting === true) && (compacting === true || !waitsForCard(items));
+
+  // The group whose step the status line names stays out of the feed (the block shows it); a card waiting for the user never counts, and without a status line nothing is hidden.
+  const hiddenKey = showWorking ? [...rows].reverse().find((r) => r.type === "activity" && r.items.some((i) => (i.kind === "tool" && i.status === "running" && i.task === undefined && !CARD_TOOLS.has(i.name)) || (i.kind === "thinking" && !i.done)))?.key : undefined;
 
   return (
     <div className="chat-feed-wrap">
       <div ref={scroller} className="chat-feed [&>*]:shrink-0" data-testid="chat-feed" tabIndex={0} aria-label="Conversation">
         <div className="chat-column" data-testid="chat-column">
           {rows.length === 0 && <p className="chat-empty" data-testid="chat-empty">{emptyHint ?? "Ask Claude anything about this task."}</p>}
-          {rows.map((r, i) => (
+          {rows.map((r) => r.key === hiddenKey ? null : ( /* the running group is shown in the live block only (O-8) */
             <div key={r.key} data-row-key={r.key}>
-              <Row row={r} last={i === rows.length - 1} running={running} ready={ready} previews={previews} onAnswer={onAnswer} onPlan={onPlan} />
+              <Row row={r} running={running} ready={ready} previews={previews} onAnswer={onAnswer} onPlan={onPlan} />
             </div>
           ))}
-          <div role="status" data-testid="chat-status-live">{/* one live region for the life of the feed (empty while idle), so the first step is announced */}
-            {showWorking && <ChatStatusLine step={liveStep(items, activity, compacting)} startedAt={turnStartedAt} skew={clockSkew} />}
-          </div>
         </div>
       </div>
-      <ChatRunning items={items} background={background} />
+      <ChatLiveBlock items={items} background={background} working={showWorking} step={showWorking ? liveStep(items, activity, compacting) : ""} turnStartedAt={turnStartedAt} clockSkew={clockSkew} />
       {!isAtBottom && (
         <button type="button" className="chat-jump" onClick={scrollToBottom} data-testid="chat-jump">
           <ArrowDown size={14} aria-hidden="true" />Jump to latest

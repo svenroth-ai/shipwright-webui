@@ -167,7 +167,7 @@ function touch44(selector: string): boolean {
 describe("4. 44px touch targets on a coarse pointer", () => {
   // @covers FR-01.66
   it.each([
-    ".env-pill-btn",
+    ".env-row .env-pill-btn::after", // painted compact on touch, 44px invisible hit area (FR-01.86 O-5)
     ".ag-icon-btn",
     ".ag-tab",
     ".tr-btn",

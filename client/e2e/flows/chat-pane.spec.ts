@@ -222,7 +222,17 @@ test.describe("chat pane", () => {
       await expect(page.getByTestId("chat-user")).toHaveCount(1, { timeout: 20_000 });
       await expect(page.getByText("The earlier conversation could not be loaded.")).toHaveCount(0); // a timeout of the read must fail here as a timeout
       await expect(page.getByTestId("chat-disconnected")).toHaveCount(0, { timeout: 20_000 });
-      await say(page, "hello");
+      // The page may reconnect in the very moment of the send: that send is refused with "Not connected" and the text stays in the field. Then wait for the
+      // connection and send again; what the test proves (two bubbles, a fresh session, the stand-in's reply) is unchanged.
+      for (let attempt = 0; attempt < 4; attempt++) {
+        await say(page, "hello");
+        // Delivered when the second bubble shows. Not delivered (refused with "Not connected", or lost to the socket that was closing): the count stays 1.
+        const delivered = await expect.poll(async () => page.getByTestId("chat-user").count(), { timeout: 8_000 }).toBe(2).then(() => true, () => false);
+        if (delivered) break;
+        await expect(page.getByTestId("chat-disconnected")).toHaveCount(0, { timeout: 20_000 });
+        await expect(page.getByTestId("chat-input")).toBeEnabled();
+        await page.waitForTimeout(500);
+      }
       await expect(page.getByTestId("chat-ended")).toHaveCount(0, { timeout: 20_000 });
       await expect(page.getByTestId("chat-user")).toHaveCount(2, { timeout: 20_000 });
       await expect(page.getByTestId("chat-text").last()).toContainText("Hello from the stand-in", { timeout: 20_000 });
@@ -255,7 +265,9 @@ test.describe("chat pane", () => {
       await page.getByTestId("chat-chip-model").click();
       await expect(page.getByTestId("chat-menu-model-item").filter({ hasText: "Default" })).not.toHaveAttribute("data-disabled", "");
       await page.getByTestId("chat-menu-model-item").filter({ hasText: "Default" }).click();
-      await expect(page.getByTestId("chat-chip-model")).toContainText("Default");
+      // the pill names what Default stands for once the CLI listed its models (O-3), else it says Default
+      await expect(page.getByTestId("chat-chip-model")).toContainText(/Default|Opus 5\.5/);
+      await expect(page.getByTestId("chat-chip-model")).not.toContainText("Sonnet");
       await say(page, "argv");
       await expect(page.getByTestId("chat-text").last()).toContainText("--permission-mode", { timeout: 20_000 });
       expect(await page.getByTestId("chat-text").last().innerText()).not.toContain("--model");

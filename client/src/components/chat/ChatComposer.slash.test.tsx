@@ -21,7 +21,7 @@ const input = () => screen.getByTestId("chat-input") as HTMLTextAreaElement;
 const type = (text: string) => fireEvent.change(input(), { target: { value: text } });
 const key = (k: string, init: Record<string, unknown> = {}) => fireEvent.keyDown(input(), { key: k, ...init });
 const names = () => screen.queryAllByTestId("chat-command-name").map((n) => n.textContent);
-const coarse = (on: boolean) => { window.matchMedia = ((q: string) => ({ matches: on && q.includes("coarse"), media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as never; };
+const coarse = (on: boolean, phone = true) => { window.matchMedia = ((q: string) => ({ matches: on && (q.includes("coarse") || (phone && q.includes("max-width: 640px"))), media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as never; };
 
 beforeEach(() => coarse(false));
 afterEach(() => vi.restoreAllMocks());
@@ -132,6 +132,21 @@ describe("picking (AC-3, E-14)", () => {
     expect(input().value).toBe("/compact ");
     expect(onSend).not.toHaveBeenCalled();
     expect(key("Enter")).toBe(true); // closed: the browser inserts the break, as before
+  });
+
+  // @covers FR-01.86
+  it("the commit Enter right after compositionend does not pick from the list, a later one does; key code 229 alone holds nothing back", async () => {
+    render(<Harness onSend={vi.fn()} />);
+    type("/co");
+    fireEvent.compositionStart(input());
+    key("Enter", { isComposing: true });
+    fireEvent.compositionEnd(input());
+    key("Enter");
+    expect(input().value).toBe("/co");
+    expect(screen.getByTestId("chat-commands")).toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 5));
+    key("Enter", { keyCode: 229 }); // no composition seen: a plain Enter
+    expect(input().value).toBe("/compact ");
   });
 
   // @covers FR-01.86

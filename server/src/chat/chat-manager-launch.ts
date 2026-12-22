@@ -1,0 +1,60 @@
+/*
+ * chat-manager-launch.ts — the synchronous tail of a chat start: the last checks right before the spawn, then the spawn itself
+ * (FR-01.86, E-6). Split out of chat-manager.ts so that file stays under the size limit; nothing here awaits.
+ */
+import { mkdirSync } from "node:fs";
+
+import { buildChatArgv, planOf } from "./chat-argv.js";
+import type { StartPlan } from "./chat-checks.js";
+import type { ChatDeps } from "./chat-deps.js";
+import type { EndedHints } from "./chat-ended-hint.js";
+import { survivesSpawn } from "./chat-known-models.js";
+import type { Entry } from "./chat-manager-entry.js";
+import { ChatProcess } from "./chat-process.js";
+import type { ChatRemote } from "./chat-remote.js";
+import { ChatRefusal, type ChatMode } from "./chat-types.js";
+import { isHandingOver } from "./handover-set.js";
+
+export interface LaunchPorts {
+  deps: ChatDeps;
+  remote: ChatRemote;
+  hints: EndedHints;
+  onLine(e: Entry, line: string): void;
+  onExit(e: Entry, info: { code: number | null; signal: NodeJS.Signals | null; stderrTail: string }): void;
+  onFault(e: Entry, err: Error): void;
+}
+
+/** Re-check the cancel flag, the task and the pty state right before the spawn (E-6), then spawn. */
+export function launchChild(p: LaunchPorts, e: Entry, plan: StartPlan): void {
+  const { deps } = p;
+  const { pty } = deps;
+  if (e.cancelled) throw new ChatRefusal("start_cancelled", "the chat was ended while it was starting");
+  if (isHandingOver(e.taskId)) throw new ChatRefusal("view_switching", "this task is being switched between chat and terminal"); // a handover began after checkStart
+  const current = deps.getTask(e.taskId);
+  if (!current) throw new ChatRefusal("task_not_found");
+  if (current.state === "done") throw new ChatRefusal("task_done", "a closed task has no chat; reopen it first");
+  if (pty.has(e.taskId) || pty.stoppingSince(e.taskId) !== null) throw new ChatRefusal("terminal_session_running");
+  let proc: ChatProcess;
+  try {
+    const { dir, central } = deps.pastesDir(plan.task);
+    if (central) mkdirSync(dir, { recursive: true });
+    if (e.session.meta().model !== null && !survivesSpawn(e.session.meta().model!, e.session.st.models)) e.session.dropModel(); // O-6: a model the CLI no longer lists starts as the default, the message is not refused
+    const meta = e.session.meta();
+    const argv = [...plan.cli.prefix, ...buildChatArgv({ task: plan.task, sessionExists: plan.sessionExists, mode: (meta.mode ?? plan.defaultMode ?? "default") as ChatMode, model: meta.model, extraAddDirs: central ? [dir] : [] })];
+    proc = new ChatProcess(deps.spawn, plan.cli.file, argv, { cwd: plan.cwd, env: deps.env() }, {
+      onLine: (line) => p.onLine(e, line),
+      onOversize: (bytes) => e.session.noteUnknown("line over the size limit", `${bytes} bytes`),
+      onExit: (info) => p.onExit(e, info),
+      onFault: (err) => p.onFault(e, err),
+    });
+  } catch (err) {
+    throw new ChatRefusal("spawn_failed", String((err as Error).message ?? err).slice(0, 200));
+  }
+  e.proc = proc;
+  p.hints.forget(e.taskId);
+  try { proc.write(e.session.requestCommands()); } catch { e.session.cancelCommands(); /* a dead child shows on the first message; the list is only a convenience (E-1) */ }
+  p.remote.attach(e.taskId, (l) => proc.write(l)); // an effective wish switches Remote Control on right after the spawn (R-3)
+  e.freshSpawn = planOf(plan.task, plan.sessionExists) === "fresh"; // a fork resumes the parent's history: no start text goes in
+  e.kills = 0; // the cap is per child
+  e.killNoticed = false;
+}

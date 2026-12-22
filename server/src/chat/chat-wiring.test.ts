@@ -164,3 +164,41 @@ describe("the Remote Control setting is fed by every successful read (round 1)",
     expect(manager.remote.view("t9")).toMatchObject({ state: "off", on: false });
   });
 });
+
+describe("the settings route's hook reaches the real manager (closing fix)", () => {
+  it("wireChat, a start without a message, then the setting saved off through the registry function: the child is killed", async () => { // @covers FR-01.86
+    const { fakeSpawn } = await import("./chat-fake-child.js");
+    const { makeTask } = await import("./chat-test-deps.js");
+    const fake = fakeSpawn();
+    vi.resetModules();
+    vi.doMock("./chat-process.js", async (orig) => ({ ...(await orig<typeof import("./chat-process.js")>()), realSpawn: fake.spawn }));
+    vi.doMock("./chat-cli.js", async (orig) => ({ ...(await orig<typeof import("./chat-cli.js")>()), chooseCli: () => ({ ok: true, file: "claude", prefix: [], version: null }) }));
+    vi.doMock("../external/assistant-start/folder-trust.js", async (orig) => ({ ...(await orig<typeof import("../external/assistant-start/folder-trust.js")>()), checkFolderTrust: () => ({ trusted: true, by: "test" }) }));
+    try {
+      const { wireChat } = await import("./chat-wiring.js");
+      const registry = await import("./chat-registry.js");
+      const { Hono: H } = await import("hono");
+      const t = makeTask({}, dir);
+      const sessions = { get: (id: string) => (id === t.taskId ? t : undefined), refreshRowFromDisk: async (id: string) => (id === t.taskId ? t : undefined), patch: vi.fn(), persist: vi.fn() };
+      const manager = wireChat({
+        app: new H(), upgradeWebSocket: (() => () => new Response()) as never, ptyManager: new PtyManager({ spawn: () => fakePty() }), store: sessions as never,
+        sessionWatcher: { findByUuid: async () => ({ mtimeMs: Date.now() - 3_600_000, sizeBytes: 100 }) } as never, projectManager: { getAll: () => [] } as never,
+        config: { registryDir: dir, leadsRoot: dir, claudePastesKeepLast: 5 } as never, policy: resolveTrustedOrigins({}), honoHost: "127.0.0.1",
+        readSettings: async () => ({ taskView: "chat", chatRemoteControl: true }) as never,
+      });
+      manager.remote.settingSaved(true);
+      expect(await manager.startForRemote(t.taskId)).toBe(true);
+      expect(fake.children).toHaveLength(1);
+      const child = fake.children[0]!;
+      const req = child.sentAll.find((m) => (m.request as { subtype?: string } | undefined)?.subtype === "initialize")!;
+      child.line({ type: "control_response", response: { subtype: "success", request_id: req.request_id, response: { commands: [] } } });
+      await new Promise((r) => setTimeout(r, 30));
+      expect(child.killed).toBe(false);
+      registry.chatRemoteSettingSaved(false);
+      expect(child.killed).toBe(true);
+    } finally {
+      vi.doUnmock("./chat-process.js"); vi.doUnmock("./chat-cli.js"); vi.doUnmock("../external/assistant-start/folder-trust.js");
+      vi.resetModules();
+    }
+  });
+});

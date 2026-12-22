@@ -21,7 +21,7 @@ function boot(view: "chat" | "terminal" | undefined = "chat", over: object = {})
   const policy: TrustedOriginPolicy = { mode: "loopback", isAllowed: (o) => o?.startsWith("http://127.0.0.1") ?? false, isOwnOrigin: (o) => o.startsWith("http://127.0.0.1"), describe: () => "t" };
   const app = new Hono();
   app.use("/api/chat/*", createChatGuard({ policy, audit: () => {}, taskView: async () => view }));
-  mountRemoteRoutes(app, { remote: manager.remote, deps: h.deps });
+  mountRemoteRoutes(app, { remote: manager.remote, deps: h.deps, start: (id) => manager.startForRemote(id), canConnect: (id) => manager.canConnect(id), stopStarted: (id) => { manager.endRemoteOnlyStart(id); } });
   const get = (id = "t1", headers: Record<string, string> = HEAD) => app.request(`/api/chat/${id}/remote`, { headers });
   const post = (body: unknown, id = "t1", headers: Record<string, string> = HEAD, withLength = true) => {
     const text = typeof body === "string" ? body : JSON.stringify(body);
@@ -35,7 +35,7 @@ describe("GET /api/chat/:taskId/remote", () => {
     const { manager, get, h } = boot();
     const res = await get();
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ state: "off", canSwitch: true, mayBeLive: false, on: false, pending: false, own: false });
+    expect(await res.json()).toEqual({ state: "off", canSwitch: true, mayBeLive: false, on: false, pending: false, own: false, canConnect: false });
     expect(manager.sessionOf("t1")).toBeUndefined();
     expect(h.children).toHaveLength(0);
   });
@@ -127,7 +127,7 @@ describe("the answer never carries the session address", () => {
     manager.remote.handle("t1", parseCliLine(JSON.stringify({ type: "control_response", response: { subtype: "success", request_id: id, response: { session_url: "https://claude.ai/code/session_SYNTHETIC", connect_url: "https://claude.ai/code?x=SYNTHETIC", bridge_epoch: 1 } } })));
     manager.remote.handle("t1", parseCliLine(JSON.stringify({ type: "system", subtype: "bridge_state", state: "connected", bridge_epoch: 1 })));
     const body = (await (await get()).json()) as Record<string, unknown>;
-    expect(body).toEqual({ state: "connected", canSwitch: true, mayBeLive: false, on: true, pending: false, own: true });
+    expect(body).toEqual({ state: "connected", canSwitch: true, mayBeLive: false, on: true, pending: false, own: true, canConnect: false });
     expect(JSON.stringify(body)).not.toMatch(/SYNTHETIC|claude\.ai|session_/);
   });
 });

@@ -10,7 +10,7 @@ import { Check } from "lucide-react";
 import { useChatAppearanceValue } from "../../hooks/useChatAppearance";
 import { menuLayer } from "../../lib/menuLayer";
 import type { ChatMeta, ChatMode } from "../../types/chatWire";
-import { MODE_OPTIONS, MODEL_OPTIONS, hasLiveProcess, modeLabel, modeShort, modelChecked, modelLabel, modelOptionLabel, modelShort } from "./chatModelMode";
+import { MODE_OPTIONS, hasLiveProcess, modeLabel, modeShort, modelChecked, modelOptionLabel, modelOptions, modelShort, pillLabel, pillModel } from "./chatModelMode";
 
 interface Props {
   meta: ChatMeta | null;
@@ -25,20 +25,22 @@ export function ChatChips({ meta, disabled, onModel, onMode }: Props) {
   const model = meta?.model ?? null;
   const mode = meta?.mode ?? null;
   const live = hasLiveProcess(meta);
+  const options = modelOptions(meta?.models);
+  const pill = pillLabel(model, meta?.models);
   const appearance = useChatAppearanceValue(); // the menus sit outside the card: they carry the attribute themselves (E-3)
   return (
     <>
       <DropdownMenu.Root modal={false}>
         <DropdownMenu.Trigger asChild>
-          <button type="button" className="chat-chip" disabled={disabled} aria-label={`Model: ${modelLabel(model)}`} data-testid="chat-chip-model">
-            <span className="chat-chip-full">{modelLabel(model)}</span><span className="chat-chip-short" aria-hidden="true">{modelShort(model)}</span>
+          <button type="button" className="chat-chip" disabled={disabled} aria-label={`Model: ${pill}`} data-testid="chat-chip-model">
+            <span className="chat-chip-full">{pill}</span><span className="chat-chip-short" aria-hidden="true">{modelShort(pillModel(model, meta?.models))}</span>
           </button>
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal container={menuLayer()}>
           <DropdownMenu.Content className="chat-menu" data-chat-appearance={appearance} side="top" align="start" sideOffset={6} collisionPadding={8} data-testid="chat-menu-model">
-            {MODEL_OPTIONS.map((o) => (
-              <DropdownMenu.Item key={o.label} className="chat-menu-item" disabled={o.value === null && live} onSelect={() => onModel(o.value)} data-testid="chat-menu-model-item">
-                <span className="chat-menu-check">{modelChecked(model, o) && <Check size={14} aria-hidden="true" />}</span>
+            {options.map((o) => (
+              <DropdownMenu.Item key={o.value ?? "default"} className="chat-menu-item" disabled={o.value === null && live} onSelect={() => onModel(o.value)} data-testid="chat-menu-model-item">
+                <span className="chat-menu-check">{modelChecked(model, o, options) && <Check size={14} aria-hidden="true" />}</span>
                 <span><span className="chat-menu-label" data-testid="chat-menu-model-name">{modelOptionLabel(o, meta?.models)}</span>{o.value === null && live && <span className="chat-menu-hint">Only before Claude has started</span>}</span>
               </DropdownMenu.Item>
             ))}

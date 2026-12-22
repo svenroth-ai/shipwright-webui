@@ -61,3 +61,24 @@ describe("ImagePreviews (E-18)", () => {
     expect(store.urlFor("a.png")).toBeUndefined();
   });
 });
+
+describe("ImagePreviews route fallback (unit 3a, R-10)", () => {
+  const NAME = "img-1766400000000-0123abcd.png";
+
+  // @covers FR-01.86
+  it("without a local preview a stored name answers with the route address of this task", () => {
+    const store = new ImagePreviews("task 1");
+    expect(store.urlFor(NAME)).toBe(`/api/chat/task%201/image/${NAME}`);
+  });
+
+  // @covers FR-01.86
+  it("a local object URL wins while it exists; a name that cannot be a pasted image gets nothing", () => {
+    Object.assign(URL, { createObjectURL: () => "blob:two", revokeObjectURL: () => undefined });
+    const store = new ImagePreviews("t");
+    store.add(`/x/${NAME}`, png());
+    expect(store.urlFor(NAME)).toBe("blob:two");
+    expect(store.urlFor("a.png")).toBeUndefined();
+    expect(store.urlFor("../x.png")).toBeUndefined();
+    expect(new ImagePreviews().urlFor(NAME)).toBeUndefined(); // no task: no route
+  });
+});

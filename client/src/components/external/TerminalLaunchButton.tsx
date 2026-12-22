@@ -31,7 +31,7 @@
 import type React from "react";
 import { useCallback, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Copy, Terminal as TerminalIcon } from "lucide-react";
+import { Copy, Play, Terminal as TerminalIcon } from "lucide-react";
 
 import type { CopyCommandForms, ExternalTask } from "../../lib/externalApi";
 import { useLaunchTask } from "../../hooks/useLaunchTask";
@@ -70,6 +70,8 @@ interface Props {
    * Inbox + Ask bubble use "Answer" with the same clipboard handler.
    */
   label?: string;
+  /** The task is shown as a chat (FR-01.86, O-1): the solid button says Start with a play sign; the click is the same launch call (the server starts the chat). */
+  asChat?: boolean;
 }
 
 export function TerminalLaunchButton({
@@ -80,6 +82,7 @@ export function TerminalLaunchButton({
   showLabel = false,
   size = "md",
   label,
+  asChat = false,
 }: Props) {
   const navigate = useNavigate();
   const launchMut = useLaunchTask();
@@ -172,7 +175,7 @@ export function TerminalLaunchButton({
     const bgVar = "var(--btn-primary-bg)";
     const hoverBg = "var(--btn-primary-bg-hover)";
     const isXs = size === "xs";
-    const effectiveLabel = label ?? (wantResume ? "Resume" : "Launch");
+    const effectiveLabel = label ?? (asChat ? "Start" : wantResume ? "Resume" : "Launch");
     const iconSize = isXs ? 14 : 13;
     return (
       <button
@@ -204,13 +207,13 @@ export function TerminalLaunchButton({
           ev.currentTarget.style.background = bgVar;
         }}
         data-tooltip={copied ? "Copied!" : undefined}
-        aria-label={`${effectiveLabel} command`}
-        data-testid={`terminal-launch-solid-${wantResume ? "resume" : "launch"}`}
+        aria-label={asChat ? "Start - begin this task in the chat" : `${effectiveLabel} command`}
+        data-testid={`terminal-launch-solid-${asChat ? "start" : wantResume ? "resume" : "launch"}`}
         data-tone="primary"
         data-size={size}
         data-label={effectiveLabel}
       >
-        <TerminalIcon size={iconSize} />
+        {asChat ? <Play size={iconSize} /> : <TerminalIcon size={iconSize} />}
         <span className="leading-none">{copied ? "Copied" : effectiveLabel}</span>
       </button>
     );

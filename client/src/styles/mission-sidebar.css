@@ -61,7 +61,16 @@
   .mc-side-split { display: none; }
   .env-more, .env-refresh { min-height: 44px; }
 }
-@media (pointer: coarse) { .env-output, .env-pill-btn { min-height: 44px; } }
+@media (pointer: coarse) { .env-output { min-height: 44px; } }
+/* Touch (FR-01.86 O-5): the switch and the pills of a row are painted at the mouse size; the 44px touch target is an invisible
+   hit area inside the row, so it never reaches the neighbouring row (rows with a control keep the 44px pitch). */
+.env-row input.sw-switch[type="checkbox"] { --switch-width: 36px; --switch-height: 22px; --switch-thumb: 18px; --switch-inset: 1px; --switch-travel: 14px; }
+@media (pointer: coarse) {
+  .env-row:has(.sw-switch, .env-pill-btn) { min-height: 44px; align-items: center; }
+  .env-row input.sw-switch::after, .env-row .env-pill-btn::after { content: ""; position: absolute; left: -6px; right: -6px; top: 50%; height: 44px; transform: translateY(-50%); }
+  .env-row .env-pill-btn { position: relative; }
+  .env-v:has(.env-pill-btn) { overflow: visible; } /* the value cell clips to its own box: it must not cut the hit area off */
+}
 /* Desktop: the middle card keeps a usable width (A13 AC2). Documents no longer open a fourth card: they are
    tabs of the sidebar's Viewer, so the sidebar never has to yield; below 1200px the feed may shrink instead of overflowing the row. */
 @media (min-width: 1200px) {
@@ -89,3 +98,8 @@
 .env-v.env-v-wrap { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; white-space: normal; overflow: visible; }
 .env-pill[data-state="failed"] { background: var(--err-tint); color: var(--err); border-color: var(--err-line); }
 .env-v-wrap > a.env-pill-btn { text-decoration: none; color: var(--accent); }
+/* "Connect now" in the quiet Remote Control line (FR-01.86 unit 3a): text, not a button box; 44px touch target on a touch device through an invisible hit area */
+.env-rc-connect { position: relative; background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--accent); text-decoration: none; cursor: pointer; }
+.env-rc-connect:hover, .env-rc-connect:focus-visible { text-decoration: underline; }
+.env-rc-connect:focus-visible { outline: none; box-shadow: var(--focus); border-radius: 4px; }
+@media (pointer: coarse) { .env-rc-connect::after { content: ""; position: absolute; left: -8px; right: -8px; top: 50%; height: 44px; transform: translateY(-50%); } }

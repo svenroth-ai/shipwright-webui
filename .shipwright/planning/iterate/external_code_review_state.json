@@ -1,10 +1,10 @@
 {
   "status": "completed",
-  "timestamp": "2026-12-21T23:42:05.838548+00:00",
+  "timestamp": "2026-12-22T09:03:13.346499+00:00",
   "provider": null,
-  "findings_count": 4,
+  "findings_count": 9,
   "self_review_fallback_ran": false,
-  "reason": "only some provider legs could be itemized \u2014 the count (4) may understate what was found",
+  "reason": "only some provider legs could be itemized \u2014 the count (9) may understate what was found",
   "review_mode": "code",
   "marker_schema": 4,
   "verdicts": {

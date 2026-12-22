@@ -84,6 +84,8 @@ export interface ChatCommand {
 export interface ChatModelChoice {
   value: string;
   model: string;
+  /** The CLI's own display name for the entry, when it sent a plain one. */
+  name?: string;
 }
 
 /** Everything a screen shows about the session besides its items. */
@@ -184,6 +186,8 @@ export const CHAT_ERROR_CODES = [
   "start_cancelled",
   "too_many_frames",
   "session_clear_refused",
+  "usage_credits_refused",
+  "no_conversation",
   "task_view_terminal",
   "view_switching",
   "chat_view",

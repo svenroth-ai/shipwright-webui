@@ -1,0 +1,7 @@
+{
+ "run_id": "iterate-2026-12-22-chat-links-images-commands",
+ "goal": "In the chat, web addresses are links, a sent image is still shown after a reload, four more commands are offered, a resting chat connects to Remote Control without a message on an explicit act, the board card follows chat view, and on a touch tablet the controls of the task page look the size they have with a mouse and Enter sends.",
+ "reason": "The operator used the chat on desktop, phone and iPad: links were dead text, images vanished on reload, a resting task could not be reached from the phone, and on the iPad the controls were oversized and Enter did not send.",
+ "ref": ".shipwright/planning/iterate/2026-12-22-chat-links-images-commands.md",
+ "ac_decision": ".shipwright/planning/iterate/iterate-2026-12-22-chat-links-images-commands/ac-decided.json"
+}

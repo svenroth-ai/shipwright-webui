@@ -219,6 +219,35 @@ describe("the clear refusal runs first, on both paths (E-8)", () => {
   });
 });
 
+describe("the usage-credits refusal runs first, on the same paths (E-6)", () => {
+  // @covers FR-01.86
+  it("an idle chat: no spawn, no launch mark, its own code; a running chat: nothing written", async () => {
+    const { h, mgr } = setup();
+    const err = await sendAs(mgr, "t1", { type: "send", text: "/usage-credits" });
+    expect(err?.code).toBe("usage_credits_refused");
+    expect(h.children).toHaveLength(0);
+    expect(h.launched).toEqual([]);
+    await sendAs(mgr, "t1", { type: "send", text: "hello" });
+    h.children[0]!.line(initLine());
+    await tick();
+    const before = h.children[0]!.written.length;
+    expect((await sendAs(mgr, "t1", { type: "send", text: "/usage-credits" }))?.code).toBe("usage_credits_refused");
+    expect(h.children[0]!.written).toHaveLength(before);
+  });
+
+  // @covers FR-01.86
+  it("an alias Claude reported is refused; the server-side start and the session refuse it too", async () => {
+    const { h, mgr } = setup();
+    await sendAs(mgr, "t1", { type: "send", text: "hello" });
+    answer(h.children[0]!, { commands: [{ name: "usage-credits", builtin: true, aliases: ["credits"] }] });
+    await tick();
+    expect((await sendAs(mgr, "t1", { type: "send", text: "/credits" }))?.code).toBe("usage_credits_refused");
+    expect(() => mgr.sessionOf("t1")!.addUserMessage("/usage-credits")).toThrow(/browser window/);
+    const fresh = new ChatManager(harness().deps);
+    await expect(fresh.startFromServer("t1", "/usage-credits")).rejects.toMatchObject({ code: "usage_credits_refused" });
+  });
+});
+
 describe("the bound session id (E-7)", () => {
   // @covers FR-01.86
   it("a start line with another session id ends the chat with its own reason and stops the child", async () => {

@@ -1,0 +1,171 @@
+{
+  "run_id": "iterate-2026-12-22-chat-links-images-commands",
+  "date": "2026-12-22T12:47:05.046723Z",
+  "event_at": "2026-12-22T02:41:19.176703+00:00",
+  "type": "feature",
+  "complexity": "medium",
+  "branch": "iterate/chat-links-images-commands",
+  "spec": ".shipwright/planning/iterate/2026-12-22-chat-links-images-commands.md",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-22-chat-links-images-commands",
+  "exemptions": {
+    "count": 5,
+    "items": [
+      {
+        "kind": "test_exemption",
+        "scope": "client/e2e/flows/chat-progress.spec.ts::the message box has no microphone, a 32 px send button (44 px on touch), and the model menu names family and version::FR-01.86",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/src/components/chat/ChatPane.test.tsx::feed and field sit in a reading column of at most 700 px, controls are 44 px on touch, and the sheet uses tokens only::FR-01.86",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/src/components/chat/ChatStatusLine.test.tsx::one place names the running step: the status line, not the group's headline (R-7)::FR-01.86",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/src/components/chat/chatComposer.css.test.ts::the send button is 32 px and 44 px on touch::FR-01.86",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "server/src/chat/chat-models.test.ts::keeps the alias and the resolved id, nothing else of an entry::FR-01.86",
+        "reason_code": "tag-misfit"
+      }
+    ]
+  },
+  "risk_flags": [
+    "touches_public_api"
+  ],
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "AC86 switch on with an earlier conversation and no process: connects without a message; never-started chat or no free place: connects with the next message",
+        "disposition": "tested",
+        "evidence": "server/src/chat/chat-remote-start.test.ts, server/src/chat/chat-remote-start.early.test.ts, server/src/chat/chat-remote-routes.test.ts, client/e2e/flows/chat-remote-start.spec.ts (PASSED)"
+      },
+      {
+        "behavior": "Connect now: row offers it for a wanted, resting chat; connects without a message, stops no other chat, ends itself when unused",
+        "disposition": "tested",
+        "evidence": "server/src/chat/chat-remote-start.test.ts, server/src/chat/chat-remote-routes.test.ts, client/src/components/external/mission/RemoteControlRow.test.tsx, client/src/lib/chatRemoteApi.test.ts, client/e2e/flows/chat-remote-start.spec.ts (PASSED)"
+      },
+      {
+        "behavior": "Web address in Claude's reply or the user's message is a link in the chat's link colour that opens in a new tab",
+        "disposition": "tested",
+        "evidence": "client/src/components/chat/ChatLink.test.tsx, client/src/components/chat/splitLinks.test.ts, client/src/styles/chat-colours.contrast.test.ts, client/e2e/flows/chat-links.spec.ts (PASSED)"
+      },
+      {
+        "behavior": "Link with a non-web, non-mail address is plain text, nothing clickable",
+        "disposition": "tested",
+        "evidence": "client/src/components/chat/ChatLink.test.tsx, client/e2e/flows/chat-links.spec.ts (PASSED)"
+      },
+      {
+        "behavior": "Image of a sent message is shown again after reload; image marker when the file is gone",
+        "disposition": "tested",
+        "evidence": "client/src/components/chat/SentImage.test.tsx, client/src/components/chat/chatImages.test.ts, server/src/chat/chat-image-route.test.ts, client/e2e/flows/chat-images.spec.ts (PASSED)"
+      },
+      {
+        "behavior": "Image address refuses every name that is not a pasted image of that task's project and every other website, with one bodyless answer",
+        "disposition": "tested",
+        "evidence": "server/src/chat/chat-image-route.test.ts, server/src/test/chat-image-name-sync.test.ts, client/e2e/flows/chat-images.spec.ts (PASSED)"
+      },
+      {
+        "behavior": "Command list offers recap, goal, skill-doctor and reload-skills",
+        "disposition": "tested",
+        "evidence": "server/src/chat/chat-commands.test.ts, server/src/chat/chat-commands.engine.test.ts, client/e2e/flows/chat-commands-more.spec.ts (PASSED)"
+      },
+      {
+        "behavior": "usage-credits is not passed to Claude; the field keeps the text and a message explains why",
+        "disposition": "tested",
+        "evidence": "server/src/chat/chat-commands.engine.test.ts, client/e2e/flows/chat-commands-more.spec.ts (PASSED)"
+      },
+      {
+        "behavior": "Board card in chat view: Start instead of Launch, no Resume; terminal view unchanged",
+        "disposition": "tested",
+        "evidence": "client/src/components/external/TaskCard.chat.test.tsx, client/e2e/flows/chat-board-card.spec.ts (PASSED)"
+      },
+      {
+        "behavior": "Enter sends on tablet and computer, Shift+Enter breaks the line; phone-sized touch screen: Enter breaks the line; composition never sends",
+        "disposition": "tested",
+        "evidence": "client/src/components/chat/ChatComposer.test.tsx, client/e2e/flows/chat-touch.spec.ts, client/e2e/flows/chat-field-after-send.spec.ts (PASSED)"
+      },
+      {
+        "behavior": "Message box on touch: controls painted at mouse size with a 44 px touch area",
+        "disposition": "tested",
+        "evidence": "client/src/components/chat/chatComposer.css.test.ts, client/e2e/flows/chat-touch.spec.ts (PASSED)"
+      },
+      {
+        "behavior": "Model pill names the default model before the first message once known, else Default",
+        "disposition": "tested",
+        "evidence": "client/src/components/chat/chatModelMode.test.ts, server/src/chat/chat-models.test.ts, client/e2e/flows/chat-progress.spec.ts (PASSED)"
+      },
+      {
+        "behavior": "Info panel Environment on touch: switch and view buttons at mouse size, on one line, 44 px touch area",
+        "disposition": "tested",
+        "evidence": "client/src/styles/mission-sidebar.test.ts, client/src/styles/mission-a11y.guards.test.ts, client/e2e/flows/chat-touch.spec.ts (PASSED)"
+      },
+      {
+        "behavior": "Model menu offers exactly the models Claude Code listed, with its names; fallback list when none is known; an unlisted stored model is dropped at start",
+        "disposition": "tested",
+        "evidence": "server/src/chat/chat-models.test.ts, client/src/components/chat/chatModelMode.test.ts, client/e2e/flows/chat-progress.spec.ts (PASSED)"
+      },
+      {
+        "behavior": "One live block above the message field: status line and running agent, 12 px, time after the step; the feed holds finished work only",
+        "disposition": "tested",
+        "evidence": "client/src/components/chat/ChatStatusLine.test.tsx, client/src/components/chat/ChatPane.test.tsx, client/e2e/flows/chat-progress.spec.ts (PASSED)"
+      },
+      {
+        "behavior": "Message field has spell check and auto-correct off",
+        "disposition": "tested",
+        "evidence": "client/src/components/chat/ChatComposer.test.tsx (PASSED)"
+      },
+      {
+        "behavior": "Saving the Remote Control setting reaches the chat manager through the real wiring",
+        "disposition": "tested",
+        "evidence": "server/src/chat/chat-wiring.test.ts, server/src/chat/chat-remote-routes.test.ts (PASSED)"
+      },
+      {
+        "behavior": "The Claude app lists a resumed session before its first new turn",
+        "disposition": "untestable",
+        "reason_code": "requires-external-nondeterministic-service",
+        "reason": "decided by the claude.ai relay and the Claude app; needs the operator's phone"
+      },
+      {
+        "behavior": "Enter on a real iPad with hardware keyboard and predictive text",
+        "disposition": "untestable",
+        "reason_code": "requires-physical-device",
+        "reason": "iPadOS composition events differ from Chromium emulation; the operator checks on the device"
+      },
+      {
+        "behavior": "Image route refuses a named pipe placed in the pastes folder (Windows run)",
+        "disposition": "untestable",
+        "reason_code": "covered-by-existing-test",
+        "reason": "server/src/chat/chat-image-route.test.ts FIFO case runs on Linux in F0 and CI; Windows has no mkfifo"
+      }
+    ],
+    "counts": {
+      "testable": 17,
+      "tested": 17,
+      "untestable": 3,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "acs": 14,
+      "covered_acs": 14
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "runner": "npm.cmd --prefix client run test:e2e:chromium -- e2e/flows/35-no-chat-panel.spec.ts e2e/flows/M5-mission-desktop-chat.spec.ts e2e/flows/chat-activity.spec.ts e2e/flows/chat-board-card.spec.ts e2e/flows/chat-colours.spec.ts e2e/flows/chat-commands-more.spec.ts e2e/flows/chat-commands.spec.ts e2e/flows/chat-engine-ws.spec.ts e2e/flows/chat-field-after-send.spec.ts e2e/flows/chat-history-after-restart.spec.ts e2e/flows/chat-images.spec.ts e2e/flows/chat-links.spec.ts e2e/flows/chat-mission-tab-scroll.spec.ts e2e/flows/chat-mission-tab.spec.ts e2e/flows/chat-pane.spec.ts e2e/flows/chat-process-limit.spec.ts e2e/flows/chat-progress.spec.ts e2e/flows/chat-remote-start.spec.ts e2e/flows/chat-remote.spec.ts e2e/flows/chat-start.spec.ts e2e/flows/chat-terminal-handover.spec.ts e2e/flows/chat-touch.spec.ts",
+    "exit_code": 0,
+    "tests_run": 81,
+    "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\chat-links-images-commands\\.shipwright\\runs\\iterate-2026-12-22-chat-links-images-commands\\surface_verification.log",
+    "timestamp": "2026-12-22T12:46:36.079Z",
+    "attempts": 1
+  }
+}

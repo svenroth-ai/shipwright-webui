@@ -11,9 +11,9 @@ const css = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "..", 
 
 describe("composer measures", () => {
   // @covers FR-01.86
-  it("the send button is 32 px and 44 px on touch", () => {
+  it("the send button is 32 px, with a 44 px hit area on touch", () => {
     expect(css).toMatch(/\.chat-send, \.chat-stop \{[^}]*min-width: 32px; height: 32px;/);
-    expect(css).toMatch(/@media \(max-width: 640px\), \(pointer: coarse\) \{[\s\S]*\.chat-send, \.chat-stop \{ min-width: 44px; height: 44px; \}/);
+    expect(css).toMatch(/\.chat-send::after[^}]*height: 44px;/);
   });
 
   // @covers FR-01.86
@@ -44,5 +44,19 @@ describe("round 3: menus keep off the viewport edge, the Remote Control row is c
     const side = readFileSync(resolve(here, "..", "..", "styles", "mission-sidebar.css"), "utf8");
     expect(side).toMatch(/\.env-row:has\(\.sw-switch\) \{ align-items: center; \}/);
     expect(side).toMatch(/\.env-v:has\(> \.sw-switch\) \{ display: flex; align-items: center;/);
+  });
+});
+
+describe("the live block above the message field (O-7, O-8)", () => {
+  // @covers FR-01.86
+  it("the status line is 12 px like the commands and the time follows the step; the block has one border and one font size", () => {
+    expect(css).toMatch(/\.chat-working \{[^}]*font-size: 12px;/);
+    expect(css).toMatch(/\.chat-status-main \{[^}]*flex: 0 1 auto;/);
+    expect(css).toMatch(/\.chat-status-time \{[^}]*flex-shrink: 0;/);
+    const live = /\.chat-live \{[^}]*\}/.exec(css)?.[0] ?? "";
+    expect(live).toMatch(/font-size: 12px;/);
+    expect(live.match(/border-top: 1px solid/g)).toHaveLength(1);
+    expect(/\.chat-running \{[^}]*\}/.exec(css)?.[0] ?? "").not.toMatch(/border/);
+    expect(css).toMatch(/\.chat-live\[data-empty\] \{ padding: 0; border-top: 0; \}/);
   });
 });

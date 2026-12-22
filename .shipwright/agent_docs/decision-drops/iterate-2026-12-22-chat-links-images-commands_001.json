@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-22-chat-links-images-commands",
+  "date": "2026-12-22",
+  "section": "Iterate - feature: chat links, images after reload, more commands",
+  "title": "Chat shows links and reloaded images, reaches a resting task from the phone on an explicit act, and takes its models from Claude Code",
+  "context": "After unit 2 the chat showed web addresses as grey text, lost image previews on reload, offered four fewer commands than Claude Code, could not be reached from the phone while resting, and felt oversized on a tablet.",
+  "decision": "Web links are rendered by one shared component. Images are read through a guarded route that answers every refusal with the same bodyless 404. A resting chat connects for Remote Control only on a switch or on Connect now. The model menu comes from the list the CLI reports. One live block above the message field carries the status line and the running agent.",
+  "consequences": "The image route is a new read surface under the chat guard. The model list is kept in memory per server run, with a fixed fallback until the CLI has reported one. Composer controls paint at mouse size on touch and keep a 44 px hit area.",
+  "rationale": "Connecting only on an explicit act keeps a setting from starting a Claude process for every task that is merely opened.",
+  "rejected": "Starting a process for every wanted chat when it is shown (process limit, cost); serving images through the file route (broader path surface); a hardcoded model list (stale on each Claude release).",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": ".shipwright/planning/iterate/2026-12-22-chat-links-images-commands.md",
+  "kind": "decision",
+  "supersedes_none": true
+}

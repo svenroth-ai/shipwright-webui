@@ -43,6 +43,12 @@ export function pickToMakeRoom(entries: Iterable<RoomEntry>, self: string, limit
   return { kind: "end", taskId: oldest.taskId };
 }
 
+/** For a start that must never end another chat: throws `too_many_chats` unless a place is free. */
+export function requireRoom(entries: Iterable<RoomEntry>, self: string, limit: number): void {
+  const v = pickToMakeRoom(entries, self, limit);
+  if (v.kind !== "enough") throw new ChatRefusal("too_many_chats", "no place is free for another chat");
+}
+
 /** Ends one resting chat through `end` when the limit is reached; throws `too_many_chats` when every chat works. Never async: the caller registers its start right after. */
 export function makeRoom(entries: Iterable<RoomEntry>, self: string, limit: number, end: (taskId: string) => void): void {
   const verdict = pickToMakeRoom(entries, self, limit);
