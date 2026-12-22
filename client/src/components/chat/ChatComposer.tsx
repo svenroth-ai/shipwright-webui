@@ -68,15 +68,18 @@ export function ChatComposer({ draft, meta, commands = [], ready, sending, onSen
 
   const listId = `${useId()}-cmds`;
   const slash = useSlashSuggest(draft.text, commands);
+  /** The composition itself is tracked: open between compositionstart and compositionend, and the commit Enter WebKit sends in the same event turn right after compositionend (isComposing already false). A bare key code 229 holds nothing back. */
+  const comp = useRef({ open: false, justEnded: false });
+  const resetComp = (): void => { comp.current.open = false; comp.current.justEnded = false; }; // a composition that lost its compositionend (blur, text set from code) must not hold Enter back
   const pick = (c: ChatCommand): void => {
+    resetComp();
     draft.setText(pickedText(c));
     area.current?.focus();
   };
 
-  /** The composition itself is tracked: open between compositionstart and compositionend, and the commit Enter WebKit sends in the same event turn right after compositionend (isComposing already false). A bare key code 229 holds nothing back. */
-  const comp = useRef({ open: false, justEnded: false });
   const composing = (e: KeyboardEvent<HTMLTextAreaElement>): boolean => e.nativeEvent.isComposing || comp.current.open || comp.current.justEnded;
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>): void => {
+    if (!e.nativeEvent.isComposing && e.keyCode !== 229) comp.current.open = false; // a plain key proves the composition is over
     // The list's keys come first, on every kind of pointer, and never while the input method is composing (E-14).
     if (slash.open && !composing(e)) {
       const chosen = slash.matches[slash.active];
@@ -86,7 +89,7 @@ export function ChatComposer({ draft, meta, commands = [], ready, sending, onSen
     }
     if (e.key !== "Enter" || e.shiftKey || composing(e) || !enterSends) return;
     e.preventDefault();
-    if (canSend) onSend();
+    if (canSend) { resetComp(); onSend(); }
   };
   const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>): void => {
     const images = Array.from(e.clipboardData?.files ?? []).filter((f) => f.type.startsWith("image/"));
@@ -125,6 +128,7 @@ export function ChatComposer({ draft, meta, commands = [], ready, sending, onSen
             enterKeyHint={enterSends ? "send" : "enter"}
             onChange={(e) => draft.setText(e.target.value)}
             onKeyDown={onKeyDown}
+            onBlur={resetComp}
             onCompositionStart={() => { comp.current.open = true; }}
             onCompositionEnd={() => { comp.current.open = false; comp.current.justEnded = true; setTimeout(() => { comp.current.justEnded = false; }, 0); }}
             onPaste={onPaste}
@@ -144,7 +148,7 @@ export function ChatComposer({ draft, meta, commands = [], ready, sending, onSen
                 {starting && canCancelStart ? <span className="chat-stop-text">Cancel start</span> : <Square size={14} aria-hidden="true" />}
               </button>
             )}
-            <button type="button" className="chat-send" disabled={!canSend} onClick={onSend} aria-label="Send" aria-busy={sending} data-testid="chat-send"><ArrowUp size={20} aria-hidden="true" /></button>
+            <button type="button" className="chat-send" disabled={!canSend} onClick={() => { resetComp(); onSend(); }} aria-label="Send" aria-busy={sending} data-testid="chat-send"><ArrowUp size={20} aria-hidden="true" /></button>
           </div>
         </div>
         <div className="chat-bar">

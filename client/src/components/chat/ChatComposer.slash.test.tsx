@@ -139,7 +139,7 @@ describe("picking (AC-3, E-14)", () => {
     render(<Harness onSend={vi.fn()} />);
     type("/co");
     fireEvent.compositionStart(input());
-    key("Enter");
+    key("Enter", { isComposing: true });
     fireEvent.compositionEnd(input());
     key("Enter");
     expect(input().value).toBe("/co");

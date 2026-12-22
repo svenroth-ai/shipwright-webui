@@ -206,12 +206,32 @@ describe("Enter on each kind of screen (O-4)", () => {
     const h = run(false, false);
     const field = screen.getByTestId("chat-input");
     fireEvent.compositionStart(field);
-    fireEvent.keyDown(field, { key: "Enter" });
+    fireEvent.keyDown(field, { key: "Enter", isComposing: true }); // a real browser marks a key during composition
     expect(h.onSend).not.toHaveBeenCalled();
     fireEvent.compositionEnd(field);
     fireEvent.keyDown(field, { key: "Enter" }); // WebKit: the commit Enter in the same event turn, isComposing already false
     expect(h.onSend).not.toHaveBeenCalled();
     await new Promise((r) => setTimeout(r, 5));
+    enter();
+    expect(h.onSend).toHaveBeenCalledTimes(1);
+  });
+
+  // @covers FR-01.86
+  it("a composition that lost its compositionend (blur) does not hold Enter back", () => {
+    const h = run(false, false);
+    const field = screen.getByTestId("chat-input");
+    fireEvent.compositionStart(field);
+    fireEvent.blur(field);
+    enter();
+    expect(h.onSend).toHaveBeenCalledTimes(1);
+  });
+
+  // @covers FR-01.86
+  it("a composition that lost its compositionend ends at the next plain key (not composing, not 229)", () => {
+    const h = run(false, false);
+    const field = screen.getByTestId("chat-input");
+    fireEvent.compositionStart(field);
+    fireEvent.keyDown(field, { key: "a" });
     enter();
     expect(h.onSend).toHaveBeenCalledTimes(1);
   });
