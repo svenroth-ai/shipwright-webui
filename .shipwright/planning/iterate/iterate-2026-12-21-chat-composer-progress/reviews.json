@@ -33,27 +33,145 @@
     },
     "code": {
       "review_type": "code",
-      "status": "pending",
+      "status": "completed",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-22T06:54:09.045102+00:00",
       "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "a1d09c1e4eb1fb0823a494995366459b7649703b",
+      "reviewer_notes": "misfit verdicts:\nclient/e2e/flows/chat-remote.spec.ts::switch on connects and shows the link; a message from the phone is labelled; switch off::FR-01.86=accept\nclient/src/components/chat/ChatActivity.task.test.tsx::shows the CLI's own text instead of the fixed line, and the fixed line without one::FR-01.86=accept\nclient/src/components/chat/ChatCards.test.tsx::names the running step while it runs::FR-01.86=accept\nclient/src/components/chat/ChatComposer.test.tsx::renders no microphone button where the browser has no speech recognition::FR-01.86=accept\nclient/src/components/chat/ChatComposer.test.tsx::row 1 holds the text field with stop and send at its right end; row 2 holds plus, microphone, model, mode::FR-01.86=accept\nclient/src/components/chat/ChatComposer.test.tsx::with support the first use shows the privacy note, dictated text lands in the field, a blocked notice can be dismissed::FR-01.86=accept\nclient/src/components/chat/chatToolSummary.test.ts::names the current st […truncated]",
+      "payload_sha256": "0a938ef7f3132f45c63ce8988b2fcb0f45736ea86facbbb631f864c8d008a511",
+      "payload_reviewed_commit": "a1d09c1e4eb1fb0823a494995366459b7649703b",
+      "misfit_verdicts": [
+        {
+          "kind": "verdict",
+          "scope": "client/e2e/flows/chat-remote.spec.ts::switch on connects and shows the link; a message from the phone is labelled; switch off::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/src/components/chat/ChatActivity.task.test.tsx::shows the CLI's own text instead of the fixed line, and the fixed line without one::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/src/components/chat/ChatCards.test.tsx::names the running step while it runs::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/src/components/chat/ChatComposer.test.tsx::renders no microphone button where the browser has no speech recognition::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/src/components/chat/ChatComposer.test.tsx::row 1 holds the text field with stop and send at its right end; row 2 holds plus, microphone, model, mode::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/src/components/chat/ChatComposer.test.tsx::with support the first use shows the privacy note, dictated text lands in the field, a blocked notice can be dismissed::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/src/components/chat/chatToolSummary.test.ts::names the current step while it runs::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/src/components/chat/useChatSpeech.test.tsx::a blocked microphone sets the notice; it can be dismissed and clears itself::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/src/components/chat/useChatSpeech.test.tsx::is unsupported without the browser API or outside a secure context (no button is rendered)::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/src/components/chat/useChatSpeech.test.tsx::the first use shows the privacy note, confirming it starts and remembers; the second use starts at once::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/src/components/external/mission/RemoteControlRow.test.tsx::a failure says why, in the row's own words, and the chat is not blamed::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/src/components/external/mission/RemoteControlRow.test.tsx::a failure that may still be live says so and offers Switch off, which writes enabled:false (C-1)::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/src/components/external/mission/RemoteControlRow.test.tsx::no link for connecting, off or waiting, and none for an address that fails the rule::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/src/components/external/mission/RemoteControlRow.test.tsx::the link opens claude.ai in a new tab with noopener, only while connected::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/src/components/external/mission/RemoteControlRow.test.tsx::the switch sends the new wish and shows the answer::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/src/lib/chatRemoteApi.test.ts::GET reads the view and drops an address that fails the rule::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/src/lib/chatRemoteApi.test.ts::accepts https and the host exactly claude.ai, nothing else::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/chat/chat-remote-routes.test.ts::answers state, url and canSwitch, and creates no chat entry and reads no file::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/chat/chat-remote.test.ts::accepts only https and the host exactly claude.ai, without credentials::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/chat/chat-remote.test.ts::the address never appears in anything the store hands out besides `url`::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/chat/chat-session.safety.test.ts::a status line without a mode is still ignored::FR-01.86",
+          "reason_code": "accept"
+        }
+      ]
     },
     "doubt": {
       "review_type": "doubt",
-      "status": "pending",
+      "status": "completed",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-22T06:54:09.266712+00:00",
       "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "recorded_by": "doubt-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "a1d09c1e4eb1fb0823a494995366459b7649703b",
+      "payload_sha256": "dbc56d4b25da02840e1f69870449889e18be19912f7496e5cd1b2451a09342ae",
+      "payload_reviewed_commit": "a1d09c1e4eb1fb0823a494995366459b7649703b"
     },
     "external_code": {
       "review_type": "external_code",
@@ -110,15 +228,113 @@
     },
     "spec": {
       "review_type": "spec",
-      "status": "pending",
+      "status": "completed",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-22T06:54:07.783136+00:00",
       "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "a1d09c1e4eb1fb0823a494995366459b7649703b",
+      "ac_verdicts": [
+        {
+          "ac": "FR-01.86.AC22",
+          "verdict": "matches",
+          "diff_location": "client/src/components/chat/ChatComposer.tsx:154",
+          "reason": "The microphone button, useChatSpeech (hook and test deleted) and the blocked and privacy notices are all removed, so dictation is no longer provided.",
+          "weakens": false
+        },
+        {
+          "ac": "FR-01.86.AC69",
+          "verdict": "matches",
+          "diff_location": "client/src/styles/chat.css:132",
+          "reason": "No microphone; plus stays a 20 px icon in a 32 px chat-icon-btn; send and stop are 32 px and 44 px under the touch media query; the pills and Deny/Allow are unchanged.",
+          "weakens": false
+        },
+        {
+          "ac": "FR-01.86.AC85",
+          "verdict": "matches",
+          "diff_location": "client/src/components/external/mission/RemoteControlRow.tsx:33",
+          "reason": "Switching on shows the target position, disabled and aria-busy, while the request is pending, then on; the link is removed; the route keeps the task a chat.",
+          "weakens": false
+        },
+        {
+          "ac": "FR-01.86.AC88",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-remote.ts:265",
+          "reason": "Switch-off is pending (busy) until confirmed, then off; after an exit with the wish kept the state is waiting, on is true, and the row's single note line reads 'Connects with your next message'.",
+          "weakens": false
+        },
+        {
+          "ac": "FR-01.86.AC90",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-remote.ts:86",
+          "reason": "settingSaved clears own wishes and sends on or off to every live process whose actual state disagrees; attach uses the stored setting for later spawns; the default stays false.",
+          "weakens": false
+        },
+        {
+          "ac": "FR-01.86.AC94",
+          "verdict": "matches",
+          "diff_location": "client/src/components/chat/chatLiveStep.ts:14",
+          "reason": "One status line names the running foreground tool through liveToolLine ('Run npm test'), thinking or the activity text, is replaced rather than stacked, and is cut with nowrap and an ellipsis.",
+          "weakens": false
+        },
+        {
+          "ac": "item-7",
+          "verdict": "matches",
+          "diff_location": "client/src/components/settings/TaskViewSettingRows.tsx:72",
+          "reason": "Both the info-panel row and the setting render input.sw-switch role=switch, the same sliding switch the other settings use.",
+          "weakens": false
+        },
+        {
+          "ac": "item-8",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-remote.ts:129",
+          "reason": "set() records a per-task wish that beats the setting and is cleared only by settingSaved, which the route calls only when the persisted value changes.",
+          "weakens": false
+        },
+        {
+          "ac": "item-9",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-session-status.ts:28",
+          "reason": "compacting sits in the meta, is included in the snapshot after a reload, and the status line shows 'Compacting the conversation' until it is cleared.",
+          "weakens": false
+        },
+        {
+          "ac": "item-10",
+          "verdict": "matches",
+          "diff_location": "client/src/components/chat/ChatStatusLine.tsx:806",
+          "reason": "A turning sign plus the elapsed time from the server's turnStartedAt, corrected by serverNow, so a reload keeps counting; the animation applies only under prefers-reduced-motion: no-preference.",
+          "weakens": false
+        },
+        {
+          "ac": "item-11",
+          "verdict": "matches",
+          "diff_location": "client/src/components/chat/chatModelMode.ts:959",
+          "reason": "Each menu entry uses modelLabel on the id the CLI resolved for its alias, the same function the pill uses; Default stays as it is.",
+          "weakens": false
+        },
+        {
+          "ac": "item-12",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-remote.ts:124",
+          "reason": "on is true for failed with mayBeLive (timed-out or refused switch-off, or a connected line), and the row says 'May still be on. Switch it off again.'",
+          "weakens": false
+        },
+        {
+          "ac": "item-13",
+          "verdict": "matches",
+          "diff_location": "client/src/components/settings/TaskViewSettingRows.tsx:75",
+          "reason": "The help text states that switching also changes chats running now and chats switched by hand.",
+          "weakens": false
+        }
+      ],
+      "payload_sha256": "eed7f5f6a542afa3df78dd1403bcf4dd1466788acfdcd7f448933cb4cff61078",
+      "payload_reviewed_commit": "a1d09c1e4eb1fb0823a494995366459b7649703b"
     },
     "plan_internal": {
       "review_type": "plan_internal",
