@@ -113,7 +113,7 @@ async function startClientProxy(clientPort, serverPort) {
     // teardown from escaping as an unhandled Node error.
     void error;
   };
-  const upstreamHeaders = (headers, proto) => ({
+  const upstreamHeaders = (headers, proto, remoteAddress) => ({
     ...headers,
     host: `127.0.0.1:${serverPort}`,
     // Mirrors the '/api' proxy in client/vite.config.ts (FR-01.31): Host is rewritten to the server (changeOrigin) and the browser-facing host is
@@ -121,6 +121,9 @@ async function startClientProxy(clientPort, serverPort) {
     "x-forwarded-host": headers.host,
     // http-proxy `xfwd` adds the scheme: "http" on a plain request, "ws" on an upgrade (the server maps ws to http); the connection here is never TLS.
     "x-forwarded-proto": proto,
+    // http-proxy `xfwd` also sets X-Forwarded-For to the socket address, appended to a client-sent chain. Without it the server's locality check (core/request-locality.ts) treats every
+    // proxied request as remote, so the tree hides ignored files by default.
+    "x-forwarded-for": headers["x-forwarded-for"] ? `${headers["x-forwarded-for"]},${remoteAddress}` : remoteAddress,
   });
   const client = http.createServer((request, response) => {
     const upstream = http.request({
@@ -128,7 +131,7 @@ async function startClientProxy(clientPort, serverPort) {
       port: serverPort,
       method: request.method,
       path: request.url,
-      headers: upstreamHeaders(request.headers, "http"),
+      headers: upstreamHeaders(request.headers, "http", request.socket.remoteAddress),
     }, (upstreamResponse) => {
       response.writeHead(upstreamResponse.statusCode ?? 502, upstreamResponse.headers);
       upstreamResponse.pipe(response);
@@ -146,7 +149,7 @@ async function startClientProxy(clientPort, serverPort) {
       port: serverPort,
       method: request.method,
       path: request.url,
-      headers: upstreamHeaders(request.headers, "ws"),
+      headers: upstreamHeaders(request.headers, "ws", request.socket.remoteAddress),
     });
     // A terminal route may deliberately reject an upgrade (for example a
     // missing cwd in the reconnect-outage probe). `upgrade` does not fire for
