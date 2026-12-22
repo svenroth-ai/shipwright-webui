@@ -55,7 +55,7 @@ import {
 import { TaskCardPhaseBadge } from "./TaskCardPhaseBadge";
 import { TaskStateBadge } from "./TaskStateBadge";
 import { LaunchOrOpenTerminal } from "./LaunchOrOpenTerminal";
-import { taskPrimaryAction } from "./useTaskActions";
+import { taskPrimaryAction, useTaskShownAsChat } from "./useTaskActions";
 import { ConfirmDeleteDialog } from "./ConfirmDeleteDialog";
 import { useDoneGuard } from "./useDoneGuard";
 import { menuLayer } from "../../lib/menuLayer";
@@ -245,7 +245,7 @@ function SortableTh({
 function TaskListRow({ task }: { task: ExternalTask }) {
   const navigate = useNavigate();
   const done = useDoneGuard();
-  const primary = taskPrimaryAction(task);
+  const primary = taskPrimaryAction(task, useTaskShownAsChat(task));
   const deleteMut = useDeleteExternalTask();
   const [confirmDelete, setConfirmDelete] = useState(false);
 
