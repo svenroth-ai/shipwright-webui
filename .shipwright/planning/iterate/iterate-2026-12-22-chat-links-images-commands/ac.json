@@ -97,6 +97,14 @@
    "files": [
     "client/src/components/chat/ChatChips.tsx"
    ]
+  },
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.86",
+   "new_text": "Given the info panel of a task on a touch device, when its Environment section is shown, then the Remote Control switch and the buttons that switch the view look the same size as with a mouse, sit on one line with their label, and each still reacts to a touch within 44 pixels.",
+   "files": [
+    "client/src/styles/mission-sidebar.css"
+   ]
   }
  ]
 }
