@@ -2,7 +2,7 @@
   "answers": [
     {
       "item": 0,
-      "question_sha256": "sha256:606ad1bae28f62d8bfe8c033edf9ca5612dbd16737e588248f563938793fbf71",
+      "question_sha256": "sha256:b0f7c530564c993286bff5c1562ab79a3588dd2a1479facf97c9fabe4d14261e",
       "choice": "yes",
       "text": "",
       "options": {
@@ -17,7 +17,7 @@
         }
       },
       "via": "operator",
-      "signature": "250acbdab322cfed01f3f04fbfa8889868282eb37937cccbbb2da08a56d6ebcc"
+      "signature": "445b915bf9201023427573ed4454c8a26676d82c16ab410b2d148885fea7ecae"
     },
     {
       "item": 1,

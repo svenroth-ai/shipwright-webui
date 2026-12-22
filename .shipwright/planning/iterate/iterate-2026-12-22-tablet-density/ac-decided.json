@@ -5,7 +5,7 @@
       "kind": "change",
       "owner_fr": "FR-01.38",
       "old_text": "Given a touch device, when a person taps a button, tab, menu entry or field, then it can be hit within an area of at least 44 by 44 pixels.",
-      "new_text": "Given a touch device, when a person taps a button, tab, menu entry or field, then it can be hit within an area of at least 44 by 44 pixels; on a tablet the rows of the file tree are the exception: each row is 32 pixels high and the whole row is its touch area.",
+      "new_text": "Given a touch device, when a person taps a button, tab, menu entry or field, then it can be hit within an area of at least 44 by 44 pixels; on a tablet the rows of the file tree, the output rows of the info panel and the artifact rows are the exception: each row is 32 pixels high and the whole row is its touch area.",
       "files": [
         "client/src/styles/touch-tablet.css"
       ],
@@ -199,19 +199,26 @@
   },
   "run_id": "iterate-2026-12-22-tablet-density",
   "bind_id": "iterate-2026-12-22-tablet-density",
-  "exemption_check": "tested against the current diff (15 file(s), 7 not observable)",
+  "exemption_check": "tested against the current diff (30 file(s), 15 not observable)",
   "surface": {
     "observable": true,
     "files": [
+      "client/e2e/flows/tablet-density.spec.ts",
+      "client/e2e/helpers/touch-area.ts",
+      "client/playwright.config.ts",
+      "client/src/components/chat/ChatComposer.tsx",
       "client/src/components/chat/chatComposer.css.test.ts",
       "client/src/index.css",
       "client/src/layouts/MainLayout.tsx",
       "client/src/lib/iosViewport.test.ts",
       "client/src/lib/iosViewport.ts",
+      "client/src/lib/tabletScope.test.ts",
+      "client/src/lib/tabletScope.ts",
       "client/src/styles/chat.css",
       "client/src/styles/touch-tablet.css",
-      "client/src/styles/touch-tablet.test.ts"
+      "client/src/styles/touch-tablet.test.ts",
+      "client/src/styles/touch.css"
     ],
-    "ignored": 7
+    "ignored": 15
   }
 }
