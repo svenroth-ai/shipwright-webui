@@ -13,7 +13,8 @@ import { ChatManager } from "./chat-manager.js";
 import { harness, sendAs } from "./chat-test-deps.js";
 
 const file = () => liveRecordFile(mkdtempSync(path.join(os.tmpdir(), "chat-live-")), 3847);
-const on = { wish: true, own: null };
+const on = { wish: true, mode: "default", model: null, pid: null, procStart: null };
+const chatsOf = (at: string) => new ChatLiveRecord(at).snapshot().chats;
 
 function setup(graceMs = 20) {
   vi.spyOn(console, "log").mockImplementation(() => undefined);
@@ -21,9 +22,9 @@ function setup(graceMs = 20) {
   const at = file();
   const record = new ChatLiveRecord(at);
   const mgr = new ChatManager(h.deps);
-  mgr.lifecycle.use(record, graceMs);
+  mgr.lifecycle.use(record, { graceMs });
   /** What a freshly started server would read. */
-  const stored = async () => { await record.flush(); return Object.fromEntries(new ChatLiveRecord(at).readAll()); };
+  const stored = async () => { await record.flush(); return Object.fromEntries(Object.entries(chatsOf(at)).map(([id, c]) => [id, c.wish])); };
   const say = () => sendAs(mgr, "t1", { type: "send", text: "hi" });
   return { h, at, record, mgr, stored, say };
 }
@@ -33,33 +34,37 @@ describe("the file", () => {
     const at = file();
     expect(path.basename(at)).toBe("chat-live-3847.json");
     const a = new ChatLiveRecord(at);
-    a.add("t1", { wish: true, own: null });
-    a.add("t2", { wish: false, own: false });
-    a.setWish("t2", { wish: true, own: true });
-    a.setWish("t9", on); // not recorded: a wish change adds nothing
-    a.add("t3", on);
+    a.put("t1", on);
+    a.put("t2", { ...on, wish: false });
+    a.patch("t2", { wish: true, mode: "plan", pid: 7, procStart: "s" });
+    a.patch("t9", { wish: true }); // not recorded: a change adds nothing
+    a.put("t3", on);
     a.remove("t3");
+    a.setChoices({ t2: true });
+    a.setRounds([1, 2]);
     await a.flush();
-    expect(Object.fromEntries(new ChatLiveRecord(at).readAll())).toEqual({ t1: { wish: true, own: null }, t2: { wish: true, own: true } });
+    const read = new ChatLiveRecord(at).snapshot();
+    expect(read.chats).toEqual({ t1: on, t2: { wish: true, mode: "plan", model: null, pid: 7, procStart: "s" } });
+    expect(read).toMatchObject({ choices: { t2: true }, rounds: [1, 2] });
   });
 
-  it.each(["", "{torn", "[]", "null", '{"schemaVersion":2,"chats":{"t1":{"wish":true,"own":null}}}', '{"schemaVersion":1,"chats":[1]}', '{"schemaVersion":1,"chats":{"t1":{"wish":"yes","own":null}}}'])("reads %j as empty and can be written again", async (text) => { // @covers FR-01.86
+  it.each(["", "{torn", "[]", "null", '{"schemaVersion":2,"chats":{"t1":{"wish":true}}}', '{"schemaVersion":1,"chats":[1]}', '{"schemaVersion":1,"chats":{"t1":{"wish":"yes"}}}'])("reads %j as empty and can be written again", async (text) => { // @covers FR-01.86
     const at = file();
     writeFileSync(at, text);
     const r = new ChatLiveRecord(at);
-    expect(r.readAll().size).toBe(0);
-    r.add("t1", on);
+    expect(r.snapshot().chats).toEqual({});
+    r.put("t1", on);
     await r.flush();
-    expect([...new ChatLiveRecord(at).readAll().keys()]).toEqual(["t1"]);
+    expect(Object.keys(chatsOf(at))).toEqual(["t1"]);
   });
 
   it("a missing file reads as empty, and a failed write is logged and breaks nothing", async () => { // @covers FR-01.86
     const at = file();
-    expect(new ChatLiveRecord(at).readAll().size).toBe(0);
+    expect(chatsOf(at)).toEqual({});
     writeFileSync(at + ".blocker", "");
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const r = new ChatLiveRecord(path.join(at + ".blocker", "x.json"));
-    expect(() => r.add("t1", on)).not.toThrow();
+    expect(() => r.put("t1", on)).not.toThrow();
     await r.flush();
     expect(warn).toHaveBeenCalled();
     warn.mockRestore();
@@ -70,13 +75,13 @@ describe("what the manager writes", () => {
   it("adds a started chat with its wish and follows a change of it", async () => { // @covers FR-01.86
     const s = setup();
     await s.say();
-    expect(await s.stored()).toEqual({ t1: { wish: false, own: null } });
+    expect(await s.stored()).toEqual({ t1: false });
     s.mgr.remote.set("t1", true);
-    expect(await s.stored()).toEqual({ t1: { wish: true, own: true } });
+    expect(await s.stored()).toEqual({ t1: true });
     s.mgr.remote.settingSaved(false); // clears every own choice
-    expect(await s.stored()).toEqual({ t1: { wish: false, own: null } });
+    expect(await s.stored()).toEqual({ t1: false });
     s.mgr.remote.settingSaved(true);
-    expect(await s.stored()).toEqual({ t1: { wish: true, own: null } });
+    expect(await s.stored()).toEqual({ t1: true });
     s.mgr.killAll();
   });
 

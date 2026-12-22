@@ -50,7 +50,7 @@ export class ChatManager {
 
   constructor(private readonly deps: ChatDeps) {
     this.remote = new ChatRemote(() => deps.now());
-    this.lifecycle = new ChatLifecycle((id) => this.remote.wishOf(id));
+    this.lifecycle = new ChatLifecycle((id) => this.remote.wishOf(id), () => this.remote.choices());
     this.remote.onWishChange = () => this.lifecycle.wishesChanged();
     this.ownExit = new OwnExitLedger(deps);
     this.child = childCallbacks({ now: () => deps.now(), remote: this.remote, lifecycle: this.lifecycle, recordExit: (id) => this.ownExit.record(id), kill: (e) => this.kill(e), discard: (e) => this.discard(e) });
@@ -115,6 +115,7 @@ export class ChatManager {
     let e = this.entries.get(taskId);
     if (!e) {
       e = newEntry(this.deps, this.memory, taskId, () => this.hints.itemOf(taskId));
+      this.lifecycle.applyRestored(taskId, e.session); // mode and model from before a restart
       this.entries.set(taskId, e);
     }
     return e;
@@ -240,7 +241,7 @@ export class ChatManager {
       const setting = await this.deps.taskView().catch(() => undefined);
       if (!settingAllowsChat(setting)) throw new ChatRefusal("chat_disabled", "chat is switched off in the settings");
       if (taskViewOf(setting, this.deps.getTask(e.taskId)) !== "chat") throw new ChatRefusal("task_view_terminal", "this task is switched to the terminal");
-      launchChild({ deps: this.deps, remote: this.remote, hints: this.hints, ...this.child, started: (x) => this.lifecycle.started(x, opts.cause ?? "message") }, e, plan);
+      launchChild({ deps: this.deps, remote: this.remote, hints: this.hints, ...this.child, started: (x, spawned) => this.lifecycle.started(x, opts.cause ?? "message", spawned) }, e, plan);
     } catch (err) {
       if (!e.proc || e.proc.hasExited) {
         if (wasEnded) e.session.end(priorReason ?? "process_ended");

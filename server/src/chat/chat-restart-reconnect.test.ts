@@ -3,78 +3,16 @@
  * (FR-01.86, iterate-2026-12-22-chat-stays-reachable, R-2 to R-4). A restart is modelled as: one manager writes the record and
  * shuts down, a second one with a fresh reader of the same file plans and runs the reconnect.
  */
-import { mkdtempSync } from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { SESSION_BUSY_MS } from "./chat-checks.js";
-import { ChatLiveRecord, liveRecordFile } from "./chat-live-record.js";
 import { ChatManager } from "./chat-manager.js";
-import { planReconnect } from "./chat-restart-reconnect.js";
-import { harness, makeTask, sendAs, type Harness } from "./chat-test-deps.js";
+import { after, answerInitialize, before, captureLog, finish, pause, recordOf, uuidOf, world } from "./chat-reconnect-test-deps.js";
+import { sendAs } from "./chat-test-deps.js";
 
-let out: string[] = [];
-beforeEach(() => {
-  out = [];
-  vi.restoreAllMocks();
-  vi.spyOn(console, "log").mockImplementation((...a: unknown[]) => void out.push(a.map(String).join(" ")));
-});
-const skipped = () => out.filter((l) => l.includes("not reconnected")).map((l) => JSON.parse(l) as { taskId: string; reason: string });
-const pause = (ms = 40) => new Promise((r) => setTimeout(r, ms));
-const uuidOf = (i: number) => `${String(i).padStart(8, "0")}-2222-4333-8444-555555555555`;
-
-/** A harness with `ids` as tasks, each with an earlier conversation that nobody has written to for an hour. */
-function world(...ids: string[]) {
-  const h = harness();
-  h.state.sessionMtime = h.state.clock - 3_600_000;
-  h.tasks.clear();
-  ids.forEach((id, i) => h.tasks.set(id, makeTask({ taskId: id, sessionUuid: uuidOf(i + 1) }, h.cwd)));
-  const at = liveRecordFile(mkdtempSync(path.join(os.tmpdir(), "chat-reconnect-")), 3847);
-  return { h, at };
-}
-
-/** The server before the restart: every listed chat runs, with Remote Control switched by hand or not at all. */
-async function before(h: Harness, at: string, chats: Record<string, boolean | null>, setting = false) {
-  const mgr = new ChatManager(h.deps);
-  const record = new ChatLiveRecord(at);
-  mgr.lifecycle.use(record);
-  mgr.remote.noteSetting(setting);
-  for (const [id, own] of Object.entries(chats)) {
-    await sendAs(mgr, id, { type: "send", text: "hi" });
-    if (own !== null) mgr.remote.set(id, own);
-  }
-  await record.flush();
-  mgr.killAll();
-  await record.flush();
-  return h.children.length;
-}
-
-/** The server after it: a new manager, a fresh reader of the record. */
-function after(h: Harness, at: string, setting = false) {
-  const mgr = new ChatManager(h.deps);
-  const record = new ChatLiveRecord(at);
-  mgr.lifecycle.use(record);
-  const run = planReconnect(mgr, record, h.deps, async () => mgr.remote.noteSetting(setting));
-  const stored = async () => { await record.flush(); return [...new ChatLiveRecord(at).readAll().keys()].sort(); };
-  return { mgr, run, stored };
-}
-
-const answerInitialize = (h: Harness, i: number) => {
-  const child = h.children[i]!;
-  const req = child.sentAll.find((m) => (m.request as { subtype?: string } | undefined)?.subtype === "initialize")!;
-  child.line({ type: "control_response", response: { subtype: "success", request_id: req.request_id, response: { commands: [] } } });
-};
-/** Answers every new child until the run is done. */
-async function finish(h: Harness, from: number, run: Promise<void>) {
-  let done = false;
-  void run.then(() => { done = true; });
-  const answered = new Set<number>();
-  while (!done) {
-    for (let i = from; i < h.children.length; i++) if (!answered.has(i)) { answered.add(i); answerInitialize(h, i); }
-    await pause(20);
-  }
-}
+let log: ReturnType<typeof captureLog>;
+beforeEach(() => { log = captureLog(); });
+const skipped = () => log.of("not reconnected") as unknown as { taskId: string; reason: string }[];
 
 describe("reconnect after a restart", () => {
   it("resumes a chat that ran with Remote Control on, without a message, as resting", async () => { // @covers FR-01.86
@@ -87,7 +25,7 @@ describe("reconnect after a restart", () => {
     expect(h.children[n]!.sent.map((m) => m.type)).toEqual(["control_request"]); // Remote Control only: no user message, no turn
     expect(s.mgr.sessionOf("t1")!.meta().status).toBe("idle");
     expect(s.mgr.sessionOf("t1")!.items.filter((i) => i.kind === "user")).toEqual([]);
-    expect(out.some((l) => l.includes('"cause":"restart"'))).toBe(true);
+    expect(log.lines.some((l) => l.includes('"cause":"restart"'))).toBe(true);
     expect(await s.stored()).toEqual(["t1"]);
   });
 
@@ -114,7 +52,7 @@ describe("reconnect after a restart", () => {
   it("does not bring back a chat that had ended before the restart", async () => { // @covers FR-01.86
     const { h, at } = world("t1");
     const mgr = new ChatManager(h.deps);
-    const record = new ChatLiveRecord(at);
+    const record = recordOf(h, at);
     mgr.lifecycle.use(record);
     mgr.remote.noteSetting(true);
     await sendAs(mgr, "t1", { type: "send", text: "hi" });
@@ -175,8 +113,8 @@ describe("reconnect after a restart", () => {
 
   it("waits until a session file written just before the restart is quiet", async () => { // @covers FR-01.86
     const { h, at } = world("t1");
+    h.deps.now = () => Date.now(); // real time on both sides of the restart
     const n = await before(h, at, { t1: null }, true);
-    h.deps.now = () => Date.now();
     h.state.sessionMtime = Date.now() - SESSION_BUSY_MS + 200;
     const s = after(h, at, true);
     const done = s.run();

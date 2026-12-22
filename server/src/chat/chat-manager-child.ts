@@ -30,6 +30,7 @@ export function childCallbacks(p: ChildPorts): ChildCallbacks {
       if (p.remote.handle(e.taskId, ev)) return; // Remote Control's lines never reach the reducer, and never count as activity (R-3, R-5)
       e.lastActivity = p.now();
       const signal = e.session.feed(ev);
+      p.lifecycle.sync(e); // a confirmed mode or model goes into the record
       if (signal) {
         e.session.end(signal.fatal, signal.detail);
         p.lifecycle.ended(e, signal.fatal);

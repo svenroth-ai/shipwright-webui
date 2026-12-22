@@ -61,10 +61,14 @@ export class ChatRemote {
     this.onWishChange();
   }
 
-  /** What the task wants: its own choice (null: none), and the effective wish. */
-  wishOf(taskId: string): { wish: boolean; own: boolean | null } {
-    const r = this.recs.get(taskId);
-    return { wish: this.wanted(r), own: r?.wish ?? null };
+  /** The effective wish of a task: its own choice if it made one, else the setting. */
+  wishOf(taskId: string): boolean {
+    return this.wanted(this.recs.get(taskId));
+  }
+
+  /** The chats that made a choice of their own. */
+  choices(): Record<string, boolean> {
+    return Object.fromEntries(Array.from(this.recs).flatMap(([id, r]) => (r.wish === null ? [] : [[id, r.wish]])));
   }
 
   private wanted(r: Rec | undefined): boolean {
@@ -243,6 +247,7 @@ export class ChatRemote {
     const r = this.recs.get(taskId);
     if (r?.wish !== false) this.recs.delete(taskId);
     else this.keepOff(r);
+    this.onWishChange();
   }
 
   /** An explicit switch-off of THIS task outlives the chat: the setting must not switch it on again at the next spawn (D-4). */
@@ -256,6 +261,7 @@ export class ChatRemote {
       if (r.wish !== false) this.recs.delete(id);
       else { this.keepOff(r); r.write = null; }
     }
+    this.onWishChange();
   }
 
   /** The reaper's sweep: a request that stays unanswered fails (R-5); no timer per task. */

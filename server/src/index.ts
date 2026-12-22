@@ -823,6 +823,7 @@ if (isMainModule) {
         const hardCap = setTimeout(() => process.exit(0), 3000);
         hardCap.unref();
         try {
+          await chat.flushRecord(1_000); // FR-01.86: a stop right before the shutdown must not come back
           await scrollbackStore.shutdown(2000);
         } catch (err) {
           console.warn(

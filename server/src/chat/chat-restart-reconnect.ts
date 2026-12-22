@@ -1,36 +1,62 @@
 /*
  * chat-restart-reconnect.ts — after a server start, the chats that were running with Remote Control on connect again without a
- * message (FR-01.86, iterate-2026-12-22-chat-stays-reachable, R-2 to R-4).
- *
- * Only what the record of running chats holds (chat-live-record.ts), so never a chat that had ended before; only through
- * `startForRemote` (same gates, an earlier conversation, never another chat stopped for it, never beside a terminal); at most two
- * starting at once; one attempt each. The CLI wrote its session file up to the restart, so a chat waits until that file has been
- * quiet for the time the "open in another terminal" gate asks for: the gate stays as it is, and a file that is still written
- * to after that is refused like anywhere else.
+ * message (FR-01.86, iterate-2026-12-22-chat-stays-reachable, R-2 to R-4). The one start of a `claude` process that no user act
+ * triggers, so it is bounded:
+ *   - only what the record holds (chat-live-record.ts): never a chat that had ended before, never with the wish off;
+ *   - not when the record is older than the idle limit, nor after three rounds within ten minutes (skipped once);
+ *   - never a session that a live process holds (its registration, or the earlier child by pid and start time);
+ *   - only through `startForRemote` (same gates, an earlier conversation, no other chat stopped, never beside a terminal);
+ *   - two starting at once, one attempt each.
+ * The CLI wrote its session file up to the restart, so a chat waits until that file has been quiet for the time the "open in
+ * another terminal" gate asks for; the gate itself is unchanged. The log holds counts, task ids and codes of a fixed list.
  */
+import { processStartTime } from "../core/process-start-time.js";
+import { defaultIsPidAlive, liveSessionPid } from "../core/session-info/remote-control.js";
 import { SESSION_BUSY_MS } from "./chat-checks.js";
 import type { ChatDeps } from "./chat-deps.js";
-import type { ChatLiveRecord } from "./chat-live-record.js";
+import type { ChatLiveRecord, LiveChat } from "./chat-live-record.js";
 import type { ChatManager } from "./chat-manager.js";
 import { SETTLE_FALLBACK_MS } from "./chat-remote-start.js";
+import { isChatMode } from "./chat-types.js";
 
 export const RECONNECT_CONCURRENCY = 2;
+export const LOOP_ROUNDS = 3;
+export const LOOP_WINDOW_MS = 10 * 60_000;
 const SETTLE_POLL_MS = 100;
 /** Past the quiet window by a little: the gate compares strictly. */
 const QUIET_MARGIN_MS = 250;
+/** What a log line may give as a reason; anything else is "error". */
+const REASONS = new Set(["no_conversation", "remote_off", "session_held_by_process", "orphan_process_alive", "task_not_found", "task_done", "task_view_terminal", "chat_disabled", "codex_task", "assistant_task", "terminal_session_running", "session_maybe_live_elsewhere", "too_many_chats", "view_switching", "cli_not_found", "chat_cli_unsupported", "spawn_failed", "start_cancelled", "folder_not_trusted", "task_cwd_unresolvable"]);
+
+export interface ReconnectProbes {
+  /** The pid of a live Claude process registered on the session id, else null. */
+  sessionHolder(sessionUuid: string): Promise<number | null>;
+  isPidAlive(pid: number): boolean;
+  processStart(pid: number): Promise<string | null>;
+}
+
+const realProbes: ReconnectProbes = { sessionHolder: (uuid) => liveSessionPid(uuid), isPidAlive: defaultIsPidAlive, processStart: processStartTime };
 
 type Manager = Pick<ChatManager, "remote" | "lifecycle" | "isLive" | "sessionOf" | "startForRemote">;
-type Deps = Pick<ChatDeps, "getTask" | "findSession" | "now">;
+type Deps = Pick<ChatDeps, "getTask" | "findSession" | "now" | "idleMs">;
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => { setTimeout(resolve, ms).unref?.(); });
-
-const skipped = (taskId: string, reason: string): void => console.log(JSON.stringify({ level: "info", message: "chat not reconnected after restart", taskId, reason }));
+const log = (message: string, fields: Record<string, unknown>): void => console.log(JSON.stringify({ level: "info", message, ...fields }));
 
 async function quietMs(deps: Deps, taskId: string): Promise<number> {
   const uuid = deps.getTask(taskId)?.sessionUuid;
   const found = uuid ? await deps.findSession(uuid).catch(() => null) : null;
   const left = found ? SESSION_BUSY_MS - (deps.now() - found.mtimeMs) : 0;
   return left > 0 ? Math.min(left, SESSION_BUSY_MS) + QUIET_MARGIN_MS : 0;
+}
+
+/** Why a live process forbids this start, or null. A pid that lives but whose start time cannot be read counts as the same one. */
+async function holder(deps: Deps, probes: ReconnectProbes, taskId: string, was: LiveChat): Promise<string | null> {
+  const uuid = deps.getTask(taskId)?.sessionUuid;
+  if (uuid && (await probes.sessionHolder(uuid)) !== null) return "session_held_by_process";
+  if (was.pid === null || was.procStart === null || !probes.isPidAlive(was.pid)) return null;
+  const start = await probes.processStart(was.pid);
+  return start === null || start === was.procStart ? "orphan_process_alive" : null;
 }
 
 /** The slot stays taken until the process has answered (or the settle fallback passed): a start is more than the spawn. */
@@ -41,48 +67,65 @@ async function settled(manager: Manager, taskId: string): Promise<void> {
   }
 }
 
-async function reconnect(manager: Manager, deps: Deps, taskId: string): Promise<void> {
+async function reconnect(manager: Manager, deps: Deps, probes: ReconnectProbes, taskId: string, was: LiveChat): Promise<void> {
+  const refuse = (code: string): void => {
+    if (manager.isLive(taskId)) return; // a message or "Connect now" started it meanwhile: its entry is that process's
+    log("chat not reconnected after restart", { taskId, reason: REASONS.has(code) ? code : "error" });
+    manager.lifecycle.dropCandidate(taskId);
+  };
+  if (manager.isLive(taskId)) return;
+  const held = await holder(deps, probes, taskId, was).catch(() => "error");
+  if (manager.isLive(taskId) || manager.lifecycle.isForgotten(taskId)) return;
+  if (held !== null) return refuse(held);
   let reason = "error";
   const ok = await manager.startForRemote(taskId, { cause: "restart", refused: (code) => { reason = code; } }).catch(() => false);
   if (ok) return settled(manager, taskId);
-  if (manager.isLive(taskId)) return;
-  skipped(taskId, reason);
-  manager.lifecycle.forget(taskId);
+  refuse(reason);
 }
 
 /**
- * Reads the record NOW, before the server takes requests: the chats' own choices go back into the Remote Control store, so a
- * switch-off made while one waits still wins. Nothing is written yet (a server that then fails to get its port leaves the file
- * alone). The returned function drops the entries with the wish off and starts the rest; call it once the server listens.
- * `ready` settles when the setting has been read.
+ * Reads the record NOW, before the server takes requests: each chat's own choice goes back into the Remote Control store (so a
+ * switch-off made while one waits still wins) and each recorded chat gets its mode and model back, `default` when the record
+ * holds no valid mode. Nothing is written yet (a server that then fails to get its port leaves the file alone). The returned
+ * function does the rest; call it once the server listens. `ready` settles when the setting has been read.
  */
-export function planReconnect(manager: Manager, record: ChatLiveRecord, deps: Deps, ready: () => Promise<unknown>): () => Promise<void> {
-  const waiting: string[] = [];
-  const off: string[] = [];
-  for (const [taskId, w] of record.readAll()) {
-    if (!w.wish) {
-      off.push(taskId);
-      continue;
-    }
-    if (w.own !== null) manager.remote.set(taskId, w.own);
-    waiting.push(taskId);
-  }
+export function planReconnect(manager: Manager, record: ChatLiveRecord, deps: Deps, ready: () => Promise<unknown>, probes: ReconnectProbes = realProbes): () => Promise<void> {
+  const was = record.snapshot();
+  const chats = Object.entries(was.chats);
+  const tooOld = chats.length > 0 && deps.now() - was.aliveAt > deps.idleMs;
+  for (const [taskId, on] of Object.entries(was.choices)) manager.remote.set(taskId, on);
+  for (const [taskId, c] of chats) manager.lifecycle.restore(taskId, { mode: isChatMode(c.mode) ? c.mode : "default", model: c.model });
+  manager.lifecycle.use(record);
+  let pending = true;
   return async () => {
-    for (const taskId of off.splice(0)) {
-      if (manager.isLive(taskId)) continue; // started by a message meanwhile: that start recorded it afresh
-      skipped(taskId, "remote_off");
-      record.remove(taskId);
+    if (!pending) return;
+    pending = false;
+    const skip = record.unreadable ? "record_unreadable" : tooOld ? "record_too_old" : null;
+    const wanted = chats.filter(([id, c]) => was.choices[id] ?? c.wish);
+    const recent = was.rounds.filter((t) => deps.now() - t < LOOP_WINDOW_MS);
+    const looping = skip === null && wanted.length > 0 && recent.length >= LOOP_ROUNDS;
+    const skipped = skip ?? (looping ? "reconnect_loop_guard" : null);
+    log("chat reconnect at start", { entries: chats.length, ...(skipped ? { skipped } : {}) });
+    if (looping) record.setRounds([]); // skipped once: the next start tries again
+    if (skipped !== null) return void chats.forEach(([id]) => manager.lifecycle.dropCandidate(id));
+    for (const [taskId, c] of chats) {
+      if (was.choices[taskId] ?? c.wish) continue;
+      if (manager.isLive(taskId)) continue;
+      log("chat not reconnected after restart", { taskId, reason: "remote_off" });
+      manager.lifecycle.dropCandidate(taskId);
     }
-    if (waiting.length === 0) return;
+    if (wanted.length === 0) return;
+    record.setRounds([...recent, deps.now()]);
+    await manager.lifecycle.flush(2_000); // on disk before the first start: a crash it causes is counted
     await ready().catch(() => undefined);
     let free = RECONNECT_CONCURRENCY;
     const queue: (() => void)[] = [];
-    await Promise.all(waiting.splice(0).map(async (taskId) => {
+    await Promise.all(wanted.map(async ([taskId, c]) => {
       await sleep(await quietMs(deps, taskId));
       if (free > 0) free--;
       else await new Promise<void>((resolve) => queue.push(resolve));
       try {
-        if (!manager.lifecycle.isClosed && !manager.lifecycle.isForgotten(taskId)) await reconnect(manager, deps, taskId);
+        if (!manager.lifecycle.isClosed && !manager.lifecycle.isForgotten(taskId)) await reconnect(manager, deps, probes, taskId, c);
       } finally {
         const next = queue.shift();
         if (next) next();
