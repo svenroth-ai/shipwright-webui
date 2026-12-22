@@ -93,11 +93,13 @@ describe("a session file that is written again while the chat waits", () => {
     const n = await before(h, at, { t1: null }, true);
     h.state.sessionMtime = h.state.clock;
     let slept = 0;
-    const sleep = async (ms: number) => { slept += ms; h.state.clock += ms; h.state.sessionMtime = h.state.clock; };
+    let longest = 0;
+    const sleep = async (ms: number) => { longest = Math.max(longest, ms); slept += ms; h.state.clock += ms; h.state.sessionMtime = h.state.clock; };
     await after(h, at, true, { sleep }).run();
     expect(h.children).toHaveLength(n);
     expect(slept).toBeGreaterThanOrEqual(2 * 60_000);
     expect(slept).toBeLessThanOrEqual(6 * 60_000);
+    expect(longest).toBeLessThanOrEqual(5_000);
     expect(log.of("not reconnected")).toMatchObject([{ reason: "session_maybe_live_elsewhere" }]);
   });
 });

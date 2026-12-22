@@ -33,7 +33,7 @@ describe("a registration or a record that cannot be taken at face value", () => 
     ["the file's own start is in milliseconds", "1766397600000", "none", T9, true, 0],
     ["the probed start has another shape", T1, "none", "2000", true, 0],
     ["the file has no start", null, T1, T9, true, 0],
-    ["the recorded child's start differs, no comparable file field", "900", "1000", "2000", false, 1],
+    ["the recorded child's start differs, no comparable file field", "900", "1000", "2000", false, 0],
     ["another pid than the recorded child's, no comparable file field", "900", "none", "2000", false, 0],
     ["the start time cannot be read", T1, "1000", null, true, 0],
   ] as const)("a registration when %s", async (_n, inFile, recorded, current, comparable, starts) => { // @covers FR-01.86

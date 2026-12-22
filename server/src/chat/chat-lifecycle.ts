@@ -133,7 +133,9 @@ export class ChatLifecycle {
 
   /** A chat the reconnect could not start: its entry goes, unless it got a process meanwhile. */
   dropCandidate(taskId: string): void {
-    if (!this.closed && !this.live.has(taskId)) this.record?.remove(taskId);
+    if (this.live.has(taskId)) return;
+    this.restored.delete(taskId); // a later message starts with the Settings default
+    if (!this.closed) this.record?.remove(taskId);
   }
 
   isForgotten(taskId: string): boolean {
@@ -152,11 +154,13 @@ export class ChatLifecycle {
     }
   }
 
-  /** Waits for the queued writes, at most `limitMs` (the server's shutdown). */
-  async flush(limitMs: number): Promise<void> {
+  /** Waits for the queued writes, at most `limitMs`; true when the record is on disk. */
+  async flush(limitMs: number): Promise<boolean> {
+    if (!this.record) return true;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    await Promise.race([this.record?.flush(), new Promise<void>((resolve) => { timer = setTimeout(resolve, limitMs); })]);
+    const written = await Promise.race([this.record.flush(), new Promise<boolean>((resolve) => { timer = setTimeout(() => resolve(false), limitMs); })]);
     clearTimeout(timer);
+    return written;
   }
 
   /** The server is going away: from here on the record stays as it is. */

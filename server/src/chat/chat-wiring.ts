@@ -58,7 +58,7 @@ export function idleLimitMs(env: NodeJS.ProcessEnv): number {
   return Number.isFinite(n) && n > 0 ? n : DEFAULT_CHAT_IDLE_TIMEOUT_MS;
 }
 
-export function wireChat(w: ChatWiringDeps): ChatManager & { reconnectAfterRestart(): Promise<void>; flushRecord(limitMs: number): Promise<void> } {
+export function wireChat(w: ChatWiringDeps): ChatManager & { reconnectAfterRestart(): Promise<void>; flushRecord(limitMs: number): Promise<unknown> } {
   const env = w.env ?? process.env;
   // Every read of the setting by the chat side also notes it for the pty create gate, which needs it synchronously (R-16).
   let remoteStore: { noteSetting(on: boolean): void } | undefined; // the manager's, once built

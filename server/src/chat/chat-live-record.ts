@@ -169,12 +169,14 @@ export class ChatLiveRecord {
     this.write();
   }
 
-  /** Settles when every write queued so far is done (or has failed); one that failed is tried once more. */
-  async flush(): Promise<void> {
+  /** Settles when every write queued so far is done (or has failed); one that failed is tried once more. True: on disk. */
+  async flush(): Promise<boolean> {
     await this.tail;
-    if (!this.dirty || this.held) return;
-    this.write();
-    await this.tail;
+    if (this.dirty && !this.held) {
+      this.write();
+      await this.tail;
+    }
+    return !this.dirty;
   }
 
   private change(fn: (s: LiveState) => void): void {
