@@ -183,8 +183,8 @@ function SourceFields<T extends Session>({ label, value, set, projects, sessions
   );
 }
 
-export function ObservationSourceFields({ value, set, assistant, watcherFolders, historyReady = false }: {
-  value: ObservationSources; set: (value: ObservationSources) => void; assistant?: string; watcherFolders?: WatcherReadFolders; historyReady?: boolean;
+export function ObservationSourceFields({ value, set, assistant, watcherFolders, historyReady = false, onHistoryPending }: {
+  value: ObservationSources; set: (value: ObservationSources) => void; assistant?: string; watcherFolders?: WatcherReadFolders; historyReady?: boolean; onHistoryPending?: (pending: boolean) => void;
 }) {
   const [search, setSearch] = useState("");
   const [session, setSession] = useState<string>();
@@ -240,7 +240,7 @@ export function ObservationSourceFields({ value, set, assistant, watcherFolders,
         </div>
       </div>
       {olderLookup && <HistoryLookupFallback lookup={olderLookup} found={exactMatches.length > 0} open={setHistoryLookup} />}
-      {catalog.isFetching && <p role="status">Checking available sources…</p>}
+      {catalog.isFetching && <p role="status">{session ? "Checking this session ID…" : "Checking available sources…"}</p>}
       <div className="org-actions">
         <button type="button" className="btn-outline btn-row-level" disabled={catalog.isFetching}
           onClick={() => void catalog.refresh()}>Refresh sessions</button>
@@ -255,7 +255,7 @@ export function ObservationSourceFields({ value, set, assistant, watcherFolders,
         sessions={current?.claude ?? []} idOf={(session) => session.sessionId} />
       <SourceFields label="Codex" historyReady={historyReady} value={value.codex} {...preferences("codex")} set={(codex) => updateSource({ ...value, codex }, "codex")} projects={current?.projects ?? []} labels={labels}
         sessions={current?.codex ?? []} idOf={(session) => session.threadId} />
-      {historyReady && assistant !== undefined && <ObservationHistoryFields value={value} set={set} scope={{ assistant }} seed={historyLookup}
+      {historyReady && assistant !== undefined && <ObservationHistoryFields value={value} set={set} scope={{ assistant }} seed={historyLookup} onPending={onHistoryPending}
         projects={new Map((current?.projects ?? []).map((project) => [project, labels.get(project)?.name ?? project]))} />}
     </div>
   );

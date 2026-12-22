@@ -16,14 +16,15 @@ afterEach(() => vi.unstubAllGlobals());
 
 function setup(initial: ObservationSources) {
   const change = vi.fn();
+  const onPending = vi.fn();
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   function Form() {
     const [value, set] = useState(initial);
-    return <ObservationHistoryFields {...fields} value={value} set={(next) => { change(next); set(next); }} />;
+    return <ObservationHistoryFields {...fields} onPending={onPending} value={value} set={(next) => { change(next); set(next); }} />;
   }
   render(<QueryClientProvider client={cache}><Form /></QueryClientProvider>);
   fireEvent.click(screen.getByText("Older sessions and start times"));
-  return { change };
+  return { change, onPending };
 }
 
 function querySource(client: "claude" | "codex", id: string) {
@@ -99,5 +100,20 @@ it("carries the ID to a fresh scoped lookup and asks for a client when the list 
   expect(screen.getByRole("button", { name: "Check this project" })).toBeDisabled();
   expect(screen.queryByLabelText("Session label (optional)")).toBeNull();
   expect(fetch).not.toHaveBeenCalled();
+  expect(change).not.toHaveBeenCalled();
+});
+
+it("flags a tentative start and discards it without changing the saved window", () => {
+  const { change, onPending } = setup({
+    claude: { mode: "sessions", sessions: [{ sessionId: claude, project, history: { start: { kind: "now" } } }] },
+    codex: { mode: "none" },
+  });
+  const common = screen.getByLabelText("Start for selected sessions");
+  fireEvent.change(common, { target: { value: "all" } });
+  expect(onPending).toHaveBeenLastCalledWith(true);
+  expect(change).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Keep current start" }));
+  expect(common).toHaveValue("now");
+  expect(onPending).toHaveBeenLastCalledWith(false);
   expect(change).not.toHaveBeenCalled();
 });
