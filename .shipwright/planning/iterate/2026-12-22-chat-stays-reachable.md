@@ -104,3 +104,9 @@ Server vitest for record, reconnect, idle limit, log lines, version verdict. Bro
 - **Verdicts:** glm and openai: findings without a reject.
 - **Accepted and built:** full-state writes with pending reconnect entries kept (openai 1, 2; glm 1); record changes tied to the process instance (openai 3; glm 3); the effective wish and the chat's own choice are stored separately and only a real own choice is restored (openai 4; glm 4); reconnect runs after the port is bound and the chat engine is ready (openai 5); allowlisted reason codes in the reconnect log (openai 6); one line at start with the number of entries read (glm 5).
 - **Disclosed:** chats restarted together reach the idle limit together (glm 6).
+
+## External Code Review
+- **Reviewed commit:** `c4c78ade5`. **Verdicts:** openai revise, glm revise.
+- **Accepted and fixed in `46820142d`:** a live registration on a reused process id keeps blocking the reconnect unless its own start time proves it stale (openai, high); mode and model are restored only for chats that are eligible to reconnect, and the staged values are cleared when a chat is dropped (openai, medium); the unattended starts run only after the round was written durably, otherwise the round is skipped with `round_not_recorded` and the entries are kept (openai, medium); `flush` returns at once when no record is attached (glm, low); the reconnect call logs one line with a code when it fails (glm, low); the quiet wait is re-measured in short steps (glm, low).
+- **Rejected:** "the regression-guard and architecture notes are missing" (openai, glm). Both notes exist in this branch (`.shipwright/agent_docs/regression_guards.md`, `architecture.md`); the review diff was limited to `server/src`, `client/src` and `client/e2e`, so the reviewers could not see them.
+- **Confirmation:** spec, code and doubt review passed again at `46820142d` without findings.
