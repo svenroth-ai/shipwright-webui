@@ -21,7 +21,7 @@ function boot(view: "chat" | "terminal" | undefined = "chat", over: object = {})
   const policy: TrustedOriginPolicy = { mode: "loopback", isAllowed: (o) => o?.startsWith("http://127.0.0.1") ?? false, isOwnOrigin: (o) => o.startsWith("http://127.0.0.1"), describe: () => "t" };
   const app = new Hono();
   app.use("/api/chat/*", createChatGuard({ policy, audit: () => {}, taskView: async () => view }));
-  mountRemoteRoutes(app, { remote: manager.remote, deps: h.deps, start: (id) => manager.startForRemote(id), canConnect: (id) => manager.canConnect(id) });
+  mountRemoteRoutes(app, { remote: manager.remote, deps: h.deps, start: (id) => manager.startForRemote(id), canConnect: (id) => manager.canConnect(id), stopStarted: (id) => { manager.endRemoteOnlyStart(id); } });
   const get = (id = "t1", headers: Record<string, string> = HEAD) => app.request(`/api/chat/${id}/remote`, { headers });
   const post = (body: unknown, id = "t1", headers: Record<string, string> = HEAD, withLength = true) => {
     const text = typeof body === "string" ? body : JSON.stringify(body);

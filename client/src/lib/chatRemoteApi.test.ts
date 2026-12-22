@@ -28,4 +28,12 @@ describe("wire wrappers", () => {
     await expect(fetchChatRemote("t1")).rejects.toMatchObject({ status: 409, code: "task_view_terminal" });
     await expect(fetchChatRemote("t1")).rejects.toBeInstanceOf(ChatRemoteHttpError);
   });
+
+  it("'connect' posts { connect: true } and no enabled field", async () => { // @covers FR-01.86
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ state: "connecting" }), { status: 200, headers: { "content-type": "application/json" } }));
+    vi.stubGlobal("fetch", fetchMock);
+    await setChatRemote("t1", "connect");
+    const init = (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1];
+    expect(init.body).toBe('{"connect":true}');
+  });
 });

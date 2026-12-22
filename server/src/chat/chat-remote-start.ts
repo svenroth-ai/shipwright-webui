@@ -25,15 +25,24 @@ export async function startForRemote(p: RemoteStartPorts): Promise<boolean> {
   const had = e.proc !== null && !e.proc.hasExited;
   // Armed BEFORE the spawn writes `initialize`: an answer that beats `ensure()` is not lost (it only counts while the chat is starting).
   const settling = had ? null : armSettle(e);
+  if (!had) e.remoteStart = { baseline: null };
   try {
     await p.ensure();
   } catch {
     settling?.cancel();
+    e.remoteStart = undefined;
     p.tidy();
     return false;
   }
   settling?.bind(e.proc);
+  if (e.remoteStart) e.remoteStart.baseline = userCount(e);
   return true;
+}
+
+/** Was the entry's process started only for Remote Control, with no user message since? (Switching Remote Control off then ends it.) */
+export function startedOnlyForRemote(e: Entry): boolean {
+  const r = e.remoteStart;
+  return r !== undefined && (r.baseline === null || r.baseline === userCount(e));
 }
 
 const userCount = (e: Entry): number => e.session.items.filter((i) => i.kind === "user").length;

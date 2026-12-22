@@ -54,5 +54,6 @@ async function call(taskId: string, init?: RequestInit): Promise<RemoteView> {
 
 export const fetchChatRemote = (taskId: string): Promise<RemoteView> => call(taskId);
 
-export const setChatRemote = (taskId: string, enabled: boolean): Promise<RemoteView> =>
-  call(taskId, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled }) });
+/** `true` / `false` store the chat's own choice; `"connect"` ("Connect now") starts the connection of a wanted, resting chat and stores nothing. */
+export const setChatRemote = (taskId: string, change: boolean | "connect"): Promise<RemoteView> =>
+  call(taskId, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(change === "connect" ? { connect: true } : { enabled: change }) });

@@ -16,7 +16,7 @@ import { EndedHints } from "./chat-ended-hint.js";
 import { isLiveEntry, newEntry, writeLine, type Entry } from "./chat-manager-entry.js";
 import { finishStart } from "./chat-manager-start.js";
 import { launchChild } from "./chat-manager-launch.js";
-import { startForRemote } from "./chat-remote-start.js";
+import { startForRemote, startedOnlyForRemote } from "./chat-remote-start.js";
 import { ChatRemote } from "./chat-remote.js";
 import { OwnExitLedger } from "./chat-own-exit.js";
 import type { ChatDeps } from "./chat-deps.js";
@@ -165,6 +165,14 @@ export class ChatManager {
     return startForRemote({ entry: e, ensure: () => this.ensureProcess(e, { evict: false, needsConversation: true }), tidy: () => this.dropIfIdle(e) });
   }
 
+  /** Remote Control switched off: end a process that only a start without a message made (no user message since); a chat that has talked is left alone. */
+  endRemoteOnlyStart(taskId: string): boolean {
+    const e = this.entries.get(taskId);
+    if (!e || !startedOnlyForRemote(e) || !(e.starting || (e.proc && !e.proc.hasExited))) return false;
+    this.endTask(taskId, "stopped");
+    return true;
+  }
+
   /** Whether "Connect now" makes sense: no process, none starting, and an earlier conversation exists. Creates no entry. */
   async canConnect(taskId: string): Promise<boolean> {
     if (this.isLive(taskId)) return false;
@@ -254,6 +262,7 @@ export class ChatManager {
     this.remote.endTask(taskId, reason);
     const e = this.entries.get(taskId);
     if (!e) return;
+    e.remoteStart = undefined;
     e.session.end(reason, endText(reason));
     e.discardOnExit = true;
     this.closeSockets(e); // clients reconnect for a fresh snapshot instead of staying on a dying session

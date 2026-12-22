@@ -33,7 +33,7 @@ export function useChatRemote(taskId: string, active: boolean) {
     retry: (count, err) => !(err instanceof ChatRemoteHttpError && (err.status === 404 || err.status === 409)) && count < 2,
   });
   const mutation = useMutation({
-    mutationFn: (enabled: boolean) => setChatRemote(taskId, enabled),
+    mutationFn: (change: boolean | "connect") => setChatRemote(taskId, change),
     onSuccess: (view) => {
       qc.setQueryData(key(taskId), view);
       void qc.invalidateQueries({ queryKey: key(taskId) });
@@ -45,9 +45,11 @@ export function useChatRemote(taskId: string, active: boolean) {
     unavailable: query.error instanceof ChatRemoteHttpError && (query.error.status === 404 || query.error.status === 409),
     isError: query.isError,
     /** The position a request in flight asks for (the switch shows it, busy), else undefined. */
-    target: mutation.isPending ? mutation.variables : undefined,
+    target: mutation.isPending && typeof mutation.variables === "boolean" ? mutation.variables : undefined,
     pending: mutation.isPending,
     switchError: mutation.isError,
     setEnabled: (enabled: boolean) => mutation.mutate(enabled),
+    /** "Connect now": starts the connection without storing the chat's own choice. */
+    connect: () => mutation.mutate("connect"),
   };
 }

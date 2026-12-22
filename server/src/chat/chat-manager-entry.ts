@@ -28,6 +28,8 @@ export interface Entry {
   freshSpawn: boolean;
   /** The earlier conversation of the session: its read, retries and seeding (chat-history-retry.ts). A page's first snapshot waits for it, a start for a read in flight. */
   history: HistorySeeder;
+  /** Set while the process was started WITHOUT a message for Remote Control: the user-message count when that start finished (null while it is under way). */
+  remoteStart?: { baseline: number | null };
 }
 
 export const isLiveEntry = (e: Entry): boolean => e.starting !== null || (e.proc !== null && !e.proc.hasExited);

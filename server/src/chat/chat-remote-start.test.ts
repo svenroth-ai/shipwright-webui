@@ -234,10 +234,11 @@ describe("the Remote Control route", () => {
     const policy: TrustedOriginPolicy = { mode: "loopback", isAllowed: (o) => o?.startsWith("http://127.0.0.1") ?? false, isOwnOrigin: (o) => o.startsWith("http://127.0.0.1"), describe: () => "t" };
     const app = new Hono();
     app.use("/api/chat/*", createChatGuard({ policy, audit: () => {}, taskView: async () => "chat" }));
-    mountRemoteRoutes(app, { remote: mgr.remote, deps: h.deps, start: (id) => mgr.startForRemote(id), canConnect: (id) => mgr.canConnect(id) });
+    mountRemoteRoutes(app, { remote: mgr.remote, deps: h.deps, start: (id) => mgr.startForRemote(id), canConnect: (id) => mgr.canConnect(id), stopStarted: (id) => { mgr.endRemoteOnlyStart(id); } });
     const get = () => app.request("/api/chat/t1/remote", { headers: HEAD });
     const post = (enabled: boolean) => { const b = JSON.stringify({ enabled }); return app.request("/api/chat/t1/remote", { method: "POST", headers: { ...HEAD, "content-length": String(b.length) }, body: b }); };
-    return { h, mgr, get, post };
+    const postBody = (o: unknown) => { const b = JSON.stringify(o); return app.request("/api/chat/t1/remote", { method: "POST", headers: { ...HEAD, "content-length": String(b.length) }, body: b }); };
+    return { h, mgr, get, post, postBody };
   }
 
   // @covers FR-01.86
@@ -259,14 +260,47 @@ describe("the Remote Control route", () => {
   });
 
   // @covers FR-01.86
-  it("'Connect now' is the same call: it starts the chat that already wants Remote Control; no conversation: canConnect is false", async () => {
+  it("'Connect now' ({ connect: true }) starts the chat that already wants Remote Control and does not store the chat's own choice; no conversation: canConnect is false", async () => {
     const a = boot();
     a.mgr.remote.settingSaved(true);
-    await a.post(true);
+    const res = await a.postBody({ connect: true });
+    expect(res.status).toBe(200);
     expect(a.h.children).toHaveLength(1);
+    expect(((await res.json()) as { own: boolean }).own).toBe(false);
+    expect(a.mgr.remote.view("t1").own).toBe(false); // switching the global setting off later still switches this chat off
     const h = harness();
     const mgr = new ChatManager(h.deps);
     mgr.remote.set("t1", true);
     expect(await mgr.canConnect("t1")).toBe(false);
+  });
+
+  // @covers FR-01.86
+  it("the body is strict: exactly { enabled: boolean } or { connect: true }", async () => {
+    const { h, postBody } = boot();
+    for (const bad of [{}, [], null, { connect: false }, { connect: "yes" }, { connect: true, enabled: true }, { enabled: "yes" }, { enabled: true, x: 1 }, { other: 1 }]) {
+      expect((await postBody(bad)).status, JSON.stringify(bad)).toBe(400);
+    }
+    expect(h.children).toHaveLength(0);
+  });
+
+  // @covers FR-01.86
+  it("switching off ends a process that only the start without a message made, as a normal stop", async () => {
+    const { h, mgr, post } = boot();
+    await post(true);
+    expect(h.children).toHaveLength(1);
+    await post(false);
+    expect(h.children[0]!.killed).toBe(true);
+    expect(mgr.sessionOf("t1")?.meta().status ?? "ended").toBe("ended");
+  });
+
+  // @covers FR-01.86
+  it("switching off leaves a process alone that has had a user message since", async () => {
+    const { h, mgr, post } = boot();
+    await post(true);
+    answerInit(h);
+    await tick();
+    await sendAs(mgr, "t1", { type: "send", text: "hello" });
+    await post(false);
+    expect(h.children[0]!.killed).toBe(false);
   });
 });

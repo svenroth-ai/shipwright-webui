@@ -49,7 +49,7 @@ export function RemoteControlRow({ taskId, active }: { taskId: string; active: b
           {state === "waiting" && view?.canConnect === true && !busy ? (
             <>
               {" \u00b7 "}
-              <button type="button" className="env-rc-connect" data-testid="env-rc-connect" onClick={() => rc.setEnabled(true)}>Connect now</button>
+              <button type="button" className="env-rc-connect" data-testid="env-rc-connect" onClick={() => rc.connect()}>Connect now</button>
             </>
           ) : null}
         </p>

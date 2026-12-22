@@ -2,10 +2,11 @@
  * chat-remote-routes.ts — the HTTP surface of Remote Control (FR-01.86, R-2, R-6).
  *
  *   GET  /api/chat/:taskId/remote   { state, detail?, canSwitch, mayBeLive, on, pending, own, canConnect }
- *   POST /api/chat/:taskId/remote   body { enabled: boolean }; sets the wish, answers with the same shape
+ *   POST /api/chat/:taskId/remote   body { enabled: boolean } sets the wish, or { connect: true } starts the connection of a wanted, resting chat
+ *                                   WITHOUT storing the chat's own choice ("Connect now"); answers with the same shape
  *
  * Both sit behind the `/api/chat/*` guard (the setting says chat, the origin checks) and refuse like the socket does. They talk
- * to the Remote Control store directly. A switch-on (or "Connect now", the same call) for a chat with an earlier conversation and no process
+ * to the Remote Control store directly. A switch-on (or "Connect now") for a chat with an earlier conversation and no process
  * also starts the process without a message (chat-remote-start.ts, an explicit act only); any other case only stores the wish and connects
  * with the next message. `canConnect` tells the row it may offer "Connect now": wanted, no process, an earlier conversation.
  */
@@ -24,6 +25,8 @@ export interface ChatRemoteRoutesDeps {
   start: (taskId: string) => Promise<boolean>;
   /** An earlier conversation exists and no process runs. */
   canConnect: (taskId: string) => Promise<boolean>;
+  /** Switch-off: end a process that only the start without a message made (no user message since). */
+  stopStarted: (taskId: string) => void;
 }
 
 /** The largest POST body read; `{"enabled":true}` is 16 bytes. */
@@ -38,6 +41,17 @@ function refusalOf(d: ChatRemoteRoutesDeps["deps"], taskId: string): string | nu
   const ineligible = chatIneligibility(task, d.classifyAssistant);
   if (ineligible) return ineligible.code;
   return task.state === "done" ? "task_done" : null;
+}
+
+/** Exactly `{ enabled: boolean }` or `{ connect: true }`, nothing else; null for anything different. */
+function parseBody(body: unknown): { kind: "set"; enabled: boolean } | { kind: "connect" } | null {
+  if (typeof body !== "object" || body === null || Array.isArray(body)) return null;
+  const o = body as Record<string, unknown>;
+  const keys = Object.keys(o);
+  if (keys.length !== 1) return null;
+  if (keys[0] === "enabled" && typeof o.enabled === "boolean") return { kind: "set", enabled: o.enabled };
+  if (keys[0] === "connect" && o.connect === true) return { kind: "connect" };
+  return null;
 }
 
 export function mountRemoteRoutes(app: Hono, d: ChatRemoteRoutesDeps): void {
@@ -67,17 +81,23 @@ export function mountRemoteRoutes(app: Hono, d: ChatRemoteRoutesDeps): void {
     if (len > MAX_BODY_BYTES) return c.json({ error: "body_too_large" }, 413);
     const raw = await c.req.text().catch(() => "");
     if (raw.length > MAX_BODY_BYTES) return c.json({ error: "body_too_large" }, 413);
-    let enabled: unknown;
+    let body: unknown;
     try {
-      enabled = (JSON.parse(raw) as { enabled?: unknown } | null)?.enabled;
+      body = JSON.parse(raw);
     } catch {
       return c.json({ error: "invalid_body" }, 400);
     }
-    if (typeof enabled !== "boolean") return c.json({ error: "invalid_body", detail: "enabled must be true or false" }, 400);
+    const parsed = parseBody(body);
+    if (parsed === null) return c.json({ error: "invalid_body", detail: "send exactly { enabled: boolean } or { connect: true }" }, 400);
     const again = refuse(c, taskId); // the task may have been closed or switched to the terminal while the body was read
     if (again) return again;
-    const view = d.remote.set(taskId, enabled);
-    if (enabled && view.state === "waiting") await d.start(taskId).catch(() => false); // never throws to the user: a refusal leaves "Connects with your next message"
+    if (parsed.kind === "connect") {
+      if (d.remote.view(taskId).state === "waiting") await d.start(taskId).catch(() => false); // the chat's own choice is NOT stored
+      return c.json(await answer(taskId));
+    }
+    const view = d.remote.set(taskId, parsed.enabled);
+    if (parsed.enabled && view.state === "waiting") await d.start(taskId).catch(() => false); // never throws to the user: a refusal leaves "Connects with your next message"
+    if (!parsed.enabled) d.stopStarted(taskId);
     return c.json(await answer(taskId));
   });
 }
