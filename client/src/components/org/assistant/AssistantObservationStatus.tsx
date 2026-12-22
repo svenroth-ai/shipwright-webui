@@ -47,8 +47,16 @@ function HistoricalSessions({ sessions }: { sessions?: HistoricalSessionStatus[]
   if (!sessions?.length) return null;
   return <ul className="org-meta grid gap-2 border-t border-[var(--color-border)] pt-2 [overflow-wrap:anywhere]">
     {sessions.map((session, index) => <li key={session.label + index}>
-      <strong>{session.label}</strong> · {HISTORY_STATES[session.state]}
+      <strong>{session.label}</strong> · {session.problem ? LABELS[session.problem] : session.scanOnly && session.state === "ready" ? "scan completed" : HISTORY_STATES[session.state]}
       {session.lastAttemptAt && <> · <time dateTime={session.lastAttemptAt}>{new Date(session.lastAttemptAt).toLocaleString()}</time></>}
+      {session.coverage && <ul className="mt-1 grid gap-1">
+        <li>{session.coverage.direct} verified human inputs in the scan</li>
+        {session.coverage.outsideScope > 0 && <li>{session.coverage.outsideScope} in working folders outside this session’s permission. Use Recover a Codex session to check eligible folders.</li>}
+        {session.coverage.unverified > 0 && <li>Skipped for unproven authorship: {session.coverage.unverified}</li>}
+        {session.coverage.automatic > 0 && <li>Skipped as automatic or indirect: {session.coverage.automatic}</li>}
+        {session.coverage.excluded > 0 && <li>Skipped as empty or generated: {session.coverage.excluded}</li>}
+      </ul>}
+      {session.replay && typeof session.reviewed === "number" && <p>Re-reviewed inputs: {session.reviewed}{session.active && " · review in progress"}</p>}
     </li>)}
   </ul>;
 }

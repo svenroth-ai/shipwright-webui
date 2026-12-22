@@ -49,11 +49,24 @@ export interface HistoricalObservationStatus {
 
 export type ObservationWakeStatus = { at: string; state: "started" | "unconfirmed" | "refused"; problem?: "folder_untrusted" | "start_failed" };
 
+export type CodexObservationCoverage = {
+  direct: number;
+  outsideScope: number;
+  unverified: number;
+  automatic: number;
+  excluded: number;
+};
 export type HistoricalSessionStatus = {
   client: "claude" | "codex";
   label: string;
   state: keyof HistoricalObservationStatus;
   lastAttemptAt: string | null;
+  coverage?: CodexObservationCoverage;
+  problem?: NonNullable<ObservationSourceStatus["problem"]>;
+  replay?: true;
+  active?: boolean;
+  scanOnly?: boolean;
+  reviewed?: number;
 };
 
 type ObservationStatus = Record<"claude" | "codex", ObservationSourceStatus | null> & {

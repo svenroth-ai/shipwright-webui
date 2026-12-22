@@ -3,21 +3,28 @@ import { useOrgOnboardingStatus } from "../../hooks/useOrgOnboardingStatus";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { fetchObservationScope, postObservationScope, type ObservationSources } from "../../lib/assistantWizardApi";
 import { completeObservationChoice, NO_OBSERVATION, ObservationSourceFields } from "./ObservationSourceFields";
+import { CodexSessionRecovery } from "./CodexSessionRecovery";
 import { Sheet } from "./assistant/assistantBits";
 
 export function AssistantObservationScope({ id, stage, initialOpen = false }: { id: string; stage: string; initialOpen?: boolean }) {
-  const [open, setOpen] = useState(initialOpen);
+  const [panel, setPanel] = useState<"access" | "recovery" | null>(initialOpen ? "access" : null);
+  const open = panel !== null;
   const current = useQuery({ queryKey: ["org-observation-scope", id], queryFn: () => fetchObservationScope(id), enabled: open, retry: false });
   return (
     <Sheet title="Observation access" testId="assistant-observation-access">
       <div className={open ? "org-form lw-form-surface lw-task-form rounded-lg p-3" : "org-form"}>
-      {!open && <div className="org-actions"><button type="button" className="btn-outline btn-row-level" onClick={() => setOpen(true)}>Manage observation access</button></div>}
+      {!open && <div className="org-actions">
+        <button type="button" className="btn-outline btn-row-level" onClick={() => setPanel("access")}>Manage observation access</button>
+        <button type="button" className="btn-outline btn-row-level" onClick={() => setPanel("recovery")}>Recover a Codex session</button>
+      </div>}
       {open && current.isPending && <p role="status">Reading the assistant's access…</p>}
       {open && current.isError && <div className="org-actions"><p role="alert">Access could not be read.</p><button type="button" className="btn-outline btn-row-level" onClick={() => void current.refetch()}>Check again</button></div>}
       {open && current.data?.editable === false && <p>Restore this archived assistant before changing its observation access.</p>}
-      {open && !current.isError && current.data?.editable &&
-        <ScopeForm key={current.data.rev} id={id} stage={stage} rev={current.data.rev} current={current.data.sources} refresh={() => void current.refetch()} close={() => setOpen(false)} />}
-      {open && !current.data?.editable && <div className="org-actions"><button type="button" className="btn-outline btn-row-level" onClick={() => setOpen(false)}>Close</button></div>}
+      {panel === "recovery" && !current.isError && current.data?.editable && <CodexSessionRecovery id={id} sources={current.data.sources} revision={current.data.rev} />}
+      {panel === "access" && !current.isError && current.data?.editable &&
+        <ScopeForm key={current.data.rev} id={id} stage={stage} rev={current.data.rev} current={current.data.sources} refresh={() => void current.refetch()} close={() => setPanel(null)} />}
+      {open && (panel === "recovery" || !current.data?.editable) && <div className="org-actions"><button type="button"
+        className="btn-outline btn-row-level" onClick={() => setPanel(null)}>Close</button></div>}
       </div>
     </Sheet>
   );

@@ -211,6 +211,29 @@ describe("Leadwright setup through the private Tailscale HTTPS front", () => {
   });
 });
 
+it("checks operator identity and dispatches only an exact session recovery request", async () => { // @covers FR-01.71
+  const app = await fixture();
+  const session = "12345678-1234-4123-8123-123456789abc";
+  const url = "/api/org/assistants/watcher/codex-session/" + session;
+  const inspected = { result: "inspected", revision: 4, candidates: ["C:/Synthetic/Scratch"], selected: [],
+    incomplete: false, replayActive: false };
+  try {
+    app.runOperatorCli.mockResolvedValueOnce(ok({ session: { ...inspected, secret: "not part of the reply" } }));
+    expect((await app.call(url, { action: "inspect" }, { ...viaServe, "tailscale-user-login": "other@example.test" })).status).toBe(403);
+    expect((await app.call(url, { action: "replay", revision: 4 }, { ...viaServe, origin: "https://invalid.example" })).status).toBe(403);
+    expect((await app.call(url, { action: "replay", revision: 4, folders: ["C:/Synthetic"] })).status).toBe(400);
+    expect(app.runOperatorCli).not.toHaveBeenCalled();
+    expect(await app.call(url, { action: "inspect" })).toEqual({ status: 200, body: inspected, cache: "no-store" });
+    expect(app.runOperatorCli).toHaveBeenCalledWith("C:/lw", ["observation", "codex-session", session, "--assistant", "watcher"],
+      expect.objectContaining({ input: { codexSession: { action: "inspect" } },
+        requiredCommandUsage: "observation codex-session <session> --assistant <id> --stdin" }));
+    app.runOperatorCli.mockResolvedValueOnce({ kind: "transport_failed", code: "command_unsupported", reason: "older installation", outcomeUnknown: false });
+    expect((await app.call(url, { action: "replay", revision: 4 })).body).toEqual({ result: "unsupported" });
+  } finally {
+    app.close();
+  }
+});
+
 // Set this to the built, pinned Leadwright checkout on authorized paired runners.
 // Ordinary WebUI CI still covers the Serve guard and stored-state schema independently.
 const pairedCheckout = process.env.SHIPWRIGHT_TEST_BUILT_LEADWRIGHT;
@@ -248,7 +271,9 @@ it.skipIf(!pairedCheckout)("finds a moved source and reads the first real histor
       codexRow("session_meta", { id: session, cwd: project, timestamp: later, source: "vscode", cli_version: "0.171.0" }),
       codexRow("event_msg", { type: "task_started", turn_id: "t", turn_attribution: { turn_id: "t", turn_trigger: "user" } }),
       codexRow("turn_context", { turn_id: "t", cwd: project }),
-      codexRow("event_msg", { type: "user_message", message: "Synthetic input." }), "",
+      codexRow("event_msg", { type: "user_message", message: "Synthetic input." }),
+      codexRow("turn_context", { turn_id: "t", cwd: outside }),
+      codexRow("event_msg", { type: "user_message", message: "Synthetic scratch input." }), "",
     ].join("\n"));
     vi.stubEnv("CODEX_HOME", codex);
     vi.stubEnv("CLAUDE_CONFIG_DIR", claude);
@@ -276,6 +301,18 @@ it.skipIf(!pairedCheckout)("finds a moved source and reads the first real histor
     expect(await app.call(scope)).toMatchObject({ status: 200, body: { rev: 1, sources: sources("now") } });
     expect(await app.call(scope, { rev: 1, sources: sources("all") })).toMatchObject({ status: 200, body: { saved: true } });
     expect(await app.call(scope)).toMatchObject({ status: 200, body: { rev: 2, sources: sources("all") } });
+    const recovery = "/api/org/assistants/watcher/codex-session/" + session;
+    const inspection = await app.call(recovery, { action: "inspect" });
+    expect(inspection).toMatchObject({ status: 200, body: { result: "inspected", revision: 2, candidates: [expect.stringMatching(/scratch$/)] } });
+    const folders = (inspection.body as { candidates: string[] }).candidates;
+    expect(await app.call(recovery, { action: "save-folders", revision: 2, folders }))
+      .toMatchObject({ status: 200, body: { result: "saved", revision: 3 } });
+    expect(await app.call(recovery, { action: "replay", revision: 3 }))
+      .toMatchObject({ status: 200, body: { result: "queued", revision: 4 } });
+    const after = await app.call(scope);
+    expect(after).toMatchObject({ status: 200, body: { rev: 4, sources: sources("all") } });
+    expect(JSON.stringify(after.body)).not.toContain("supplemental");
+    expect(JSON.stringify(after.body)).not.toContain("replay");
     expect(await app.call("/api/org/org-chart")).toMatchObject({ status: 200 });
   } finally {
     app?.close();
