@@ -69,6 +69,15 @@ for (const [width, height, touch] of sizes) {
       await page.getByTestId("assistant-edit-save").click();
       await expect.poll(() => saves).toEqual([{ rev: 1, change: { watcherFocus: "Review customer benefits." } }]);
       expect(calls).toBe(2);
+      await page.getByTestId("edit-focus").click();
+      calls = 0;
+      await page.getByRole("button", { name: "Help me refine" }).click();
+      await page.getByLabel("Which edits matter most?").fill("Customer benefits");
+      await page.getByRole("button", { name: "Send answer" }).click();
+      await draft.fill("Notice concrete customer outcomes.");
+      expect(saves).toHaveLength(1);
+      await page.getByRole("button", { name: "Accept and save" }).click();
+      await expect.poll(() => saves[1]).toEqual({ rev: 1, change: { watcherFocus: "Notice concrete customer outcomes." } });
     });
 
     test("shows useful intent on arrival and checks the baseline only after explicit activation", { tag: ["@FR-01.71"] }, async ({ page }, info) => {

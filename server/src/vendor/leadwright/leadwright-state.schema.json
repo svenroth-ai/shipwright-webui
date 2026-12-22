@@ -613,6 +613,9 @@
               ],
               "additionalProperties": false
             },
+            "localObserver": {
+              "const": true
+            },
             "watcherFocus": {
               "type": "string",
               "maxLength": 500,
@@ -1361,6 +1364,9 @@
                 "codex"
               ],
               "additionalProperties": false
+            },
+            "localObserver": {
+              "const": true
             },
             "watcherFocus": {
               "type": "string",
