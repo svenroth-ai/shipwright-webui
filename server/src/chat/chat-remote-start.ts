@@ -22,7 +22,7 @@ export interface RemoteStartPorts {
 /** True when a process runs for the task after the call (started now, or already running or starting); false on any refusal. */
 export async function startForRemote(p: RemoteStartPorts): Promise<boolean> {
   const e = p.entry;
-  const had = e.proc !== null && !e.proc.hasExited;
+  const had = (e.proc !== null && !e.proc.hasExited) || e.starting !== null; // a start already under way (a message's, say) is not ours to arm or to end
   // Armed BEFORE the spawn writes `initialize`: an answer that beats `ensure()` is not lost (it only counts while the chat is starting).
   const settling = had ? null : armSettle(e);
   if (!had) e.remoteStart = { baseline: null };
@@ -42,7 +42,7 @@ export async function startForRemote(p: RemoteStartPorts): Promise<boolean> {
 /** Was the entry's process started only for Remote Control, with no user message since? (Switching Remote Control off then ends it.) */
 export function startedOnlyForRemote(e: Entry): boolean {
   const r = e.remoteStart;
-  return r !== undefined && (r.baseline === null || r.baseline === userCount(e));
+  return r !== undefined && (e.pendingSends ?? 0) === 0 && (r.baseline === null || r.baseline === userCount(e));
 }
 
 const userCount = (e: Entry): number => e.session.items.filter((i) => i.kind === "user").length;

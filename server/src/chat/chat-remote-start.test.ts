@@ -34,6 +34,46 @@ const status = (mgr: ChatManager) => mgr.sessionOf("t1")!.meta().status;
 
 describe("the start without a message", () => {
   // @covers FR-01.86
+  it("a message whose start is in flight is not turned into a Remote Control start: no idle on the early answer, no kill on switch-off, one user line", async () => {
+    const { h, mgr } = withConversation();
+    const sent = sendAs(mgr, "t1", { type: "send", text: "hello" });
+    mgr.remote.set("t1", true);
+    expect(await mgr.startForRemote("t1")).toBe(true); // joins the start that is already under way
+    await sent;
+    answerInit(h);
+    await tick();
+    expect(status(mgr)).not.toBe("idle");
+    mgr.remote.set("t1", false);
+    expect(mgr.endRemoteOnlyStart("t1")).toBe(false);
+    expect(h.children[0]!.killed).toBe(false);
+    expect(h.children).toHaveLength(1);
+    expect(lines(h).filter((m) => m.type === "user")).toHaveLength(1);
+  });
+
+  // @covers FR-01.86
+  it("a message that joins a start without a message keeps it: switching off writes only the off request, the message is delivered", async () => {
+    const { h, mgr } = withConversation();
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    const real = h.deps.findSession;
+    let calls = 0;
+    (h.deps as { findSession: unknown }).findSession = async (...a: Parameters<typeof real>) => { if (++calls > 3) await gate; return real(...a); }; // the start's own check is held
+    mgr.remote.set("t1", true);
+    const started = mgr.startForRemote("t1"); // in flight, no message yet
+    await tick();
+    expect(mgr.sessionOf("t1")).toBeDefined();
+    const sent = sendAs(mgr, "t1", { type: "send", text: "hello" }); // joins it, still pending in ensureProcess
+    mgr.remote.set("t1", false);
+    expect(mgr.endRemoteOnlyStart("t1")).toBe(false); // the user is using it
+    release();
+    expect(await started).toBe(true);
+    expect(await sent).toBeNull();
+    expect(h.children[0]!.killed).toBe(false);
+    expect(lines(h).filter((m) => m.type === "user")).toHaveLength(1);
+    expect(mgr.remote.view("t1").on).toBe(false); // Remote Control is off
+  });
+
+  // @covers FR-01.86
   it("a message that joins a start begun for Remote Control is not refused for a missing conversation: it starts on its own terms once", async () => {
     const h = harness(); // no session file: the Remote Control start is refused with no_conversation
     const mgr = new ChatManager(h.deps);

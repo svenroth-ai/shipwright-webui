@@ -121,6 +121,7 @@ export class ChatManager {
     if (reg?.session !== bound || reg.discardOnExit) return new ChatRefusal("session_ended", "this chat was closed; reconnect");
     const e = this.entry(taskId);
     e.lastActivity = this.deps.now();
+    if (frame.type === "send") e.pendingSends = (e.pendingSends ?? 0) + 1; // until the message is in the session or the send failed
     try {
       await handleClientFrame({
         session: e.session,
@@ -137,6 +138,8 @@ export class ChatManager {
         return err;
       }
       throw err;
+    } finally {
+      if (frame.type === "send") e.pendingSends = Math.max(0, (e.pendingSends ?? 1) - 1);
     }
   }
 
