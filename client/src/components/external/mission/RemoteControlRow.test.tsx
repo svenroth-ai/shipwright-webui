@@ -29,13 +29,14 @@ function mount(active = true) {
 }
 const sw = () => screen.getByTestId("env-rc-switch") as HTMLInputElement;
 
+// @covers FR-01.86
 describe("RemoteControlRow: one sliding switch", () => {
   it.each<[RemoteView, boolean, string | null]>([
     [V({ state: "off" }), false, null],
     [V({ state: "waiting", on: true }), true, "Connects with your next message"],
     [V({ state: "connecting", on: true, pending: true }), true, null],
     [V({ state: "connected", on: true }), true, null],
-  ])("%j: switch %s, line %s", async (v, checked, line) => { // @covers FR-01.86
+  ])("%j: switch %s, line %s", async (v, checked, line) => {
     view = v;
     mount();
     await waitFor(() => expect(screen.getByTestId("env-rc-switch")).toBeInTheDocument());

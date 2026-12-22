@@ -93,9 +93,9 @@ describe("liveToolLine: the status line's words", () => {
   });
 });
 
+// @covers FR-01.86
 describe("groupInfo with exactly one item states that item", () => {
   const q = (answers: Record<string, string>): ChatItem => ({ kind: "question", id: "q", questions: [], state: "answered", answers });
-  // @covers FR-01.86
   it.each<[string, ChatItem, string]>([
     ["answered question", q({ "Which colour?": "Green" }), "Answered: Which colour? Green"],
     ["allowed permission", { kind: "permission", id: "p", toolName: "Write", input: { file_path: "hello.txt" }, state: "allowed" }, "Allowed: Wrote hello.txt"],
@@ -113,10 +113,10 @@ describe("groupInfo with exactly one item states that item", () => {
   });
 });
 
+// @covers FR-01.86
 describe("a group with several items names its decisions (R-9)", () => {
   const perm = (state: "allowed" | "denied", file: string): ChatItem => ({ kind: "permission", id: `p-${file}`, toolName: "Write", input: { file_path: file }, state });
   const ask: ChatItem = { kind: "question", id: "q", questions: [], state: "answered", answers: { "Which colour?": "Green" } };
-  // @covers FR-01.86
   it.each<[string, ChatItem[], string]>([
     ["one edit and one allowed permission", [tool("Edit", { file_path: "a.ts" }), perm("allowed", "hello.txt")], "Edited 1 file \u00b7 Allowed: Wrote hello.txt"],
     ["an answered question after reads", [tool("Read", { file_path: "a" }), tool("Read", { file_path: "b" }), ask], "Read 2 files \u00b7 Answered: Which colour? Green"],
