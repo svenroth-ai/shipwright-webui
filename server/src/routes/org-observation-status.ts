@@ -2,12 +2,13 @@ import { realpath } from "node:fs/promises";
 import path from "node:path";
 
 import type { Hono } from "hono";
-import { readSmallRegularFile } from "../core/session-info/small-file.js";
+import { readRegularJsonlTail, readSmallRegularFile } from "../core/session-info/small-file.js";
 import { requireChartLead } from "./org-chart-lead-guard.js";
 
 const PROBLEMS = ["not_configured", "access_revoked", "unsupported_format", "source_changed", "read_failed", "capacity_reached"] as const;
 const UNKNOWN = { claude: null, codex: null };
 const MAX_STATUS_BYTES = 8192;
+const MAX_AUDIT_TAIL_BYTES = 256 * 1024;
 
 function object(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
@@ -25,7 +26,7 @@ function count(value: unknown): value is number | null {
 function source(value: unknown) {
   const status = object(value);
   if (status === null) return null;
-  const { lastAttemptAt, lastSuccessAt, pending, excluded, problem } = status;
+  const { lastAttemptAt, lastSuccessAt, pending, excluded, problem, lastReviewAt } = status;
   if ((lastAttemptAt !== null && !timestamp(lastAttemptAt)) || (lastSuccessAt !== null && !timestamp(lastSuccessAt))) return null;
   if (!count(pending) || !count(excluded)) return null;
   const knownProblem = PROBLEMS.find((code) => code === problem);
@@ -34,6 +35,7 @@ function source(value: unknown) {
   return {
     lastAttemptAt,
     lastSuccessAt,
+    ...(lastReviewAt === null || timestamp(lastReviewAt) ? { lastReviewAt } : {}),
     pending: countsAvailable ? pending : null,
     excluded: countsAvailable ? excluded : null,
     problem: knownProblem ?? null,
@@ -48,6 +50,33 @@ function historicalSource(value: unknown) {
       queued === null || working === null || ready === null || incomplete === null || unavailable === null ||
       queued + working + ready + incomplete + unavailable > 32) return null;
   return { queued, working, ready, incomplete, unavailable };
+}
+
+type WakeStatus = { at: string; state: "started" | "unconfirmed" | "refused"; problem?: "folder_untrusted" | "start_failed" };
+
+async function lastWake(leadsRoot: string, leadId: string): Promise<WakeStatus | undefined> {
+  try {
+    const filename = path.join(await realpath(leadsRoot), leadId, "audit.jsonl");
+    if (path.relative(filename, await realpath(filename)) !== "") return undefined;
+    const lines = await readRegularJsonlTail(filename, MAX_AUDIT_TAIL_BYTES);
+    if (lines === null || path.relative(filename, await realpath(filename)) !== "") return undefined;
+    for (const raw of lines.reverse()) {
+      let row: Record<string, unknown> | null;
+      try { row = object(JSON.parse(raw)); } catch { continue; }
+      if (row?.lead_id !== leadId || !timestamp(row.ts)) continue;
+      const data = object(row.data);
+      if (row.kind === "wake_session_started") {
+        return { at: row.ts, state: data?.unconfirmed === false ? "started" : "unconfirmed" };
+      }
+      if (row.kind === "wake_start_refused") {
+        const untrusted = data?.stage === "start" && typeof data.reason === "string" && /^folder_untrusted(?::|$)/.test(data.reason);
+        return { at: row.ts, state: "refused", problem: untrusted ? "folder_untrusted" : "start_failed" };
+      }
+    }
+  } catch {
+    // Missing or unreadable audit data leaves the most recent wake unknown.
+  }
+  return undefined;
 }
 
 async function readObservationStatus(leadsRoot: string, leadId: string) {
@@ -76,6 +105,7 @@ export function registerObservationStatusRoute(app: Hono, deps: { leadsRoot: str
     const gate = requireChartLead(c, leadId, deps);
     if (!gate.ok) return gate.response;
     c.header("Cache-Control", "no-store");
-    return c.json(await readObservationStatus(deps.leadsRoot, leadId), 200);
+    const [status, wake] = await Promise.all([readObservationStatus(deps.leadsRoot, leadId), lastWake(deps.leadsRoot, leadId)]);
+    return c.json({ ...status, ...(wake === undefined ? {} : { wake }) }, 200);
   });
 }

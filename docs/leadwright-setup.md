@@ -301,3 +301,20 @@ Check the recipient and wording before choosing **Send message**. Choose
 **Decline** to stop it or **Discuss** to return to the conversation when
 available. See sent and received messages under **Doing now**. Observing a project
 or session does not give permission to send messages.
+
+
+## Review observation progress and create a skill
+
+On the assistant page, **Observation sources** shows each client's scan status
+and historical progress. **Show details** separates the last scan from the
+last reviewed batch. A running daemon can still have a failed scheduled start.
+If the assistant needs folder trust, open Claude Code on the host in that
+assistant's own work folder and confirm the known folder. Leadwright retries
+through its ordinary schedule and budget checks.
+
+Under **What it learned**, choose **Create a skill from learnings** and select
+up to six confirmed personal learnings with available evidence. Claude uses the
+selected rules and learning focus to propose a skill. Each reply and prompt
+review uses the assistant's budget. Save the separate skill, then check and
+explicitly use it on the same assistant. Stage, access, reporting and learnings
+stay with that assistant. Review later changes with **Improve skill**.

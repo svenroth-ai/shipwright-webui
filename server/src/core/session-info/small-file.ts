@@ -17,6 +17,21 @@ import { lstat, open } from "node:fs/promises";
 const FLAGS = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0);
 
 export async function readSmallRegularFile(p: string, maxBytes: number): Promise<string | null> {
+  const result = await readRegularFileRange(p, maxBytes, false);
+  return result?.text ?? null;
+}
+
+/** Complete JSONL records from a bounded tail of a single regular file. */
+export async function readRegularJsonlTail(p: string, maxBytes: number): Promise<string[] | null> {
+  const result = await readRegularFileRange(p, maxBytes, true);
+  if (result === null) return null;
+  const lines = result.text.split("\n");
+  lines.pop(); // The last part is either empty after a newline or an incomplete append.
+  if (result.truncated) lines.shift();
+  return lines;
+}
+
+async function readRegularFileRange(p: string, maxBytes: number, tail: boolean): Promise<{ text: string; truncated: boolean } | null> {
   let fh;
   try {
     fh = await open(p, FLAGS);
@@ -25,12 +40,14 @@ export async function readSmallRegularFile(p: string, maxBytes: number): Promise
   }
   try {
     const st = await fh.stat({ bigint: true });
-    if (!st.isFile() || st.size > BigInt(maxBytes)) return null;
+    if (!st.isFile() || (!tail && st.size > BigInt(maxBytes)) || (tail && st.nlink !== 1n)) return null;
     const link = await lstat(p, { bigint: true });
     if (link.isSymbolicLink() || link.dev !== st.dev || link.ino !== st.ino) return null;
-    const buf = Buffer.alloc(Number(st.size));
-    const { bytesRead } = await fh.read(buf, 0, buf.length, 0);
-    return buf.subarray(0, bytesRead).toString("utf8");
+    const truncated = st.size > BigInt(maxBytes);
+    const buf = Buffer.alloc(truncated ? maxBytes : Number(st.size));
+    const { bytesRead } = await fh.read(buf, 0, buf.length, st.size - BigInt(buf.length));
+    if (tail && bytesRead !== buf.length) return null;
+    return { text: buf.subarray(0, bytesRead).toString("utf8"), truncated };
   } catch {
     return null;
   } finally {

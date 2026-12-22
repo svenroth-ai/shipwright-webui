@@ -33,6 +33,7 @@ type ObservationProblem = "not_configured" | "access_revoked" | "unsupported_for
 export interface ObservationSourceStatus {
   lastAttemptAt: string | null;
   lastSuccessAt: string | null;
+  lastReviewAt?: string | null;
   pending: number | null;
   excluded: number | null;
   problem: ObservationProblem | null;
@@ -46,7 +47,10 @@ export interface HistoricalObservationStatus {
   unavailable: number;
 }
 
+export type ObservationWakeStatus = { at: string; state: "started" | "unconfirmed" | "refused"; problem?: "folder_untrusted" | "start_failed" };
+
 type ObservationStatus = Record<"claude" | "codex", ObservationSourceStatus | null> & {
+  wake?: ObservationWakeStatus;
   historical?: Record<"claude" | "codex", HistoricalObservationStatus | null>;
 };
 

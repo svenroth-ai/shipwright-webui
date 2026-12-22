@@ -125,7 +125,10 @@ html[data-input="touch"] :is(.aw-row, .aw-fs) select {
 }
 
 /* Skill creator uses the wizard shell and the shared Org buttons. */
-.assistant-wizard-page .wz-left.wz-block.aw-creator { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 16px; color: var(--g800); font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+.assistant-wizard-page .wz-left.wz-block.aw-creator, .aw-creator.aw-creator--learning { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 16px; color: var(--g800); font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+html[data-input] .aw-creator .wz-input:not(:focus, [aria-invalid="true"]) {
+  border-color: #787169 !important;
+}
 .aw-creator > * { min-width: 0; }
 .aw-creator .wz-q { margin: 0; color: var(--g900); }
 /* Match the Settings field frame above the global touch override. */

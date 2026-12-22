@@ -98,5 +98,105 @@ for (const [width, height, touch] of sizes) {
       await expect(page.getByTestId("assistant-wizard-check-result")).toBeVisible();
       expect(calls).toEqual(["turn", "turn", "save"]);
     });
+    test("starts with confirmed learnings, saves separately, then explicitly activates on the same assistant", async ({ page }, info) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      const plan = { name: "weekly-brief", intent: "Turn project decisions into a weekly brief.",
+        capabilities: ["Put the decision before the action list"], scenarios: ["When a decision has no owner, indicate that it is unassigned."],
+        instructions: "Use confirmed decisions only.", boundaries: ["Never publish the brief."] };
+      const lesson = "Put the decision before the action list.";
+      const ref = { line: 1, hash: "1".repeat(16) };
+      const source = { assistantId: "planner", learnings: [ref] };
+      const at = "2026-12-15T10:10:00.000Z";
+      mkdirSync(path.join(root, "planner", "observations"), { recursive: true });
+      writeFileSync(path.join(root, "planner", "observations", "status.json"), JSON.stringify({ version: 1, sources: {
+        claude: { lastAttemptAt: at, lastSuccessAt: at, lastReviewAt: "2026-12-15T10:00:00.000Z", pending: 2, excluded: 0, problem: null },
+        codex: { lastAttemptAt: at, lastSuccessAt: null, pending: null, excluded: null, problem: "read_failed" },
+      } }));
+      const auditFile = path.join(root, "planner", "audit.jsonl");
+      const wake = (kind: string, data: object) => JSON.stringify({ ts: at, kind, lead_id: "planner", data }) + "\n";
+      writeFileSync(auditFile, wake("wake_start_refused", { stage: "start", reason: "folder_untrusted: private path" }));
+      await page.route("**/api/org/assistants/planner/communication", route => route.fulfill({ json: {
+        id: "planner", rev: 1, communication: { enabled: true, recipients: [] },
+      } }));
+      await page.route("**/api/org/leads/planner/skill-overview", route => route.fulfill({ json: {
+        skill: "studio", baseline: "present", capabilitiesExcerpt: false,
+        intent: { purpose: "Track decisions for the studio team.", source: "written", confirmed: true,
+          capabilities: [{ id: "CAP-1", text: "Capture confirmed project decisions." }], scenarios: [], nonGoals: [] },
+      } }));
+      await page.route("**/api/org/leads/planner/learnings/list", route => route.fulfill({ json: {
+        lines: [
+          { ...ref, valid: true, folded: true, text: "- 2026-12-15 [importance=3 source=operator scope=lead]: " + lesson + " → decision_log.md ADR-0001 (learning.decision-first)" },
+          { line: 2, hash: "2".repeat(16), valid: true, folded: true, text: "- 2026-12-15: Unconfirmed preference → beat 5" },
+          { line: 3, hash: "3".repeat(16), valid: true, folded: true, text: "- 2026-12-15 [importance=3 source=operator scope=lead]: Assign an owner to each action. → decision_log.md ADR-0002 (learning.assign-owner)" },
+        ], unfolded: 0, listHash: "0".repeat(64), remind: false,
+      } }));
+      let step = 0;
+      const submitted: unknown[] = [];
+      await page.route("**/api/org/skill-creator", async route => {
+        const request = route.request().postDataJSON();
+        if (request.action !== "read") {
+          submitted.push(request);
+          step++;
+        }
+        const folder = "C:/Skills/weekly-brief";
+        const messages = [
+          { role: "user", text: "Draft a weekly brief." },
+          { role: "assistant", text: "I used the confirmed decision-first guidance." },
+        ];
+        await route.fulfill({ json: step === 0 ? { revision: 0, messages: [], ready: false, costUsd: null } : {
+          revision: Math.min(step, 2), messages, plan, source, audit: "Only use confirmed decisions.",
+          ready: step === 1, costUsd: 0.11, ...(step >= 2 ? { folder } : {}),
+        } });
+      });
+      await page.goto("/org/assistants/planner");
+      const status = page.getByTestId("assistant-observation-sources");
+      await expect(status.getByText("Last scheduled session could not start")).toBeVisible();
+      await expect(status.getByText(/confirm trust for that folder/)).toBeVisible();
+      await expect(status.getByText("private path")).toHaveCount(0);
+      await status.getByRole("button", { name: "Show details" }).click();
+      await expect(status.getByText("Last batch reviewed")).toHaveCount(2);
+      await status.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: info.outputPath("processing-status.png"), animations: "disabled" });
+      writeFileSync(auditFile, wake("wake_session_started", { unconfirmed: false }), { flag: "a" });
+      await status.getByRole("button", { name: "Refresh sources" }).click();
+      await expect(status.getByText("Last scheduled session started")).toBeVisible();
+
+      await page.getByRole("button", { name: "Create a skill from learnings" }).click();
+      const dialog = page.getByTestId("learning-skill");
+      const choice = dialog.getByRole("checkbox", { name: lesson });
+      await expect(dialog.getByRole("checkbox")).toHaveCount(2);
+      await expect(dialog.getByRole("checkbox", { name: "Unconfirmed preference" })).toHaveCount(0);
+      await expect(dialog.getByRole("button", { name: "Continue" })).toBeDisabled();
+      if (touch) await choice.tap();
+      else { await choice.focus(); await page.keyboard.press("Space"); }
+      await expect(choice).toBeChecked();
+      await page.screenshot({ path: info.outputPath("select-learnings.png"), animations: "disabled" });
+      await dialog.getByRole("button", { name: "Continue" }).click();
+      expect(submitted).toEqual([]);
+      await dialog.getByLabel("Your goal").fill("Draft a weekly brief.");
+      await dialog.getByLabel("Your goal").blur();
+      await dialog.getByRole("button", { name: "Send to Claude" }).click();
+      const save = dialog.getByRole("button", { name: "Save skill", exact: true });
+      await expect(save).toBeVisible();
+      await save.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: info.outputPath("audited-skill.png"), animations: "disabled" });
+      await dialog.getByRole("button", { name: "Back", exact: true }).click();
+      await dialog.getByRole("checkbox", { name: "Assign an owner to each action." }).check();
+      await dialog.getByRole("button", { name: "Continue" }).click();
+      await expect(dialog.getByText(/based on a different selection/)).toBeVisible();
+      await dialog.getByRole("button", { name: "Continue previous conversation" }).click();
+      await save.click();
+      await dialog.getByRole("button", { name: "Check and use this skill" }).click();
+      const confirm = page.getByTestId("learning-skill-confirm");
+      await expect(confirm).toBeVisible();
+      await page.screenshot({ path: info.outputPath("confirm-skill.png"), animations: "disabled" });
+      await confirm.getByRole("button", { name: "Cancel" }).click();
+      expect(submitted).toEqual([{ action: "turn", message: "Draft a weekly brief.", revision: 0, source }, { action: "save", revision: 1 }]);
+      await dialog.getByRole("button", { name: "Check and use this skill" }).click();
+      await confirm.getByRole("button", { name: "Use skill" }).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(page.getByText("New skill in use for the next session.")).toBeVisible();
+      expect(submitted.at(-1)).toEqual({ action: "activate", revision: 2, assistantRevision: 1 });
+    });
   });
 }
