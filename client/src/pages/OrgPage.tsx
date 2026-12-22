@@ -36,6 +36,7 @@ import { LeadCard } from "../components/org/LeadCard";
 import { OrgThreadList } from "../components/org/OrgThread";
 import { AuditTimelineModal } from "../components/org/AuditTimelineModal";
 import { OrgOnboarding } from "../components/org/OrgOnboarding";
+import { OrgClaudeTrust } from "../components/org/OrgClaudeTrust";
 import { useOrgChartPresence } from "../hooks/useOrgChartPresence";
 import { useOrgChart } from "../hooks/useOrgChart";
 import { useOrgRoster } from "../hooks/useOrgRoster";
@@ -110,6 +111,7 @@ export default function OrgPage() {
           ) : null}
           {presence === "loading" && <p className="org-note">Loading…</p>}
           {presence === "absent" && <OrgOnboarding />}
+          {(present || presence === "absent") && <OrgClaudeTrust />}
           {presence === "broken" && <OrgPageErrorState />}
           {present && <><OrgDaemonControls /><OrgPageContent /></>}
         </div>

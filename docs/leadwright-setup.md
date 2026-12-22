@@ -81,6 +81,12 @@ redeployed. In Org, select **Check again**. If setup is still needed, submit
 Keep credential files private. Never delete, share or overwrite them to get
 past a setup error.
 
+## Approve Claude Code folder trust
+
+Org shows a folder trust check before a Claude Code run. You can set up Leadwright and create assistants first. Existing approval of an assistant's work folder still counts.
+
+Choose **Show setup instructions** in Org and copy the folder path. On the computer running Command Center, open a terminal in that folder and run `claude`. Review the folder Claude Code presents and approve it if you recognise it. Approving the shared leads folder covers all assistant work folders inside it, including future ones. You can instead approve individual assistant work folders. Use the same Claude Code profile as Command Center. Return to Org and select **Check again**.
+
 ## Add a shared profile (optional)
 
 After setup, choose **Set up shared profile (optional)**. Later, open **Org >

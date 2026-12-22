@@ -140,12 +140,13 @@ describe("OrgPage — presence-state branches", () => {
     mockedChart.mockReturnValue(chartQuery());
     mockedRoster.mockReturnValue(rosterQuery());
     vi.stubGlobal("fetch", vi.fn(async (url: string) => ({ ok: true, status: 200, json: async () => url.endsWith("/onboarding")
-      ? { setup: "ready", findings: [], canSetup: true, projects: [] } : { availability: "cli_ready", reason: null } })));
+      ? { setup: "ready", findings: [], canSetup: true, projects: [] } : url.endsWith("/claude-trust") ? { state: "needed" } : { availability: "cli_ready", reason: null } })));
     try {
       renderPage();
       expect(screen.getByRole("status")).toHaveTextContent("Checking Leadwright setup");
       const link = await screen.findByRole("link", { name: "Create assistant" });
       expect(link).toHaveAttribute("href", "/org/new-lead");
+      expect(await screen.findByRole("region", { name: "Claude Code folder trust" })).toBeVisible();
       expect(screen.queryByTestId("org-page-not-installed")).not.toBeInTheDocument();
       expect(screen.queryByTestId("org-new-lead-button")).toBeNull();
       expect(screen.queryByTestId("org-inventory-link")).toBeNull();
@@ -164,6 +165,7 @@ describe("OrgPage — presence-state branches", () => {
     let reads = 0;
     vi.stubGlobal("fetch", vi.fn(async (url: string) => url.endsWith("/onboarding")
       ? Response.json({ setup: "ready", findings: [], canSetup: true, projects: [] })
+      : url.endsWith("/claude-trust") ? Response.json({ state: "root_trusted" })
       : reads++ === 0 ? unavailable : Response.json({ availability: "cli_ready", reason: null })));
     try {
       renderPage();

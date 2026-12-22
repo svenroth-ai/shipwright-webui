@@ -21,6 +21,15 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
         if (shots) await page.screenshot({ path: path.join(shots, String(width), name + ".png"), animations: "disabled" });
       };
       let ready = false;
+      let trusted = false;
+      const trustFolder = "C:/Synthetic/Command Center/Assistants";
+      await page.route("**/api/org/assistants/claude-trust*", (route) => {
+        expect(route.request().method()).toBe("GET");
+        const guidance = new URL(route.request().url()).searchParams.get("guidance") === "1";
+        return route.fulfill({ json: trusted ? { state: "root_trusted" } : {
+          state: "needed", ...(guidance ? { folder: trustFolder } : {}),
+        } });
+      });
       let created = 0;
       let profileReads = 0;
       await page.route("**/api/org/principal", (route) => {
@@ -90,6 +99,20 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
       const setup = page.getByTestId("org-page-not-installed");
       await expect(setup.locator(".org-card")).toHaveCSS("background-color", "rgb(41, 38, 34)");
       await shot("setup-org");
+      const trust = page.getByRole("region", { name: "Claude Code folder trust" });
+      await expect(trust).toBeVisible();
+      await expect(trust.getByText(trustFolder)).toHaveCount(0);
+      const showTrust = trust.getByRole("button", { name: "Show setup instructions" });
+      await showTrust.focus();
+      await page.keyboard.press("Enter");
+      await expect(trust.getByText(trustFolder)).toBeVisible();
+      await expect(trust.getByText(/including future ones/)).toBeVisible();
+      await trust.scrollIntoViewIfNeeded();
+      await shot("claude-trust-instructions");
+      trusted = true;
+      await trust.getByRole("button", { name: "Check again" }).click();
+      await expect(trust.getByText(/trusts this folder/)).toBeVisible();
+      await expect(trust.getByText(trustFolder)).toHaveCount(0);
       await page.getByRole("button", { name: "Set up Leadwright", exact: true }).click();
       const welcome = page.getByTestId("org-first-assistant-panel");
       const title = welcome.getByRole("heading", { name: "Create your first assistant" });
