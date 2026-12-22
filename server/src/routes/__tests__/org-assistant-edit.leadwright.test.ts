@@ -76,6 +76,20 @@ const save = (app: Hono, id: string, group: string, rev: number, change: unknown
 
 describe.skipIf(!live)("assistant edit route against the real Leadwright CLI (set SHIPWRIGHT_LEADWRIGHT_CHECKOUT to run)", () => {
   // @covers FR-01.71
+  it("updates only the learning priority, rejects stale changes and supports clearing", async () => {
+    const app = setUp();
+    const before = assistant("planner");
+    const res = await save(app, "planner", "focus", before.rev, { watcherFocus: "Release edits" });
+    expect(res.status, await res.clone().text()).toBe(200);
+    const now = assistant("planner");
+    expect(now).toMatchObject({ watcherFocus: "Release edits", skill: before.skill, stage: before.stage });
+    expect((await save(app, "planner", "focus", before.rev, { watcherFocus: "" })).status).toBe(412);
+    expect((await save(app, "planner", "focus", now.rev, { watcherFocus: "", skill: "other" })).status).toBe(400);
+    expect((await save(app, "planner", "focus", now.rev, { watcherFocus: "" })).status).toBe(200);
+    expect(assistant("planner")).toMatchObject({ watcherFocus: "" });
+  }, 90_000);
+
+  // @covers FR-01.71
   it("wake + output round trip: the state file holds the new wake and name, the output keeps its check, the rev moves on", async () => {
     const app = setUp();
     const before = assistant("planner").rev;

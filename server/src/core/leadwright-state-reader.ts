@@ -63,6 +63,7 @@ export interface LeadwrightAssistant {
   rev: number;
   name: string;
   skill: string;
+  watcherFocus?: string;
   reports_to: string | null;
   stage?: AssistantStage;
   wake: AssistantWake;

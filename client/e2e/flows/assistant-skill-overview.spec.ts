@@ -20,11 +20,71 @@ for (const [width, height, touch] of sizes) {
       removeLeadsPath(root);
       mkdirSync(path.join(root, "planner"), { recursive: true });
       writeFileSync(path.join(root, LEADWRIGHT_STATE_FILE), leadwrightStateJson({
-        planner: { name: "Release planner", stage: "watches", schedule: "0 8 * * 1-5" },
+        planner: { name: "Release planner", watcherFocus: "Learn how I review release notes.", stage: "watches", schedule: "0 8 * * 1-5" },
       }));
     });
 
     test.afterEach(() => removeLeadsPath(root));
+
+    test("compares a learning focus draft without automatic writes", async ({ page }, info) => {
+      const saves: unknown[] = [];
+      let calls = 0;
+      await page.route("**/api/org/leads/planner/**", async route => {
+        const path = new URL(route.request().url()).pathname;
+        if (path.endsWith("/refine-focus")) {
+          calls++;
+          return route.fulfill({ json: calls === 1
+            ? { question: "Which edits matter most?", draft: "", costUsd: 0.01 }
+            : { question: "", draft: "Notice how I replace technical details with customer benefits.", costUsd: 0.02 } });
+        }
+        if (path.endsWith("/settings/focus")) {
+          saves.push(route.request().postDataJSON());
+          return route.fulfill({ json: { rev: 2, changed: true, id: "planner" } });
+        }
+        if (path.endsWith("/messages")) return route.fulfill({ json: { messages: [], total: 0 } });
+        if (path.endsWith("/learnings/list")) return route.fulfill({ json: { lines: [], unfolded: 0, listHash: "0123456789abcdef", remind: false } });
+        if (path.endsWith("/observation-status")) return route.fulfill({ json: { claude: observation, codex: observation } });
+        if (path.endsWith("/skill-overview")) return route.fulfill({ json: {
+          skill: "planner", baseline: "present", capabilitiesExcerpt: false,
+          intent: { purpose: "Prepare clear release notes.", source: "written", confirmed: true,
+            capabilities: [], scenarios: [], nonGoals: [] },
+        } });
+        return route.fallback();
+      });
+      await page.goto("/org/assistants/planner");
+      await expect(page.getByText("Learn how I review release notes.")).toBeVisible();
+      await page.getByTestId("edit-focus").click();
+      await expect(page.getByText(/Estimated cap of/)).toBeVisible();
+      expect(calls).toBe(0);
+      await page.screenshot({ path: info.outputPath("manual.png"), animations: "disabled" });
+      await page.getByRole("button", { name: "Help me refine" }).click();
+      await page.getByLabel("Which edits matter most?").fill("Customer benefits");
+      await page.getByRole("button", { name: "Send answer" }).click();
+      const draft = page.getByLabel("Suggested focus (editable)");
+      await expect(draft).toHaveValue(/customer benefits/);
+      expect(await overflow(page)).toEqual([]);
+      await page.screenshot({ path: info.outputPath("focus.png"), animations: "disabled" });
+      await page.getByRole("button", { name: "Cancel", exact: true }).click();
+      expect(saves).toEqual([]);
+      await page.getByTestId("edit-focus").click();
+      await expect(page.getByLabel("New focus")).toHaveValue("Learn how I review release notes.");
+      await page.route("**/api/org/leads/planner/refine-focus", route => route.fulfill({ status: 503, json: { error: "refinement_unavailable" } }), { times: 1 });
+      await page.getByRole("button", { name: "Help me refine" }).click();
+      await expect(page.getByText(/Claude could not help/)).toBeVisible();
+      await page.getByLabel("New focus").fill("Review customer benefits.");
+      await page.getByTestId("assistant-edit-save").click();
+      await expect.poll(() => saves).toEqual([{ rev: 1, change: { watcherFocus: "Review customer benefits." } }]);
+      expect(calls).toBe(2);
+      await page.getByTestId("edit-focus").click();
+      calls = 0;
+      await page.getByRole("button", { name: "Help me refine" }).click();
+      await page.getByLabel("Which edits matter most?").fill("Customer benefits");
+      await page.getByRole("button", { name: "Send answer" }).click();
+      await draft.fill("Notice concrete customer outcomes.");
+      expect(saves).toHaveLength(1);
+      await page.getByRole("button", { name: "Accept and save" }).click();
+      await expect.poll(() => saves[1]).toEqual({ rev: 1, change: { watcherFocus: "Notice concrete customer outcomes." } });
+    });
 
     test("shows useful intent on arrival and checks the baseline only after explicit activation", { tag: ["@FR-01.71"] }, async ({ page }, info) => {
       await page.emulateMedia({ reducedMotion: "reduce" });
