@@ -39,7 +39,7 @@ export function ChatRunning({ items, background }: { items: ChatItem[]; backgrou
       <ul className="chat-running-list">
         {entries.map((e) => (
           <li key={e.key} className="chat-running-item" data-kind={e.kind} data-testid={`chat-running-${e.kind}`}>
-            {e.kind === "agent" ? <Bot size={14} aria-hidden="true" /> : <SquareTerminal size={14} aria-hidden="true" />}
+            {e.kind === "agent" ? <Bot size={12} aria-hidden="true" /> : <SquareTerminal size={12} aria-hidden="true" />}
             <span className="chat-running-text" title={e.text}>{e.text}</span>
             {e.progress !== undefined && <span className="chat-running-progress" aria-hidden="true" data-testid="chat-running-progress">({e.progress})</span>}
           </li>

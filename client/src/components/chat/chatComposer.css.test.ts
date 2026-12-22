@@ -46,3 +46,17 @@ describe("round 3: menus keep off the viewport edge, the Remote Control row is c
     expect(side).toMatch(/\.env-v:has\(> \.sw-switch\) \{ display: flex; align-items: center;/);
   });
 });
+
+describe("the live block above the message field (O-7, O-8)", () => {
+  // @covers FR-01.86
+  it("the status line is 12 px like the commands and the time follows the step; the block has one border and one font size", () => {
+    expect(css).toMatch(/\.chat-working \{[^}]*font-size: 12px;/);
+    expect(css).toMatch(/\.chat-status-main \{[^}]*flex: 0 1 auto;/);
+    expect(css).toMatch(/\.chat-status-time \{[^}]*flex-shrink: 0;/);
+    const live = /\.chat-live \{[^}]*\}/.exec(css)?.[0] ?? "";
+    expect(live).toMatch(/font-size: 12px;/);
+    expect(live.match(/border-top: 1px solid/g)).toHaveLength(1);
+    expect(/\.chat-running \{[^}]*\}/.exec(css)?.[0] ?? "").not.toMatch(/border/);
+    expect(css).toMatch(/\.chat-live\[data-empty\] \{ padding: 0; border-top: 0; \}/);
+  });
+});

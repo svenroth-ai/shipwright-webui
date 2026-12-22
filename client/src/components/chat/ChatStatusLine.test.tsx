@@ -85,10 +85,20 @@ describe("the status line in the feed", () => {
   });
 
   // @covers FR-01.86
-  it("one place names the running step: the status line, not the group's headline (R-7)", () => {
+  it("one place names the running step: the live block, and the running group is not in the feed (R-7, O-8)", () => {
     render(feed([user, bash()], { turnStartedAt: 99_000 }));
     expect(screen.getAllByText(/npm test/)).toHaveLength(1);
-    expect(screen.getByTestId("chat-activity")).toHaveTextContent("Working...");
+    expect(screen.queryByTestId("chat-activity")).toBeNull();
+    expect(screen.getByTestId("chat-live").contains(screen.getByTestId("chat-working"))).toBe(true);
+    expect(screen.getByTestId("chat-live")).not.toHaveAttribute("data-empty");
+  });
+
+  // @covers FR-01.86
+  it("the finished group appears in the feed once the turn is done and the block paints nothing (O-8)", () => {
+    render(feed([user, bash("done")], { running: false }));
+    expect(screen.getByTestId("chat-activity")).toBeInTheDocument();
+    expect(screen.queryByTestId("chat-working")).toBeNull();
+    expect(screen.getByTestId("chat-live")).toHaveAttribute("data-empty", "");
   });
 
   // @covers FR-01.86

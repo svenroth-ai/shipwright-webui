@@ -26,8 +26,19 @@ test.describe("chat progress", () => {
       await expect(step).toHaveText("Run npm test", { timeout: 20_000 });
       await expect(step).toHaveAttribute("title", "Run npm test");
       await expect(page.getByTestId("chat-working")).toHaveCount(1);
-      await expect(page.getByTestId("chat-activity")).not.toContainText("npm test"); // one place names the step
+      await expect(page.getByTestId("chat-activity")).toHaveCount(0); // one place names the step: the block, not a running group in the feed
       await expect(page.getByTestId("chat-status-time")).toHaveText(/^0:0[1-9]$/, { timeout: 10_000 });
+      // O-7 / O-8: sign, step and time are 12 px; the time follows the step; the status row and the block share one left edge
+      const px = (id: string) => page.getByTestId(id).evaluate((el) => getComputedStyle(el).fontSize);
+      expect(await px("chat-working")).toBe("12px");
+      expect(await px("chat-status-step")).toBe("12px");
+      expect(await px("chat-status-time")).toBe("12px");
+      const stepBox = (await page.getByTestId("chat-status-step").boundingBox())!;
+      const timeBox = (await page.getByTestId("chat-status-time").boundingBox())!;
+      expect(timeBox.x - (stepBox.x + stepBox.width)).toBeLessThanOrEqual(10); // the line's own gap, not the far edge
+      const live = (await page.getByTestId("chat-live").boundingBox())!;
+      const sign = (await page.getByTestId("chat-status-sign").boundingBox())!;
+      expect(sign.x - live.x).toBeLessThanOrEqual(20); // the block's own padding
       await noOverflow(page);
       const lines = await page.getByTestId("chat-working").evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight || "20")));
       expect(lines).toBeLessThanOrEqual(2); // one line (padding included)

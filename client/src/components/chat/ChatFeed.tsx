@@ -19,8 +19,7 @@ import { ChatActivity } from "./ChatActivity";
 import { ChatPlanCard } from "./ChatPlanCard";
 import { ChatQuestionCard } from "./ChatQuestionCard";
 import { ChatRemoteLabel } from "./ChatRemoteLabel";
-import { ChatRunning } from "./ChatRunning";
-import { ChatStatusLine } from "./ChatStatusLine";
+import { ChatLiveBlock } from "./ChatLiveBlock";
 import { ChatText } from "./ChatText";
 import { buildFeed, type FeedRow } from "./chatGroups";
 import { liveStep } from "./chatLiveStep";
@@ -175,17 +174,14 @@ export function ChatFeed({ items, running, ready, active, place, livePlace, empt
       <div ref={scroller} className="chat-feed [&>*]:shrink-0" data-testid="chat-feed" tabIndex={0} aria-label="Conversation">
         <div className="chat-column" data-testid="chat-column">
           {rows.length === 0 && <p className="chat-empty" data-testid="chat-empty">{emptyHint ?? "Ask Claude anything about this task."}</p>}
-          {rows.map((r, i) => (
+          {rows.map((r, i) => (r.type === "activity" && running && i === rows.length - 1) ? null : ( /* the running group is shown in the live block only (O-8) */
             <div key={r.key} data-row-key={r.key}>
               <Row row={r} last={i === rows.length - 1} running={running} ready={ready} previews={previews} onAnswer={onAnswer} onPlan={onPlan} />
             </div>
           ))}
-          <div role="status" data-testid="chat-status-live">{/* one live region for the life of the feed (empty while idle), so the first step is announced */}
-            {showWorking && <ChatStatusLine step={liveStep(items, activity, compacting)} startedAt={turnStartedAt} skew={clockSkew} />}
-          </div>
         </div>
       </div>
-      <ChatRunning items={items} background={background} />
+      <ChatLiveBlock items={items} background={background} working={showWorking} step={showWorking ? liveStep(items, activity, compacting) : ""} turnStartedAt={turnStartedAt} clockSkew={clockSkew} />
       {!isAtBottom && (
         <button type="button" className="chat-jump" onClick={scrollToBottom} data-testid="chat-jump">
           <ArrowDown size={14} aria-hidden="true" />Jump to latest

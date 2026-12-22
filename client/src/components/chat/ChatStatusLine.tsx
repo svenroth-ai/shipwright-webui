@@ -36,7 +36,7 @@ export function ChatStatusLine({ step, startedAt, skew = 0 }: Props) {
   return (
     <div className="chat-working" data-testid="chat-working">
       <span className="chat-status-main">
-        <LoaderCircle size={14} className="chat-status-sign" aria-hidden="true" data-testid="chat-status-sign" />
+        <LoaderCircle size={12} className="chat-status-sign" aria-hidden="true" data-testid="chat-status-sign" />
         <span className="chat-status-step" data-testid="chat-status-step" title={step}>{step}</span>
       </span>
       {startedAt !== undefined && <ChatElapsed startedAt={startedAt} skew={skew} />}
