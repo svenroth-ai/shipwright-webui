@@ -6,6 +6,7 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
 
 import { idle, say, setView, withChatTask } from "../helpers/chat-task";
+import { expectActionsInBar } from "../helpers/chat-composer";
 import { mockInbox } from "../helpers/inbox-fixture";
 import { openChat, TABLET, visible, withBoard, withTaskFiles } from "../helpers/tablet-density";
 import { touchOf } from "../helpers/touch-area";
@@ -157,14 +158,15 @@ test.describe("taps inside the touch area", () => {
   // @covers FR-01.38
   test("every icon tool of a title bar is 36 by 36 and neighbours split the gap", { tag: ["@FR-01.38"] }, async ({ page, request }) => {
     test.setTimeout(120_000);
-    await withBoard(page, request, async () => {
+    await withBoard(page, request, async (projectId) => {
       for (const width of [820, 1180]) {
         await page.setViewportSize({ width, height: width === 820 ? 1180 : 820 });
-        for (const route of ["/", "/triage", "/projects", "/inbox"]) {
+        for (const route of ["/", "/triage", "/projects", "/inbox", `/projects/${projectId}/log`]) {
           await page.goto(route);
           const head = page.locator(".page-head:visible").first();
           await expect(head).toBeVisible();
           await page.waitForLoadState("networkidle");
+          if (route.endsWith("/log")) await expect(head.getByTestId("shipslog-iterate-search-toggle")).toBeVisible();
           // the split button's caret is half of one control (44 wide, so its halo never covers "New")
           const odd = await head.locator("button:visible, a[href]:visible").evaluateAll((els) => els.flatMap((el) => {
             const html = el as HTMLElement;
@@ -215,28 +217,32 @@ test.describe("a phone held sideways stays a phone", () => {
   });
 });
 
-/** Send, then Stop while a turn runs, end where a field of several lines ends. */
+/** Send, then Stop while a turn runs: at the end of the box's bottom row, empty field and several lines. */
 async function actionsAtTheBottom(page: Page, taskId: string): Promise<void> {
   await openChat(page, taskId);
   const field = page.getByTestId("chat-input");
-  const under = async (id: string) => {
-    const [text, action] = [await box(field), await box(page.getByTestId(id))];
-    expect(text.height, "the field grew").toBeGreaterThan(50);
-    expect(Math.abs(text.y + text.height - (action.y + action.height)), `${id} stays at the bottom`).toBeLessThanOrEqual(4);
-  };
+  await expectActionsInBar(page, "chat-send");
   await field.fill("one\ntwo\nthree\nfour");
-  await under("chat-send");
+  expect((await field.boundingBox())!.height, "the field grew").toBeGreaterThan(50);
+  await expectActionsInBar(page, "chat-send");
+  // keyboard order: field, plus, the two pills, send
+  await field.focus();
+  for (const id of ["chat-attach", "chat-chip-model", "chat-chip-mode", "chat-send"]) {
+    await page.keyboard.press("Tab");
+    await expect(page.getByTestId(id)).toBeFocused();
+  }
   await field.fill("");
   await say(page, "long");
-  await expect(page.getByTestId("chat-stop")).toBeVisible({ timeout: 20_000 });
+  await expectActionsInBar(page, "chat-stop");
   await field.fill("one\ntwo\nthree");
-  await under("chat-stop");
+  await expectActionsInBar(page, "chat-stop");
   await page.getByTestId("chat-stop").click();
   await idle(page);
 }
 
 for (const [name, use] of [
   ["390 touch", { viewport: { width: 390, height: 844 } }],
+  ["820 touch", { viewport: { width: 820, height: 1180 } }],
   ["1280 mouse", { viewport: { width: 1280, height: 800 }, hasTouch: false, isMobile: false }],
 ] as const) {
   test.describe(`message box, ${name}`, () => {

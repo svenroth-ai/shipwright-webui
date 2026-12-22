@@ -125,13 +125,12 @@ html[data-kbd-open] .chat-dock { padding-bottom: 8px; }
 .chat-box:focus-within { border-color: var(--chat-focus); box-shadow: 0 0 0 1px var(--chat-focus); }
 .chat-input { width: 100%; min-height: 36px; max-height: 200px; padding: 8px 0 2px; resize: none; overflow-y: auto; border: 0; outline: none; background: transparent; color: var(--chat-ink); font: inherit; font-size: 14px; line-height: 1.45; box-shadow: none; }
 .chat-input::placeholder { color: var(--chat-faint); opacity: 1; }
-/* align-items: flex-end keeps Send and Stop at the BOTTOM of the field row at every width and input kind (beside the last line) */
-.chat-field { display: flex; align-items: flex-end; gap: 6px; min-width: 0; }
-.chat-field > .chat-input { flex: 1 1 0; min-width: 0; }
-.chat-actions-end { display: flex; align-items: center; gap: 4px; flex-shrink: 0; padding-bottom: 2px; }
+/* Send and Stop END the box's bottom row (plus, pills, send) at every width and input kind; the field above has the full width. */
+.chat-actions-end { display: flex; align-items: center; gap: 4px; margin-left: auto; flex-shrink: 0; }
 .chat-bar { display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; min-width: 0; }
 .chat-icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 10px; border: 1px solid transparent; background: transparent; color: var(--chat-muted); flex-shrink: 0; }
-.chat-chip { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--chat-ctl); background: transparent; color: var(--chat-muted); font-size: 12px; font-weight: 600; white-space: nowrap; flex-shrink: 0; }
+.chat-chip { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--chat-ctl); background: transparent; color: var(--chat-muted); font-size: 12px; font-weight: 600; white-space: nowrap; min-width: 0; }
+.chat-chip > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; } /* a narrow row shortens the pills; send never wraps. The chip itself must not clip: its hit area reaches beyond it */
 .chat-chip-short { display: none; }
 .chat-chip:disabled, .chat-icon-btn:disabled { opacity: .5; }
 .chat-send, .chat-stop { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; height: 32px; border-radius: 999px; border: 0; background: var(--chat-btn); color: var(--chat-btn-ink); flex-shrink: 0; }

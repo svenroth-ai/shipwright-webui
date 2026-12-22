@@ -18,8 +18,11 @@ describe("composer measures", () => {
 
   // @covers FR-01.86
   it("send and stop stay at the bottom of the field row, also beside a field of several lines", () => {
-    expect(css).toMatch(/\.chat-field \{ display: flex; align-items: flex-end;/);
-    expect(css).not.toMatch(/\.chat-actions-end \{[^}]*align-self/);
+    // "bottom" is the bottom row of the BOX: send and stop end the row of plus and pills; the field has the full width
+    expect(css).toMatch(/\.chat-actions-end \{[^}]*margin-left: auto;[^}]*flex-shrink: 0;/);
+    expect(css).not.toMatch(/\.chat-field\b/);
+    expect(css).toMatch(/\.chat-chip \{[^}]*min-width: 0;/);
+    expect(css).toMatch(/\.chat-chip > span \{[^}]*text-overflow: ellipsis;/);
   });
 
   // @covers FR-01.86

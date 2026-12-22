@@ -8,6 +8,7 @@
 import { test, expect, type Locator } from "@playwright/test";
 
 import { idle, say, setView, withChatTask } from "../helpers/chat-task";
+import { expectActionsInBar } from "../helpers/chat-composer";
 import { mockInbox } from "../helpers/inbox-fixture";
 import { drawn, openChat, TABLET, visible, withBoard, withTaskFiles } from "../helpers/tablet-density";
 import { expectReach, touchOf } from "../helpers/touch-area";
@@ -130,18 +131,12 @@ test.describe("chat", () => {
         await page.locator(".chat-pane").evaluate((el, a) => el.setAttribute("data-chat-appearance", a), appearance);
         expect(await bubble.evaluate((el) => getComputedStyle(el).borderTopLeftRadius)).toBe("10px");
       }
+      await expectActionsInBar(page, "chat-send");
       await field.fill("one\ntwo\nthree\nfour");
-      const box = async (id: string) => (await page.getByTestId(id).boundingBox())!;
-      const text = await box("chat-input");
-      const send = await box("chat-send");
-      expect(text.height, "the field grew").toBeGreaterThan(60);
-      expect(Math.abs(text.y + text.height - (send.y + send.height)), "send stays at the bottom").toBeLessThanOrEqual(4);
+      expect((await field.boundingBox())!.height, "the field grew").toBeGreaterThan(60);
+      await expectActionsInBar(page, "chat-send");
       await say(page, "long");
-      await expect(page.getByTestId("chat-stop")).toBeVisible({ timeout: 20_000 });
-      await field.fill("one\ntwo\nthree");
-      const grown = await box("chat-input");
-      const stop = await box("chat-stop");
-      expect(Math.abs(grown.y + grown.height - (stop.y + stop.height)), "stop stays at the bottom").toBeLessThanOrEqual(4);
+      await expectActionsInBar(page, "chat-stop");
       await page.getByTestId("chat-stop").click();
       await idle(page);
     });

@@ -50,9 +50,9 @@ html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) 
 /* the lead clips at its padding box: give the 36px picker's halo 4px above and below without moving anything */
 html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) .page-head[data-single-row] .page-head-lead { padding-block: 4px; margin-block: -4px; }
 /* the search field stays 44px high: every text field keeps that height (frozen criterion) */
-/* narrow Preview header: 4px between the tools, so each area grows 2px per side and two meet at the midpoint */
+/* narrow Preview header: shell.css closes the gaps to 4px, which the 44px areas of two 36px tools cannot share */
 @container tablet-page-head (max-width: 680px) {
-  html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) .page-head[data-single-row]:has([data-testid="preview-button"]) :is(button, a[href])::before { width: max(100%, 40px); }
+  html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) .page-head[data-single-row]:has([data-testid="preview-button"]) .inner { gap: 8px; }
 }
 
 /* ── task header: chips and tabs ─────────────────────────────────────────── */

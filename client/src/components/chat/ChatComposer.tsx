@@ -115,28 +115,31 @@ export function ChatComposer({ draft, meta, commands = [], ready, sending, onSen
             ))}
           </div>
         )}
-        <div className="chat-field">
-          <textarea
-            ref={area}
-            className="chat-input"
-            rows={1}
-            value={draft.text}
-            placeholder="Message Claude..."
-            aria-label="Message Claude"
-            aria-autocomplete="list"
-            {...(slash.open ? { "aria-controls": listId, "aria-activedescendant": optionId(listId, slash.active) } : {})}
-            spellCheck={false}
-            autoCorrect="off"
-            enterKeyHint={enterSends ? "send" : "enter"}
-            onChange={(e) => draft.setText(e.target.value)}
-            onKeyDown={onKeyDown}
-            onFocus={zoomGuard.onFocus}
-            onBlur={() => { resetComp(); zoomGuard.onBlur(); }}
-            onCompositionStart={() => { comp.current.open = true; }}
-            onCompositionEnd={() => { comp.current.open = false; comp.current.justEnded = true; setTimeout(() => { comp.current.justEnded = false; }, 0); }}
-            onPaste={onPaste}
-            data-testid="chat-input"
-          />
+        <textarea
+          ref={area}
+          className="chat-input"
+          rows={1}
+          value={draft.text}
+          placeholder="Message Claude..."
+          aria-label="Message Claude"
+          aria-autocomplete="list"
+          {...(slash.open ? { "aria-controls": listId, "aria-activedescendant": optionId(listId, slash.active) } : {})}
+          spellCheck={false}
+          autoCorrect="off"
+          enterKeyHint={enterSends ? "send" : "enter"}
+          onChange={(e) => draft.setText(e.target.value)}
+          onKeyDown={onKeyDown}
+          onFocus={zoomGuard.onFocus}
+          onBlur={() => { resetComp(); zoomGuard.onBlur(); }}
+          onCompositionStart={() => { comp.current.open = true; }}
+          onCompositionEnd={() => { comp.current.open = false; comp.current.justEnded = true; setTimeout(() => { comp.current.justEnded = false; }, 0); }}
+          onPaste={onPaste}
+          data-testid="chat-input"
+        />
+        <div className="chat-bar">
+          <input ref={files} type="file" accept={IMAGE_ACCEPT} multiple hidden onChange={(e) => { draft.addFiles(Array.from(e.target.files ?? [])); e.target.value = ""; }} data-testid="chat-file-input" />
+          <button type="button" className="chat-icon-btn" onClick={() => files.current?.click()} aria-label="Add an image" data-testid="chat-attach"><Plus size={20} aria-hidden="true" /></button>
+          <ChatChips meta={meta} disabled={!ready || running || starting} onModel={onModel} onMode={onMode} />
           <div className="chat-actions-end">
             {showStop && (
               <button
@@ -153,11 +156,6 @@ export function ChatComposer({ draft, meta, commands = [], ready, sending, onSen
             )}
             <button type="button" className="chat-send" disabled={!canSend} onClick={() => { resetComp(); onSend(); }} aria-label="Send" aria-busy={sending} data-testid="chat-send"><ArrowUp size={20} aria-hidden="true" /></button>
           </div>
-        </div>
-        <div className="chat-bar">
-          <input ref={files} type="file" accept={IMAGE_ACCEPT} multiple hidden onChange={(e) => { draft.addFiles(Array.from(e.target.files ?? [])); e.target.value = ""; }} data-testid="chat-file-input" />
-          <button type="button" className="chat-icon-btn" onClick={() => files.current?.click()} aria-label="Add an image" data-testid="chat-attach"><Plus size={20} aria-hidden="true" /></button>
-          <ChatChips meta={meta} disabled={!ready || running || starting} onModel={onModel} onMode={onMode} />
         </div>
       </div>
     </div>

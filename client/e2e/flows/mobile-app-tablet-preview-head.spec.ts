@@ -59,9 +59,9 @@ for (const width of [768, 820, 888, 892]) test.describe(`Board search at ${width
         head.getByTestId('create-menu-primary'), head.getByTestId('create-menu-caret'),
         head.getByRole('button', { name: 'Close search' })]) {
         await clearOfEdges(control, viewport.width, viewport.height, SIDE_INSET);
-        // drawn at the mouse size; in the narrow Preview header (4px gaps) the areas split at the midpoint, 40px wide
+        // drawn at the mouse size; the icon tools keep 8px between them, so each has a full 44 by 44 area
         const touch = await touchOf(control);
-        expect(touch.areaW).toBeGreaterThanOrEqual(40);
+        expect(touch.areaW).toBeGreaterThanOrEqual(44);
         expect(touch.areaH).toBeGreaterThanOrEqual(44);
         await control.tap({ trial: true });
       }

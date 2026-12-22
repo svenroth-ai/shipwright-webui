@@ -27,7 +27,7 @@ export async function drawn(locator: Locator, where: string, height: number, fon
  * A chat task in a registered project, with files in its folder: the project filter, the file tree rows and
  * the info panel's output rows (their files must exist) all render.
  */
-export async function withTaskFiles(page: Page, request: APIRequestContext, title: string, body: (taskId: string) => Promise<void>) {
+export async function withTaskFiles(page: Page, request: APIRequestContext, title: string, body: (taskId: string, projectId: string) => Promise<void>) {
   const project = await seedProject(request, { name: title, color: "#0f766e" });
   const files = { "README.md": "# readme\n", "notes.md": "notes\n" };
   const task = await seedTask(request, { title, projectId: project.projectId, cwd: project.path, files });
@@ -49,7 +49,7 @@ export async function withTaskFiles(page: Page, request: APIRequestContext, titl
         },
       },
     }));
-    await body(task.taskId);
+    await body(task.taskId, project.projectId);
   } finally {
     await setView(request, "terminal").catch(() => undefined);
     await cleanupTask(request, task.taskId);
@@ -58,8 +58,8 @@ export async function withTaskFiles(page: Page, request: APIRequestContext, titl
 }
 
 /** A registered project with one task, so the Board has its header tools. */
-export async function withBoard(page: Page, request: APIRequestContext, body: () => Promise<void>) {
-  await withTaskFiles(page, request, "Density board", body);
+export async function withBoard(page: Page, request: APIRequestContext, body: (projectId: string) => Promise<void>) {
+  await withTaskFiles(page, request, "Density board", (_taskId, projectId) => body(projectId));
 }
 
 export async function openChat(page: Page, taskId: string) {
