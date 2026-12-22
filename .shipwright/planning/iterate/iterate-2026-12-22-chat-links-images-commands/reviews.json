@@ -116,69 +116,129 @@
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 4,
+      "findings_count": 1,
       "findings": [
         {
-          "severity": "medium",
-          "category": "performance",
-          "file": "client/src/components/chat/splitLinks.ts",
-          "line": 24,
-          "finding": "Quadratic time on the bracket path. On every step back over a closing bracket, addressEnd re-slices the address and counts the opening and closing brackets twice. The cost is O(n) per step and O(n^2) for the address. User text may be up to 100,000 characters (CHAT_LIMITS.textChars), so a message like 'https://a' followed by tens of thousands of ')' freezes the tab. This also happens on every re-render of that item and on every device that shows it, because UserText does not memoise the result.",
-          "suggestion": "Count each bracket kind once over the full address, then decrement the counter as each character is trimmed: one pass, O(n). Add a splitLinks test with a 100k-character bracket run and a time budget.",
-          "source": "code-reviewer"
-        },
-        {
           "severity": "low",
           "category": "correctness",
-          "file": "client/src/styles/chat.css",
-          "line": 192,
-          "finding": "On touch, the hit area of .chat-send/.chat-icon-btn is centred and max(100%, 44px) wide, so a 32 px button reaches 6 px past each side. The row gaps are only 4 px (.chat-actions-end and .chat-bar, lines 130-131). As a result Send's invisible hit area covers the rightmost 2 px of Stop and sits above it, being the later sibling, so a tap on Stop's right edge goes to Send. The Plus hit area also runs 2 px into the model pill, though the pill wins there by paint order. The comment at line 189 says neighbouring controls do not overlap; that holds only for the pills.",
-          "suggestion": "Make the gap in .chat-actions-end and .chat-bar at least 12 px on touch, or limit the send/icon ::after horizontally to the button's own width (as .chat-chip does). Add an E2E elementFromPoint check at Stop's right edge on the mobile project.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "security",
-          "file": "server/src/chat/chat-image-route.ts",
-          "line": 51,
-          "finding": "The resolved path is opened with open(resolved, 'r') before the handle shows it is a regular file. Suppose a FIFO (or another special file) with a valid img-<13 digits>-<8 hex>.png name sits in the pastes folder. The open() call then blocks until a writer appears, so the request hangs and holds a libuv threadpool slot. Repeated requests can use up the pool. Planting such a file needs local write access to the pastes folder, which keeps this low.",
-          "suggestion": "Open with constants.O_RDONLY | constants.O_NONBLOCK (POSIX), then do the isFile() check on the handle as now, or stat() the resolved path and refuse a non-file before open(). Add a test that uses a FIFO where the platform supports it.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": "client/e2e/flows/chat-progress.spec.ts",
-          "line": 97,
-          "finding": "The renamed composer E2E now checks only the painted 32 px height. No real-browser test proves the 44 px touch target that O-2 keeps (the invisible ::after). Today it is shown only by CSS regex tests (chatComposer.css.test.ts:16, ChatPane.test.tsx:276). A regex cannot show that the pseudo-element is actually hit-testable or that it overlaps no neighbour (see the overlap finding above).",
-          "suggestion": "On the mobile-chromium project, call document.elementFromPoint at 20 px from Send's centre (and at the pill edges) and assert it resolves to the expected control.",
+          "file": "server/src/chat/chat-remote-start.ts",
+          "line": 71,
+          "finding": "The settle step (armSettle -> settle) does not check pendingSends, so one ordering is still uncovered. A start without a message is under way (baseline null), and a user send joins it, so pendingSends is 1. The CLI answers `initialize` while finishStart still awaits markLaunched, which sets answered = true. Microtask order then runs startForRemote's bind before the joined send writes its message, because the remote start's ensure was registered first. bind takes baseline = userCount (the user item is not added yet) and calls settle() at once. The status is still 'starting' and the count still equals the baseline, so the chat is set to 'idle'. The send then adds the user message with the chat already idle and not queued. Until the CLI's system/init arrives, the chat shows idle with a turn pending: a 'stop' frame does nothing (not running, nothing pending) instead of ending a starting chat, and set_mode/set_model are accepted mid-start. This is the same class as round-2 defect 1 (an early answer sets the chat idle during the user's turn), here for a start begun for Remote Control and joined by a send. It is rare and self-healing (init sets 'running') and does not affect process ownership.",
+          "suggestion": "In settle(), also require `(e.pendingSends ?? 0) === 0` before `setStatus(\"idle\")`. Add an early-test case: answer before bind with pendingSends = 1, and expect the status to stay 'starting'.",
           "source": "code-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-22T09:28:18.345961+00:00",
+      "completed_at": "2026-12-22T11:17:41.124985+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": "structured",
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "823d615476d8eec24ceeb073a73e0a2aad002cd0",
-      "reviewer_notes": "misfit verdicts:\nclient/e2e/flows/chat-progress.spec.ts::the message box has no microphone, a 32 px send button (44 px on touch), and the model menu names family and version::FR-01.86=accept\nclient/src/components/chat/ChatPane.test.tsx::feed and field sit in a reading column of at most 700 px, controls are 44 px on touch, and the sheet uses tokens only::FR-01.86=accept\nclient/src/components/chat/ChatStatusLine.test.tsx::one place names the running step: the status line, not the group's headline (R-7)::FR-01.86=accept\nclient/src/components/chat/chatComposer.css.test.ts::the send button is 32 px and 44 px on touch::FR-01.86=accept\nserver/src/chat/chat-models.test.ts::keeps the alias and the resolved id, nothing else of an entry::FR-01.86=accept\n\nWhy each was accepted. (1) chat-progress.spec.ts:89 is renamed, carries '// @covers FR-01.86', and still asserts no microphone, the send size (now painted at 32 px on touch, per O-2) and the family and version names in the model menu […truncated]",
-      "payload_sha256": "683f16638787a6e121eb56f7588bbd52011df6b5a3b245e8f456f887231119ef",
-      "payload_reviewed_commit": "823d615476d8eec24ceeb073a73e0a2aad002cd0"
+      "reviewed_commit": "750b13f65ae07cc81a2f9c20f8bc3dfb7c19e7aa",
+      "reviewer_notes": "misfit verdicts:\nclient/e2e/flows/chat-progress.spec.ts::the message box has no microphone, a 32 px send button (44 px on touch), and the model menu names family and version::FR-01.86=accept\nclient/src/components/chat/ChatPane.test.tsx::feed and field sit in a reading column of at most 700 px, controls are 44 px on touch, and the sheet uses tokens only::FR-01.86=accept\nclient/src/components/chat/ChatStatusLine.test.tsx::one place names the running step: the status line, not the group's headline (R-7)::FR-01.86=accept\nclient/src/components/chat/chatComposer.css.test.ts::the send button is 32 px and 44 px on touch::FR-01.86=accept\nserver/src/chat/chat-models.test.ts::keeps the alias and the resolved id, nothing else of an entry::FR-01.86=accept\n\nDefect 1 (round 2) is fixed. In chat-remote-start.ts:25, `had` now counts `e.starting !== null`, so a start begun by a send gets no remoteStart and no settle hook. The test 'a message whose start is in flight is not turned into a Rem […truncated]",
+      "payload_sha256": "aa244218e24232136354d8c6d7abf0cc590f50dd590697501901228b9525df66",
+      "payload_reviewed_commit": "750b13f65ae07cc81a2f9c20f8bc3dfb7c19e7aa",
+      "misfit_verdicts": [
+        {
+          "kind": "verdict",
+          "scope": "client/e2e/flows/chat-progress.spec.ts::the message box has no microphone, a 32 px send button (44 px on touch), and the model menu names family and version::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/src/components/chat/ChatPane.test.tsx::feed and field sit in a reading column of at most 700 px, controls are 44 px on touch, and the sheet uses tokens only::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/src/components/chat/ChatStatusLine.test.tsx::one place names the running step: the status line, not the group's headline (R-7)::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/src/components/chat/chatComposer.css.test.ts::the send button is 32 px and 44 px on touch::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/chat/chat-models.test.ts::keeps the alias and the resolved id, nothing else of an entry::FR-01.86",
+          "reason_code": "accept"
+        }
+      ]
     },
     "doubt": {
       "review_type": "doubt",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "completed",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "concurrency",
+          "file": "server/src/chat/chat-remote-start.ts",
+          "line": 51,
+          "finding": "Claim under doubt: After a start without a message the chat goes to idle when initialize is answered, or after the 10 s fallback (R-2); it never stays stuck in starting — settle() only leaves `starting` when `e.session.isEmpty`, and isEmpty means no item beyond the seeded history (chat-session.ts:114). Three normal paths put a live item into the session before or during the start. (a) The process ended (crash, `process_ended`) while the page stayed open: onExit keeps the entry because a listener is attached (chat-manager.ts:236), and the session already holds the end notice plus every message of this server life. revive() keeps the items (chat-session.ts:269-276). The row then offers 'Connect now' (state waiting, canConnect true); the click starts the process, and both the initialize answer and the 10 s fallback find isEmpty false. (b) finishStart adds the 'has not been verified for chat' notice whenever plan.unverifiedCli is set (chat-manager-start.ts:25), which is the case whenever the CLI is newer than the verified version. (c) finishStart adds the 'could not be marked as launched' warning. In all three cases the chat stays `starting` until the user sends a message. Meanwhile set_mode and set_model are refused with turn_running (chat-frames.ts:63,71), Stop ends the chat instead of doing nothing (chat-frames.ts:52), answerOpenIn counts the chat as working (chat-room.ts:23), so makeRoom never picks it and other chats get 'N chats are working', and the reaper skips its task_taken check (chat-reaper.ts:62). R-2's own test passes only because the test stub has isEmpty: true.",
+          "suggestion": "Decide on 'no user message was sent since this start' instead of isEmpty. For example, record the session's item count or user-message count when armSettle runs and compare it against that, or check `!e.session.hasUnconfirmedSend()` plus no user item added after the arm. Add tests for an ended session that is revived with listeners and items, and for the unverified-CLI notice.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "hidden-coupling",
+          "file": "client/src/components/chat/ChatFeed.tsx",
+          "line": 178,
+          "finding": "Claim under doubt: The live block and the feed never both hide a running step, and never hide finished work — The reducer adds the AskUserQuestion and ExitPlanMode tool_use as a `tool` item with status running (chat-reducer.ts:101,160), before the pending question or plan item (chat-reducer.ts:192-196). buildFeed puts that running tool into the activity group, and the pending card closes the group (chatGroups.ts:40). groupInfo then reports running:true for the whole group (chatToolSummary.ts:117,127), so ChatFeed.tsx:178 drops the entire group from the feed, including every finished Read, Edit or Bash of that stretch. At the same moment the last row is the question or plan card, so showWorking is false (ChatFeed.tsx:171) and row 1 of the live block is empty. The result: while Claude waits for an answer (possibly for hours), all finished work since the last text has vanished, and nothing says what is running. Row 2 does not fill the gap, because runningEntries lists only agents and background tasks. The same applies after a reload in the middle of such a turn. More generally, while any one tool of a group runs, the group's finished steps are shown nowhere: the live block shows only liveStep, not the group's done counts.",
+          "suggestion": "Hide the group only when the live block actually shows its step: compute showWorking first and hide a running group only when showWorking is true. Alternatively, leave AskUserQuestion and ExitPlanMode tool items out of the running check, since their card is the visible step. Add a vitest with [Read done, AskUserQuestion running, question pending] that asserts the Read line stays in the feed.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary-contract",
+          "file": "server/src/chat/chat-known-models.ts",
+          "line": 27,
+          "finding": "Claim under doubt: A model value is checked against the list the CLI gave this chat — The list is process-wide and the last writer wins (chat-known-models.ts:13-15; chat-session-status.ts:55). Each session's menu, however, shows its OWN list when it has one (chat-session-status.ts:29). Projects can resolve models differently (project settings, env such as ANTHROPIC_DEFAULT_*_MODEL, a different CLI through plan.cli.prefix). Scenario 1: chat B's menu offers an alias from B's initialize answer, then chat A's answer replaces the global list without that alias. B's choice is refused with 'not on the list the CLI gave' (chat-frames.ts:70) although the user picked it from the list shown. Scenario 2: at B's next spawn survivesSpawn drops B's remembered model silently (chat-manager-launch.ts:41), so B starts on the default model without a word. Scenario 3, the reverse: an alias only A's CLI lists passes for B and reaches B's CLI.",
+          "suggestion": "Check against the session's own list when it has one (session.st.models) and fall back to the global list only for a chat with no process yet. Alternatively, key the remembered list by CLI file plus project cwd.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary-contract",
+          "file": "client/src/components/chat/ChatComposer.tsx",
+          "line": 84,
+          "finding": "Claim under doubt: Enter never sends while the input method is composing — ChatComposer.tsx:84 tests only `e.nativeEvent.isComposing`. In WebKit (Safari on macOS and every iPad or iPhone browser, which is the operator's device), the keydown of the Enter that commits an IME candidate (Japanese, Chinese, Korean; also some dictation and handwriting) arrives after compositionend with isComposing false and keyCode 229. On a tablet, where Enter now sends under O-4, committing a candidate sends a half-written message. The slash list's Enter path has the same check (line 78).",
+          "suggestion": "Also treat `e.nativeEvent.keyCode === 229` as composing, or track compositionstart and compositionend in a ref and ignore the Enter in the same tick as compositionend. Add a unit test with keyCode 229.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "concurrency",
+          "file": "server/src/chat/chat-manager.ts",
+          "line": 189,
+          "finding": "Claim under doubt: A send that arrives while a Remote Control start is in flight is served by the same start (R-6) and is not changed by it — The single-flight start keeps the FIRST caller's options (chat-manager.ts:177-189). When 'Connect now' started first with needsConversation:true, a message that joins awaits the same promise. If start() throws no_conversation (sessionExists turned false between canConnect and checkStart, for example because the ownExit fingerprint or the JSONL changed), the message's frame gets the refusal 'there is no earlier conversation to resume'. The message on its own would have started a fresh session. The message's eviction right is also lost: that is harmless, because requireRoom already passed.",
+          "suggestion": "In ensureProcess, when a caller without needsConversation joins and the shared start rejects with no_conversation, retry once with its own options. At minimum, add a test that pins down this behaviour.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "reversibility",
+          "file": "server/src/chat/chat-remote-routes.ts",
+          "line": 79,
+          "finding": "Claim under doubt: Switch-on and then switch-off during the start leaves Remote Control off and nothing behind — Remote Control does end off: attach() reads eff = wanted = false (chat-remote.ts:154), so no on request is written. But the POST for 'off' does not cancel the start (chat-remote-routes.ts:79-80). The resumed Claude process, started only for Remote Control, keeps running and holds a cap place until the 12 hour idle rule or a later eviction. The user switched it off before it was up and got a live --resume process anyway, which is the DO-NOT #5 side effect R-1 wanted to keep tied to intent.",
+          "suggestion": "When enabled is false and the process was started by startForRemote and is still starting or resting with no user message, end it ('stopped'). Or state in the decision record that this is accepted.",
+          "source": "doubt-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-22T11:17:41.390414+00:00",
       "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "recorded_by": "doubt-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "823d615476d8eec24ceeb073a73e0a2aad002cd0",
+      "payload_sha256": "3ad4127373052ed0451c34a479cd19676ece0b4f79d7ace1f24ec3845fdb4dd3",
+      "payload_reviewed_commit": "823d615476d8eec24ceeb073a73e0a2aad002cd0"
     },
     "external_code": {
       "review_type": "external_code",
