@@ -2,7 +2,7 @@
   "capture": {
     "schema_version": 1,
     "run_id": "iterate-2026-12-21-chat-composer-progress",
-    "revision": "7af80c34522b4ac27ed97d6e311ad2f061edf04b9ca0609b9bd78ed14acaa872",
+    "revision": "b26d099fcca9c045f394b2c34fe7378200946e918be46426a6b2e4bcf7370212",
     "screens": [
       {
         "id": "chat-status-running",
@@ -12,7 +12,7 @@
         "shots": {
           "desktop": {
             "width": 1440,
-            "built": "09eb29c52c0e68980bb3aac6adbc5f05a67936cdf2c5a41365bfa7eb0e78e85a",
+            "built": "ab0f3237e930538d1c5d2eb2bb166e9d81dfaf93307d8fe1778d5c78b9d27f53",
             "console_errors": 0
           },
           "phone": {
@@ -30,7 +30,7 @@
         "shots": {
           "desktop": {
             "width": 1440,
-            "built": "217e65574c204d99be0d228e3a6271f45ba9ef74e36900d3749536fd120fd9b2",
+            "built": "e02c85922c764429dc85c85b428d8488490bc544a43dd38bd4f9426212f4b195",
             "console_errors": 0
           },
           "phone": {
@@ -48,7 +48,7 @@
         "shots": {
           "desktop": {
             "width": 1440,
-            "built": "6b79a1be81337c3743c3ab2a80370eab02dcfb62f17b95e7c60b3165aa1c14de",
+            "built": "4f0cb1c5fc90d9186afdefc221bc733979cd0174775c4a7ed8be221dc253c585",
             "console_errors": 0
           },
           "phone": {
@@ -66,12 +66,12 @@
         "shots": {
           "desktop": {
             "width": 1440,
-            "built": "1510da0f25a14226e49630832e89ce119e63a51631a218b95c4bf7d1ac83acca",
+            "built": "d4bb8c9cf67871e8673053f7695b5d6637766a21d0e345f43f62d75519c77796",
             "console_errors": 0
           },
           "phone": {
             "width": 390,
-            "built": "d7f74ab7cd52cfccf99aae7dba26aa3c9b07af97e801152b1dc7610a5302558f",
+            "built": "4b81a7a6d8ed3026a036927410123a74653cfbd8bb3ec4e9d9b2c89ecf54446c",
             "console_errors": 0
           }
         }
@@ -84,7 +84,7 @@
         "shots": {
           "desktop": {
             "width": 1440,
-            "built": "936030d8d171c72969c92b335829569d3308f200583a2d41f56c5cccb89d9dd9",
+            "built": "2173f9bcbac73e78492e06c5c5eba2eb25e7fe84f75664d9397dc0c4b56aa15a",
             "console_errors": 0
           },
           "phone": {
@@ -102,12 +102,12 @@
         "shots": {
           "desktop": {
             "width": 1440,
-            "built": "a0ab160fdc7e3b1fc2b853f9fb1d18e7c648aeffa449f54423945d7988bc2040",
+            "built": "29a18f42d34dbf5308fabbb1a732c0967140efb5cd132ba20f8cd917e9ddc088",
             "console_errors": 0
           },
           "phone": {
             "width": 390,
-            "built": "98ad94e8d72780f2ee4b451684789104e764dbec6f2fa4b0a64015b3b7d081aa",
+            "built": "6e79dda5e803fcdfca724c64eabda3e9fc04ad7111d82e2eb1dc8d9e9e3ade48",
             "console_errors": 0
           }
         }
@@ -120,7 +120,7 @@
         "shots": {
           "desktop": {
             "width": 1440,
-            "built": "889bf5849f3f429a5d1dea86962a35d4984987ae59d1ab76ba6f39c7262ccca4",
+            "built": "f60fdd6e47614d7148bd54ccabb2baf12aea7f96faee60fffaf5ee9474ce4e18",
             "console_errors": 0
           },
           "phone": {
@@ -138,12 +138,12 @@
         "shots": {
           "desktop": {
             "width": 1440,
-            "built": "efc4cfc7a1a6f5089c65c27bdb5e695984018dde8608200e902b2be4d80d1c83",
+            "built": "7246e3f4f6744694ae9f0ca75686c7c420d4ec9f4a751c56b0db58bc8228b546",
             "console_errors": 0
           },
           "phone": {
             "width": 390,
-            "built": "a1f3a8c4be9356905bfa1a738923f747eedae06faa687ae9a5d41d56248e9a0a",
+            "built": "ebad7620a3d3fa30b3d623b90e072c4a04573ebec0ff9e955642899a844eea10",
             "console_errors": 0
           }
         }
@@ -174,7 +174,7 @@
         "shots": {
           "desktop": {
             "width": 1440,
-            "built": "a876cbf71b515c9a05ec90d05bad19d2685bdf51def057a1dbedaab005001044",
+            "built": "a046f2123c8ad79d8ace8a2932b18af9e10748e1abb8915e2208627f3a466f01",
             "console_errors": 0
           },
           "phone": {
@@ -187,107 +187,107 @@
     ]
   },
   "review": {
-    "digest": "4c783fcdd21454626c8043e91d8a52993cf547bd6e7408d02e4f692279d4f01d",
+    "digest": "c353f6cae69c2c9b1f189084a03c5561e1917bbe502a8560924a2815857a6f83",
     "verdict": "approve",
-    "scope": "All 20 images read: 10 declared screens at 1440 and 390, none blank, behind a login or in the wrong state. Together they cover the diff: the status line (running step, compacting), the message box (no microphone, smaller send), the model and mode menus (including fix3's 8 px collisionPadding), the Remote Control row (connected, waiting, may still be on, off; fix3 centres switch and label) and the Settings row with its help text. No design is referenced, so no differences are given.",
+    "scope": "All 20 images of capture-4vwlse3t read again; none blank, behind a login or in the wrong state. The 10 screens cover the diff: status line (running step with time, compacting), message box (no microphone, smaller send), model and mode menus (fix3 8 px edge padding), Remote Control row (connected, waiting, may still be on, off; fix3 centring) and the Settings row with help text. No design is referenced, so no differences.",
     "screens": {
       "chat-status-running": {
         "desktop": {
-          "layout": "The middle column shows 'Working...' and below it one status line: a spinner, 'Run npm test' and '0:03' on the right. Nothing is clipped and nothing overflows sideways. The info panel switch sits on the same centre line as its label.",
-          "usability": "The running step and elapsed time are readable. The stop button sits beside the send button in the message box and is reachable. Only the status line names the step; the 'Working...' headline does not repeat it."
+          "layout": "'Working...' headline, then one status line with spinner, 'Run npm test' and 0:03 on the right. Nothing is clipped or overflows. The info panel's Remote Control switch is centred on its label line.",
+          "usability": "The running step and time are readable. Stop and send sit together at the right of the message box and are reachable. Only the status line names the running step; the headline does not repeat it."
         },
         "phone": {
-          "layout": "The status line 'Run npm test' with 0:03 fits the full width, below the earlier finished step 'Ran npm test'. The message box is pinned at the bottom and nothing overflows sideways.",
-          "usability": "Stop (a white circle) and send are large touch targets and reachable. The model pill is cut to 'claude-fa...' and the mode pill reads 'Ask' (fake model id in test data). Both stay tappable. Not blocking."
+          "layout": "Earlier step 'Ran npm test', reply, then 'Working...' and the status line 'Run npm test' 0:03 across the full width. The message box is pinned at the bottom; nothing overflows sideways.",
+          "usability": "Stop and send are large touch targets. The model pill cuts the fake id to 'claude-fa...' and the mode pill reads 'Ask'. Both can still be tapped; not blocking."
         }
       },
       "chat-compacting": {
         "desktop": {
-          "layout": "Below the /compact bubble the line 'Compacting the conversation' has a spinner and 0:00. Nothing is clipped. The info panel shows the waiting text under the Remote Control row.",
-          "usability": "It is clear that a compaction is running, which was the operator's complaint. Stop and send are visible in the message box."
+          "layout": "Below the /compact bubble, 'Compacting the conversation' with spinner and 0:00. No clipping. The info panel shows the switch on with 'Connects with your next message' under it.",
+          "usability": "It is plain that a compaction is running, which answers the operator's complaint. Stop is visible. Minor and not blocking: the waiting line shows while the task is In progress, likely the stand-in CLI reporting no Remote Control state."
         },
         "phone": {
-          "layout": "Two /compact bubbles, then 'Compacting the conversation' with 0:01 on one line with no overflow. The title is cut with an ellipsis, as on other task pages.",
-          "usability": "The status is readable and the stop button is reachable at the bottom right."
+          "layout": "Two /compact bubbles, then the compacting line with 0:01 on one row. The title is cut with an ellipsis, as on other task pages; nothing overflows.",
+          "usability": "The status is readable and stop is reachable at the bottom right."
         }
       },
       "composer-rest": {
         "desktop": {
-          "layout": "Empty chat with 'Write a message to begin.' The message box has the placeholder, a small round send button of about 32 px, and the + and pills below with visible spacing. No microphone.",
-          "usability": "The send button is clearly placed at the right edge of the box. The pills 'Default' and 'Ask before edits' are readable."
+          "layout": "Empty chat with 'Write a message to begin.' The message box has the placeholder, a round send button of about 32 px, and the + and pills below with clear spacing. No microphone anywhere.",
+          "usability": "Send is clearly placed at the right edge. The pills 'Default' and 'Ask before edits' are readable and clickable."
         },
         "phone": {
-          "layout": "The message box spans the full width at the bottom with the send circle on the right, and + / Default / Ask below. No microphone and no overflow.",
-          "usability": "On phone the send button is a larger touch target than the 32 px on desktop. That is reasonable for touch. All controls can be tapped."
+          "layout": "Full-width message box at the bottom with the send circle on the right and + / Default / Ask below. No microphone and no overflow.",
+          "usability": "On phone the send button is bigger, which suits touch. All controls are reachable."
         }
       },
       "composer-model-menu": {
         "desktop": {
-          "layout": "The menu opens upwards from the model pill: Default (checked, with the hint 'Only before Claude has started'), Opus 5.5, Sonnet 5.5, Haiku 5.5. Small text, fully inside the chat column.",
-          "usability": "Family and version names are readable. The menu covers the placeholder, as expected for an open menu. Each entry is clearly separated and selectable."
+          "layout": "The menu opens upwards from the model pill: Default (checked, hint 'Only before Claude has started'), Opus 5.5, Sonnet 5.5, Haiku 5.5. Small text, fully inside the chat column.",
+          "usability": "Family and version names are readable. Each entry is a separate, selectable row. It covers the placeholder only while open."
         },
         "phone": {
-          "layout": "The menu opens above the pills and keeps clear distance from both viewport edges (fix3 collision padding). All four entries and the hint are fully visible.",
-          "usability": "Entries have a comfortable tap height and the names are legible. Nothing is clipped."
+          "layout": "The menu sits above the pills with clear distance from both viewport edges (fix3 padding). All four entries and the hint are visible.",
+          "usability": "Comfortable tap height, legible text, nothing clipped."
         }
       },
       "composer-mode-menu": {
         "desktop": {
-          "layout": "The menu shows Ask before edits (checked), Accept edits, Auto and Plan mode, each with a smaller description line. It is fully on screen and stays inside the chat column next to the send button. Entries sit fairly close together, but still apart.",
-          "usability": "Titles in bold and descriptions in muted text are readable. The current mode is marked with a check. The rows are tight on desktop, but each one is still a clear target."
+          "layout": "Ask before edits (checked), Accept edits, Auto and Plan mode, each with a smaller description line. The menu sits fully on screen inside the chat column. Rows are fairly tight but separated.",
+          "usability": "Bold titles and muted descriptions are readable. The current mode carries a check. The rows are compact on desktop but are still clear targets."
         },
         "phone": {
-          "layout": "The menu is aligned to the right, about 8 px inside the viewport edge, which matches fix3. All four entries have descriptions, there is more space between rows than on desktop, and nothing is clipped.",
+          "layout": "Aligned to the right about 8 px inside the viewport edge, matching fix3. All four entries with descriptions, more air between rows than on desktop, nothing clipped.",
           "usability": "Legible and easy to tap. The check marks the current mode."
         }
       },
       "rc-connected": {
         "desktop": {
-          "layout": "The Remote Control row has its label on the left and a dark switch, on, on the right, centred on the label line. There is no link and no pill, and the row is the same height as its neighbours.",
-          "usability": "A single sliding switch, clearly on and reachable. There is no extra text in the connected state, which matches the operator's choice of a plain switch."
+          "layout": "Remote Control row with the label on the left and the dark switch on, at the right, on the same centre line. No link and no pill; the row is the same height as its neighbours.",
+          "usability": "A single sliding switch, clearly on and reachable. No extra text in the connected state, matching the operator's plain-switch decision."
         },
         "phone": {
-          "layout": "Info tab, ENVIRONMENT card: the Remote Control row shows the switch on and aligned with the label, with no overflow. Path ellipsis as before.",
-          "usability": "The switch is a good touch target and its state is clear."
+          "layout": "Info tab, ENVIRONMENT card: the switch is on and aligned with its label. No overflow; the folder path ends with an ellipsis as before.",
+          "usability": "Good touch target and a clear state."
         }
       },
       "rc-waiting": {
         "desktop": {
-          "layout": "The switch is on. One quiet muted line, 'Connects with your next message', sits below the row inside the card. There is no pill and no clipping.",
-          "usability": "The state is explained in plain words and the switch can still be operated."
+          "layout": "The switch is on, with one quiet muted line 'Connects with your next message' under the row inside the card. No pill and no clipping.",
+          "usability": "Plain words explain the state, and the switch can still be operated."
         },
         "phone": {
-          "layout": "The switch is on with the waiting line below it, inside the card and with no overflow.",
+          "layout": "The switch is on with the waiting line below it, inside the card, no overflow.",
           "usability": "Readable, and the switch is reachable."
         }
       },
       "rc-may-still-be-on": {
         "desktop": {
-          "layout": "The switch is on. Below it, 'May still be on. Switch it off again. (Cannot disconnect now.)' wraps cleanly onto two lines inside the card.",
-          "usability": "It tells the user what to do next, and the switch is still available to try again. The text is legible in muted colour."
+          "layout": "The switch is on. 'May still be on. Switch it off again. (Cannot disconnect now.)' wraps onto two lines inside the card.",
+          "usability": "It tells the user what to do next and leaves the switch available to retry. The muted text is legible."
         },
         "phone": {
-          "layout": "The same text wraps onto two lines within the card width, and the switch is aligned with the label. No overflow.",
+          "layout": "The same text wraps onto two lines within the card, and the switch is aligned with its label. No overflow.",
           "usability": "Clear, and the switch can be tapped."
         }
       },
       "settings-remote-control": {
         "desktop": {
-          "layout": "Settings, Terminal page: the row 'Remote Control for every chat' has the switch on the right and a four-line help text below it. The row sits between 'Open tasks as' and 'New chats start in', and the switch matches the GPU acceleration switch.",
-          "usability": "The help text says that the switch also changes running chats and chats switched by hand, and that a restart resets them. Readable, with the switch at the right edge."
+          "layout": "Settings, Terminal: the row 'Remote Control for every chat' has the switch at the right and four lines of help text, between 'Open tasks as' and 'New chats start in'. The switch matches the GPU acceleration switch.",
+          "usability": "The help text says the switch also changes running chats and chats switched by hand, and that a restart resets them. Readable, with the switch reachable."
         },
         "phone": {
-          "layout": "The row and switch fit the card. The help text wraps onto six lines. The segmented control below wraps its labels onto two lines but is not clipped. The bottom navigation is visible.",
-          "usability": "The switch is reachable and the text is legible. The page scrolls on to Appearance without overflow."
+          "layout": "The row and switch fit the card, and the help text wraps onto six lines. The segmented control below wraps its labels onto two lines without clipping. The bottom navigation is visible.",
+          "usability": "The switch is reachable and the text is legible. The page continues to Appearance without overflow."
         }
       },
       "rc-off": {
         "desktop": {
-          "layout": "The switch is off (light track, knob on the left), with no extra text. The row is aligned and the card is compact.",
-          "usability": "The off state is clearly different from on, and the switch is reachable to turn it on."
+          "layout": "The switch is off (light track, knob on the left) with no extra text. The row is aligned and the card is compact.",
+          "usability": "Off is clearly different from on, and the switch is reachable to turn it on."
         },
         "phone": {
-          "layout": "The switch is off and aligned in the ENVIRONMENT card, with no overflow.",
+          "layout": "The switch is off and aligned in the ENVIRONMENT card, no overflow.",
           "usability": "Clear state and a good touch target."
         }
       }
