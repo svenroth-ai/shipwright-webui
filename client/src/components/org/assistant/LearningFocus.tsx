@@ -72,7 +72,7 @@ function FocusEditor({ view, close }: { view: AssistantPageView; close: () => vo
       <p className="aw-muted">{invalid ? "Use a single line without control characters." : "Up to 500 characters. Leave blank to clear."}</p>
       {draft === null ? (
         <>
-          <p className="aw-muted">Claude receives this line and up to three follow-up answers. Leave out private details. Each click on Help me refine or Send answer uses your Claude account, outside the assistant budget. Estimated cap of $0.50 per request.</p>
+          <p className="aw-muted">Claude uses your focus and up to three answers. Each request uses your Claude account, outside the assistant budget. Estimated cap of $0.50 per request.</p>
           {turns.map((turn, i) => <p className="[overflow-wrap:anywhere]" key={i}>{turn.question} {turn.answer}</p>)}
           {question && <>
             <label htmlFor="focus-answer" className="[overflow-wrap:anywhere]">{question}</label>
