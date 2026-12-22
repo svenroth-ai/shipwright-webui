@@ -34,120 +34,66 @@
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 1,
+      "findings_count": 2,
       "findings": [
+        {
+          "severity": "medium",
+          "category": "performance",
+          "file": "server/src/chat/chat-live-record.ts",
+          "line": 196,
+          "finding": "Verdict on the question: yes, this needs a back-off before delivery. A record that can never be written (read-only file, wrong ACL, full disk, a lock that is never released) is retried every 5 s for as long as the server runs, with a warning each time: about 17,000 lines a day, which buries the lifecycle lines this unit adds. The log is not the only cost. On EPERM, EBUSY or EACCES at the rename, writeAtomic in json-store.ts waits with Atomics.wait for 25 to 150 ms six times, so each try can block the whole event loop for about 0.5 s. That is up to roughly a tenth of the server's time, felt in every chat and terminal.",
+          "suggestion": "Double the delay after each failed try (5 s, 10 s, 20 s ... capped at about 5 minutes) and reset it after a successful write. Warn on the first failure and again only when the error code changes, and log one line when a write succeeds again. The writes made by state changes, the heartbeat and `flush` can stay as they are, but should use the same log rule. Test: with a lock that always fails and a small retryMs, the number of tries and warnings over a fixed time stays bounded; after the repair the file is written and the delay is reset.",
+          "source": "code-reviewer"
+        },
         {
           "severity": "low",
           "category": "correctness",
           "file": "server/src/chat/chat-restart-reconnect.ts",
-          "line": 63,
-          "finding": "The new stale check treats every difference between the session file's `procStart` and the current FILETIME as pid reuse. The format of that field is not a documented CLI contract, and versions newer than the verified one are allowed to run. If a later CLI writes the value in another format (ISO text, milliseconds), the comparison always differs: a registration of a process that is really alive on the session is then called stale, and the unattended reconnect resumes a held session (DO-NOT #5). Only the 30 s quiet-file check and the earlier-child check would remain. This is the one path where an unknown value leads to a start instead of a refusal. It does not happen today: local files of CLI 2.1.354 and 2.1.355 hold an 18-digit FILETIME value.",
-          "suggestion": "Compare only when the registered value has the FILETIME shape, for example `/^\\d{18}$/.test(registered)`. Otherwise fall through to the recorded child's pid and start time, which refuses when unknown. Add one test row with a value in another format that expects a refusal; the existing rows use short sample values and need FILETIME-shaped ones.",
+          "line": 154,
+          "finding": "Entries kept by the loop guard have no age of their own. After a skipped round they stay in the record while the server runs, although those chats have no process. As soon as any other chat runs, the heartbeat refreshes the common `aliveAt`, so the age limit no longer applies to them. A restart days later then starts chats that were not running when the server went away and have rested longer than the idle limit. That goes past the bound in R-2 and the guard note ('only chats whose process was alive when the server went away').",
+          "suggestion": "Keep the entries as decided, but let them expire: record on each kept entry when it was last alive (the old `aliveAt`) and skip and drop it at the next start when that is older than the idle limit. Add a test with a skipped round, another chat that keeps the record fresh past the idle limit, and a restart that must not start the kept chat.",
           "source": "code-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-22T19:37:50.339470+00:00",
+      "completed_at": "2026-12-22T19:57:05.516555+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": "structured",
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "6a0e0dc331a9ba2071c4cbad71e4c2190fe8b41b",
-      "reviewer_notes": "misfit verdicts: none. Every added or edited test I read carries `@covers FR-01.86`. I had no git diff, so I judged the tests in the files you named plus session-holder.test.ts. All six earlier findings are confirmed as resolved at this pin: (1) startForRemote keeps the entry registered during the checks and refuses with start_cancelled when it was ended, replaced or, for restart, forgotten; the tests cover attach-and-leave and a stop for both causes. (2) A reused pid is recognised by the file's own procStart on Windows and by the recorded child elsewhere; an unreadable start time still refuses. The one low finding above is about that comparison. (3) A live pid with no recorded start time is refused as orphan_process_alive, and the comment matches. (4) Choices of tasks that are gone are neither restored nor kept in the file after listen, with a test. (5) By reading, the idle-clock test now depends on the lastActivity line: without it the chat would be 30 s past the limit a […truncated]",
-      "payload_sha256": "55758abcb6a5d7135e854c27a523b4da96053b9d6a96364feb11787f256868c2",
-      "payload_reviewed_commit": "6a0e0dc331a9ba2071c4cbad71e4c2190fe8b41b"
+      "reviewed_commit": "4701fa3664a1424635ed194b4697f6c83993249d",
+      "reviewer_notes": "misfit verdicts: none. Every added or edited test I read carries `@covers FR-01.86`, including live step 1b; I had no git diff and judged the files you named. Confirmed by reading at this pin: (1) a mode or model chosen without a process replaces the restored value and the recorded one; the cold check and the store happen without an await between them, a refused frame changes nothing, and forget() clears the restored values. (2) A registration counts as stale through start times only when both values are FILETIME-shaped and the running process started later; ISO, millisecond, missing and unreadable values refuse, so my earlier finding is resolved. (3) The loop guard resets the rounds and keeps the entries; see the low finding about their age. (4) A failed write stays marked, the timer is unref'd, single and stopped at shutdown, and flush makes one more try inside the caller's time limit; I found no lost update between a running write and a later change, because each change […truncated]",
+      "payload_sha256": "85894f426c09ad6e76bfc22a41dce4fb499982243d13befb35446810b9f0969a",
+      "payload_reviewed_commit": "4701fa3664a1424635ed194b4697f6c83993249d"
     },
     "doubt": {
       "review_type": "doubt",
       "status": "completed",
-      "findings_count": 8,
+      "findings_count": 1,
       "findings": [
         {
           "severity": "medium",
-          "category": "concurrency & ordering",
-          "file": "server/src/chat/chat-lifecycle.ts:56-67 (with server/src/chat/chat-manager.ts:108-121, server/src/chat/chat-frames.ts:64,72)",
-          "line": null,
-          "finding": "Claim under doubt: The restored permission mode never makes a chat start wider than the user last chose. — 1) The record holds mode acceptEdits (or auto) for t1; the server restarts. 2) During the quiet wait (up to about 30 s) the user opens t1. entry() calls applyRestored, so the session shows acceptEdits. 3) The user sets plan or default. There is no process, so chat-frames.ts:64 only does session.storeStartValue; neither lifecycle.restored nor the record changes. 4) The page closes, or the phone's socket drops. detach -> dropIfIdle (chat-manager.ts:108-112) discards the entry, because a mode change adds no item and isEmpty ignores the seeded history. 5) The reconnect calls startForRemote -> entry() -> applyRestored (chat-lifecycle.ts:61-67) and puts acceptEdits back. Claude starts unattended in the mode the user had just narrowed. The same map is filled for EVERY recorded chat (chat-restart-reconnect.ts:108), including wish-off, too-old, loop-guarded and refused ones, and only started() clears it. For those the revert to the old mode repeats on every page visit until the next start; endTask/forget does not clear it either. A model choice, including clearing it to the default, is lost the same way.",
-          "suggestion": "A test: record mode acceptEdits, planReconnect, attach, set_mode plan, detach, run the reconnect, assert --permission-mode plan. Fix: write a start value chosen without a process through to the restored values (and the recorded mode), and clear the restored values in forget(). A client that resends the chosen mode on re-attach would not help here, because the reconnect starts with no page open.",
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "medium",
-          "category": "boundary & contract",
-          "file": "server/src/chat/chat-restart-reconnect.ts:60-65",
-          "line": null,
-          "finding": "Claim under doubt: A session that a live process holds is never resumed by the reconnect (DO-NOT #5). — On Windows fileStartComparable is always true (chat-restart-reconnect.ts:41), and isStale then returns `current !== registered` (line 63) for any non-null string in the CLI's own session file. That field is an undocumented upstream format. It is a FILETIME today: I read the live files in ~/.claude/sessions for 2.1.354 and 2.1.355 and the digits match that form. If a later CLI writes another form (ISO date, ms epoch, rounded value), every live registration compares unequal, is treated as a reused pid and skipped. Sequence: Claude Code updates; the operator has t1's session open and resting (file quiet for more than 30 s) in his own terminal; the server restarts with t1 still in the record; sessionHolder returns null; was.pid is dead; the reconnect starts a second `claude --resume` on the held session with no user act. The check fails open, whereas an unreadable start time (line 62) correctly fails closed. This unit also turns a newer CLI from a warning into a quiet info line, so nothing prompts a re-check.",
-          "suggestion": "Treat a registration as stale only when both values have the same known shape (for example /^\\d{17,19}$/) and the current start is LATER than the registered one, since a reused pid always starts later; anything else counts as held. Add a unit case with an ISO or ms value in the file expecting no start, and assert the format in the live contract test.",
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "medium",
-          "category": "reversibility",
-          "file": "server/src/chat/chat-restart-reconnect.ts:121-122",
-          "line": null,
-          "finding": "Claim under doubt: The loop guard skips once and the next start tries again (chat-restart-reconnect.ts:121, regression_guards.md). — Line 121 resets the rounds, but line 122 then calls dropCandidate for every recorded chat. The next start has an empty record, so nothing is tried again. Sequence: the operator deploys, finds a mistake, and restarts four times within ten minutes. On the fourth start every healthy chat is removed from the record for good and the phone loses all sessions, which is the incident this unit exists to fix. Under `npm run dev`, tsx watch restarts the server on every save, so four saves do it. A round is counted before any chat starts (line 130), so restarts that never got past the 30 s wait also count. The existing test hides this: chat-reconnect-safety.test.ts:260 re-creates the entry with before(...) between the skipped round and the next one.",
-          "suggestion": "Keep the entries when only the loop guard fired and extend the test with a fifth round without before(...). The skipped start itself breaks a crash loop, and the reset rounds bound the next one. Alternatively count only rounds whose server died soon after a start. If dropping is intended, correct the code comment and the guard note, and tell the operator that a fourth restart within ten minutes loses the chats.",
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "medium",
-          "category": "concurrency & ordering",
-          "file": "server/src/chat/chat-live-record.ts:105-117; server/src/chat/chat-lifecycle.ts:86",
-          "line": null,
-          "finding": "Claim under doubt: A chat the user stopped never comes back; a failed write is repaired by a later write. — 1) t1 is the only running chat, Remote Control on. 2) The user stops it; forget() removes it in memory and queues one write. 3) That write fails (virus scanner or backup holds the file beyond the 7 rename attempts of about half a second in json-store.ts:42-52, or ELOCKED). ChatLiveRecord.write only logs it. 4) No later write follows: change() writes only when the state differs (chat-live-record.ts:105-109), and the heartbeat is conditional on live.size > 0 (chat-lifecycle.ts:86), now 0. 5) The operator restarts. scripts/stop-server.ps1:18 uses Stop-Process -Force, so the shutdown flush never runs, and that flush only awaits the already-settled queue anyway. 6) The file still lists t1, wish true, young aliveAt, and the reconnect starts the chat the user had stopped, with Remote Control on. An explicit Remote Control off for a chat without a process has the same hole. The existing repair test passes only because it starts a second chat, t2, afterwards.",
-          "suggestion": "Keep a dirty flag on a failed write, and let the heartbeat (or a short unref'd retry) write while it is set, also with no live chat; let flush() retry once when dirty. Test: fail the write of the last chat's removal, unblock it, advance the heartbeat, expect an empty record.",
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "medium",
-          "category": "concurrency & ordering",
-          "file": "server/src/chat/chat-restart-reconnect.ts:49-54,136",
-          "line": null,
-          "finding": "Claim under doubt: The quiet wait covers the common restart, so a chat is not refused because of the restart itself. — This is not the accepted 'no retry' point; the wait itself is measured wrongly. quietMs reads the file's mtime ONCE when the server starts listening (lines 49-53, 136) and sleeps 30 s + 250 ms from that value. The operator's stop script kills only the server, so on Windows the Claude children live on until they see end-of-file on stdin, and one in a turn may keep writing its answer. Sequence: server killed at 0 s, new server listens at 3 s and reads an mtime of 0 s, the orphan writes its last lines at 4 s and exits. The reconnect fires at about 30.25 s, the gate sees an age of 26 s (< 30 s), refuses with session_maybe_live_elsewhere, and dropCandidate removes the chat for good. Any write between the measurement and about 250 ms after it is enough, and the chats lost are the ones that were working.",
-          "suggestion": "Loop the measurement until the file has really been quiet, with a cap of a few minutes; this is still one start attempt. Test: move the fake mtime forward during the sleep and expect a start. Evidence either way: hard-kill the real server during a turn, restart at once, and read the log line.",
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "boundary & contract",
-          "file": "server/src/chat/chat-live-record.ts:64-68",
-          "line": null,
-          "finding": "Claim under doubt: A momentary read problem on the record is harmless; an explicit 'off' survives a restart. — The constructor reads the file once, synchronously, without a retry (chat-live-record.ts:66-67). readJson maps EBUSY/EPERM (a scanner or backup holding an intact file) to the same empty value as a damaged file. All choices are then empty in memory, and the first later write (any chat start) overwrites the intact file with the empty state. Result: no chat reconnects, and a chat the user had explicitly switched off follows the setting again, so with the setting on its next message switches Remote Control on. The log says record_unreadable although the file was fine. The repository already treats these codes as retryable for session files (rule 6).",
-          "suggestion": "Retry the boot read briefly on EBUSY/EPERM/EACCES and keep a really foreign file aside instead of overwriting it. Test with a reader that fails once with EBUSY.",
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "boundary & contract",
-          "file": "server/src/chat/chat-restart-reconnect.ts:61-62,67-70; server/src/core/process-start-time.ts:17",
-          "line": null,
-          "finding": "Claim under doubt: Pid reuse is recognised, so a leftover registration does not lock a chat out. — After a power cut or forced Windows reboot the registration files and recorded pids remain, and pids are quickly reused. If the new owner is a service or protected process, process.kill(pid, 0) gives EPERM, which counts as alive (remote-control.ts:31), and Get-Process hides StartTime from a non-admin user, so processStartTime returns null. isStale returns false (line 62) and the last check returns orphan_process_alive (line 70). The chat is refused and dropped although no Claude process exists. A start time that was never recorded because PowerShell took over 15 s or was missing has the same effect for ANY program that gets the pid, and it is never fetched again. The direction is safe (no double start), but the lock-out is wrong and permanent.",
-          "suggestion": "Compare the process name as well (Get-Process still reports it for protected processes), or treat a recorded pid from before the last system boot (os.uptime) as gone. Evidence: run the probe unelevated against a service pid.",
-          "source": "doubt-reviewer"
-        },
-        {
-          "severity": "low",
           "category": "hidden coupling & blast radius",
-          "file": "server/src/chat/chat-restart-reconnect.ts:102,109 with server/src/chat/chat-wiring.ts:96-99",
+          "file": "server/src/chat/chat-restart-reconnect.ts:154 (with server/src/chat/chat-live-record.ts:178)",
           "line": null,
-          "finding": "Claim under doubt: Nothing is written before the server listens; a server that fails to get its port leaves the file alone. — planReconnect attaches the record with lifecycle.use(record) at line 109. chat-wiring.ts:99 then reads the settings at once -> noteSetting -> onWishChange -> wishesChanged -> record.setChoices. If the file holds a choice of a deleted task, the choices differ and the whole boot-time snapshot is written before serve() runs. Consequences: (a) a second server B on the same port overwrites the running server A's record with B's older snapshot before failing with EADDRINUSE. A chat A stopped or started in between is wrong on disk until A's next write, and with no live chat in A there is none. (b) aliveAt is stamped with the current time, so if this boot dies before listening, a record older than the idle limit counts as fresh on the next start and the age limit is bypassed.",
-          "suggestion": "Let the lifecycle write only once the returned function has run (or attach the record there), or remove the claim from the comment. Test: a record with a choice of a missing task, planReconnect, trigger noteSetting, assert the file is byte-identical.",
+          "finding": "Claim under doubt: Only chats whose process was alive when the server went away come back, never from a record older than the idle limit (D-1, regression_guards.md 'DO NOT widen any bound'). — Introduced by the fix for objection 3. 1) The fourth restart within ten minutes trips the loop guard; t1 and t2 stay in the record without a process. 2) The user goes on with t1 only and never opens t2. 3) The server runs for five days. Every write and the heartbeat for t1 refresh the single, record-wide aliveAt (chat-live-record.ts:178, chat-lifecycle.ts:93), so the record always looks fresh. Nothing removes t2: forget() needs an end of that chat, the idle limit only looks at chats with a process, and dropCandidate is not called on this path. 4) On the next restart t2 counts as wanted (chat-restart-reconnect.ts:149) and tooOld is false, so its Claude process starts unattended with Remote Control on, although t2 had no process for five days and was not running when the server went down. The age limit, which would have excluded it, is bypassed.",
+          "suggestion": "Give a kept entry its own age: store a last-alive time per entry, refreshed only for chats with a process, and apply the idle limit per entry; or drop entries kept by the loop guard that still have no process once the ten minute window has passed. Test: loop-guarded start with t1 and t2, start t1 by a message, advance the clock past idleMs with heartbeats, restart, expect only t1 to start. If this is accepted instead, state the exception in the guard note.",
           "source": "doubt-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-22T19:38:48.061155+00:00",
+      "completed_at": "2026-12-22T19:57:29.255385+00:00",
       "disposition": null,
       "recorded_by": "doubt-reviewer",
       "parse_status": "structured",
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "6a0e0dc331a9ba2071c4cbad71e4c2190fe8b41b",
-      "payload_sha256": "de38af6a178d4ee2525583c48ead24bef3fc4cf95002b2121ed9672afeca51bc",
-      "payload_reviewed_commit": "6a0e0dc331a9ba2071c4cbad71e4c2190fe8b41b"
+      "reviewed_commit": "4701fa3664a1424635ed194b4697f6c83993249d",
+      "payload_sha256": "bf635532443d00ec957bef91cdf318007d90cac27a64bd10d8a2c6b27f91a0a1",
+      "payload_reviewed_commit": "4701fa3664a1424635ed194b4697f6c83993249d"
     },
     "external_code": {
       "review_type": "external_code",
@@ -163,64 +109,32 @@
     },
     "spec": {
       "review_type": "spec",
-      "status": "completed",
-      "findings_count": 0,
-      "findings": [],
-      "provider": null,
-      "completed_at": "2026-12-22T19:25:08.818877+00:00",
-      "disposition": null,
-      "recorded_by": "spec-reviewer",
-      "parse_status": "structured",
-      "raw_excerpt": null,
-      "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "d46318dbaaad62e7eb463e3eb510c04ac0c89515",
-      "ac_verdicts": [
+      "status": "not_run",
+      "findings_count": 1,
+      "findings": [
         {
-          "ac": "item-1",
-          "verdict": "matches",
-          "diff_location": "server/src/chat/chat-restart-reconnect.ts:104",
-          "reason": "Only recorded chats with the wish on are started, through startForRemote with an earlier conversation required, and they settle to idle without a message; ended and wish-off chats do not start, within the bounds the spec records (R-1a grace, record age, loop guard, live-process check).",
-          "weakens": false
-        },
-        {
-          "ac": "item-2",
-          "verdict": "matches",
-          "diff_location": "server/src/chat/chat-restart-reconnect.ts:121",
-          "reason": "Two slots are held until each start has settled, evict:false stops no other chat, and a refused chat is dropped after one attempt.",
-          "weakens": false
-        },
-        {
-          "ac": "item-3",
-          "verdict": "matches",
-          "diff_location": "server/src/chat/chat-restart-reconnect.ts:96",
-          "reason": "Each chat's own choice is put back into the Remote Control store before the server takes requests and before the reconnect runs.",
-          "weakens": false
-        },
-        {
-          "ac": "item-4",
-          "verdict": "matches",
-          "diff_location": "server/src/chat/chat-limits.ts:34",
-          "reason": "The default idle limit is 24 hours, and a sweep test shows the chat alive 1 ms before it and ended at it.",
-          "weakens": false
-        },
-        {
-          "ac": "item-5",
-          "verdict": "matches",
-          "diff_location": "server/src/chat/chat-lifecycle.ts:72",
-          "reason": "One line is logged per process start with its cause and one per end with its reason, carrying only task id, codes, exit code and signal.",
-          "weakens": false
-        },
-        {
-          "ac": "item-6",
-          "verdict": "matches",
-          "diff_location": "server/src/chat/chat-manager-start.ts:38",
-          "reason": "A newer version adds one info notice naming both versions instead of the warning, and the tested version adds none.",
-          "weakens": false
+          "severity": null,
+          "category": "unfaithful",
+          "file": "server/src/chat/chat-restart-reconnect.ts:154",
+          "line": null,
+          "finding": "When the loop guard skips a round, the entries now stay in the record although those chats have no process, and nothing removes them while the server keeps running (except ending that chat or a later start and end of it). The age limit does not bound them either: aliveAt is one value for the whole file, setRounds([]) writes it anew, and the heartbeat refreshes it every minute while any other chat runs. Path: fourth restart within ten minutes skips the round and keeps chat A; chat B is used normally for days; the next restart reads a fresh aliveAt, empty rounds and A with its wish on, and starts A without a user act, although A had no process when the server went down. The spec does not describe this retention, and regression_guards.md:53 states both rules side by side ('only chats whose process was alive when the server went away' and 'its entries STAY'). Fix: keep the retention but bound it, for example by carrying the time each kept entry was last known running and dropping it past the idle limit or after a short window, with a test in which another chat keeps the record fresh; and state the retention in R-2. If the unbounded retention is wanted, D-1, R-1 and the first criterion must be changed first. — spec: .shipwright/planning/iterate/2026-12-22-chat-stays-reachable.md:L15 (D-1: 'only chats whose process was alive when the server went down come back, never a chat that had ended before') and L19 (R-1: 'what is left in the record at start is exactly what ran when the server went away')",
+          "suggestion": ".shipwright/planning/iterate/2026-12-22-chat-stays-reachable.md:L15 (D-1: 'only chats whose process was alive when the server went down come back, never a chat that had ended before') and L19 (R-1: 'what is left in the record at start is exactly what ran when the server went away')",
+          "source": "spec-reviewer"
         }
       ],
-      "payload_sha256": "4e49eae90390f6788cae7a8bd56d2711ae338e5dedd5d522e4dbf700ee98246b",
-      "payload_reviewed_commit": "d46318dbaaad62e7eb463e3eb510c04ac0c89515"
+      "provider": null,
+      "completed_at": "2026-12-22T19:57:28.718968+00:00",
+      "disposition": "closed by reason_code stage-1-rejected",
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": "{\"stage\":\"spec-compliance\",\"verdict\":\"REJECT\",\"reviewed_commit\":\"4701fa3664a1424635ed194b4697f6c83993249d\",\"spec_citations\":[{\"spec_ref\":\".shipwright/planning/iterate/2026-12-22-chat-stays-reachable.md:L15 (D-1: 'only chats whose process was alive when the server went down come back, never a chat that had ended before') and L19 (R-1: 'what is left in the record at start is exactly what ran when the server went away')\",\"divergence\":\"When the loop guard skips a round, the entries now stay in the record although those chats have no process, and nothing removes them while the server keeps running (except ending that chat or a later start and end of it). The age limit does not bound them either: aliveAt is one value for the whole file, setRounds([]) writes it anew, and the heartbeat refreshes it every minute while any other chat runs. Path: fourth restart within ten minutes skips the round and keeps chat A; chat B is used normally for days; the next restart reads a fresh aliveAt, empty rounds and A with its wish on, and starts A without a user act, although A had no process when the server went down. The spec does not describe this retention, and regression_guards.md:53 states both rules side by side ('only chats whose process was alive when the server went away' and 'its entries STAY'). Fix: keep the retention but bound it, for example by carrying the time each kept entry was last known running and dropping it past the idle limit or after a short window, with a test in which another chat keeps the record fresh; and state the retention in R-2. If the unbounded retention is wanted, D-1, R-1 and the first criterion must be changed first.\",\"diff_location\":\"server/src/chat/chat-restart-reconnect.ts:154\",\"kind\":\"unfaithful\"}],\"summary\":\"REJECT on one point: entries kept by the loop guard can start a chat after a later restart although it was not running when the server went down, with no age bound while another chat keeps the record fresh. The other changes of the two fix rounds hold on reading: the entry stays registered during the checks and an ended chat refuses with start_cancelled; the holder check treats an unknown start-time shape as held; a mode or model chosen without a process replaces the restored one; failed writes are retried; an unusable file is moved aside; nothing is written before the server listens; the longer quiet wait is still a single start attempt. Nothing listed as out of scope was found built, and all files re-read are under 300 lines. Not blocking: the plan-review note M-2 in the spec (L67) still says the quiet wait is up to 30 s, while it is now up to three minutes. By reading only: no tests were run and no git diff was available, so files you did not name were not checked for changes, apart from chat-wiring.ts, which I re-read.\",\"ac_verdicts\":[{\"ac\":\"item-1\",\"verdict\":\"diverges\",\"diff_location\":\"server/src/chat/chat-restart-reconnect.ts:154\",\"reason\":\"The normal restart works as promised, but after a round skipped by the loop guard a chat whose process ended with an earlier server stays recorded and can start after a later restart at which it was not running.\",\"weakens\":false},{\"ac\":\"item-2\",\"verdict\":\"matches\",\"diff_location\":\"server/src/chat/chat-restart-reconnect.ts:168\",\"reason\":\"Two slots are held until each start has settled, evict:false stops no other chat, and a chat that cannot start is dropped after one attempt; the repeated quiet measurement is a wait before that attempt, not a retry.\",\"weakens\":false},{\"ac\":\"item-3\",\"verdict\":\"matches\",\"diff_location\":\"server/src/chat/chat-restart-reconnect.ts:139\",\"reason\":\"Each existing task's own choice is put back into the Remote Control store before any request is served; only choices of tasks that are gone are dropped.\",\"weakens\":false},{\"ac\":\"item-4\",\"verdict\":\"matches\",\"diff_location\":\"server/src/chat/chat-limits.ts:34\",\"reason\":\"The 24 hour default was verified at the earlier pin and this file is not among those named as changed; the manager  […truncated]",
+      "model_tier": "opus",
+      "reason_code": "stage-1-rejected",
+      "verdict": "reject",
+      "reviewed_commit": "4701fa3664a1424635ed194b4697f6c83993249d",
+      "payload_sha256": "cae69369dc49273bbc197db5cefd75237e4a89ae0abfd0cc45734ddd20b4c353",
+      "payload_reviewed_commit": "4701fa3664a1424635ed194b4697f6c83993249d",
+      "rejection_reply": "{\"stage\":\"spec-compliance\",\"verdict\":\"REJECT\",\"reviewed_commit\":\"4701fa3664a1424635ed194b4697f6c83993249d\",\"spec_citations\":[{\"spec_ref\":\".shipwright/planning/iterate/2026-12-22-chat-stays-reachable.md:L15 (D-1: 'only chats whose process was alive when the server went down come back, never a chat that had ended before') and L19 (R-1: 'what is left in the record at start is exactly what ran when the server went away')\",\"divergence\":\"When the loop guard skips a round, the entries now stay in the record although those chats have no process, and nothing removes them while the server keeps running (except ending that chat or a later start and end of it). The age limit does not bound them either: aliveAt is one value for the whole file, setRounds([]) writes it anew, and the heartbeat refreshes it every minute while any other chat runs. Path: fourth restart within ten minutes skips the round and keeps chat A; chat B is used normally for days; the next restart reads a fresh aliveAt, empty rounds and A with its wish on, and starts A without a user act, although A had no process when the server went down. The spec does not describe this retention, and regression_guards.md:53 states both rules side by side ('only chats whose process was alive when the server went away' and 'its entries STAY'). Fix: keep the retention but bound it, for example by carrying the time each kept entry was last known running and dropping it past the idle limit or after a short window, with a test in which another chat keeps the record fresh; and state the retention in R-2. If the unbounded retention is wanted, D-1, R-1 and the first criterion must be changed first.\",\"diff_location\":\"server/src/chat/chat-restart-reconnect.ts:154\",\"kind\":\"unfaithful\"}],\"summary\":\"REJECT on one point: entries kept by the loop guard can start a chat after a later restart although it was not running when the server went down, with no age bound while another chat keeps the record fresh. The other changes of the two fix rounds hold on reading: the entry stays registered during the checks and an ended chat refuses with start_cancelled; the holder check treats an unknown start-time shape as held; a mode or model chosen without a process replaces the restored one; failed writes are retried; an unusable file is moved aside; nothing is written before the server listens; the longer quiet wait is still a single start attempt. Nothing listed as out of scope was found built, and all files re-read are under 300 lines. Not blocking: the plan-review note M-2 in the spec (L67) still says the quiet wait is up to 30 s, while it is now up to three minutes. By reading only: no tests were run and no git diff was available, so files you did not name were not checked for changes, apart from chat-wiring.ts, which I re-read.\",\"ac_verdicts\":[{\"ac\":\"item-1\",\"verdict\":\"diverges\",\"diff_location\":\"server/src/chat/chat-restart-reconnect.ts:154\",\"reason\":\"The normal restart works as promised, but after a round skipped by the loop guard a chat whose process ended with an earlier server stays recorded and can start after a later restart at which it was not running.\",\"weakens\":false},{\"ac\":\"item-2\",\"verdict\":\"matches\",\"diff_location\":\"server/src/chat/chat-restart-reconnect.ts:168\",\"reason\":\"Two slots are held until each start has settled, evict:false stops no other chat, and a chat that cannot start is dropped after one attempt; the repeated quiet measurement is a wait before that attempt, not a retry.\",\"weakens\":false},{\"ac\":\"item-3\",\"verdict\":\"matches\",\"diff_location\":\"server/src/chat/chat-restart-reconnect.ts:139\",\"reason\":\"Each existing task's own choice is put back into the Remote Control store before any request is served; only choices of tasks that are gone are dropped.\",\"weakens\":false},{\"ac\":\"item-4\",\"verdict\":\"matches\",\"diff_location\":\"server/src/chat/chat-limits.ts:34\",\"reason\":\"The 24 hour default was verified at the earlier pin and this file is not among those named as changed; the manager still passes the limit to the idle sweep.\",\"weakens\":false},{\"ac\":\"item-5\",\"verdict\":\"matches\",\"diff_location\":\"server/src/chat/chat-lifecycle.ts:79\",\"reason\":\"One line per process start with its cause and one per end with its reason, holding only task id, codes, exit code and signal.\",\"weakens\":false},{\"ac\":\"item-6\",\"verdict\":\"matches\",\"diff_location\":\"server/src/chat/chat-manager-start.ts:38\",\"reason\":\"The quiet line naming both versions was verified at the earlier pin and this file is not among those named as changed.\",\"weakens\":false}]}\n"
     },
     "plan_internal": {
       "review_type": "plan_internal",
