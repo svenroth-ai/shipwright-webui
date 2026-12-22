@@ -116,7 +116,7 @@ for (const [width, height, touch] of sizes) {
       const wake = (kind: string, data: object) => JSON.stringify({ ts: at, kind, lead_id: "planner", data }) + "\n";
       writeFileSync(auditFile, wake("wake_start_refused", { stage: "start", reason: "folder_untrusted: private path" }));
       await page.route("**/api/org/assistants/planner/communication", route => route.fulfill({ json: {
-        id: "planner", rev: 1, communication: { enabled: true, recipients: [] },
+        rev: 1, enabled: true, recipients: [], people: [],
       } }));
       await page.route("**/api/org/leads/planner/skill-overview", route => route.fulfill({ json: {
         skill: "studio", baseline: "present", capabilitiesExcerpt: false,
