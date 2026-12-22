@@ -31,6 +31,7 @@ import { resolveClaudeExecutable } from "../external/assistant-start/claude-laun
 import { buildChatArgv } from "./chat-argv.js";
 import { buildChatEnv, toSpawnEnv } from "./chat-env.js";
 import { createSanitizer } from "./chat-fixture-sanitize.js";
+import { CLAUDE_SESSIONS_DIR } from "../core/session-info/remote-control.js";
 import { assistantText, diagnostics, initOf, LiveChild, resultOf, type RequestHandler } from "./chat-live-harness.js";
 import { encodeAllow, encodeDeny, encodeInitialize, encodeInterrupt, encodeRemoteControl, encodeSetModel, encodeSetPermissionMode, encodeUserMessage, type CliEvent } from "./chat-protocol.js";
 
@@ -109,6 +110,12 @@ describe.skipIf(!liveTestsRequested())("LIVE: the claude CLI keeps the stream-js
     record("turn-text", main, from);
     noDiagnostics(main);
   }, TURN_MS + 10_000);
+
+  it.skipIf(process.platform !== "win32")("step 1b: the child's session registration gives its start time as a Windows FILETIME", () => { // @covers FR-01.86
+    // The reconnect after a restart compares it with the process's own start time; another shape counts as "held".
+    const entry = JSON.parse(readFileSync(path.join(CLAUDE_SESSIONS_DIR, `${main.pid}.json`), "utf8")) as { procStart?: unknown };
+    expect(entry.procStart).toMatch(/^\d{17,19}$/);
+  });
 
   it("step 2: two turns in one process (a second init and result, same session)", async () => { // @covers FR-01.86
     const events = await main.turn("turn 2", encodeUserMessage("Reply with the single word ok and nothing else."), denyUnexpected, undefined, TURN_MS);

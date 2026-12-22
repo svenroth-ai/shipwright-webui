@@ -57,6 +57,13 @@ export class ChatLifecycle {
     this.restored.set(taskId, values);
   }
 
+  /** Mode or model chosen while the chat has no process: it replaces what the record would bring back. */
+  chose(taskId: string, part: { mode?: string; model?: string | null }): void {
+    const was = this.restored.get(taskId);
+    if (was) this.restored.set(taskId, { ...was, ...part } as typeof was); // the frame handler has checked both
+    this.record?.patch(taskId, part);
+  }
+
   /** A new chat session of a task with restored values starts with them, not with the Settings default. */
   applyRestored(taskId: string, session: ChatSession): void {
     const was = this.restored.get(taskId);
@@ -118,6 +125,7 @@ export class ChatLifecycle {
     clearTimeout(this.leaving.get(taskId));
     this.leaving.delete(taskId);
     this.live.delete(taskId);
+    this.restored.delete(taskId);
     this.gone.add(taskId);
     this.record?.remove(taskId);
   }
@@ -156,6 +164,7 @@ export class ChatLifecycle {
     if (this.heartbeat) clearInterval(this.heartbeat);
     for (const t of this.leaving.values()) clearTimeout(t);
     this.leaving.clear();
+    this.record?.stop();
   }
 
   get isClosed(): boolean {

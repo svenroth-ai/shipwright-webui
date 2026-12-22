@@ -129,6 +129,7 @@ export class ChatManager {
     const e = this.entry(taskId);
     e.lastActivity = this.deps.now();
     if (frame.type === "send") e.pendingSends = (e.pendingSends ?? 0) + 1; // until the message is in the session or the send failed
+    const cold = e.proc === null || e.proc.hasExited;
     try {
       await handleClientFrame({
         session: e.session,
@@ -138,6 +139,8 @@ export class ChatManager {
         end: () => this.endTask(taskId, "stopped"),
         hasProcess: () => e.proc !== null && !e.proc.hasExited,
       }, frame);
+      if (cold && frame.type === "set_mode") this.lifecycle.chose(taskId, { mode: frame.mode });
+      if (cold && frame.type === "set_model") this.lifecycle.chose(taskId, { model: frame.model });
       return null;
     } catch (err) {
       if (err instanceof ChatRefusal) {

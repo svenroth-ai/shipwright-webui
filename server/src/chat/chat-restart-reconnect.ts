@@ -3,14 +3,17 @@
  * message (FR-01.86, iterate-2026-12-22-chat-stays-reachable, R-2 to R-4). The one start of a `claude` process that no user act
  * triggers, so it is bounded:
  *   - only what the record holds (chat-live-record.ts): never a chat that had ended before, never with the wish off;
- *   - not when the record is older than the idle limit, nor after three rounds within ten minutes (skipped once);
- *   - never a session that a live process holds (its registration, unless the pid is another process by now; or the earlier
- *     child by pid and start time);
+ *   - not when the record is older than the idle limit; after three rounds within ten minutes one round is skipped, and its
+ *     entries stay for the next start;
+ *   - never a session that a live process holds (its registration, unless it is shown to be of an earlier process; or the
+ *     earlier child by pid and start time). A recorded pid from before the last system boot is gone;
  *   - only through `startForRemote` (same gates, an earlier conversation, no other chat stopped, never beside a terminal);
  *   - two starting at once, one attempt each.
  * The CLI wrote its session file up to the restart, so a chat waits until that file has been quiet for the time the "open in
- * another terminal" gate asks for; the gate itself is unchanged. The log holds counts, task ids and codes of a fixed list.
+ * another terminal" gate asks for, at most a few minutes; the gate itself is unchanged. The log holds counts, task ids and codes of a fixed list.
  */
+import os from "node:os";
+
 import { processStartTime } from "../core/process-start-time.js";
 import { defaultIsPidAlive, liveSessionPid } from "../core/session-info/remote-control.js";
 import { SESSION_BUSY_MS } from "./chat-checks.js";
@@ -23,6 +26,11 @@ import { isChatMode } from "./chat-types.js";
 export const RECONNECT_CONCURRENCY = 2;
 export const LOOP_ROUNDS = 3;
 export const LOOP_WINDOW_MS = 10 * 60_000;
+/** How long a chat waits for its session file to stop changing. */
+export const QUIET_CAP_MS = 3 * 60_000;
+/** The registration's and Windows' start time: 100 ns since 1601. */
+const FILETIME = /^\d{17,19}$/;
+const FILETIME_EPOCH = 116_444_736_000_000_000n;
 const SETTLE_POLL_MS = 100;
 /** Past the quiet window by a little: the gate compares strictly. */
 const QUIET_MARGIN_MS = 250;
@@ -36,9 +44,13 @@ export interface ReconnectProbes {
   processStart(pid: number): Promise<string | null>;
   /** The registration's own `procStart` is in the same format as `processStart` (confirmed on Windows, CLI 2.1.355). */
   fileStartComparable: boolean;
+  /** Seconds since the system booted. */
+  uptimeSec(): number;
+  /** Test seam of the wait for a quiet session file. */
+  sleep?(ms: number): Promise<void>;
 }
 
-const realProbes: ReconnectProbes = { sessionHolder: (uuid, isStale) => liveSessionPid(uuid, { isStale }), isPidAlive: defaultIsPidAlive, processStart: processStartTime, fileStartComparable: process.platform === "win32" };
+const realProbes: ReconnectProbes = { sessionHolder: (uuid, isStale) => liveSessionPid(uuid, { isStale }), isPidAlive: defaultIsPidAlive, processStart: processStartTime, fileStartComparable: process.platform === "win32", uptimeSec: () => os.uptime() };
 
 type Manager = Pick<ChatManager, "remote" | "lifecycle" | "isLive" | "sessionOf" | "startForRemote">;
 type Deps = Pick<ChatDeps, "getTask" | "findSession" | "now" | "idleMs">;
@@ -53,18 +65,36 @@ async function quietMs(deps: Deps, taskId: string): Promise<number> {
   return left > 0 ? Math.min(left, SESSION_BUSY_MS) + QUIET_MARGIN_MS : 0;
 }
 
+/** Waits until the session file has been quiet long enough, or the cap: a process that outlived the server may still be writing. */
+async function untilQuiet(manager: Manager, deps: Deps, probes: ReconnectProbes, taskId: string): Promise<void> {
+  for (let waited = 0; waited < QUIET_CAP_MS && !manager.lifecycle.isClosed;) {
+    const left = await quietMs(deps, taskId);
+    if (left === 0) return;
+    await (probes.sleep ?? sleep)(left);
+    waited += left;
+  }
+}
+
+/** The pids recorded before the last system boot, and when that was. */
+interface Boot { pids: Set<number>; at: number }
+
+const laterThan = (current: string, earlier: string): boolean => FILETIME.test(current) && FILETIME.test(earlier) && BigInt(current) > BigInt(earlier);
+
 /** Why a live process forbids this start, or null. A pid that lives but whose start time is not known (not recorded, or not readable now) counts as the same one. */
-async function holder(deps: Deps, probes: ReconnectProbes, taskId: string, was: LiveChat): Promise<string | null> {
+async function holder(deps: Deps, probes: ReconnectProbes, taskId: string, was: LiveChat, boot: Boot): Promise<string | null> {
   const uuid = deps.getTask(taskId)?.sessionUuid;
-  // A registration left by a hard kill, its pid since given to another program: the file's own start time says so, else the recorded child's.
+  // A registration left by a hard kill, its pid since given to another program: stale only when that is SHOWN, so a format this
+  // server does not know counts as held. Where the file's field cannot be compared, the recorded child's own start decides.
   const isStale = async (pid: number, registered: string | null): Promise<boolean> => {
+    const sinceBoot = registered !== null && FILETIME.test(registered) && BigInt(registered) >= BigInt(boot.at) * 10_000n + FILETIME_EPOCH;
+    if (boot.pids.has(pid) && !sinceBoot) return true;
     const current = await probes.processStart(pid);
     if (current === null) return false;
-    if (probes.fileStartComparable && registered !== null) return current !== registered;
+    if (probes.fileStartComparable) return registered !== null && laterThan(current, registered);
     return pid === was.pid && was.procStart !== null && current !== was.procStart;
   };
   if (uuid && (await probes.sessionHolder(uuid, isStale)) !== null) return "session_held_by_process";
-  if (was.pid === null || !probes.isPidAlive(was.pid)) return null;
+  if (was.pid === null || boot.pids.has(was.pid) || !probes.isPidAlive(was.pid)) return null;
   if (was.procStart === null) return "orphan_process_alive";
   const start = await probes.processStart(was.pid);
   return start === null || start === was.procStart ? "orphan_process_alive" : null;
@@ -78,14 +108,14 @@ async function settled(manager: Manager, taskId: string): Promise<void> {
   }
 }
 
-async function reconnect(manager: Manager, deps: Deps, probes: ReconnectProbes, taskId: string, was: LiveChat): Promise<void> {
+async function reconnect(manager: Manager, deps: Deps, probes: ReconnectProbes, taskId: string, was: LiveChat, boot: Boot): Promise<void> {
   const refuse = (code: string): void => {
     if (manager.isLive(taskId)) return; // a message or "Connect now" started it meanwhile: its entry is that process's
     log("chat not reconnected after restart", { taskId, reason: REASONS.has(code) ? code : "error" });
     manager.lifecycle.dropCandidate(taskId);
   };
   if (manager.isLive(taskId)) return;
-  const held = await holder(deps, probes, taskId, was).catch(() => "error");
+  const held = await holder(deps, probes, taskId, was, boot).catch(() => "error");
   if (manager.isLive(taskId) || manager.lifecycle.isForgotten(taskId)) return;
   if (held !== null) return refuse(held);
   let reason = "error";
@@ -97,10 +127,12 @@ async function reconnect(manager: Manager, deps: Deps, probes: ReconnectProbes, 
 /**
  * Reads the record NOW, before the server takes requests: each chat's own choice goes back into the Remote Control store (so a
  * switch-off made while one waits still wins) and each recorded chat gets its mode and model back, `default` when the record
- * holds no valid mode. Nothing is written yet (a server that then fails to get its port leaves the file alone). The returned
+ * holds no valid mode. Nothing is written until the returned function runs (a server that then fails to get its port leaves the
+ * file alone). The returned
  * function does the rest; call it once the server listens. `ready` settles when the setting has been read.
  */
 export function planReconnect(manager: Manager, record: ChatLiveRecord, deps: Deps, ready: () => Promise<unknown>, probes: ReconnectProbes = realProbes): () => Promise<void> {
+  record.hold();
   const was = record.snapshot();
   const chats = Object.entries(was.chats);
   const tooOld = chats.length > 0 && deps.now() - was.aliveAt > deps.idleMs;
@@ -111,6 +143,7 @@ export function planReconnect(manager: Manager, record: ChatLiveRecord, deps: De
   return async () => {
     if (!pending) return;
     pending = false;
+    record.release();
     manager.lifecycle.wishesChanged(); // the choices as restored: the file loses those of tasks that are gone
     const skip = record.unreadable ? "record_unreadable" : tooOld ? "record_too_old" : null;
     const wanted = chats.filter(([id, c]) => was.choices[id] ?? c.wish);
@@ -118,7 +151,7 @@ export function planReconnect(manager: Manager, record: ChatLiveRecord, deps: De
     const looping = skip === null && wanted.length > 0 && recent.length >= LOOP_ROUNDS;
     const skipped = skip ?? (looping ? "reconnect_loop_guard" : null);
     log("chat reconnect at start", { entries: chats.length, ...(skipped ? { skipped } : {}) });
-    if (looping) record.setRounds([]); // skipped once: the next start tries again
+    if (looping) return record.setRounds([]); // skipped once, the entries stay: the next start tries them again
     if (skipped !== null) return void chats.forEach(([id]) => manager.lifecycle.dropCandidate(id));
     for (const [taskId, c] of chats) {
       if (was.choices[taskId] ?? c.wish) continue;
@@ -130,14 +163,16 @@ export function planReconnect(manager: Manager, record: ChatLiveRecord, deps: De
     record.setRounds([...recent, deps.now()]);
     await manager.lifecycle.flush(2_000); // on disk before the first start: a crash it causes is counted
     await ready().catch(() => undefined);
+    const at = deps.now() - probes.uptimeSec() * 1000;
+    const boot: Boot = { at: Math.round(at), pids: new Set(was.aliveAt < at ? chats.flatMap(([, c]) => (c.pid === null ? [] : [c.pid])) : []) };
     let free = RECONNECT_CONCURRENCY;
     const queue: (() => void)[] = [];
     await Promise.all(wanted.map(async ([taskId, c]) => {
-      await sleep(await quietMs(deps, taskId));
+      await untilQuiet(manager, deps, probes, taskId);
       if (free > 0) free--;
       else await new Promise<void>((resolve) => queue.push(resolve));
       try {
-        if (!manager.lifecycle.isClosed && !manager.lifecycle.isForgotten(taskId)) await reconnect(manager, deps, probes, taskId, c);
+        if (!manager.lifecycle.isClosed && !manager.lifecycle.isForgotten(taskId)) await reconnect(manager, deps, probes, taskId, c, boot);
       } finally {
         const next = queue.shift();
         if (next) next();

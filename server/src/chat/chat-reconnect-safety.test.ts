@@ -257,8 +257,7 @@ describe("a restart loop", () => {
     expect([await round(h, at), await round(h, at), await round(h, at)]).toEqual([1, 1, 1]);
     expect(await round(h, at)).toBe(0);
     expect(log.of("chat reconnect at start").at(-1)).toMatchObject({ skipped: "reconnect_loop_guard" });
-    await before(h, at, { t1: null }, true);
-    expect(await round(h, at)).toBe(1);
+    expect(await round(h, at)).toBe(1); // the entries stayed: the next start has something to try
   });
 
   it("counts only the last ten minutes", async () => { // @covers FR-01.86
