@@ -72,6 +72,18 @@ const saved = (id: string, rev: number, changed = true) => ({
 
 describe("POST /api/org/leads/:id/settings/:group — `leadwright state update --group --if-match`", () => {
   // @covers FR-01.71
+  it("refuses unsupported focus changes before invoking an older runtime", async () => {
+    const { runOperatorCli, calls } = scripted([contractReply(), contractReply()]);
+    const route = app({ runOperatorCli });
+    const saved = await route.request("/api/org/leads/planner/settings/focus", post({ rev: 3, change: { watcherFocus: "Notes" } }));
+    expect(saved.status).toBe(503);
+    expect(await saved.json()).toEqual({ error: "focus_update_required" });
+    const refine = await route.request("/api/org/leads/planner/refine-focus", post({ text: "Notes", turns: [] }));
+    expect(refine.status).toBe(503);
+    expect(calls.map(call => call.args.slice(1))).toEqual([["contract"], ["contract"]]);
+  });
+
+  // @covers FR-01.71
   it("passes only explicit focus fields to the refinement command and projects the reply", async () => {
     const contract = contractReply();
     const { runOperatorCli, calls } = scripted([

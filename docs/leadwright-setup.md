@@ -101,7 +101,7 @@ loading the current profile.
 
 Open **Its job > Learning focus** on any assistant. Set a priority for learning from authorized work, or clear it. It stays with the assistant across changes of skill or stage and never changes its job or permissions.
 
-**Help me refine** optionally sends your line and follow-up answers to Claude Code, with an estimated limit of USD 0.50 per request. Omit sensitive details. Compare the draft with the saved line, edit it, then choose **Accept and save**. Cancel discards the draft. You can always edit manually without Claude. Update Leadwright if the focus command is unavailable.
+**Help me refine** optionally sends your line and follow-up answers to Claude Code, with an estimated limit of USD 0.50 per explicit request. Up to three answers are accepted. The operator’s Claude account covers this outside the assistant budget. Omit sensitive details. Compare the draft with the saved line, edit it, then choose **Accept and save**. Cancel discards the draft. You can always edit manually without Claude. Update Leadwright if the focus command is unavailable.
 
 ## Start with a watcher
 

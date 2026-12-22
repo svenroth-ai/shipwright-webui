@@ -58,6 +58,15 @@
       "additionalProperties": false,
       "default": {}
     },
+    "localObservers": {
+      "type": "object",
+      "patternProperties": {
+        "^(?!you$)[a-z0-9][a-z0-9-]*$": {
+          "const": true
+        }
+      },
+      "additionalProperties": false
+    },
     "startProjects": {
       "type": "object",
       "patternProperties": {
@@ -612,9 +621,6 @@
                 "codex"
               ],
               "additionalProperties": false
-            },
-            "localObserver": {
-              "const": true
             },
             "watcherFocus": {
               "type": "string",
@@ -1364,9 +1370,6 @@
                 "codex"
               ],
               "additionalProperties": false
-            },
-            "localObserver": {
-              "const": true
             },
             "watcherFocus": {
               "type": "string",

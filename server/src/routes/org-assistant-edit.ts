@@ -287,6 +287,9 @@ export function registerAssistantEditRoutes(app: Hono, deps: AssistantEditRouteD
     const run = deps.runOperatorCli ?? runLeadwrightOperatorCli;
     const args = ["state", "update", id, "--group", group, "--if-match", String(rev)];
     const outcome = await run(deps.leadwrightCheckoutRoot, args, { leadsRoot: deps.leadsRoot, input: { change: built.change }, ...(group === "reporting" || group === "focus" ? { requiredCommandUsage: `state update <id> --group ${group} --if-match <rev> --stdin` } : {}) });
+    if (group === "focus" && outcome.kind === "transport_failed" && outcome.code === "command_unsupported") {
+      return c.json({ error: "focus_update_required" }, 503);
+    }
     if (outcome.kind !== "ok") {
       const http = leadwrightCliHttp(outcome);
       if (outcome.kind === "refused") console.warn(`[assistant-edit] leadwright state update --group ${group} refused (${outcome.exit}): ${String(outcome.reply.error?.message ?? "").slice(0, 300)}`);

@@ -54,6 +54,9 @@ for (const [width, height, touch] of sizes) {
       await page.goto("/org/assistants/planner");
       await expect(page.getByText("Learn how I review release notes.")).toBeVisible();
       await page.getByTestId("edit-focus").click();
+      await expect(page.getByText(/Estimated cap of/)).toBeVisible();
+      expect(calls).toBe(0);
+      await page.screenshot({ path: info.outputPath("manual.png"), animations: "disabled" });
       await page.getByRole("button", { name: "Help me refine" }).click();
       await page.getByLabel("Which edits matter most?").fill("Customer benefits");
       await page.getByRole("button", { name: "Send answer" }).click();
@@ -65,6 +68,9 @@ for (const [width, height, touch] of sizes) {
       expect(saves).toEqual([]);
       await page.getByTestId("edit-focus").click();
       await expect(page.getByLabel("New focus")).toHaveValue("Learn how I review release notes.");
+      await page.route("**/api/org/leads/planner/refine-focus", route => route.fulfill({ status: 503, json: { error: "refinement_unavailable" } }), { times: 1 });
+      await page.getByRole("button", { name: "Help me refine" }).click();
+      await expect(page.getByText(/Claude could not help/)).toBeVisible();
       await page.getByLabel("New focus").fill("Review customer benefits.");
       await page.getByTestId("assistant-edit-save").click();
       await expect.poll(() => saves).toEqual([{ rev: 1, change: { watcherFocus: "Review customer benefits." } }]);
