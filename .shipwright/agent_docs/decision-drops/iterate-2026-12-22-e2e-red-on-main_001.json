@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-22-e2e-red-on-main",
+  "date": "2026-12-22",
+  "section": "Iterate — bug: browser tests red on main",
+  "title": "Red browser tests on main: 19 outdated tests, one harness defect, one settings layout defect",
+  "context": "A full browser sweep on unchanged main showed 25 red tests. Later changes had moved colours, tab stops, paths and a status code on purpose without updating the tests; one change to the test harness made every request look remote; one change to the Settings scroll body pushed a short drop-down under its label at tablet width.",
+  "decision": "Each red test was traced to the commit that caused it. Outdated tests were brought in line with the intended behaviour without loosening an assertion. The harness proxy sends x-forwarded-for like the real dev proxy. The Settings rows stack only below 380 px of card width, so a reserved scrollbar gutter no longer flips them.",
+  "consequences": "The sweep on main is green again apart from one flake from socket exhaustion late in the long run on Windows, which passes alone. The full sweep is still not a CI gate, so tests can go stale again.",
+  "rationale": "A test was only changed where a named commit and its spec or changelog text show the new behaviour was intended; the one case where the spec still demands the old behaviour was fixed in the product.",
+  "rejected": "Raising tolerances or skipping tests. Making the Inbox assistant detail light (left dark as #795 intended; owner's call).",
+  "commit": "",
+  "architecture_impact": "none",
+  "spec_ref": "",
+  "kind": "finished-work",
+  "supersedes_none": true
+}

@@ -87,9 +87,13 @@ for (const { w, h, touch } of SIZES) {
         const head = await page.locator('[data-testid="settings-terminal"] > h2').evaluate((el) => getComputedStyle(el).borderBottomWidth);
         expect(head).toBe("1px");
         // nav + card are centred in the scroll body (equal free space left and right, within a few px)
-        const body = await page.getByTestId("settings-scroll-body").boundingBox();
+        // The body reserves a scrollbar gutter (scrollbar-gutter: stable, so nothing jumps when a scrollbar appears), which is
+        // not free space: measure against its client width, the area the content can use.
+        const bodyLoc = page.getByTestId("settings-scroll-body");
+        const body = await bodyLoc.boundingBox();
+        const bodyClientWidth = await bodyLoc.evaluate((el) => el.clientWidth);
         const left = nav!.x - body!.x;
-        const right = body!.x + body!.width - (card!.x + card!.width);
+        const right = body!.x + bodyClientWidth - (card!.x + card!.width);
         if (card!.width >= 719) expect(Math.abs(left - right)).toBeLessThanOrEqual(8);
       });
 

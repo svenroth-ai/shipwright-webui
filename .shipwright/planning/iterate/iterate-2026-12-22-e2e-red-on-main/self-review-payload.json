@@ -1,0 +1,10 @@
+{"items":[
+{"name":"Spec Compliance","verdict":"pass","note":"Each of the 25 red tests is handled as its diagnosis section says; the one product change restores spec.md line 1137 (FR-01.38.AC93), nothing else was added."},
+{"name":"Error Handling","verdict":"pass","note":"The harness proxy leaves x-forwarded-for out when the socket has no address, so an aborted request cannot throw in the handler."},
+{"name":"Security Basics","verdict":"pass","note":"The harness now mirrors Vite's xfwd; a client-sent forwarded chain stays in front, so the remote path is still tested (70, proxied caller). No product locality rule changed."},
+{"name":"Test Quality","verdict":"pass","note":"No assertion was loosened or removed; new values were checked against the CSS sources and a rerun; the independent code review found no weakened test."},
+{"name":"Performance Basics","verdict":"pass","note":"One CSS container breakpoint and test edits; no runtime cost."},
+{"name":"Naming & Structure","verdict":"pass","note":"Titles and tags unchanged except one added tag (FR-01.29); a stale title wording in spec 79 is a known low item, kept to preserve the requirement link."},
+{"name":"Affected Boundaries","verdict":"pass","note":"Harness proxy headers versus server request locality: measured with and without the header; the proxied-caller test still reads as remote."},
+{"name":"Test Hygiene Probe","verdict":"n/a","note":"No skip, quarantine or retry was added; the one flake (port exhaustion in the long sweep) is left untouched and passes alone."}
+]}

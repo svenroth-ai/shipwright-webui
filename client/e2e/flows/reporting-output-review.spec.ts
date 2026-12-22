@@ -107,7 +107,7 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
       await expect(editor.getByLabel("Reports to")).toHaveValue("product");
       await expect(editor.getByRole("option", { name: "Frontend assistant" })).toHaveCount(0);
       await editor.getByLabel("Reports to").selectOption("");
-      await expect(editor).toHaveCSS("background-color", "rgb(35, 33, 30)");
+      await expect(editor).toHaveCSS("background-color", "rgb(237, 234, 231)");
       await expectReadable(editor.getByText("Reports to", { exact: true }));
       await expectReadable(editor.getByRole("button", { name: "Save" }));
       if (touch) await expect(editor.locator("form > :last-child")).not.toHaveCSS("background-color", "rgb(255, 255, 255)");
