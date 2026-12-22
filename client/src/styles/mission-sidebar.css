@@ -99,6 +99,7 @@
 .env-pill[data-state="failed"] { background: var(--err-tint); color: var(--err); border-color: var(--err-line); }
 .env-v-wrap > a.env-pill-btn { text-decoration: none; color: var(--accent); }
 /* "Connect now" in the quiet Remote Control line (FR-01.86 unit 3a): text, not a button box; 44px touch target on a touch device through an invisible hit area */
-.env-rc-connect { position: relative; background: none; border: 0; padding: 0; font: inherit; color: var(--info); text-decoration: underline; cursor: pointer; }
+.env-rc-connect { position: relative; background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--accent); text-decoration: none; cursor: pointer; }
+.env-rc-connect:hover, .env-rc-connect:focus-visible { text-decoration: underline; }
 .env-rc-connect:focus-visible { outline: none; box-shadow: var(--focus); border-radius: 4px; }
 @media (pointer: coarse) { .env-rc-connect::after { content: ""; position: absolute; left: -8px; right: -8px; top: 50%; height: 44px; transform: translateY(-50%); } }

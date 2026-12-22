@@ -142,6 +142,7 @@ describe("RemoteControlRow: Connect now (unit 3a, R-1)", () => {
     expect(screen.getByTestId("env-rc-note")).toContainElement(btn);
     expect(btn).toHaveTextContent("Connect now");
     expect(btn.tagName).toBe("BUTTON");
+    expect(btn.className).not.toMatch(/text-info|blue/);
     expect(screen.queryByTestId("env-rc-link")).toBeNull();
     expect(document.querySelector("a[href*='claude.ai']")).toBeNull();
     fireEvent.click(btn);

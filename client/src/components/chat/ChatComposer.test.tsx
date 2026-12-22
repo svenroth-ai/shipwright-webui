@@ -222,7 +222,7 @@ describe("Enter on each kind of screen (O-4)", () => {
     const field = screen.getByTestId("chat-input");
     fireEvent.compositionStart(field);
     fireEvent.blur(field);
-    enter();
+    fireEvent.keyDown(field, { key: "Enter", keyCode: 229 }); // a held-back Enter that only the blur reset can free
     expect(h.onSend).toHaveBeenCalledTimes(1);
   });
 

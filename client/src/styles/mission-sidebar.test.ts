@@ -68,4 +68,16 @@ describe("mission info sidebar (V6)", () => {
     expect(chip).toMatch(/var\(--accent-tint\)/);
     expect(chip).not.toMatch(/#[0-9a-f]{3,8}/i);
   });
+  // @covers FR-01.86
+  it("Connect now is the card's own action: the same colour token and weight as Refresh, no blue, no underline at rest, underline on hover and keyboard focus", () => {
+    const refresh = rule(css, ".env-refresh");
+    const connect = rule(css, ".env-rc-connect");
+    expect(refresh).toMatch(/color:\s*var\(--accent\)/);
+    expect(connect).toMatch(/color:\s*var\(--accent\)/);
+    expect(connect).toMatch(/font-weight:\s*600/);
+    expect(connect).toMatch(/text-decoration:\s*none/);
+    expect(connect).not.toMatch(/--info|text-info|#[0-9a-f]{3,8}|blue/i);
+    expect(css).toMatch(/\.env-rc-connect:hover,\s*\.env-rc-connect:focus-visible\s*\{\s*text-decoration:\s*underline/);
+    expect(css).toMatch(/@media \(pointer: coarse\)\s*\{\s*\.env-rc-connect::after\s*\{[^}]*height:\s*44px/); // the touch hit area stays
+  });
 });
