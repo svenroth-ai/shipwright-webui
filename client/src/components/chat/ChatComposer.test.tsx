@@ -179,11 +179,14 @@ describe("no microphone", () => {
   // @covers FR-01.86
   it("the field has no microphone and no dictation notice, whatever the browser supports", () => {
     (window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition = class { start() { /* */ } stop() { /* */ } };
-    render(<Harness handlers={handlers()} />);
-    expect(screen.queryByTestId("chat-mic")).toBeNull();
-    expect(screen.queryByTestId("chat-mic-note")).toBeNull();
-    expect(screen.queryByTestId("chat-mic-blocked")).toBeNull();
-    expect(screen.getByTestId("chat-attach")).toBeInTheDocument(); // the rest of the field is unaffected
-    delete (window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition;
+    try {
+      render(<Harness handlers={handlers()} />);
+      expect(screen.queryByTestId("chat-mic")).toBeNull();
+      expect(screen.queryByTestId("chat-mic-note")).toBeNull();
+      expect(screen.queryByTestId("chat-mic-blocked")).toBeNull();
+      expect(screen.getByTestId("chat-attach")).toBeInTheDocument(); // the rest of the field is unaffected
+    } finally {
+      delete (window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition;
+    }
   });
 });
