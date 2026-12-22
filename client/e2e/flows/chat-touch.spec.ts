@@ -6,6 +6,8 @@
 import { test, expect, type Page } from "@playwright/test";
 
 import { idle, say, serverBase, withChatTask } from "../helpers/chat-task";
+import { expectActionsInBar } from "../helpers/chat-composer";
+import { rowCentreOffset } from "../helpers/switch-row";
 
 const phone = () => test.info().project.name === "mobile-chromium";
 const open = async (page: Page, taskId: string) => {
@@ -31,10 +33,10 @@ test.describe("chat controls on touch", () => {
         const plus = await box("chat-attach");
         const model = await box("chat-chip-model");
         const mode = await box("chat-chip-mode");
-        expect(Math.abs(send.height - 32)).toBeLessThanOrEqual(1);
-        expect(Math.abs(plus.width - 32) + Math.abs(plus.height - 32)).toBeLessThanOrEqual(2);
-        expect(Math.abs(model.height - 32)).toBeLessThanOrEqual(1);
-        expect(Math.abs(mode.height - 32)).toBeLessThanOrEqual(1);
+        expect(Math.abs(send.height - 28)).toBeLessThanOrEqual(1);
+        expect(Math.abs(plus.width - 28) + Math.abs(plus.height - 28)).toBeLessThanOrEqual(2);
+        expect(Math.abs(model.height - 26)).toBeLessThanOrEqual(1);
+        expect(Math.abs(mode.height - 26)).toBeLessThanOrEqual(1);
         // a touch 5 px beyond the painted box still reaches the control (vertical for all, horizontal for the round ones)
         const cx = (b: { x: number; width: number }) => b.x + b.width / 2;
         const cy = (b: { y: number; height: number }) => b.y + b.height / 2;
@@ -72,6 +74,47 @@ test.describe("hit areas of the composer row (fix round 2)", () => {
       const stop = (await page.getByTestId("chat-stop").boundingBox())!;
       expect(await hit(page, stop.x + stop.width - 1, stop.y + stop.height / 2)).toBe("chat-stop");
       expect(await hit(page, stop.x + stop.width - 1, stop.y - 4)).toBe("chat-stop");
+    });
+  });
+});
+
+test.describe("touch areas of the composer row", () => {
+  // @covers FR-01.86
+  test("every control of the bottom row has a 44 by 44 px area of its own that overlaps no neighbour, and no label is cut", { tag: ["@FR-01.86"] }, async ({ page, request }) => {
+    test.setTimeout(90_000);
+    await withChatTask(request, "Touch areas", true, async (taskId) => {
+      await open(page, taskId);
+      await say(page, "long"); // a turn that runs until it is stopped: the row is at its fullest
+      await expect(page.getByTestId("chat-stop")).toBeVisible({ timeout: 20_000 });
+      await page.getByTestId("chat-input").fill("next");
+      await expectActionsInBar(page, "chat-stop");
+      const areas = await page.evaluate((ids) => ids.map((id) => {
+        const el = document.querySelector<HTMLElement>(`[data-testid="${id}"]`)!;
+        const r = el.getBoundingClientRect();
+        const box = getComputedStyle(el);
+        const a = getComputedStyle(el, "::after");
+        const move = new DOMMatrixReadOnly(a.transform === "none" ? undefined : a.transform);
+        const x = r.left + parseFloat(box.borderLeftWidth) + parseFloat(a.left) + move.m41;
+        const y = r.top + parseFloat(box.borderTopWidth) + parseFloat(a.top) + move.m42;
+        const w = parseFloat(a.width);
+        const h = parseFloat(a.height);
+        const taken = [[x + 1, y + 1], [x + w - 1, y + 1], [x + 1, y + h - 1], [x + w - 1, y + h - 1], [x + w / 2, y + h / 2]]
+          .map(([px, py]) => document.elementFromPoint(px, py)?.closest("[data-testid]")?.getAttribute("data-testid") ?? "nothing")
+          .filter((hit) => hit !== id);
+        const cut = [...el.querySelectorAll("span")].some((span) => span.clientWidth > 0 && span.scrollWidth > span.clientWidth);
+        return { id, x, y, w, h, taken, cut };
+      }), ["chat-attach", "chat-chip-model", "chat-chip-mode", "chat-stop", "chat-send"]);
+      for (const [i, a] of areas.entries()) {
+        expect(Math.min(a.w, a.h), `${a.id} area`).toBeGreaterThanOrEqual(43.9);
+        expect(a.taken, `${a.id}: a tap inside its area goes elsewhere`).toEqual([]);
+        expect(a.cut, `${a.id}: label is cut`).toBe(false);
+        for (const b of areas.slice(i + 1)) {
+          const over = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+          expect(over, `${a.id} and ${b.id} overlap`).toBeLessThanOrEqual(0.5);
+        }
+      }
+      await page.getByTestId("chat-stop").click();
+      await idle(page);
     });
   });
 });
@@ -115,12 +158,11 @@ test.describe("Environment card on touch (O-5)", () => {
         const infoTab = page.getByTestId("pane-tab-info");
         if (await infoTab.isVisible()) await infoTab.click();
         const sw = page.locator("[data-testid=env-rc-switch]:visible").first();
-        const label = page.locator("[data-testid=env-remote-control]:visible label").first();
+        // both boxes are read in one step: cards above may still be loading and move the row between two reads
+        await expect.poll(() => rowCentreOffset(page), { message: "switch and label share one centre line" }).toBeLessThanOrEqual(2);
         const s = (await sw.boundingBox())!;
-        const l = (await label.boundingBox())!;
         expect(Math.abs(s.width - 36)).toBeLessThanOrEqual(1);
         expect(Math.abs(s.height - 22)).toBeLessThanOrEqual(1);
-        expect(Math.abs(s.y + s.height / 2 - (l.y + l.height / 2))).toBeLessThanOrEqual(2);
         // a touch 8 px above or below the painted switch still reaches it
         expect(await hit(page, s.x + s.width / 2, s.y + s.height + 8)).toBe("env-rc-switch");
         expect(await hit(page, s.x + s.width / 2, s.y - 8)).toBe("env-rc-switch");

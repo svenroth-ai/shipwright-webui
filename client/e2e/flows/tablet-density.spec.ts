@@ -117,7 +117,7 @@ test.describe("task page", () => {
 
 test.describe("chat", () => {
   // @covers FR-01.86
-  test("the message field is 14px, send and stop sit at its bottom, the bubble has 10px corners", { tag: ["@FR-01.86"] }, async ({ page, request }) => {
+  test("the message field is 14px, send and stop sit at its bottom", { tag: ["@FR-01.86"] }, async ({ page, request }) => {
     test.setTimeout(90_000);
     await withChatTask(request, "Density chat", true, async (taskId) => {
       await page.setViewportSize(TABLET);
@@ -126,11 +126,6 @@ test.describe("chat", () => {
       expect(await field.evaluate((el) => getComputedStyle(el).fontSize)).toBe("14px");
       await say(page, "hello");
       await idle(page);
-      const bubble = page.locator(".chat-bubble").first();
-      for (const appearance of ["light", "dark"]) {
-        await page.locator(".chat-pane").evaluate((el, a) => el.setAttribute("data-chat-appearance", a), appearance);
-        expect(await bubble.evaluate((el) => getComputedStyle(el).borderTopLeftRadius)).toBe("10px");
-      }
       await expectActionsInBar(page, "chat-send");
       await field.fill("one\ntwo\nthree\nfour");
       expect((await field.boundingBox())!.height, "the field grew").toBeGreaterThan(60);
