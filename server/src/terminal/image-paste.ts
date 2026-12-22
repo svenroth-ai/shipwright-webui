@@ -33,12 +33,8 @@ import crypto from "node:crypto";
 import { pathGuard, realPathGuard } from "../core/path-guard.js";
 
 export const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
-// Iterate v0.8.2 AC-6: pastes now live under the project-level webui
-// convention dir. Joined with `path.join` for cross-platform separators.
+// Iterate v0.8.2 AC-6: pastes live under the webui convention dir (path.join for separators); the gitignore hint names its parent.
 export const PASTES_DIR = path.join(".shipwright-webui", "pastes");
-// Iterate v0.8.2 AC-6: gitignore suggestion now points at the parent
-// convention dir — one entry covers pastes + any future webui-only
-// scratch surfaces.
 export const PASTES_GITIGNORE_HINT = ".shipwright-webui/";
 
 export type ImageKind = "png" | "jpeg" | "webp" | "gif";
@@ -96,6 +92,9 @@ export function sniffImageKind(bytes: Uint8Array): ImageKind | null {
   }
   return null;
 }
+
+/** The exact name `savePastedImage` gives a file below (13 digit ms time, 8 lower-case hex, the kind's extension). The chat's image read route accepts nothing else. */
+export const PASTED_IMAGE_NAME = /^img-\d{13}-[0-9a-f]{8}\.(png|jpg|gif|webp)$/;
 
 const EXT_FOR_KIND: Record<ImageKind, string> = {
   png: "png",

@@ -5,7 +5,8 @@
  * `image`, answer `{path, kind}`); the message then carries the stored path. Previews are local
  * object URLs owned by the PANE (not the composer): they survive sending and a reconnect in this
  * tab and are released when the pane unmounts. After a reload the sent image shows as an "image"
- * marker, because serving stored images back is not part of this feature.
+ * marker; the pane's store then answers with the route address of the image (`GET /api/chat/:taskId/image/:name`, unit 3a), so a
+ * reload or another device shows it again as long as the file is kept (the last 20 per project).
  */
 import { useEffect, useRef } from "react";
 
@@ -53,9 +54,13 @@ export async function uploadChatImage(taskId: string, file: File, fetchFn: typeo
 /** The file name the server shows for a stored path (what a user item's `images` carries). */
 export const imageNameOf = (path: string): string => path.replace(/^.*[\\/]/, "");
 
+/** The name `savePastedImage` writes (mirror of PASTED_IMAGE_NAME on the server): only such a name is ever asked for. */
+const STORED_NAME = /^img-\d{13}-[0-9a-f]{8}\.(png|jpg|gif|webp)$/;
+
 /** Local preview URLs by stored file name. */
 export class ImagePreviews {
   private readonly urls = new Map<string, string>();
+  constructor(private readonly taskId?: string) {}
   /** A preview for a stored image, or null when object URLs are unavailable. */
   add(path: string, file: Blob): string | null {
     if (typeof URL === "undefined" || typeof URL.createObjectURL !== "function") return null;
@@ -63,7 +68,12 @@ export class ImagePreviews {
     this.urls.set(imageNameOf(path), url);
     return url;
   }
-  urlFor(name: string): string | undefined { return this.urls.get(name); }
+  /** The local object URL while it exists, else the route address of the stored image (R-10); undefined for a name that cannot be one. */
+  urlFor(name: string): string | undefined {
+    const local = this.urls.get(name);
+    if (local) return local;
+    return this.taskId !== undefined && STORED_NAME.test(name) ? `/api/chat/${encodeURIComponent(this.taskId)}/image/${name}` : undefined;
+  }
   /** The draft hands a preview it made (`temp`) to the store once the upload stored the file: from here the store revokes it. */
   adopt(path: string, url: string | null): void {
     if (url) this.urls.set(imageNameOf(path), url);
@@ -88,9 +98,9 @@ export class ImagePreviews {
 }
 
 /** One store per mounted pane, released on unmount (E-18). */
-export function useImagePreviews(): ImagePreviews {
+export function useImagePreviews(taskId?: string): ImagePreviews {
   const ref = useRef<ImagePreviews | null>(null);
-  if (ref.current === null) ref.current = new ImagePreviews();
+  if (ref.current === null) ref.current = new ImagePreviews(taskId);
   useEffect(() => {
     const store = ref.current;
     return () => store?.revokeAll();

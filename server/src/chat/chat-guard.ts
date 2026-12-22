@@ -13,6 +13,7 @@ import type { Context, MiddlewareHandler } from "hono";
 
 import { createOperatorRouteGuard, type OperatorRouteAuditSink } from "../lib/operator-route-guard.js";
 import type { TrustedOriginPolicy } from "../lib/resolveTrustedOrigins.js";
+import { isImageRead, imageReadVerdict } from "./chat-image-route.js";
 import { settingAllowsChat } from "./task-view.js";
 
 export interface ChatGuardDeps {
@@ -27,6 +28,12 @@ export function createChatGuard(deps: ChatGuardDeps): MiddlewareHandler {
   const operator = createOperatorRouteGuard({ policy: deps.policy, audit: deps.audit });
   return async (c, next) => {
     if (deps.policy.mode === "any") return c.json({ error: "operator_route_refused", reason: "origin_untrusted", detail: "chat is off while any origin is trusted" }, 403);
+    if (isImageRead(c)) { // an <img> request: no Origin, and over plain http no Sec-Fetch-Site (R-9); every other half stays
+      const refused = imageReadVerdict(c);
+      if (refused) return refused;
+      if (!settingAllowsChat(await deps.taskView().catch(() => undefined))) return c.json({ error: "chat_disabled" }, 403);
+      return next();
+    }
     let verdict: Response | undefined;
     const reply = await operator(c, async () => {
       // The operator guard passed; the setting decides next, still inside its context.

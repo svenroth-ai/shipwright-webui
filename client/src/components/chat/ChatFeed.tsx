@@ -10,7 +10,7 @@
  * whether it is at the end, else the first visible message and its offset; when the place changes or the
  * feed turns active again it puts that position back (a hidden or moved scroller loses its offset).
  */
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, Image as ImageIcon } from "lucide-react";
 
 import { useAutoScroll } from "../../hooks/useAutoScroll";
@@ -87,6 +87,16 @@ interface Props {
   onPlan: (id: string, decision: "approve" | "keep_planning") => void;
 }
 
+const ImageMarker = ({ gone }: { gone?: boolean }) => (
+  <span className="chat-image-marker" data-testid="chat-image-marker" data-gone={gone ? "" : undefined}><ImageIcon size={14} aria-hidden="true" />{gone ? "image no longer kept" : "image"}</span>
+);
+
+/** A sent image; one that cannot be loaded (no longer kept, refused) turns into the marker once and is not asked for again (R-9, R-10). */
+function SentImage({ url }: { url: string }) {
+  const [failed, setFailed] = useState(false);
+  return failed ? <ImageMarker gone /> : <img className="chat-thumb" src={url} alt="attached image" onError={() => setFailed(true)} />;
+}
+
 function UserBubble({ item, previews }: { item: User; previews: ImagePreviews }) {
   return (
     <div className="chat-row chat-row-user" data-testid="chat-user">
@@ -95,9 +105,7 @@ function UserBubble({ item, previews }: { item: User; previews: ImagePreviews })
           <div className="chat-thumbs chat-thumbs-sent">
             {item.images.map((name) => {
               const url = previews.urlFor(name);
-              return url
-                ? <img key={name} className="chat-thumb" src={url} alt="attached image" />
-                : <span key={name} className="chat-image-marker" data-testid="chat-image-marker"><ImageIcon size={14} aria-hidden="true" />image</span>;
+              return url ? <SentImage key={name} url={url} /> : <ImageMarker key={name} />;
             })}
           </div>
         )}

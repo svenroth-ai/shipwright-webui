@@ -3,6 +3,7 @@
  *
  *   GET  /api/chat/:taskId/ws           WebSocket upgrade
  *   POST /api/chat/:taskId/paste-image  store an image, types nothing anywhere
+ *   GET  /api/chat/:taskId/image/:name  a pasted image again (chat-image-route.ts)
  *   GET/POST /api/chat/:taskId/remote   Remote Control state and switch (chat-remote-routes.ts)
  *
  * Every refusal that rejects the UPGRADE is thrown inside the `upgradeWebSocket`
@@ -18,6 +19,7 @@ import { ImagePasteError, savePastedImage } from "../terminal/image-paste.js";
 import { realCwdOf, upgradeRefusal } from "./chat-checks.js";
 import type { ChatDeps } from "./chat-deps.js";
 import type { ChatManager } from "./chat-manager.js";
+import { mountImageRoute } from "./chat-image-route.js";
 import { mountRemoteRoutes } from "./chat-remote-routes.js";
 import { chatWsEvents } from "./chat-ws.js";
 import { taskOverridesToTerminal } from "./task-view.js";
@@ -41,6 +43,7 @@ export function createChatRoutes(d: ChatRoutesDeps) {
   return (app: Hono): Hono => {
     app.use("/api/chat/*", d.guard);
     mountRemoteRoutes(app, { remote: d.manager.remote, deps: d.deps });
+    mountImageRoute(app, d.deps);
 
     app.get(
       "/api/chat/:taskId/ws",
