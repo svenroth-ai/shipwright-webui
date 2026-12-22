@@ -107,8 +107,9 @@ describe("CLI version (E-17)", () => {
   it("is ok on the verified version, unverified above it, unsupported below the minimum or when unreadable", () => { // @covers FR-01.86
     expect(CHAT_MIN_CLI).toBe("2.1.353");
     expect(judgeCliVersion(info(`${CHAT_VERIFIED_CLI} (Claude Code)`)).kind).toBe("ok");
-    expect(judgeCliVersion(info("2.1.400 (Claude Code)")).kind).toBe("unverified");
-    expect(judgeCliVersion(info("3.0.0 (Claude Code)")).kind).toBe("unverified");
+    expect(judgeCliVersion(info("2.1.400 (Claude Code)")).kind).toBe("newer");
+    expect(judgeCliVersion(info("3.0.0 (Claude Code)")).kind).toBe("newer");
+    expect(judgeCliVersion(info("2.1.354 (Claude Code)")).kind).toBe("unverified");
     expect(judgeCliVersion(info("2.1.352 (Claude Code)")).kind).toBe("unsupported");
     expect(judgeCliVersion(info("1.9.9")).kind).toBe("unsupported");
     expect(judgeCliVersion({ raw: "garbage", parsed: null }).kind).toBe("unsupported");

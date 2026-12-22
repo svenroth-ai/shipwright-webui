@@ -3,8 +3,9 @@
  *
  * The control subset of stream-json is not a documented CLI contract, so the
  * engine pins the version its live contract test was proven on. Below
- * CHAT_MIN_CLI chat refuses to start; a newer or different version than
- * CHAT_VERIFIED_CLI starts with a notice that it is not verified. Raise
+ * CHAT_MIN_CLI chat refuses to start; a newer version than CHAT_VERIFIED_CLI
+ * starts with one quiet line naming both (R-7); a version that differs
+ * otherwise starts with a warning that it is not verified. Raise
  * CHAT_VERIFIED_CLI after a green `npm run test:live` on the new version
  * (docs/live-tests.md).
  */
@@ -13,10 +14,11 @@ import { realpathSync, statSync } from "node:fs";
 import { parseClaudeVersion, probeClaudeVersion, type ClaudeVersionInfo } from "../core/cli-compat.js";
 
 export const CHAT_MIN_CLI = "2.1.353";
-export const CHAT_VERIFIED_CLI = "2.1.353";
+export const CHAT_VERIFIED_CLI = "2.1.355";
 
 export type ChatCliVerdict =
   | { kind: "ok"; raw: string }
+  | { kind: "newer"; raw: string; version: string }
   | { kind: "unverified"; raw: string }
   | { kind: "unsupported"; raw: string; reason: string };
 
@@ -29,7 +31,10 @@ export function judgeCliVersion(info: Pick<ClaudeVersionInfo, "raw" | "parsed">)
   const verified = parseClaudeVersion(CHAT_VERIFIED_CLI);
   if (info.parsed === null || min === null || verified === null) return { kind: "unsupported", raw: info.raw, reason: "the Claude Code version could not be read" };
   if (cmp(info.parsed, min) < 0) return { kind: "unsupported", raw: info.raw, reason: `chat needs Claude Code ${CHAT_MIN_CLI} or newer (found ${info.raw})` };
-  return cmp(info.parsed, verified) === 0 ? { kind: "ok", raw: info.raw } : { kind: "unverified", raw: info.raw };
+  const diff = cmp(info.parsed, verified);
+  if (diff === 0) return { kind: "ok", raw: info.raw };
+  if (diff > 0) return { kind: "newer", raw: info.raw, version: `${info.parsed.major}.${info.parsed.minor}.${info.parsed.patch}` };
+  return { kind: "unverified", raw: info.raw };
 }
 
 const cache = new Map<string, ClaudeVersionInfo>();
