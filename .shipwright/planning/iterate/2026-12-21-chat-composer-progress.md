@@ -124,3 +124,15 @@ All at commit 523a9a54f. Fourteen points went into one fix round. Rules that cha
 - R-7 (sharpened): while the turn runs the group headline names no running step at all; agents and background shells are named by the strip, a foreground step by the status line; a running foreground tool wins over a newer unfinished thinking item.
 - R-8 (sharpened): the live region stays mounted for the life of the feed, so the first step of a turn is announced.
 - Left as is: `server/src/chat/chat-session.ts` is exactly 300 lines; the next added line there comes with a split.
+
+## Code Review Round 2 and Doubt Review (round 2 is the last fix round)
+
+At commit fb79878f8. The confirming code review found all six of its findings fixed and one new defect of the first fix round; the doubt review raised six doubts (one high, three medium, two low).
+
+- R-12 (code review): the store's own "same value" early return goes. The route alone skips an unchanged value, inside the lock; at the store the operation always runs and is idempotent per chat. A read that sees the new file bytes before the save's continuation can therefore no longer swallow the save.
+- R-13 (doubt 1, high): a switch-off that times out leaves the switch usable: `pending` is false after the timeout, a new switch-off can be sent, and a late confirmation of the first request still settles the chat to off.
+- R-14 (doubt 2): a bridge line that says connected while the store says off or failed is evidence, not noise: the state becomes failed with "may still be on", the switch stands on. Nothing is resent by itself.
+- R-15 (doubt 3): an explicit off chosen in a chat survives a switch of the view setting (`dropAll` keeps explicit off wishes). ACCEPTED and stated in the settings text: the store is memory only, so a restart of the Command Center resets every chat's own choice to the setting. Persisting own choices would need a new locked state file and is not part of this unit.
+- R-16 (doubt 4): a message queued during a running turn does not end the scan for the running step.
+- R-17 (doubt 5): the 16 KiB stderr window is cut at the first whitespace when it was truncated, before redaction; the scheme-less pattern accepts a port.
+- Doubt 6, ACCEPTED: during an unanswered switch-off the row is marked busy, not settled; and when a task is taken away from the chat the record goes at once while the process is being killed. Both are windows of seconds, and in the second the row is no longer shown for a chat.
