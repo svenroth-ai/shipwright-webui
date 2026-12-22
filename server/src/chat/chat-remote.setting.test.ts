@@ -83,15 +83,25 @@ describe("settingSaved: every chat follows", () => {
     expect(s.remote.view("t")).toMatchObject({ state: "connecting", own: false });
   });
 
-  it("the same value saved again changes nothing and writes nothing", () => { // @covers FR-01.86
+  it("the same value saved again still clears own choices and sends where the state disagrees (the route skips an unchanged value, the store does not)", () => { // @covers FR-01.86
     const s = setup(true);
     s.attach("t"); s.connect("t");
     s.remote.set("t", false);
     s.remote.handle("t", s.answerOff(s.lastOf("t")!.id));
     const n = s.written.length;
     s.remote.settingSaved(true);
-    expect(s.written).toHaveLength(n);
-    expect(s.remote.view("t")).toMatchObject({ state: "off", own: true });
+    expect(s.written).toHaveLength(n + 1);
+    expect(s.lastOf("t")).toMatchObject({ enabled: true });
+    expect(s.remote.view("t")).toMatchObject({ state: "connecting", own: false });
+  });
+
+  it("a read that already put the new value in does not make the save a no-op: a connected chat is switched off and its own choice cleared", () => { // @covers FR-01.86
+    const s = setup(true);
+    s.attach("t"); s.connect("t");
+    s.remote.noteSetting(false); // a read saw the new file bytes first
+    s.remote.settingSaved(false);
+    expect(s.lastOf("t")).toMatchObject({ enabled: false });
+    expect(s.remote.view("t")).toMatchObject({ state: "off", own: false, pending: true });
   });
 
   it("a failed chat whose switch-off may not have gone through is switched off again, and shows on while it may be live", () => { // @covers FR-01.86
@@ -129,8 +139,8 @@ describe("settingSaved: requests in flight (R-3)", () => {
     const a = setup(false);
     a.attach("t");
     a.remote.set("t", true); a.connect("t");
-    a.remote.settingSaved(false); // same value: nothing changes, the own on stays
-    expect(a.remote.view("t")).toMatchObject({ state: "connected", own: true });
+    a.remote.settingSaved(false); // the save wins over the own on: the chat is switched off
+    expect(a.remote.view("t")).toMatchObject({ state: "off", own: false });
     const b = setup(false);
     b.attach("t");
     b.remote.settingSaved(true);
@@ -172,16 +182,49 @@ describe("round 1: pending, same value after a failure, stale deadline, a swept 
     expect(s.remote.view("t")).toMatchObject({ state: "connecting", pending: false, on: true });
   });
 
-  it("the same value saved after a refusal writes nothing and leaves it failed; a switch then writes exactly one new request", () => { // @covers FR-01.86
+  it("the same value saved after a refusal retries the failed chat with exactly one new request (R-3)", () => { // @covers FR-01.86
     const s = setup(true);
     s.attach("t");
     refuse(s, "t");
     expect(s.remote.view("t").state).toBe("failed");
     const n = s.written.length;
     s.remote.settingSaved(true);
+    expect(s.written).toHaveLength(n + 1);
+    expect(s.remote.view("t").state).toBe("connecting");
+  });
+
+  it("a connected line after off was answered, or after an on request was refused, shows the switch on and asks to switch it off; nothing is resent", () => { // @covers FR-01.86
+    const s = setup(true);
+    s.attach("t"); // on request unanswered
+    s.remote.set("t", false);
+    s.remote.handle("t", s.answerOff(s.lastOf("t")!.id));
+    expect(s.remote.view("t").state).toBe("off");
+    const n = s.written.length;
+    s.remote.handle("t", s.bridge("connected"));
+    expect(s.remote.view("t")).toMatchObject({ state: "failed", mayBeLive: true, on: true, pending: false });
     expect(s.written).toHaveLength(n);
-    expect(s.remote.view("t").state).toBe("failed");
-    expect(s.remote.set("t", true).state).toBe("connecting");
+    s.remote.set("t", false);
+    expect(s.written).toHaveLength(n + 1);
+    const r = setup(true);
+    r.attach("u");
+    refuse(r, "u");
+    expect(r.remote.view("u").state).toBe("failed");
+    r.remote.handle("u", r.bridge("connected"));
+    expect(r.remote.view("u")).toMatchObject({ state: "failed", mayBeLive: true, on: true });
+  });
+
+  it("dropAll keeps an explicit switch-off: with the setting on, the next spawn sends no on request and the view says off with an own choice", () => { // @covers FR-01.86
+    const s = setup(true);
+    s.attach("t"); s.connect("t");
+    s.remote.set("t", false);
+    s.remote.handle("t", s.answerOff(s.lastOf("t")!.id));
+    s.attach("u"); // a chat that follows the setting goes
+    s.remote.dropAll();
+    const n = s.written.length;
+    s.attach("t");
+    expect(s.written).toHaveLength(n);
+    expect(s.remote.view("t")).toMatchObject({ state: "off", own: true, on: false });
+    s.attach("u");
     expect(s.written).toHaveLength(n + 1);
   });
 
@@ -223,6 +266,7 @@ describe("redactAddresses (R-5)", () => {
     expect(out).not.toContain("claude.ai/");
     expect(out).not.toContain("x.test");
     expect(out).toContain("[address]");
+    expect(redactAddresses("see claude.ai:443/code/session_FIXTURE now")).toBe("see [address] now");
     expect(redactAddresses("Remote Control needs a subscription.")).toBe("Remote Control needs a subscription.");
   });
 

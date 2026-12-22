@@ -40,6 +40,14 @@ describe("liveStep: the one step the line names", () => {
   });
 
   // @covers FR-01.86
+  it("a message sent mid-turn (queued) or a remote one does not end the scan: the running tool is still named", () => {
+    const queued: ChatItem = { kind: "user", id: "q", text: "also this", ts: 2, queued: true };
+    const remote: ChatItem = { kind: "user", id: "r", text: "from the phone", ts: 3, remote: true };
+    expect(liveStep([user, bash(), queued], null, false)).toBe("Run npm test");
+    expect(liveStep([user, bash(), remote], null, false)).toBe("Run npm test");
+  });
+
+  // @covers FR-01.86
   it("an agent or a shell (a tool with a task) is the strip's, never the status line's; a step of an earlier turn is not named", () => {
     const agent: ChatItem = { kind: "tool", id: "a", name: "Agent", input: {}, status: "running", task: { taskId: "k", type: "agent", description: "Check", status: "running" } };
     expect(liveStep([user, agent], null, false)).toBe("Working");

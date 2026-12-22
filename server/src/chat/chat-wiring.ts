@@ -66,7 +66,6 @@ export function wireChat(w: ChatWiringDeps): ChatManager {
     remoteStore?.noteSetting(settings.chatRemoteControl === true); // every successful read; the store ignores them once a save happened (R-1)
     return settings;
   };
-  void readSettings().catch(() => undefined); // primed at boot
   const centralRootFor = (t: { projectId?: string; cwd?: string }) => centralRootForTask(t, () => w.projectManager.getAll());
   const deps: ChatDeps = {
     getTask: (id) => w.store.get(id),
@@ -92,7 +91,7 @@ export function wireChat(w: ChatWiringDeps): ChatManager {
   };
   const manager = new ChatManager(deps);
   remoteStore = manager.remote;
-  void readSettings().catch(() => undefined); // a read that failed once is repaired by the next successful one
+  void readSettings().catch(() => undefined); // primed at boot (the gate's setting and the store's); a read that failed once is repaired by the next successful one
   const setting = async () => (await readSettings()).taskView;
   const audit = sharedOperatorRouteAudit(w.config.registryDir);
   installChatRuntime(Object.assign(manager, {

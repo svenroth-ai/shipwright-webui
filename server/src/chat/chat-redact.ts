@@ -6,7 +6,7 @@
  * Covers an address with a scheme (`https://...`) and one without (`claude.ai/...`).
  */
 const WITH_SCHEME = /\b[a-z][a-z0-9+.-]*:\/\/\S+/gi;
-const CLAUDE_AI = /(?<![A-Za-z0-9.-])(?:[a-z0-9-]+\.)*claude\.ai\/\S*/gi;
+const CLAUDE_AI = /(?<![A-Za-z0-9.-])(?:[a-z0-9-]+\.)*claude\.ai(?::\d+)?\/\S*/gi;
 
 export function redactAddresses(text: string): string {
   return text.replace(WITH_SCHEME, "[address]").replace(CLAUDE_AI, "[address]");

@@ -18,7 +18,7 @@ export function liveStep(items: ChatItem[], activity: string | null | undefined,
     const i = items[n]!;
     if (i.kind === "tool" && i.status === "running" && i.task === undefined) return liveToolLine(i); // a running tool wins over any thinking
     if (i.kind === "thinking" && !i.done) thinking = true;
-    if (i.kind === "user") break; // nothing earlier than the message this turn answers
+    if (i.kind === "user" && i.queued !== true && i.remote !== true) break; // nothing earlier than the message this turn answers (a queued or remote one does not start it)
   }
   if (thinking) return "Thinking";
   return activity ? activity : "Working";

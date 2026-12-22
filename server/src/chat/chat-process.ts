@@ -59,6 +59,7 @@ export class ChatProcess {
   private blocked = false;
   private ended = false;
   private stderrTail = "";
+  private stderrCut = false;
   private pending = "";
   private skipping = false;
 
@@ -67,7 +68,9 @@ export class ChatProcess {
     const decoder = new StringDecoder("utf8");
     this.child.stdout.on("data", (chunk: Buffer | string) => this.onStdout(typeof chunk === "string" ? chunk : decoder.write(chunk)));
     this.child.stderr.on("data", (chunk: Buffer | string) => {
-      this.stderrTail = (this.stderrTail + String(chunk)).slice(-CHAT_LIMITS.stderrBytes);
+      const all = this.stderrTail + String(chunk);
+      if (all.length > CHAT_LIMITS.stderrBytes) this.stderrCut = true;
+      this.stderrTail = all.slice(-CHAT_LIMITS.stderrBytes);
     });
     // E-14: an error event with no listener is an uncaught exception, so every stream and the child get one.
     for (const stream of [this.child.stdin, this.child.stdout, this.child.stderr]) stream.on("error", (err: Error) => this.fault(err));
@@ -84,7 +87,14 @@ export class ChatProcess {
     if (this.ended) return;
     this.ended = true;
     this.queue.length = 0;
-    this.h.onExit({ code, signal, stderrTail: this.stderrTail });
+    this.h.onExit({ code, signal, stderrTail: this.cleanTail() });
+  }
+
+  /** The kept window of stderr; when it was cut, its first word may be the end of an address, so everything up to the first whitespace goes. */
+  private cleanTail(): string {
+    if (!this.stderrCut) return this.stderrTail;
+    const at = this.stderrTail.search(/\s/);
+    return at < 0 ? "" : this.stderrTail.slice(at + 1);
   }
 
   get pid(): number | undefined { return this.child.pid; }

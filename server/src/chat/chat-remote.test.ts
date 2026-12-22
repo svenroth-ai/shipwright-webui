@@ -252,9 +252,26 @@ describe("ChatRemote: waiting, exit, timeout and drops", () => {
     s.remote.set("t1", false);
     expect(s.remote.view("t1")).toMatchObject({ state: "off", mayBeLive: false }); // pending: the row may show off
     s.clock.t += REMOTE_WAIT_MS;
-    expect(s.remote.view("t1")).toMatchObject({ state: "failed", mayBeLive: true, detail: "Claude Code did not confirm switching off." });
+    expect(s.remote.view("t1")).toMatchObject({ state: "failed", mayBeLive: true, pending: false, detail: "Claude Code did not confirm switching off." });
+    const first = s.lastId();
+    const n = s.written.length;
+    s.remote.set("t1", false); // the switch is free again: one new switch-off
+    expect(s.written).toHaveLength(n + 1);
+    s.remote.handle("t1", s.answer(first, { session_url: undefined })); // a late answer of the FIRST request is superseded
+    expect(s.remote.view("t1")).toMatchObject({ state: "off", pending: true });
     s.remote.handle("t1", s.answer(s.lastId(), { session_url: undefined }));
-    expect(s.remote.view("t1")).toMatchObject({ state: "off", mayBeLive: false });
+    expect(s.remote.view("t1")).toMatchObject({ state: "off", mayBeLive: false, pending: false });
+  });
+
+  it("a late ok answer of the timed-out switch-off itself settles to off", () => { // @covers FR-01.86
+    const s = setup();
+    s.remote.attach("t1", s.write);
+    s.remote.set("t1", true);
+    s.remote.set("t1", false);
+    s.clock.t += REMOTE_WAIT_MS;
+    expect(s.remote.view("t1")).toMatchObject({ state: "failed", pending: false });
+    s.remote.handle("t1", s.answer(s.lastId(), { session_url: undefined }));
+    expect(s.remote.view("t1")).toMatchObject({ state: "off", mayBeLive: false, pending: false });
   });
 
   it("a write failure while switching off gives failed with mayBeLive (D-2)", () => { // @covers FR-01.86

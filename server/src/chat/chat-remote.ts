@@ -81,11 +81,10 @@ export class ChatRemote {
   /**
    * The setting was saved (R-1 to R-3): every chat's own choice is cleared and every chat with a process is brought to the new value.
    * Selects by the ACTUAL state, not by the wish. A request still open is superseded by the newer one (its answer is ignored by id).
-   * Does nothing when the value did not change.
+   * A save of the unchanged value still runs: a read may already have put the new value in, and the loop only sends where the state disagrees.
    */
   settingSaved(on: boolean): void {
     this.saved = true;
-    if (on === this.setting) return;
     this.setting = on;
     for (const [id, r] of Array.from(this.recs)) {
       r.wish = null;
@@ -108,6 +107,7 @@ export class ChatRemote {
       r.detail = "Claude Code did not answer.";
     } else if (r.state === "off" && r.offPending && this.now() - r.since >= REMOTE_WAIT_MS) {
       r.state = "failed"; // the switch-off was never confirmed: the bridge may still be up (D-2)
+      r.offPending = false; // no longer awaited: the switch is free again; a late answer of the same request still settles it
       r.offRefused = true;
       r.detail = "Claude Code did not confirm switching off.";
     }
@@ -192,8 +192,8 @@ export class ChatRemote {
   }
 
   private onAnswer(r: Rec, ev: Extract<CliEvent, { kind: "control_response" }>): void {
-    const offAnswer = r.dir === "off" && r.offPending;
-    if (offAnswer) r.offPending = false;
+    const offAnswer = r.dir === "off"; // the current request is the switch-off, answered in time or late
+    r.offPending = false;
     if (ev.ok && offAnswer) { // the switch-off was confirmed, in time or late
       r.state = "off";
       r.offRefused = false;
@@ -228,7 +228,17 @@ export class ChatRemote {
   /** `system/bridge_state`: applied only for a live process, a wanted Remote Control and a state that waits for it (R-4). */
   private onBridge(r: Rec, state: string, epoch: number | null): void {
     const late = r.state === "failed" && r.timedOut && r.dir === "on";
-    if (r.write === null || !r.eff || (r.state !== "connecting" && r.state !== "connected" && !late)) return;
+    if (r.write === null) return;
+    if (!r.eff || (r.state !== "connecting" && r.state !== "connected" && !late)) {
+      // A connected line while the store says off or failed is the only direct sign that the phone can reach the session: show it as still on.
+      if (state === "connected" && !r.offPending && (r.state === "off" || r.state === "failed")) { // while a switch-off is unanswered its answer decides
+        r.state = "failed";
+        r.offRefused = true;
+        r.offPending = false;
+        r.detail = "Remote Control may still be on.";
+      }
+      return;
+    }
     if (r.epoch !== null && epoch !== null && r.epoch !== epoch) return; // a line of another connection
     if (state === "connected") {
       if (!r.answered) r.held = { epoch }; // not yet known to belong to THIS request: wait for its answer
@@ -259,20 +269,21 @@ export class ChatRemote {
   endTask(taskId: string, reason: ChatEndReason): void {
     if (!TAKEN_AWAY.includes(reason)) return;
     const r = this.recs.get(taskId);
-    if (r?.wish !== false) { this.recs.delete(taskId); return; }
-    // An explicit switch-off of THIS task outlives the chat: the setting must not switch it on again at the next spawn (D-4).
-    r.state = "off";
-    r.detail = undefined;
-    r.requestId = null;
-    r.offPending = false;
-    r.offRefused = false;
-    r.timedOut = false;
-    r.held = null;
+    if (r?.wish !== false) this.recs.delete(taskId);
+    else this.keepOff(r);
   }
 
-  /** The chat setting was switched away from chat: every wish and state go (R-3). */
+  /** An explicit switch-off of THIS task outlives the chat: the setting must not switch it on again at the next spawn (D-4). */
+  private keepOff(r: Rec): void {
+    Object.assign(r, { state: "off", detail: undefined, requestId: null, offPending: false, offRefused: false, timedOut: false, held: null });
+  }
+
+  /** The chat setting was switched away from chat: wishes and states go, except an explicit switch-off, which stays (R-3, D-4). */
   dropAll(): void {
-    this.recs.clear();
+    for (const [id, r] of Array.from(this.recs)) {
+      if (r.wish !== false) this.recs.delete(id);
+      else { this.keepOff(r); r.write = null; }
+    }
   }
 
   /** The reaper's sweep: a request that stays unanswered fails (R-5); no timer per task. */
