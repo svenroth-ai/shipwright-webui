@@ -1,10 +1,10 @@
 {
   "status": "completed",
-  "timestamp": "2026-12-22T07:42:13.511321+00:00",
+  "timestamp": "2026-12-22T19:01:41.326523+00:00",
   "provider": "openrouter",
-  "findings_count": 9,
+  "findings_count": 0,
   "self_review_fallback_ran": false,
-  "reason": "only some provider legs could be itemized \u2014 the count (9) may understate what was found",
+  "reason": "findings could not be itemized from the reviewer's prose \u2014 the count (0) is NOT a clean-review result",
   "review_mode": "iterate",
   "marker_schema": 4,
   "verdicts": {
