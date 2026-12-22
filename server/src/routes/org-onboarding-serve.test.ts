@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { createOrgApiRouter } from "./org.js";
 import { runLeadwrightCli, runLeadwrightOperatorCli } from "../core/leadwright-cli-client.js";
+import { makeAssistant, writeAssistants } from "../test/leadwright-state-fixture.js";
 import type { AssistantWizardRouteDeps } from "./org-assistant-wizard.js";
 import { request } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -85,29 +86,33 @@ async function fixture(over: Partial<AssistantWizardRouteDeps> = {}) {
 
 describe("Leadwright setup through the private Tailscale HTTPS front", () => {
   it("reports narrower Claude folder trust and discloses the root only on verified request", async () => { // @covers FR-01.73
-    const leadsRoot = path.resolve("synthetic-leads");
+    const leadsRoot = mkdtempSync(path.join(tmpdir(), "synthetic-trust-"));
     const trusted = { hasTrustDialogAccepted: true };
     let projects = { [path.join(leadsRoot, "first", "work")]: trusted };
-    let assistants = { first: { status: "active" }, archived: { status: "archived" } };
+    const assistants = { first: makeAssistant("first"), archived: makeAssistant("archived", { status: "archived" }) };
     const readFileSync = vi.fn(() => JSON.stringify({ projects }));
-    const state = vi.fn(() => ({ ok: true, state: { schemaVersion: 1, assistants } } as const));
-    const app = await fixture({ leadsRoot, folderTrustDeps: { readFileSync }, readState: state as AssistantWizardRouteDeps["readState"] });
+    const app = await fixture({ leadsRoot, folderTrustDeps: { readFileSync }, readState: undefined });
     const route = "/api/org/assistants/claude-trust";
     try {
+      readFileSync.mockImplementationOnce(() => { throw Object.assign(new Error("missing test profile"), { code: "ENOENT" }); });
+      expect((await app.call(route, undefined, localBrowser)).body).toEqual({ state: "needed" });
+      writeAssistants(leadsRoot, assistants);
       expect(await app.call(route, undefined, localBrowser)).toEqual({ status: 200, cache: "no-store", body: { state: "current_trusted" } });
-      expect(readFileSync).toHaveBeenCalledTimes(1);
-      assistants = { ...assistants, second: { status: "active" } };
+      expect(readFileSync).toHaveBeenCalledTimes(2);
+      writeAssistants(leadsRoot, { ...assistants, second: makeAssistant("second") });
       expect((await app.call(route + "?guidance=1")).body).toEqual({ state: "partial", folder: leadsRoot });
       projects = { [path.dirname(leadsRoot)]: trusted };
       expect((await app.call(route + "?guidance=1")).body).toEqual({ state: "root_trusted" });
       app.setOwner("second-owner@example.test");
       expect((await app.call(route + "?guidance=1")).status).toBe(403);
       expect((await app.call(route + "?guidance=1", undefined, { ...localBrowser, "x-shipwright-client": "other" })).status).toBe(403);
-      expect(readFileSync).toHaveBeenCalledTimes(3);
-      expect(state).toHaveBeenCalledTimes(2);
+      expect(readFileSync).toHaveBeenCalledTimes(4);
+      readFileSync.mockReturnValueOnce("invalid settings");
+      expect((await app.call(route, undefined, localBrowser)).body).toEqual({ state: "unknown" });
       expect(app.runCli).not.toHaveBeenCalled();
     } finally {
       app.close();
+      rmSync(leadsRoot, { recursive: true, force: true });
     }
   });
 
