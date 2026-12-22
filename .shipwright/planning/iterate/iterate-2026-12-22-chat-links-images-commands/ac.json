@@ -1,27 +1,70 @@
-{"items": [
- {"kind": "change", "ac": "FR-01.86.AC86", "owner_fr": "FR-01.86",
-  "old_text": "Given a chat without a running Claude process, when the user switches Remote Control on, then the row says that it connects with the next message, and the next message connects it.",
-  "new_text": "Given a chat with an earlier conversation and without a running Claude process, when the user switches Remote Control on, then the chat connects without a message and the switch stands on; given a chat that never had a conversation, or no free place for another chat, when the user switches Remote Control on, then the row says that it connects with the next message, and the next message connects it.",
-  "files": ["server/src/chat/chat-remote-routes.ts"]},
- {"kind": "add", "owner_fr": "FR-01.86",
-  "new_text": "Given the setting \"Remote Control for every chat\" is on and a chat with an earlier conversation and without a running Claude process, when the user opens that chat, then it connects without a message; and when there is no free place for another chat, then no other chat is stopped and the row says that it connects with the next message.",
-  "files": ["server/src/chat/chat-ws.ts"]},
- {"kind": "add", "owner_fr": "FR-01.86",
-  "new_text": "Given a reply of Claude or a message of the user that contains a web address, when it is shown, then the address is a link in the chat's link colour that opens in a new tab.",
-  "files": ["client/src/components/chat/ChatFeed.tsx"]},
- {"kind": "add", "owner_fr": "FR-01.86",
-  "new_text": "Given a reply of Claude with a link whose address is not a web or mail address, when it is shown, then the link text is shown as plain text and nothing in it can be clicked.",
-  "files": ["client/src/components/chat/chatMarkdown.tsx"]},
- {"kind": "add", "owner_fr": "FR-01.86",
-  "new_text": "Given a message that was sent with an image, when the page is reloaded or opened on another device, then the image is shown in the message again; and when the image file is no longer kept, then the message shows the image marker instead.",
-  "files": ["client/src/components/chat/chatImages.ts"]},
- {"kind": "add", "owner_fr": "FR-01.86",
-  "new_text": "Given the address that shows the image of a chat message, when it is asked for a name that is not an image of a message of that task, or for any other file, then nothing is returned and the answer does not tell whether the file exists.",
-  "files": ["server/src/chat/routes.ts"]},
- {"kind": "add", "owner_fr": "FR-01.86",
-  "new_text": "Given the command list of a chat, when it is shown, then it also offers the commands that recap the conversation, set a goal, show the loaded skills and reload the skills.",
-  "files": ["server/src/chat/chat-commands.ts"]},
- {"kind": "add", "owner_fr": "FR-01.86",
-  "new_text": "Given a running or idle chat, when the user sends the command that opens the usage credits page, then the chat does not pass it to Claude, the field keeps the text and a message explains that it would open a browser window on the computer that runs the Command Center.",
-  "files": ["server/src/chat/chat-clear-check.ts"]}
-]}
+{
+ "items": [
+  {
+   "kind": "change",
+   "ac": "FR-01.86.AC86",
+   "owner_fr": "FR-01.86",
+   "old_text": "Given a chat without a running Claude process, when the user switches Remote Control on, then the row says that it connects with the next message, and the next message connects it.",
+   "new_text": "Given a chat with an earlier conversation and without a running Claude process, when the user switches Remote Control on, then the chat connects without a message and the switch stands on; given a chat that never had a conversation, or no free place for another chat, when the user switches Remote Control on, then the row says that it connects with the next message, and the next message connects it.",
+   "files": [
+    "server/src/chat/chat-remote-routes.ts"
+   ]
+  },
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.86",
+   "new_text": "Given Remote Control is wanted for a chat with an earlier conversation and without a running Claude process, when the chat is shown, then the row says that it connects with the next message and offers to connect now; and when the user chooses to connect now, then the chat connects without a message, no other chat is stopped for it, and opening the chat alone never starts anything.",
+   "files": [
+    "client/src/components/external/mission/RemoteControlRow.tsx"
+   ]
+  },
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.86",
+   "new_text": "Given a reply of Claude or a message of the user that contains a web address, when it is shown, then the address is a link in the chat's link colour that opens in a new tab.",
+   "files": [
+    "client/src/components/chat/ChatFeed.tsx"
+   ]
+  },
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.86",
+   "new_text": "Given a reply of Claude with a link whose address is not a web or mail address, when it is shown, then the link text is shown as plain text and nothing in it can be clicked.",
+   "files": [
+    "client/src/components/chat/chatMarkdown.tsx"
+   ]
+  },
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.86",
+   "new_text": "Given a message that was sent with an image, when the page is reloaded or opened on another device, then the image is shown in the message again; and when the image file is no longer kept, then the message shows the image marker instead.",
+   "files": [
+    "client/src/components/chat/chatImages.ts"
+   ]
+  },
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.86",
+   "new_text": "Given the address that shows the image of a chat message, when it is asked for a name that is not a pasted image in the folder of that task's project, or from another website, then nothing is returned and the answer does not tell whether the file exists.",
+   "files": [
+    "server/src/chat/routes.ts"
+   ]
+  },
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.86",
+   "new_text": "Given the command list of a chat, when it is shown, then it also offers the commands that recap the conversation, set a goal, show the loaded skills and reload the skills.",
+   "files": [
+    "server/src/chat/chat-commands.ts"
+   ]
+  },
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.86",
+   "new_text": "Given a running or idle chat, when the user sends the command that opens the usage credits page, then the chat does not pass it to Claude, the field keeps the text and a message explains that it would open a browser window on the computer that runs the Command Center.",
+   "files": [
+    "server/src/chat/chat-clear-check.ts"
+   ]
+  }
+ ]
+}
