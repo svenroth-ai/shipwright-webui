@@ -52,9 +52,9 @@ function HistoricalSessions({ sessions }: { sessions?: HistoricalSessionStatus[]
       {session.coverage && <ul className="mt-1 grid gap-1">
         <li>{session.coverage.direct} verified human inputs in the scan</li>
         {session.coverage.outsideScope > 0 && <li>{session.coverage.outsideScope} in working folders outside this session’s permission. Use Recover a Codex session to check eligible folders.</li>}
-        {session.coverage.unverified > 0 && <li>{session.coverage.unverified} inputs with unproven authorship were skipped.</li>}
-        {session.coverage.automatic > 0 && <li>{session.coverage.automatic} automatic or indirect inputs were skipped.</li>}
-        {session.coverage.excluded > 0 && <li>{session.coverage.excluded} empty or generated inputs were skipped.</li>}
+        {session.coverage.unverified > 0 && <li>Skipped for unproven authorship: {session.coverage.unverified}</li>}
+        {session.coverage.automatic > 0 && <li>Skipped as automatic or indirect: {session.coverage.automatic}</li>}
+        {session.coverage.excluded > 0 && <li>Skipped as empty or generated: {session.coverage.excluded}</li>}
       </ul>}
       {session.replay && typeof session.reviewed === "number" && <p>Re-reviewed inputs: {session.reviewed}{session.active && " · review in progress"}</p>}
     </li>)}

@@ -51,10 +51,11 @@ for (const [width, height, touch] of sizes) {
       });
       await page.route("**/api/org/leads/planner/**", route => {
         const endpoint = new URL(route.request().url()).pathname;
-        if (endpoint.endsWith("/observation-status")) return route.fulfill({ json: { claude: observation, codex: observation, sessions: [
+        if (endpoint.endsWith("/observation-status")) return route.fulfill({ json: { claude: observation,
+          codex: queued ? { ...observation, pending: 4, lastReviewAt: observation.lastAttemptAt } : observation, sessions: [
           { client: "codex", label: "Release · 56789abc", state: queued ? "working" : "ready", lastAttemptAt: observation.lastAttemptAt,
             coverage: { direct: 22, outsideScope: 4, automatic: 8, excluded: 0, unverified: 1 },
-            ...(queued ? { replay: true, reviewed: 3 } : {}) },
+            ...(queued ? { replay: true, active: true, reviewed: 3 } : {}) },
         ] } });
         if (endpoint.endsWith("/skill-overview")) return route.fulfill({ json: { skill: "planner", baseline: "present", capabilitiesExcerpt: false,
           intent: { purpose: "Prepare clear release notes.", source: "written", confirmed: true, capabilities: [], scenarios: [], nonGoals: [] } } });
