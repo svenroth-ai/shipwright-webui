@@ -33,7 +33,7 @@ describe("the file", () => {
   it("round-trips through a fresh reader, one file per server port", async () => { // @covers FR-01.86
     const at = file();
     expect(path.basename(at)).toBe("chat-live-3847.json");
-    const a = new ChatLiveRecord(at);
+    const a = new ChatLiveRecord(at, { now: () => 5 });
     a.put("t1", on);
     a.put("t2", { ...on, wish: false });
     a.patch("t2", { wish: true, mode: "plan", pid: 7, procStart: "s" });
@@ -44,7 +44,7 @@ describe("the file", () => {
     a.setRounds([1, 2]);
     await a.flush();
     const read = new ChatLiveRecord(at).snapshot();
-    expect(read.chats).toEqual({ t1: on, t2: { wish: true, mode: "plan", model: null, pid: 7, procStart: "s" } });
+    expect(read.chats).toEqual({ t1: { ...on, aliveAt: 5 }, t2: { wish: true, mode: "plan", model: null, pid: 7, procStart: "s", aliveAt: 5 } });
     expect(read).toMatchObject({ choices: { t2: true }, rounds: [1, 2] });
   });
 

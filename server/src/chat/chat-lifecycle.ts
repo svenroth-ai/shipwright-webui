@@ -50,6 +50,7 @@ export class ChatLifecycle {
   /** The wiring hands over the record; without one (tests) only the log lines are written. */
   use(record: ChatLiveRecord, opts: LifecycleOptions = {}): void {
     this.record = record;
+    record.trackRunning(() => this.live.keys());
     this.opts = { ...this.opts, ...opts };
   }
 

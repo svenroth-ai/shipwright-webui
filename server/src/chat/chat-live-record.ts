@@ -6,7 +6,7 @@
  *
  * The wanted state is held in memory and written WHOLE each time (locked, temp file and rename, DO-NOT #6), so a later write
  * repairs a failed one. It lives in the Command Center's own data folder, one file per server port. A failed write is logged
- * and never blocks a chat: it stays marked and is tried again, and once more by `flush`. While held (before the server
+ * and never blocks a chat: it stays marked and is tried again with a growing delay, and once more by `flush`. While held (before the server
  * listens) nothing is written. A missing file reads as empty; one that is foreign-shaped or stays locked reads as empty too
  * and is moved aside (`.unreadable`, one copy) before the first write.
  */
@@ -24,6 +24,8 @@ export interface LiveChat {
   pid: number | null;
   /** The child's process start time (core/process-start-time.ts). */
   procStart: string | null;
+  /** When this chat was last known to have a process: each entry ages on its own (R-2a). */
+  aliveAt: number;
 }
 
 export interface LiveState {
@@ -51,7 +53,7 @@ function normalize(raw: unknown): LiveState {
   if (isMap(raw.choices)) for (const [id, v] of Object.entries(raw.choices)) if (typeof v === "boolean") out.choices[id] = v;
   for (const [id, v] of Object.entries(raw.chats as Record<string, unknown>)) {
     if (!isMap(v) || typeof v.wish !== "boolean") continue;
-    out.chats[id] = { wish: v.wish, mode: text(v.mode), model: text(v.model), pid: typeof v.pid === "number" ? v.pid : null, procStart: text(v.procStart) };
+    out.chats[id] = { wish: v.wish, mode: text(v.mode), model: text(v.model), pid: typeof v.pid === "number" ? v.pid : null, procStart: text(v.procStart), aliveAt: typeof v.aliveAt === "number" ? v.aliveAt : out.aliveAt };
   }
   return out;
 }
@@ -59,13 +61,14 @@ function normalize(raw: unknown): LiveState {
 /** A scanner or an indexer holds the file for a moment. */
 const LOCKED = new Set(["EBUSY", "EPERM", "EACCES"]);
 const READ_TRIES = 5;
+const RETRY_CAP_MS = 5 * 60_000;
 
 export interface RecordOptions {
   now?: () => number;
   lock?: Lock;
   read?: (file: string) => string;
   readRetryMs?: number;
-  /** How long after a failed write it is tried again. */
+  /** How long after the first failed write it is tried again; doubled after each further one. */
   retryMs?: number;
 }
 
@@ -101,6 +104,10 @@ export class ChatLiveRecord {
   private dirty = false;
   private stopped = false;
   private retry: ReturnType<typeof setTimeout> | undefined;
+  private failures = 0;
+  private failedAs: string | null = null;
+  /** The chats that have a process now; their entries are stamped by every write. */
+  private running: () => Iterable<string> = () => [];
 
   constructor(private readonly file: string, private readonly opts: RecordOptions = {}) {
     this.now = opts.now ?? Date.now;
@@ -108,6 +115,10 @@ export class ChatLiveRecord {
     this.unreadable = boot.unreadable;
     this.aside = boot.foreign;
     this.state = normalize(boot.raw);
+  }
+
+  trackRunning(running: () => Iterable<string>): void {
+    this.running = running;
   }
 
   /** Until `release`, changes stay in memory: a server that does not get its port writes nothing. */
@@ -131,8 +142,9 @@ export class ChatLiveRecord {
     return structuredClone(this.state);
   }
 
-  put(taskId: string, chat: LiveChat): void {
-    this.change((s) => { s.chats[taskId] = { ...chat }; });
+  /** A chat that got a process. */
+  put(taskId: string, chat: Omit<LiveChat, "aliveAt">): void {
+    this.change((s) => { s.chats[taskId] = { ...chat, aliveAt: this.now() }; });
   }
 
   /** Only for a recorded chat. */
@@ -175,13 +187,33 @@ export class ChatLiveRecord {
     if (this.held) { this.dirty = true; return; }
     this.tail = this.tail.then(async () => {
       if (this.aside) this.moveAside();
-      await updateJson(this.file, normalize, () => ({ ...this.snapshot(), aliveAt: this.now() }), this.opts.lock);
-      this.dirty = false;
-    }).catch((err: unknown) => {
-      this.dirty = true;
-      console.warn(`[chat] the record of running chats could not be written (${(err as NodeJS.ErrnoException).code ?? "error"})`); // no message: it can hold a path
-      this.retryLater();
-    });
+      await updateJson(this.file, normalize, () => this.stamped(), this.opts.lock);
+      this.wrote();
+    }).catch((err: unknown) => this.failed((err as NodeJS.ErrnoException).code ?? "error"));
+  }
+
+  private stamped(): LiveState {
+    const now = this.now();
+    for (const id of this.running()) { const chat = this.state.chats[id]; if (chat) chat.aliveAt = now; }
+    return { ...this.snapshot(), aliveAt: now };
+  }
+
+  private wrote(): void {
+    this.dirty = false;
+    if (this.failures > 0) console.log("[chat] the record of running chats is being written again");
+    this.failures = 0;
+    this.failedAs = null;
+    clearTimeout(this.retry);
+    this.retry = undefined;
+  }
+
+  /** One line for the first failure and one for each new code; the code only, a message can hold a path. */
+  private failed(code: string): void {
+    this.dirty = true;
+    this.failures++;
+    if (code !== this.failedAs) console.warn(`[chat] the record of running chats could not be written (${code})`);
+    this.failedAs = code;
+    this.retryLater();
   }
 
   private moveAside(): void {
@@ -198,7 +230,7 @@ export class ChatLiveRecord {
     this.retry = setTimeout(() => {
       this.retry = undefined;
       if (this.dirty) this.write();
-    }, this.opts.retryMs ?? 5_000);
+    }, Math.min((this.opts.retryMs ?? 5_000) * 2 ** (this.failures - 1), RETRY_CAP_MS));
     this.retry.unref?.();
   }
 }
