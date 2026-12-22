@@ -97,6 +97,12 @@ shown separately and kept exactly as recorded. If the profile changes
 before you save, the editor keeps your draft so you can review it before
 loading the current profile.
 
+## Edit the learning focus
+
+Open **Its job > Learning focus** on any assistant. Set a priority for learning from authorized work, or clear it. It stays with the assistant across changes of skill or stage and never changes its job or permissions.
+
+**Help me refine** optionally sends your line and follow-up answers to Claude Code, with an estimated limit of USD 0.50 per request. Omit sensitive details. Compare the draft with the saved line, edit it, then choose **Accept and save**. Cancel discards the draft. You can always edit manually without Claude. Update Leadwright if the focus command is unavailable.
+
 ## Start with a watcher
 
 Use **Refresh sessions** in the watcher’s Sources step or in an existing assistant’s observation editor to fetch the latest list with the same folder permissions. Your selections stay in place. The list only covers allowed folders. A title can be unavailable if the session moved to a different project or its current folder could not be verified.

@@ -16,6 +16,7 @@ import { useSearchParams } from "react-router-dom";
 import { assistantKeys, fetchAssistantSkillText, type AssistantPageView } from "../../../lib/assistantApi";
 import { OrgDocViewerModal } from "../OrgDocViewerModal";
 import { EditButton } from "./assistantBits";
+import { LearningFocus } from "./LearningFocus";
 import { AssistantSkillOverview } from "./AssistantSkillOverview";
 import { AssistantSkillEdit } from "./AssistantSkillEdit";
 import { SkillImprovements } from "./SkillImprovement";
@@ -49,6 +50,7 @@ export function AssistantJob({ view }: { view: AssistantPageView }) {
           <EditButton ariaLabel="Edit the skill" testId="assistant-skill-edit" onClick={() => setEditOpen(true)} />
           <AssistantSkillMd key={view.id} assistantId={view.id} skill={view.skill} />
         </div>
+        <LearningFocus key={view.id} view={view} />
         <AssistantSkillOverview key={JSON.stringify([view.id, view.skill])} id={view.id} skill={view.skill} />
         <SkillImprovements key={view.skill} id={view.id} initiallyOpen={params.get("skill") === "improve"}>
           <SkillEvolutionButton id={view.id} skill={view.skill} />

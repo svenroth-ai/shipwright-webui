@@ -72,6 +72,25 @@ const saved = (id: string, rev: number, changed = true) => ({
 
 describe("POST /api/org/leads/:id/settings/:group — `leadwright state update --group --if-match`", () => {
   // @covers FR-01.71
+  it("passes only explicit focus fields to the refinement command and projects the reply", async () => {
+    const contract = contractReply();
+    const { runOperatorCli, calls } = scripted([
+      { ...contract, stdout: { ...contract.stdout, commands: ["skill refine-focus --stdin"] } },
+      { code: 0, stdout: { contractVersion: 2, ok: true, command: "skill refine-focus",
+        question: "Which changes?", draft: "", costUsd: 0.01, extra: "private" } },
+    ]);
+    const route = app({ runOperatorCli });
+    const url = "/api/org/leads/planner/refine-focus";
+    const focus = { text: "Release notes", turns: [] };
+    expect((await route.request(url, post({ ...focus, skill: "another" }))).status).toBe(400);
+    expect(calls).toHaveLength(0);
+    const response = await route.request(url, post(focus));
+    expect(await response.json()).toEqual({ question: "Which changes?", draft: "", costUsd: 0.01 });
+    expect(calls[1].args.slice(1)).toEqual(["skill", "refine-focus", "--stdin"]);
+    expect(JSON.parse(calls[1].stdin)).toEqual({ operatorSecret: SECRET, focus });
+  });
+
+  // @covers FR-01.71
   it("negotiates reporting support and forwards an explicit move to You with the displayed revision", async () => { // @covers FR-01.71
     const contract = contractReply();
     const { runOperatorCli, calls } = scripted([
