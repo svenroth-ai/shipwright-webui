@@ -107,7 +107,7 @@ async function stop(child) {
   await exitCode(child).catch(() => {});
 }
 
-async function startClientProxy(clientPort, serverPort) {
+async function startClientProxy(clientPort, serverPort, restartServer) {
   const ignoreExpectedSocketError = (error) => {
     // The proxy is disposable; this listener prevents normal browser WS
     // teardown from escaping as an unhandled Node error.
@@ -127,6 +127,14 @@ async function startClientProxy(clientPort, serverPort) {
     ...(remoteAddress ? { "x-forwarded-for": headers["x-forwarded-for"] ? `${headers["x-forwarded-for"]},${remoteAddress}` : remoteAddress } : {}),
   });
   const client = http.createServer((request, response) => {
+    // A spec about what survives a server restart asks the harness to kill its server and start it again (FR-01.86).
+    if (request.method === "POST" && request.url === "/__e2e/restart-server") {
+      restartServer().then(
+        () => response.writeHead(204).end(),
+        (error) => response.writeHead(500, { "Content-Type": "text/plain" }).end(String(error)),
+      );
+      return;
+    }
     const upstream = http.request({
       host: "127.0.0.1",
       port: serverPort,
@@ -395,13 +403,16 @@ export async function main(args = process.argv.slice(2)) {
       cwd: clientDir,
     });
     if (await exitCode(clientBuild) !== 0) throw new Error("Unable to build the isolated E2E client.");
-    server = run(process.execPath, ["dist/index.js", "--vite-dev"], { // Vite (here: the proxy below) is in front, as under `npm run dev`
-      cwd: serverDir,
-      env: { ...commonEnv, PORT: String(serverPort) },
-      stdio: "ignore",
-    });
-    await waitFor(`http://127.0.0.1:${serverPort}/api/projects`, server);
-    client = await startClientProxy(clientPort, serverPort);
+    const startServer = async () => {
+      server = run(process.execPath, ["dist/index.js", "--vite-dev"], { // Vite (here: the proxy below) is in front, as under `npm run dev`
+        cwd: serverDir,
+        env: { ...commonEnv, PORT: String(serverPort) },
+        stdio: "ignore",
+      });
+      await waitFor(`http://127.0.0.1:${serverPort}/api/projects`, server);
+    };
+    await startServer();
+    client = await startClientProxy(clientPort, serverPort, async () => { await stop(server); await startServer(); });
     const baseUrl = `http://127.0.0.1:${clientPort}`;
     await waitFor(`${baseUrl}/api/projects`, client);
     await assertIsolatedRegistry(home);
