@@ -72,10 +72,10 @@ Loading older messages (unit 3). The 16 browser tests red on main (unit 4). A Co
 - Settings route to chat manager (the setting was saved).
 
 ## Confidence Calibration
-- **Boundaries touched:** to be filled before the full test run.
-- **Empirical probes run:** to be filled.
-- **Test Completeness Ledger:** to be filled.
-- **Confidence-pattern check:** to be filled.
+- **Boundaries touched:** the CLI's stream-json status lines (compaction, model list in the `initialize` answer), the persisted settings value for Remote Control and its fan-out to running chats, the chat view sent over the socket (`ChatMeta`, mirrored in `client/src/types/chatWire.ts`), text that leaves the engine (stderr window, error texts, logs).
+- **Empirical probes run:** measured at the real CLI 2.1.353: manual and automatic compaction both announce `status: compacting`, then a result, then the boundary; a failed compaction can come without a boundary, so the notice ends on the result. The `initialize` answer lists models with their resolved names. No CLI option sends earlier messages to the app when Remote Control is switched on later (R-11). Live contract test against the installed CLI: 16 passed after the first build.
+- **Test Completeness Ledger:** 15 behaviours tested (all 13 criteria, the limit of 15, the redaction), 2 untestable with a closed reason code (history in the app: external service; live wire shape in CI: needs a logged-in CLI). 0 testable and untested. Machine-readable form in the run's entry.
+- **Confidence-pattern check:** depth: two fix rounds, then code review and doubt review both empty at the final pin; the race the first fix round opened was found by review and is pinned by a test (R-12). Breadth: full suite green in WSL (server 8233, client 7057), browser gate 72 tests green, phone flows green. Not covered by a test here: behaviour of the Claude app itself.
 
 ## Revised after the four plan reviews (this section overrides everything above where they differ)
 
