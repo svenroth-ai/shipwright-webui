@@ -177,7 +177,7 @@ export class ChatManager {
   }
 
   /** The setting was saved: switched off, a chat that follows it (no own choice of on) loses a process only a start without a message made. */
-  remoteSettingSaved(on: boolean): void {
+  settingSavedForRemote(on: boolean): void {
     const keep = new Set(Array.from(this.entries.keys()).filter((id) => { const v = this.remote.view(id); return v.own && v.on; }));
     this.remote.settingSaved(on);
     if (!on) for (const id of Array.from(this.entries.keys())) if (!keep.has(id)) this.endRemoteOnlyStart(id);

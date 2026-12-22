@@ -99,7 +99,7 @@ export function wireChat(w: ChatWiringDeps): ChatManager {
     launchFacts: launchFactsOf(deps, setting), // the launch route's view (unit 3, E-1)
     viewFacts: viewFactsOf(manager, deps, setting), // the view switch (unit 4)
     answerOpenNow: (id: string) => answerOpenOf(manager, id),
-    remoteSettingSaved: (on: boolean) => manager.remoteSettingSaved(on),
+    remoteSettingSaved: (on: boolean) => manager.settingSavedForRemote(on),
     operatorGuard: createOperatorRouteGuard({ policy: w.policy, audit }), // POST /api/external/tasks/:id/view
   }));
   const gateVerdict = composeChatGate(w.ptyManager as never, manager, (id) => taskShownAsChat(lastKnownTaskViewSetting(), w.store.get(id)));

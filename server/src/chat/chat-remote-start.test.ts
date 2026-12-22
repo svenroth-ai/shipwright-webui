@@ -53,7 +53,7 @@ describe("the start without a message", () => {
       answerInit(h);
       await tick();
       if (message) await sendAs(mgr, "t1", { type: "send", text: "hello" });
-      mgr.remoteSettingSaved(false);
+      mgr.settingSavedForRemote(false);
       return h.children[0]!.killed;
     };
     it("ends a process only a start without a message made, for a chat that follows the setting", async () => { expect(await run(false, false)).toBe(true); });
