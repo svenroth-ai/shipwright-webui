@@ -103,6 +103,9 @@ test.describe("Org page — structured proposal view", () => {
     await expect(row.getByRole("button", { name: /^Add a note to the countersign of the proposal/ })).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(row.getByRole("button", { name: "Reject" })).toBeFocused();
+    // "Check original" (OriginalObservationView, source verification) is a tab stop on the first row only
+    await page.keyboard.press("Tab");
+    await expect(row.getByRole("button", { name: "Check original" })).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(c2).toBeFocused();
     await page.keyboard.press("Tab");
