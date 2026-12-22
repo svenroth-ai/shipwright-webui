@@ -26,7 +26,7 @@ for (const [width, height, touch] of sizes) {
 
     test.afterEach(() => removeLeadsPath(root));
 
-    test("shows useful intent on arrival and checks the baseline only after explicit activation", { tag: "@FR-01.71" }, async ({ page }, info) => {
+    test("shows useful intent on arrival and checks the baseline only after explicit activation", { tag: ["@FR-01.71"] }, async ({ page }, info) => {
       await page.emulateMedia({ reducedMotion: "reduce" });
       let fullChecks = 0;
       let release!: () => void;
