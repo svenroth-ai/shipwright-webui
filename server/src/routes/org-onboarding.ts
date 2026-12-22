@@ -211,6 +211,21 @@ export function mountOrgOnboarding(app: Hono, deps: AssistantWizardRouteDeps, ca
     }
     return c.json({ error: "observation_sources_unavailable" }, 503);
   });
+  app.post(BASE + "/:id/codex-session/:thread", cap, deps.operatorGuard, browserIntent, requireSetupAccess, async (c) => {
+    c.header("Cache-Control", "no-store");
+    const id = c.req.param("id");
+    const thread = c.req.param("thread");
+    const input = object(await c.req.json().catch(() => null));
+    if (id === undefined || thread === undefined || !ID.test(id) || !UUID.test(thread) || !validCodexSessionRequest(input)) return c.json({ error: "invalid_codex_session" }, 400);
+    const outcome = await write(checkout, ["observation", "codex-session", thread, "--assistant", id], {
+      ...configured, requiredCommandUsage: "observation codex-session <session> --assistant <id> --stdin", timeoutMs: 45_000,
+      input: { codexSession: input },
+    });
+    if (outcome.kind === "transport_failed" && outcome.code === "command_unsupported") return c.json({ result: "unsupported" });
+    if (outcome.kind === "refused") return c.json({ error: "codex_session_refused" }, 409);
+    const view = outcome.kind === "ok" ? codexSessionView(outcome.reply.session, input.action) : null;
+    return view === null ? c.json({ error: "codex_session_unconfirmed", outcomeUnknown: input.action !== "inspect" }, 502) : c.json(view);
+  });
   app.get(BASE + "/:id/observation-scope", deps.operatorGuard, async (c) => {
     const id = c.req.param("id");
     if (id === undefined || !ID.test(id)) return c.json({ error: "invalid_assistant_id" }, 400);
@@ -235,6 +250,27 @@ export function mountOrgOnboarding(app: Hono, deps: AssistantWizardRouteDeps, ca
 }
 
 
+function validCodexSessionRequest(input: Record<string, unknown> | null): input is Record<string, unknown> {
+  if (!input) return false;
+  const { action, revision, folders } = input;
+  if (action === "inspect") return Object.keys(input).length === 1;
+  if (typeof revision !== "number" || !Number.isSafeInteger(revision) || revision < 1) return false;
+  return action === "replay" ? Object.keys(input).length === 2 :
+    action === "save-folders" && Object.keys(input).length === 3 && strings(folders, 8) && folders.every(localFolder);
+}
+
+function codexSessionView(value: unknown, action: unknown) {
+  const view = object(value);
+  if (!view || typeof view.revision !== "number" || !Number.isSafeInteger(view.revision) || view.revision < 1) return null;
+  const { revision, result, candidates, selected, incomplete, replayActive } = view;
+  if (action === "inspect") {
+    return result === "inspected" && strings(candidates, 32) && candidates.every(localFolder) &&
+      strings(selected, 8) && selected.every(localFolder) && typeof incomplete === "boolean" && typeof replayActive === "boolean"
+      ? { result, revision, candidates, selected, incomplete, replayActive } : null;
+  }
+  return (action === "save-folders" && result === "saved") || (action === "replay" && result === "queued") ? { result, revision } : null;
+}
+
 function publicObservationSources(value: unknown) {
   const sources = object(value);
   if (sources === null) return null;
@@ -246,7 +282,9 @@ function publicObservationSources(value: unknown) {
       const row = object(value);
       if (row === null) return [];
       const history = object(row.history);
-      if (history === null) return [row];
+      if (history === null) {
+        return [client === "codex" ? { threadId: row.threadId, project: row.project, rollout: row.rollout } : row];
+      }
       const window = object(history.window);
       const mode = window?.mode;
       const kind = mode === "now" || mode === "all" ? { kind: mode } :

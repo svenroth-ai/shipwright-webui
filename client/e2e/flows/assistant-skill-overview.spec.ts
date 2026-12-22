@@ -26,6 +26,78 @@ for (const [width, height, touch] of sizes) {
 
     test.afterEach(() => removeLeadsPath(root));
 
+    test("reviews one saved Codex session without changing other access", async ({ page }, info) => {
+      const thread = "12345678-1234-4123-8123-123456789abc";
+      const folder = "C:/Users/Sam/Documents/Working drafts";
+      const requests: unknown[] = [];
+      let revision = 7;
+      let folders: string[] = [];
+      let queued = false;
+      const sources = { claude: { mode: "none" }, codex: { mode: "sessions", sessions: [{ threadId: thread, project: "C:/Projects/Release" }] } };
+      await page.route("**/api/org/assistants/planner/communication", route =>
+        route.fulfill({ json: { rev: revision, enabled: true, recipients: [], people: [] } }));
+      await page.route("**/api/org/assistants/planner/observation-scope", route =>
+        route.fulfill({ json: { rev: revision, sources, editable: true } }));
+      await page.route("**/api/org/assistants/planner/codex-session/" + thread, route => {
+        const request = route.request().postDataJSON();
+        requests.push(request);
+        if (request.action === "inspect") return route.fulfill({ json: { result: "inspected", revision,
+          candidates: [folder], selected: folders, incomplete: false, replayActive: queued } });
+        expect(request.revision).toBe(revision);
+        revision++;
+        if (request.action === "save-folders") folders = request.folders;
+        else queued = true;
+        return route.fulfill({ json: { result: queued ? "queued" : "saved", revision } });
+      });
+      await page.route("**/api/org/leads/planner/**", route => {
+        const endpoint = new URL(route.request().url()).pathname;
+        if (endpoint.endsWith("/observation-status")) return route.fulfill({ json: { claude: observation, codex: observation, sessions: [
+          { client: "codex", label: "Release · 56789abc", state: queued ? "working" : "ready", lastAttemptAt: observation.lastAttemptAt,
+            coverage: { direct: 22, outsideScope: 4, automatic: 8, excluded: 0, unverified: 1 },
+            ...(queued ? { replay: true, reviewed: 3 } : {}) },
+        ] } });
+        if (endpoint.endsWith("/skill-overview")) return route.fulfill({ json: { skill: "planner", baseline: "present", capabilitiesExcerpt: false,
+          intent: { purpose: "Prepare clear release notes.", source: "written", confirmed: true, capabilities: [], scenarios: [], nonGoals: [] } } });
+        if (endpoint.endsWith("/messages")) return route.fulfill({ json: { messages: [], total: 0 } });
+        if (endpoint.endsWith("/learnings/list")) return route.fulfill({ json: { lines: [], unfolded: 0, listHash: "0123456789abcdef", remind: false } });
+        return route.fallback();
+      });
+      await page.goto("/org/assistants/planner");
+      const access = page.getByTestId("assistant-observation-access");
+      await access.getByRole("button", { name: "Recover a Codex session" }).click();
+      await access.getByLabel("Saved session").selectOption(thread);
+      expect(requests).toEqual([]);
+      await access.getByRole("button", { name: "Check this session" }).click();
+      const option = access.getByRole("checkbox", { name: folder });
+      await option.check();
+      await option.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: info.outputPath("codex-session-folders.png"), animations: "disabled" });
+      await expect(access.getByRole("button", { name: "Review this session again" })).toBeDisabled();
+      expect(requests).toEqual([{ action: "inspect" }]);
+      await access.getByRole("button", { name: "Confirm these folders for this session" }).click();
+      await expect(access.getByText("Working folders saved for this session.")).toBeVisible();
+      await expect(access.getByRole("checkbox", { name: folder })).toBeChecked();
+      await access.getByRole("button", { name: "Review this session again" }).click();
+      await access.getByRole("button", { name: "Cancel", exact: true }).click();
+      expect(requests.filter((request) => (request as { action: string }).action === "replay")).toHaveLength(0);
+      await access.getByRole("button", { name: "Review this session again" }).focus();
+      await page.keyboard.press("Enter");
+      await access.getByRole("button", { name: "Confirm re-review" }).scrollIntoViewIfNeeded();
+      expect(await overflow(page)).toEqual([]);
+      await page.screenshot({ path: info.outputPath("codex-session-recovery.png"), animations: "disabled" });
+      await access.getByRole("button", { name: "Confirm re-review" }).click();
+      await expect(access.getByText("Re-review requested. See Observation sources for progress.")).toBeVisible();
+      expect(requests.filter((request) => (request as { action: string }).action !== "inspect")).toEqual([
+        { action: "save-folders", revision: 7, folders: [folder] }, { action: "replay", revision: 8 },
+      ]);
+      const coverage = page.getByTestId("assistant-observation-sources");
+      await coverage.getByRole("button", { name: "Show details" }).click();
+      await expect(coverage.getByText("22 verified human inputs in the scan")).toBeVisible();
+      await expect(coverage.getByText("Re-reviewed inputs: 3")).toBeVisible();
+      await coverage.getByText("Re-reviewed inputs: 3").scrollIntoViewIfNeeded();
+      await page.screenshot({ path: info.outputPath("codex-session-coverage.png"), animations: "disabled" });
+    });
+
     test("compares a learning focus draft without automatic writes", async ({ page }, info) => {
       const saves: unknown[] = [];
       let calls = 0;

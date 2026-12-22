@@ -554,6 +554,123 @@
                                   "prefix"
                                 ],
                                 "additionalProperties": false
+                              },
+                              "supplemental": {
+                                "type": "object",
+                                "properties": {
+                                  "folders": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "maxLength": 2048,
+                                      "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/leadwright-state-schema.ts, or a schema it imports) via superRefine/refine are NOT enforced by this generated mirror."
+                                    },
+                                    "maxItems": 8,
+                                    "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/leadwright-state-schema.ts, or a schema it imports) via superRefine/refine are NOT enforced by this generated mirror."
+                                  },
+                                  "identity": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 100
+                                  },
+                                  "bytes": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "digest": {
+                                    "type": "string",
+                                    "pattern": "^[a-f0-9]{64}$"
+                                  }
+                                },
+                                "required": [
+                                  "folders",
+                                  "identity",
+                                  "bytes",
+                                  "digest"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "replay": {
+                                "type": "object",
+                                "properties": {
+                                  "window": {
+                                    "type": "object",
+                                    "properties": {
+                                      "from": {
+                                        "oneOf": [
+                                          {
+                                            "type": "string"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "mode": {
+                                        "type": "string",
+                                        "enum": [
+                                          "now",
+                                          "date",
+                                          "all"
+                                        ]
+                                      },
+                                      "confirmedAt": {
+                                        "type": "string"
+                                      },
+                                      "throughByte": {
+                                        "type": "integer",
+                                        "minimum": 0
+                                      }
+                                    },
+                                    "required": [
+                                      "from",
+                                      "mode",
+                                      "confirmedAt",
+                                      "throughByte"
+                                    ],
+                                    "additionalProperties": false,
+                                    "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/leadwright-state-schema.ts, or a schema it imports) via superRefine/refine are NOT enforced by this generated mirror."
+                                  },
+                                  "identity": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 100
+                                  },
+                                  "prefix": {
+                                    "type": "object",
+                                    "properties": {
+                                      "bytes": {
+                                        "type": "integer",
+                                        "minimum": 0
+                                      },
+                                      "digest": {
+                                        "type": "string",
+                                        "pattern": "^[a-f0-9]{64}$"
+                                      }
+                                    },
+                                    "required": [
+                                      "bytes",
+                                      "digest"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "alias": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 90,
+                                    "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/leadwright-state-schema.ts, or a schema it imports) via superRefine/refine are NOT enforced by this generated mirror."
+                                  },
+                                  "id": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "window",
+                                  "identity",
+                                  "prefix",
+                                  "id"
+                                ],
+                                "additionalProperties": false
                               }
                             },
                             "required": [
@@ -1301,6 +1418,123 @@
                                   "window",
                                   "identity",
                                   "prefix"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "supplemental": {
+                                "type": "object",
+                                "properties": {
+                                  "folders": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "maxLength": 2048,
+                                      "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/leadwright-state-schema.ts, or a schema it imports) via superRefine/refine are NOT enforced by this generated mirror."
+                                    },
+                                    "maxItems": 8,
+                                    "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/leadwright-state-schema.ts, or a schema it imports) via superRefine/refine are NOT enforced by this generated mirror."
+                                  },
+                                  "identity": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 100
+                                  },
+                                  "bytes": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "digest": {
+                                    "type": "string",
+                                    "pattern": "^[a-f0-9]{64}$"
+                                  }
+                                },
+                                "required": [
+                                  "folders",
+                                  "identity",
+                                  "bytes",
+                                  "digest"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "replay": {
+                                "type": "object",
+                                "properties": {
+                                  "window": {
+                                    "type": "object",
+                                    "properties": {
+                                      "from": {
+                                        "oneOf": [
+                                          {
+                                            "type": "string"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "mode": {
+                                        "type": "string",
+                                        "enum": [
+                                          "now",
+                                          "date",
+                                          "all"
+                                        ]
+                                      },
+                                      "confirmedAt": {
+                                        "type": "string"
+                                      },
+                                      "throughByte": {
+                                        "type": "integer",
+                                        "minimum": 0
+                                      }
+                                    },
+                                    "required": [
+                                      "from",
+                                      "mode",
+                                      "confirmedAt",
+                                      "throughByte"
+                                    ],
+                                    "additionalProperties": false,
+                                    "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/leadwright-state-schema.ts, or a schema it imports) via superRefine/refine are NOT enforced by this generated mirror."
+                                  },
+                                  "identity": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 100
+                                  },
+                                  "prefix": {
+                                    "type": "object",
+                                    "properties": {
+                                      "bytes": {
+                                        "type": "integer",
+                                        "minimum": 0
+                                      },
+                                      "digest": {
+                                        "type": "string",
+                                        "pattern": "^[a-f0-9]{64}$"
+                                      }
+                                    },
+                                    "required": [
+                                      "bytes",
+                                      "digest"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "alias": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 90,
+                                    "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/leadwright-state-schema.ts, or a schema it imports) via superRefine/refine are NOT enforced by this generated mirror."
+                                  },
+                                  "id": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "window",
+                                  "identity",
+                                  "prefix",
+                                  "id"
                                 ],
                                 "additionalProperties": false
                               }
