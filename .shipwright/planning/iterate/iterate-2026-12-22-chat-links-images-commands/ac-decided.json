@@ -132,6 +132,16 @@
       ],
       "decided_by": "code",
       "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.86",
+      "new_text": "Given the model menu of the message box, when Claude Code has listed its models in any chat since the Command Center started, then the menu offers exactly those models with the names Claude Code gives them, so a model that is new in Claude Code appears without a change to the Command Center; and when no list is known yet, then the menu offers Default, Opus, Sonnet and Haiku.",
+      "files": [
+        "client/src/components/chat/chatModelMode.ts"
+      ],
+      "decided_by": "code",
+      "confirmed": false
     }
   ],
   "ac_decisions": [
@@ -251,11 +261,20 @@
       "answered_via": "none",
       "decided_by": "code",
       "confirmed": false
+    },
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
     }
   ],
   "counts": {
-    "total": 13,
-    "auto": 12,
+    "total": 14,
+    "auto": 13,
     "asked": 1,
     "exempt": 0,
     "restore": 0,
@@ -272,7 +291,7 @@
   },
   "run_id": "iterate-2026-12-22-chat-links-images-commands",
   "bind_id": "iterate-2026-12-22-chat-links-images-commands",
-  "exemption_check": "tested against the current diff (54 file(s), 8 not observable)",
+  "exemption_check": "tested against the current diff (58 file(s), 12 not observable)",
   "surface": {
     "observable": true,
     "files": [
@@ -323,6 +342,6 @@
       "server/src/chat/routes.ts",
       "server/src/terminal/image-paste.ts"
     ],
-    "ignored": 8
+    "ignored": 12
   }
 }

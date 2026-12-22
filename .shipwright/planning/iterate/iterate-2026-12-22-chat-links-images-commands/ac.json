@@ -105,6 +105,14 @@
    "files": [
     "client/src/styles/mission-sidebar.css"
    ]
+  },
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.86",
+   "new_text": "Given the model menu of the message box, when Claude Code has listed its models in any chat since the Command Center started, then the menu offers exactly those models with the names Claude Code gives them, so a model that is new in Claude Code appears without a change to the Command Center; and when no list is known yet, then the menu offers Default, Opus, Sonnet and Haiku.",
+   "files": [
+    "client/src/components/chat/chatModelMode.ts"
+   ]
   }
  ]
 }
