@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
@@ -27,6 +27,16 @@ for (const [width, height, touch] of sizes) {
     test.afterEach(() => removeLeadsPath(root));
 
     test("reviews one saved Codex session without changing other access", async ({ page }, info) => {
+      async function visibleAction(action: Locator) {
+        await action.evaluate((button) => button.scrollIntoView({ block: "center" }));
+        await expect(action).toBeInViewport({ ratio: 1 });
+        expect(await action.evaluate((button) => {
+          const { left, right, top, bottom } = button.getBoundingClientRect();
+          const x = (left + right) / 2;
+          return left >= 0 && right <= innerWidth &&
+            [top + 5, bottom - 5].every((y) => button.contains(document.elementFromPoint(x, y)));
+        })).toBe(true);
+      }
       const thread = "12345678-1234-4123-8123-123456789abc";
       const folder = "C:/Users/Sam/Documents/Working drafts";
       const requests: unknown[] = [];
@@ -65,17 +75,26 @@ for (const [width, height, touch] of sizes) {
       });
       await page.goto("/org/assistants/planner");
       const access = page.getByTestId("assistant-observation-access");
+      const captureNarrow = async (action: Locator, name: string) => {
+        if (width !== 390) return;
+        await page.setViewportSize({ width: 320, height: 760 });
+        await visibleAction(action);
+        await page.screenshot({ path: info.outputPath("320-" + name + ".png"), animations: "disabled" });
+        await page.setViewportSize({ width, height });
+      };
       await access.getByRole("button", { name: "Recover a Codex session" }).click();
       await access.getByLabel("Saved session").selectOption(thread);
       expect(requests).toEqual([]);
       await access.getByRole("button", { name: "Check this session" }).click();
       const option = access.getByRole("checkbox", { name: folder });
       await option.check();
-      await option.scrollIntoViewIfNeeded();
+      const confirmFolders = access.getByRole("button", { name: "Confirm folders" });
+      await captureNarrow(confirmFolders, "codex-session-folders");
+      await visibleAction(confirmFolders);
       await page.screenshot({ path: info.outputPath("codex-session-folders.png"), animations: "disabled" });
       await expect(access.getByRole("button", { name: "Review this session again" })).toBeDisabled();
       expect(requests).toEqual([{ action: "inspect" }]);
-      await access.getByRole("button", { name: "Confirm these folders for this session" }).click();
+      await confirmFolders.click();
       await expect(access.getByText("Working folders saved for this session.")).toBeVisible();
       await expect(access.getByRole("checkbox", { name: folder })).toBeChecked();
       await access.getByRole("button", { name: "Review this session again" }).click();
@@ -83,7 +102,9 @@ for (const [width, height, touch] of sizes) {
       expect(requests.filter((request) => (request as { action: string }).action === "replay")).toHaveLength(0);
       await access.getByRole("button", { name: "Review this session again" }).focus();
       await page.keyboard.press("Enter");
-      await access.getByRole("button", { name: "Confirm re-review" }).scrollIntoViewIfNeeded();
+      const confirmReview = access.getByRole("button", { name: "Confirm re-review" });
+      await captureNarrow(confirmReview, "codex-session-recovery");
+      await visibleAction(confirmReview);
       expect(await overflow(page)).toEqual([]);
       await page.screenshot({ path: info.outputPath("codex-session-recovery.png"), animations: "disabled" });
       await access.getByRole("button", { name: "Confirm re-review" }).click();
@@ -97,6 +118,18 @@ for (const [width, height, touch] of sizes) {
       await expect(coverage.getByText("Re-reviewed inputs: 3")).toBeVisible();
       await coverage.getByText("Re-reviewed inputs: 3").scrollIntoViewIfNeeded();
       await page.screenshot({ path: info.outputPath("codex-session-coverage.png"), animations: "disabled" });
+      await page.route("**/api/org/assistants/planner/codex-session/" + thread, route =>
+        route.fulfill({ status: 409, json: { error: "codex_session_refused" } }));
+      await access.getByRole("button", { name: "Check this session" }).click();
+      const removeFolders = access.getByRole("button", { name: "Remove added folders" });
+      await captureNarrow(removeFolders, "codex-session-remove");
+      await visibleAction(removeFolders);
+      await removeFolders.click();
+      const removeConfirmation = access.getByRole("button", { name: "Confirm removal" });
+      await captureNarrow(removeConfirmation, "codex-session-remove-confirmation");
+      await visibleAction(removeConfirmation);
+      await access.getByRole("button", { name: "Cancel" }).click();
+      expect(requests.filter((request) => (request as { action: string }).action === "save-folders")).toHaveLength(1);
     });
 
     test("compares a learning focus draft without automatic writes", async ({ page }, info) => {

@@ -57,18 +57,19 @@ function SessionControls({ id, thread, revision }: { id: string; thread: string;
   const edited = inspected !== undefined && (folders.length !== inspected.selected.length || folders.some((folder) => !inspected.selected.includes(folder)));
   return (
     <>
-      <div className="org-actions">
-        <button type="button" className="btn-outline btn-row-level" disabled={busy}
+      <div className="org-actions min-w-0 flex-wrap">
+        <button type="button" className="btn-outline btn-row-level max-w-full whitespace-normal" disabled={busy}
           onClick={() => { apply.reset(); check.mutate(); }}>{check.isPending ? "Checking session…" : "Check this session"}</button>
       </div>
       {check.isError && <>
         <p role="alert">Leadwright could not verify this session. Check its original project access and try again.</p>
-        <div className="org-actions">{confirmRemoval ? <>
-          <button type="button" className="btn-outline btn-row-level" disabled={busy} onClick={() => setConfirmRemoval(false)}>Cancel</button>
-          <button type="button" className="btn-primary" disabled={busy} onClick={() =>
+        {confirmRemoval && <p>Remove this session’s additional folder access? The original project access stays in place.</p>}
+        <div className="org-actions min-w-0 flex-wrap">{confirmRemoval ? <>
+          <button type="button" className="btn-outline btn-row-level max-w-full whitespace-normal" disabled={busy} onClick={() => setConfirmRemoval(false)}>Cancel</button>
+          <button type="button" className="btn-primary max-w-full whitespace-normal" disabled={busy} onClick={() =>
             apply.mutate({ action: "save-folders", folders: [], revision })}>Confirm removal</button>
-        </> : <button type="button" className="btn-outline btn-row-level" disabled={busy}
-          onClick={() => setConfirmRemoval(true)}>Remove additional folder access</button>}</div>
+        </> : <button type="button" className="btn-outline btn-row-level max-w-full whitespace-normal" disabled={busy}
+          onClick={() => setConfirmRemoval(true)}>Remove added folders</button>}</div>
       </>}
       {(check.data?.result === "unsupported" || apply.data?.result === "unsupported") && <p>Update Leadwright to use session recovery.</p>}
       {apply.isError && <p role="alert">{wizardErrorText(apply.error, true, "Check this session again")}</p>}
@@ -88,20 +89,20 @@ function SessionControls({ id, thread, revision }: { id: string; thread: string;
               <span className="[overflow-wrap:anywhere]">{folder}{!inspected.candidates.includes(folder) && " (no longer available)"}</span>
             </label>
           ))}
-          {edited && <div className="org-actions">
-            <button type="button" className="btn-primary" disabled={busy || apply.isError}
-              onClick={() => apply.mutate({ action: "save-folders", revision: inspected.revision, folders })}>Confirm these folders for this session</button>
+          {edited && <div className="org-actions min-w-0 flex-wrap">
+            <button type="button" className="btn-primary max-w-full whitespace-normal" disabled={busy || apply.isError}
+              onClick={() => apply.mutate({ action: "save-folders", revision: inspected.revision, folders })}>Confirm folders</button>
           </div>}
         </section>
         <section className="org-fieldset grid gap-2">
           <h4 className="font-semibold">Review from the beginning</h4>
           <p>Re-review eligible human messages in this session, including earlier reviews. Other sessions and existing learnings stay in place. The assistant’s budget still applies.</p>
           {inspected.replayActive ? <p role="status">A re-review is already in progress. See Observation sources.</p> :
-            confirmReplay ? <div className="org-actions">
-              <button type="button" className="btn-outline btn-row-level" disabled={busy} onClick={() => setConfirmReplay(false)}>Cancel</button>
-              <button type="button" className="btn-primary" disabled={busy || edited || apply.isError}
+            confirmReplay ? <div className="org-actions min-w-0 flex-wrap">
+              <button type="button" className="btn-outline btn-row-level max-w-full whitespace-normal" disabled={busy} onClick={() => setConfirmReplay(false)}>Cancel</button>
+              <button type="button" className="btn-primary max-w-full whitespace-normal" disabled={busy || edited || apply.isError}
                 onClick={() => apply.mutate({ action: "replay", revision: inspected.revision })}>Confirm re-review</button>
-            </div> : <div className="org-actions"><button type="button" className="btn-outline btn-row-level"
+            </div> : <div className="org-actions min-w-0 flex-wrap"><button type="button" className="btn-outline btn-row-level max-w-full whitespace-normal"
               disabled={busy || edited || apply.isError} onClick={() => setConfirmReplay(true)}>Review this session again</button></div>}
         </section>
       </>}
