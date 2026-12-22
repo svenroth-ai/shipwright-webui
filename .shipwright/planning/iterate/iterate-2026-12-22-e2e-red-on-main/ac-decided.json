@@ -1,0 +1,51 @@
+{
+  "unattended": false,
+  "resolved_items": [
+    {
+      "kind": "unchanged",
+      "ac": "FR-01.38.AC93",
+      "owner_fr": "FR-01.38",
+      "files": [
+        "client/src/styles/settings-cards.css"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    }
+  ],
+  "ac_decisions": [
+    {
+      "ac": "FR-01.38.AC93",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "unchanged",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    }
+  ],
+  "counts": {
+    "total": 1,
+    "auto": 0,
+    "asked": 0,
+    "exempt": 0,
+    "restore": 0,
+    "unchanged": 1,
+    "answered_inline": 0,
+    "unconfirmed": 0,
+    "exempt_share": 0.0,
+    "restore_share": 0.0
+  },
+  "status": "ok",
+  "ac_mode": {
+    "mode": "auto",
+    "source": "--ac-mode"
+  },
+  "run_id": "iterate-2026-12-22-e2e-red-on-main",
+  "bind_id": "iterate-2026-12-22-e2e-red-on-main",
+  "exemption_check": "tested against the current diff (3 file(s), 3 not observable)",
+  "surface": {
+    "observable": false,
+    "files": [],
+    "ignored": 3
+  }
+}
