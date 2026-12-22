@@ -1,7 +1,7 @@
 {
   "run_id": "iterate-2026-12-21-chat-composer-progress",
-  "date": "2026-12-22T01:02:22.615319Z",
-  "event_at": "2026-12-21T12:09:44.127232+00:00",
+  "date": "2026-12-22T01:22:41.042647Z",
+  "event_at": "2026-12-22T01:02:22.890996+00:00",
   "type": "feature",
   "complexity": "medium",
   "branch": "iterate/chat-composer-progress",
@@ -11,6 +11,116 @@
   "risk_flags": [
     "touches_auth"
   ],
+  "exemptions": {
+    "count": 21,
+    "items": [
+      {
+        "kind": "test_exemption",
+        "scope": "client/e2e/flows/chat-remote.spec.ts::switch on connects and shows the link; a message from the phone is labelled; switch off::FR-01.86",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/src/components/chat/ChatActivity.task.test.tsx::shows the CLI's own text instead of the fixed line, and the fixed line without one::FR-01.86",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/src/components/chat/ChatCards.test.tsx::names the running step while it runs::FR-01.86",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/src/components/chat/ChatComposer.test.tsx::renders no microphone button where the browser has no speech recognition::FR-01.86",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/src/components/chat/ChatComposer.test.tsx::row 1 holds the text field with stop and send at its right end; row 2 holds plus, microphone, model, mode::FR-01.86",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/src/components/chat/ChatComposer.test.tsx::with support the first use shows the privacy note, dictated text lands in the field, a blocked notice can be dismissed::FR-01.86",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/src/components/chat/chatToolSummary.test.ts::names the current step while it runs::FR-01.86",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/src/components/chat/useChatSpeech.test.tsx::a blocked microphone sets the notice; it can be dismissed and clears itself::FR-01.86",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/src/components/chat/useChatSpeech.test.tsx::is unsupported without the browser API or outside a secure context (no button is rendered)::FR-01.86",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/src/components/chat/useChatSpeech.test.tsx::the first use shows the privacy note, confirming it starts and remembers; the second use starts at once::FR-01.86",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/src/components/external/mission/RemoteControlRow.test.tsx::a failure says why, in the row's own words, and the chat is not blamed::FR-01.86",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/src/components/external/mission/RemoteControlRow.test.tsx::a failure that may still be live says so and offers Switch off, which writes enabled:false (C-1)::FR-01.86",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/src/components/external/mission/RemoteControlRow.test.tsx::no link for connecting, off or waiting, and none for an address that fails the rule::FR-01.86",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/src/components/external/mission/RemoteControlRow.test.tsx::the link opens claude.ai in a new tab with noopener, only while connected::FR-01.86",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/src/components/external/mission/RemoteControlRow.test.tsx::the switch sends the new wish and shows the answer::FR-01.86",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/src/lib/chatRemoteApi.test.ts::GET reads the view and drops an address that fails the rule::FR-01.86",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/src/lib/chatRemoteApi.test.ts::accepts https and the host exactly claude.ai, nothing else::FR-01.86",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "server/src/chat/chat-remote-routes.test.ts::answers state, url and canSwitch, and creates no chat entry and reads no file::FR-01.86",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "server/src/chat/chat-remote.test.ts::accepts only https and the host exactly claude.ai, without credentials::FR-01.86",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "server/src/chat/chat-remote.test.ts::the address never appears in anything the store hands out besides `url`::FR-01.86",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "server/src/chat/chat-session.safety.test.ts::a status line without a mode is still ignored::FR-01.86",
+        "reason_code": "tag-misfit"
+      }
+    ]
+  },
   "test_completeness": {
     "status": "complete",
     "behaviors": [
@@ -119,7 +229,7 @@
     "exit_code": 0,
     "tests_run": 72,
     "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\chat-composer-progress\\.shipwright\\runs\\iterate-2026-12-21-chat-composer-progress\\surface_verification.log",
-    "timestamp": "2026-12-22T01:01:46.037Z",
+    "timestamp": "2026-12-22T01:22:23.008Z",
     "attempts": 1
   }
 }
