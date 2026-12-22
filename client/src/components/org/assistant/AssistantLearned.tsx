@@ -42,6 +42,7 @@ import {
 import { DocumentMarkdown } from "../../external/SmartViewer/DocumentMarkdown";
 import { SkillEvolutionButton } from "./SkillEvolution";
 import { LearningImprovement } from "./SkillImprovement";
+import { LearningSkillButton } from "./LearningSkill";
 import { AssistantLearnedLine, learningLineWords } from "./AssistantLearnedLine";
 import { Sheet, SheetNote } from "./assistantBits";
 
@@ -167,6 +168,7 @@ export function AssistantLearned({ id, skill }: { id: string; skill?: string }) 
         <SheetNote testId="assistant-learned-empty">Nothing learned yet.</SheetNote>
       ) : (
         <>
+          <LearningSkillButton id={id} lines={data.lines} disabled={!idle} onActivated={() => setDone("New skill in use for the next session.")} />
           {skill && data.lines.some((line) => line.valid && !line.folded) && <div className="org-row org-meta">
             Claude assesses visible learnings within this assistant’s budget and reuses saved assessments. You can still review
             learnings yourself. Marking a learning reviewed does not approve code.

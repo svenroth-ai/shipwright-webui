@@ -80,7 +80,8 @@ describe("observation source status", () => {
       .mockResolvedValueOnce(Response.json({
         claude: { lastAttemptAt: date, lastSuccessAt: date, pending: 0, excluded: 1, problem: "capacity_reached" },
         codex: { lastAttemptAt: date, lastSuccessAt: null, pending: null, excluded: null, problem: "read_failed" },
-        historical: { claude: { queued: 2, working: 1, ready: 1, incomplete: 0, unavailable: 0 }, codex: null },
+        historical: { claude: { queued: 2, working: 1, ready: 1, incomplete: 0, unavailable: 1 }, codex: null },
+        sessions: [{ client: "claude", label: "Architecture handover · 56789abc", state: "unavailable", lastAttemptAt: date }],
       }))
       .mockResolvedValueOnce(Response.json({ claude: null, codex: null }))
       .mockResolvedValueOnce(new Response(null, { status: 500 }));
@@ -91,10 +92,12 @@ describe("observation source status", () => {
     const codex = screen.getByRole("heading", { name: "Codex" }).parentElement!;
     expect(within(claude).getByText("Intake paused at capacity")).toBeVisible();
     expect(within(claude).queryByText("Pending")).toBeNull();
-    expect(screen.getByText("Historical intake · 2 waiting to scan, 1 in progress, 1 caught up")).toBeVisible();
+    expect(screen.getByText("Historical intake · 2 waiting to scan, 1 in progress, 1 caught up, 1 unavailable")).toBeVisible();
+    expect(screen.queryByText("Architecture handover · 56789abc")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Show details", expanded: false }));
     expect(screen.getByRole("button", { name: "Hide details", expanded: true })).toBeVisible();
     expect(within(claude).getByText("0")).toBeVisible();
+    expect(screen.getByText("Architecture handover · 56789abc").closest("li")).toHaveTextContent("unavailable");
     expect(within(codex).getByText("Could not read source")).toBeVisible();
     expect(within(codex).queryByText("0")).toBeNull();
     // the sources sit in padded panel forms and the refresh is the shared outline button.

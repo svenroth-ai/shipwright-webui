@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -40,12 +40,52 @@ describe("observations status display metadata", () => {
     expect(await result.json()).toEqual({ claude, codex });
   });
 
+  it("shows only the latest scoped wake and distinguishes persisted review from a scan", async () => {
+    const audit = path.join(root, "planner", "audit.jsonl");
+    const row = (kind: string, data: object, lead_id = "planner") =>
+      JSON.stringify({ kind, data, lead_id, ts: lastAttemptAt }) + "\n";
+    writeFileSync(status, JSON.stringify({ version: 1, sources: { claude: { ...claude, lastReviewAt: lastSuccessAt }, codex } }));
+    writeFileSync(audit, " ".repeat(280_000) + "\n" +
+      row("wake_start_refused", { stage: "start", reason: "folder_untrusted: private folder" }) +
+      row("wake_session_started", { unconfirmed: false }, "other"));
+    expect(await (await request()).json()).toEqual({
+      claude: { ...claude, lastReviewAt: lastSuccessAt }, codex,
+      wake: { at: lastAttemptAt, state: "refused", problem: "folder_untrusted" },
+    });
+    appendFileSync(audit, row("wake_session_started", { unconfirmed: false, privateContext: "never shown" }));
+    expect(await (await request()).json()).toMatchObject({ wake: { at: lastAttemptAt, state: "started" } });
+    appendFileSync(audit, row("wake_session_started", { unconfirmed: true }));
+    expect(await (await request()).json()).toMatchObject({ wake: { at: lastAttemptAt, state: "unconfirmed" } });
+  });
+
   it("projects only valid historical aggregate counts", async () => {
     const history = { queued: 1, working: 2, ready: 3, incomplete: 4, unavailable: 5 };
     writeFileSync(status, JSON.stringify({ version: 1, sources: { claude, codex }, historical: {
       claude: { ...history, privateText: "never shown" }, codex: { ...history, ready: 33 },
     } }));
     expect(await (await request()).json()).toEqual({ claude, codex, historical: { claude: history, codex: null } });
+  });
+
+  it("shows exact scoped session states and removes them immediately after an assistant edit", async () => {
+    const sessionId = "12345678-1234-4123-8123-123456789abc";
+    const other = "abcdabcd-abcd-4abc-8abc-abcdefabcdef";
+    const observationSources = {
+      claude: { mode: "sessions", sessions: [{ sessionId, project: root,
+        history: { alias: "Architecture handover", identity: "fixture", prefix: { bytes: 0, digest: "0".repeat(64) },
+          window: { mode: "all", from: null, confirmedAt: lastSuccessAt, throughByte: 0 } } }] },
+      codex: { mode: "none" },
+    };
+    writeAssistants(root, { planner: makeAssistant("planner", { observationSources }) });
+    writeFileSync(status, JSON.stringify({ version: 1, sources: { claude, codex }, historicalSessions: { revision: 1, sessions: [
+      { client: "claude", id: sessionId, status: "unavailable", lastAttemptAt, privateText: "hidden" },
+      { client: "claude", id: other, status: "working", lastAttemptAt },
+      { client: "claude", id: sessionId, status: "made_up", lastAttemptAt },
+    ] } }));
+    expect(await (await request()).json()).toEqual({ claude, codex,
+      sessions: [{ client: "claude", label: "Architecture handover · 56789abc", state: "unavailable", lastAttemptAt }],
+    });
+    writeAssistants(root, { planner: makeAssistant("planner", { rev: 2, observationSources }) });
+    expect(await (await request()).json()).toEqual({ claude, codex });
   });
 
   it("keeps the healthy source when the other uses an unknown problem or has invalid fields", async () => {
