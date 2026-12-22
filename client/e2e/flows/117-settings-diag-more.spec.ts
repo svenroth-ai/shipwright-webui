@@ -230,7 +230,7 @@ test.describe("tablet", { tag: ["@FR-01.38"] }, () => {
     const group = page.getByRole("radiogroup", { name: "Runtime" });
     await expect(group).toHaveCSS("background-color", "rgb(231, 229, 228)");
     await expect(group.getByRole("radio", { checked: true })).toHaveCSS("font-weight", "600");
-    await expect(group.getByRole("radio", { checked: true })).toHaveCSS("font-size", "16px");
+    await expect(group.getByRole("radio", { checked: true })).toHaveCSS("font-size", "13px"); // touch-tablet.css
     await expect(group.getByRole("radio", { checked: false })).toHaveCSS("color", "rgb(68, 64, 60)");
     await open(page, "/settings/actions");
     await expect(page.locator(".actions-state").first()).toHaveCSS("color", "rgb(68, 64, 60)");

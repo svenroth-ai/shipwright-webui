@@ -39,7 +39,7 @@ async function observe(page: Page, name: string, node: Locator) {
       const transform = getComputedStyle(el, "::before").transform;
       return transform === "none" ? 0 : new DOMMatrixReadOnly(transform).m41;
     });
-    const travel = mouse ? 14 : 20;
+    const travel = phone ? 20 : 14; // the knob travels with the drawn track
     await expect.poll(position).toBe(start ? travel : 0);
     if (mouse) {
       await page.keyboard.press("Tab");
@@ -97,7 +97,7 @@ for (const touch of [false, true]) {
   test.describe(`switch input parity (${touch ? "touch" : "mouse"})`, { tag: ["@FR-01.38"] }, () => {
     test.use({ viewport: DESKTOP, hasTouch: touch, isMobile: touch });
     test("input mode rather than the viewport chooses the switch size", async ({ page }) => {
-      await page.goto("/settings");
+      await page.goto("/settings/reminder-mail"); // a phone lists /settings as an index without any switch
       for (const viewport of [DESKTOP, TABLET_WIDE, PHONE]) {
         await page.setViewportSize(viewport);
         expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(touch);
