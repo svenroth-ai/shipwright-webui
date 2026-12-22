@@ -51,15 +51,15 @@ it("passes selected learning references to the creator and requires a separate a
   expect(screen.queryByRole("checkbox", { name: "Unconfirmed rule" })).toBeNull();
   fireEvent.change(message, { target: { value: "Write a decision brief." } });
   fireEvent.click(screen.getByRole("button", { name: "Send to Claude" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Save skill", exact: true }));
+  fireEvent.click(await screen.findByRole("button", { name: "Save skill" }));
   fireEvent.click(await screen.findByRole("button", { name: "Check and use this skill" }));
   expect(screen.getByRole("dialog", { name: "Use this skill for Studio planner?" })).toBeVisible();
-  fireEvent.click(screen.getByRole("button", { name: "Cancel", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   expect(requests).toEqual([{ action: "read" }, { action: "turn", revision: 0, message: "Write a decision brief.", source: ready.source },
     { action: "save", revision: 1 }]);
   expect(activated).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Check and use this skill" }));
-  fireEvent.click(screen.getByRole("button", { name: "Use skill", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: "Use skill" }));
   await waitFor(() => expect(activated).toHaveBeenCalledOnce());
   expect(requests.at(-1)).toEqual({ action: "activate", revision: 2, assistantRevision: 7 });
   unmount();
