@@ -97,3 +97,7 @@ External, two models. GLM: approve; advises the explicit trigger only and keepin
 ## External Plan Review (glm no verdict line, openai revise)
 
 Taken: route for persisted images and object URL only while it exists (R-10); read size and bytes from one handle (R-7); one in-flight start, switch-off during start, slot freed on failure (R-6); link splitting tests (R-11); the phone check is named as unmeasured (R-13). Not taken: a cooldown for attach starts (no attach start exists any more); an unauthenticated-caller test (the app has no sign-in; the access checks of the chat guard stay on the route, R-9).
+
+## Added by the operator during the build (22 December 2026)
+
+- O-1 "On the board card I still have Resume and Launch although chat mode is on." The task header already shows Start and no Resume in chat view (`TaskDetailHeader/LaunchCTA.tsx`, `ResumeCTA.tsx`, FR-01.86.AC28 and AC31); the board card (`TaskCard.tsx`) was never taught. The card resolves the view the same way the header does (the setting, and a task switched to the terminal in its info panel stays a terminal task). In chat view: a never-started task offers Start with the header's behaviour (the server starts the chat and sends the start text; no terminal is built); no card offers Resume, the card itself opens the chat. Phase-task and master cards that launch through their own paths are checked too and reported. Terminal view is unchanged. Criterion added to `ac.json`.

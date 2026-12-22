@@ -65,6 +65,14 @@
    "files": [
     "server/src/chat/chat-clear-check.ts"
    ]
+  },
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.86",
+   "new_text": "Given chat view, when a task card is shown on the board, then a task that was never started offers Start instead of Launch, with the same effect as Start in the task header, and no card offers Resume; given terminal view, when a task card is shown, then its buttons are the same as before.",
+   "files": [
+    "client/src/components/external/TaskCard.tsx"
+   ]
   }
  ]
 }
