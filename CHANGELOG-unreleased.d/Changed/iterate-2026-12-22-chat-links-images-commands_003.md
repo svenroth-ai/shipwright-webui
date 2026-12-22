@@ -1,0 +1,1 @@
+Chat on tablets: the message box controls and the info panel's switch and view buttons are drawn as small as with a mouse and keep a 44 px touch area; Enter sends on tablet and computer; spell check and auto-correct are off in the message field.

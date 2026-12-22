@@ -1,0 +1,1 @@
+Chat: the command list also offers /recap, /goal, /skill-doctor and /reload-skills; /usage-credits is refused with an explanation because it would open a browser on the computer that runs the Command Center.

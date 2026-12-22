@@ -1,0 +1,1 @@
+Chat: the model menu and the model pill take their models and names from Claude Code itself, so a new model appears without an update of the Command Center; the pill names the default model before the first message.

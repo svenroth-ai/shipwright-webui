@@ -1,0 +1,14 @@
+{
+  "screens": {
+    "chat-links": null,
+    "chat-image-after-reload": null,
+    "chat-live-block": null,
+    "chat-question-card": null,
+    "composer-rest": null,
+    "composer-model-menu": null,
+    "rc-connect-now": null,
+    "board-card-chat": null,
+    "commands-recap-reload": null,
+    "commands-skill-doctor": null
+  }
+}
