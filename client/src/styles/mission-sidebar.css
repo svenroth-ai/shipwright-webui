@@ -61,7 +61,15 @@
   .mc-side-split { display: none; }
   .env-more, .env-refresh { min-height: 44px; }
 }
-@media (pointer: coarse) { .env-output, .env-pill-btn { min-height: 44px; } }
+@media (pointer: coarse) { .env-output { min-height: 44px; } }
+/* Touch (FR-01.86 O-5): the switch and the pills of a row are painted at the mouse size; the 44px touch target is an invisible
+   hit area inside the row, so it never reaches the neighbouring row (rows with a control keep the 44px pitch). */
+.env-row input.sw-switch[type="checkbox"] { --switch-width: 36px; --switch-height: 22px; --switch-thumb: 18px; --switch-inset: 1px; --switch-travel: 14px; }
+@media (pointer: coarse) {
+  .env-row:has(.sw-switch, .env-pill-btn) { min-height: 44px; align-items: center; }
+  .env-row input.sw-switch::after, .env-row .env-pill-btn::after { content: ""; position: absolute; left: -6px; right: -6px; top: 50%; height: 44px; transform: translateY(-50%); }
+  .env-row .env-pill-btn { position: relative; }
+}
 /* Desktop: the middle card keeps a usable width (A13 AC2). Documents no longer open a fourth card: they are
    tabs of the sidebar's Viewer, so the sidebar never has to yield; below 1200px the feed may shrink instead of overflowing the row. */
 @media (min-width: 1200px) {

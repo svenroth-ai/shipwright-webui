@@ -36,7 +36,11 @@ describe("mission info sidebar (V6)", () => {
     expect(out).toMatch(/min-height:\s*30px/);
     expect(out).toMatch(/width:\s*100%/);
     expect(out).toMatch(/font-size:\s*var\(--fs-row\)/);
-    expect(css).toMatch(/@media \(pointer: coarse\) \{ \.env-output, \.env-pill-btn \{ min-height: 44px; \} \}/);
+    expect(css).toMatch(/@media \(pointer: coarse\) \{ \.env-output \{ min-height: 44px; \} \}/);
+    // O-5: switch and pills paint compact on touch; the 44px target is an invisible hit area
+    expect(css).toMatch(/\.env-row input\.sw-switch\[type="checkbox"\] \{ --switch-width: 36px; --switch-height: 22px;/);
+    expect(css).toMatch(/\.env-row input\.sw-switch::after, \.env-row \.env-pill-btn::after \{[^}]*height: 44px;/);
+    expect(css).not.toMatch(/\.env-pill-btn \{ min-height: 44px/);
     // the tree uses the very same token
     const tree = readFileSync(path.join(dir, "folder-tree.css"), "utf8");
     expect(rule(tree, ".ft-tree")).toMatch(/font-size:\s*var\(--fs-row\)/);

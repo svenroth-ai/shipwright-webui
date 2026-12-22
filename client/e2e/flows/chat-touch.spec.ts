@@ -76,3 +76,31 @@ test.describe("Enter on touch (O-4)", () => {
     });
   });
 });
+
+test.describe("Environment card on touch (O-5)", () => {
+  // @covers FR-01.86
+  test("switch and pills paint compact, share the label's centre line and keep a touch target", { tag: ["@FR-01.86"] }, async ({ page, request }) => {
+    test.setTimeout(90_000);
+    await withChatTask(request, "Touch environment", true, async (taskId) => {
+      for (const size of phone() ? [{ width: 390, height: 844 }] : [{ width: 820, height: 1180 }, { width: 1180, height: 820 }]) {
+        await page.setViewportSize(size);
+        await open(page, taskId);
+        await page.getByTestId("chat-input").fill("hi");
+        await page.getByTestId("chat-send").click();
+        await idle(page);
+        const infoTab = page.getByTestId("pane-tab-info");
+        if (await infoTab.isVisible()) await infoTab.click();
+        const sw = page.locator("[data-testid=env-rc-switch]:visible").first();
+        const label = page.locator("[data-testid=env-remote-control]:visible label").first();
+        const s = (await sw.boundingBox())!;
+        const l = (await label.boundingBox())!;
+        expect(Math.abs(s.width - 36)).toBeLessThanOrEqual(1);
+        expect(Math.abs(s.height - 22)).toBeLessThanOrEqual(1);
+        expect(Math.abs(s.y + s.height / 2 - (l.y + l.height / 2))).toBeLessThanOrEqual(2);
+        // a touch 8 px above or below the painted switch still reaches it
+        expect(await hit(page, s.x + s.width / 2, s.y + s.height + 8)).toBe("env-rc-switch");
+        expect(await hit(page, s.x + s.width / 2, s.y - 8)).toBe("env-rc-switch");
+      }
+    });
+  });
+});
