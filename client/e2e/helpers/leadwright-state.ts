@@ -15,6 +15,7 @@ export const LEADWRIGHT_STATE_FILE = "leadwright.json";
 
 export interface E2eAssistant {
   name: string;
+  watcherFocus?: string;
   reports_to?: string | null;
   stage?: "watches" | "proposes" | "acts";
   status?: "active" | "inactive";
@@ -27,6 +28,7 @@ function assistantRecord(id: string, a: E2eAssistant) {
     rev: 1,
     name: a.name,
     skill: id,
+    watcherFocus: a.watcherFocus,
     reports_to: a.reports_to ?? null,
     stage: a.stage ?? "watches",
     wake: { schedule: a.schedule ?? "0 * * * *" },

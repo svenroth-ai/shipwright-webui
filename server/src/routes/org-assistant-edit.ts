@@ -67,7 +67,7 @@ import { requireChartLead } from "./org-chart-lead-guard.js";
 import { CONTROL_RE, REASON_SLUG, SKILL_NAME_RE } from "./org-assistant-wizard.js";
 import { orgWriteGuard } from "./org-write-guard.js";
 
-export const EDIT_GROUPS: readonly AssistantEditGroup[] = ["skill", "approver", "reporting", "wake-output", "stage", "roots", "budget", "status"];
+export const EDIT_GROUPS: readonly AssistantEditGroup[] = ["focus", "skill", "approver", "reporting", "wake-output", "stage", "roots", "budget", "status"];
 const STAGES = ["watches", "proposes", "acts"] as const;
 const STATUSES = ["active", "inactive", "archived"] as const;
 /** Leadwright's fixed wake events (the state schema's enum) besides `output_approved`. */
@@ -120,6 +120,11 @@ function wakeOf(value: unknown): Record<string, unknown> | null {
 /** The dialog's change, validated, as Leadwright's fields of that group. `record` is the assistant as read now. */
 function buildChange(group: AssistantEditGroup, change: Record<string, unknown>, record: Record<string, unknown>, ledger: SkillCheckLedger): Built {
   switch (group) {
+    case "focus": {
+      const { watcherFocus } = change;
+      if (Object.keys(change).length !== 1 || !focusLine(watcherFocus)) return bad("invalid_focus");
+      return { ok: true, change: { watcherFocus } };
+    }
     case "skill": {
       const skill = change.skill;
       if (typeof skill !== "string" || !SKILL_NAME_RE.test(skill)) return bad("invalid_skill");
@@ -215,9 +220,43 @@ async function readBody(c: Context): Promise<Record<string, unknown> | null> {
   }
 }
 
+function focusLine(value: unknown): value is string {
+  return typeof value === "string" && value.length <= 500 && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(value);
+}
+
 export function registerAssistantEditRoutes(app: Hono, deps: AssistantEditRouteDeps): void {
   const capBody = bodyLimit({ maxSize: MAX_BODY_CHARS, onError: (c) => c.json({ error: "body_too_large" }, 413) });
   const guards = every(hostAllowlist(deps.honoHost), deps.operatorGuard, orgWriteGuard, capBody);
+
+  let refining = false;
+  app.post("/api/org/leads/:leadId/refine-focus", guards, async c => {
+    const gate = requireChartLead(c, c.req.param("leadId"), { leadsRoot: deps.leadsRoot, openSync: deps.openSync });
+    if (!gate.ok) return gate.response;
+    const body = await readBody(c);
+    if (!body || Object.keys(body).length !== 2 || !focusLine(body.text) || !Array.isArray(body.turns) ||
+        body.turns.length > 3 || !body.turns.every(t => isObject(t) && Object.keys(t).length === 2 &&
+          focusLine(t.question) && t.question.trim() && focusLine(t.answer) && t.answer.trim())) {
+      return c.json({ error: "invalid_focus" }, 400);
+    }
+    if (refining) return c.json({ error: "focus_busy" }, 429);
+    refining = true;
+    try {
+      const run = deps.runOperatorCli ?? runLeadwrightOperatorCli;
+      const result = await run(deps.leadwrightCheckoutRoot, ["skill", "refine-focus"], {
+        leadsRoot: deps.leadsRoot, requiredCommandUsage: "skill refine-focus --stdin",
+        timeoutMs: 130_000, input: { focus: { text: body.text, turns: body.turns } },
+      });
+      if (result.kind !== "ok") return c.json({ error: "refinement_unavailable" }, 503);
+      const { question, draft, costUsd } = result.reply;
+      if (!focusLine(question) || !focusLine(draft) || !!question.trim() === !!draft.trim() ||
+          typeof costUsd !== "number" || !Number.isFinite(costUsd) || costUsd < 0 || costUsd > 0.5) {
+        return c.json({ error: "invalid_suggestion" }, 502);
+      }
+      return c.json({ question, draft, costUsd }, 200, { "Cache-Control": "no-store" });
+    } finally {
+      refining = false;
+    }
+  });
 
   app.post("/api/org/leads/:leadId/settings/:group", guards, async (c) => {
     const id = c.req.param("leadId");
@@ -247,7 +286,10 @@ export function registerAssistantEditRoutes(app: Hono, deps: AssistantEditRouteD
 
     const run = deps.runOperatorCli ?? runLeadwrightOperatorCli;
     const args = ["state", "update", id, "--group", group, "--if-match", String(rev)];
-    const outcome = await run(deps.leadwrightCheckoutRoot, args, { leadsRoot: deps.leadsRoot, input: { change: built.change }, ...(group === "reporting" ? { requiredCommandUsage: "state update <id> --group reporting --if-match <rev> --stdin" } : {}) });
+    const outcome = await run(deps.leadwrightCheckoutRoot, args, { leadsRoot: deps.leadsRoot, input: { change: built.change }, ...(group === "reporting" || group === "focus" ? { requiredCommandUsage: `state update <id> --group ${group} --if-match <rev> --stdin` } : {}) });
+    if (group === "focus" && outcome.kind === "transport_failed" && outcome.code === "command_unsupported") {
+      return c.json({ error: "focus_update_required" }, 503);
+    }
     if (outcome.kind !== "ok") {
       const http = leadwrightCliHttp(outcome);
       if (outcome.kind === "refused") console.warn(`[assistant-edit] leadwright state update --group ${group} refused (${outcome.exit}): ${String(outcome.reply.error?.message ?? "").slice(0, 300)}`);

@@ -64,7 +64,7 @@ export type BuiltChange = { ok: true; change: Record<string, unknown> } | { ok: 
  * The change one dialog sends, or why Save is not available yet. `reportsTo` is the id the
  * assistant reports to (null: the operator), the only assistant that may approve it (AS-12).
  */
-export function changeFor(group: Exclude<AssistantEditGroup, "skill" | "stage" | "status" | "reporting">, a: AssistantWizardAnswers, base: AssistantSettingsSnapshot, reportsTo: string | null): BuiltChange {
+export function changeFor(group: Exclude<AssistantEditGroup, "focus" | "skill" | "stage" | "status" | "reporting">, a: AssistantWizardAnswers, base: AssistantSettingsSnapshot, reportsTo: string | null): BuiltChange {
   const no = (blocker: string): BuiltChange => ({ ok: false, blocker });
   switch (group) {
     case "wake-output":

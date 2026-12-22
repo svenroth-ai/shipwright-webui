@@ -28,6 +28,7 @@
     "state create <id> --stdin": "operator only; stdin.record is the assistant without rev; one call stores it and prepares its working folder <leadsRoot>/<id>/work (workDir), a folder that is a link or lies outside the leads root refuses the create",
     "state update <id> --group reporting --if-match <rev> --stdin": "operator only; change.reports_to is a direct superior id or null for the operator; a move clears direct decision trust and returns approval to the operator; no cycles or archived superiors",
     "state update <id> --group communication --if-match <rev> --stdin": "operator only; change.communication contains enabled and recipients; empty recipients with enabled permits only authorized direct replies",
+    "state update <id> --group focus --if-match <rev> --stdin": "Operator only. Set change.watcherFocus to a single line up to 500 characters. Empty clears the priority.",
     "state update <id> --group <skill|approver|wake-output|stage|roots|budget|status> --if-match <rev> --stdin": "operator only; one edit dialog: stdin.change may name only that group's fields (skill; approver; wake and output; stage; readRoots, writeRoots and writeRootExceptions; budget; status), anything else is validation; status follows set-status's rules; a stale revision is a conflict carrying the record as it is now",
     "wake options <id>": "read; the wake picker: one output_approved event per other assistant that is not archived (label 'output approved - assistant', its status) and the fixed events; never the assistant's own output",
     "wake options --new": "read; the same picker for an assistant not created yet: every non-archived assistant's output and the fixed events",
@@ -42,6 +43,7 @@
     "start-projects show <id>": "read; the project folders the assistant may start work in (leadwright.json startProjects)",
     "start-projects set <id> --stdin": "operator only; stdin.change.projects replaces the list (an empty list takes it away); at most 20 existing folders, stored as their real path; refused: a network or device path, the home folder or one holding it, a folder that is, holds or lies in the assistants folder, the secrets folder, the Claude settings folder or the web interface's data folder, two folders of one name, a folder that is, holds or lies in one of the assistant's write folders. An assistant with no list can start work nowhere; an acting assistant with one has no web search and no web fetch",
     "skill show <id>": "read; the SKILL.md text and its hash (SHA-256, lowercase hex, of the file's raw bytes: the --if-match of skill write), resolved inside the daemon config's skillRoots (refused over 128 KiB: error.reason skill-md-too-large)",
+    "skill refine-focus --stdin": "Operator only. Send focus with text and up to three turns of question and answer. Returns question or draft and costUsd. No write. USD 0.50 estimate cap per call.",
     "skill creator --stdin": "Operator only. Send creator with action read, turn (revision, message, optional base or source on the first turn), save or discard (revision), or activate (revision, assistantRevision). Source binds one assistant and its confirmed learning line/hash references. Activate checks the saved learning-based skill and assigns it to that same assistant. Base is a skill name or approved absolute skill folder. Each explicit turn uses a USD 0.50 estimate cap plus up to USD 0.50 for auditing a ready draft. A verified audit is required for save. Saving creates a separate skill under the managed Organization folder. Discard does not remove saved files.",
     "step run <name> <input>": "An active proposing or acting task can run a named pure transformation of its own skill on one quoted text argument. No tools or file access.",
     "skill evolve <id> --stdin": "Operator only. Send evolution with action status, prepare (line, hash), activate or rollback (token). The draft and its required prompt audit each use up to USD 0.50 of the assistant's estimated budget. A changed assistant revision invalidates approval to activate a draft. Activation changes the source for all users of this skill.",
@@ -2400,6 +2402,41 @@
           "enabled",
           "ruleId",
           "switched"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 2
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "skill refine-focus"
+          },
+          "question": {
+            "type": "string"
+          },
+          "draft": {
+            "type": "string"
+          },
+          "costUsd": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "question",
+          "draft",
+          "costUsd"
         ],
         "additionalProperties": {}
       },
