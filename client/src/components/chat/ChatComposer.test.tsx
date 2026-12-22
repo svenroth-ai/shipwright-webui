@@ -117,9 +117,8 @@ describe("model and mode chips (AC-6)", () => {
 
 describe("layout of the field (two rows)", () => {
   // @covers FR-01.86
-  it("row 1 holds the text field with stop and send at its right end; row 2 holds plus, model, mode and there is no microphone", () => {
+  it("the text field stands alone; stop and send end the bottom row with plus, model and mode, and there is no microphone", () => {
     render(<Harness handlers={handlers()} status="running" />);
-    // since the tablet density round the field stands alone and stop and send END row 2 (the title is kept for traceability)
     const field = screen.getByTestId("chat-input");
     expect(field.parentElement!.className).toContain("chat-box");
     const bar = screen.getByTestId("chat-attach").parentElement!;
