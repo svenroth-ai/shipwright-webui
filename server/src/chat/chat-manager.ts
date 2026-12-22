@@ -174,6 +174,7 @@ export class ChatManager {
   /** Single-flight start: a second caller waits for the first (AC-2). `evict: false` never ends another chat for the place. */
   private async ensureProcess(e: Entry, opts: StartOpts = {}): Promise<void> {
     if (e.proc && !e.proc.hasExited) return;
+    const joined = e.starting !== null;
     if (!e.starting) {
       // At the limit one resting chat ends or this start is refused; no await between that and the registration below (E-1).
       if (opts.evict === false) requireRoom(this.entries.values(), e.taskId, this.deps.maxProcesses);
@@ -186,7 +187,13 @@ export class ChatManager {
         if (e.discardOnExit && !(e.proc && !e.proc.hasExited) && this.entries.get(e.taskId) === e) this.discard(e);
       });
     }
-    await e.starting;
+    try {
+      await e.starting;
+    } catch (err) {
+      // A message that joined a start begun by Remote Control (needsConversation) is not refused for a missing conversation: it starts on its own terms, once.
+      if (joined && !opts.needsConversation && err instanceof ChatRefusal && err.code === "no_conversation") return this.ensureProcess(e, opts);
+      throw err;
+    }
   }
 
   private async start(e: Entry, opts: StartOpts = {}): Promise<void> {

@@ -38,7 +38,7 @@ export function launchChild(p: LaunchPorts, e: Entry, plan: StartPlan): void {
   try {
     const { dir, central } = deps.pastesDir(plan.task);
     if (central) mkdirSync(dir, { recursive: true });
-    if (e.session.meta().model !== null && !survivesSpawn(e.session.meta().model!)) e.session.dropModel(); // O-6: a model the CLI no longer lists starts as the default, the message is not refused
+    if (e.session.meta().model !== null && !survivesSpawn(e.session.meta().model!, e.session.st.models)) e.session.dropModel(); // O-6: a model the CLI no longer lists starts as the default, the message is not refused
     const meta = e.session.meta();
     const argv = [...plan.cli.prefix, ...buildChatArgv({ task: plan.task, sessionExists: plan.sessionExists, mode: (meta.mode ?? plan.defaultMode ?? "default") as ChatMode, model: meta.model, extraAddDirs: central ? [dir] : [] })];
     proc = new ChatProcess(deps.spawn, plan.cli.file, argv, { cwd: plan.cwd, env: deps.env() }, {

@@ -36,26 +36,40 @@ export async function startForRemote(p: RemoteStartPorts): Promise<boolean> {
   return true;
 }
 
-/** After a start without a message `system/init` never comes: the chat is resting (idle) once `initialize` is answered, or after the fallback. */
+const userCount = (e: Entry): number => e.session.items.filter((i) => i.kind === "user").length;
+
+/**
+ * After a start without a message `system/init` never comes: the chat is resting (idle) once `initialize` is answered, or after the fallback.
+ * Decided on "no user message was sent since this start": other items (a revived session's earlier ones, the unverified-CLI notice, the launch-mark
+ * warning) do not keep it in `starting`. The baseline is taken when the start has finished (the history is seeded by then); an answer that came
+ * earlier is applied at that moment.
+ */
 function armSettle(e: Entry): { bind(child: Entry["proc"]): void; cancel(): void } {
   let child: Entry["proc"] = null;
+  let bound = false;
+  let answered = false;
+  let baseline = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const cancel = (): void => {
     clearTimeout(timer);
     if (e.session.cmds.onAnswered === settle) e.session.cmds.onAnswered = undefined;
   };
   const settle = (): void => {
+    if (!bound) { answered = true; return; }
     cancel();
     if (child !== null && e.proc !== child) return; // another child has taken over
     if (e.proc !== null && e.proc.hasExited) return;
-    if (e.session.meta().status === "starting" && e.session.isEmpty) e.session.setStatus("idle");
+    if (e.session.meta().status === "starting" && userCount(e) === baseline) e.session.setStatus("idle");
   };
   e.session.cmds.onAnswered = settle;
   return {
     cancel,
     bind(c) {
       child = c;
-      if (e.session.cmds.onAnswered !== settle) return; // already answered
+      bound = true;
+      baseline = userCount(e);
+      if (answered) { settle(); return; }
+      if (e.session.cmds.onAnswered !== settle) return;
       if (c === null || c.hasExited) { cancel(); return; }
       timer = setTimeout(settle, SETTLE_FALLBACK_MS);
       timer.unref?.();

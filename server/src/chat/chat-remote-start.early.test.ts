@@ -13,9 +13,9 @@ function stub() {
   const state = { status: "idle" };
   const entry = {
     proc: null as unknown,
-    session: { cmds, meta: () => ({ status: state.status }), isEmpty: true, setStatus: (s: string) => { state.status = s; } },
+    session: { cmds, items: [] as { kind: string }[], meta: () => ({ status: state.status }), setStatus: (s: string) => { state.status = s; } },
   };
-  return { cmds, state, entry: entry as unknown as Entry & { proc: unknown } };
+  return { cmds, state, items: entry.session.items, entry: entry as unknown as Entry & { proc: unknown } };
 }
 
 describe("startForRemote arms the idle transition before the spawn", () => {
@@ -56,5 +56,28 @@ describe("startForRemote arms the idle transition before the spawn", () => {
     vi.advanceTimersByTime(SETTLE_FALLBACK_MS + 10);
     expect(state.status).toBe("starting");
     expect(cmds.onAnswered).toBeUndefined();
+  });
+});
+
+describe("a start without a message is idle once no user message was sent since it (item 5)", () => {
+  const go = async (setup: (x: ReturnType<typeof stub>) => void, during: (x: ReturnType<typeof stub>) => void) => {
+    const x = stub();
+    setup(x);
+    await startForRemote({ entry: x.entry, ensure: async () => { x.state.status = "starting"; x.entry.proc = { hasExited: false }; }, tidy: vi.fn() });
+    during(x);
+    x.cmds.onAnswered?.();
+    return x;
+  };
+
+  // @covers FR-01.86
+  it("a revived session with earlier items and the unverified-CLI notice still turns idle", async () => {
+    const x = await go((s) => s.items.push({ kind: "user" }, { kind: "text" }, { kind: "notice" }), () => undefined);
+    expect(x.state.status).toBe("idle");
+  });
+
+  // @covers FR-01.86
+  it("a user message sent during the start keeps the normal flow (the chat stays starting)", async () => {
+    const x = await go(() => undefined, (s) => s.items.push({ kind: "user" }));
+    expect(x.state.status).toBe("starting");
   });
 });

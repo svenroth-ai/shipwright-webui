@@ -1,8 +1,8 @@
 /*
  * ChatComposer — the message field (FR-01.86, AC-5..AC-8, E-8, E-14, E-21).
  *
- * Grows with its text up to a limit; Enter sends with a mouse and keyboard, inserts a line break on a
- * touch device (the Send button sends). While a turn runs Stop is shown, and Send stays available as
+ * Grows with its text up to a limit; Enter sends on every screen except a phone-sized touch one, where it breaks the
+ * line and the Send button sends (O-4: a touch tablet sends like a keyboard). While a turn runs Stop is shown, and Send stays available as
  * soon as the field has content so a message can be queued. While the chat is starting the button is
  * disabled for the first 10 s, then reads "Cancel start" (ending a start discards the conversation).
  * Model and mode chips and the plus (image) button each drop out without blocking the conversation (E-21).
@@ -73,15 +73,17 @@ export function ChatComposer({ draft, meta, commands = [], ready, sending, onSen
     area.current?.focus();
   };
 
+  /** Composing, also for the Enter that commits an input method: WebKit sends it after compositionend with isComposing false but key code 229. */
+  const composing = (e: KeyboardEvent<HTMLTextAreaElement>): boolean => e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229;
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>): void => {
     // The list's keys come first, on every kind of pointer, and never while the input method is composing (E-14).
-    if (slash.open && !e.nativeEvent.isComposing) {
+    if (slash.open && !composing(e)) {
       const chosen = slash.matches[slash.active];
       if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); slash.move(e.key === "ArrowDown" ? 1 : -1); return; }
       if ((e.key === "Enter" || (e.key === "Tab" && !e.shiftKey)) && chosen) { e.preventDefault(); pick(chosen); return; }
       if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); slash.dismiss(); return; }
     }
-    if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing || !enterSends) return;
+    if (e.key !== "Enter" || e.shiftKey || composing(e) || !enterSends) return;
     e.preventDefault();
     if (canSend) onSend();
   };

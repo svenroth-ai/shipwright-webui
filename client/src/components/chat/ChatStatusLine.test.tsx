@@ -102,6 +102,21 @@ describe("the status line in the feed", () => {
   });
 
   // @covers FR-01.86
+  it("an open question or plan card never hides the finished steps before it, also after a reload mid-turn (fix round 2)", () => {
+    const read: ChatItem = { kind: "tool", id: "r", name: "Read", input: { file_path: "/a.md" }, status: "done" };
+    const askTool: ChatItem = { kind: "tool", id: "a", name: "AskUserQuestion", input: {}, status: "running" };
+    const question: ChatItem = { kind: "question", id: "q", questions: [{ question: "Colour?", options: [{ label: "Red" }] }], state: "pending" };
+    const { unmount } = render(feed([user, read, askTool, question]));
+    expect(screen.getByTestId("chat-activity")).toBeInTheDocument();
+    expect(screen.queryByTestId("chat-working")).toBeNull();
+    unmount();
+    const planTool: ChatItem = { kind: "tool", id: "p", name: "ExitPlanMode", input: {}, status: "running" };
+    const plan: ChatItem = { kind: "plan", id: "pl", plan: "1. do", input: {}, state: "pending" };
+    render(feed([user, read, planTool, plan], { turnStartedAt: 1 }));
+    expect(screen.getByTestId("chat-activity")).toBeInTheDocument();
+  });
+
+  // @covers FR-01.86
   it("a finished group is never hidden, even as the last row of a running turn", () => {
     render(feed([user, bash("done")], { running: true }));
     expect(screen.getByTestId("chat-activity")).toBeInTheDocument();

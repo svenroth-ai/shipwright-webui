@@ -14,6 +14,7 @@
  * Sec-Fetch-Site either. `imageReadVerdict` keeps the other halves (no trusted-any-origin policy, the chat setting) and instead
  * refuses a PRESENT Sec-Fetch-Site that is not same-origin or none; the answer carries Cross-Origin-Resource-Policy: same-origin.
  */
+import { constants } from "node:fs";
 import { open } from "node:fs/promises";
 import path from "node:path";
 
@@ -48,7 +49,7 @@ export function mountImageRoute(app: Hono, deps: Pick<ChatDeps, "getTask" | "pas
       const dir = deps.pastesDir(task).dir;
       const resolved = resolveInPastes(dir, path.join(dir, name)); // resolved ONCE: the handle opens exactly this path, the file is checked on the handle
       if (resolved === null) return notFound(c);
-      const handle = await open(resolved, "r");
+      const handle = await open(resolved, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0)); // non-blocking: a FIFO with a valid name cannot hang the open; isFile() below refuses it
       try {
         const st = await handle.stat();
         if (!st.isFile() || st.size > MAX_IMAGE_BYTES) return notFound(c);

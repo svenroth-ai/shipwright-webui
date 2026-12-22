@@ -24,12 +24,15 @@ export function forgetModels(): void {
 }
 
 /** Is `value` an alias the CLI listed (the default entry is chosen with `null`, never by name), or one of the fixed three before a list is known? */
-export function isOfferedModel(value: string): boolean {
-  const names = known.length > 0 ? known.filter((m) => m.value !== "default").map((m) => m.value) : FALLBACK;
+/** `own` is the chat's OWN list when it has one (its menu shows that list); the process-wide list is the fallback for a chat that has none yet. */
+export function isOfferedModel(value: string, own: ChatModelChoice[] = []): boolean {
+  const list = own.length > 0 ? own : known;
+  const names = list.length > 0 ? list.filter((m) => m.value !== "default").map((m) => m.value) : FALLBACK;
   return names.includes(value);
 }
 
 /** May a REMEMBERED model reach `--model` at spawn? Any alias or resolved id the CLI listed; with no list known, what was stored stays (it was shape-checked, or the CLI confirmed it). */
-export function survivesSpawn(value: string): boolean {
-  return known.length === 0 || known.some((m) => m.value === value || m.model === value);
+export function survivesSpawn(value: string, own: ChatModelChoice[] = []): boolean {
+  const list = own.length > 0 ? own : known;
+  return list.length === 0 || list.some((m) => m.value === value || m.model === value);
 }

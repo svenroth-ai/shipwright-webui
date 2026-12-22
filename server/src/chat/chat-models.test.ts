@@ -3,7 +3,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { forgetModels, isOfferedModel } from "./chat-known-models.js";
+import { forgetModels, isOfferedModel, survivesSpawn } from "./chat-known-models.js";
 
 import { readModels } from "./chat-models.js";
 import { ChatSession } from "./chat-session.js";
@@ -52,5 +52,23 @@ describe("the list the CLI last reported is remembered in memory (O-3, O-6)", ()
     expect(isOfferedModel("fable")).toBe(true);
     expect(isOfferedModel("default")).toBe(false);
     expect(isOfferedModel("opus")).toBe(false);
+  });
+
+  const hear = (s: ChatSession, models: unknown) => {
+    const id = (JSON.parse(s.requestCommands()) as { request_id: string }).request_id;
+    s.feed(parseCliLine(JSON.stringify({ type: "control_response", response: { subtype: "success", request_id: id, response: answer(models) } })));
+  };
+
+  it("a chat is checked against its OWN list; the process-wide list is only for a chat that has none (fix round 2)", () => { // @covers FR-01.86
+    const a = new ChatSession("a");
+    hear(a, [{ value: "fable", resolvedModel: "claude-fable-5-2" }]);
+    const b = new ChatSession("b");
+    hear(b, [{ value: "opus", resolvedModel: "claude-opus-5-5" }]); // the last writer: the global list is now b's
+    expect(isOfferedModel("fable", a.st.models)).toBe(true); // own alias, accepted after another chat replaced the global list
+    expect(isOfferedModel("opus", a.st.models)).toBe(false);
+    expect(isOfferedModel("fable", b.st.models)).toBe(false); // an alias only in the other chat's list is refused
+    expect(isOfferedModel("opus", [])).toBe(true); // no list of its own: the global one
+    expect(survivesSpawn("claude-fable-5-2", a.st.models)).toBe(true);
+    expect(survivesSpawn("fable", b.st.models)).toBe(false);
   });
 });

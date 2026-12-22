@@ -19,7 +19,7 @@ import { ChatActivity } from "./ChatActivity";
 import { ChatPlanCard } from "./ChatPlanCard";
 import { ChatQuestionCard } from "./ChatQuestionCard";
 import { ChatRemoteLabel } from "./ChatRemoteLabel";
-import { groupInfo } from "./chatToolSummary";
+import { CARD_TOOLS } from "./chatToolSummary";
 import { ChatLiveBlock } from "./ChatLiveBlock";
 import { ChatText } from "./ChatText";
 import { buildFeed, type FeedRow } from "./chatGroups";
@@ -170,12 +170,15 @@ export function ChatFeed({ items, running, ready, active, place, livePlace, empt
   // The one status line (R-7): while a turn runs or a compaction does, except while the turn waits for an answer to an inline card.
   const showWorking = (running || compacting === true) && (compacting === true || (lastRow?.type !== "question" && lastRow?.type !== "plan"));
 
+  // The group whose step the status line names stays out of the feed (the block shows it); a card waiting for the user never counts, and without a status line nothing is hidden.
+  const hiddenKey = showWorking ? [...rows].reverse().find((r) => r.type === "activity" && r.items.some((i) => (i.kind === "tool" && i.status === "running" && i.task === undefined && !CARD_TOOLS.has(i.name)) || (i.kind === "thinking" && !i.done)))?.key : undefined;
+
   return (
     <div className="chat-feed-wrap">
       <div ref={scroller} className="chat-feed [&>*]:shrink-0" data-testid="chat-feed" tabIndex={0} aria-label="Conversation">
         <div className="chat-column" data-testid="chat-column">
           {rows.length === 0 && <p className="chat-empty" data-testid="chat-empty">{emptyHint ?? "Ask Claude anything about this task."}</p>}
-          {rows.map((r) => (r.type === "activity" && groupInfo(r.items, running).running) ? null : ( /* the running group is shown in the live block only (O-8) */
+          {rows.map((r) => r.key === hiddenKey ? null : ( /* the running group is shown in the live block only (O-8) */
             <div key={r.key} data-row-key={r.key}>
               <Row row={r} running={running} ready={ready} previews={previews} onAnswer={onAnswer} onPlan={onPlan} />
             </div>

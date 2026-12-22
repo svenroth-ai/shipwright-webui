@@ -202,6 +202,15 @@ describe("Enter on each kind of screen (O-4)", () => {
   };
 
   // @covers FR-01.86
+  it("the Enter that commits an input method (key code 229, isComposing false) never sends", () => {
+    const h = run(false, false);
+    fireEvent.keyDown(screen.getByTestId("chat-input"), { key: "Enter", keyCode: 229 });
+    expect(h.onSend).not.toHaveBeenCalled();
+    enter();
+    expect(h.onSend).toHaveBeenCalledTimes(1);
+  });
+
+  // @covers FR-01.86
   it("a mouse on a wide screen, a mouse on a narrow window and a touch tablet: Enter sends, Shift+Enter breaks the line", () => {
     for (const [touch, phone] of [[false, false], [false, true], [true, false]] as const) {
       const h = run(touch, phone);

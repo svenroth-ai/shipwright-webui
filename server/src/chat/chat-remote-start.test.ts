@@ -34,6 +34,20 @@ const status = (mgr: ChatManager) => mgr.sessionOf("t1")!.meta().status;
 
 describe("the start without a message", () => {
   // @covers FR-01.86
+  it("a message that joins a start begun for Remote Control is not refused for a missing conversation: it starts on its own terms once", async () => {
+    const h = harness(); // no session file: the Remote Control start is refused with no_conversation
+    const mgr = new ChatManager(h.deps);
+    const e = (mgr as unknown as { entry(id: string): unknown }).entry("t1");
+    const ensure = (mgr as unknown as { ensureProcess(e: unknown, o: object): Promise<void> }).ensureProcess.bind(mgr, e);
+    const first = ensure({ evict: false, needsConversation: true });
+    const joined = ensure({});
+    await expect(first).rejects.toMatchObject({ code: "no_conversation" });
+    await expect(joined).resolves.toBeUndefined();
+    expect(h.children).toHaveLength(1);
+    expect(h.calls[0]!.argv).not.toContain("--resume");
+  });
+
+  // @covers FR-01.86
   it("resumes the earlier conversation, writes exactly one initialize and one remote_control line, and no user line", async () => {
     const { h, mgr } = withConversation();
     mgr.remote.set("t1", true);

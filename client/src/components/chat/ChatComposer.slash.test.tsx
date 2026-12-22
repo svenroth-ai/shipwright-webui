@@ -135,6 +135,15 @@ describe("picking (AC-3, E-14)", () => {
   });
 
   // @covers FR-01.86
+  it("the committing Enter of an input method (key code 229) does not pick from the list", () => {
+    render(<Harness onSend={vi.fn()} />);
+    type("/co");
+    key("Enter", { keyCode: 229 });
+    expect(input().value).toBe("/co");
+    expect(screen.getByTestId("chat-commands")).toBeInTheDocument();
+  });
+
+  // @covers FR-01.86
   it("while the input method is composing nothing is intercepted", () => {
     const onSend = vi.fn();
     render(<Harness onSend={onSend} />);

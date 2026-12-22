@@ -4,6 +4,7 @@
  */
 import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync, ftruncateSync, openSync, closeSync, rmSync, realpathSync } from "node:fs";
 import os from "node:os";
+import { execFileSync } from "node:child_process";
 import path from "node:path";
 
 import { Hono } from "hono";
@@ -44,6 +45,13 @@ function setup(view: "chat" | "terminal" | undefined = "chat", mode: TrustedOrig
 const expectRefused404 = async (res: Response) => { expect(res.status).toBe(404); expect(await res.text()).toBe(""); };
 
 describe("the image read route", () => {
+  // @covers FR-01.86
+  it.skipIf(process.platform === "win32")("a FIFO with a valid name is refused with the one 404 and does not block (no mkfifo on Windows)", async () => {
+    const { dir, get } = setup();
+    execFileSync("mkfifo", [path.join(dir, NAME)]);
+    await expectRefused404(await get("t1", NAME));
+  });
+
   // @covers FR-01.86
   it("the folder check hands back the one resolved path that is then opened, and null outside the folder", () => {
     const { dir } = setup();
