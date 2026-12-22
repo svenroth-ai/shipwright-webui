@@ -231,3 +231,14 @@ describe("Enter on each kind of screen (O-4)", () => {
     expect(h.onSend).not.toHaveBeenCalled();
   });
 });
+
+// @covers FR-01.86
+describe("no system spell check in the field (O-9)", () => {
+  // @covers FR-01.86
+  it("the field turns spell check and auto-correct off", () => {
+    render(<Harness handlers={handlers()} />);
+    const field = screen.getByTestId("chat-input");
+    expect(field.getAttribute("spellcheck")).toBe("false");
+    expect(field.getAttribute("autocorrect")).toBe("off");
+  });
+});

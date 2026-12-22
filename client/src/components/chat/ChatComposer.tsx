@@ -117,6 +117,8 @@ export function ChatComposer({ draft, meta, commands = [], ready, sending, onSen
             aria-label="Message Claude"
             aria-autocomplete="list"
             {...(slash.open ? { "aria-controls": listId, "aria-activedescendant": optionId(listId, slash.active) } : {})}
+            spellCheck={false}
+            autoCorrect="off"
             enterKeyHint={enterSends ? "send" : "enter"}
             onChange={(e) => draft.setText(e.target.value)}
             onKeyDown={onKeyDown}
