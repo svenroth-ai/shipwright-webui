@@ -54,3 +54,51 @@ Server vitest for record, reconnect, idle limit, log lines, version verdict. Bro
 - A session that the user resumed in his own terminal during the restart is not visible to the gates (same accepted risk as "Connect now").
 - Up to the process limit of chats start after a restart, each running the user's hooks; bounded by two at a time and by "alive at shutdown".
 - A crash loop of the server would restart the same chats on every start; the record entry of a chat that fails to start is dropped.
+
+## Internal Plan Review (opus-plan-reviewer)
+- **Ran:** yes
+- **Severity:** high
+- **Summary:** revise; the reconnect is sound in its gates, but a reconnected chat could come back in a wider permission mode and beside a process that still holds the session.
+- **Findings:**
+  - security, high, accepted: permission mode and model are recorded and restored; a missing or invalid mode starts in `default` (H-1).
+  - concurrency, high, accepted: an unattended start is refused while a live process holds the session; the child's pid and start time are recorded (H-2).
+  - completeness, medium, accepted: the record carries a last-alive time; a record older than the idle limit is skipped (M-1).
+  - completeness, medium, declined: retries for refusals that pass by themselves; the operator's criterion says no retry, the quiet wait of up to 30 s covers the common case (M-2).
+  - completeness, medium, accepted: an explicit "Remote Control off" is kept durable and restored (M-3).
+  - concurrency, medium, partly accepted: a file per server port, the age limit and the live-process check; no cross-server registry (M-4).
+  - completeness, medium, accepted: full-state writes, flush at shutdown (M-5).
+  - completeness, medium, accepted: loop guard after three reconnect rounds in ten minutes (M-6).
+  - completeness, medium, disclosed: at the process limit a chat used only from the phone is the first to make room; eviction order is unchanged in this unit and put to the operator (M-7).
+  - low, disclosed: an interrupted turn comes back silently (help text says so; a notice is left for unit 3b); the idle clock restarts with each restart; order when places are short is not by recency.
+  - low, accepted: the help text names the half minute before chats return.
+- **Known limitations:** M-2, M-7 and the three low points above.
+- **Status:** 7 fixed, 4 disclosed, 1 declined
+
+## Internal Architecture Review (architecture-internal-reviewer)
+- **Ran:** yes
+- **Severity:** high
+- **Summary:** build option A; add a live-process check on the session id for the unattended start.
+- **Findings:**
+  - security, high, accepted: refuse the unattended start while a live Claude process holds the session id (read-only check of the CLI's per-process session files), plus an age limit on the record.
+  - completeness, medium, accepted: loop guard for a chat that starts and then takes the server down.
+  - completeness, medium, accepted: the brief wrongly said the wish is kept in the task store; corrected. The task row was not used for the record because the record is per server port, needs no task schema change, and a corrupt file harms nothing else.
+  - completeness, low, declined: a single delayed retry for a temporary refusal (operator's criterion: no retry).
+  - completeness, low, accepted: the Settings help text says an interrupted answer does not continue.
+  - complexity-cost, low, disclosed: each restart restarts the 24 h clock; named in the guard note.
+- **Known limitations:** no retry after a temporary refusal; the idle clock restarts with the server.
+- **Status:** 4 fixed, 1 disclosed, 1 declined
+
+## Architecture Review
+- **Brief:** `.shipwright/planning/iterate/iterate-2026-12-22-chat-stays-reachable/architecture_brief.md`
+- **Verdicts:** glm=approve · openai=revise
+- **Smallest thing that would do (per reviewers):** as proposed (option A): one file written by the chat manager, read once at server start.
+- **Findings:**
+  - glm, low, accepted-and-fixed: record removal sits at the single place where a process end is handled.
+  - glm, low, accepted-and-fixed: the reconnect start is logged distinctly; a loop guard was added on the internal reviewers' advice.
+  - openai, medium, rejected-with-reason: persist only chats with the wish on. The record also has to carry a chat's explicit "off", its permission mode and model, so it keeps every running chat; chats with the wish off are never started by the reconnect.
+- **Reconciliation:** the plan had rejected "start every chat with the wish on" (unbounded processes for tasks nobody uses) and "a host process that survives the restart" (a large change of process ownership; only an in-flight turn is lost). Both external reviewers and the internal reviewer chose option A as well. Decision: option A with the additions above.
+
+## External Plan Review
+- **Verdicts:** glm and openai: findings without a reject.
+- **Accepted and built:** full-state writes with pending reconnect entries kept (openai 1, 2; glm 1); record changes tied to the process instance (openai 3; glm 3); the effective wish and the chat's own choice are stored separately and only a real own choice is restored (openai 4; glm 4); reconnect runs after the port is bound and the chat engine is ready (openai 5); allowlisted reason codes in the reconnect log (openai 6); one line at start with the number of entries read (glm 5).
+- **Disclosed:** chats restarted together reach the idle limit together (glm 6).

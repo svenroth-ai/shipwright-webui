@@ -1,0 +1,109 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-22-chat-stays-reachable",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-22T19:01:41.856672+00:00",
+      "disposition": "closed by reason_code independent-review-follows",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "independent-review-follows"
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": "openrouter",
+      "completed_at": "2026-12-22T19:01:41.315917+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "unstructured",
+      "raw_excerpt": "[glm] ## Review Findings\n\n- **Category: edge-case** — **Severity: medium** — The reconnect drops entries whose start fails, but the spec's own risk section notes a crash loop: if the server crashes at startup because of the reconnects themselves (e.g., a hook hangs or `startForRemote` throws in a way not classified as \"refusal\"), the record has already been trimmed, so the chats are silently lost on the next boot. The write-then-drop ordering matters: remove an entry only after its start *completed and process confirmed alive*, not when the start is merely attempted.\n- **Category: edge-case** — **Severity: medium** — R-1 says the record is removed \"when the server itself ends the process or sees it end.\" Slice 3 says \"every end path except server shutdown.\" The gap: an *abnormal* server shutdown (crash, kill -9) can leave stale entries for chats whose Claude process also died with the server (the process is not detached, so it dies too — that's fine), but also for chats whose process somehow outlived. More practically, after reconnect the old entry must be replaced/refreshed so a second restart doesn't double-start or carry a stale wish flag. Confirm `startForRemote` going through the normal \"process started\" write path overwrites rather than duplicates the entry.\n- **Category: edge-case** — **Severity: medium** — Race between reconnect-at-start and the user's first message to the same chat. If the operator opens the phone and sends a message while the reconnect queue is still working through entries (two at a time can take a while), the message path may start a process for a chat that the queue then also tries. `startForRemote` \"never stops another chat\" and \"never beside a terminal\" — but does it refuse when a process is *already running* for that task? If not, you get two processes on one session. The spec gates cover terminal and task-view state, not \"already running.\"\n- **Category: risk** — **Severity: low** — Slice 4 says \"the chat's own choice is resto […truncated]\n\n[openai] 1. **Category** risk · **Severity** high  \n   **Finding.** The two-at-a-time queue leaves old entries on disk while they wait. If the server dies during recovery, the next boot can restore a chat that never ran during the intervening server lifetime. This exceeds the operator’s authorization to restart only chats that were running when the server went away.  \n   **Suggestion.** Atomically consume the previous run’s snapshot before scheduling reconnects. Keep pending candidates in memory and add them to the current run’s record only after a process starts. Test a second restart while a candidate is still queued.\n\n2. **Category** risk · **Severity** high  \n   **Finding.** A failed removal leaves a stale entry eligible for automatic restart. A user can explicitly stop a chat, see it stop successfully, and have it reappear after a restart if the record write failed. Logging and continuing protects chat availability but leaves restart eligibility unresolved.  \n   **Suggestion.** Define how recovery fails closed when a removal or an opt-out cannot be persisted. Retry the mutation or durably invalidate the snapshot, and make an unresolved persistence failure visible. Test a failed removal followed by restart. If all durable writes are unavailable, document the limit of what can be guaranteed.\n\n3. **Category** edge-case · **Severity** medium  \n   **Finding.** Locking the file serializes writes, but a task ID alone does not establish ownership. While a reconnect waits or awaits startup checks, a message or a manual connection can start the same chat. The reconnect’s refusal cleanup can then delete the live entry, and restoring the old preference can overwrite a newer choice. A delayed exit callback can cause the same deletion after process replacement.  \n   **Suggestion.** Tie record mutations to the process instance that owns the entry. Apply the saved preference within the manager’s serialized startup path, and discard a refused candidate without changing the  […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-22T19:01:40.560577+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-22T19:01:40.820963+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}
