@@ -19,6 +19,7 @@
     "setup status": "read local configuration and prerequisite status without returning credentials",
     "setup init --stdin": "local operator account; stdin.setup contains the selected folders and server settings; create only the previously absent pilot configuration and missing credentials",
     "setup extend --stdin": "local operator account; stdin.setup is {skillRoots: string[], readableProjects: string[]} of absolute local folders, at least one in total; append only the missing folders to the ready managed configuration, keeping every other entry, credential, approval and assistant; adding a synchronised project does not grant an assistant permission to observe it; takes effect when the daemon next starts",
+    "observation codex-session <session> --assistant <id> --stdin": "operator only; stdin.codexSession is {action:inspect} or {action:save-folders,revision,folders} or {action:replay,revision}; inspect one saved Codex session, confirm exact supplemental host folders for its human input, or queue a separate bounded re-review; no file grants",
     "observation history-source <session> --stdin": "operator only; stdin.historySource is {client,project}; verify the exact session within one project under stdin.record readRoots and protectedReadRoots, or use --assistant with saved permissions; returns permitted segment dates without any session text or title",
     "observation watcher-sources --stdin": "operator only; preview source identifiers under explicit stdin.record readRoots and protectedReadRoots without saving any grants",
     "observation sources --stdin": "operator only; list project paths and source identifiers within the configured extraction ceiling, without any session text; optional --assistant <id> uses saved read folders and protected exceptions; --folder <path> checks protection without scanning sessions",
@@ -680,6 +681,99 @@
           "incomplete",
           "claude",
           "codex"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 2
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "observation codex-session"
+          },
+          "session": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "result": {
+                    "type": "string",
+                    "const": "inspected"
+                  },
+                  "revision": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "candidates": {
+                    "maxItems": 32,
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "selected": {
+                    "maxItems": 8,
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "incomplete": {
+                    "type": "boolean"
+                  },
+                  "replayActive": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "result",
+                  "revision",
+                  "candidates",
+                  "selected",
+                  "incomplete",
+                  "replayActive"
+                ],
+                "additionalProperties": {}
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "result": {
+                    "type": "string",
+                    "enum": [
+                      "saved",
+                      "queued"
+                    ]
+                  },
+                  "revision": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "result",
+                  "revision"
+                ],
+                "additionalProperties": {}
+              }
+            ]
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "session"
         ],
         "additionalProperties": {}
       },

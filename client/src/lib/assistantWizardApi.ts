@@ -253,6 +253,16 @@ export async function fetchObservationScope(id: string): Promise<{ rev: number; 
   return json(await call(`${BASE}/${encodeURIComponent(id)}/observation-scope`));
 }
 
+export type CodexSessionControlRequest = { action: "inspect" } | { action: "save-folders"; revision: number; folders: string[] } |
+  { action: "replay"; revision: number };
+export type CodexSessionControlView =
+  { result: "inspected"; revision: number; candidates: string[]; selected: string[]; incomplete: boolean; replayActive: boolean } |
+  { result: "saved" | "queued"; revision: number } | { result: "unsupported" };
+
+export async function controlCodexSession(assistant: string, thread: string, request: CodexSessionControlRequest): Promise<CodexSessionControlView> {
+  return json(await call(`${BASE}/${encodeURIComponent(assistant)}/codex-session/${encodeURIComponent(thread)}`, postJson(request)));
+}
+
 export async function postObservationScope(id: string, rev: number, sources: ObservationSources): Promise<{ saved: true }> {
   return json(await call(`${BASE}/${encodeURIComponent(id)}/observation-scope`, postJson({ rev, sources })));
 }

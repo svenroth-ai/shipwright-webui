@@ -326,6 +326,19 @@ If the assistant needs folder trust, open Claude Code on the host in that
 assistant's own work folder and confirm the known folder. Leadwright retries
 through its ordinary schedule and budget checks.
 
+If a Codex session continued in a different local folder, open **Observation
+access > Recover a Codex session**. Choose a saved individual session with
+**Learn from me** enabled and select **Check this session**. Confirm any exact
+additional working folders you want it to learn from. This allows eligible
+human messages in those folders for the selected session only. It grants no
+file access and includes no assistant replies. Remove and confirm a folder
+to withdraw access. The original project must remain authorised.
+
+Use **Review from the beginning** to request a fresh review of eligible
+messages in that session. Existing learnings and other sources stay in place.
+The usual daemon schedule, budget and approvals apply. **Observation sources**
+shows scan coverage and the number of inputs re-reviewed separately.
+
 Under **What it learned**, choose **Create a skill from learnings** and select
 up to six confirmed personal learnings with available evidence. Claude uses the
 selected rules and learning focus to propose a skill. Each reply and prompt

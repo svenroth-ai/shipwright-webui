@@ -8,7 +8,7 @@ import { requireChartLead } from "./org-chart-lead-guard.js";
 
 const PROBLEMS = ["not_configured", "access_revoked", "unsupported_format", "source_changed", "read_failed", "capacity_reached"] as const;
 const UNKNOWN = { claude: null, codex: null };
-const MAX_STATUS_BYTES = 16 * 1024;
+const MAX_STATUS_BYTES = 32 * 1024;
 const HISTORY_STATES = ["queued", "working", "ready", "incomplete", "unavailable"] as const;
 const MAX_AUDIT_TAIL_BYTES = 256 * 1024;
 
@@ -54,7 +54,16 @@ function historicalSource(value: unknown) {
   return { queued, working, ready, incomplete, unavailable };
 }
 
-function historicalSessions(value: unknown, leadsRoot: string, leadId: string) {
+function coverageOf(value: unknown) {
+  const raw = object(value);
+  if (!raw) return undefined;
+  const { direct, outsideScope, unverified, automatic, excluded } = raw;
+  if ([direct, outsideScope, unverified, automatic, excluded].some((item) =>
+    typeof item !== "number" || !Number.isSafeInteger(item) || item < 0)) return undefined;
+  return { direct, outsideScope, unverified, automatic, excluded };
+}
+
+function historicalSessions(value: unknown, leadsRoot: string, leadId: string, live = false) {
   const report = object(value);
   if (!report || !Array.isArray(report.sessions) || report.sessions.length > 64) return undefined;
   const current = readLeadwrightState(leadsRoot);
@@ -65,20 +74,28 @@ function historicalSessions(value: unknown, leadsRoot: string, leadId: string) {
   const seen = new Set<string>();
   return report.sessions.flatMap((raw: unknown) => {
     const row = object(raw);
-    if (!row || (row.client !== "claude" && row.client !== "codex") ||
+    const client = live ? "codex" : row?.client;
+    if (!row || (client !== "claude" && client !== "codex") ||
         typeof row.id !== "string" || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(row.id) ||
         (row.lastAttemptAt !== null && !timestamp(row.lastAttemptAt))) return [];
-    const state = HISTORY_STATES.find((candidate) => candidate === row.status);
-    const choice = object(sources?.[row.client]);
+    const state = live ? row.problem === null ? "ready" : "incomplete" : HISTORY_STATES.find((candidate) => candidate === row.status);
+    const choice = object(sources?.[client]);
     if (!state || choice?.mode !== "sessions" || !Array.isArray(choice.sessions)) return [];
-    const idField = row.client === "claude" ? "sessionId" : "threadId";
+    const idField = client === "claude" ? "sessionId" : "threadId";
     const selected = choice.sessions.map(object).find((session) => session?.[idField] === row.id);
     const history = object(selected?.history);
-    const key = row.client + ":" + row.id;
-    if (history === null || seen.has(key)) return [];
+    const replay = client === "codex" && object(selected?.replay) !== null && row.replay === true;
+    const key = client + ":" + row.id;
+    if (!selected || (!live && history === null && !replay) || seen.has(key)) return [];
     seen.add(key);
-    const alias = typeof history.alias === "string" ? history.alias : "Session";
-    return [{ client: row.client, label: alias + " · " + row.id.slice(-8), state, lastAttemptAt: row.lastAttemptAt }];
+    const alias = typeof history?.alias === "string" ? history.alias : "Session";
+    const coverage = client === "codex" ? coverageOf(row.coverage) : undefined;
+    const problem = live && PROBLEMS.includes(row.problem as typeof PROBLEMS[number]) ? row.problem : undefined;
+    const reviewed = replay && typeof row.reviewed === "number" && Number.isSafeInteger(row.reviewed) && row.reviewed >= 0 ? row.reviewed : undefined;
+    return [{ key, client, label: alias + " · " + row.id.slice(-8), state, lastAttemptAt: row.lastAttemptAt,
+      ...(coverage === undefined ? {} : { coverage }), ...(problem === undefined ? {} : { problem }),
+      ...(live ? { scanOnly: true } : {}),
+      ...(replay ? { replay: true, active: row.replayActive === true, ...(reviewed === undefined ? {} : { reviewed }) } : {}) }];
   });
 }
 
@@ -121,7 +138,11 @@ async function readObservationStatus(leadsRoot: string, leadId: string) {
     const sources = object(doc?.sources);
     if (doc?.version !== 1 || sources === null) return UNKNOWN;
     const historical = object(doc.historical);
-    const sessions = historicalSessions(doc.historicalSessions, leadsRoot, leadId);
+    const historicalRows = historicalSessions(doc.historicalSessions, leadsRoot, leadId);
+    const liveRows = historicalSessions(doc.codexSessions, leadsRoot, leadId, true);
+    const sessions = historicalRows === undefined && liveRows === undefined ? undefined :
+      [...new Map([...(liveRows ?? []), ...(historicalRows ?? [])].map((row) => [row.key, row])).values()]
+        .map(({ key: _key, ...view }) => view);
     return { claude: source(sources.claude), codex: source(sources.codex), ...(sessions === undefined ? {} : { sessions }), ...(historical === null ? {} : {
       historical: { claude: historicalSource(historical.claude), codex: historicalSource(historical.codex) },
     }) };
