@@ -45,7 +45,10 @@ async function readRegularFileRange(p: string, maxBytes: number, tail: boolean):
     if (link.isSymbolicLink() || link.dev !== st.dev || link.ino !== st.ino) return null;
     const truncated = st.size > BigInt(maxBytes);
     const buf = Buffer.alloc(truncated ? maxBytes : Number(st.size));
-    const { bytesRead } = await fh.read(buf, 0, buf.length, st.size - BigInt(buf.length));
+    const position = Number(st.size - BigInt(buf.length));
+    // Node 20 does not consistently honour a bigint position on FileHandle.read().
+    if (!Number.isSafeInteger(position)) return null;
+    const { bytesRead } = await fh.read(buf, 0, buf.length, position);
     if (tail && bytesRead !== buf.length) return null;
     return { text: buf.subarray(0, bytesRead).toString("utf8"), truncated };
   } catch {
