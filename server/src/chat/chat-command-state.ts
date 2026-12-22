@@ -18,6 +18,8 @@ export class CommandState {
   clearNames: string[] = [...CLEAR_NAMES];
   /** The manager remembers a list Claude gave for the task's folder. */
   onLearned: ((set: CommandSet) => void) | undefined;
+  /** Called once when an answer to our `initialize` request arrives (a start without a message waits for it, chat-remote-start.ts). */
+  onAnswered: (() => void) | undefined;
   /** The folder's current remembered list: a session without a list of its own reports it on its next snapshot (E-6). */
   recall: (() => CommandSet | undefined) | undefined;
   /** True once Claude itself gave this session a valid list (an empty one included): the folder memory no longer overrides it. */
@@ -44,6 +46,7 @@ export class CommandState {
     const at = this.asked.get(requestId);
     if (at === undefined) return "none";
     this.asked.delete(requestId);
+    this.onAnswered?.();
     return this.now() - at <= INITIALIZE_WINDOW_MS ? "ok" : "late";
   }
 

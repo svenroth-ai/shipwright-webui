@@ -11,7 +11,7 @@ const answer = (status: number, body: unknown) => vi.fn(async () => new Response
 describe("wire wrappers", () => {
   it("GET reads the view, never an address, and computes on when the server sent none", async () => { // @covers FR-01.86
     vi.stubGlobal("fetch", answer(200, { state: "connected", url: "https://evil.example/x", canSwitch: true, mayBeLive: false, pending: true, own: true }));
-    expect(await fetchChatRemote("t 1")).toEqual({ state: "connected", canSwitch: true, mayBeLive: false, on: true, pending: true, own: true });
+    expect(await fetchChatRemote("t 1")).toEqual({ state: "connected", canSwitch: true, mayBeLive: false, on: true, pending: true, own: true, canConnect: false });
     expect((fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[0]?.[0]).toBe("/api/chat/t%201/remote");
   });
 

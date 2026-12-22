@@ -42,7 +42,7 @@ const MAX_BODY = 9 * 1024 * 1024; // 8 MiB image + multipart envelope, as the te
 export function createChatRoutes(d: ChatRoutesDeps) {
   return (app: Hono): Hono => {
     app.use("/api/chat/*", d.guard);
-    mountRemoteRoutes(app, { remote: d.manager.remote, deps: d.deps });
+    mountRemoteRoutes(app, { remote: d.manager.remote, deps: d.deps, start: (id) => d.manager.startForRemote(id), canConnect: (id) => d.manager.canConnect(id) });
     mountImageRoute(app, d.deps);
 
     app.get(

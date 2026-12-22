@@ -8,9 +8,6 @@
  * A start registers its `starting` entry before its first await and re-checks the
  * pty state synchronously right before the spawn (the two race windows of E-6).
  */
-import { mkdirSync } from "node:fs";
-
-import { buildChatArgv, planOf } from "./chat-argv.js";
 import { checkStart, type StartPlan } from "./chat-checks.js";
 import { endText } from "./chat-end-text.js";
 import { CommandMemory } from "./chat-command-memory.js";
@@ -18,21 +15,23 @@ import { taskImageOk } from "./chat-image-check.js";
 import { EndedHints } from "./chat-ended-hint.js";
 import { isLiveEntry, newEntry, writeLine, type Entry } from "./chat-manager-entry.js";
 import { finishStart } from "./chat-manager-start.js";
+import { launchChild } from "./chat-manager-launch.js";
+import { startForRemote } from "./chat-remote-start.js";
 import { ChatRemote } from "./chat-remote.js";
 import { OwnExitLedger } from "./chat-own-exit.js";
 import type { ChatDeps } from "./chat-deps.js";
 import { parseCliLine } from "./chat-protocol.js";
-import { ChatProcess } from "./chat-process.js";
 import { IdleReaper, killEntry } from "./chat-reaper.js";
-import { makeRoom } from "./chat-room.js";
+import { makeRoom, requireRoom } from "./chat-room.js";
 import { takenReasonOf } from "./chat-facts.js";
 import { ChatSession, type FrameListener } from "./chat-session.js";
 import { settingAllowsChat, taskViewOf } from "./task-view.js";
-import { isHandingOver } from "./handover-set.js";
-import { ChatRefusal, type ChatEndReason, type ChatMode, type ChatClientFrame } from "./chat-types.js";
+import { ChatRefusal, type ChatEndReason, type ChatClientFrame } from "./chat-types.js";
 import { redactAddresses } from "./chat-redact.js";
 import { handleClientFrame } from "./chat-frames.js";
 import { runServerStart, type ServerStartResult } from "./chat-server-start.js";
+
+interface StartOpts { evict?: boolean; needsConversation?: boolean }
 
 export class ChatManager {
   private readonly entries = new Map<string, Entry>();
@@ -159,15 +158,29 @@ export class ChatManager {
     }, text);
   }
 
-  /** Single-flight start: a second caller waits for the first (AC-2). */
-  private async ensureProcess(e: Entry): Promise<void> {
+  /** Start without a message for Remote Control, on an explicit act only: never ends another chat, needs an earlier conversation (chat-remote-start.ts). */
+  async startForRemote(taskId: string): Promise<boolean> {
+    const e = this.entry(taskId);
+    if (!this.isLive(taskId) && !(await this.canConnect(taskId))) { this.dropIfIdle(e); return false; } // checked before anything is registered; start() checks again
+    return startForRemote({ entry: e, ensure: () => this.ensureProcess(e, { evict: false, needsConversation: true }), tidy: () => this.dropIfIdle(e) });
+  }
+
+  /** Whether "Connect now" makes sense: no process, none starting, and an earlier conversation exists. Creates no entry. */
+  async canConnect(taskId: string): Promise<boolean> {
+    if (this.isLive(taskId)) return false;
+    try { return (await checkStart(this.deps, taskId, await this.ownExit.fingerprint(taskId))).sessionExists; } catch { return false; }
+  }
+
+  /** Single-flight start: a second caller waits for the first (AC-2). `evict: false` never ends another chat for the place. */
+  private async ensureProcess(e: Entry, opts: StartOpts = {}): Promise<void> {
     if (e.proc && !e.proc.hasExited) return;
     if (!e.starting) {
       // At the limit one resting chat ends or this start is refused; no await between that and the registration below (E-1).
-      makeRoom(this.entries.values(), e.taskId, this.deps.maxProcesses, (id) => this.endTask(id, "made_room"));
+      if (opts.evict === false) requireRoom(this.entries.values(), e.taskId, this.deps.maxProcesses);
+      else makeRoom(this.entries.values(), e.taskId, this.deps.maxProcesses, (id) => this.endTask(id, "made_room"));
       // Registered before `start` runs a single line, so isLive is already true (race window 1, E-6).
       e.cancelled = false;
-      e.starting = Promise.resolve().then(() => this.start(e)).finally(() => {
+      e.starting = Promise.resolve().then(() => this.start(e, opts)).finally(() => {
         e.starting = null;
         // The entry stayed registered while the start was awaiting; if the task was ended meanwhile it goes now.
         if (e.discardOnExit && !(e.proc && !e.proc.hasExited) && this.entries.get(e.taskId) === e) this.discard(e);
@@ -176,7 +189,7 @@ export class ChatManager {
     await e.starting;
   }
 
-  private async start(e: Entry): Promise<void> {
+  private async start(e: Entry, opts: StartOpts = {}): Promise<void> {
     await e.history.pending; // the session file is only read, and the read is over before a child exists (AC-6)
     const wasEnded = e.session.isEnded;
     const priorReason = e.session.meta().endedReason;
@@ -187,11 +200,12 @@ export class ChatManager {
       if (wasEnded) e.session.revive("starting");
       else e.session.setStatus("starting");
       plan = await checkStart(this.deps, e.taskId, await this.ownExit.fingerprint(e.taskId));
+      if (opts.needsConversation && !plan.sessionExists) throw new ChatRefusal("no_conversation", "there is no earlier conversation to resume");
       // The setting is read once more directly before the spawn: it may have been switched off while the checks awaited (AC-13).
       const setting = await this.deps.taskView().catch(() => undefined);
       if (!settingAllowsChat(setting)) throw new ChatRefusal("chat_disabled", "chat is switched off in the settings");
       if (taskViewOf(setting, this.deps.getTask(e.taskId)) !== "chat") throw new ChatRefusal("task_view_terminal", "this task is switched to the terminal");
-      this.launch(e, plan);
+      launchChild({ deps: this.deps, remote: this.remote, hints: this.hints, onLine: (x, l) => this.onLine(x, l), onExit: (x, i) => this.onExit(x, i), onFault: (x, er) => this.onFault(x, er) }, e, plan);
     } catch (err) {
       if (!e.proc || e.proc.hasExited) {
         if (wasEnded) e.session.end(priorReason ?? "process_ended");
@@ -203,43 +217,10 @@ export class ChatManager {
     await finishStart(e, plan, { markLaunched: (id) => this.deps.markLaunched(id), ensureReaper: () => this.reaper.ensure(), kill: (x) => this.kill(x) });
   }
 
-  /** The synchronous tail of a start: re-check the cancel flag, the task and the pty state right before the spawn (E-6), then spawn. */
-  private launch(e: Entry, plan: StartPlan): void {
-    const { pty } = this.deps;
-    if (e.cancelled) throw new ChatRefusal("start_cancelled", "the chat was ended while it was starting");
-    if (isHandingOver(e.taskId)) throw new ChatRefusal("view_switching", "this task is being switched between chat and terminal"); // a handover began after checkStart
-    const current = this.deps.getTask(e.taskId);
-    if (!current) throw new ChatRefusal("task_not_found");
-    if (current.state === "done") throw new ChatRefusal("task_done", "a closed task has no chat; reopen it first");
-    if (pty.has(e.taskId) || pty.stoppingSince(e.taskId) !== null) throw new ChatRefusal("terminal_session_running");
-    let proc: ChatProcess;
-    try {
-      const { dir, central } = this.deps.pastesDir(plan.task);
-      if (central) mkdirSync(dir, { recursive: true });
-      const meta = e.session.meta();
-      const argv = [...plan.cli.prefix, ...buildChatArgv({ task: plan.task, sessionExists: plan.sessionExists, mode: (meta.mode ?? plan.defaultMode ?? "default") as ChatMode, model: meta.model, extraAddDirs: central ? [dir] : [] })];
-      proc = new ChatProcess(this.deps.spawn, plan.cli.file, argv, { cwd: plan.cwd, env: this.deps.env() }, {
-        onLine: (line) => this.onLine(e, line),
-        onOversize: (bytes) => e.session.noteUnknown("line over the size limit", `${bytes} bytes`),
-        onExit: (info) => this.onExit(e, info),
-        onFault: (err) => this.onFault(e, err),
-      });
-    } catch (err) {
-      throw new ChatRefusal("spawn_failed", String((err as Error).message ?? err).slice(0, 200));
-    }
-    e.proc = proc;
-    this.hints.forget(e.taskId);
-    try { proc.write(e.session.requestCommands()); } catch { e.session.cancelCommands(); /* a dead child shows on the first message; the list is only a convenience (E-1) */ }
-    this.remote.attach(e.taskId, (l) => proc.write(l)); // an effective wish switches Remote Control on right after the spawn (R-3)
-    e.freshSpawn = planOf(plan.task, plan.sessionExists) === "fresh"; // a fork resumes the parent's history: no start text goes in
-    e.kills = 0; // the cap is per child
-    e.killNoticed = false;
-  }
-
   private onLine(e: Entry, line: string): void {
-    e.lastActivity = this.deps.now();
     const ev = parseCliLine(line);
-    if (this.remote.handle(e.taskId, ev)) return; // Remote Control's lines never reach the reducer (R-3)
+    if (this.remote.handle(e.taskId, ev)) return; // Remote Control's lines never reach the reducer, and never count as activity (R-3, R-5)
+    e.lastActivity = this.deps.now();
     const signal = e.session.feed(ev);
     if (signal) {
       e.session.end(signal.fatal, signal.detail);

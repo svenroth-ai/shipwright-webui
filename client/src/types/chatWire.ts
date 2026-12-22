@@ -185,6 +185,7 @@ export const CHAT_ERROR_CODES = [
   "too_many_frames",
   "session_clear_refused",
   "usage_credits_refused",
+  "no_conversation",
   "task_view_terminal",
   "view_switching",
   "chat_view",
