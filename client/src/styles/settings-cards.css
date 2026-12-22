@@ -40,8 +40,10 @@ html:not([data-width="compact"]) .settings-row--inline select { width: auto !imp
   .settings-surface .sw-switch-row:has(> input.sw-switch) { flex-direction: row-reverse; justify-content: space-between; }
 }
 /* a card too narrow to hold a LONG select beside its label (a tablet beside the navigation): it goes under the text, full width, so its value shows whole; short selects stay at the right */
-/* a card too narrow even for a short select beside its label (a medium window with the navigation): every inline row stacks */
-@container settings-card (max-width: 400px) {
+/* a card too narrow even for a short select beside its label (a medium window with the navigation): every inline row stacks.
+   380px, not 400px: at 820px beside the navigation the card content is 404px, and the reserved scrollbar gutter above takes
+   10px (Chromium overlay-less default) or 17px (a classic Windows scrollbar) from it, leaving 394px or 387px, which must stay inline. */
+@container settings-card (max-width: 380px) {
   html:not([data-width="compact"]) .settings-row--inline { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
   html:not([data-width="compact"]) .settings-row--inline > .settings-ctl { order: 2; justify-self: stretch; }
   html:not([data-width="compact"]) .settings-row--inline > [data-settings-help] { order: 3; }

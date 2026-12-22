@@ -75,6 +75,10 @@ describe("B2 setting cards", () => {
   it("the title has its own header row with a hairline", () => {
     expect(css).toMatch(/\.settings-card > h2\s*\{[^}]*border-bottom: 1px solid var\(--color-border\)/);
   });
+  // @covers FR-01.38
+  it("inline rows stack only below 380px, so the reserved scrollbar gutter (10-17px of a 404px card) does not flip them", () => {
+    expect(css).toMatch(/@container settings-card \(max-width: 380px\)\s*\{[^}]*\.settings-row--inline \{ display: flex/);
+  });
 });
 
 describe("the settings body keeps its width when a section is tall enough to scroll", () => {
