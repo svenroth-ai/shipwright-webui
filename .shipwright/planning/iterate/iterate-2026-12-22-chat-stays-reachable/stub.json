@@ -1,0 +1,7 @@
+{
+ "run_id": "iterate-2026-12-22-chat-stays-reachable",
+ "goal": "After a restart of the Command Center the chats that were running with Remote Control on connect again by themselves; a chat stays open 24 hours; the server log tells when and why a chat process started and ended; a newer Claude Code version no longer starts with a warning.",
+ "reason": "The operator works from the phone: a restart for a deploy cut every phone session until he wrote at the computer, the log could not tell why, and the version notice read as an error.",
+ "ref": ".shipwright/planning/iterate/2026-12-22-chat-stays-reachable.md",
+ "ac_decision": ".shipwright/planning/iterate/iterate-2026-12-22-chat-stays-reachable/ac-decided.json"
+}
