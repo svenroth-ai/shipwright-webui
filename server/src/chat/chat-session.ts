@@ -237,7 +237,7 @@ export class ChatSession {
     return encodeInterrupt(id);
   }
 
-  static checkMode(mode: string): ChatMode { return checkMode(mode); } static checkModel(model: string): string { return checkModel(model); } // chat-value-check.ts
+  static checkMode(mode: string): ChatMode { return checkMode(mode); } static checkModel(model: string): string { return checkModel(model); } dropModel(): void { this.model = null; } // chat-value-check.ts; dropModel: a remembered model the CLI no longer offers
   setMode(raw: string): string {
     const mode = ChatSession.checkMode(raw);
     this.assertLive();

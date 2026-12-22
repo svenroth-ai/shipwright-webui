@@ -2,7 +2,7 @@
  * chat-image-route.ts — GET /api/chat/:taskId/image/:name: a sent image again after a reload (FR-01.86, unit 3a, E-1, E-2, R-7..R-9).
  *
  * What holds, each alone: the strict file name `savePastedImage` writes (PASTED_IMAGE_NAME), the realpath folder guard against the
- * pastes folder of THIS task's project (`imageInPastes`), a regular file read through ONE handle (size cap and magic bytes come from
+ * pastes folder of THIS task's project (`resolveInPastes`), a regular file read through ONE handle (size cap and magic bytes come from
  * that handle), and one answer, 404 without a body, for every refusal, so the route never tells which names exist. The type of the
  * answer comes from the magic bytes, never from the name.
  *
@@ -14,14 +14,13 @@
  * Sec-Fetch-Site either. `imageReadVerdict` keeps the other halves (no trusted-any-origin policy, the chat setting) and instead
  * refuses a PRESENT Sec-Fetch-Site that is not same-origin or none; the answer carries Cross-Origin-Resource-Policy: same-origin.
  */
-import { realpathSync } from "node:fs";
 import { open } from "node:fs/promises";
 import path from "node:path";
 
 import type { Context, Hono } from "hono";
 
 import { MAX_IMAGE_BYTES, PASTED_IMAGE_NAME, sniffImageKind, type ImageKind } from "../terminal/image-paste.js";
-import { imageInPastes } from "./chat-image-check.js";
+import { resolveInPastes } from "./chat-image-check.js";
 import type { ChatDeps } from "./chat-deps.js";
 
 const MIME: Record<ImageKind, string> = { png: "image/png", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif" };
@@ -47,9 +46,9 @@ export function mountImageRoute(app: Hono, deps: Pick<ChatDeps, "getTask" | "pas
     if (!task) return notFound(c);
     try {
       const dir = deps.pastesDir(task).dir;
-      const candidate = path.join(dir, name);
-      if (!imageInPastes(dir, candidate)) return notFound(c);
-      const handle = await open(realpathSync(candidate), "r");
+      const resolved = resolveInPastes(dir, path.join(dir, name)); // resolved ONCE: the handle opens exactly this path, the file is checked on the handle
+      if (resolved === null) return notFound(c);
+      const handle = await open(resolved, "r");
       try {
         const st = await handle.stat();
         if (!st.isFile() || st.size > MAX_IMAGE_BYTES) return notFound(c);

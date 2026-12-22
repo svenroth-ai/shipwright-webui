@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { CHAT_MODES } from "../../types/chatWire";
-import { MODE_OPTIONS, MODEL_OPTIONS, modeLabel, modeShort, modelChecked, modelLabel, modelOptionLabel, modelOptions, modelShort, pillLabel } from "./chatModelMode";
+import { MODE_OPTIONS, MODEL_OPTIONS, modeLabel, modeShort, modelChecked, modelLabel, modelOptionLabel, modelOptions, modelShort, pillLabel, pillModel } from "./chatModelMode";
 
 describe("model and mode tables", () => {
   // @covers FR-01.86
@@ -99,5 +99,34 @@ describe("the menu and the pill come from the CLI's list (O-3, O-6)", () => {
     expect(modelChecked("claude-fable-5-2", opts[2]!, opts)).toBe(true);
     expect(modelChecked("claude-fable-5-2", opts[0]!, opts)).toBe(false);
     expect(modelChecked("something-else", opts[0]!, opts)).toBe(true);
+  });
+});
+
+describe("exactly one entry is checked and the short label reads the id (fix round 1)", () => {
+  const two = [{ value: "default", model: "claude-sonnet-5-5" }, { value: "sonnet", model: "claude-sonnet-5-5" }, { value: "sonnet[1m]", model: "claude-sonnet-5-5[1m]" }];
+  const checkedCount = (model: string | null, models = two) => { const o = modelOptions(models); return o.filter((x) => modelChecked(model, x, o)).map((x) => x.value); };
+
+  // @covers FR-01.86
+  it("sonnet and sonnet[1m] never both check; the exact alias, then the exact resolved id, then one deterministic match", () => {
+    expect(checkedCount("sonnet")).toEqual(["sonnet"]);
+    expect(checkedCount("sonnet[1m]")).toEqual(["sonnet[1m]"]);
+    expect(checkedCount("claude-sonnet-5-5[1m]")).toEqual(["sonnet[1m]"]);
+    expect(checkedCount("claude-sonnet-5-5")).toEqual(["sonnet"]);
+    expect(checkedCount("totally-else")).toEqual([null]);
+    expect(checkedCount(null)).toEqual([null]);
+  });
+
+  // @covers FR-01.86
+  it("two aliases that resolve to the same id check one entry only", () => {
+    const same = [{ value: "a", model: "claude-opus-5-5" }, { value: "b", model: "claude-opus-5-5" }];
+    expect(checkedCount("claude-opus-5-5", same)).toEqual(["a"]);
+  });
+
+  // @covers FR-01.86
+  it("the pill's short label comes from the model id Default stands for, so it is the family and not a cut label", () => {
+    const list = [{ value: "default", model: "claude-opus-5-5", name: "Opus 5.5 with a very long display name" }];
+    expect(pillModel(null, list)).toBe("claude-opus-5-5");
+    expect(modelShort(pillModel(null, list))).toBe("Opus");
+    expect(modelShort(pillModel(null, undefined))).toBe("Default");
   });
 });

@@ -3,9 +3,10 @@
  * AC-13, E-1, E-6, E-7): stored start values, one status on a resume, a bounded
  * kill retry, the setting re-read before the spawn, ping / pong.
  */
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { initLine, resultLine } from "./chat-fake-child.js";
+import { forgetModels, rememberModels } from "./chat-known-models.js";
 import { parseClientFrame } from "./chat-frame-parse.js";
 import { ChatManager } from "./chat-manager.js";
 import { harness, sendAs } from "./chat-test-deps.js";
@@ -21,6 +22,7 @@ function setup() {
 }
 
 describe("mode and model before a process exists (AC-13, E-6)", () => {
+  afterEach(forgetModels);
   it("are stored, announced as a status frame and used by the start", async () => { // @covers FR-01.86
     const { h, mgr, frames } = setup();
     expect(await sendAs(mgr, "t1", { type: "set_mode", mode: "plan" })).toBeNull();

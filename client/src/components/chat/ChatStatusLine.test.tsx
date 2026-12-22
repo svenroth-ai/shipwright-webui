@@ -94,6 +94,20 @@ describe("the status line in the feed", () => {
   });
 
   // @covers FR-01.86
+  it("a queued message after the running group causes no double display: the group stays out of the feed by its own state (fix round 1)", () => {
+    const queued: ChatItem = { kind: "user", id: "q", text: "next", ts: 2, queued: true };
+    render(feed([user, bash(), queued], { turnStartedAt: 99_000 }));
+    expect(screen.queryByTestId("chat-activity")).toBeNull();
+    expect(screen.getAllByText(/npm test/)).toHaveLength(1);
+  });
+
+  // @covers FR-01.86
+  it("a finished group is never hidden, even as the last row of a running turn", () => {
+    render(feed([user, bash("done")], { running: true }));
+    expect(screen.getByTestId("chat-activity")).toBeInTheDocument();
+  });
+
+  // @covers FR-01.86
   it("the finished group appears in the feed once the turn is done and the block paints nothing (O-8)", () => {
     render(feed([user, bash("done")], { running: false }));
     expect(screen.getByTestId("chat-activity")).toBeInTheDocument();

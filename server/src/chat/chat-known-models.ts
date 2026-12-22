@@ -28,3 +28,8 @@ export function isOfferedModel(value: string): boolean {
   const names = known.length > 0 ? known.filter((m) => m.value !== "default").map((m) => m.value) : FALLBACK;
   return names.includes(value);
 }
+
+/** May a REMEMBERED model reach `--model` at spawn? Any alias or resolved id the CLI listed; with no list known, what was stored stays (it was shape-checked, or the CLI confirmed it). */
+export function survivesSpawn(value: string): boolean {
+  return known.length === 0 || known.some((m) => m.value === value || m.model === value);
+}

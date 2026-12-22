@@ -10,7 +10,7 @@ import { Check } from "lucide-react";
 import { useChatAppearanceValue } from "../../hooks/useChatAppearance";
 import { menuLayer } from "../../lib/menuLayer";
 import type { ChatMeta, ChatMode } from "../../types/chatWire";
-import { MODE_OPTIONS, hasLiveProcess, modeLabel, modeShort, modelChecked, modelOptionLabel, modelOptions, modelShort, pillLabel } from "./chatModelMode";
+import { MODE_OPTIONS, hasLiveProcess, modeLabel, modeShort, modelChecked, modelOptionLabel, modelOptions, modelShort, pillLabel, pillModel } from "./chatModelMode";
 
 interface Props {
   meta: ChatMeta | null;
@@ -33,7 +33,7 @@ export function ChatChips({ meta, disabled, onModel, onMode }: Props) {
       <DropdownMenu.Root modal={false}>
         <DropdownMenu.Trigger asChild>
           <button type="button" className="chat-chip" disabled={disabled} aria-label={`Model: ${pill}`} data-testid="chat-chip-model">
-            <span className="chat-chip-full">{pill}</span><span className="chat-chip-short" aria-hidden="true">{model === null || model === "" ? modelShort(pill === "Default" ? null : pill) : modelShort(model)}</span>
+            <span className="chat-chip-full">{pill}</span><span className="chat-chip-short" aria-hidden="true">{modelShort(pillModel(model, meta?.models))}</span>
           </button>
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal container={menuLayer()}>

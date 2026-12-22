@@ -23,27 +23,42 @@ export interface RemoteStartPorts {
 export async function startForRemote(p: RemoteStartPorts): Promise<boolean> {
   const e = p.entry;
   const had = e.proc !== null && !e.proc.hasExited;
+  // Armed BEFORE the spawn writes `initialize`: an answer that beats `ensure()` is not lost (it only counts while the chat is starting).
+  const settling = had ? null : armSettle(e);
   try {
     await p.ensure();
   } catch {
+    settling?.cancel();
     p.tidy();
     return false;
   }
-  if (!had) settleWhenAnswered(e);
+  settling?.bind(e.proc);
   return true;
 }
 
 /** After a start without a message `system/init` never comes: the chat is resting (idle) once `initialize` is answered, or after the fallback. */
-function settleWhenAnswered(e: Entry): void {
-  let done = false;
-  const settle = (): void => {
-    if (done) return;
-    done = true;
+function armSettle(e: Entry): { bind(child: Entry["proc"]): void; cancel(): void } {
+  let child: Entry["proc"] = null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const cancel = (): void => {
     clearTimeout(timer);
-    e.session.cmds.onAnswered = undefined;
-    if (e.proc !== null && !e.proc.hasExited && e.session.meta().status === "starting" && e.session.isEmpty) e.session.setStatus("idle");
+    if (e.session.cmds.onAnswered === settle) e.session.cmds.onAnswered = undefined;
   };
-  const timer = setTimeout(settle, SETTLE_FALLBACK_MS);
-  timer.unref?.();
+  const settle = (): void => {
+    cancel();
+    if (child !== null && e.proc !== child) return; // another child has taken over
+    if (e.proc !== null && e.proc.hasExited) return;
+    if (e.session.meta().status === "starting" && e.session.isEmpty) e.session.setStatus("idle");
+  };
   e.session.cmds.onAnswered = settle;
+  return {
+    cancel,
+    bind(c) {
+      child = c;
+      if (e.session.cmds.onAnswered !== settle) return; // already answered
+      if (c === null || c.hasExited) { cancel(); return; }
+      timer = setTimeout(settle, SETTLE_FALLBACK_MS);
+      timer.unref?.();
+    },
+  };
 }

@@ -2,7 +2,7 @@
  * chat-image-route.test.ts — GET /api/chat/:taskId/image/:name (FR-01.86 unit 3a: E-1, E-2, R-7, R-8, R-9).
  * Every refusal of the file is one 404 with no body; the origin half is replaced by the Sec-Fetch-Site rule.
  */
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync, ftruncateSync, openSync, closeSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync, ftruncateSync, openSync, closeSync, rmSync, realpathSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import type { TrustedOriginPolicy } from "../lib/resolveTrustedOrigins.js";
 import { MAX_IMAGE_BYTES, PASTED_IMAGE_NAME, PASTES_DIR, savePastedImage } from "../terminal/image-paste.js";
-import { imageInPastes } from "./chat-image-check.js";
+import { imageInPastes, resolveInPastes } from "./chat-image-check.js";
 import { createChatGuard } from "./chat-guard.js";
 import { mountImageRoute } from "./chat-image-route.js";
 import { harness } from "./chat-test-deps.js";
@@ -44,6 +44,15 @@ function setup(view: "chat" | "terminal" | undefined = "chat", mode: TrustedOrig
 const expectRefused404 = async (res: Response) => { expect(res.status).toBe(404); expect(await res.text()).toBe(""); };
 
 describe("the image read route", () => {
+  // @covers FR-01.86
+  it("the folder check hands back the one resolved path that is then opened, and null outside the folder", () => {
+    const { dir } = setup();
+    writeFileSync(path.join(dir, NAME), PNG);
+    expect(resolveInPastes(dir, path.join(dir, NAME))).toBe(realpathSync(path.join(dir, NAME)));
+    expect(resolveInPastes(dir, path.join(dir, "..", NAME))).toBeNull();
+    expect(resolveInPastes(dir, dir)).toBeNull();
+  });
+
   // @covers FR-01.86
   it("serves a pasted image with the type from its bytes and the safe headers", async () => {
     const { dir, get } = setup();

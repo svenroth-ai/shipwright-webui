@@ -64,12 +64,20 @@ export function modelLabel(model: string | null): string {
   return `${name} ${m[2] === undefined ? m[1] : `${m[1]}.${m[2]}`}`;
 }
 
-const matches = (model: string, o: ModelOption): boolean => o.value !== null && (model.toLowerCase().includes(o.value.toLowerCase()) || (o.model !== undefined && model === o.model));
+/** The ONE entry that stands for the confirmed model: the exact alias, else the exact resolved id, else the longest alias the id contains, else none (Default). */
+function checkedOption(model: string | null, options: ModelOption[]): ModelOption | undefined {
+  if (model === null || model === "") return undefined;
+  const real = options.filter((o) => o.value !== null);
+  const lower = model.toLowerCase();
+  return real.find((o) => o.value === model)
+    ?? real.find((o) => o.model !== undefined && o.model === model)
+    ?? real.filter((o) => lower.includes(o.value!.toLowerCase())).sort((a, b) => b.value!.length - a.value!.length)[0];
+}
 
-/** Which option is checked in the menu for the confirmed model. */
+/** Which option is checked in the menu for the confirmed model: exactly one. */
 export function modelChecked(model: string | null, option: ModelOption, options: ModelOption[] = MODEL_OPTIONS): boolean {
-  if (option.value === null) return model === null || model === "" || !options.some((o) => matches(model, o));
-  return model !== null && matches(model, option);
+  const hit = checkedOption(model, options);
+  return hit === undefined ? option.value === null : hit.value === option.value;
 }
 
 /** The menu: Default first, then the CLI's own models in the CLI's order (its display name when it sent one, else the label read from the id); the fixed four until the CLI listed any. */
@@ -77,6 +85,12 @@ export function modelOptions(models: ChatModelChoice[] | undefined): ModelOption
   const listed = (models ?? []).filter((m) => m.value !== "default");
   if (listed.length === 0) return MODEL_OPTIONS;
   return [MODEL_OPTIONS[0]!, ...listed.map((m) => ({ value: m.value, label: m.name ?? modelLabel(m.model), model: m.model }))];
+}
+
+/** The model id the pill stands for: the chat's own (an alias resolved through the list), else what Default stands for, else none. */
+export function pillModel(model: string | null, models: ChatModelChoice[] | undefined): string | null {
+  if (model !== null && model !== "") return models?.find((m) => m.value === model)?.model ?? model;
+  return models?.find((m) => m.value === "default")?.model ?? null;
 }
 
 /** The pill's words: the chat's own model (an alias the CLI listed reads as its entry), else the model "Default" stands for once the CLI said it, else "Default". */

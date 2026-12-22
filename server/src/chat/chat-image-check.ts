@@ -15,11 +15,21 @@ export function taskImageOk(deps: Pick<ChatDeps, "getTask" | "pastesDir">, taskI
   return task !== undefined && imageInPastes(deps.pastesDir(task).dir, p);
 }
 
-export function imageInPastes(pastesDir: string, p: string): boolean {
-  if (!path.isAbsolute(p) || p.includes("\0")) return false;
+/** The resolved path of `p` when it lies inside the REAL pastes folder (and is not the folder itself), else null. Resolved once: a reader opens exactly this path and checks the file on its own handle. */
+export function resolveInPastes(pastesDir: string, p: string): string | null {
+  if (!path.isAbsolute(p) || p.includes("\0")) return null;
   try {
     const guard = realPathGuard(pastesDir, p);
-    return guard.ok && guard.absolute !== realpathSync(pastesDir) && statSync(guard.absolute).isFile();
+    return guard.ok && guard.absolute !== realpathSync(pastesDir) ? guard.absolute : null;
+  } catch {
+    return null;
+  }
+}
+
+export function imageInPastes(pastesDir: string, p: string): boolean {
+  const resolved = resolveInPastes(pastesDir, p);
+  try {
+    return resolved !== null && statSync(resolved).isFile();
   } catch {
     return false;
   }

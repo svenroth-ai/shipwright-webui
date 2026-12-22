@@ -19,6 +19,7 @@ import { ChatActivity } from "./ChatActivity";
 import { ChatPlanCard } from "./ChatPlanCard";
 import { ChatQuestionCard } from "./ChatQuestionCard";
 import { ChatRemoteLabel } from "./ChatRemoteLabel";
+import { groupInfo } from "./chatToolSummary";
 import { ChatLiveBlock } from "./ChatLiveBlock";
 import { ChatText } from "./ChatText";
 import { buildFeed, type FeedRow } from "./chatGroups";
@@ -116,12 +117,12 @@ function UserBubble({ item, previews }: { item: User; previews: ImagePreviews })
   );
 }
 
-function Row({ row, last, running, ready, previews, onAnswer, onPlan }: { row: FeedRow; last: boolean } & Omit<Props, "items" | "active" | "emptyHint" | "activity" | "background" | "compacting" | "turnStartedAt" | "clockSkew">) {
+function Row({ row, running, ready, previews, onAnswer, onPlan }: { row: FeedRow } & Omit<Props, "items" | "active" | "emptyHint" | "activity" | "background" | "compacting" | "turnStartedAt" | "clockSkew">) {
   switch (row.type) {
     case "user": return <UserBubble item={row.item} previews={previews} />;
     case "text": return <div className="chat-row chat-row-text"><ChatText text={row.item.text} done={row.item.done} /></div>;
     case "notice": return <div className="chat-notice-line" data-level={row.item.level} data-testid="chat-feed-notice">{row.item.text}</div>;
-    case "activity": return <ChatActivity items={row.items} live={running && last} />;
+    case "activity": return <ChatActivity items={row.items} live={running} />;
     case "question": return <div className="chat-row"><ChatQuestionCard item={row.item} ready={ready} onAnswer={onAnswer} /></div>;
     case "plan": return <div className="chat-row"><ChatPlanCard item={row.item} ready={ready} onDecide={onPlan} /></div>;
   }
@@ -174,9 +175,9 @@ export function ChatFeed({ items, running, ready, active, place, livePlace, empt
       <div ref={scroller} className="chat-feed [&>*]:shrink-0" data-testid="chat-feed" tabIndex={0} aria-label="Conversation">
         <div className="chat-column" data-testid="chat-column">
           {rows.length === 0 && <p className="chat-empty" data-testid="chat-empty">{emptyHint ?? "Ask Claude anything about this task."}</p>}
-          {rows.map((r, i) => (r.type === "activity" && running && i === rows.length - 1) ? null : ( /* the running group is shown in the live block only (O-8) */
+          {rows.map((r) => (r.type === "activity" && groupInfo(r.items, running).running) ? null : ( /* the running group is shown in the live block only (O-8) */
             <div key={r.key} data-row-key={r.key}>
-              <Row row={r} last={i === rows.length - 1} running={running} ready={ready} previews={previews} onAnswer={onAnswer} onPlan={onPlan} />
+              <Row row={r} running={running} ready={ready} previews={previews} onAnswer={onAnswer} onPlan={onPlan} />
             </div>
           ))}
         </div>
