@@ -5,7 +5,7 @@
  */
 import { test, expect, type Page } from "@playwright/test";
 
-import { idle, serverBase, withChatTask } from "../helpers/chat-task";
+import { idle, say, serverBase, withChatTask } from "../helpers/chat-task";
 
 const phone = () => test.info().project.name === "mobile-chromium";
 const open = async (page: Page, taskId: string) => {
@@ -48,6 +48,30 @@ test.describe("chat controls on touch", () => {
         expect(await hit(page, field.x + 20, field.y + field.height / 2)).toBe("chat-input");
         expect(await hit(page, field.x + field.width / 2, field.y + 6)).toBe("chat-input");
       }
+    });
+  });
+});
+
+test.describe("hit areas of the composer row (fix round 2)", () => {
+  // @covers FR-01.86
+  test("20 px above and below the centre of send, stop, plus and each pill reaches that control, and Stop's right edge is Stop, not Send", { tag: ["@FR-01.86"] }, async ({ page, request }) => {
+    test.setTimeout(90_000);
+    await withChatTask(request, "Touch hit areas", true, async (taskId) => {
+      await open(page, taskId);
+      await say(page, "long"); // a turn that runs until it is stopped: Stop stays shown
+      await expect(page.getByTestId("chat-stop")).toBeVisible({ timeout: 20_000 });
+      await page.getByTestId("chat-input").fill("next");
+      const ids = ["chat-send", "chat-stop", "chat-attach", "chat-chip-model", "chat-chip-mode"];
+      for (const id of ids) {
+        const b = (await page.getByTestId(id).boundingBox())!;
+        const cx = b.x + b.width / 2;
+        const cy = b.y + b.height / 2;
+        expect(await hit(page, cx, cy - 20), id + " above").toBe(id);
+        expect(await hit(page, cx, cy + 20), id + " below").toBe(id);
+      }
+      const stop = (await page.getByTestId("chat-stop").boundingBox())!;
+      expect(await hit(page, stop.x + stop.width - 1, stop.y + stop.height / 2)).toBe("chat-stop");
+      expect(await hit(page, stop.x + stop.width - 1, stop.y - 4)).toBe("chat-stop");
     });
   });
 });

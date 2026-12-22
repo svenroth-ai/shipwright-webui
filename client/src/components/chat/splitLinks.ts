@@ -10,18 +10,21 @@ const TRAILING = ".,;:!?'\"*";
 const PAIRS: Record<string, string> = { ")": "(", "]": "[", "}": "{" };
 const STOP = /[\s<>"`]/;
 
-const count = (s: string, ch: string): number => s.split(ch).length - 1;
-
-/** The end of the address that starts at `start`: to the next blank, then back over trailing punctuation and stray brackets. */
+/** The end of the address that starts at `start`: to the next blank, then back over trailing punctuation and stray brackets. One pass: each bracket is counted once and decremented while trimming. */
 function addressEnd(text: string, start: number): number {
   let end = start;
-  while (end < text.length && !STOP.test(text[end]!)) end += 1;
+  const n: Record<string, number> = { "(": 0, ")": 0, "[": 0, "]": 0, "{": 0, "}": 0 };
+  while (end < text.length && !STOP.test(text[end]!)) {
+    const ch = text[end]!;
+    if (ch in n) n[ch] = n[ch]! + 1;
+    end += 1;
+  }
   for (;;) {
     const last = text[end - 1];
     if (last === undefined || end <= start) return end;
     const open = PAIRS[last];
     if (TRAILING.includes(last)) end -= 1;
-    else if (open !== undefined && count(text.slice(start, end), open) < count(text.slice(start, end), last)) end -= 1;
+    else if (open !== undefined && n[open]! < n[last]!) { n[last] = n[last]! - 1; end -= 1; }
     else return end;
   }
 }

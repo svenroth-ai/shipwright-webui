@@ -42,3 +42,14 @@ describe("splitLinks (user text, R-11)", () => {
     expect(links("https://a.com and\nhttps://b.com/z")).toEqual(["https://a.com", "https://b.com/z"]);
   });
 });
+
+describe("splitLinks on long input", () => {
+  // @covers FR-01.86
+  it("100,000 closing brackets after an address finish in one pass and give the right split", () => {
+    const text = "see https://a" + ")".repeat(100_000);
+    const t0 = Date.now();
+    const pieces = splitLinks(text);
+    expect(Date.now() - t0).toBeLessThan(500);
+    expect(pieces).toEqual([{ kind: "text", text: "see " }, { kind: "link", text: "https://a", href: "https://a" }, { kind: "text", text: ")".repeat(100_000) }]);
+  });
+});
