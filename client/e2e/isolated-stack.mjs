@@ -123,7 +123,8 @@ async function startClientProxy(clientPort, serverPort) {
     "x-forwarded-proto": proto,
     // http-proxy `xfwd` also sets X-Forwarded-For to the socket address, appended to a client-sent chain. Without it the server's locality check (core/request-locality.ts) treats every
     // proxied request as remote, so the tree hides ignored files by default.
-    "x-forwarded-for": headers["x-forwarded-for"] ? `${headers["x-forwarded-for"]},${remoteAddress}` : remoteAddress,
+    // A socket that is already gone has no address: the header is then left out (never a loopback literal, which would make an unknown caller look local).
+    ...(remoteAddress ? { "x-forwarded-for": headers["x-forwarded-for"] ? `${headers["x-forwarded-for"]},${remoteAddress}` : remoteAddress } : {}),
   });
   const client = http.createServer((request, response) => {
     const upstream = http.request({

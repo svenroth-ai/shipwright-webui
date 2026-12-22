@@ -157,5 +157,7 @@ test.describe("M4 - Agents window", () => {
     // A dot-leading id never reaches the route: the static delivery blocks any dot segment first (404).
     const dot = await request.get(`/api/external/tasks/${taskId}/subagents/..%2Fx/transcript`);
     expect(dot.status()).toBe(404);
+    // ... and it is that refusal, not "Task not found" from the route (the task exists).
+    expect((await dot.json()).error).toBe("Not found");
   });
 });
