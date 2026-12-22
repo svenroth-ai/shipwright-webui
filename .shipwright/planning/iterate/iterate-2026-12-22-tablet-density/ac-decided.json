@@ -1,0 +1,219 @@
+{
+  "unattended": false,
+  "resolved_items": [
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.38",
+      "new_text": "Given a touch tablet, when filter pills, tabs, segments, switches, the tools of a title bar and the chips of a task header are shown, then each is drawn at the size it has with a mouse, pills and tabs use the mouse font size, and each still reacts to a touch within 44 pixels in height; given a phone or a mouse, then nothing changes.",
+      "files": [
+        "client/src/styles/touch-tablet.css"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.38",
+      "new_text": "Given a touch tablet, when the output rows and the artifact rows of a task's info panel are shown, then they have the height they have with a mouse.",
+      "files": [
+        "client/src/styles/touch-tablet.css"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.38",
+      "new_text": "Given a touch device, when a text field, a selection field or a text area is shown, then its text is at least 16 pixels and its height stays 44 pixels, except the chat's message field on a tablet.",
+      "files": [
+        "client/src/styles/touch-tablet.css"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.86",
+      "new_text": "Given the chat's message field on a touch tablet, when it is shown, then its text has the size it has with a mouse; and given a phone or tablet from Apple, when a field is focused, then the page does not zoom in while pinch zoom stays possible.",
+      "files": [
+        "client/src/styles/chat.css",
+        "client/src/lib/"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.86",
+      "new_text": "Given the message box, when the field holds several lines, then the send button and the stop button stay at the bottom of the field row.",
+      "files": [
+        "client/src/styles/chat.css"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.86",
+      "new_text": "Given a message of the user, when it is shown, then its bubble has corners of 10 pixels radius, in light and dark.",
+      "files": [
+        "client/src/styles/chat.css"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.86",
+      "new_text": "Given the info panel on a touch tablet, when the line under the Remote Control switch is shown, then the line and its Connect now action use the card's small text size and Connect now still reacts to a touch within 44 pixels in height.",
+      "files": [
+        "client/src/styles/mission-sidebar.css"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    }
+  ],
+  "ac_decisions": [
+    {
+      "ac": "FR-01.38.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.38.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.38.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    }
+  ],
+  "counts": {
+    "total": 7,
+    "auto": 7,
+    "asked": 0,
+    "exempt": 0,
+    "restore": 0,
+    "unchanged": 0,
+    "answered_inline": 0,
+    "unconfirmed": 0,
+    "exempt_share": 0.0,
+    "restore_share": 0.0
+  },
+  "status": "ask",
+  "questions": [
+    {
+      "item": 0,
+      "row": 1,
+      "why": "an existing AC is changed or removed",
+      "question": "Shipwright keeps a list of requirements (FRs). Before building, it checks how\nthis change fits that list: it changes a requirement, adds to one, or creates\na new one. Please check that Shipwright made the correct selection.\n\nFinding: this change changes an existing acceptance criterion.\nPart: UX\nAcceptance criterion today: \"Given a touch device, when a person taps a button, tab, menu entry or field, then it can be hit within an area of at least 44 by 44 pixels.\"\nAcceptance criterion after this change: \"Given a touch device, when a person taps a button, tab, menu entry or field, then it can be hit within an area of at least 44 by 44 pixels; on a tablet the rows of the file tree are the exception: each row is 32 pixels high and the whole row is its touch area.\"\nRequirement FR-01.38: \"Responsive tablet / phone layout\"\n\nDoes this fit?\n1 Yes, change it.\n2 No. (You tell the agent in the chat what you want instead.)\n3 Don't understand, need help.",
+      "kind": "change",
+      "promise": {
+        "old": "Given a touch device, when a person taps a button, tab, menu entry or field, then it can be hit within an area of at least 44 by 44 pixels.",
+        "new": "Given a touch device, when a person taps a button, tab, menu entry or field, then it can be hit within an area of at least 44 by 44 pixels; on a tablet the rows of the file tree are the exception: each row is 32 pixels high and the whole row is its touch area.",
+        "title": ""
+      },
+      "options": {
+        "1": {
+          "choice": "yes"
+        },
+        "2": {
+          "choice": "no"
+        },
+        "3": {
+          "choice": "explain"
+        }
+      },
+      "question_sha256": "sha256:606ad1bae28f62d8bfe8c033edf9ca5612dbd16737e588248f563938793fbf71"
+    },
+    {
+      "item": 1,
+      "row": 1,
+      "why": "an existing AC is changed or removed",
+      "question": "Shipwright keeps a list of requirements (FRs). Before building, it checks how\nthis change fits that list: it changes a requirement, adds to one, or creates\na new one. Please check that Shipwright made the correct selection.\n\nFinding: this change changes an existing acceptance criterion.\nPart: UX\nAcceptance criterion today: \"Given the title bar tools of the Board, Triage, Projects and Ship's Log, when they are shown on a tablet or a desktop, then every icon tool (filter, view and filters, density, Plain Claude, legend, search) is boxed with a border and the back arrow is a filled tile of the same size, all with the same border and the same height: 36 pixels with a mouse, 44 pixels on touch, on one row without overflow; the phone header keeps its bare icons.\"\nAcceptance criterion after this change: \"Given the title bar tools of the Board, Triage, Projects and Ship's Log, when they are shown on a tablet or a desktop, then every icon tool (filter, view and filters, density, Plain Claude, legend, search) is boxed with a border and the back arrow is a filled tile of the same size, all with the same border and the same height: 36 pixels with a mouse and on a touch tablet, where each still reacts to a touch within 44 pixels, on one row without overflow; the phone header keeps its bare icons.\"\nRequirement FR-01.38: \"Responsive tablet / phone layout\"\n\nDoes this fit?\n1 Yes, change it.\n2 No. (You tell the agent in the chat what you want instead.)\n3 Don't understand, need help.",
+      "kind": "change",
+      "promise": {
+        "old": "Given the title bar tools of the Board, Triage, Projects and Ship's Log, when they are shown on a tablet or a desktop, then every icon tool (filter, view and filters, density, Plain Claude, legend, search) is boxed with a border and the back arrow is a filled tile of the same size, all with the same border and the same height: 36 pixels with a mouse, 44 pixels on touch, on one row without overflow; the phone header keeps its bare icons.",
+        "new": "Given the title bar tools of the Board, Triage, Projects and Ship's Log, when they are shown on a tablet or a desktop, then every icon tool (filter, view and filters, density, Plain Claude, legend, search) is boxed with a border and the back arrow is a filled tile of the same size, all with the same border and the same height: 36 pixels with a mouse and on a touch tablet, where each still reacts to a touch within 44 pixels, on one row without overflow; the phone header keeps its bare icons.",
+        "title": ""
+      },
+      "options": {
+        "1": {
+          "choice": "yes"
+        },
+        "2": {
+          "choice": "no"
+        },
+        "3": {
+          "choice": "explain"
+        }
+      },
+      "question_sha256": "sha256:7da9cae2edfe02154d0abec9bbd62e14625945bf3b57fc2ddf810e45a3f36708"
+    }
+  ],
+  "ac_mode": {
+    "mode": "ask",
+    "source": "--ac-mode"
+  },
+  "run_id": "iterate-2026-12-22-tablet-density",
+  "bind_id": "iterate-2026-12-22-tablet-density",
+  "exemption_check": "tested against the current diff (7 file(s), 5 not observable)",
+  "surface": {
+    "observable": true,
+    "files": [
+      "client/src/index.css",
+      "client/src/styles/touch-tablet.css"
+    ],
+    "ignored": 5
+  }
+}
