@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-23-ci-tablet-touch-e2e",
+  "date": "2026-12-23",
+  "section": "CI",
+  "title": "The touch tablet browser project runs inside the required browser gate",
+  "context": "The tablet project ran on a developer machine only. The CI stack script set no stand-in for Claude Code, so CI could not run a chat browser spec at all.",
+  "decision": "Add a tablet mode to the CI stack script and run it as a second step of the job 'E2E smoke (gate)'. Only that mode hands the isolated loopback test server the scripted stand-in.",
+  "consequences": "A red tablet test blocks a merge without a ruleset change. The job takes about 2.3 minutes longer. A guard test pins the step and the mode.",
+  "rationale": "The job's check name is already required, so no ruleset change is needed, and the stand-in is confined to one mode.",
+  "rejected": "A separate job: its check would not be required until the ruleset is changed, which is the operator's separate decision.",
+  "commit": "",
+  "architecture_impact": "none",
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
+}
