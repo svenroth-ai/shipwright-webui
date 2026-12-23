@@ -142,7 +142,8 @@ html[data-kbd-open] .chat-dock { padding-bottom: 8px; }
 .chat-chip:disabled, .chat-icon-btn:disabled { opacity: .5; }
 .chat-send, .chat-stop { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 28px; border-radius: 999px; border: 0; background: var(--chat-btn); color: var(--chat-btn-ink); flex-shrink: 0; }
 .chat-send:disabled { background: var(--chat-line-strong); color: var(--chat-faint); }
-.chat-stop { background: var(--chat-ink); color: var(--chat-ground); padding: 0 8px; }
+.chat-stop { background: var(--chat-ink); color: var(--chat-ground); width: 28px; padding: 0; } /* the square of send; only the text form below is wider */
+.chat-stop:has(.chat-stop-text) { width: auto; padding: 0 8px; }
 .chat-stop:disabled { opacity: .5; }
 .chat-stop-text { font-size: 12px; font-weight: 600; white-space: nowrap; }
 .chat-thumbs { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px 0 2px; }
