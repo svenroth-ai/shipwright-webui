@@ -1,6 +1,6 @@
 /*
  * chat-live-record.ts — what a restart must know about the chats (FR-01.86, iterate-2026-12-22-chat-stays-reachable, R-1): the
- * chats with a running Claude process (wish, permission mode, model, pid and start time of the child), every chat's own Remote
+ * chats with a running Claude process, and those whose process ended by itself while Remote Control was wanted (wish, permission mode, model, pid and start time of the child), every chat's own Remote
  * Control choice, when the server was last known alive, and the times of the last reconnect rounds. Task ids and these values
  * only. Written on state changes, never at shutdown, so a killed server leaves the truth behind.
  *

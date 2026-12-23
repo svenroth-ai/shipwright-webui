@@ -148,6 +148,16 @@ describe("a deliberate end", () => {
     expect((await b.entry())?.exits).toBe(1);
   });
 
+  it("of all chats also forgets a chat that is only on the record, so it does not come back", async () => { // @covers FR-01.86
+    const s = setup();
+    s.record.put("t9", { wish: true, mode: "default", model: null, pid: null, procStart: null, exits: 1 }); // left over the limit by an earlier start
+    s.mgr.endAll("stopped");
+    await s.record.flush();
+    expect(onDisk(s.at).chats).toEqual({});
+    expect(left()).toEqual([["t9", "stopped"]]);
+    expect(s.mgr.lifecycle.skipsReconnect("t9")).toBe(true);
+  });
+
   it("switching Remote Control off keeps a resting entry and only changes its wish", async () => { // @covers FR-01.86
     const s = setup();
     await s.say();

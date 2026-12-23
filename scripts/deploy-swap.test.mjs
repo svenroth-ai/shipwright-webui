@@ -227,6 +227,13 @@ test('keepServerLogs: a held first kept log with free slots behind it loses no l
 });
 
 // @covers FR-01.86
+test('keepServerLogs: a free slot ends the shift, older logs stay', () => {
+  const { paths, read } = logDirWith({ 'server-manual.log.moving': 'd', 'server-manual.2.log': 'c', 'server-manual.3.log': 'b' });
+  assert.equal(keepServerLogs(paths), true);
+  assert.deepEqual(read(), { 'server-manual.1.log': 'd', 'server-manual.2.log': 'c', 'server-manual.3.log': 'b' });
+});
+
+// @covers FR-01.86
 test('a log that could not be moved is continued, never truncated', () => {
   const swap = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'deploy-swap.mjs'), 'utf8');
   assert.match(swap, /keepServerLogs\(SERVER_LOGS, undefined, log\) \? \['w', 'a'\] : \['a'\]/);

@@ -165,9 +165,14 @@ export class ChatLifecycle {
     this.leave(taskId, reason);
   }
 
-  /** All chats are ended: the resting ones have no entry in the manager and are ended here (not for a shutdown). */
+  /**
+   * All chats are ended (not for a shutdown): also those the manager has no entry for. That is the resting ones, and every
+   * chat that is only on the record — left over the process limit, or still waiting for the reconnect at start.
+   */
   forgetResting(reason: ChatEndReason): void {
-    if (reason !== "server_shutdown") for (const taskId of Array.from(this.resting)) this.forget(taskId, reason);
+    if (reason === "server_shutdown") return;
+    const onRecord = Object.keys(this.record?.snapshot().chats ?? {});
+    for (const taskId of new Set([...this.resting, ...onRecord])) this.forget(taskId, reason);
   }
 
   /** A chat the reconnect does not start: its entry goes, unless it had a process since this server started. */
