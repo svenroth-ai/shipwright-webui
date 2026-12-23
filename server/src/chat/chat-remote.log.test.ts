@@ -229,3 +229,39 @@ describe("ChatRemote: the server log of state changes", () => {
     expect(s.took()).toEqual(["t1 failed>off"]);
   });
 });
+
+type Store = ReturnType<typeof setup>;
+/** Brings an attached chat from its on-request to connected, or to failed by a refusal. */
+const up = (s: Store) => { s.remote.handle("t1", s.ok()); s.remote.handle("t1", s.bridge("connected")); };
+const fail = (s: Store) => void s.remote.handle("t1", s.no("refused"));
+const asked = (s: Store) => { s.remote.attach("t1", s.write); s.remote.set("t1", true); };
+const failed = (s: Store) => { asked(s); fail(s); };
+const live = (s: Store) => { s.remote.attach("t1", s.write); up(s); }; // under the setting: no own wish
+
+interface Path { name: string; setting?: boolean; from: (s: Store) => void; act: (s: Store) => void; line: string }
+const PATHS: Path[] = [
+  { name: "switch off while connected", from: (s) => s.connect(), act: (s) => s.remote.set("t1", false), line: "connected>off" },
+  { name: "switch off after a failure", from: failed, act: (s) => s.remote.set("t1", false), line: "failed>off" },
+  { name: "switch off without a process", from: (s) => s.remote.set("t1", true), act: (s) => s.remote.set("t1", false), line: "waiting>off" },
+  { name: "a refused switch-off", from: (s) => { s.connect(); s.remote.set("t1", false); }, act: fail, line: "off>failed" },
+  { name: "a spawn that cannot be written to", from: (s) => s.remote.set("t1", true), act: (s) => s.remote.attach("t1", () => { throw new Error("gone"); }), line: "waiting>failed" },
+  { name: "an answer after an early connected line", from: (s) => { asked(s); s.remote.handle("t1", s.bridge("connected")); }, act: (s) => s.remote.handle("t1", s.ok()), line: "connecting>connected" },
+  { name: "exit after a failure, on-wish", from: failed, act: (s) => s.remote.onExit("t1"), line: "failed>waiting" },
+  { name: "exit after a failure, off-wish", from: (s) => { s.connect(); s.remote.set("t1", false); fail(s); }, act: (s) => s.remote.onExit("t1"), line: "failed>off" },
+  { name: "saved off while connected", from: (s) => s.connect(), act: (s) => s.remote.settingSaved(false), line: "connected>off" },
+  { name: "saved on after a failure", from: failed, act: (s) => s.remote.settingSaved(true), line: "failed>connecting" },
+  { name: "saved off after a failure", from: failed, act: (s) => s.remote.settingSaved(false), line: "failed>off" },
+  { name: "task closed under the setting", setting: true, from: live, act: (s) => s.remote.endTask("t1", "task_closed"), line: "connected>waiting" },
+  { name: "chat view left under the setting", setting: true, from: live, act: (s) => s.remote.dropAll(), line: "connected>waiting" },
+];
+
+describe("ChatRemote: one line per transition path", () => {
+  // @covers FR-01.86
+  it.each(PATHS)("$name: $line", ({ setting, from, act, line }) => {
+    const s = setup(setting);
+    from(s);
+    s.took();
+    act(s);
+    expect(s.took()).toEqual([`t1 ${line}`]);
+  });
+});
