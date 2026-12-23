@@ -132,3 +132,10 @@ These replace the lines above where they differ (D-5, D-7, T-6, T-7, the two not
 
 ## Code Review, first pass
 - **Reviewed commit:** `5880d3354`. **Verdict:** pass, six low findings, all fixed in `1308ea032` and `140ee26bd`: the "show more" button under the output rows is 44 px high on a tablet, so its touch area no longer covers the last output row (overlap confirmed in the browser before the fix); a test restores the view in `finally`; the row edge check compares by row name at both edges; two tests of this run renamed to what they prove; an unused export and measuring leftovers removed; a stale header comment corrected.
+
+## Doubt Review
+- **Reviewed commit:** `7344ad70c`. One medium and three low doubts, none showing a tap that reaches the wrong control. All four fixed in `2592382d3`, `60819ede9`, `a9562d2e5`:
+  - (medium) The two joints of the feature had no guard that runs in CI. Added unit tests: `MainLayout` writes `data-screen` (phone held sideways, tablet); the chat field limits the viewport on focus and restores it on blur; text fences for the "show more" height and the switch knob.
+  - (low) `data-screen` is read again on resize and orientation change, so a foldable does not keep a stale value.
+  - (low) The field's height is measured again when the tablet scope changes, so a draft of several lines is not cut off when the font switches between 14 and 16 px.
+  - (low) The Ship's Log buttons "New" and "Open board" are 36 by 36 in their icon-only states on a tablet (reproduced at 44 by 36 before the fix), with the touch area kept.
