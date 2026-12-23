@@ -182,6 +182,13 @@ jobs:
         env:
           PORT: '4847'
 
+      # The touch tablet project runs in this job on purpose: the job's check name is
+      # already required, so the tablet tests block a merge without a ruleset change.
+      - name: Boot the isolated stack + run the tablet touch gate
+        run: bash .github/scripts/e2e-stack.sh tablet
+        env:
+          PORT: '4849'
+
       - uses: actions/upload-artifact@v7
         if: failure()
         with:

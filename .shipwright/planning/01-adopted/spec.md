@@ -1139,6 +1139,7 @@ write surface; gated, path-guarded, and concurrency-safe.
 - (E) **(iterate-2026-12-17-design-check-settings, MODIFY)** Given any New dialog at any width, when the note that explains Save to Backlog and Launch is shown, then it is a neutral grey box with a grey left edge and dark readable text in every mode, while the coloured type icon beside the title stays.
 - (E) **(iterate-2026-12-22-tablet-density)** Given a touch tablet, when filter pills, tabs, segments, switches, the tools of a title bar and the chips of a task header are shown, then each is drawn at the size it has with a mouse, pills and tabs use the mouse font size, and each still reacts to a touch within 44 pixels in height; given a phone or a mouse, then nothing changes.
 - (E) **(iterate-2026-12-22-tablet-density)** Given a touch device, when a text field, a selection field or a text area is shown, then its text is at least 16 pixels and its height stays 44 pixels, except the chat's message field on a tablet.
+- (E) **(iterate-2026-12-23-ci-tablet-touch-e2e)** Given a pull request, when one of the browser tests for touch tablets fails, then the browser check that every pull request must pass is red and the pull request cannot be merged.
 
 ### FR-01.43 Compliance Grade surface (badge + detail modal)
 

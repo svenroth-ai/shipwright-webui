@@ -1,0 +1,12 @@
+{
+ "items": [
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.38",
+   "new_text": "Given a pull request, when one of the browser tests for touch tablets fails, then the browser check that every pull request must pass is red and the pull request cannot be merged.",
+   "files": [
+    ".github/"
+   ]
+  }
+ ]
+}

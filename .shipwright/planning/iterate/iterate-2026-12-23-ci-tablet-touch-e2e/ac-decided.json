@@ -1,0 +1,55 @@
+{
+  "unattended": false,
+  "resolved_items": [
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.38",
+      "new_text": "Given a pull request, when one of the browser tests for touch tablets fails, then the browser check that every pull request must pass is red and the pull request cannot be merged.",
+      "files": [
+        ".github/"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    }
+  ],
+  "ac_decisions": [
+    {
+      "ac": "FR-01.38.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    }
+  ],
+  "counts": {
+    "total": 1,
+    "auto": 1,
+    "asked": 0,
+    "exempt": 0,
+    "restore": 0,
+    "unchanged": 0,
+    "answered_inline": 0,
+    "unconfirmed": 0,
+    "exempt_share": 0.0,
+    "restore_share": 0.0
+  },
+  "status": "ok",
+  "ac_mode": {
+    "mode": "ask",
+    "source": "--ac-mode"
+  },
+  "run_id": "iterate-2026-12-23-ci-tablet-touch-e2e",
+  "bind_id": "iterate-2026-12-23-ci-tablet-touch-e2e",
+  "exemption_check": "tested against the current diff (9 file(s), 6 not observable)",
+  "surface": {
+    "observable": true,
+    "files": [
+      ".github/scripts/e2e-stack.sh",
+      ".github/workflows/ci.yml",
+      "server/src/test/ci-tablet-touch-gate.test.ts"
+    ],
+    "ignored": 6
+  }
+}
