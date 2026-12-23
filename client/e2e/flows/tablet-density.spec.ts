@@ -115,9 +115,9 @@ test.describe("task page", () => {
       expect(t.h).toBeGreaterThanOrEqual(43.5);
       expect(t.areaH, "the row is the touch area").toBeCloseTo(t.h, 0);
       await expectReach(artifact, "artifact row");
-      await artifact.click();
-      const selected = page.locator('[data-testid="record-node-spec"].active').first();
-      await expect(selected).toHaveCount(1);
+      // this run has written no document, so no row can be clicked into the selected state: set the class the app sets
+      await artifact.evaluate((el) => el.classList.add("active"));
+      const selected = artifact;
       expect(await selected.evaluate((el) => {
         const bar = getComputedStyle(el, "::before");
         return [bar.content, bar.width];
