@@ -55,3 +55,56 @@ Unit tests per requirement on server and client; the contract fixture `fake-clau
 - A `withdrawn` state that a client of an older build does not know: the client must treat any unknown decision state as decided, not as pending.
 - The waiting send must not fire into a chat that was replaced meanwhile (another task, a closed task): it is bound to the mounted pane and its task and dropped on unmount.
 - Notice flooding by a hook that fails every turn: once per key bounds it.
+
+## Amendments after the plan reviews (BINDING, they override the text above and the mini-plan)
+
+Sources: internal plan review (opus, 4 high), internal architecture review, external plan review (GLM, GPT: revise), external architecture review (both approve), and Sven's three points of 2026-12-23.
+
+**W (withdrawn requests)**
+- W-a. `ChatSession.interrupt()` marks every open request `withdrawn` directly (today it calls `expirePending()` first, so the later cancel line found nothing). `onResult()` and `end()` keep `expired`. The test at `chat-session.requests.test.ts:113` changes on purpose; `chat-session.test.ts:136` stays.
+- W-b. A `control_cancel_request` for an item that is not `pending` is a no-op. The item state is the only bookkeeping: `pendingOf` then refuses a late answer with `already_decided`. `ChatControls` (our own outgoing requests) is NOT touched. Both orders are tested (answer then cancel: the answer was written, the item keeps its state; cancel then answer: nothing is written to the child), plus a second tab answering late (quiet, no error).
+- W-c. Visible text (Sven): permission "Claude withdrew this request", question "Claude withdrew this question", plan "Claude withdrew this plan". Never "no longer needed", never "denied". `decisionLine()` in `chatToolSummary.ts` lists the known states explicitly; an unknown state gives a neutral line ("Closed"), never "Denied". In `ChatStep` a withdrawn item has its own muted `data-status="withdrawn"` and no check mark and no error colour. Group headline covered by a test.
+- W-d. `expired` was not reused because its text and error colour would be false for a request answered elsewhere.
+- W-e. The stand-in CLI (`fake-claude.mjs`) emits `control_cancel_request` for each open request on interrupt, before the interrupt's `control_response`, as the probe saw; a second prompt emits the cancel while the turn goes on ("decided elsewhere"). `chat-cli-contract.live.test.ts` gets interrupt-while-open.
+- W-f. A tab still running an older build may keep the card; the server refuses its answer. Accepted.
+
+**P / N / V (notices)**
+- N-a. Order for every text field: strip control and bidirectional characters, strip the terminal hint (` · ctrl+… to …`), run `redactAddresses`, THEN clip. A text that is empty after that gives no notice.
+- N-b. Bounds: one seen-set per source with prefixed keys (`pr:` + address + action, `note:` + key; a missing key falls back to the cleaned text), hard cap 20 notices per source per session; when the cap is reached NOTHING further is shown for that source (the existing set's behaviour of showing every new kind once full must not be copied). The sets live with the session and are cleared when it ends.
+- N-c. The link (`href`) is decided on the SERVER: string of at most 2048 characters, parses, protocol `https:`, no username or password, host not `claude.ai`; the value is `URL.href`. Otherwise no `href` goes on the wire and the text shows the address without sign-in data, clipped. Never clip an address and then link it. The client re-checks `https:`, shows the full address as link text, and uses `rel="noopener noreferrer"` and a new tab. Reuse the chat's existing link component where it does this.
+- N-d. (Sven) When the link's host is `github.com` the notice shows the GitHub mark before the text (reuse what `PrLinkCard.tsx` uses; no new dependency).
+- N-e. `chat-budget.ts` `measure()` counts `href`. A notice in mid-turn closes the current activity group; accepted, and the visual capture shows a mid-turn notice.
+- N-f. New parsers go to `chat-protocol-status.ts`, notice text and set logic to `chat-session-status.ts`; `chat-session.ts` (290 lines) gets one-line calls only. `chat-reducer.ts` gets the new cases.
+
+**S (send while reconnecting)** — replaces S-1 and slice 6
+- S-a. Premise corrected: today Send and Enter are disabled while the socket is not ready (`ChatComposer.tsx:70`, `ChatPane.tsx:140`), so a press does nothing. This unit changes that on purpose. Split the prop: `canSubmit` (task not closed, connection not refused, nothing pending or waiting) drives Send and Enter; `ready` keeps gating chips and cards. The text at `ChatPane.tsx:121` changes; `ChatPane.test.tsx:82-84` changes on purpose.
+- S-b. A waiting send is an armed intent, NOT a frozen frame: `{taskId, clientId, deadline}`. The text and images stay in the field and stay editable. When the connection becomes ready the normal `send()` runs once with the field's content at that moment and the reserved clientId. An empty field at that moment cancels it.
+- S-c. "Not ready for sending" = socket not open, OR no snapshot yet, OR the status is `ended` for a reason after which the server always closes the socket (the reasons `endTask` sets; the builder takes the list from `chat-manager.ts`, not from this text). `process_ended` and fatal reasons keep the socket open and a send there goes out at once, as today.
+- S-d. When ready turns true, in this order: (1) the new snapshot already has a user item with this clientId: clear the field, send nothing; (2) an unconfirmed send exists and the new status is starting or running: do not send, fall back to the existing hold and its text; (3) otherwise send once. The armed intent sits in a ref and is cleared BEFORE the send call (StrictMode and re-run effects cannot send twice); if the socket refuses the write it is re-armed until the deadline.
+- S-e. A `session_ended` refusal that carries this send's clientId re-arms the send once with the same id (it was certainly not accepted). A send lost without any answer stays `unconfirmed` and is never re-sent automatically.
+- S-f. The intent is dropped on taskId change, connection refused, task closed, unmount, and by a visible "Cancel" in the note. The deadline is checked with `Date.now()` at the moment of sending too (timers sleep in hidden tabs). While waiting the note says "Sends as soon as the chat is connected."; after ten seconds "Not sent. The chat is not connected."; the field keeps its content in both cases.
+- S-g. Wording of the guarantee: at most one frame leaves an armed intent; no automatic duplicate. A send lost together with an ended server session cannot be proven undelivered.
+- S-h. Tests through the rendered pane (button AND Enter), per branch of S-d, the window between the `ended` frame and the close event, `process_ended` with an open socket, late ready after the deadline with fake timers, taskId change, StrictMode.
+
+**E (process limit)**
+- E-a. `RoomEntry.session` stays as it is. `makeRoom` / `pickToMakeRoom` take a synchronous predicate `remoteOn(taskId)`; the manager supplies it from the `ChatRemote` store's view (`on`), read in the same synchronous step as the pick. `chat-room.ts` stays pure. `chat-manager.ts` is at 296 lines: edit in place.
+- E-b. Tests: remote without a page against non-remote WITH an open page (the non-remote one goes); all remote; a remote chat that is working is never picked.
+
+**D (description line)**
+- D-a. Only a non-empty string `description` on a tool whose main field is another one (in practice Bash). Agent/Task (description is the main field), unknown and MCP tools print as today. The change sits in `inputText()` of `StepDetail.tsx`. Tests: Bash, Agent, an MCP tool, a non-string value.
+
+**H-1 / G-1** stay investigations: report; a fix only when it is a few lines in the chat and has its own test.
+
+**Not in this unit (Sven's third point):** editing a message that waits behind a running turn. Today such a message is written to Claude Code at once (`chat-session.ts:209-213`), so it cannot be changed afterwards. It needs its own unit with a probe first (can Claude Code take a waiting message back, or must the server hold it).
+
+## Internal Plan Review
+opus-plan-reviewer, severity high, 15 findings (4 high, 9 medium, 2 low). All accepted; dispositions: W-a (finding 1), S-a (2), S-c/S-e (3), S-d/S-g (4), S-b/S-f (5), E-a (6), N-a (7), N-c (8), N-b/N-e (9), W-c (10), W-b (11), D-a (12), W-e (13), N-f (14), N-e (15).
+
+## Internal Architecture Review
+architecture-internal-reviewer, severity medium, 8 findings. Verdict: build option 1 with `withdrawn` and option A. Dispositions: S-a (1), S-c/S-e (2), N-b (3), W-d/W-c (4), S-b/S-d/S-f/S-g (5), E-a, trade-off stated in the changed criterion Sven confirmed (6), N-c (7), scope kept (8).
+
+## Architecture Review
+External, two models, both `approve`. GLM: H-1 and G-1 widen the diff; kept as report-only with the rule above. GPT: no findings.
+
+## External Plan Review
+External, two models. GPT `revise`: send lifecycle (S-b to S-g), answer in flight against withdrawal (W-b, both orders tested), notice identity (N-b), stale client (W-f). GLM: refusal path reused (W-b), unconfirmed against waiting (S-d), server-side link check (N-c), dedupe key with action (N-b), answer press in flight (W-b), strip before clip (N-a), remote flag source (E-a).

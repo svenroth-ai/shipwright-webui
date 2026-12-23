@@ -1,0 +1,209 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-23-chat-unknown-lines-reconnect",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-23T07:15:04.845966+00:00",
+      "disposition": "closed by reason_code independent-review-follows",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "independent-review-follows"
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 11,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "risk ·",
+          "file": null,
+          "line": null,
+          "finding": "The withdrawal race isn't fully closed on the server. The mini-plan says the pending-answer bookkeeping is dropped on withdrawal, but a `control_response` arriving on the wire concurrently with `control_cancel_request` (two tabs, ordering by which frame the server processes first) needs a defined outcome. The spec says a late answer for a withdrawn item is \"refused like an answer to any decided item\" — make sure the refusal path for withdrawn reuses the same code as the decided-item refusal, not a new branch, so the two orders are both covered by one test.",
+          "suggestion": "One test per ordering (withdraw-then-answer, answer-then-withdraw) against the session, asserting nothing is written to the child in either order.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "risk ·",
+          "file": null,
+          "line": null,
+          "finding": "S-1 waiting send interacts with the existing \"unconfirmed send\" rule, which the plan keeps but doesn't reconcile. If a send is unconfirmed (sent, no ack) and the socket drops, is the next send allowed to wait (slotting into the one waiting-send slot) or blocked by the unconfirmed rule? The plan's \"the existing rules for a pending send and an unconfirmed send stay\" plus \"never more than one waiting send; a second press is ignored\" leaves the unconfirmed-while-disconnected case ambiguous — the user could see neither a resend nor a queue.",
+          "suggestion": "State explicitly: an unconfirmed send keeps priority; a new send while one is unconnected-and-unconfirmed is refused with the existing problem, not queued.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "security ·",
+          "file": null,
+          "line": null,
+          "finding": "The https-only link check is done on the client (`new URL(href).protocol === \"https:\"`). Older clients (per the plan's own drift risk) will receive `href` before they know the rule, and any client regression silently turns an untrusted `http:`/`javascript:`-adjacent value into a link. The value originates from command output.",
+          "suggestion": "Also validate protocol server-side before putting the value in the `href` field (send the field only when it parses as `https:`), so the wire never carries a linkable non-https address. Client check stays as defense in depth.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case ·",
+          "file": null,
+          "line": null,
+          "finding": "The once-per-key notice sets are cleared \"when the session ends\", but notices are replayed on reconnect (the plan relies on existing replay). If the replay path reads from the same bounded set, a key seen before disconnect won't re-appear after reconnect — probably fine — but if replay is a separate log, the \"cleared on session end\" set and the replay list can disagree. Also: `code_change_published` can carry the same `url` with a changed `action` (e.g. opened → merged); one notice per `url` for the session means the user never learns the PR was merged.",
+          "suggestion": "Confirm the dedupe set and the replay buffer are the same structure or derive one from the other; consider whether keying `published` by `url`+`action` (still bounded) better matches \"created or touched\".",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case ·",
+          "file": null,
+          "line": null,
+          "finding": "W-1/W-2 cover the pending item, but a withdrawal can also race a decided elsewhere flow: `control_cancel_request` for an id the server already answered normally (state `approved`/`denied`) is specified as a no-op — good — but the sticky card on the client may already be gone. Ensure the client renders the muted line for an item that goes pending → withdrawn while the user's finger is on the answer button (optimistic send already in flight) without flashing an error for the refused answer.",
+          "suggestion": "Browser spec: withdraw while an answer press is in flight; expect the muted line, no error toast.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case ·",
+          "file": null,
+          "line": null,
+          "finding": "notification` text clipping + the trailing ` · ctrl+<key> to ...` strip: if clipping happens before the hint strip, a long text can clip such that the regex no longer matches and a partial hint survives (or worse, the hint is all that's left). Order matters.",
+          "suggestion": "Strip the hint first, then clip; add a test with text just over the clip length ending in a hint.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "dependency ·",
+          "file": null,
+          "line": null,
+          "finding": "E-1 requires `RoomEntry.session` to expose a Remote Control flag. If that flag lives on a mutable switch the operator can flip mid-session, the eviction pick (pure function) needs the value read at pick time, and a chat picked then disabled before the kill lands changes the semantics silently. Probably acceptable; just note where the flag is read.",
+          "suggestion": "Read the flag once inside the pick; document that a flip during eviction is not re-evaluated.  Overall assessment: The approach is sound — reusing the existing item-patch and notice machinery instead of a new frame type is the right call, and the plan already names its hardest races. The gaps are mostly about pinning the ambiguous orderings (unconfirmed-vs-waiting send, answer-vs-withdraw, hint-strip-vs-clip) with tests rather than new design.  SHIPWRIGHT_VERDICT: approve",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "Socket `ready` alone does not establish that the current task can accept a send. The socket can close between the readiness check and the write, or disconnect after the write but before acknowledgment. The plan leaves the handoff between the waiting frame and the existing unconfirmed-send state unspecified, so either race can lose a draft or duplicate a message.",
+          "suggestion": "Drain the waiting frame through the existing send path once the current task’s socket is ready and the existing send guards pass. Keep the frame and its client ID if the write cannot be made. After a successful write, move it to the existing unconfirmed state and reconcile it using the existing acknowledgment rules. Verify where the server deduplicates client IDs before allowing any retry after an ambiguous write. Test disconnects on both sides of the write and ensure timeout and reconnect cannot both resolve the same waiting frame.  2. Category — risk | Severity — medium",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "The withdrawal plan covers late answers after the item changes state, but leaves open an answer already in flight. If the answer handler yields between checking `pending` and writing to the CLI, clearing the bookkeeping in the cancel handler may leave that write scheduled.",
+          "suggestion": "Verify that the final pending check and write are serialized with withdrawal. Add a test where an answer is queued, the cancellation is processed first, and no `control_response` reaches the child.  3. Category — edge-case | Severity — medium",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "The parser treats notification text as the required field, but deduplication also requires a valid `key`. The shared set can also suppress unrelated notices if a notification key equals a published URL. Clipping identities before deduplication can make distinct inputs with the same prefix collide.",
+          "suggestion": "Require a nonempty string `key` for notifications and drop text that becomes empty after stripping the terminal hint. Namespace the two notice kinds in the shared set and keep identity handling separate from display clipping. Specify what happens when the set fills, since evicting an identity allows its notice to appear again in the same session.  4. Category — dependency | Severity — medium",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "The unknown-state fallback in the new client cannot change how an already-mounted older bundle interprets `withdrawn`. The card can remain actionable in that tab even when the server correctly refuses its answer.",
+          "suggestion": "Check the previous client’s card and answer predicates before relying on wire compatibility. If they do not already require `state === \"pending\"`, use the existing client refresh or version mechanism for the rollout and verify server-side refusal from a stale tab.  Reusing the existing item patches, notices, and eviction ordering is proportionate. Resolve the send lifecycle and notice identity rules before implementation, and verify that withdrawal is enforced across concurrent answers and stale clients.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-23T07:15:04.571932+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] **Findings**\n\n- Category: risk · Severity: medium\n  Finding: The withdrawal race isn't fully closed on the server. The mini-plan says the pending-answer bookkeeping is dropped on withdrawal, but a `control_response` arriving on the wire *concurrently* with `control_cancel_request` (two tabs, ordering by which frame the server processes first) needs a defined outcome. The spec says a late answer for a withdrawn item is \"refused like an answer to any decided item\" — make sure the refusal path for withdrawn reuses the same code as the decided-item refusal, not a new branch, so the two orders are both covered by one test.\n  Suggestion: One test per ordering (withdraw-then-answer, answer-then-withdraw) against the session, asserting nothing is written to the child in either order.\n\n- Category: risk · Severity: medium\n  Finding: S-1 waiting send interacts with the existing \"unconfirmed send\" rule, which the plan keeps but doesn't reconcile. If a send is unconfirmed (sent, no ack) and the socket drops, is the next send allowed to *wait* (slotting into the one waiting-send slot) or blocked by the unconfirmed rule? The plan's \"the existing rules for a pending send and an unconfirmed send stay\" plus \"never more than one waiting send; a second press is ignored\" leaves the unconfirmed-while-disconnected case ambiguous — the user could see neither a resend nor a queue.\n  Suggestion: State explicitly: an unconfirmed send keeps priority; a new send while one is unconnected-and-unconfirmed is refused with the existing problem, not queued.\n\n- Category: security · Severity: low\n  Finding: The https-only link check is done on the client (`new URL(href).protocol === \"https:\"`). Older clients (per the plan's own drift risk) will receive `href` before they know the rule, and any client regression silently turns an untrusted `http:`/`javascript:`-adjacent value into a link. The value originates from command output.\n  Suggestion: Also validate protocol server-side before putti […truncated]\n\n[openai] 1. **Category — risk | Severity — high**  \n   **Finding:** Socket `ready` alone does not establish that the current task can accept a send. The socket can close between the readiness check and the write, or disconnect after the write but before acknowledgment. The plan leaves the handoff between the waiting frame and the existing unconfirmed-send state unspecified, so either race can lose a draft or duplicate a message.  \n   **Suggestion:** Drain the waiting frame through the existing send path once the current task’s socket is ready and the existing send guards pass. Keep the frame and its client ID if the write cannot be made. After a successful write, move it to the existing unconfirmed state and reconcile it using the existing acknowledgment rules. Verify where the server deduplicates client IDs before allowing any retry after an ambiguous write. Test disconnects on both sides of the write and ensure timeout and reconnect cannot both resolve the same waiting frame.\n\n2. **Category — risk | Severity — medium**  \n   **Finding:** The withdrawal plan covers late answers after the item changes state, but leaves open an answer already in flight. If the answer handler yields between checking `pending` and writing to the CLI, clearing the bookkeeping in the cancel handler may leave that write scheduled.  \n   **Suggestion:** Verify that the final pending check and write are serialized with withdrawal. Add a test where an answer is queued, the cancellation is processed first, and no `control_response` reaches the child.\n\n3. **Category — edge-case | Severity — medium**  \n   **Finding:** The parser treats notification text as the required field, but deduplication also requires a valid `key`. The shared set can also suppress unrelated notices if a notification key equals a published URL. Clipping identities before deduplication can make distinct inputs with the same prefix collide.  \n   **Suggestion:** Require a nonempty string `key` for notifications and drop te […truncated]",
+      "verdicts": {
+        "glm": "approve",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-23T07:15:04.070544+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-23T07:15:04.312864+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

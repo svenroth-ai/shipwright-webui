@@ -16,7 +16,7 @@
     {
       "kind": "add",
       "owner_fr": "FR-01.86",
-      "new_text": "Given an open permission request, question or plan, when Claude Code withdraws it because the turn was interrupted or it was decided elsewhere, then it can no longer be answered, its card is replaced by a muted line saying it is no longer needed, and nothing is sent back to Claude Code for it.",
+      "new_text": "Given an open permission request, question or plan, when Claude Code withdraws it because the turn was stopped or it was decided elsewhere, then it can no longer be answered, its card is replaced by a muted line saying that Claude withdrew it, and nothing is sent back to Claude Code for it.",
       "files": [
         "server/src/chat/",
         "client/src/components/chat/"
@@ -27,7 +27,7 @@
     {
       "kind": "add",
       "owner_fr": "FR-01.86",
-      "new_text": "Given a session that creates or updates a pull request, when Claude Code reports it, then the chat shows one quiet line naming it, once per address, and the address is a link only when it is a secure web address.",
+      "new_text": "Given a session that creates or updates a pull request, when Claude Code reports it, then the chat shows one quiet line naming it, once per address and action, with the GitHub mark when the address is on GitHub, and the address is a link only when it is a secure web address without sign-in data.",
       "files": [
         "server/src/chat/",
         "client/src/components/chat/"
@@ -49,7 +49,7 @@
     {
       "kind": "add",
       "owner_fr": "FR-01.86",
-      "new_text": "Given a chat page that is reconnecting, when the user sends a message before the connection is ready, then the message goes out exactly once as soon as the connection is ready, and if it is not ready within ten seconds the message stays in the field and the chat says so.",
+      "new_text": "Given a chat page that is reconnecting, when the user sends a message before the connection is ready, then the message stays in the field, the chat says it is sent as soon as the connection is ready, it goes out once when that happens and is never sent twice by itself, and if the connection is not ready within ten seconds the message stays in the field and the chat says nothing was sent.",
       "files": [
         "client/src/components/chat/"
       ],
@@ -70,7 +70,7 @@
     {
       "kind": "add",
       "owner_fr": "FR-01.86",
-      "new_text": "Given a step whose call carries a description, when its detail is shown, then the description stands as its own line apart from what was run or read.",
+      "new_text": "Given a command step whose call carries a description, when its detail is shown, then the description stands as its own line apart from the command that was run.",
       "files": [
         "client/src/components/chat/"
       ],
@@ -162,10 +162,10 @@
   },
   "run_id": "iterate-2026-12-23-chat-unknown-lines-reconnect",
   "bind_id": "iterate-2026-12-23-chat-unknown-lines-reconnect",
-  "exemption_check": "tested against the current diff (6 file(s), 6 not observable)",
+  "exemption_check": "tested against the current diff (14 file(s), 14 not observable)",
   "surface": {
     "observable": false,
     "files": [],
-    "ignored": 6
+    "ignored": 14
   }
 }
