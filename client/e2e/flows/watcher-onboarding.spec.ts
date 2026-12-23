@@ -69,10 +69,12 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
         return route.fulfill({ json: {
           projects: granted ? [project] : [], protectedProjects: granted ? [project] : [], incomplete: false, ...(granted ? { nextPage: "128." + "a".repeat(64) } : {}),
           claude: granted ? [{ sessionId, project, at, title: "Release checklist" },
+            { sessionId: "77777777-aaaa-bbbb-cccc-123456780001", project, at: "2026-12-21T08:20:00Z" },
             ...Array.from({ length: 25 }, (_, index) => ({ sessionId: `99999999-aaaa-bbbb-cccc-${String(index).padStart(12, "0")}`,
               project, at: "2026-12-19T08:00:00Z", title: `Synthetic planning session ${index + 1}` }))] : [],
           codex: granted ? [{ threadId: "abcdef11-1234-4123-8123-123456789abc", project,
             rollout: "sessions/2026/12/20/rollout-synthetic.jsonl", at: "2026-12-20T08-40-00", title: "Development review" },
+            { threadId: "77777777-aaaa-bbbb-cccc-123456780002", project, rollout: "sessions/non-titled.jsonl", at: "2026-12-21T08-25-00" },
             ...Array.from({ length: 25 }, (_, index) => ({ threadId: `88888888-aaaa-bbbb-cccc-${String(index).padStart(12, "0")}`,
               project, rollout: `sessions/fixture-${index}.jsonl`, at: "2026-12-18T08-00-00", title: `Synthetic Codex session ${index + 1}` }))] : [],
         } });
@@ -192,6 +194,9 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
       await expect(sources.getByRole("list", { name: "Watcher setup progress" }).locator('[aria-current="step"]')).toHaveText("2Sources");
       const nextButton = sources.getByTestId("assistant-wizard-next");
       await expect(sources.getByText("Development review")).toBeVisible();
+      await expect(sources.getByRole("checkbox", { name: /Studio project · Claude Code.*Title unavailable.*56780001.*Dec 21/ })).toBeVisible();
+      await expect(sources.getByRole("checkbox", { name: /Studio project · Codex.*Title unavailable.*56780002.*Dec 21/ })).toBeVisible();
+      await shot("scoped-title-fallbacks");
       await sources.getByRole("checkbox", { name: /Release checklist/ }).check();
       const headerBox = await sources.getByRole("heading").boundingBox();
       const nextBox = await nextButton.boundingBox();
