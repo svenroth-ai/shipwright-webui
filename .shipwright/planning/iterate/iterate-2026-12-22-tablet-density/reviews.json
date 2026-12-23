@@ -112,27 +112,112 @@
     },
     "external_code": {
       "review_type": "external_code",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
-      "provider": null,
-      "completed_at": null,
+      "status": "completed",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "spec ·",
+          "file": "(missing file) — no `conventions.md` change in the diff",
+          "line": null,
+          "finding": "T-11 requires a convention note (the tablet rule, where it lives, and the 16 px floor guard note with its one exception). No documentation file is touched anywhere in the change.",
+          "suggestion": "add the conventions.md § Convention Updates entry before merging.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec ·",
+          "file": "client/e2e/flows/ — diff contains updates to 117, 117b, 118b, 124, 125, chat-, mobile-app- but nothing for `118-inbox-devices`, `112-touch-foundations`, `116b-board-touch-sizes",
+          "line": null,
+          "finding": "T-9 explicitly names those specs as needing conversion from painted-44 assertions to touch-area assertions \"where affected\". None of them is touched; if any of them still asserts `boundingBox().height >= 44` for a control that is now painted at 32/36 px on the tablet-touch project (or any touch project), they will fail — or, if they only run at phone width, the criterion is silently unmet.",
+          "suggestion": "verify each named spec against the new painted sizes and convert the affected assertions to `touchOf(...).areaH`, or record that they were confirmed unaffected.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "bug ·",
+          "file": "client/src/layouts/MainLayout.tsx:34 (`root.dataset.screen = screenClass(window.screen)`)",
+          "line": null,
+          "finding": "data-screen` is set in a `useEffect`, so on a phone held sideways the first paint has no `data-screen` and the tablet rules (`:not([data-screen=\"phone\"])`) apply for one frame — a brief flash of tablet density on sideways phones. `data-input`/`data-width` are set in the same effect, so this matches existing behavior, but `data-screen` is the only guard against the wrong scope and could be set synchronously (e.g., in the same module that computes `widthClass`, or inline before hydration completes).",
+          "suggestion": "set `data-screen` as early as `data-width` is decided, or accept the one-frame flash and note it.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test ·",
+          "file": "client/e2e/flows/tablet-density.spec.ts:7-9 (header comment)",
+          "line": null,
+          "finding": "The header says the only differences allowed at 390 px are \"Send/Stop at the bottom of the field row, 10px bubble corners\" — but D-7/T-7 were withdrawn (the bubble keeps its 16 px radius). The comment describes a change that is intentionally not in the diff; a future reader will expect and possibly \"fix\" the bubble radius to 10 px.",
+          "suggestion": "correct the comment to name only the bottom-row change (and the smaller composer controls).",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test ·",
+          "file": "client/e2e/helpers/touch-area.ts:21-27 (`touchOf`)",
+          "line": null,
+          "finding": "The doc comment claims all pseudo areas are \"centred on the control\", which is false for the composer round controls (`left: -2px; right: -14px` etc. lean away from the neighbour). `touchOf` reports only `max(width)`, so any caller using it to reason about where the area sits (e.g., the symmetric `apart()` in tablet-density-hits.ts:29-34) models an area that does not exist for these controls. Today `apart` is only used on genuinely centred areas (pills, tabs, rows), so nothing breaks, but the contract is misleading and one future call site away from a false pass/fail.",
+          "suggestion": "either document that `areaW/areaH` are extents, not bounds, and that `apart()` must not be used on asymmetric areas (chat.css controls), or return the actual union rect.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case ·",
+          "file": "client/src/lib/iosViewport.ts:19 (`doc.querySelector('meta[name=\"viewport\"]')`)",
+          "line": null,
+          "finding": "If the viewport meta is rendered by React and the field is focused before React commits it (or the meta is conditionally absent), `holdIosZoom` silently returns a no-op and the 14 px field zooms on the iPad — exactly the failure the rule exists to prevent, with no signal. Low likelihood, but the failure mode is silent.",
+          "suggestion": "consider logging (or asserting in dev) when the guard applies but no meta is found.  Checked and found sound: the hold/release refcounting (double release, two fields, unmount-while-focused all covered in iosViewport.test.ts); the send/stop asymmetric areas touch but do not overlap (4 px gap, ±2/±14 offsets meet at exactly 0 overlap, and the composer-row e2e asserts it); the `apart`/`expectReach` hit-tests are real `elementFromPoint` checks, not geometry-only, per the amendment; the `:not()` complex selectors are valid Selectors-4; `withMaximumScaleOne` preserves all other directives; the phone-held-sideways exclusion via `window.screen` short side is implemented and tested.  Overall: the mechanism, scope guard, viewport hook, and measuring specs are solid and closely follow the amended decisions; the gaps are the missing conventions note (T-11), the unverified T-9 spec conversions, and minor doc/comment drift. Ship-with-fixes.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-23T00:11:11.353690+00:00",
       "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] Reviewing this diff against the iterate spec.\n\n## Findings\n\n- Category: spec · Severity: medium\n  File: (missing file) — no `conventions.md` change in the diff\n  Finding: T-11 requires a convention note (the tablet rule, where it lives, and the 16 px floor guard note with its one exception). No documentation file is touched anywhere in the change.\n  Suggestion: add the conventions.md § Convention Updates entry before merging.\n\n- Category: spec · Severity: medium\n  File: client/e2e/flows/ — diff contains updates to 117, 117b, 118b, 124, 125, chat-*, mobile-app-* but nothing for `118-inbox-devices`, `112-touch-foundations`, `116b-board-touch-sizes`\n  Finding: T-9 explicitly names those specs as needing conversion from painted-44 assertions to touch-area assertions \"where affected\". None of them is touched; if any of them still asserts `boundingBox().height >= 44` for a control that is now painted at 32/36 px on the tablet-touch project (or any touch project), they will fail — or, if they only run at phone width, the criterion is silently unmet.\n  Suggestion: verify each named spec against the new painted sizes and convert the affected assertions to `touchOf(...).areaH`, or record that they were confirmed unaffected.\n\n- Category: bug · Severity: low\n  File: client/src/layouts/MainLayout.tsx:34 (`root.dataset.screen = screenClass(window.screen)`)\n  Finding: `data-screen` is set in a `useEffect`, so on a phone held sideways the first paint has no `data-screen` and the tablet rules (`:not([data-screen=\"phone\"])`) apply for one frame — a brief flash of tablet density on sideways phones. `data-input`/`data-width` are set in the same effect, so this matches existing behavior, but `data-screen` is the only guard against the wrong scope and could be set synchronously (e.g., in the same module that computes `widthClass`, or inline before hydration completes).\n  Suggestion: set `data-screen` as early as `data-width` is decided, or accept the one-frame flash and note […truncated]\n\n[openai] - **Category** bug · **Severity** medium · `client/src/styles/chat.css:199`  \n  **Finding** The composer pills can shrink below 42 px while their centered touch areas stay at least 44 px wide. With the 4 px row gap, a 38 px model pill extends 3 px into that gap and overlaps the plus button’s 2 px extension by 1 px. A narrow composer or the wider “Cancel start” button can trigger this.  \n  **Suggestion** Reserve at least 44 px of horizontal space for each pill’s touch target. Add a coordinate hit test at the narrowest supported width with “Cancel start” visible.\n\n- **Category** spec · **Severity** medium · `client/src/lib/iosViewport.ts:51`  \n  **Finding** The viewport guard checks tablet scope only when the field receives focus. If an iPad enters compact width in Split View while the field stays focused, the field returns to 16 px but `maximum-scale=1` remains until blur. Entering tablet scope with the field already focused leaves the 14 px field without the guard.  \n  **Suggestion** Reconcile the viewport limit when tablet scope changes while the field is focused. Test both transitions without blurring the field.\n\n- **Category** spec · **Severity** low · `client/src/index.css:58`  \n  **Finding** The diff imports the tablet stylesheet but omits the required T-11 update to `conventions.md`. The stylesheet comments do not fulfill the requested convention update.  \n  **Suggestion** Add the tablet rule and its stylesheet location to Convention Updates, along with the 16 px touch-field floor and the tablet chat exception.\n\n**Overall assessment: ship-with-fixes.** The shared stylesheet is a sound approach. Fix the overlapping composer targets and keep the iPad viewport guard synchronized with tablet scope before shipping.\n\nSHIPWRIGHT_VERDICT: revise",
+      "verdicts": {
+        "openai": "revise",
+        "glm": "revise"
+      }
     },
     "spec": {
       "review_type": "spec",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "not_run",
+      "findings_count": 2,
+      "findings": [
+        {
+          "severity": null,
+          "category": "unfaithful",
+          "file": "client/src/styles/touch-tablet.css:101",
+          "line": null,
+          "finding": "The tablet rule still implements the withdrawn criterion. '.rec-node { min-height: 0 }' removes the 44px minimum that touch.css:42-44 gives artifact rows. Rows of two or three lines are taller than 44px anyway, so the rule only affects one-line rows, and it shrinks those below 44px with no touch area beyond the row. One-line rows are normal: RecordNode renders no second line without a receipt, and recordNodes.ts gives pending nodes none. The branch's own test proves the shrink: tablet-density.spec.ts expects record-node-spec to be under 40px on a tablet (44px on the phone), under the title 'artifact rows have their mouse height'. Such a row neither keeps its height nor offers 44px. Fix: drop the min-height rule and change that assertion and title. — spec: .shipwright/planning/iterate/2026-12-22-tablet-density.md:L121-L122 (artifact rows 'keep their height and the whole row is the touch area'; criterion 'rows have the height they have with a mouse' is withdrawn) and .shipwright/planning/01-adopted/spec.md:L1029 (FR-01.38.AC15: 44 by 44 px, exception for artifact rows of two or three lines)",
+          "suggestion": ".shipwright/planning/iterate/2026-12-22-tablet-density.md:L121-L122 (artifact rows 'keep their height and the whole row is the touch area'; criterion 'rows have the height they have with a mouse' is withdrawn) and .shipwright/planning/01-adopted/spec.md:L1029 (FR-01.38.AC15: 44 by 44 px, exception for artifact rows of two or three lines)",
+          "source": "spec-reviewer"
+        },
+        {
+          "severity": null,
+          "category": "out-of-scope",
+          "file": "client/src/styles/touch-tablet.css:102",
+          "line": null,
+          "finding": "'.rec-node::before { content: none }' removes the accent bar of the selected artifact row on a tablet. That bar is drawn by '.rec-node.active::before' (mission-record.css:69), which has lower specificity. Artifact rows never had the global touch halo (touch.css:29 and :32 exclude .rec-node), so the rule removes no touch area; its only effect is losing the selection marker that mouse and phone still show. The background tint of the selected row remains. The spec does not ask for this. Fix: delete the rule and take .rec-node out of the '::before content none' loop in touch-tablet.test.ts. — spec: .shipwright/planning/iterate/2026-12-22-tablet-density.md:L11 and L26 (The rule / T-1: a control is painted as with a mouse; only its painted SIZE changes)",
+          "suggestion": ".shipwright/planning/iterate/2026-12-22-tablet-density.md:L11 and L26 (The rule / T-1: a control is painted as with a mouse; only its painted SIZE changes)",
+          "source": "spec-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
-      "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "completed_at": "2026-12-23T00:11:11.123688+00:00",
+      "disposition": "closed by reason_code stage-1-rejected",
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": "{\n  \"reviewed_commit\": \"8eaa9b8b76fbdc5a6cce79bd5773b8f70c472dcd\",\n  \"stage\": \"spec-compliance\",\n  \"verdict\": \"REJECT\",\n  \"spec_citations\": [\n    {\n      \"spec_ref\": \".shipwright/planning/iterate/2026-12-22-tablet-density.md:L121-L122 (artifact rows 'keep their height and the whole row is the touch area'; criterion 'rows have the height they have with a mouse' is withdrawn) and .shipwright/planning/01-adopted/spec.md:L1029 (FR-01.38.AC15: 44 by 44 px, exception for artifact rows of two or three lines)\",\n      \"divergence\": \"The tablet rule still implements the withdrawn criterion. '.rec-node { min-height: 0 }' removes the 44px minimum that touch.css:42-44 gives artifact rows. Rows of two or three lines are taller than 44px anyway, so the rule only affects one-line rows, and it shrinks those below 44px with no touch area beyond the row. One-line rows are normal: RecordNode renders no second line without a receipt, and recordNodes.ts gives pending nodes none. The branch's own test proves the shrink: tablet-density.spec.ts expects record-node-spec to be under 40px on a tablet (44px on the phone), under the title 'artifact rows have their mouse height'. Such a row neither keeps its height nor offers 44px. Fix: drop the min-height rule and change that assertion and title.\",\n      \"diff_location\": \"client/src/styles/touch-tablet.css:101\",\n      \"kind\": \"unfaithful\"\n    },\n    {\n      \"spec_ref\": \".shipwright/planning/iterate/2026-12-22-tablet-density.md:L11 and L26 (The rule / T-1: a control is painted as with a mouse; only its painted SIZE changes)\",\n      \"divergence\": \"'.rec-node::before { content: none }' removes the accent bar of the selected artifact row on a tablet. That bar is drawn by '.rec-node.active::before' (mission-record.css:69), which has lower specificity. Artifact rows never had the global touch halo (touch.css:29 and :32 exclude .rec-node), so the rule removes no touch area; its only effect is losing the selection marker that mouse and phone still show. The background tint of the selected row remains. The spec does not ask for this. Fix: delete the rule and take .rec-node out of the '::before content none' loop in touch-tablet.test.ts.\",\n      \"diff_location\": \"client/src/styles/touch-tablet.css:102\",\n      \"kind\": \"out-of-scope\"\n    }\n  ],\n  \"ac_verdicts\": [\n    {\n      \"ac\": \"FR-01.38.AC15\",\n      \"verdict\": \"diverges\",\n      \"diff_location\": \"client/src/styles/touch-tablet.css:101\",\n      \"reason\": \"A one-line artifact row on a tablet drops from 44px to under 40px with no larger touch area, although the exception covers only artifact rows that keep their height of two or three lines; file tree and output rows are correct at 32px.\",\n      \"weakens\": true\n    },\n    {\n      \"ac\": \"FR-01.38.AC89\",\n      \"verdict\": \"matches\",\n      \"diff_location\": \"client/src/styles/touch-tablet.css:34\",\n      \"reason\": \"Title bar tools are 36px high on a touch tablet, the icon tools 36px wide, with the 44px halo kept; the phone header is excluded by the scope.\",\n      \"weakens\": false\n    },\n    {\n      \"ac\": \"FR-01.86.AC69\",\n      \"verdict\": \"matches\",\n      \"diff_location\": \"client/src/styles/chat.css:131\",\n      \"reason\": \"Plus is 28px with a 16px icon, pills are 26px with 12px text, send and stop are 28px, Deny and Allow stay 44px, and each control of the row has a 44 by 44 area on touch; the smaller painted size is the operator's decision.\",\n      \"weakens\": false\n    },\n    {\n      \"ac\": \"item-4\",\n      \"verdict\": \"matches\",\n      \"diff_location\": \"client/src/styles/touch-tablet.css:26\",\n      \"reason\": \"All named families go back to the mouse size with a 44px area, scoped away from phone and mouse; doubt: Inbox pills are 14px with a mouse (row-card.css:168) but 13px on a tablet, which follows the explicit 13px in D-3 and T-2.\",\n      \"weakens\": false\n    },\n    {\n      \"ac\": \"item-5\",\n      \"verdict\": \"matches\",\n      \"diff_location\": \"client/src/styles/touch-tablet.css:105\",\n      \"reason\": \"The global 16px a […truncated]",
+      "model_tier": "opus",
+      "reason_code": "stage-1-rejected",
+      "verdict": "reject",
+      "reviewed_commit": "8eaa9b8b76fbdc5a6cce79bd5773b8f70c472dcd",
+      "payload_sha256": "32fb57c73f8845bce36c8a32cd2636e83acf5dc99e71d5e614f7c4d63c5835b0",
+      "payload_reviewed_commit": "8eaa9b8b76fbdc5a6cce79bd5773b8f70c472dcd",
+      "rejection_reply": "{\n  \"reviewed_commit\": \"8eaa9b8b76fbdc5a6cce79bd5773b8f70c472dcd\",\n  \"stage\": \"spec-compliance\",\n  \"verdict\": \"REJECT\",\n  \"spec_citations\": [\n    {\n      \"spec_ref\": \".shipwright/planning/iterate/2026-12-22-tablet-density.md:L121-L122 (artifact rows 'keep their height and the whole row is the touch area'; criterion 'rows have the height they have with a mouse' is withdrawn) and .shipwright/planning/01-adopted/spec.md:L1029 (FR-01.38.AC15: 44 by 44 px, exception for artifact rows of two or three lines)\",\n      \"divergence\": \"The tablet rule still implements the withdrawn criterion. '.rec-node { min-height: 0 }' removes the 44px minimum that touch.css:42-44 gives artifact rows. Rows of two or three lines are taller than 44px anyway, so the rule only affects one-line rows, and it shrinks those below 44px with no touch area beyond the row. One-line rows are normal: RecordNode renders no second line without a receipt, and recordNodes.ts gives pending nodes none. The branch's own test proves the shrink: tablet-density.spec.ts expects record-node-spec to be under 40px on a tablet (44px on the phone), under the title 'artifact rows have their mouse height'. Such a row neither keeps its height nor offers 44px. Fix: drop the min-height rule and change that assertion and title.\",\n      \"diff_location\": \"client/src/styles/touch-tablet.css:101\",\n      \"kind\": \"unfaithful\"\n    },\n    {\n      \"spec_ref\": \".shipwright/planning/iterate/2026-12-22-tablet-density.md:L11 and L26 (The rule / T-1: a control is painted as with a mouse; only its painted SIZE changes)\",\n      \"divergence\": \"'.rec-node::before { content: none }' removes the accent bar of the selected artifact row on a tablet. That bar is drawn by '.rec-node.active::before' (mission-record.css:69), which has lower specificity. Artifact rows never had the global touch halo (touch.css:29 and :32 exclude .rec-node), so the rule removes no touch area; its only effect is losing the selection marker that mouse and phone still show. The background tint of the selected row remains. The spec does not ask for this. Fix: delete the rule and take .rec-node out of the '::before content none' loop in touch-tablet.test.ts.\",\n      \"diff_location\": \"client/src/styles/touch-tablet.css:102\",\n      \"kind\": \"out-of-scope\"\n    }\n  ],\n  \"ac_verdicts\": [\n    {\n      \"ac\": \"FR-01.38.AC15\",\n      \"verdict\": \"diverges\",\n      \"diff_location\": \"client/src/styles/touch-tablet.css:101\",\n      \"reason\": \"A one-line artifact row on a tablet drops from 44px to under 40px with no larger touch area, although the exception covers only artifact rows that keep their height of two or three lines; file tree and output rows are correct at 32px.\",\n      \"weakens\": true\n    },\n    {\n      \"ac\": \"FR-01.38.AC89\",\n      \"verdict\": \"matches\",\n      \"diff_location\": \"client/src/styles/touch-tablet.css:34\",\n      \"reason\": \"Title bar tools are 36px high on a touch tablet, the icon tools 36px wide, with the 44px halo kept; the phone header is excluded by the scope.\",\n      \"weakens\": false\n    },\n    {\n      \"ac\": \"FR-01.86.AC69\",\n      \"verdict\": \"matches\",\n      \"diff_location\": \"client/src/styles/chat.css:131\",\n      \"reason\": \"Plus is 28px with a 16px icon, pills are 26px with 12px text, send and stop are 28px, Deny and Allow stay 44px, and each control of the row has a 44 by 44 area on touch; the smaller painted size is the operator's decision.\",\n      \"weakens\": false\n    },\n    {\n      \"ac\": \"item-4\",\n      \"verdict\": \"matches\",\n      \"diff_location\": \"client/src/styles/touch-tablet.css:26\",\n      \"reason\": \"All named families go back to the mouse size with a 44px area, scoped away from phone and mouse; doubt: Inbox pills are 14px with a mouse (row-card.css:168) but 13px on a tablet, which follows the explicit 13px in D-3 and T-2.\",\n      \"weakens\": false\n    },\n    {\n      \"ac\": \"item-5\",\n      \"verdict\": \"matches\",\n      \"diff_location\": \"client/src/styles/touch-tablet.css:105\",\n      \"reason\": \"The global 16px and 44px field rules of touch.css are untouched and only the chat's message field is overridden, inside the tablet scope.\",\n      \"weakens\": false\n    },\n    {\n      \"ac\": \"item-6\",\n      \"verdict\": \"matches\",\n      \"diff_location\": \"client/src/lib/iosViewport.ts:23\",\n      \"reason\": \"The field is 14px on a tablet, an Apple tablet gets maximum-scale=1 only while the field has focus and the original value back on blur, and phones keep 16px; the real zoom behaviour is unproven until the disclosed device check.\",\n      \"weakens\": false\n    },\n    {\n      \"ac\": \"item-7\",\n      \"verdict\": \"matches\",\n      \"diff_location\": \"client/src/components/chat/ChatComposer.tsx:140\",\n      \"reason\": \"Stop and send are the last elements of the bottom row after plus and the two pills, below a full-width field that can grow to several lines.\",\n      \"weakens\": false\n    },\n    {\n      \"ac\": \"item-8\",\n      \"verdict\": \"matches\",\n      \"diff_location\": \"client/src/styles/touch-tablet.css:108\",\n      \"reason\": \"The line is 12px on a tablet, Connect now inherits it through 'font: inherit', and its existing 44px area stays.\",\n      \"weakens\": false\n    }\n  ],\n  \"summary\": \"REJECT: two leftover .rec-node rules in touch-tablet.css (lines 101 and 102) contradict the final operator decision on artifact rows. One shrinks one-line artifact rows below 44px, the other removes the selected row's accent bar on a tablet. Deleting both rules and adjusting the tests that assert them resolves both. Everything else matches the spec, including the withdrawn bubble change (radius is 16px). Disclosures: all three are sufficient. That the tablet-touch project does not run in CI is written in conventions.md:316, the iPad zoom check is in the spec with a one-rule fallback to 16px, and the sideways phone is handled by data-screen with unit and browser tests. Not blocking: the header comment of tablet-density.spec.ts (lines 5-6) still names the withdrawn 10px bubble corners and 'bottom of the field row'. This review read the code only; no tests were run. Code-reviewer not invoked.\"\n}\n"
     },
     "plan_internal": {
       "review_type": "plan_internal",

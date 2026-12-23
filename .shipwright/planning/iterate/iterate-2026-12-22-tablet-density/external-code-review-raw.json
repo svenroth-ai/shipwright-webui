@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "openai": {
+      "feedback": "- **Category** bug \u00b7 **Severity** medium \u00b7 `client/src/styles/chat.css:199`  \n  **Finding** The composer pills can shrink below 42 px while their centered touch areas stay at least 44 px wide. With the 4 px row gap, a 38 px model pill extends 3 px into that gap and overlaps the plus button\u2019s 2 px extension by 1 px. A narrow composer or the wider \u201cCancel start\u201d button can trigger this.  \n  **Suggestion** Reserve at least 44 px of horizontal space for each pill\u2019s touch target. Add a coordinate hit test at the narrowest supported width with \u201cCancel start\u201d visible.\n\n- **Category** spec \u00b7 **Severity** medium \u00b7 `client/src/lib/iosViewport.ts:51`  \n  **Finding** The viewport guard checks tablet scope only when the field receives focus. If an iPad enters compact width in Split View while the field stays focused, the field returns to 16 px but `maximum-scale=1` remains until blur. Entering tablet scope with the field already focused leaves the 14 px field without the guard.  \n  **Suggestion** Reconcile the viewport limit when tablet scope changes while the field is focused. Test both transitions without blurring the field.\n\n- **Category** spec \u00b7 **Severity** low \u00b7 `client/src/index.css:58`  \n  **Finding** The diff imports the tablet stylesheet but omits the required T-11 update to `conventions.md`. The stylesheet comments do not fulfill the requested convention update.  \n  **Suggestion** Add the tablet rule and its stylesheet location to Convention Updates, along with the 16 px touch-field floor and the tablet chat exception.\n\n**Overall assessment: ship-with-fixes.** The shared stylesheet is a sound approach. Fix the overlapping composer targets and keep the iPad viewport guard synchronized with tablet scope before shipping.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    },
+    "glm": {
+      "feedback": "Reviewing this diff against the iterate spec.\n\n## Findings\n\n- Category: spec \u00b7 Severity: medium\n  File: (missing file) \u2014 no `conventions.md` change in the diff\n  Finding: T-11 requires a convention note (the tablet rule, where it lives, and the 16 px floor guard note with its one exception). No documentation file is touched anywhere in the change.\n  Suggestion: add the conventions.md \u00a7 Convention Updates entry before merging.\n\n- Category: spec \u00b7 Severity: medium\n  File: client/e2e/flows/ \u2014 diff contains updates to 117, 117b, 118b, 124, 125, chat-*, mobile-app-* but nothing for `118-inbox-devices`, `112-touch-foundations`, `116b-board-touch-sizes`\n  Finding: T-9 explicitly names those specs as needing conversion from painted-44 assertions to touch-area assertions \"where affected\". None of them is touched; if any of them still asserts `boundingBox().height >= 44` for a control that is now painted at 32/36 px on the tablet-touch project (or any touch project), they will fail \u2014 or, if they only run at phone width, the criterion is silently unmet.\n  Suggestion: verify each named spec against the new painted sizes and convert the affected assertions to `touchOf(...).areaH`, or record that they were confirmed unaffected.\n\n- Category: bug \u00b7 Severity: low\n  File: client/src/layouts/MainLayout.tsx:34 (`root.dataset.screen = screenClass(window.screen)`)\n  Finding: `data-screen` is set in a `useEffect`, so on a phone held sideways the first paint has no `data-screen` and the tablet rules (`:not([data-screen=\"phone\"])`) apply for one frame \u2014 a brief flash of tablet density on sideways phones. `data-input`/`data-width` are set in the same effect, so this matches existing behavior, but `data-screen` is the only guard against the wrong scope and could be set synchronously (e.g., in the same module that computes `widthClass`, or inline before hydration completes).\n  Suggestion: set `data-screen` as early as `data-width` is decided, or accept the one-frame flash and note it.\n\n- Category: test \u00b7 Severity: low\n  File: client/e2e/flows/tablet-density.spec.ts:7-9 (header comment)\n  Finding: The header says the only differences allowed at 390 px are \"Send/Stop at the bottom of the field row, 10px bubble corners\" \u2014 but D-7/T-7 were withdrawn (the bubble keeps its 16 px radius). The comment describes a change that is intentionally not in the diff; a future reader will expect and possibly \"fix\" the bubble radius to 10 px.\n  Suggestion: correct the comment to name only the bottom-row change (and the smaller composer controls).\n\n- Category: test \u00b7 Severity: low\n  File: client/e2e/helpers/touch-area.ts:21-27 (`touchOf`)\n  Finding: The doc comment claims all pseudo areas are \"centred on the control\", which is false for the composer round controls (`left: -2px; right: -14px` etc. lean away from the neighbour). `touchOf` reports only `max(width)`, so any caller using it to reason about *where* the area sits (e.g., the symmetric `apart()` in tablet-density-hits.ts:29-34) models an area that does not exist for these controls. Today `apart` is only used on genuinely centred areas (pills, tabs, rows), so nothing breaks, but the contract is misleading and one future call site away from a false pass/fail.\n  Suggestion: either document that `areaW/areaH` are extents, not bounds, and that `apart()` must not be used on asymmetric areas (chat.css controls), or return the actual union rect.\n\n- Category: edge-case \u00b7 Severity: low\n  File: client/src/lib/iosViewport.ts:19 (`doc.querySelector('meta[name=\"viewport\"]')`)\n  Finding: If the viewport meta is rendered by React and the field is focused before React commits it (or the meta is conditionally absent), `holdIosZoom` silently returns a no-op and the 14 px field zooms on the iPad \u2014 exactly the failure the rule exists to prevent, with no signal. Low likelihood, but the failure mode is silent.\n  Suggestion: consider logging (or asserting in dev) when the guard applies but no meta is found.\n\nChecked and found sound: the hold/release refcounting (double release, two fields, unmount-while-focused all covered in iosViewport.test.ts); the send/stop asymmetric areas touch but do not overlap (4 px gap, \u00b12/\u00b114 offsets meet at exactly 0 overlap, and the composer-row e2e asserts it); the `apart`/`expectReach` hit-tests are real `elementFromPoint` checks, not geometry-only, per the amendment; the `:not()` complex selectors are valid Selectors-4; `withMaximumScaleOne` preserves all other directives; the phone-held-sideways exclusion via `window.screen` short side is implemented and tested.\n\nOverall: the mechanism, scope guard, viewport hook, and measuring specs are solid and closely follow the amended decisions; the gaps are the missing conventions note (T-11), the unverified T-9 spec conversions, and minor doc/comment drift. Ship-with-fixes.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "openrouter",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "code",
+  "capture": {
+    "run_id": "iterate-2026-12-22-tablet-density",
+    "at": "2026-12-23T00:09:20.580545+00:00"
+  },
+  "verdicts": {
+    "openai": "revise",
+    "glm": "revise"
+  },
+  "statuses": {
+    "openai": "success",
+    "glm": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=revise, openai=revise"
+  }
+}

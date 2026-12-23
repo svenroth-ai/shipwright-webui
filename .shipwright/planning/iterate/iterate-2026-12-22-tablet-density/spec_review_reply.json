@@ -1,0 +1,78 @@
+{
+  "reviewed_commit": "8eaa9b8b76fbdc5a6cce79bd5773b8f70c472dcd",
+  "stage": "spec-compliance",
+  "verdict": "REJECT",
+  "spec_citations": [
+    {
+      "spec_ref": ".shipwright/planning/iterate/2026-12-22-tablet-density.md:L121-L122 (artifact rows 'keep their height and the whole row is the touch area'; criterion 'rows have the height they have with a mouse' is withdrawn) and .shipwright/planning/01-adopted/spec.md:L1029 (FR-01.38.AC15: 44 by 44 px, exception for artifact rows of two or three lines)",
+      "divergence": "The tablet rule still implements the withdrawn criterion. '.rec-node { min-height: 0 }' removes the 44px minimum that touch.css:42-44 gives artifact rows. Rows of two or three lines are taller than 44px anyway, so the rule only affects one-line rows, and it shrinks those below 44px with no touch area beyond the row. One-line rows are normal: RecordNode renders no second line without a receipt, and recordNodes.ts gives pending nodes none. The branch's own test proves the shrink: tablet-density.spec.ts expects record-node-spec to be under 40px on a tablet (44px on the phone), under the title 'artifact rows have their mouse height'. Such a row neither keeps its height nor offers 44px. Fix: drop the min-height rule and change that assertion and title.",
+      "diff_location": "client/src/styles/touch-tablet.css:101",
+      "kind": "unfaithful"
+    },
+    {
+      "spec_ref": ".shipwright/planning/iterate/2026-12-22-tablet-density.md:L11 and L26 (The rule / T-1: a control is painted as with a mouse; only its painted SIZE changes)",
+      "divergence": "'.rec-node::before { content: none }' removes the accent bar of the selected artifact row on a tablet. That bar is drawn by '.rec-node.active::before' (mission-record.css:69), which has lower specificity. Artifact rows never had the global touch halo (touch.css:29 and :32 exclude .rec-node), so the rule removes no touch area; its only effect is losing the selection marker that mouse and phone still show. The background tint of the selected row remains. The spec does not ask for this. Fix: delete the rule and take .rec-node out of the '::before content none' loop in touch-tablet.test.ts.",
+      "diff_location": "client/src/styles/touch-tablet.css:102",
+      "kind": "out-of-scope"
+    }
+  ],
+  "ac_verdicts": [
+    {
+      "ac": "FR-01.38.AC15",
+      "verdict": "diverges",
+      "diff_location": "client/src/styles/touch-tablet.css:101",
+      "reason": "A one-line artifact row on a tablet drops from 44px to under 40px with no larger touch area, although the exception covers only artifact rows that keep their height of two or three lines; file tree and output rows are correct at 32px.",
+      "weakens": true
+    },
+    {
+      "ac": "FR-01.38.AC89",
+      "verdict": "matches",
+      "diff_location": "client/src/styles/touch-tablet.css:34",
+      "reason": "Title bar tools are 36px high on a touch tablet, the icon tools 36px wide, with the 44px halo kept; the phone header is excluded by the scope.",
+      "weakens": false
+    },
+    {
+      "ac": "FR-01.86.AC69",
+      "verdict": "matches",
+      "diff_location": "client/src/styles/chat.css:131",
+      "reason": "Plus is 28px with a 16px icon, pills are 26px with 12px text, send and stop are 28px, Deny and Allow stay 44px, and each control of the row has a 44 by 44 area on touch; the smaller painted size is the operator's decision.",
+      "weakens": false
+    },
+    {
+      "ac": "item-4",
+      "verdict": "matches",
+      "diff_location": "client/src/styles/touch-tablet.css:26",
+      "reason": "All named families go back to the mouse size with a 44px area, scoped away from phone and mouse; doubt: Inbox pills are 14px with a mouse (row-card.css:168) but 13px on a tablet, which follows the explicit 13px in D-3 and T-2.",
+      "weakens": false
+    },
+    {
+      "ac": "item-5",
+      "verdict": "matches",
+      "diff_location": "client/src/styles/touch-tablet.css:105",
+      "reason": "The global 16px and 44px field rules of touch.css are untouched and only the chat's message field is overridden, inside the tablet scope.",
+      "weakens": false
+    },
+    {
+      "ac": "item-6",
+      "verdict": "matches",
+      "diff_location": "client/src/lib/iosViewport.ts:23",
+      "reason": "The field is 14px on a tablet, an Apple tablet gets maximum-scale=1 only while the field has focus and the original value back on blur, and phones keep 16px; the real zoom behaviour is unproven until the disclosed device check.",
+      "weakens": false
+    },
+    {
+      "ac": "item-7",
+      "verdict": "matches",
+      "diff_location": "client/src/components/chat/ChatComposer.tsx:140",
+      "reason": "Stop and send are the last elements of the bottom row after plus and the two pills, below a full-width field that can grow to several lines.",
+      "weakens": false
+    },
+    {
+      "ac": "item-8",
+      "verdict": "matches",
+      "diff_location": "client/src/styles/touch-tablet.css:108",
+      "reason": "The line is 12px on a tablet, Connect now inherits it through 'font: inherit', and its existing 44px area stays.",
+      "weakens": false
+    }
+  ],
+  "summary": "REJECT: two leftover .rec-node rules in touch-tablet.css (lines 101 and 102) contradict the final operator decision on artifact rows. One shrinks one-line artifact rows below 44px, the other removes the selected row's accent bar on a tablet. Deleting both rules and adjusting the tests that assert them resolves both. Everything else matches the spec, including the withdrawn bubble change (radius is 16px). Disclosures: all three are sufficient. That the tablet-touch project does not run in CI is written in conventions.md:316, the iPad zoom check is in the spec with a one-rule fallback to 16px, and the sideways phone is handled by data-screen with unit and browser tests. Not blocking: the header comment of tablet-density.spec.ts (lines 5-6) still names the withdrawn 10px bubble corners and 'bottom of the field row'. This review read the code only; no tests were run. Code-reviewer not invoked."
+}
