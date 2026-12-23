@@ -89,6 +89,11 @@ describe("accumulate: bounded snapshots", () => {
     expect(next).toMatchObject({ content: "a\nM\nM\nM\nz\n", headByte: 0, cursor: 10 });
   });
 
+  it("the overlap is measured in bytes, so text with umlauts keeps its head", () => {
+    const { next } = accumulate(buf("a\nhéllo\n", 9), chunk(2, "héllo\nok\n", { tail: true, toByte: 12, size: 12 }));
+    expect(next).toMatchObject({ content: "a\nhéllo\nok\n", headByte: 0, cursor: 12 });
+  });
+
   it("a snapshot of a replaced log is not joined onto the old head by an equal line", () => {
     const { next } = accumulate(buf("a\nmode\n", 7), chunk(1, "mode\nother\n", { tail: true }));
     expect(next).toMatchObject({ content: "mode\nother\n", headByte: 1 });
@@ -201,5 +206,25 @@ describe("useTaskTranscript: the bound", () => {
     await tick(2500);
     expect(args(1).fromByte).toBe(whole.length);
     expect(args(2).fromByte).toBe(whole.length);
+  });
+
+  it("once a restarted server honours the bound again, the held text is brought back to it", async () => {
+    vi.useFakeTimers();
+    const whole = "y".repeat(3 * TRANSCRIPT_TAIL_BYTES) + "\nz\n";
+    const asked: number[] = [];
+    getTranscriptMock.mockImplementation(async (_id, a) => {
+      const from = (a as { fromByte?: number }).fromByte ?? 0;
+      asked.push(from);
+      if (asked.length === 1) return ok(chunk(0, whole)); // the old server answers whole
+      if (from === 0) return ok(chunk(whole.length - 2, "z\n", { tail: true, fingerprint: "fp-new" })); // the new one answers cut, overlapping the held end
+      return ok(chunk(whole.length, "", { fingerprint: `fp-${asked.length}` }));
+    });
+    const { result } = renderHook(() => useTaskTranscript("t-restarted", { intervalMs: 1000 }), { wrapper });
+    await tick((RESYNC_EVERY_POLLS + 4) * 1000);
+    const resync = asked.indexOf(0, 1);
+    expect(resync).toBeGreaterThan(1);
+    expect(asked[resync + 1]).toBe(0); // the replacing baseline follows the first cut answer
+    expect(result.current.content).toBe("z\n");
+    expect(result.current.truncated).toBe(true);
   });
 });

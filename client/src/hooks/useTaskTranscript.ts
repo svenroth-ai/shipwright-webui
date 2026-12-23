@@ -180,7 +180,12 @@ export function useTaskTranscript(taskId: string | null, options: { intervalMs?:
           baselineFingerprintRef.current = null;
           setResult((prev) => ({ ...prev, status: "rotated", task: response.task }));
         } else {
-          if (!response.chunk.tail && response.chunk.toByte - response.chunk.fromByte > TRANSCRIPT_TAIL_BYTES) serverIgnoresBoundRef.current = true;
+          // A cut answer proves the server honours the bound; a longer whole one that it does not.
+          if (response.chunk.tail) {
+            serverIgnoresBoundRef.current = false;
+          } else if (response.chunk.toByte - response.chunk.fromByte > TRANSCRIPT_TAIL_BYTES) {
+            serverIgnoresBoundRef.current = true;
+          }
           const { next, accepted } = accumulate(bufRef.current, response.chunk, { replace: overgrown });
           bufRef.current = next;
           // A rejected chunk drops the fingerprint too, so the resync poll goes
