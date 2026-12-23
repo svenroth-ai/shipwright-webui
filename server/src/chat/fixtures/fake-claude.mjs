@@ -16,6 +16,7 @@
 //   team       a background shell and an agent in one activity group; the agent runs ~6 s and has its own transcript file
 //   elsewhere  a Write permission request that is decided elsewhere after ~2.5 s (control_cancel_request); the turn goes on
 //   publish    a repository change, two pull request lines and a notice (each sent twice), then a reply
+// A user line with a `uuid` goes through the CLI's queue (fake-claude-queue.mjs, which also holds the words `hold` and `pickup`, the cancel and its title switches).
 // Control requests are answered like the real CLI; an interrupt first withdraws every open request (control_cancel_request, turn ends error_during_execution).
 // `remote_control` on answers with a session address `https://claude.ai/code/session_FIXTURE` and then prints bridge_state ready and connected;
 // a title with "[remote-off-refuse]" refuses the switch-off (the bridge stays up); a task title with "[remote-refuse]" answers it with an error instead, one with "[remote-message]" sends a message "from the phone" 700 ms after connecting
@@ -26,7 +27,8 @@ import { createInterface } from "node:readline";
 import { appendFileSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { commandList, publishedLines, watchQuit } from "./fake-claude-data.mjs";
+import { commandEcho, commandList, publishedLines, watchQuit } from "./fake-claude-data.mjs";
+import { createQueue } from "./fake-claude-queue.mjs";
 
 const argv = process.argv.slice(2);
 const flag = (name) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : undefined; };
@@ -106,13 +108,8 @@ const noInitialize = process.env.SHIPWRIGHT_CHAT_FAKE_NO_INITIALIZE === "1" || (
 const LOCAL_ANSWERS = { "/recap": "Recap: you said hello.", "/goal": "Goal set.", "/skill-doctor": "Skills loaded: my-skill, demo:review", "/reload-skills": "Skills reloaded." };
 const isLocal = (text) => ["/context", "/compact", ...Object.keys(LOCAL_ANSWERS)].includes(text.trim().split(/\s+/)[0]);
 const typedCommand = (text) => { const w = text.trim().split(/\s+/)[0]; return w.startsWith("/") ? COMMANDS.find((c) => !c.builtin && c.name === w.slice(1)) : undefined; };
-// The real CLI's echo of a typed command carries the arguments in a <command-args> element when there are any (recorded live, unit 3b).
-const commandEcho = (cmd, text) => {
-  const args = text.trim().split(/\s+/).slice(1).join(" ");
-  return `<command-message>${cmd.name}</command-message>\n<command-name>/${cmd.name}</command-name>${args ? `\n<command-args>${args}</command-args>` : ""}`;
-};
 
-async function turn(text) {
+async function turn(text, uuid) {
   if ((flag("--name") ?? "").includes("[hang-start]")) return new Promise(() => {}); // no init: the chat stays "starting"
   interrupted = false;
   const word = text.trim().split(/\s+/)[0];
@@ -129,7 +126,7 @@ async function turn(text) {
   init();
   if (!isLocal(text)) { // the replay sits INSIDE the message's own turn, after its start line (probe, CLI 2.1.353); a local command prints none
     const cmd = typedCommand(text);
-    out({ type: "user", message: { role: "user", content: cmd ? commandEcho(cmd, text) : text }, parent_tool_use_id: null, isReplay: true });
+    out({ type: "user", message: { role: "user", content: cmd ? commandEcho(cmd, text) : text }, parent_tool_use_id: null, ...(uuid ? { uuid } : {}), isReplay: true });
   }
   if (word === "/context") {
     out({ type: "assistant", message: { id: id("msg"), role: "assistant", content: [{ type: "text", text: "Context usage: 12,000 of 200,000 tokens (6%)" }] } });
@@ -178,6 +175,8 @@ async function turn(text) {
     if (waiting.has(requestId)) withdraw(requestId);
     await sleep(1500);
     await say("Decided elsewhere, carrying on.");
+  } else if (word === "hold" || word === "pickup") {
+    if ((await queue[word]()) === "ended") return;
   } else if (word === "publish") {
     for (const line of publishedLines(process.cwd())) out(line);
     await say("Published.");
@@ -269,18 +268,17 @@ function remoteControl(m) {
   setTimeout(() => {
     if (!bridgeOn) return;
     out({ type: "system", subtype: "bridge_state", state: "connected", bridge_epoch: 1 });
-    if (remoteTitle.includes("[remote-message]")) setTimeout(() => { if (bridgeOn) chain = chain.then(phoneTurn); }, 700);
+    if (remoteTitle.includes("[remote-message]")) setTimeout(() => { if (bridgeOn) queue.enqueue({ run: phoneTurn }); }, 700);
   }, 400);
 }
 
-let chain = Promise.resolve();
+const queue = createQueue({ out, record, turn, say, result, id, sleep, title: remoteTitle, interrupted: () => interrupted });
+
 createInterface({ input: process.stdin }).on("line", (line) => {
   let m;
   try { m = JSON.parse(line); } catch { return; }
   if (m.type === "user") {
-    const content = typeof m.message?.content === "string" ? m.message.content : "";
-    record({ type: "user", message: { role: "user", content } });
-    chain = chain.then(() => turn(content));
+    queue.user(m);
   } else if (m.type === "control_response") {
     waiting.get(m.response?.request_id)?.(m.response?.response ?? {});
     waiting.delete(m.response?.request_id);
@@ -291,9 +289,10 @@ createInterface({ input: process.stdin }).on("line", (line) => {
       return;
     }
     if (sub === "remote_control") return remoteControl(m);
+    if (sub === "cancel_async_message") return queue.cancel(m);
     if (sub === "interrupt") { interrupted = true; for (const k of Array.from(waiting.keys())) withdraw(k); }
     if (sub === "set_model") model = m.request.model;
     if (sub === "set_permission_mode") mode = m.request.mode;
     out({ type: "control_response", response: { subtype: "success", request_id: m.request_id, response: sub === "set_model" ? { model } : sub === "set_permission_mode" ? { mode } : sub === "interrupt" ? { still_queued: [] } : {} } });
   }
-}).on("close", () => { chain.then(() => process.exit(0)); });
+}).on("close", () => queue.close());

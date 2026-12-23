@@ -32,6 +32,11 @@
 .chat-user-text { white-space: pre-wrap; }
 .chat-user-link { color: var(--chat-link); text-decoration: underline; text-underline-offset: 3px; }
 .chat-queued { margin-top: 4px; font-size: 12px; color: var(--chat-muted); }
+.chat-msg-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; margin-top: 6px; } /* Edit / Remove under a waiting message; the gap keeps two touch areas apart */
+.chat-msg-btn { min-height: 28px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--chat-ctl); background: transparent; color: var(--chat-ink); font-size: 12px; font-weight: 600; }
+.chat-msg-btn:disabled { opacity: .5; }
+.chat-msg-btn:focus-visible { outline: 2px solid var(--chat-focus); outline-offset: 2px; }
+@media (max-width: 640px), (pointer: coarse) { .chat-msg-btn { min-height: 44px; min-width: 72px; font-size: 14px; } }
 .chat-text { color: var(--chat-body); overflow-wrap: anywhere; }
 .chat-text pre { max-width: 100%; overflow-x: auto; }
 /* replies AND plans: the Markdown that Claude wrote reads the chat tokens, never the card's */

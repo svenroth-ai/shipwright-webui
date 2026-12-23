@@ -44,6 +44,7 @@ export const ERROR_TEXT: Record<ChatErrorCode, string> = {
   chat_still_running: "The chat did not stop in time, so nothing was changed. Try again in a moment.",
   terminal_still_running: "The terminal session did not stop in time. Wait a moment and try again.",
   too_many_chats: "Too many chats are working at once. Wait for one to finish or stop one, then try again.",
+  message_taken_back: "That message was taken back. Press Send to send it again.",
 };
 
 export const END_TEXT: Record<ChatEndReason, string> = {

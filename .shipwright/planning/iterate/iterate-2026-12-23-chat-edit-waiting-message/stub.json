@@ -1,0 +1,7 @@
+{
+ "run_id": "iterate-2026-12-23-chat-edit-waiting-message",
+ "goal": "A message that waits behind a running turn can be taken back into the message field for editing, or removed, as long as Claude has not started on it.",
+ "reason": "The operator sends follow-up messages while Claude works and could not correct or withdraw one once it was sent.",
+ "ref": ".shipwright/planning/iterate/2026-12-23-chat-edit-waiting-message.md",
+ "ac_decision": ".shipwright/planning/iterate/iterate-2026-12-23-chat-edit-waiting-message/ac-decided.json"
+}

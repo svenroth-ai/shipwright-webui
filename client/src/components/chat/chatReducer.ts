@@ -7,10 +7,15 @@
  * so are frames that are not newer than the baseline. `ready` is true only after the snapshot of
  * the CURRENT socket: the composer and the cards act only then.
  */
-import type { ChatCommand, ChatErrorCode, ChatItem, ChatMeta, ChatServerFrame } from "../../types/chatWire";
+import type { ChatCommand, ChatErrorCode, ChatHandback, ChatTakeBackResult, ChatItem, ChatMeta, ChatServerFrame } from "../../types/chatWire";
 
 /** `clientId` is set when the server refused a `send` (the id the page made for it). */
 export interface ChatServerError { code: ChatErrorCode; message: string; nonce: number; clientId?: string }
+
+/** The answer to a take back this page asked for, in the order it came. */
+export interface ChatTakeBackReply { id: string; result: ChatTakeBackResult; handback?: ChatHandback; nonce: number }
+
+const REPLIES_KEPT = 50;
 
 export interface ChatState {
   /** The snapshot of the current socket was applied. */
@@ -29,9 +34,10 @@ export interface ChatState {
   /** The server's clock minus this page's, taken when the meta last carried the server's clock (R-8); 0 until then. */
   clockSkew: number;
   lastError: ChatServerError | null;
+  takeBacks: ChatTakeBackReply[];
 }
 
-export const INITIAL_CHAT_STATE: ChatState = { ready: false, meta: null, items: [], olderBefore: null, olderToken: null, commands: [], seq: 0, turnsEnded: 0, clockSkew: 0, lastError: null };
+export const INITIAL_CHAT_STATE: ChatState = { ready: false, meta: null, items: [], olderBefore: null, olderToken: null, commands: [], seq: 0, turnsEnded: 0, clockSkew: 0, lastError: null, takeBacks: [] };
 
 /** A new socket was opened: what is shown stays until its snapshot arrives, but nothing may act on it. */
 export function socketOpened(state: ChatState): ChatState {
@@ -48,6 +54,7 @@ function updateItem(items: ChatItem[], frame: Extract<ChatServerFrame, { type: "
     if (i.id !== frame.id) return i;
     const next = { ...i, ...frame.patch } as ChatItem;
     if (frame.appendText !== undefined && (next.kind === "assistant_text" || next.kind === "thinking")) next.text += frame.appendText;
+    if (next.kind === "user" && next.takenBack === "none") delete next.takenBack; // it did run after all (JSON drops an `undefined`)
     return next;
   });
 }
@@ -60,6 +67,8 @@ export function applyFrame(state: ChatState, frame: ChatServerFrame): ChatState 
       return { ...state, lastError: { code: frame.code, message: frame.message, nonce: (state.lastError?.nonce ?? 0) + 1, ...(frame.clientId ? { clientId: frame.clientId } : {}) } };
     case "pong":
       return state;
+    case "take_back": // no sequence number: it goes to this socket only
+      return { ...state, takeBacks: [...state.takeBacks, { id: frame.id, result: frame.result, ...(frame.handback ? { handback: frame.handback } : {}), nonce: (state.takeBacks.at(-1)?.nonce ?? 0) + 1 }].slice(-REPLIES_KEPT) };
   }
   if (!state.ready || frame.seq <= state.seq) return state;
   const base = { ...state, seq: frame.seq };

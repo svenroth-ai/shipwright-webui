@@ -1,0 +1,9 @@
+{
+  "screens": {
+    "waiting": null,
+    "taking-back": null,
+    "not-sent": null,
+    "started-note": null,
+    "edited": null
+  }
+}

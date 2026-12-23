@@ -25,8 +25,8 @@ export class RemoteTurn {
 
   /**
    * True when the user line is a message from another device: its uuid was announced, and that alone decides (the text is
-   * never consulted: a phone message that says "yes" must not be taken for a local "yes"). A CLI that one day announces stdin
-   * messages too is caught by the live contract test.
+   * never consulted: a phone message that says "yes" must not be taken for a local "yes"). Our own stdin messages carry a uuid
+   * and ARE announced too: chat-reducer.ts keeps them away from here through the own-uuid check that runs first.
    */
   takes(ev: Extract<CliEvent, { kind: "user_replay" }>): boolean {
     if (ev.uuid === undefined || ev.text === null || !this.announced.has(ev.uuid)) return false;

@@ -12,7 +12,10 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { checkImageFile, uploadChatImage, type ImagePreviews } from "./chatImages";
+import { checkImageFile, imageNameOf, uploadChatImage, type ImagePreviews } from "./chatImages";
+
+/** The most images one send frame carries (the server refuses more). */
+const MAX_ATTACHMENTS = 10;
 
 export interface Attachment {
   key: string;
@@ -43,6 +46,8 @@ export interface ChatDraft {
   /** Throw the whole draft away (previews that were never sent are revoked). */
   discardAll: () => void;
   paths: () => string[];
+  /** Put a handed-back message in: its text before what is in the field, its stored images attached again. Returns how many images did not fit. */
+  restore: (text: string, paths: string[]) => number;
 }
 
 export function useChatDraft(taskId: string, previews: ImagePreviews): ChatDraft {
@@ -127,8 +132,19 @@ export function useChatDraft(taskId: string, previews: ImagePreviews): ChatDraft
     setText(""); setAttachments([]); setImageError(null);
   }, [dispose, previews]);
 
+  const restore = useCallback((back: string, paths: string[]): number => {
+    const added = paths.slice(0, Math.max(0, MAX_ATTACHMENTS - live.current.length)).map((path) => {
+      const name = imageNameOf(path);
+      return { key: `img-${++counter.current}`, name, url: previews.urlFor(name) ?? null, path };
+    });
+    live.current = [...live.current, ...added];
+    setAttachments((a) => [...a, ...added]);
+    if (back !== "") setText((now) => (now.trim() === "" ? back : `${back}\n\n${now}`));
+    return paths.length - added.length;
+  }, [previews]);
+
   return {
-    text, setText, attachments, imageError,
+    text, setText, restore, attachments, imageError,
     uploading: attachments.some((a) => a.path === null),
     dismissImageError: () => setImageError(null),
     addFiles, remove, snapshot, consume, discardAll,

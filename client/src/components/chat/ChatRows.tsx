@@ -11,6 +11,7 @@ import { ChatPlanCard } from "./ChatPlanCard";
 import { ChatQuestionCard } from "./ChatQuestionCard";
 import { ChatRemoteLabel } from "./ChatRemoteLabel";
 import { ChatText } from "./ChatText";
+import { ChatWaiting } from "./ChatWaiting";
 import type { FeedRow } from "./chatGroups";
 import type { ImagePreviews } from "./chatImages";
 import { UserText } from "./UserText";
@@ -28,9 +29,10 @@ function SentImage({ url }: { url: string }) {
 }
 
 function UserBubble({ item, previews }: { item: User; previews: ImagePreviews }) {
+  const textId = item.text === "" ? undefined : `chat-msg-text-${item.id}`;
   return (
     <div className="chat-row chat-row-user" data-testid="chat-user">
-      <div className="chat-bubble" data-queued={item.queued ? "" : undefined}>
+      <div className="chat-bubble" data-queued={item.queued || item.takenBack === "kept" ? "" : undefined}>
         {item.images && item.images.length > 0 && (
           <div className="chat-thumbs chat-thumbs-sent">
             {item.images.map((name) => {
@@ -40,8 +42,8 @@ function UserBubble({ item, previews }: { item: User; previews: ImagePreviews })
           </div>
         )}
         {item.remote && <ChatRemoteLabel />}
-        {item.text !== "" && <UserText text={item.text} />}
-        {item.queued && <div className="chat-queued" data-testid="chat-queued">Waiting for Claude to finish</div>}
+        {item.text !== "" && <UserText id={textId} text={item.text} />}
+        <ChatWaiting item={item} textId={textId} />
       </div>
     </div>
   );

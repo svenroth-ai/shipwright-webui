@@ -26,6 +26,7 @@ export const LIVE_TEST_FILES = [
   "server/src/external/assistant-start/start-route.wake.live.test.ts",
   "server/src/chat/chat-cli-contract.live.test.ts",
   "server/src/chat/chat-commands.live.test.ts",
+  "server/src/chat/chat-cli-contract-take-back.live.test.ts",
 ] as const;
 
 export interface LiveProof {
@@ -81,5 +82,10 @@ export const LIVE_PROOFS: readonly LiveProof[] = [
     requirement: "FR-01.86 chat slash commands (the installed claude CLI answers initialize with the command list, keeps the session id, and treats compact and clear the way the chat engine relies on)",
     files: ["server/src/chat/chat-commands.live.test.ts"],
     note: "A real claude -p child in an empty temp folder: the initialize answer lists the folder's own command (source project) and marks compact, context, usage, effort, mcp and clear as built-in; context, usage, effort and mcp end in a successful result without a model turn; compact after one turn prints the compact boundary; clear prints a reset line and a start line with a NEW session id; the start line carries the pre-bound session id on a fresh start, a resume and a fork; the user's Claude settings file is byte-identical afterwards. Only the compact and the clear exchange are recorded as fixtures. The initialize answer is never recorded or printed: it carries the operator's account. Run it after every Claude Code upgrade (docs/live-tests.md).",
+  },
+  {
+    requirement: "FR-01.86 chat take-back (the installed claude CLI announces and replays the uuid of a sent message and takes a waiting one back)",
+    files: ["server/src/chat/chat-cli-contract-take-back.live.test.ts"],
+    note: "A real claude -p child in an empty temp folder: a user line with a uuid is announced with command_lifecycle lines and replayed with that uuid; cancel_async_message for a waiting message answers cancelled: true and it never runs; for a started one it answers cancelled: false. These shapes are not a documented CLI contract, so only a real CLI shows they still hold; run it after every Claude Code upgrade (docs/live-tests.md).",
   },
 ];

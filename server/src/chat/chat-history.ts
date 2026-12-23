@@ -13,6 +13,7 @@
  * so an earlier item never collides with one the CLI prints later (E-9).
  */
 import { AGENT_ID_RE } from "../core/session-info/subagent-transcript.js";
+import { queuedUserContent, saysHuman } from "./chat-history-queued.js";
 import type { HistoryLine } from "./chat-history-window.js";
 import { CHAT_LIMITS, clip, clipBytes } from "./chat-limits.js";
 import type { ChatItem } from "./chat-types.js";
@@ -40,7 +41,7 @@ const str = (v: unknown): string => (typeof v === "string" ? v : "");
 const DROPPED_WRAPPERS = ["<local-command-", "<bash-stdout>", "<bash-stderr>", "<task-notification>", "<user-memory-input>"];
 
 /** The user's text of one line, or null when it is no user message (command output, reminders, empty). */
-function userText(raw: string): string | { notice: string } | null {
+function userText(raw: string, typed = false): string | { notice: string } | null {
   const text = raw.replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, "").trim();
   // Only a text that BEGINS with the wrapper is a slash command; a message that merely mentions the tag stays as typed.
   if (text.startsWith("<command-name>") || text.startsWith("<command-message>")) {
@@ -53,7 +54,7 @@ function userText(raw: string): string | { notice: string } | null {
     const cmd = /^<bash-input>([\s\S]*?)<\/bash-input>/.exec(text)?.[1]?.trim() ?? "";
     return cmd === "" ? null : `!${cmd}`;
   }
-  if (text === "" || DROPPED_WRAPPERS.some((w) => text.startsWith(w))) return null;
+  if (text === "" || (!typed && DROPPED_WRAPPERS.some((w) => text.startsWith(w)))) return null; // `typed`: the line says a human typed it
   if (text.startsWith("[Request interrupted by user")) return { notice: "Request interrupted" };
   return text;
 }
@@ -155,12 +156,12 @@ class Builder {
   }
 }
 
-function addUser(b: Builder, o: Rec, now: number): void {
+function addUser(b: Builder, o: Rec, now: number, typed = false): void {
   const content = (o.message as Rec | undefined)?.content;
   const ts = Date.parse(str(o.timestamp));
   const when = Number.isNaN(ts) ? now : ts;
   const emit = (raw: string): void => {
-    const t = userText(raw);
+    const t = userText(raw, typed);
     if (typeof t === "string") { const { text: body, images } = splitAttached(t); b.user(body, when, images); }
     else if (t) b.notice(t.notice);
   };
@@ -217,6 +218,10 @@ export function mapHistory(lines: readonly HistoryLine[], opts: HistoryOptions =
     b.startLine(at);
     if (o.type === "user") addUser(b, o, now);
     else if (o.type === "assistant") addAssistant(b, o);
+    else if (o.type === "attachment") { // a message picked up mid-turn is no `user` line (T-16)
+      const content = queuedUserContent(o.attachment);
+      if (content !== null) addUser(b, { timestamp: o.timestamp, message: { content } }, now, saysHuman(o.attachment));
+    }
     else if (o.type === "system" && o.subtype === "compact_boundary") b.notice(COMPACTED_TEXT);
     else if (o.type === "system" && o.subtype === "local_command" && typeof o.content === "string") { // a local slash command of a newer CLI: the typed command (E-2)
       const t = userText(o.content);

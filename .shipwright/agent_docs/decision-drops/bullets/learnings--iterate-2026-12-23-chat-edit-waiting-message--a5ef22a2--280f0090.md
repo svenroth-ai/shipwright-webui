@@ -1,0 +1,1 @@
+- (2026-12-23) review — Moving a process's reported end from exit to close to read its last output half accepted a message sent between the two events; the fix that held was making the late line authoritative (undo the inference), not delaying the end. [→ iterate-2026-12-23-chat-edit-waiting-message]

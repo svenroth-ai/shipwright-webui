@@ -5,7 +5,8 @@
  * assistant text, thinking, tool inputs and results, pending payloads. Over the
  * cap, the oldest bodies become stubs in this order: tool results, then
  * finished text items, then finished tool inputs. A pending permission,
- * question or plan, a notice and an item still streaming are never evicted.
+ * question or plan, a notice, an item still streaming and a message of the user that still waits (or is kept
+ * as "Not sent") are never evicted.
  */
 import { CHAT_LIMITS } from "./chat-limits.js";
 import { CHAT_STUB_RESULT, type ChatItem } from "./chat-types.js";
@@ -79,7 +80,7 @@ export class SessionBudget {
       (i) => (i.kind === "tool" && i.task?.summary !== undefined && i.task.summary !== STUB_RESULT ? { task: { ...i.task, summary: STUB_RESULT }, truncated: true } : null),
       // A request that has been answered no longer needs its payload (the decision stays visible).
       (i) => ((i.kind === "permission" || i.kind === "plan" || i.kind === "question") && i.state !== "pending" && i.truncated !== true ? stubRequest(i) : null),
-      (i) => ((i.kind === "user" || ((i.kind === "assistant_text" || i.kind === "thinking") && i.done)) && i.text !== STUB_TEXT ? { text: STUB_TEXT, truncated: true } : null),
+      (i) => (((i.kind === "user" && !i.queued && i.takenBack !== "kept") || ((i.kind === "assistant_text" || i.kind === "thinking") && i.done)) && i.text !== STUB_TEXT ? { text: STUB_TEXT, truncated: true } : null),
       (i) => (i.kind === "tool" && i.status !== "running" && Object.keys(i.input).length > 0 ? { input: {}, inputDropped: true } : null),
     ];
     for (const pass of passes) {

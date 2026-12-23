@@ -40,14 +40,15 @@ export class HistorySeeder {
     private readonly session: ChatSession,
     private readonly uuid: string | undefined,
     private readonly spawned: () => boolean,
-    /** An optional last item of every seed (why the chat was ended from outside); seeded, never live (E-4). */
-    private readonly tail: () => ChatItem | null = () => null,
+    /** Optional last items of every seed ("Not sent" messages, why the chat was ended); seeded, never live (E-4). */
+    private readonly tail: () => ChatItem | ChatItem[] | null = () => null,
   ) {}
 
   private seed(items: ChatItem[], older: OlderCursor | null = null): void {
-    const last = this.tail();
-    this.session.seed(last ? [...items, last] : items, older);
+    this.session.seed([...items, ...this.last()], older);
   }
+
+  private last(): ChatItem[] { return [this.tail() ?? []].flat(); }
 
   private get normalMs(): number { return this.deps.historyTimeoutMs ?? HISTORY_TIMEOUT_MS; }
 
@@ -55,7 +56,7 @@ export class HistorySeeder {
   get pending(): Promise<void> { return this.inflight && !this.retrying ? this.inflight : Promise.resolve(); }
 
   start(): void {
-    if (this.tail()) this.seed([]); // the notice is there from the first snapshot, whatever the read finds
+    if (this.last().length > 0) this.seed([]); // the notice is there from the first snapshot, whatever the read finds
     void this.read(this.normalMs, false);
   }
 

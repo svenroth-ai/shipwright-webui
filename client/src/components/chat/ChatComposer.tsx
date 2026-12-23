@@ -37,6 +37,8 @@ interface Props {
   canSubmit?: boolean;
   /** A message is on its way and the server has not confirmed it yet. */
   sending: boolean;
+  /** A change (from 0 on) puts the cursor into the field. */
+  focusKey?: number;
   onSend: () => void;
   onStop: () => void;
   onCancelStart: () => void;
@@ -44,7 +46,7 @@ interface Props {
   onMode: (mode: ChatMode) => void;
 }
 
-export function ChatComposer({ draft, meta, commands = [], ready, canSubmit = ready, sending, onSend, onStop, onCancelStart, onModel, onMode }: Props) {
+export function ChatComposer({ draft, meta, commands = [], ready, canSubmit = ready, sending, focusKey = 0, onSend, onStop, onCancelStart, onModel, onMode }: Props) {
   const area = useRef<HTMLTextAreaElement | null>(null);
   const files = useRef<HTMLInputElement | null>(null);
   const enterSends = useEnterSends();
@@ -60,6 +62,8 @@ export function ChatComposer({ draft, meta, commands = [], ready, canSubmit = re
     const t = setTimeout(() => setCanCancelStart(true), START_CANCEL_AFTER_MS);
     return () => clearTimeout(t);
   }, [starting]);
+
+  useEffect(() => { if (focusKey > 0) area.current?.focus(); }, [focusKey]);
 
   useLayoutEffect(() => {
     const el = area.current;

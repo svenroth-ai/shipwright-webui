@@ -15,7 +15,7 @@ import { taskImageOk } from "./chat-image-check.js";
 import { EndedHints } from "./chat-ended-hint.js";
 import { childCallbacks, type ChildCallbacks } from "./chat-manager-child.js";
 import { ChatLifecycle, type StartCause } from "./chat-lifecycle.js";
-import { isLiveEntry, newEntry, writeLine, type Entry } from "./chat-manager-entry.js";
+import { isLiveEntry, newEntry, staleRefusal, writeLine, type Entry } from "./chat-manager-entry.js";
 import { connectBlocker, finishStart } from "./chat-manager-start.js";
 import { launchChild } from "./chat-manager-launch.js";
 import { startForRemote, startedOnlyForRemote } from "./chat-remote-start.js";
@@ -28,7 +28,7 @@ import { takenReasonOf } from "./chat-facts.js";
 import { ChatSession, type FrameListener } from "./chat-session.js";
 import { settingAllowsChat, taskViewOf } from "./task-view.js";
 import { ChatRefusal, type ChatEndReason, type ChatClientFrame } from "./chat-types.js";
-import { handleClientFrame } from "./chat-frames.js";
+import { handleClientFrame, type FrameContext } from "./chat-frames.js";
 import { runServerStart, type ServerStartResult } from "./chat-server-start.js";
 
 interface StartOpts { evict?: boolean; needsConversation?: boolean; cause?: StartCause }
@@ -114,7 +114,7 @@ export class ChatManager {
   private entry(taskId: string): Entry {
     let e = this.entries.get(taskId);
     if (!e) {
-      e = newEntry(this.deps, this.memory, taskId, () => this.hints.itemOf(taskId));
+      e = newEntry(this.deps, this.memory, taskId, () => this.hints.itemOf(taskId), this.hints.keptOf(taskId));
       this.lifecycle.applyRestored(taskId, e.session); // mode and model from before a restart
       this.entries.set(taskId, e);
     }
@@ -122,17 +122,17 @@ export class ChatManager {
   }
 
   /** One client frame. Returns an error code to send back, or null. Never throws. */
-  async handle(taskId: string, frame: ChatClientFrame, bound: ChatSession): Promise<ChatRefusal | null> {
+  async handle(taskId: string, frame: ChatClientFrame, bound: ChatSession, reply?: FrameContext["reply"]): Promise<ChatRefusal | null> {
     // A socket bound to a session the registry no longer holds creates nothing: it must reconnect.
     const reg = this.entries.get(taskId);
-    if (reg?.session !== bound || reg.discardOnExit) return new ChatRefusal("session_ended", "this chat was closed; reconnect");
+    if (reg?.session !== bound || reg.discardOnExit) return staleRefusal(frame, reply);
     const e = this.entry(taskId);
     e.lastActivity = this.deps.now();
     if (frame.type === "send") e.pendingSends = (e.pendingSends ?? 0) + 1; // until the message is in the session or the send failed
     const cold = e.proc === null || e.proc.hasExited;
     try {
       await handleClientFrame({
-        session: e.session,
+        session: e.session, reply,
         ensureProcess: () => this.ensureProcess(e),
         write: (line) => writeLine(e, line),
         imageOk: (p) => taskImageOk(this.deps, taskId, p),

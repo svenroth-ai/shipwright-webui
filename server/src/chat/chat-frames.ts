@@ -7,6 +7,7 @@
 import { assertNotClear } from "./chat-clear-check.js";
 import { isOfferedModel } from "./chat-known-models.js";
 import { ChatSession } from "./chat-session.js";
+import type { TakeBackReply } from "./chat-take-back.js";
 import { ChatRefusal, type ChatClientFrame } from "./chat-types.js";
 
 export interface FrameContext {
@@ -15,6 +16,8 @@ export interface FrameContext {
   write(line: string): void;
   imageOk(path: string): boolean;
   hasProcess(): boolean;
+  /** Answers the socket that sent the frame, and nobody else (also later, when the CLI answers). */
+  reply?: TakeBackReply;
   /** End the chat of this task (reason `stopped`): kills the child, or cancels a start in flight. */
   end(): void;
 }
@@ -26,6 +29,7 @@ export async function handleClientFrame(ctx: FrameContext, frame: ChatClientFram
       const images = frame.images ?? [];
       if (frame.text.trim() === "" && images.length === 0) throw new ChatRefusal("invalid_frame", "an empty message");
       assertNotClear(frame.text, session.cmds.clearNames); // before the process is ensured and before anything is written (E-8)
+      if (frame.clientId && session.msgs.takeBack.tookBack(frame.clientId)) throw new ChatRefusal("message_taken_back"); // a retry of a message that was taken back: said, never silently dropped
       if (!images.every((p) => ctx.imageOk(p))) throw new ChatRefusal("image_not_allowed");
       // A client id this session already accepted: the same send arriving twice (a retry after a lost acknowledgement) is dropped (D-1).
       if (frame.clientId && session.hasAccepted(frame.clientId)) return;
@@ -34,6 +38,19 @@ export async function handleClientFrame(ctx: FrameContext, frame: ChatClientFram
       ctx.write(session.addUserMessage(frame.text, images, frame.clientId));
       return;
     }
+    case "take_back": {
+      const asked = session.msgs.takeBack.ask(frame.id, frame.action, ctx.reply ?? (() => {}), ctx.imageOk);
+      if (!asked) return; // answered already
+      try {
+        ctx.write(asked.line);
+      } catch {
+        session.msgs.takeBack.abort(asked.requestId); // the line cannot be written: the asker is told
+      }
+      return;
+    }
+    case "take_back_done":
+      session.msgs.takeBack.done(frame.id);
+      return;
     case "permission":
       ctx.write(session.decidePermission(frame.id, frame.decision, frame.message, frame.remember === true));
       return;

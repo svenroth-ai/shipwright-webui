@@ -1,0 +1,171 @@
+{
+  "unattended": false,
+  "resolved_items": [
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.86",
+      "new_text": "Given a message of the user that waits behind a running turn, when the user chooses Edit on it, then it leaves the conversation without being run, its text and its pasted images are back in the message field, and the running turn continues.",
+      "files": [
+        "server/src/chat/",
+        "client/src/components/chat/"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.86",
+      "new_text": "Given a message of the user that waits behind a running turn, when the user chooses Remove on it, then it leaves the conversation without being run and the message field stays as it is.",
+      "files": [
+        "server/src/chat/",
+        "client/src/components/chat/"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.86",
+      "new_text": "Given a waiting message that Claude has already started on, when the user chooses Edit or Remove on it, then the message stays in the conversation and runs, the message field is unchanged, and a quiet note at the message says that Claude has already started on it.",
+      "files": [
+        "server/src/chat/",
+        "client/src/components/chat/"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.86",
+      "new_text": "Given a waiting message that was typed on the phone, or a version of Claude Code that cannot take a message back, when the conversation is shown, then that message offers neither Edit nor Remove.",
+      "files": [
+        "server/src/chat/",
+        "client/src/components/chat/"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.86",
+      "new_text": "Given two open pages of the same chat, when Edit is chosen on a waiting message on one of them, then the message disappears on both and its text appears only in the message field of the page where Edit was chosen.",
+      "files": [
+        "server/src/chat/",
+        "client/src/components/chat/"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.86",
+      "new_text": "Given the page where Edit was chosen has lost its connection when Claude Code takes the message back, when the chat is shown again on any page, then the message is shown as not sent with its text and can be put back into the message field or removed.",
+      "files": [
+        "server/src/chat/",
+        "client/src/components/chat/"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.86",
+      "new_text": "Given a message that Claude picked up in the middle of a running turn, when the conversation is loaded again after a restart of the Command Center, then that message is shown at its place in the conversation.",
+      "files": [
+        "server/src/chat/"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    }
+  ],
+  "ac_decisions": [
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    }
+  ],
+  "counts": {
+    "total": 7,
+    "auto": 7,
+    "asked": 0,
+    "exempt": 0,
+    "restore": 0,
+    "unchanged": 0,
+    "answered_inline": 0,
+    "unconfirmed": 0,
+    "exempt_share": 0.0,
+    "restore_share": 0.0
+  },
+  "status": "ok",
+  "ac_mode": {
+    "mode": "ask",
+    "source": "--ac-mode"
+  },
+  "run_id": "iterate-2026-12-23-chat-edit-waiting-message",
+  "bind_id": "iterate-2026-12-23-chat-edit-waiting-message",
+  "exemption_check": "tested against the current diff (12 file(s), 12 not observable)",
+  "surface": {
+    "observable": false,
+    "files": [],
+    "ignored": 12
+  }
+}

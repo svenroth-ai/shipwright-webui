@@ -6,6 +6,7 @@
  * reason (or a spawn for the task) forgets it. Held in memory only: it does not survive a server restart.
  */
 import { endText } from "./chat-end-text.js";
+import type { KeptMessages } from "./chat-take-back.js";
 import type { ChatEndReason, ChatItem } from "./chat-types.js";
 
 export const ENDED_HINT_ID = "h-ended";
@@ -17,6 +18,14 @@ const KEPT: Partial<Record<ChatEndReason, string>> = {
 
 export class EndedHints {
   private readonly byTask = new Map<string, string>();
+  private readonly kept = new Map<string, KeptMessages>();
+
+  /** The "Not sent" messages of a task: they also outlive the chat entry, whatever ended it. In memory only. */
+  keptOf(taskId: string): KeptMessages {
+    let m = this.kept.get(taskId);
+    if (!m) this.kept.set(taskId, (m = new Map()));
+    return m;
+  }
 
   /** An end of the chat of `taskId`: keeps the reason when it is one the operator should still see, forgets any earlier one otherwise. */
   note(taskId: string, reason: ChatEndReason): void {
