@@ -1,0 +1,72 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-23-chat-remote-state-log",
+    "revision": "1a7d8acb33873a64eb5acc2f2e339ce62e7a3165eee40abdd32c498623224000",
+    "screens": [
+      {
+        "id": "older-parts-loaded",
+        "route": "/tasks/11111111-1111-4111-8111-111111111101",
+        "state": "a chat with older parts whose messages fit the screen: the older parts loaded by themselves on opening, the conversation shows from its first message and no offer for older messages is left",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "351dff2f97ba4adf2a8ca3dc1cc5cf55246628905dccc3c2f748571352489c01",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "dcc0dbe91572025ed1ff68371da8641ebbf6ec5cba073b2244195630ec66bd33",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "short-chat",
+        "route": "/tasks/11111111-1111-4111-8111-111111111105",
+        "state": "a chat that has no older part: unchanged, no offer for older messages",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "441e4dcbfe9c9c8c07fb4291f1470f21f6660f826d9c283eefdb45a2f4b612f7",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "fa19205bb3ece741705b923f9cc7b34617c5ecac21fa533e5eb1e498d28f6eb8",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "9963b27b118044074aca7c9d10b2d6188d8dd3c82ec488361568ce77e9f6e34a",
+    "verdict": "approve",
+    "scope": "The visible change is when older parts load. Screen 1 shows the loaded end state, reached with no click (capture jobs have no steps); screen 2 the chat without older parts. The stills show the result, not the loading. The offer's loading, failed and empty looks keep their existing button and texts and are not pictured; the overflow scroll case is left to chat-older-messages.spec.ts, which I did not run. The log line has no screen. No design exists. Console errors: 0 in all shots.",
+    "screens": {
+      "older-parts-loaded": {
+        "desktop": {
+          "layout": "Matches the declared state: three questions and three answers from the first message, no offer for older messages and no gap where it stood. Files, chat and info columns are aligned, with no overlap or horizontal overflow. Only the long project folder path is shortened, with an ellipsis.",
+          "usability": "Messages are legible on the dark panel, and user bubbles are distinct from answers. The composer is fully visible at the bottom of the chat; the send button is dimmed, as the field is empty."
+        },
+        "phone": {
+          "layout": "Matches the declared state: all six messages from the first one, no offer left. Bubbles and the wrapped last answer stay within 390 px, with no clipping or horizontal overflow. Header, tabs and composer do not overlap the feed.",
+          "usability": "Text is legible and the Chat tab is clearly active. The composer is fully visible at the bottom and within reach, with the add, model, permission and send controls all visible."
+        }
+      },
+      "short-chat": {
+        "desktop": {
+          "layout": "Matches the declared state: one question, the collapsed activity line and the answer, with no offer for older messages. The columns are intact, with no overlap, clipping or horizontal overflow.",
+          "usability": "Message text is legible; the activity line is smaller and dimmer but readable. The composer is fully visible at the bottom of the chat, with the send button dimmed while the field is empty."
+        },
+        "phone": {
+          "layout": "Matches the declared state: question, activity line and answer, with no offer for older messages. Everything fits within 390 px, with no clipping or overlap between header, feed and composer.",
+          "usability": "Text is legible and the Chat tab is clearly active. The composer and its controls are fully visible at the bottom and within reach."
+        }
+      }
+    }
+  }
+}
