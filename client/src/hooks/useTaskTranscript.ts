@@ -38,7 +38,8 @@ export interface UseTaskTranscriptResult {
 }
 
 /**
- * Ask for the whole file once every N polls regardless of the cursor.
+ * Ask for a baseline (the bounded newest part) once every N polls regardless of
+ * the cursor; skipped while the fingerprint has not moved since the last one.
  *
  * The server reports `rotated` only when the transcript SHRANK
  * (`session-watcher.ts` — `sizeBytes < fromByte || sizeBytes < prevSize`), so a
@@ -48,7 +49,7 @@ export interface UseTaskTranscriptResult {
  * within a second BY ACCIDENT; the resync buys the self-healing back on purpose
  * — and it covers any other cause of divergence, including a bug in the fold.
  *
- * 60 keeps ~98 % of the saving (one whole-file read a minute instead of sixty)
+ * 60 keeps ~98 % of the saving (one baseline read a minute instead of sixty)
  * while bounding how long the pane can be wrong.
  */
 export const RESYNC_EVERY_POLLS = 60;
@@ -85,11 +86,14 @@ export function useTaskTranscript(taskId: string | null, options: { intervalMs?:
   // inside it. That — not the sequential timer — is what makes a duplicate or
   // late response impossible to apply twice.
   const bufRef = useRef<TranscriptBuffer>(EMPTY_BUFFER);
-  /** Polls since the last whole-file baseline — see `RESYNC_EVERY_POLLS`. */
+  /** Polls since the last baseline — see `RESYNC_EVERY_POLLS`. */
   const pollsSinceResyncRef = useRef(0);
   /** Fingerprint of the last accepted snapshot: while it has not moved the
    *  periodic resync is skipped, so an idle page downloads nothing. */
   const baselineFingerprintRef = useRef<string | null>(null);
+  /** An older server process ignores `tailBytes` and answers whole: then the
+   *  replacing baseline would download the whole log on every poll. */
+  const serverIgnoresBoundRef = useRef(false);
   // F21 fix — the terminal-state stop condition below used to read
   // `result.task` from this effect's MOUNT-time closure (always the
   // initial `null`), so it never fired: a `done` / `launch_failed` task
@@ -114,6 +118,7 @@ export function useTaskTranscript(taskId: string | null, options: { intervalMs?:
     fingerprintRef.current = null;
     pollsSinceResyncRef.current = 0;
     baselineFingerprintRef.current = null;
+    serverIgnoresBoundRef.current = false;
     // Publish the reset, don't just perform it on the refs. Until the new
     // task's first response lands the pane would otherwise keep rendering the
     // PREVIOUS task's conversation and model name — a window that widens to
@@ -138,7 +143,7 @@ export function useTaskTranscript(taskId: string | null, options: { intervalMs?:
       if (cancelled) return;
       try {
         // Length in string units, only ever a trigger, never a cursor.
-        const overgrown = bufRef.current.content.length > 2 * TRANSCRIPT_TAIL_BYTES;
+        const overgrown = !serverIgnoresBoundRef.current && bufRef.current.content.length > 2 * TRANSCRIPT_TAIL_BYTES;
         const dueForResync =
           pollsSinceResyncRef.current >= RESYNC_EVERY_POLLS &&
           fingerprintRef.current !== baselineFingerprintRef.current;
@@ -175,10 +180,11 @@ export function useTaskTranscript(taskId: string | null, options: { intervalMs?:
           baselineFingerprintRef.current = null;
           setResult((prev) => ({ ...prev, status: "rotated", task: response.task }));
         } else {
+          if (!response.chunk.tail && response.chunk.toByte - response.chunk.fromByte > TRANSCRIPT_TAIL_BYTES) serverIgnoresBoundRef.current = true;
           const { next, accepted } = accumulate(bufRef.current, response.chunk, { replace: overgrown });
           bufRef.current = next;
           // A rejected chunk drops the fingerprint too, so the resync poll goes
-          // out as a plain whole-file read with no rotation check to misfire.
+          // out as a plain baseline read with no rotation check to misfire.
           fingerprintRef.current = accepted ? response.chunk.fingerprint : null;
           if (accepted && (response.chunk.tail || response.chunk.fromByte === 0)) {
             baselineFingerprintRef.current = response.chunk.fingerprint;

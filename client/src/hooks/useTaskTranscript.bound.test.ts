@@ -78,6 +78,22 @@ describe("accumulate: bounded snapshots", () => {
     expect(accepted).toBe(false);
   });
 
+  it("an empty tail with nothing held marks the head as cut", () => {
+    const { next } = accumulate(buf("", 0), chunk(0, "", { tail: true, size: 9000, toByte: 0 }));
+    expect(next).toMatchObject({ content: "", cursor: 0, headByte: 9000 });
+  });
+
+  it("identical lines inside the overlap lose no line", () => {
+    // file: a M M M z; held ends after the second M, the snapshot starts at it
+    const { next } = accumulate(buf("a\nM\nM\n", 6), chunk(4, "M\nM\nz\n", { tail: true }));
+    expect(next).toMatchObject({ content: "a\nM\nM\nM\nz\n", headByte: 0, cursor: 10 });
+  });
+
+  it("a snapshot of a replaced log is not joined onto the old head by an equal line", () => {
+    const { next } = accumulate(buf("a\nmode\n", 7), chunk(1, "mode\nother\n", { tail: true }));
+    expect(next).toMatchObject({ content: "mode\nother\n", headByte: 1 });
+  });
+
   it("a cut snapshot with no model falls back to the model known before", () => {
     const { next } = accumulate(buf("a\n", 2, 0, "claude-old"), chunk(100, "y\n", { tail: true }));
     expect(next.modelName).toBe("claude-old");
@@ -107,14 +123,16 @@ describe("useTaskTranscript: the bound", () => {
 
   it("passing twice the limit makes the next poll a replacing baseline", async () => {
     vi.useFakeTimers();
-    const half = "y".repeat(TRANSCRIPT_TAIL_BYTES) + "\n";
+    // Each answer is exactly the bound, as a server that honours it sends at most.
+    const half = "y".repeat(TRANSCRIPT_TAIL_BYTES - 1) + "\n";
     getTranscriptMock.mockResolvedValueOnce(ok(chunk(0, half)));
     getTranscriptMock.mockResolvedValueOnce(ok(chunk(half.length, half)));
+    getTranscriptMock.mockResolvedValueOnce(ok(chunk(2 * half.length, half)));
     getTranscriptMock.mockResolvedValue(ok(chunk(5000, "new\n", { tail: true })));
     const { result } = renderHook(() => useTaskTranscript("t-grow", { intervalMs: 1000 }), { wrapper });
-    await tick(2500);
-    expect(args(1).fromByte).toBe(half.length);
-    expect(args(2).fromByte).toBe(0);
+    await tick(3500);
+    expect(args(2).fromByte).toBe(2 * half.length);
+    expect(args(3).fromByte).toBe(0);
     expect(result.current.content).toBe("new\n");
     expect(result.current.truncated).toBe(true);
   });
@@ -163,5 +181,25 @@ describe("useTaskTranscript: the bound", () => {
     await tick((RESYNC_EVERY_POLLS * 3) * 1000);
     const baselines = getTranscriptMock.mock.calls.filter((c) => (c[1] as { fromByte?: number }).fromByte === 0);
     expect(baselines).toHaveLength(1);
+  });
+
+  it("a first answer without a complete line says the head is cut", async () => {
+    vi.useFakeTimers();
+    getTranscriptMock.mockResolvedValue(ok(chunk(0, "", { tail: true, size: 9_000_000, toByte: 0 })));
+    const { result } = renderHook(() => useTaskTranscript("t-one-line", { intervalMs: 1000 }), { wrapper });
+    await tick(500);
+    expect(result.current.content).toBe("");
+    expect(result.current.truncated).toBe(true);
+  });
+
+  it("a server that ignores the bound is not asked for the whole log on every poll", async () => {
+    vi.useFakeTimers();
+    const whole = "y".repeat(3 * TRANSCRIPT_TAIL_BYTES) + "\n";
+    getTranscriptMock.mockResolvedValueOnce(ok(chunk(0, whole)));
+    getTranscriptMock.mockResolvedValue(ok(chunk(whole.length, "")));
+    renderHook(() => useTaskTranscript("t-old-server", { intervalMs: 1000 }), { wrapper });
+    await tick(2500);
+    expect(args(1).fromByte).toBe(whole.length);
+    expect(args(2).fromByte).toBe(whole.length);
   });
 });

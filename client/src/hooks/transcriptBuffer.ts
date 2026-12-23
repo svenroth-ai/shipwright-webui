@@ -26,13 +26,19 @@ export interface TranscriptBuffer {
 
 export const EMPTY_BUFFER: TranscriptBuffer = { content: "", cursor: 0, headByte: 0, modelName: null };
 
-/** Where the snapshot continues the held text: the index of its first line in
- *  `held` from which all of `held` is a prefix of the snapshot, or -1. */
-function overlapStart(held: string, snapshot: string): number {
+/** Where the snapshot continues the held text: the index in `held` at which
+ *  the snapshot's first line starts, or -1. The match must be exact in BYTES
+ *  (`overlapBytes` = held end minus snapshot start), not only in text: a log
+ *  repeats identical lines, and a textual match at another place would drop a
+ *  line or join the text of a replaced log onto the old head. */
+function overlapStart(held: string, snapshot: string, overlapBytes: number): number {
   const firstLine = snapshot.slice(0, snapshot.indexOf("\n") + 1);
-  if (!firstLine) return -1;
+  if (!firstLine || overlapBytes <= 0) return -1;
+  const encoder = new TextEncoder();
   for (let at = held.indexOf(firstLine); at >= 0; at = held.indexOf(firstLine, at + 1)) {
-    if ((at === 0 || held[at - 1] === "\n") && snapshot.startsWith(held.slice(at))) return at;
+    if (at !== 0 && held[at - 1] !== "\n") continue;
+    const rest = held.slice(at);
+    if (snapshot.startsWith(rest) && encoder.encode(rest).length === overlapBytes) return at;
   }
   return -1;
 }
@@ -56,16 +62,20 @@ export function accumulate(
 ): { next: TranscriptBuffer; accepted: boolean } {
   // No complete line in the window (one huge line, or the file shrank during
   // the read): keep what is on screen and ask for a baseline again.
+  // With nothing held yet the head still counts as cut: the log has content
+  // that is not shown.
   if (chunk.tail && chunk.content === "" && chunk.size > 0) {
-    return { next: { ...prev, cursor: 0 }, accepted: false };
+    const headByte = prev.content === "" ? chunk.size : prev.headByte;
+    return { next: { ...prev, cursor: 0, headByte }, accepted: false };
   }
   if (chunk.tail || chunk.fromByte === 0) {
     const cut = chunk.fromByte > 0;
-    // A snapshot starting beyond the held end cannot continue it, even if its
-    // first line (a repeated bookkeeping line) also occurs in the held text.
+    // A snapshot starting at or beyond the held end cannot continue it, even
+    // if its first line (a repeated bookkeeping line) also occurs in the held
+    // text: the overlap is checked in bytes.
     const at =
-      cut && !options.replace && chunk.fromByte <= prev.cursor
-        ? overlapStart(prev.content, chunk.content)
+      cut && !options.replace
+        ? overlapStart(prev.content, chunk.content, prev.cursor - chunk.fromByte)
         : -1;
     const model = extractModelName(chunk.content);
     return {
