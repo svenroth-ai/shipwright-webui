@@ -2,7 +2,7 @@
   "answers": [
     {
       "item": 0,
-      "question_sha256": "sha256:b0f7c530564c993286bff5c1562ab79a3588dd2a1479facf97c9fabe4d14261e",
+      "question_sha256": "sha256:5477a08b66c59d2b284facbfcf283d20c5e7411040002cdef4dc7b4dec276a17",
       "choice": "yes",
       "text": "",
       "options": {
@@ -17,7 +17,7 @@
         }
       },
       "via": "operator",
-      "signature": "445b915bf9201023427573ed4454c8a26676d82c16ab410b2d148885fea7ecae"
+      "signature": "323bf45fc7d9a77a9548647171c98a1325f699b53417fc84f52f94331c0733c6"
     },
     {
       "item": 1,
@@ -37,6 +37,25 @@
       },
       "via": "operator",
       "signature": "e20b11859874b5d3489599874ab8740f49fb609f06a566caabf52380f4227a5a"
+    },
+    {
+      "item": 2,
+      "question_sha256": "sha256:ccb3aa7635bc17a0719d7858da62739a4735a591b2ed2e22e2e2a966e66ddc58",
+      "choice": "yes",
+      "text": "",
+      "options": {
+        "1": {
+          "choice": "yes"
+        },
+        "2": {
+          "choice": "no"
+        },
+        "3": {
+          "choice": "explain"
+        }
+      },
+      "via": "operator",
+      "signature": "24578e6f593e8eb2724efaf6dddf0cf8ca95b6d425c0a98aac1ac9d25bf32fa6"
     }
   ]
 }

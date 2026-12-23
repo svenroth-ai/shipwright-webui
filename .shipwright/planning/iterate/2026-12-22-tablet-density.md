@@ -112,3 +112,11 @@ Client vitest; `tablet-touch` Playwright project; the changed touch specs; visua
 - **Verdicts:** glm=revise · openai=revise
 - **Accepted and built:** pairwise overlap assertions and coordinate taps that assert which control reacts (glm 1, 3; openai 1, 2); send and stop alignment asserted at three widths and input kinds (glm 2); the viewport rule's moment and scope specified (glm 4; openai 3); stacked rows with their own action checked per family (openai 1).
 - **Disclosed:** on a hybrid device the input kind can flip mid-session and the sizes follow live (glm 5).
+
+## Operator decisions after the build rounds (22 and 23 December 2026)
+These replace the lines above where they differ (D-5, D-7, T-6, T-7, the two notes on the chat changes and on the row exception).
+- **User bubble:** the 10 px corners were "too square"; the bubble keeps the radius it had before this run (16 px). D-7 and T-7 are withdrawn.
+- **Message box controls smaller at every width and input kind** (reference: the Claude and Codex desktop apps): send and stop 28 px, model pill and mode pill 26 px high with 12 px text, plus 28 px with a 16 px icon; on touch each keeps a touch area of at least 44 by 44 px and the areas do not overlap.
+- **Send and stop** end the bottom row of the message box, beside plus and the two pills, at every width (replaces "bottom of the field row").
+- **Row exception:** file tree rows and output rows are 32 px high and the row is the touch area. Artifact rows are NOT forced to 32 px: they hold two or three lines (measured 54.6 to 71.4 px at 1180 px), so they keep their height and the whole row is the touch area. Decided by the main session under the operator's standing word for the night ("decide and report"); reported to the operator.
+- The criterion "output and artifact rows have the height they have with a mouse" is withdrawn; it contradicted the row exception.

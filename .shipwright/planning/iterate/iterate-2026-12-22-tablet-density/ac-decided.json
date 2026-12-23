@@ -5,7 +5,7 @@
       "kind": "change",
       "owner_fr": "FR-01.38",
       "old_text": "Given a touch device, when a person taps a button, tab, menu entry or field, then it can be hit within an area of at least 44 by 44 pixels.",
-      "new_text": "Given a touch device, when a person taps a button, tab, menu entry or field, then it can be hit within an area of at least 44 by 44 pixels; on a tablet the rows of the file tree, the output rows of the info panel and the artifact rows are the exception: each row is 32 pixels high and the whole row is its touch area.",
+      "new_text": "Given a touch device, when a person taps a button, tab, menu entry or field, then it can be hit within an area of at least 44 by 44 pixels; on a tablet the rows of the file tree and the output rows of the info panel are the exception: each row is 32 pixels high and the whole row is its touch area; an artifact row keeps its height of two or three lines and the whole row is its touch area.",
       "files": [
         "client/src/styles/touch-tablet.css"
       ],
@@ -26,19 +26,21 @@
       "confirmed": true
     },
     {
-      "kind": "add",
-      "owner_fr": "FR-01.38",
-      "new_text": "Given a touch tablet, when filter pills, tabs, segments, switches, the tools of a title bar and the chips of a task header are shown, then each is drawn at the size it has with a mouse, pills and tabs use the mouse font size, and each still reacts to a touch within 44 pixels in height; given a phone or a mouse, then nothing changes.",
+      "kind": "change",
+      "owner_fr": "FR-01.86",
+      "ac": "FR-01.86.AC69",
+      "old_text": "Given the message box, when it is shown, then it has no microphone, plus is a 20 px icon in a 32 px target, the two pills show no arrow, the send button is 32 px, and Deny and Allow are 44 px high; on touch every target is 44 px.",
+      "new_text": "Given the message box, when it is shown, then it has no microphone, plus is a 16 px icon in a 28 px target, the two pills are 26 px high with 12 px text and show no arrow, the send button and the stop button are 28 px, and Deny and Allow are 44 px high; on touch every target reacts within 44 px.",
       "files": [
-        "client/src/styles/touch-tablet.css"
+        "client/src/styles/chat.css"
       ],
-      "decided_by": "code",
-      "confirmed": false
+      "decided_by": "operator",
+      "confirmed": true
     },
     {
       "kind": "add",
       "owner_fr": "FR-01.38",
-      "new_text": "Given a touch tablet, when the output rows and the artifact rows of a task's info panel are shown, then they have the height they have with a mouse.",
+      "new_text": "Given a touch tablet, when filter pills, tabs, segments, switches, the tools of a title bar and the chips of a task header are shown, then each is drawn at the size it has with a mouse, pills and tabs use the mouse font size, and each still reacts to a touch within 44 pixels in height; given a phone or a mouse, then nothing changes.",
       "files": [
         "client/src/styles/touch-tablet.css"
       ],
@@ -69,17 +71,7 @@
     {
       "kind": "add",
       "owner_fr": "FR-01.86",
-      "new_text": "Given the message box, when the field holds several lines, then the send button and the stop button stay at the bottom of the field row.",
-      "files": [
-        "client/src/styles/chat.css"
-      ],
-      "decided_by": "code",
-      "confirmed": false
-    },
-    {
-      "kind": "add",
-      "owner_fr": "FR-01.86",
-      "new_text": "Given a message of the user, when it is shown, then its bubble has corners of 10 pixels radius, in light and dark.",
+      "new_text": "Given the message box, when it is shown, then the send button and the stop button end its bottom row, beside plus and the two pills, also when the field holds several lines.",
       "files": [
         "client/src/styles/chat.css"
       ],
@@ -117,13 +109,13 @@
       "confirmed": true
     },
     {
-      "ac": "FR-01.38.new",
-      "mode": "auto",
-      "answer": "auto",
-      "kind": "add",
-      "answered_via": "none",
-      "decided_by": "code",
-      "confirmed": false
+      "ac": "FR-01.86.AC69",
+      "mode": "asked",
+      "answer": "yes",
+      "kind": "change",
+      "answered_via": "operator",
+      "decided_by": "operator",
+      "confirmed": true
     },
     {
       "ac": "FR-01.38.new",
@@ -136,15 +128,6 @@
     },
     {
       "ac": "FR-01.38.new",
-      "mode": "auto",
-      "answer": "auto",
-      "kind": "add",
-      "answered_via": "none",
-      "decided_by": "code",
-      "confirmed": false
-    },
-    {
-      "ac": "FR-01.86.new",
       "mode": "auto",
       "answer": "auto",
       "kind": "add",
@@ -181,9 +164,9 @@
     }
   ],
   "counts": {
-    "total": 9,
-    "auto": 7,
-    "asked": 2,
+    "total": 8,
+    "auto": 5,
+    "asked": 3,
     "exempt": 0,
     "restore": 0,
     "unchanged": 0,
@@ -199,14 +182,36 @@
   },
   "run_id": "iterate-2026-12-22-tablet-density",
   "bind_id": "iterate-2026-12-22-tablet-density",
-  "exemption_check": "tested against the current diff (30 file(s), 15 not observable)",
+  "exemption_check": "tested against the current diff (58 file(s), 21 not observable)",
   "surface": {
     "observable": true,
     "files": [
+      "client/e2e/flows/117-settings-diag-more.spec.ts",
+      "client/e2e/flows/117b-task-detail-rotation.spec.ts",
+      "client/e2e/flows/118b-inbox-touch-type.spec.ts",
+      "client/e2e/flows/124-desktop-controls.spec.ts",
+      "client/e2e/flows/125-polish-chips-menus.spec.ts",
+      "client/e2e/flows/chat-colours.spec.ts",
+      "client/e2e/flows/chat-pane.spec.ts",
+      "client/e2e/flows/chat-progress.spec.ts",
+      "client/e2e/flows/chat-remote.spec.ts",
+      "client/e2e/flows/chat-touch.spec.ts",
+      "client/e2e/flows/design-check-controls.spec.ts",
+      "client/e2e/flows/mobile-app-dialog-contrast.spec.ts",
+      "client/e2e/flows/mobile-app-tablet-head.spec.ts",
+      "client/e2e/flows/mobile-app-tablet-preview-head.spec.ts",
+      "client/e2e/flows/mobile-work-mode-mission.spec.ts",
+      "client/e2e/flows/tablet-density-hits.spec.ts",
       "client/e2e/flows/tablet-density.spec.ts",
+      "client/e2e/helpers/chat-composer.ts",
+      "client/e2e/helpers/desktop-control-proof.ts",
+      "client/e2e/helpers/switch-row.ts",
+      "client/e2e/helpers/tablet-density.ts",
       "client/e2e/helpers/touch-area.ts",
       "client/playwright.config.ts",
+      "client/src/components/chat/ChatComposer.test.tsx",
       "client/src/components/chat/ChatComposer.tsx",
+      "client/src/components/chat/ChatPane.test.tsx",
       "client/src/components/chat/chatComposer.css.test.ts",
       "client/src/index.css",
       "client/src/layouts/MainLayout.tsx",
@@ -219,6 +224,6 @@
       "client/src/styles/touch-tablet.test.ts",
       "client/src/styles/touch.css"
     ],
-    "ignored": 15
+    "ignored": 21
   }
 }
