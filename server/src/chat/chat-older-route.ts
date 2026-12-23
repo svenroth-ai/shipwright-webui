@@ -53,42 +53,45 @@ async function readOlder(deps: OlderRouteDeps, sessionUuid: string, ask: { befor
   let cursor = ask.before;
   for (let walked = 1; ; walked++) {
     const section = await historySection(read, { anchorEnd: cursor, end: cursor, windowBytes, now: deps.now() });
-    if (section.items.length > 0 || section.before === null || walked >= MAX_EMPTY_WINDOWS || Date.now() >= deadline) return { status: 200, section };
+    if (section.items.length > 0 || section.before === null || walked >= MAX_EMPTY_WINDOWS || deps.now() >= deadline) return { status: 200, section };
     cursor = section.before;
   }
 }
 
-async function answerWithinLimit(deps: OlderRouteDeps, sessionUuid: string, ask: { before: number; token: string }): Promise<Answer> {
-  const limitMs = deps.historyTimeoutMs ?? HISTORY_TIMEOUT_MS;
-  let timer: NodeJS.Timeout | undefined;
-  const limit = new Promise<Answer>((resolve) => { timer = setTimeout(() => resolve({ status: 503, error: "history_timeout" }), limitMs); });
+/** The whole request: task checks, body and read. `deadline` (by `deps.now()`) is where walking back stops. */
+async function handle(deps: OlderRouteDeps, c: Context, deadline: number): Promise<Response> {
+  const taskId = c.req.param("taskId") ?? "";
+  const refusal = upgradeRefusal(deps, taskId);
+  if (refusal) return c.json({ error: refusal.code }, REFUSAL_STATUS[refusal.code] ?? 403);
+  const task = (await deps.refreshTask?.(taskId).catch(() => undefined)) ?? deps.getTask(taskId);
+  if (!task) return c.json({ error: "task_not_found" }, 404);
+  if (taskOverridesToTerminal(task)) return c.json({ error: "task_view_terminal" }, 409);
+  const ineligible = chatIneligibility(task, deps.classifyAssistant);
+  if (ineligible) return c.json({ error: ineligible.code }, 409);
+  const len = Number.parseInt(c.req.header("content-length") ?? "", 10);
+  if (!Number.isFinite(len) || len <= 0) return c.json({ error: "content_length_required" }, 411);
+  if (len > MAX_BODY_BYTES) return c.json({ error: "body_too_large" }, 413);
+  const ask = parseBody(await c.req.text().catch(() => ""));
+  if (!ask) return c.json({ error: "invalid_body", detail: "send { before: positive integer, token: string }" }, 400);
+  let answer: Answer;
   try {
-    // Walking stops a little before the limit, so what was found is still answered.
-    return await Promise.race([readOlder(deps, sessionUuid, ask, Date.now() + limitMs * 0.8), limit]);
+    answer = await readOlder(deps, task.sessionUuid, ask, deadline);
   } catch (err) {
-    return (err as NodeJS.ErrnoException)?.code === "ENOENT" ? { status: 404, error: "history_missing" } : { status: 500, error: "history_failed" };
-  } finally {
-    clearTimeout(timer);
+    answer = (err as NodeJS.ErrnoException)?.code === "ENOENT" ? { status: 404, error: "history_missing" } : { status: 500, error: "history_failed" };
   }
+  return answer.status !== 200 ? c.json({ error: answer.error }, answer.status) : c.json(answer.section);
 }
 
 export function mountOlderRoute(app: Hono, deps: OlderRouteDeps): void {
   app.post("/api/chat/:taskId/older", async (c: Context) => {
-    const taskId = c.req.param("taskId") ?? "";
-    const refusal = upgradeRefusal(deps, taskId);
-    if (refusal) return c.json({ error: refusal.code }, REFUSAL_STATUS[refusal.code] ?? 403);
-    const task = (await deps.refreshTask?.(taskId).catch(() => undefined)) ?? deps.getTask(taskId);
-    if (!task) return c.json({ error: "task_not_found" }, 404);
-    if (taskOverridesToTerminal(task)) return c.json({ error: "task_view_terminal" }, 409);
-    const ineligible = chatIneligibility(task, deps.classifyAssistant);
-    if (ineligible) return c.json({ error: ineligible.code }, 409);
-    const len = Number.parseInt(c.req.header("content-length") ?? "", 10);
-    if (!Number.isFinite(len) || len <= 0) return c.json({ error: "content_length_required" }, 411);
-    if (len > MAX_BODY_BYTES) return c.json({ error: "body_too_large" }, 413);
-    const ask = parseBody(await c.req.text().catch(() => ""));
-    if (!ask) return c.json({ error: "invalid_body", detail: "send { before: positive integer, token: string }" }, 400);
-    const answer = await answerWithinLimit(deps, task.sessionUuid, ask);
-    if (answer.status !== 200) return c.json({ error: answer.error }, answer.status);
-    return c.json(answer.section);
+    const limitMs = deps.historyTimeoutMs ?? HISTORY_TIMEOUT_MS;
+    let timer: NodeJS.Timeout | undefined;
+    const limit = new Promise<Response>((resolve) => { timer = setTimeout(() => resolve(c.json({ error: "history_timeout" }, 503)), limitMs); });
+    try {
+      // One limit from here on. Walking stops a little before it, so what was found is still answered.
+      return await Promise.race([handle(deps, c, deps.now() + limitMs * 0.8), limit]);
+    } finally {
+      clearTimeout(timer);
+    }
   });
 }

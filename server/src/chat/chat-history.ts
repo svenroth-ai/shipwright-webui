@@ -12,6 +12,7 @@
  * older page. No live id starts with `h-` (a live id is a tool_use id, `<message id>:<n>`, `u-`, `n-`, `req:`),
  * so an earlier item never collides with one the CLI prints later (E-9).
  */
+import { AGENT_ID_RE } from "../core/session-info/subagent-transcript.js";
 import type { HistoryLine } from "./chat-history-window.js";
 import { CHAT_LIMITS, clip, clipBytes } from "./chat-limits.js";
 import type { ChatItem } from "./chat-types.js";
@@ -122,6 +123,26 @@ class Builder {
   }
 
   /**
+   * The agent an agent call started, from the `toolUseResult` of its result line: a finished task with the
+   * agent's id, so the detail can ask for its recent steps also after a reload.
+   */
+  agent(useId: string, info: unknown, isError: boolean): void {
+    const at = this.tools.get(useId);
+    const item = at === undefined ? undefined : this.items[at];
+    if (item?.kind !== "tool" || (item.name !== "Agent" && item.name !== "Task") || !isRec(info)) return;
+    const id = str(info.agentId);
+    if (!AGENT_ID_RE.test(id)) return;
+    const num = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
+    const kind = str(info.agentType) || str(item.input.subagent_type);
+    const [toolUses, totalTokens, durationMs] = [num(info.totalToolUseCount), num(info.totalTokens), num(info.totalDurationMs)];
+    item.task = {
+      taskId: id, type: "agent", description: str(item.input.description), status: isError ? "failed" : "completed",
+      ...(kind ? { subagentType: kind } : {}), ...(toolUses !== undefined ? { toolUses } : {}),
+      ...(totalTokens !== undefined ? { totalTokens } : {}), ...(durationMs !== undefined ? { durationMs } : {}),
+    };
+  }
+
+  /**
    * A call without a result: at the end of the file it was cut off (the error state, like a live interrupted
    * turn, E-10); in an older section its result is elsewhere, so it is finished and says so, never failed.
    */
@@ -146,9 +167,14 @@ function addUser(b: Builder, o: Rec, now: number): void {
   if (typeof content === "string") return emit(content);
   if (!Array.isArray(content)) return;
   const texts: string[] = [];
+  // `toolUseResult` describes ONE result: trusted only when the line carries exactly one (as core/session-info does).
+  const single = content.filter((blk) => isRec(blk) && blk.type === "tool_result").length === 1;
   for (const blk of content) {
     if (!isRec(blk)) continue;
-    if (blk.type === "tool_result") b.result(str(blk.tool_use_id), blk.content, blk.is_error === true);
+    if (blk.type === "tool_result") {
+      b.result(str(blk.tool_use_id), blk.content, blk.is_error === true);
+      if (single) b.agent(str(blk.tool_use_id), o.toolUseResult, blk.is_error === true);
+    }
     else if (blk.type === "text") texts.push(str(blk.text));
     else if (blk.type === "image") texts.push(IMAGE_MARKER); // the picture itself is never sent
   }

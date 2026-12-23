@@ -153,6 +153,14 @@ describe("POST /api/chat/:taskId/older", () => {
   });
 
   // @covers FR-01.86
+  it("one limit covers the whole request: a task refresh that stalls ends in history_timeout @FR-01.86", async () => {
+    const s = await setup();
+    s.h.deps.refreshTask = () => new Promise(() => undefined);
+    s.h.deps.historyTimeoutMs = 20;
+    expect(await errorOf(await s.post({ before: s.older.before, token: s.older.token }))).toEqual([503, "history_timeout"]);
+  });
+
+  // @covers FR-01.86
   it("walks on through windows without anything to show, at most four of them", async () => {
     const meta = (n: number) => json({ type: "queue-operation", pad: "p".repeat(60), n });
     const s = await setup({ lines: [user("start"), ...Array.from({ length: 20 }, (_, n) => meta(n)), user("end")], windowBytes: 200 });

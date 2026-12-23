@@ -214,3 +214,22 @@ describe("how much of it shows (AC-3)", () => {
     expect(map(many(HISTORY_ITEM_CAP)).some((i) => i.kind === "notice")).toBe(false);
   });
 });
+
+describe("an agent of the earlier conversation", () => {
+  const lines = (info: unknown, error = false) => [
+    { at: 0, value: { type: "assistant", message: { content: [{ type: "tool_use", id: "t1", name: "Agent", input: { description: "Check the readme", prompt: "Read it.", subagent_type: "explore" } }] } } },
+    { at: 200, value: { type: "user", toolUseResult: info, message: { content: [{ type: "tool_result", tool_use_id: "t1", content: "done", is_error: error }] } } },
+  ];
+
+  // @covers FR-01.86
+  it("carries the agent's id from the result line as a finished task @FR-01.86", () => {
+    const [item] = mapHistory(lines({ status: "completed", agentId: "ad149f9501b121312", agentType: "general-purpose", totalToolUseCount: 3, totalTokens: 12, totalDurationMs: 40 })).items;
+    expect(item).toMatchObject({ kind: "tool", status: "done", task: { taskId: "ad149f9501b121312", type: "agent", description: "Check the readme", status: "completed", subagentType: "general-purpose", toolUses: 3, totalTokens: 12, durationMs: 40 } });
+    expect(mapHistory(lines({ agentId: "abc123" }, true)).items[0]).toMatchObject({ task: { status: "failed", subagentType: "explore" } });
+  });
+
+  // @covers FR-01.86
+  it("makes no task without a usable agent id @FR-01.86", () => {
+    for (const info of [undefined, {}, { agentId: "../x" }, { agentId: 7 }]) expect(mapHistory(lines(info)).items[0]).not.toHaveProperty("task");
+  });
+});

@@ -6,6 +6,7 @@ import { readFileSync, statSync, writeFileSync } from "node:fs";
 
 import { afterEach, describe, expect, it } from "vitest";
 
+import { loadHistory } from "./chat-history-load.js";
 import { OVERSIZED_TEXT, historySection } from "./chat-history-page.js";
 import { historyToken, rangeReaderOf } from "./chat-history-window.js";
 import { asst, call, file, label, removeFiles, result, text, user } from "./chat-older-fixtures.js";
@@ -28,6 +29,31 @@ async function walk(f: { path: string; size: number }, windowBytes: number) {
   }
   return { items, cursors, seed };
 }
+
+describe("the seed when the file changed between the lookup and the read", () => {
+  const lines = Array.from({ length: 30 }, (_, n) => user(`message ${n}`));
+  const seedWith = async (sizeAtLookup: (f: ReturnType<typeof file>) => number) => {
+    const f = file(lines);
+    const got = await loadHistory({ now: () => 1, historyWindowBytes: 200, findSession: async () => ({ mtimeMs: 1, sizeBytes: sizeAtLookup(f), path: f.path }) }, "u");
+    if (got.status !== "loaded" || !got.older) throw new Error(`not loaded: ${got.status}`);
+    return { f, items: got.items, before: got.older.before };
+  };
+
+  // @covers FR-01.86
+  it("a file that grew is read only for one window from its new end @FR-01.86", async () => {
+    const got = await seedWith((f) => f.offsets[10]!);
+    expect(got.items.map(label).at(-1)).toBe("message 29");
+    expect(got.f.size - got.before).toBeLessThanOrEqual(200);
+    expect(got.before).toBe(got.f.offsets[30 - got.items.length]);
+  });
+
+  // @covers FR-01.86
+  it("a file that shrank gives no cursor past its end @FR-01.86", async () => {
+    const got = await seedWith((f) => f.size + 10_000);
+    expect(got.items.map(label).at(-1)).toBe("message 29");
+    expect(got.before).toBe(got.f.offsets[30 - got.items.length]);
+  });
+});
 
 describe("seed and older sections over a real file", () => {
   const lines = Array.from({ length: 60 }, (_, n) => (n % 3 === 0 ? asst([text(`reply ${n}`), text(`more ${n}`)]) : user(`message ${n} grüße 😀`)));
@@ -94,6 +120,19 @@ describe("seed and older sections over a real file", () => {
     expect(older.items.at(-1)).toMatchObject({ kind: "tool", status: "done", resultMissing: true });
     const newer = await historySection(rangeReaderOf({}, f.path), { anchorEnd: f.size, end: Number.POSITIVE_INFINITY, windowBytes: f.size - cut, now: 1 });
     expect(newer.items.map(label)).toEqual(["later"]);
+  });
+
+  // @covers FR-01.86
+  it.each([
+    ["at the end of the file", [] as string[]],
+    ["with messages after it", [user("after")]],
+  ])("a call whose oversized result was skipped is finished without it, never failed, %s @FR-01.86", async (_n, tail) => {
+    const f = file([user("go"), call("c1"), result("c1", "z".repeat(900)), ...tail]);
+    for (const windowBytes of [200, 300]) {
+      const got = await walk(f, windowBytes);
+      expect(got.items.find((i) => i.kind === "tool")).toMatchObject({ status: "done", resultMissing: true });
+      expect(got.items.map(label)).toEqual(["go", "tool:Bash", OVERSIZED_TEXT, ...(tail.length ? ["after"] : [])]);
+    }
   });
 
   // @covers FR-01.86
