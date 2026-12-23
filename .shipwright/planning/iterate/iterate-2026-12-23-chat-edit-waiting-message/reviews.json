@@ -69,15 +69,71 @@
     },
     "spec": {
       "review_type": "spec",
-      "status": "pending",
+      "status": "completed",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-23T12:21:08.681374+00:00",
       "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "90b7a42a0db92cd181de07c036a143df02869605",
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-take-back.ts:120",
+          "reason": "On cancelled: true the item is kept, the asking page restores text and image paths into the field and acknowledges, which hides the item; nothing interrupts the running turn.",
+          "weakens": false
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-take-back.ts:120",
+          "reason": "Remove goes straight to hidden on cancelled: true and the reply carries no hand-back, so the field is not touched.",
+          "weakens": false
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-take-back.ts:119",
+          "reason": "cancelled: false, or a started/replay line for the uuid, leaves the message in place and answers already_started, shown as a muted note at the bubble without changing the field.",
+          "weakens": false
+        },
+        {
+          "ac": "item-4",
+          "verdict": "matches",
+          "diff_location": "client/src/components/chat/ChatWaiting.tsx:29",
+          "reason": "Remote messages never offer the actions, and takeBackUnavailable hides them on waiting messages; an old version is only known after the first unsupported_request, which is the bound the spec states.",
+          "weakens": false
+        },
+        {
+          "ac": "item-5",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-ws.ts:126",
+          "reason": "The hand-back goes through a reply function bound to the asking socket, while the hidden patch is broadcast to every page.",
+          "weakens": false
+        },
+        {
+          "ac": "item-6",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-take-back.ts:75",
+          "reason": "The item stays 'kept' with its text and any page can Restore or Remove it; doubt: the state is in memory only, so it does not outlive a discarded chat session or a server restart.",
+          "weakens": false
+        },
+        {
+          "ac": "item-7",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-history.ts:221",
+          "reason": "A user-typed queued_command attachment is mapped to a user message at its line position; entries that cannot be told apart are left out, as T-16 requires.",
+          "weakens": false
+        }
+      ],
+      "payload_sha256": "cb76dfae810c542aeca30f8b8a1365ed9f23c150f60b180fede14bd606f2bb4a",
+      "payload_reviewed_commit": "90b7a42a0db92cd181de07c036a143df02869605"
     },
     "plan_internal": {
       "review_type": "plan_internal",
