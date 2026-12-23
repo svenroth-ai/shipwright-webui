@@ -189,3 +189,36 @@ See `iterate-2026-12-23-chat-edit-waiting-message/ac.json` (five added).
 ## Architecture Review
 - **Verdicts:** openai = approve · glm = revise (prefers holding the message on the server).
 - **Findings and reconciliation:** glm's alternative is rejected for the measured reason in T-17. No other finding.
+
+## Built differently from the plan (for the reviews to judge)
+- **T-1, matching own messages:** "match by uuid or not at all" holds once Claude Code has shown that it honours our uuids (an own `command_lifecycle` line or a replay carrying one). Before that the text comparison stays, because an existing test (`chat-session.remote.test.ts`, "a user line whose uuid was not announced is an ordinary line and takes the ledger path") and older versions of Claude Code depend on it.
+- **Point 9, the "already started" note:** in the usual order the replay arrives before the `cancelled: false` answer, so the bubble has stopped waiting when the note is due and the planned rule ("the note goes when the bubble stops waiting") would never show it. Built: a note that arrives while the bubble waits goes when waiting ends; one that arrives after stays until that turn ends.
+- **Two client requests instead of one:** `take_back` and `take_back_done` (the acknowledgement of T-3).
+- **Other errors than "not supported"** read "Claude Code could not take this message back".
+- **Live contract test** lives in its own file `chat-cli-contract-take-back.live.test.ts` (listed in `scripts/live-test-manifest.ts` and `docs/live-tests.md`); the existing live file is unchanged.
+
+## Confidence Calibration
+- **Boundaries touched:** the stream-json line protocol to Claude Code (a `uuid` on every user line, the control request `cancel_async_message`, `command_lifecycle` lines for own messages); the chat's WebSocket frames (two new client requests, new item fields, mirrored in `client/src/types/chatWire.ts`); the read of the session file for the history (a user-typed `queued_command` attachment).
+- **Empirical probes run:** three probes against Claude Code 2.1.357 before the build (see "Probe" and "Further probes"); after the build the live contract test `chat-cli-contract-take-back.live.test.ts` against the installed Claude Code: 2 passed (a message with a uuid is announced and replayed with it; a waiting message is cancelled and never runs, a started one answers `cancelled: false`); seven browser tests against the isolated stack with the stand-in CLI.
+- **Test Completeness Ledger:**
+
+| Behaviour | Status | Evidence |
+|---|---|---|
+| Edit: the message leaves without running, text and images return to the field before the draft | tested | browser `chat-take-back.spec.ts` "Edit puts it back into the field before the draft, and it never runs"; `ChatPane.takeback.test.tsx` "goes before an existing draft ...", "attaches the images again without an upload ..." |
+| Remove: the message leaves without running, the field stays as it is | tested | browser "Remove takes it away and leaves the field as it is; the message behind it still runs"; `chat-take-back.test.ts` "Remove: the item is hidden at once and no text goes back" |
+| A message Claude has started on stays and runs, with a quiet note | tested | browser "a message Claude has already started on stays, with a quiet note"; `chat-take-back.test.ts` "cancelled: false changes nothing and says already started", "a replay or a started line beats a later cancelled: true ..." |
+| No actions on a phone message or when Claude Code cannot take back | tested | browser "a version that cannot take a message back offers neither action after the first try"; `ChatPane.takeback.test.tsx` "offers none on a message from the phone ..."; `chat-take-back.test.ts` "unsupported_request marks the capability ..." |
+| Two pages: the message leaves both, the text returns only where Edit was chosen | tested | browser "with two pages the message leaves both ..."; `chat-take-back.ws.test.ts` "only the page where Edit was pressed gets the hand-back ..." |
+| The asking page is gone: "Not sent" with Restore and Remove on any page | tested | browser "when the asking page is gone the message reads Not sent ..."; `chat-take-back.test.ts` "Restore from another page hands the kept text back; Remove hides it" |
+| A message picked up mid-turn is in the history after a restart | tested | browser "a message picked up mid-turn is still there, at its place, after a restart"; `chat-history-queued.test.ts` (2 tests) |
+| Own uuids never read as phone messages; no second item | tested | `chat-take-back.test.ts` "an own uuid announced and then replayed adds no second item and no remote mark" |
+| No timer: a late `cancelled: true` is honoured; an inferred confirmation does not beat it | tested | `chat-take-back.test.ts`, the two tests of those names |
+| Every request gets one answer: busy, refused, line not written, process ended first | tested | `chat-take-back.test.ts` "one open request per message ...", "refuses a message that does not wait ...", "a line that cannot be written ...", "the process ending first ..." |
+| A hand-back never overwrites a pending or armed send; ten images at most | tested | `ChatPane.takeback.test.tsx` "waits while a send is pending ...", "waits while a send is armed ...", "keeps ten images at most ..." |
+| The stand-in CLI behaves as the probes measured | tested | `chat-fake-claude.take-back.test.ts` (3 tests) |
+| The real Claude Code keeps the contract | tested (live, on demand) | `chat-cli-contract-take-back.live.test.ts`, 2 passed on 23 December 2026 against 2.1.357 |
+| The composition: page, server, engine and stand-in CLI together | tested (integration) | the seven browser tests of `chat-take-back.spec.ts` |
+| Take back while Remote Control is connected | untestable (`requires-external-nondeterministic-service`) | needs the Remote Control bridge and a phone; the actions stay offered (T-18) and the answer is honoured whatever it is |
+| A waiting slash command | untestable (`covered-by-existing-test`) | a slash command is sent as an ordinary user line with a uuid and takes the same path as the tests above |
+
+- **Confidence-pattern check:** depth: every evidence rule of T-5 (started, replay, inferred, late true) has a test of its own; breadth: each of the seven criteria has a browser test and at least one unit test; the real CLI was asked once more after the build. Not shown: the behaviour with Remote Control connected, and an older Claude Code that writes neither `rowSource` nor an origin on a `queued_command` (such a message would be missing from the history after a restart, as before this change).
