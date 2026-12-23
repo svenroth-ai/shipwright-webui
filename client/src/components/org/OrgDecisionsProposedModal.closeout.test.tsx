@@ -68,7 +68,7 @@ describe("a row whose content changed under the operator (limits closeout)", () 
     await rejectAThenRefetch([B2]);
     doRejectA();
     const marker = await screen.findByTestId(tid("changed", TS_B));
-    expect(marker).toHaveTextContent("changed since you opened it");
+    expect(marker).toHaveTextContent("Review the current wording before deciding");
     expect(screen.getByTestId(tid("countersign", TS_B))).toBeDisabled();
     expect(screen.getByTestId(tid("reject", TS_B))).toBeDisabled();
     expect(screen.getByTestId(tid("edit", TS_B))).toBeDisabled();
@@ -84,14 +84,19 @@ describe("a row whose content changed under the operator (limits closeout)", () 
   });
 
   // @covers FR-01.71
-  it("resets the edit field to the new proposed line and flags the edit that was open", async () => {
+  it("preserves the earlier edit and requires acknowledgement before editing the new line", async () => {
     await rejectAThenRefetch([B2]);
     fireEvent.click(screen.getByTestId(tid("edit", TS_B)));
     fireEvent.change(screen.getByLabelText("Line for the decisions log"), { target: { value: "My own wording." } });
     doRejectA();
     const marker = await screen.findByTestId(tid("changed", TS_B));
-    expect(marker).toHaveTextContent("Your open edit was replaced by the new proposed line.");
+    expect(marker).toHaveTextContent("View draft for the earlier version");
+    fireEvent.click(screen.getByText("View draft for the earlier version"));
+    expect(screen.getByText("My own wording.")).toBeVisible();
+    expect(screen.getByTestId(tid("countersign", TS_B))).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Discard earlier draft" }));
     fireEvent.click(screen.getByTestId(tid("changed-ack", TS_B)));
+    fireEvent.click(screen.getByTestId(tid("edit", TS_B)));
     expect((screen.getByLabelText("Line for the decisions log") as HTMLTextAreaElement).value).toBe("Line of B as the lead rewrote it.");
   });
 
@@ -104,7 +109,7 @@ describe("a row whose content changed under the operator (limits closeout)", () 
     await waitFor(() => expect(screen.queryByTestId(tid("entry", TS_A))).toBeNull());
     expect(screen.queryByTestId(tid("changed", TS_B))).toBeNull();
     expect((screen.getByLabelText("Line for the decisions log") as HTMLTextAreaElement).value).toBe("My own wording.");
-    expect(screen.getByTestId(tid("countersign", TS_B))).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Save and approve" })).toBeEnabled();
   });
 
   // @covers FR-01.71
@@ -150,7 +155,7 @@ describe("a row that appears after the window was opened (limits closeout)", () 
     await screen.findByTestId(tid("entry", TS_A));
     doRejectA();
     const marker = await screen.findByTestId(tid("changed", "2026-11-20T09:16:00.000Z"));
-    expect(marker).toHaveTextContent("appeared after you opened the window");
+    expect(marker).toHaveTextContent("Review the current wording before deciding");
     expect(screen.getByTestId(tid("countersign", "2026-11-20T09:16:00.000Z"))).toBeDisabled();
     fireEvent.click(screen.getByTestId(tid("changed-ack", "2026-11-20T09:16:00.000Z")));
     expect(screen.getByTestId(tid("countersign", "2026-11-20T09:16:00.000Z"))).toBeEnabled();

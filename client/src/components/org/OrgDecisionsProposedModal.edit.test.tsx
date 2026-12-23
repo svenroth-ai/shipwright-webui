@@ -44,7 +44,7 @@ function renderModal() {
 
 describe("edit before approving (W4)", () => {
   // @covers FR-01.71
-  it("countersign without editing sends no line (approved as proposed)", async () => {
+  it("approval without editing submits the original visible wording", async () => {
     mockedFetch.mockResolvedValue(res([FENCED]));
     mockedCountersign.mockResolvedValue({ ok: true, alreadyCountersigned: false, number: 1, adr: "ADR-0001", edited: false });
     renderModal();
@@ -53,7 +53,7 @@ describe("edit before approving (W4)", () => {
   });
 
   // @covers FR-01.71
-  it("Edit line opens a labelled field with the line; countersign sends the edited text; the quote stays visible but is not in the field", async () => {
+  it("Save and approve sends the exact edited line; the quote remains in evidence details", async () => {
     mockedFetch.mockResolvedValue(res([FENCED]));
     mockedCountersign.mockResolvedValue({ ok: true, alreadyCountersigned: false, number: 7, adr: "ADR-0007", edited: true });
     renderModal();
@@ -61,21 +61,24 @@ describe("edit before approving (W4)", () => {
     const field = screen.getByLabelText("Line for the decisions log") as HTMLTextAreaElement;
     expect(field.value).toBe(LINE);
     expect(field.value).not.toContain("quote");
-    expect(screen.getByTestId(`org-decisions-proposed-quote-${TS}|acme-lead|0-0`)).toBeInTheDocument();
+    const quote = screen.getByTestId(`org-decisions-proposed-quote-${TS}|acme-lead|0-0`);
+    expect(quote).not.toBeVisible();
+    fireEvent.click(screen.getByText("Evidence details (1 quote)"));
+    expect(quote).toBeVisible();
     fireEvent.change(field, { target: { value: "One digest per week." } });
-    fireEvent.click(screen.getByTestId(id("countersign")));
-    await waitFor(() => expect(mockedCountersign).toHaveBeenCalledWith(TS, "acme-lead", "One digest per week.", expect.stringMatching(/^[0-9a-f]{32}$/), undefined));
+    fireEvent.click(screen.getByRole("button", { name: "Save and approve" }));
+    await waitFor(() => expect(mockedCountersign).toHaveBeenCalledWith(TS, "acme-lead", "One digest per week.", expect.stringMatching(/^[0-9a-f]{32}$/), undefined, true));
     expect(await screen.findByText(/Countersigned as ADR-0007 with your edited line/)).toBeInTheDocument();
   });
 
   // @covers FR-01.71
-  it("'Use the original line' restores the proposed text", async () => {
+  it("'Use original wording' restores the proposed text", async () => {
     mockedFetch.mockResolvedValue(res([FENCED]));
     renderModal();
     fireEvent.click(await screen.findByTestId(id("edit")));
     const field = screen.getByLabelText("Line for the decisions log") as HTMLTextAreaElement;
     fireEvent.change(field, { target: { value: "other" } });
-    fireEvent.click(screen.getByText("Use the original line"));
+    fireEvent.click(screen.getByText("Use original wording"));
     expect(field.value).toBe(LINE);
   });
 
@@ -85,37 +88,34 @@ describe("edit before approving (W4)", () => {
     mockedCountersign.mockResolvedValue({ ok: false, reason: "line-rejected", code: "line_contains_quote" });
     renderModal();
     fireEvent.click(await screen.findByTestId(id("edit")));
-    fireEvent.click(screen.getByTestId(id("countersign")));
+    fireEvent.change(screen.getByLabelText("Line for the decisions log"), { target: { value: "a quote nobody should copy" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save and approve" }));
     expect(await screen.findByText(/repeats a quote from the lead/)).toBeInTheDocument();
     expect(screen.getByTestId(id("countersign"))).not.toBeDisabled();
   });
 
   // @covers FR-01.71
   it("an empty proposed line can still be edited, so the proposal can be approved", async () => {
-    const empty = { ...FENCED, block: FENCED.block.replace(`${LINE}
-`, "") };
+    const empty = { ...FENCED, block: FENCED.block.replace(LINE + "\n", "") };
     mockedFetch.mockResolvedValue(res([empty]));
     mockedCountersign.mockResolvedValue({ ok: true, alreadyCountersigned: false, number: 3, adr: "ADR-0003", edited: true });
     renderModal();
     fireEvent.click(await screen.findByTestId(id("edit")));
     fireEvent.change(screen.getByLabelText("Line for the decisions log"), { target: { value: "Written by the operator." } });
-    fireEvent.click(screen.getByTestId(id("countersign")));
-    await waitFor(() => expect(mockedCountersign).toHaveBeenCalledWith(TS, "acme-lead", "Written by the operator.", expect.stringMatching(/^[0-9a-f]{32}$/), undefined));
+    fireEvent.click(screen.getByRole("button", { name: "Save and approve" }));
+    await waitFor(() => expect(mockedCountersign).toHaveBeenCalledWith(TS, "acme-lead", "Written by the operator.", expect.stringMatching(/^[0-9a-f]{32}$/), undefined, true));
   });
 
   // @covers FR-01.71
-  it("opening the editor moves focus into it; the toggle keeps one name and reports its state; blocked results are alerts", async () => {
+  it("opening and cancelling restores keyboard focus; blocked results are alerts", async () => {
     mockedFetch.mockResolvedValue(res([FENCED]));
     mockedCountersign.mockResolvedValue({ ok: false, reason: "line-rejected", code: "line_empty" });
     renderModal();
-    const toggle = await screen.findByTestId(id("edit"));
-    const name = toggle.getAttribute("aria-label");
-    expect(toggle).toHaveAttribute("aria-pressed", "false");
-    fireEvent.click(toggle);
+    fireEvent.click(await screen.findByTestId(id("edit")));
     expect(screen.getByLabelText("Line for the decisions log")).toHaveFocus();
-    expect(toggle).toHaveAttribute("aria-pressed", "true");
-    expect(toggle.getAttribute("aria-label")).toBe(name);
-    expect(name).toContain("Edit line");
+    expect(screen.queryByTestId(id("countersign"))).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel", exact: true }));
+    await waitFor(() => expect(screen.getByTestId(id("edit"))).toHaveFocus());
     fireEvent.click(screen.getByTestId(id("countersign")));
     expect(await screen.findByRole("alert")).toHaveTextContent("The line is empty");
   });

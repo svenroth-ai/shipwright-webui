@@ -102,7 +102,7 @@ export function useDecisionActions(refetch: () => Promise<unknown>) {
     try {
       const request = [entry.timestamp, entry.leadId, line, blockDigest(entry.block), note] as const;
       const edited = line !== undefined && line !== buildEntryView(entry.block, entry.evidence).proposedLine;
-      const result = await countersignDecision(...request, review || edited);
+      const result = review || edited ? await countersignDecision(...request, true) : await countersignDecision(...request);
       if (result.ok) {
         resolved = true;
         settle(key, entry, { kind: "done", alreadyCountersigned: result.alreadyCountersigned, adr: result.adr, edited: result.edited, loggedLineDiffers: result.loggedLineDiffers,
