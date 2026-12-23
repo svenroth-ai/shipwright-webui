@@ -98,66 +98,37 @@
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 2,
-      "findings": [
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": "scripts/deploy-logs.mjs",
-          "line": 45,
-          "finding": "The undo loop goes on after an undo step fails, so a later undo step can overwrite a kept log. Trace with every slot filled: .3 -> .3.log.old ok, .2 -> .3 ok, .1 -> .2 held. Undo .3 -> .2 fails because .3 is held for a moment. The loop then still runs .3.log.old -> .3, and if the hold has cleared by then, the rename replaces .3, the only copy of the former .2 log. This contradicts the header's 'no kept log is lost for nothing'. It needs two separate holds within one rotation and costs one older log, never the current one, so it does not block.",
-          "suggestion": "Stop at the first failed undo step: `for (const [at, back] of done.reverse()) if (tryRename(at, back)) break;`. The files then stay one slot further on, and the next start sorts them through the free slot. Add a test with .1 -> .2 and .3 -> .2 held that expects the former .2 content to survive.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "readability",
-          "file": ".shipwright/planning/iterate/2026-12-23-chat-remote-reconnect-restart.md",
-          "line": 191,
-          "finding": "The ledger row for the three log generations still names `scripts/deploy-swap.test.mjs`, 'the five keepServerLogs / never truncated tests'. The keepServerLogs tests now live in `scripts/deploy-logs.test.mjs`, and there are more than five. Only the wiring test is left in deploy-swap.test.mjs.",
-          "suggestion": "Point the row at `scripts/deploy-logs.test.mjs` (keepServerLogs) and `scripts/deploy-swap.test.mjs` (append wiring, packaging).",
-          "source": "code-reviewer"
-        }
-      ],
+      "findings_count": 0,
+      "findings": [],
       "provider": null,
-      "completed_at": "2026-12-23T12:24:26.683413+00:00",
+      "completed_at": "2026-12-23T12:26:51.789515+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": "structured",
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "246738ef938730472b4f6616b05ed9b4bd8a82c5",
-      "reviewer_notes": "Method: read-only review of the files at the worktree; no tests were run and no external LLM review was made in this round. Not opened: bootstrapper/package.json, build-package.mjs and .gitignore in full (only their deploy-logs.mjs entries, all three present), and chat-reconnect-resting.test.ts. The fake-claude fixtures were only searched for their exit paths. deploy-logs.mjs, crash between renames: a crash after any single step leaves `.moving` plus at most one free slot and possibly `.3.log.old`. The next start puts `.moving` back as the current log, shifts up to the free slot and removes the aside file, so only the oldest log, which was due to go, is lost. deploy-logs.mjs, held files: a held current log, .1, .2, .3 or aside file each ends in append without truncation, and a single hold is fully undone. forgetResting: the only production caller with a reason other than shutdown is the settings route when `taskView` leaves `chat`. `gone` is set for every recorded chat, so […truncated]",
-      "payload_sha256": "c229089b8a8885f1efcd022b86ea63ec0077d280061ca341050ad9b581d197dd",
-      "payload_reviewed_commit": "246738ef938730472b4f6616b05ed9b4bd8a82c5"
+      "reviewed_commit": "8aac063107a818b672c03f541ea07cad3d1ca5f1",
+      "reviewer_notes": "Both findings of my pass at 246738ef are resolved. Undo loop: scripts/deploy-logs.mjs line 45 now stops at the first failed step. Traced with the new test's holds (.moving -> .1 and .2 -> .1): the rotation stops with the current log back in place, .2 = former .1, .3 = former .2, and the former .3 in the aside file, so all four logs are still there. Without the stop, .3 -> .2 would have replaced the former .1, so the test does catch the defect. The next start finds .1 free, puts the current log there without shifting and removes the aside file, so only the oldest log goes, as in any full rotation. Ledger row: it now names both script test files. Method: read-only. In this round I re-read deploy-logs.mjs, the new test and the changed plan lines; the rest of the change is judged from my reading at 246738ef, relying on your statement that no other code changed. The worktree's HEAD log shows 8aac0631 as the head, two commits after 246738ef (one review record, one fix). I ran no […truncated]",
+      "payload_sha256": "e6d4bc2edb905832d4978b704d2904b8086f2e2c2a0c5c789955ea5459f52da0",
+      "payload_reviewed_commit": "8aac063107a818b672c03f541ea07cad3d1ca5f1"
     },
     "doubt": {
       "review_type": "doubt",
       "status": "completed",
-      "findings_count": 1,
-      "findings": [
-        {
-          "severity": "low",
-          "category": "reversibility",
-          "file": "scripts/deploy-logs.mjs:45",
-          "line": null,
-          "finding": "Claim under doubt: A rotation that cannot finish is undone: no kept log is lost for nothing. — The undo loop (`for (const [at, back] of done.reverse()) tryRename(at, back);`) ignores a failed step and goes on. Each undo step is only safe if the previous one succeeded, because its target is the slot the previous one should have emptied, and fs.renameSync replaces an existing target. Trace with all slots filled (.1=c, .2=b, .3=a, current=d): a goes to .3.log.old, b to .3, c to .2, then `.moving` -> .1 fails (a scanner holds the file). In the undo, .2 -> .1 fails because .2 (c, just renamed) is held for a moment. The hold ends, then .3 -> .2 succeeds and overwrites c with b, and .old -> .3 puts a back. Result: .1 is empty, .2=b, .3=a, and c, the log of the most recent earlier run, is destroyed. The older two are kept, and the warning only says the server log is continued. The same happens one slot further when .1 -> .2 fails and the undo .3 -> .2 fails: .old -> .3 then overwrites b with a. If the hold lasts through the whole undo, the overwriting rename fails too and nothing is lost, so this needs a failure that clears between two undo steps. That makes it unlikely, but it is exactly the case of the undo itself failing, and no test covers it: every existing undo test lets all undo steps after the held rename succeed. Found by reading the code, not by running it.",
-          "suggestion": "Stop the undo at the first step that fails, e.g. `for (const [at, back] of done.reverse()) if (tryRename(at, back)) break;`. In the trace this leaves .1 free, .2=c, .3=b, .old=a: nothing is lost, and the next start ends its shift at the free slot. Add a test with all slots filled where `.moving` -> .1 always fails and .2 -> .1 fails, and assert that c still exists. Alternatively, rebut in writing that a transient hold between two undo steps is an accepted risk.",
-          "source": "doubt-reviewer"
-        }
-      ],
+      "findings_count": 0,
+      "findings": [],
       "provider": null,
-      "completed_at": "2026-12-23T12:24:27.506510+00:00",
+      "completed_at": "2026-12-23T12:26:53.271609+00:00",
       "disposition": null,
       "recorded_by": "doubt-reviewer",
       "parse_status": "structured",
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "246738ef938730472b4f6616b05ed9b4bd8a82c5",
-      "payload_sha256": "a31ce58d44b540e4f681baeb61b1a975603e9da0ae7b8104fc08ad85d2c295c2",
-      "payload_reviewed_commit": "246738ef938730472b4f6616b05ed9b4bd8a82c5"
+      "reviewed_commit": "8aac063107a818b672c03f541ea07cad3d1ca5f1",
+      "payload_sha256": "2a7ecb832db2fa33619928e6b043ebc48ab829202d0029eae4037ff86d9eabc7",
+      "payload_reviewed_commit": "8aac063107a818b672c03f541ea07cad3d1ca5f1"
     },
     "external_code": {
       "review_type": "external_code",
