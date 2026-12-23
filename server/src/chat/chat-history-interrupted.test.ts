@@ -58,6 +58,24 @@ describe("a cut off last turn", () => {
   });
 
   // @covers FR-01.86
+  it("is a message right before an automatic compaction, but not a /compact the CLI answered", () => {
+    const boundary = { type: "system", subtype: "compact_boundary" };
+    expect(cut([user("q"), boundary])).toBe(true);
+    expect(cut([user("q"), asst([text("a")]), boundary, user("<command-name>/compact</command-name>"), user("<local-command-stdout>Compacted</local-command-stdout>")])).toBe(false);
+    expect(cut([user("q"), user([text("[Request interrupted by user]")]), boundary])).toBe(false);
+  });
+
+  // @covers FR-01.86
+  it("is still cut off when a local command ran in the middle of the turn", () => {
+    const local = [user("<command-name>/status</command-name>"), user("<local-command-stdout>fine</local-command-stdout>")];
+    expect(cut([user("q"), asst([tool("a")]), ...local, result("a")])).toBe(true); // the result came after it
+    expect(cut([user("q"), asst([tool("a")]), ...local])).toBe(true); // the step is still open
+    expect(cut([user("q"), asst([tool("a")]), result("a"), ...local])).toBe(true); // the step was never replied to
+    expect(cut([user("q"), ...local])).toBe(true); // the message itself was not answered
+    expect(cut([user("q"), asst([text("done")]), ...local])).toBe(false);
+  });
+
+  // @covers FR-01.86
   it("is never read from an older section, whose end is not the end of the file", () => {
     expect(cut([user("q")], { endsAtFileEnd: false })).toBe(false);
   });

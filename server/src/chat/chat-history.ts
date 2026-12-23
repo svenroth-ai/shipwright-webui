@@ -88,8 +88,9 @@ class Builder {
   private readonly tools = new Map<string, number>();
   private line = 0;
   private n = 0;
-  private answeredLocally = false;
   private unreplied = false; // a step's result stands there and Claude has said or done nothing since
+  private unrepliedBeforeUser = false;
+  private readonly local = new Set<number>(); // indexes of the user items that are a local command which printed
 
   /** The next items belong to the line at this byte offset. */
   startLine(at: number): void { this.line = at; this.n = 0; }
@@ -101,11 +102,17 @@ class Builder {
   /** Claude replied, or the user stopped the turn (that reads as its own notice): no result is waiting any more. */
   replied(): void { this.unreplied = false; }
 
-  /** A local command printed something: the message before it is not waiting for an answer. */
-  localOutput(): void { this.answeredLocally = true; }
+  /** A local command printed something: it is answered, and it leaves the turn around it as it was. */
+  localOutput(): void {
+    let i = this.items.length - 1;
+    while (this.items[i]?.kind === "notice") i--;
+    if (this.items[i]?.kind !== "user") return;
+    this.local.add(i);
+    this.unreplied = this.unrepliedBeforeUser;
+  }
 
   user(text: string, ts: number, images: string[] = []): void {
-    this.answeredLocally = false;
+    this.unrepliedBeforeUser = this.unreplied;
     this.unreplied = false;
     const body = text.length > CHAT_LIMITS.textChars ? clip(text, CHAT_LIMITS.textChars) : text;
     this.items.push({ kind: "user", id: this.id(), text: body, ts, ...(images.length > 0 ? { images } : {}), ...(body !== text ? { truncated: true } : {}) });
@@ -164,8 +171,10 @@ class Builder {
       const item = this.items[i]!;
       if (item.kind === "thinking") continue; // thinking alone is no answer
       if (item.kind === "tool") { if (item.status === "running") return true; continue; }
-      // A message with a step after it is not judged here (`unreplied` is); one a local command printed to was answered.
-      return item.kind === "user" && !this.answeredLocally && !this.items.slice(i + 1).some((x) => x.kind === "tool");
+      if (item.kind === "notice" && item.text === COMPACTED_TEXT) continue; // a compaction is no answer either
+      if (item.kind === "user" && this.local.has(i)) continue; // a local command says nothing about the turn around it
+      // A message with a step after it is not judged here (`unreplied` is).
+      return item.kind === "user" && !this.items.slice(i + 1).some((x) => x.kind === "tool");
     }
     return false;
   }
@@ -175,7 +184,7 @@ class Builder {
    * turn, E-10); in an older section its result is elsewhere, so it is finished and says so, never failed.
    */
   finish(endsAtFileEnd: boolean): void {
-    if (endsAtFileEnd) this.cutOff = this.lastTurnCutOff() || (this.unreplied && !this.answeredLocally); // before the loop below settles the open calls
+    if (endsAtFileEnd) this.cutOff = this.lastTurnCutOff() || this.unreplied; // before the loop below settles the open calls
     for (const i of this.items) {
       if (i.kind !== "tool" || i.status !== "running") continue;
       if (endsAtFileEnd) i.status = "error";
