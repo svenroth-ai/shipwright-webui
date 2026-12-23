@@ -1,4 +1,18 @@
-// The fixed data of the stand-in CLI (fake-claude.mjs): the command list and the status lines of `publish`.
+// The fixed data of the stand-in CLI (fake-claude.mjs): the command list and the status lines of `publish`; and `watchQuit`.
+import { rmSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+
+// A title with "[remote-quit]" ends the process by itself (exit 0) once the file <home>/.claude/fake-claude-quit-<session> appears
+// (isolated browser stack only; the file is removed, so the next process of the session waits for a new one).
+export function watchQuit(title, sessionId) {
+  if (process.env.SHIPWRIGHT_E2E_ISOLATED !== "1" || !title.includes("[remote-quit]")) return;
+  const quit = join(homedir(), ".claude", `fake-claude-quit-${sessionId}`);
+  setInterval(() => {
+    try { rmSync(quit); } catch { return; } // not asked yet
+    process.exit(0);
+  }, 200).unref();
+}
 
 // What `initialize` answers (unit 3b, E-16). Descriptions are plain text; the account data a real answer carries is not imitated.
 const BASE_COMMANDS = [

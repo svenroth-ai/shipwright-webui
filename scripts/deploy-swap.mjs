@@ -39,7 +39,6 @@ const STATUS_FILE = path.join(logDir, 'deploy-status.json');
  * Resolve the Hono port like the callers do (.ps1 `^\d{1,5}$`, .sh `${PORT:-3847}`).
  *
  * @param {Record<string, unknown>} [env]
- * @returns {number}
  */
 const isValidPort = (raw) => /^\d{1,5}$/.test(raw) && Number(raw) > 0;
 
