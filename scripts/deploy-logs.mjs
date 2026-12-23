@@ -42,7 +42,7 @@ export function keepServerLogs([current, ...kept], rename = fs.renameSync, warn 
       }
       return true;
     }
-    for (const [at, back] of done.reverse()) tryRename(at, back);
+    for (const [at, back] of done.reverse()) if (tryRename(at, back)) break; // a later step would rename onto the slot this one did not free
     return false;
   };
 

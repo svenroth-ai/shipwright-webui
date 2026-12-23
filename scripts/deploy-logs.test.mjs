@@ -156,3 +156,13 @@ test('keepServerLogs: a log left aside that cannot be taken in is never overwrit
   assert.equal(keepServerLogs(paths, heldAt([['.moving', '.1.log']])), false);
   assert.deepEqual(read(), { 'server-manual.log': 'd', 'server-manual.log.moving': 'c' });
 });
+
+// @covers FR-01.86
+test('keepServerLogs: an undo that cannot go on stops, it never renames onto a log it did not move back', () => {
+  const { paths, read } = logDirWith(ALL_FOUR);
+  const held = heldRename((from, to) => (from.endsWith('.moving') && to.endsWith('.1.log')) || (from.endsWith('.2.log') && to.endsWith('.1.log')));
+  assert.equal(keepServerLogs(paths, held), false);
+  const after = read();
+  assert.deepEqual(Object.values(after).sort(), ['a', 'b', 'c', 'd']); // every log is still there
+  assert.equal(after['server-manual.log'], 'd');
+});
