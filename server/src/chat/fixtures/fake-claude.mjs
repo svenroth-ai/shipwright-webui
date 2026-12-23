@@ -16,10 +16,12 @@
 //   team       a background shell and an agent in one activity group; the agent runs ~6 s and has its own transcript file
 //   elsewhere  a Write permission request that is decided elsewhere after ~2.5 s (control_cancel_request); the turn goes on
 //   publish    a repository change, two pull request lines and a notice (each sent twice), then a reply
+//   hold       one tool line, then silence until interrupt (a turn that stands still while a test acts on a waiting message)
 //   pickup     a tool runs, then the next waiting message is taken AT THE TOOL BOUNDARY (replay, started, a `queued_command` attachment in the session file) and answered in the same turn
 // A user line with a `uuid` is announced like the real CLI does it (command_lifecycle queued, started, completed) and replayed with that uuid. It waits in a queue
 // while a turn runs, is written to the session file only when it starts, and `cancel_async_message` takes it out of the queue (cancelled: true; false once started).
-// Title switches: "[no-take-back]" answers the cancel with unsupported_request; "[take-late]" starts the message first and then answers cancelled: false.
+// Title switches: "[no-take-back]" answers the cancel with unsupported_request; "[take-late]" starts the message first and then answers cancelled: false;
+// "[slow-take-back]" cancels at once and answers 2.5 s later (a page can leave meanwhile).
 // Control requests are answered like the real CLI; an interrupt first withdraws every open request (control_cancel_request, turn ends error_during_execution).
 // `remote_control` on answers with a session address `https://claude.ai/code/session_FIXTURE` and then prints bridge_state ready and connected;
 // a title with "[remote-off-refuse]" refuses the switch-off (the bridge stays up); a task title with "[remote-refuse]" answers it with an error instead, one with "[remote-message]" sends a message "from the phone" 700 ms after connecting
@@ -181,6 +183,11 @@ async function turn(text, uuid) {
     if (waiting.has(requestId)) withdraw(requestId);
     await sleep(1500);
     await say("Decided elsewhere, carrying on.");
+  } else if (word === "hold") {
+    const toolId = id("toolu");
+    out({ type: "assistant", message: { id: id("msg"), role: "assistant", content: [{ type: "tool_use", id: toolId, name: "Bash", input: { command: "sleep 600", description: "Wait" } }] } });
+    while (!interrupted) await sleep(50);
+    return result("error_during_execution");
   } else if (word === "pickup") {
     const toolId = id("toolu");
     out({ type: "assistant", message: { id: id("msg"), role: "assistant", content: [{ type: "tool_use", id: toolId, name: "Bash", input: { command: "sleep 4", description: "Wait" } }] } });
@@ -328,7 +335,9 @@ function cancel(m) {
   if (at < 0) return out({ type: "control_response", response: { subtype: "success", request_id: m.request_id, response: { cancelled: false } } });
   queue.splice(at, 1);
   lifecycle(uuid, "cancelled");
-  out({ type: "control_response", response: { subtype: "success", request_id: m.request_id, response: { cancelled: true, message_uuid: uuid } } });
+  const answer = () => out({ type: "control_response", response: { subtype: "success", request_id: m.request_id, response: { cancelled: true, message_uuid: uuid } } });
+  if (remoteTitle.includes("[slow-take-back]")) setTimeout(answer, 2500);
+  else answer();
 }
 
 createInterface({ input: process.stdin }).on("line", (line) => {
