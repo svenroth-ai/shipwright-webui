@@ -18,9 +18,9 @@ describe("usageLabel", () => {
     expect(usageLabel(MEASURED)).not.toMatch(/budget/i);
   });
 
-  it("names it consumed and carries the currency", () => {
-    expect(usageLabel(MEASURED)).toBe("7-day USD consumed");
-    expect(usageLabel({ leadId: "x", measured: false })).toBe("USD consumed");
+  it("labels the API estimate with the measured window", () => {
+    expect(usageLabel(MEASURED)).toBe("7-day API estimate");
+    expect(usageLabel({ leadId: "x", measured: false })).toBe("API estimate");
   });
 });
 
@@ -41,28 +41,28 @@ describe("usageNoteText", () => {
   });
 
   it("names the subagent-spend gap without a number attached to it", () => {
-    expect(usageNoteText(MEASURED)).toBe("Excludes subagent spend");
+    expect(usageNoteText(MEASURED)).toBe("USD at API list prices. This is not an invoice. Older reports may omit subagent spend.");
   });
 
   it("uses singular 'call' for exactly one unpriced call", () => {
     expect(usageNoteText({ ...MEASURED, unpricedCallsTotal: 1 })).toBe(
-      "Excludes subagent spend · 1 unpriced call estimated at fallback rates",
+      "USD at API list prices. This is not an invoice. Older reports may omit subagent spend. 1 unpriced call estimated at fallback rates.",
     );
   });
 
   it("uses plural 'calls' for more than one", () => {
     expect(usageNoteText({ ...MEASURED, unpricedCallsTotal: 3 })).toBe(
-      "Excludes subagent spend · 3 unpriced calls estimated at fallback rates",
+      "USD at API list prices. This is not an invoice. Older reports may omit subagent spend. 3 unpriced calls estimated at fallback rates.",
     );
   });
 
   it("omits the unpriced-calls clause entirely when it's 0 — a 0 is not noise", () => {
-    expect(usageNoteText({ ...MEASURED, unpricedCallsTotal: 0 })).toBe("Excludes subagent spend");
+    expect(usageNoteText({ ...MEASURED, unpricedCallsTotal: 0 })).toBe("USD at API list prices. This is not an invoice. Older reports may omit subagent spend.");
   });
 
   it("prefixes 'Partial window' when anyNotMeasured is true", () => {
     expect(usageNoteText({ ...MEASURED, anyNotMeasured: true })).toBe(
-      "Partial window — excludes subagent spend",
+      "Partial window. USD at API list prices. This is not an invoice. Older reports may omit subagent spend.",
     );
   });
 });

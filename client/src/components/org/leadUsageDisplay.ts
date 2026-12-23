@@ -1,17 +1,8 @@
-/*
- * leadUsageDisplay.ts — pure display logic for `LeadCard`'s "consumed"
- * stat (iterate spec FR-04.30 display half). Split out of `LeadCard.tsx`
- * to keep that file under the 300-line convention.
- */
 import type { UsageResponse } from "../../lib/orgApi";
 
-/**
- * The label names CONSUMED spend with its currency — it must never carry
- * a remaining-allowance word ("budget"), because this figure is a spend
- * total, not an allowance the lead has left.
- */
+/** List-price equivalent of measured calls, independent of plan or allowance. */
 export function usageLabel(usage: UsageResponse): string {
-  return usage.measured ? `${usage.windowDays}-day USD consumed` : "USD consumed";
+  return usage.measured ? `${usage.windowDays}-day API estimate` : "API estimate";
 }
 
 /**
@@ -27,18 +18,13 @@ export function usageValueText(usage: UsageResponse): string {
   return usage.anyNotMeasured ? `${amount} (partial)` : amount;
 }
 
-/**
- * A lead's SUBAGENT spend runs under the same session but in a transcript
- * the counter never reads — the display must NAME that gap, never
- * quantify it. `unpricedCallsTotal` is the one number that IS countable,
- * so it's surfaced here — but only when > 0 (a `0` is a real "nothing
- * uncounted" result, not worth a line).
- */
+/** Current snapshots include subagents. Legacy reports have no coverage marker. */
 export function usageNoteText(usage: UsageResponse): string | null {
   if (!usage.measured) return null;
-  const parts = [usage.anyNotMeasured ? "Partial window — excludes subagent spend" : "Excludes subagent spend"];
+  const parts = [(usage.anyNotMeasured ? "Partial window. " : "") +
+    "USD at API list prices. This is not an invoice. Older reports may omit subagent spend."];
   if (usage.unpricedCallsTotal !== undefined && usage.unpricedCallsTotal > 0) {
-    parts.push(`${usage.unpricedCallsTotal} unpriced call${usage.unpricedCallsTotal === 1 ? "" : "s"} estimated at fallback rates`);
+    parts.push(`${usage.unpricedCallsTotal} unpriced call${usage.unpricedCallsTotal === 1 ? "" : "s"} estimated at fallback rates.`);
   }
-  return parts.join(" · ");
+  return parts.join(" ");
 }

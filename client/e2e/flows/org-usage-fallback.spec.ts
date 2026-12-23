@@ -17,6 +17,8 @@ for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/org");
     const note = page.getByTestId("lead-usage-note");
+    await expect(page.getByText("7-day API estimate")).toBeVisible();
+    await expect(note).toContainText("USD at API list prices. This is not an invoice.");
     await expect(note).toContainText("3 unpriced calls estimated at fallback rates");
     await note.scrollIntoViewIfNeeded();
     await expect(note).toBeInViewport({ ratio: 1 });

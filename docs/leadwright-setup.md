@@ -109,6 +109,10 @@ Open **Its job > Learning focus** on any assistant. Set a priority for learning 
 
 **Help me refine** optionally sends your line and follow-up answers to Claude Code, with an estimated limit of USD 0.50 per explicit request. Up to three answers are accepted. The operator’s Claude account covers this outside the assistant budget. Compare the draft with the saved line, edit it, then choose **Accept and save**. Cancel discards the draft. You can always edit manually without Claude. Update Leadwright if the focus command is unavailable.
 
+## Read the API estimate
+
+The assistant card estimates usage in USD at API list prices. Your invoice depends on your plan. Current Leadwright windows count available subagent transcripts. Older reports may omit them. Calls without a known rate use the highest configured rate for each token class and are flagged on the card.
+
 ## Start with a watcher
 
 Use **Refresh sessions** in the watcher’s Sources step or in an existing assistant’s observation editor to fetch the latest list with the same folder permissions. Your selections stay in place. The list only covers allowed folders. A title can be unavailable if the session moved to a different project or its current folder could not be verified.
