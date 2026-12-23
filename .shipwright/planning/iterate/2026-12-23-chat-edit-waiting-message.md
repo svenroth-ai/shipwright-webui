@@ -2,7 +2,7 @@
 
 - **Run:** iterate-2026-12-23-chat-edit-waiting-message
 - **Type:** feature (FR-01.86), complexity medium
-- **Spec impact:** ADD five criteria
+- **Spec impact:** ADD seven criteria
 - **Operator:** asked for it on 23 December 2026 ("eine wartende message sollte man noch editieren können")
 
 ## Problem
@@ -65,7 +65,7 @@ behind it ran and was replayed with `isReplay: true` and its own `uuid`. An unkn
 
 ## Acceptance criteria
 
-See `iterate-2026-12-23-chat-edit-waiting-message/ac.json` (five added).
+See `iterate-2026-12-23-chat-edit-waiting-message/ac.json` (seven added).
 
 ## Affected boundaries
 
@@ -125,7 +125,7 @@ See `iterate-2026-12-23-chat-edit-waiting-message/ac.json` (five added).
   still connected, gets the hand-back at once (text and image paths), applies it and acknowledges; the acknowledgement turns
   the item to `"hidden"`. In the usual case the kept state is never seen. If the asking page is gone, the kept bubble stays for
   any page: Restore asks the server for the hand-back, applies it and acknowledges. Remove on a kept bubble hides it.
-- **T-4 (no timer on the server).** An open request stays until Claude Code answers or the process ends; a late `cancelled: true`
+- **T-4 (no timer on the server).** An open request stays until Claude Code answers or the process ends; a late `cancelled: true` (Extended after the reviews: at process end a message that never ran becomes "Not sent", see the last section.)
   is honoured. Ten seconds without an answer only change the page: a quiet line "Claude Code has not answered yet" at the bubble.
   Open requests are cleared when the process ends and when the session is revived; `takingBack` is cleared with them.
 - **T-5 (evidence).** Only two things beat `cancelled: true`: a `started` announcement for this uuid, or a replay carrying this
@@ -219,6 +219,11 @@ See `iterate-2026-12-23-chat-edit-waiting-message/ac.json` (five added).
 | The stand-in CLI behaves as the probes measured | tested | `chat-fake-claude.take-back.test.ts` (3 tests) |
 | The real Claude Code keeps the contract | tested (live, on demand) | `chat-cli-contract-take-back.live.test.ts`, 2 passed on 23 December 2026 against 2.1.357 |
 | The composition: page, server, engine and stand-in CLI together | tested (integration) | the nine browser tests of `chat-take-back.spec.ts` |
+| A message that never ran is "Not sent" when the process ends; an open Remove is fulfilled, an open Edit handed back or kept | tested | `chat-take-back.process-end.test.ts`; `chat-take-back.delivery.test.ts` (carried to the next entry); browser "[die-while-waiting]" test in `chat-take-back.spec.ts` |
+| A started line or own replay that arrives after the end undoes that inference | tested | `chat-take-back.process-end.test.ts` (lifecycle line and replay, each for waiting, open Remove, open Edit; an announced cancel is not undone); `chat-take-back.delivery.test.ts` (idle end, then a late started) |
+| The process ends when its output is drained, with a bound | tested | `chat-process.test.ts` (output after `exit`; a pipe that never closes) |
+| A held hand-back is dropped on removal or while disconnected; a busy Restore shows a note | tested | `ChatPane.takeback.stale.test.tsx` |
+| A phone turn leaves a later idle command to be confirmed | tested | `chat-take-back.evidence.test.ts` "that picks up a waiting message leaves a later idle command to be confirmed by its own turn" |
 | Take back while Remote Control is connected | untestable (`requires-external-nondeterministic-service`) | needs the Remote Control bridge and a phone; the actions stay offered (T-18) and the answer is honoured whatever it is |
 | Several waiting messages, the newer one started first: the older one keeps waiting and keeps its actions | tested | `chat-take-back.test.ts` (out-of-order start), browser `chat-take-back.spec.ts` with the stand-in switch `[newest-first]` |
 | A hand-back is delivered once: double press, two pages, lost acknowledgement | tested | `chat-take-back.test.ts` (two Restore requests before the acknowledgement, one page and two pages), `ChatPane.takeback.test.tsx` (two hand-backs for one message) |
@@ -250,3 +255,9 @@ Spec review: pass (three low notes). Code review: pass (one low). Doubt review: 
 - **Low, fixed (doubt):** the end of a turn started from the phone resets the per-turn confirmation flag, so a later idle command is confirmed and the chat can rest.
 - **Low, fixed (code):** a hand-back whose reply arrives together with the closed connection is not stored; the text stays kept on the server.
 - **Known limit, accepted (doubt):** if a page has put the text into its field and loses its connection before its acknowledgement arrives, another page can restore the same text before the first reconnects; the text is then in two fields. The server cannot tell this from a page that never received the text, and no text is lost.
+
+### Round at 704e57e4b and third round of fixes
+Spec review: pass. Code review: pass (two low). Doubt review: one medium. Fixes in commits 857168791 and 4f042c05e.
+- **Medium, fixed (doubt, code):** the end of the session was decided before the last output of Claude Code was read, so a message Claude had just started could read "Not sent" and run a second time through Restore. Two changes: a take made by inference at process end is undone when a started line or an own replay for that message arrives afterwards (the bubble is an ordinary sent message again; a page that already got the text keeps its field and sees "Claude has already started on this message"; the wire value is `takenBack: "none"`, sent in a patch only); and the process counts as ended when its output is drained (`close`), with a bound of one second after `exit`. Between `exit` and `close` a send is refused as `process_ended` instead of starting a new process.
+- **Residual limit, stated:** if the one-second bound fires while output is still unread, a late proof for an entry that was already rebuilt cannot be applied.
+- **Low, accepted (code):** the note "This message is being restored" stays until the next press, the end of a turn or the removal of the message; when the reserving page left without acknowledging, the note is briefly out of date. Restore and Remove stay usable and a press clears it.
