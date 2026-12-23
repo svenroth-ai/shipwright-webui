@@ -90,4 +90,34 @@ describe("iOS focus-zoom guard of the viewport meta", () => {
     again.result.current.onBlur();
     expect(content()).toBe(BASE);
   });
+
+  // @covers FR-01.86
+  it("releases the limit when a focused field's window becomes compact, without a blur", async () => {
+    vi.stubGlobal("navigator", IPADOS);
+    const hook = renderHook(() => useIosFocusZoomGuard());
+    hook.result.current.onFocus();
+    expect(content()).toBe(LIMITED);
+    root.dataset.width = "compact";
+    await vi.waitFor(() => expect(content()).toBe(BASE));
+    hook.result.current.onBlur();
+    expect(content()).toBe(BASE);
+  });
+
+  // @covers FR-01.86
+  it("applies the limit when a field focused in a compact window becomes tablet wide, without a blur", async () => {
+    vi.stubGlobal("navigator", IPADOS);
+    root.dataset.width = "compact";
+    const hook = renderHook(() => useIosFocusZoomGuard());
+    hook.result.current.onFocus();
+    expect(content()).toBe(BASE);
+    root.dataset.width = "medium";
+    await vi.waitFor(() => expect(content()).toBe(LIMITED));
+    hook.result.current.onBlur();
+    expect(content()).toBe(BASE);
+    // after the blur the scope is no longer followed
+    root.dataset.width = "compact";
+    root.dataset.width = "medium";
+    await Promise.resolve();
+    expect(content()).toBe(BASE);
+  });
 });

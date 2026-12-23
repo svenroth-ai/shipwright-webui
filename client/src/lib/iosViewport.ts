@@ -43,12 +43,32 @@ export function holdIosZoom(doc: Document = document, device: Device = navigator
   };
 }
 
+/** The <html> attributes TABLET_SCOPE reads. */
+const SCOPE_ATTRIBUTES = ["data-input", "data-width", "data-screen"];
+
+/**
+ * Holds the limit while the tablet scope applies, and follows the scope until disposed: a window made narrow
+ * with the field still focused (split view) releases the limit, one made wide again applies it.
+ */
+function holdWhileInScope(): () => void {
+  const root = document.documentElement;
+  let release: (() => void) | null = null;
+  const reconcile = () => {
+    if (root.matches(TABLET_SCOPE)) release ??= holdIosZoom();
+    else { release?.(); release = null; }
+  };
+  const observer = new MutationObserver(reconcile);
+  observer.observe(root, { attributes: true, attributeFilter: SCOPE_ATTRIBUTES });
+  reconcile();
+  return () => { observer.disconnect(); release?.(); release = null; };
+}
+
 /** Focus and blur handlers of a field below 16px; unmounting while focused releases too. */
 export function useIosFocusZoomGuard(): { onFocus: () => void; onBlur: () => void } {
-  const release = useRef<(() => void) | null>(null);
+  const dispose = useRef<(() => void) | null>(null);
   const handlers = useRef({
-    onFocus: () => { release.current ??= holdIosZoom(); },
-    onBlur: () => { release.current?.(); release.current = null; },
+    onFocus: () => { dispose.current ??= holdWhileInScope(); },
+    onBlur: () => { dispose.current?.(); dispose.current = null; },
   });
   useEffect(() => handlers.current.onBlur, []);
   return handlers.current;
