@@ -1,0 +1,38 @@
+{
+ "items": [
+  {
+   "kind": "change",
+   "owner_fr": "FR-01.86",
+   "ac": "FR-01.86.AC117",
+   "old_text": "Given chats with a running Claude process and Remote Control on, when the Command Center is restarted, then each of them that has an earlier conversation connects again by itself without a message and shows as resting; a chat that had ended before the restart, or had Remote Control off, does not start.",
+   "new_text": "Given chats with Remote Control on that have an earlier conversation, when the Command Center is restarted, then each of them whose Claude process was running, or had ended by itself since its last start, connects again by itself without a message and shows as resting; a chat that was stopped, was moved to the terminal, reached the idle limit, made room for another chat, or had Remote Control off does not start.",
+   "files": [
+    "server/src/chat/"
+   ]
+  },
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.86",
+   "new_text": "Given a chat whose Claude process ended by itself three times in a row without a message from the user in between, when the Command Center is restarted, then that chat is left out and connects only with the next message or with Connect now.",
+   "files": [
+    "server/src/chat/"
+   ]
+  },
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.86",
+   "new_text": "Given chats were taken off the list of chats to connect again, when the Command Center starts the next time, then the server log names each of the last twenty such chats with the reason and the time, and holds no message text and no Remote Control address.",
+   "files": [
+    "server/src/chat/"
+   ]
+  },
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.86",
+   "new_text": "Given the Command Center is started again by its start script, when the new server log is opened, then the log of the previous run is kept beside it under its own name, and a log that cannot be moved does not stop the start.",
+   "files": [
+    "scripts/"
+   ]
+  }
+ ]
+}
