@@ -1,0 +1,12 @@
+{
+  "screens": {
+    "older-offer": null,
+    "older-loaded": null,
+    "older-nothing": null,
+    "step-detail-files": null,
+    "step-detail-mission": null,
+    "agent-detail-finished": null,
+    "agent-detail-running": null,
+    "running-strip-stop": null
+  }
+}

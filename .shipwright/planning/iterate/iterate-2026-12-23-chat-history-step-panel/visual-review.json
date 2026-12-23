@@ -1,0 +1,240 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-23-chat-history-step-panel",
+    "revision": "1b1267a372cc82cd53c07d01db163fd5f7f6a528ccf16994203f30aed1b42ebf",
+    "screens": [
+      {
+        "id": "older-offer",
+        "route": "/tasks/11111111-1111-4111-8111-111111111101",
+        "state": "offer for older messages at the top of the conversation",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "4d7d61edc3492a07477221a131abc53ae4e7d20c7030a0a2d5741eefd5ca9e87",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "660f0b12e385c5679e30a96699fc7edb4777a4596a60c6b12257ed3c5d8c0496",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "older-loaded",
+        "route": "/tasks/11111111-1111-4111-8111-111111111101",
+        "state": "older part loaded above the earlier messages, no gap, offer gone",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "e0790241eccbbf8a8cbb64b0a786d9e71328f0a371fc46bea8a42c2b3723902b",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "dcc0dbe91572025ed1ff68371da8641ebbf6ec5cba073b2244195630ec66bd33",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "older-nothing",
+        "route": "/tasks/11111111-1111-4111-8111-111111111102",
+        "state": "an older part without messages: nothing to show, offer kept",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "ee724c5daee7305ce48211bce102f6903577afe9b14d9e5791437f87152bf87d",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "7c6cad7dddb367025f3108163fc9f6d3df55db652b95161c3db70dd60f91a3c0",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "step-detail-files",
+        "route": "/tasks/11111111-1111-4111-8111-111111111105",
+        "state": "a tool step selected, Files and Chat: info panel Viewer on desktop, in place on the phone",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "e7a261348499f6333d72f9703494799e014294ddc83b2d04e0cd509cd7dac731",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "4868548b0613ae0fbdda4b05c147d51d588a1cb4c6f7305429667eed1271e1f3",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "step-detail-mission",
+        "route": "/tasks/11111111-1111-4111-8111-111111111105",
+        "state": "the same selection after switching to the Mission tab",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "541a892c4805156f3470468f48dfcee611b2ba10be26c629066854520f46715e",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "2c078145d532dc409e36667aa97d2bb32a3a62f3f9835e2bbb5f8da75504d639",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "agent-detail-finished",
+        "route": "/tasks/11111111-1111-4111-8111-111111111106",
+        "state": "finished agent: task, recent steps and result",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "e368e9b52872dbec0648b06c280cb09cb010d93233088a296305a35e61d058d7",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "914dec338af910d750ab056f04e177236d2b5aa270e870779ceb69a724d54c4d",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "agent-detail-running",
+        "route": "/tasks/11111111-1111-4111-8111-111111111107",
+        "state": "running agent selected from the strip: task, current activity, recent steps",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "22f6c55c76ba55054895c8b077a49745e355686fed0d43702418021168425927",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "1f4cc8df0bef477cc461dbeac4bbdb4654113fbd377e3c9868bae60648acfa45",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "running-strip-stop",
+        "route": "/tasks/11111111-1111-4111-8111-111111111108",
+        "state": "running turn: strip entries as controls and the stop button",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "374c56abe7eb0d4ecc54e9bb768232c8e7e4facd8c54e243dd6b36b399758a9f",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "77e41b0b9e33d51e11f39e8771b9bb4d846856d8660dd34bde6cac652a14e535",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "e699888f0924ef126590b1529ef3b7e6c6a6b19c19d4c251a7d6f1e761c20d79",
+    "verdict": "approve",
+    "scope": "The eight screens show their declared states and cover older messages, step and agent detail (panel and in place), the strip and the stop button. Loading, failed read, history changed and the light appearance are covered only by supplementary pictures, not by the bundle. Visually unverified: failed step detail, the cut/dropped/released/missing notes, a long scrolling result, light on a phone; not blocking, judged from code. No designs exist.",
+    "screens": {
+      "older-offer": {
+        "desktop": {
+          "layout": "The outlined button is centred at the top of the feed, above the first message, with clear spacing. No clipping or overflow in the three columns.",
+          "usability": "The label 'Show older messages' is plain and high contrast. The quiet outline does not compete with the message field, which stays visible at the bottom."
+        },
+        "phone": {
+          "layout": "The button is centred under the tab bar, the conversation follows directly, and there is no horizontal overflow at 390.",
+          "usability": "The button is about 44 px high with larger text, easy to tap and legible. The composer stays reachable."
+        }
+      },
+      "older-loaded": {
+        "desktop": {
+          "layout": "Two earlier exchanges stand above the original one with the same spacing and bubble style; no visible seam or gap. The offer is gone.",
+          "usability": "The conversation reads continuously from the first question to the summary. The message field is unchanged and reachable."
+        },
+        "phone": {
+          "layout": "All three exchanges fit with consistent spacing, nothing is clipped, and the offer is gone.",
+          "usability": "Text is legible and the order is clear. The composer stays in place."
+        }
+      },
+      "older-nothing": {
+        "desktop": {
+          "layout": "The small muted note 'Nothing to show in this part.' sits centred directly above the retained button; nothing overlaps.",
+          "usability": "The note is readable on the dark ground and the kept button makes the next action clear."
+        },
+        "phone": {
+          "layout": "Note and button are stacked and centred under the tabs with no clipping; the conversation moves down slightly.",
+          "usability": "The note is small but legible, and the button keeps its height of about 44 px."
+        }
+      },
+      "step-detail-files": {
+        "desktop": {
+          "layout": "The Viewer segment is active and the detail fills the panel: title, 'Bash - Done', Input block, Result block with Copy. No overflow, and the dark ground fills the panel to the bottom.",
+          "usability": "The selected step is marked in the chat by bold, underlined text. Command and output are legible in monospace; Close and Copy are visible at the right edge."
+        },
+        "phone": {
+          "layout": "The detail opens as a bordered card directly under its step line, with the other steps following below. It fits the width. The user bubble at the top is only partly scrolled out of view.",
+          "usability": "Step rows are spaced for touch and the close control is 44x44 by the CSS. Copy is visible, text is legible, and the composer is not covered."
+        }
+      },
+      "step-detail-mission": {
+        "desktop": {
+          "layout": "The same detail appears in the Mission tab's Viewer beside the chat, with identical structure, no clipping, and the Mission column intact.",
+          "usability": "The selection carried over: the step is still marked in the chat and the Viewer is in front. Close and Copy are reachable."
+        },
+        "phone": {
+          "layout": "This is the Mission tab with its status card and session preview. As declared, a phone has neither chat nor step detail here. No overflow.",
+          "usability": "Content is legible, the Chat tab is one tap away, and no empty detail host or stray panel appears."
+        }
+      },
+      "agent-detail-finished": {
+        "desktop": {
+          "layout": "Clear order: title, 'Agent - Done', kind and step count, Task, Recent steps, Result. The formatted heading and list sit inside the bordered result block without overflow.",
+          "usability": "Section labels make it easy to scan and the result is rendered as formatted text as R-1 requires. Copy and Close are visible."
+        },
+        "phone": {
+          "layout": "The full agent detail fits in place under its step; task text wraps correctly and nothing is cut at the right edge.",
+          "usability": "Readable without horizontal scrolling. Close and Copy have generous spacing, and the closing answer and composer remain visible."
+        }
+      },
+      "agent-detail-running": {
+        "desktop": {
+          "layout": "The Viewer shows Running, 'Still running.', 'general-purpose - 1 step - now: Read', the task and recent steps. The strip and composer are undisturbed.",
+          "usability": "The running state is unmistakable, the matching step is marked in the chat, and the stop button stays visible with strong contrast."
+        },
+        "phone": {
+          "layout": "The agent's step is in view and opened in place. The two-line title wraps cleanly beside the close control, and the strip sits below the feed without overlap.",
+          "usability": "Selecting from the strip leads to the opened step as R-1 requires. Strip rows are spaced for touch and stop is reachable. The second 'team' bubble is the disclosed capture artifact."
+        }
+      },
+      "running-strip-stop": {
+        "desktop": {
+          "layout": "Working line, agent entry and shell entry are aligned above the message field. The round stop button matches send in size at 28 px, 4 px apart, without overlap.",
+          "usability": "Underlined names show that the entries can be opened, with progress in quieter text beside them. The light stop button stands out from the disabled send button."
+        },
+        "phone": {
+          "layout": "Strip entries stand in separate tall rows above the composer. The stop and send circles are equal in size and nothing is clipped at 390.",
+          "usability": "Entries are 44 px high by the CSS. Stop is 28 px visually with a 44 px touch area that does not cross into send. The names are legible and recognisable as controls."
+        }
+      }
+    }
+  }
+}
