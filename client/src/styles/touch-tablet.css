@@ -65,6 +65,14 @@ html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) 
 html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) .task-head-sub { margin-top: 6px; row-gap: 16px; }
 html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) [data-testid="task-detail-header"] { padding-bottom: 10px; }
 
+/* Ship's Log: "New" and "Open board" turn icon-only in two narrow states (shell.css, 44px wide): square like the other tools */
+@container tablet-page-head (max-width: 780px) {
+  html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) .page-head[data-search="open"] :is(.sl-head-create, .sl-head-btn) { width: 36px; min-width: 36px; }
+}
+@container tablet-page-head (max-width: 600px) {
+  html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) .page-head:not([data-search="open"]) .sl-head-btn { width: 36px; min-width: 36px; }
+}
+
 /* ── segmented choices (Settings, dialogs, sheets) ───────────────────────── */
 html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) .sw-seg-item:not(.board-view-switch *, .watcher-frame *) { min-height: 32px; font-size: 13px; line-height: 18px; }
 

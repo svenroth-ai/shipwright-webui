@@ -42,6 +42,16 @@ describe("tablet density stylesheet", () => {
   });
 
   // @covers FR-01.38
+  it("keeps the show-more button under the output rows at 44px, so its halo stays out of the last row", () => {
+    expect(rule(".env-more")).toMatch(/min-height: 44px/);
+  });
+
+  // @covers FR-01.38
+  it("keeps the unchecked knob of a switch on its track", () => {
+    expect(rule("input.sw-switch[type=\"checkbox\"]:not(:checked)::before")).toMatch(/transform: none/);
+  });
+
+  // @covers FR-01.38
   it("gives stacked rows no area beyond themselves", () => {
     for (const row of [".ft-node", ".ft-more", ".env-output"]) expect(rule(`${row}::before`)).toMatch(/content: none/);
     expect(css).not.toMatch(/\.sw-switch-row/);

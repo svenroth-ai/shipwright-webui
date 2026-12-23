@@ -39,6 +39,14 @@ async function apart(a: Locator, b: Locator, where: string): Promise<void> {
   expect(Math.min(dx, dy), `${where}: areas overlap by ${dx} x ${dy}`).toBeLessThanOrEqual(0.5);
 }
 
+/** Icon-only title bar tools that are not 36 by 36. The split button's caret is half of one control (44 wide, so its
+ *  halo never covers "New"); the Board/List switch is out of scope (spec). */
+const oddTools = (head: Locator) => head.locator("button:visible, a[href]:visible").evaluateAll((els) => els.flatMap((el) => {
+  if ((el as HTMLElement).innerText.trim() !== "" || el.matches(".bps-caret, .page-head-search-close, .board-view-switch *")) return [];
+  const r = el.getBoundingClientRect();
+  return Math.abs(r.width - 36) <= 1 && Math.abs(r.height - 36) <= 1 ? [] : [`${el.getAttribute("data-testid") ?? el.outerHTML.slice(0, 80)} ${r.width}x${r.height}`];
+}));
+
 test.describe("taps inside the touch area", () => {
   // @covers FR-01.38
   test("a wrapped pill, upper and lower row, takes the tap beside it", { tag: ["@FR-01.38"] }, async ({ page }) => {
@@ -181,14 +189,7 @@ test.describe("taps inside the touch area", () => {
           await expect(head).toBeVisible();
           await page.waitForLoadState("networkidle");
           if (route.endsWith("/log")) await expect(head.getByTestId("shipslog-iterate-search-toggle")).toBeVisible();
-          // the split button's caret is half of one control (44 wide, so its halo never covers "New")
-          const odd = await head.locator("button:visible, a[href]:visible").evaluateAll((els) => els.flatMap((el) => {
-            const html = el as HTMLElement;
-            if (html.innerText.trim() !== "" || el.matches(".bps-caret, .page-head-search-close, .board-view-switch *")) return []; // the Board/List switch is out of scope (spec)
-            const r = el.getBoundingClientRect();
-            return Math.abs(r.width - 36) <= 1 && Math.abs(r.height - 36) <= 1 ? [] : [`${el.getAttribute("data-testid") ?? el.outerHTML.slice(0, 80)} ${r.width}x${r.height}`];
-          }));
-          expect(odd, `${route} at ${width}`).toEqual([]);
+          expect(await oddTools(head), `${route} at ${width}`).toEqual([]);
           const fields = head.locator("input:visible");
           for (const field of await fields.all()) {
             const t = await touchOf(field);
@@ -197,6 +198,21 @@ test.describe("taps inside the touch area", () => {
           }
         }
       }
+      // Ship's Log with the search open: "New" and "Open board" lose their labels on a narrow title bar
+      await page.setViewportSize(TABLET);
+      await page.goto(`/projects/${projectId}/log`);
+      await page.getByTestId("shipslog-iterate-search-toggle").click();
+      const open = page.locator('.page-head[data-search="open"]');
+      await expect(open).toBeVisible();
+      await expect(open.locator(".sl-head-create > span")).toBeHidden();
+      expect(await oddTools(open), "/log with the search open").toEqual([]);
+      for (const tool of await open.locator(".sl-head-create, .sl-head-btn").all()) expect((await touchOf(tool)).areaW).toBeGreaterThanOrEqual(43.5);
+      // expanded navigation: "Open board" is icon-only with the search closed, too
+      await page.goto(`/projects/${projectId}/log`);
+      await page.getByTestId("sidebar-inline").getByRole("button", { name: "Expand sidebar" }).tap();
+      const closed = page.locator(".page-head:visible").first();
+      await expect(closed.locator(".sl-head-btn > span")).toBeHidden();
+      expect(await oddTools(closed), "/log with expanded navigation").toEqual([]);
       await page.setViewportSize(TABLET);
       await page.goto("/triage");
       const a = visible(page, "triage-legend-button");
@@ -205,7 +221,6 @@ test.describe("taps inside the touch area", () => {
       const [l, r] = p.x < q.x ? [p, q] : [q, p];
       const [lId, rId] = p.x < q.x ? ["triage-legend-button", "triage-view-button"] : ["triage-view-button", "triage-legend-button"];
       const gap = r.x - (l.x + l.width);
-      console.log(`title bar gap ${gap}`);
       if (gap <= 12) {
         expect(await metAt(page, l.x + l.width + 2, l.y + l.height / 2)).toBe(lId);
         expect(await metAt(page, r.x - 2, r.y + r.height / 2)).toBe(rId);
@@ -262,7 +277,7 @@ for (const [name, use] of [
   test.describe(`message box, ${name}`, () => {
     test.use(use);
     // @covers FR-01.86
-    test("Send and Stop stay at the bottom of a multi-line field", { tag: ["@FR-01.86"] }, async ({ page, request }) => {
+    test("Send and Stop end the bottom row of the message box, also under a multi-line field", { tag: ["@FR-01.86"] }, async ({ page, request }) => {
       test.setTimeout(90_000);
       await withChatTask(request, "Density bottom", true, async (taskId) => actionsAtTheBottom(page, taskId));
     });
