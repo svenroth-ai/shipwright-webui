@@ -7,7 +7,8 @@ import type { ChatProcess } from "./chat-process.js";
 import type { HistoryDeps } from "./chat-history-load.js";
 import { HistorySeeder } from "./chat-history-retry.js";
 import { ChatSession } from "./chat-session.js";
-import { ChatRefusal, type ChatItem } from "./chat-types.js";
+import type { KeptMessages, TakeBackReply } from "./chat-take-back.js";
+import { ChatRefusal, type ChatClientFrame, type ChatItem } from "./chat-types.js";
 
 export interface Entry {
   taskId: string;
@@ -42,7 +43,7 @@ export const isLiveEntry = (e: Entry): boolean => e.starting !== null || (e.proc
  * A new entry. Its session is bound to the task's session id (unit 3b, E-7) and starts with the command list
  * the folder's last chat learned (E-6); a list Claude gives this session is remembered for the folder.
  */
-export function newEntry(deps: Pick<ChatDeps, "getTask" | "now"> & HistoryDeps, memory: CommandMemory, taskId: string, endedHint: () => ChatItem | null = () => null): Entry {
+export function newEntry(deps: Pick<ChatDeps, "getTask" | "now"> & HistoryDeps, memory: CommandMemory, taskId: string, endedHint: () => ChatItem | null = () => null, kept: KeptMessages = new Map()): Entry {
   const session = new ChatSession(taskId, deps.now);
   const task = deps.getTask(taskId);
   if (task) {
@@ -53,12 +54,23 @@ export function newEntry(deps: Pick<ChatDeps, "getTask" | "now"> & HistoryDeps, 
     session.cmds.onLearned = (set) => memory.remember(key, set);
     session.cmds.recall = () => memory.recall(key);
   }
+  session.msgs.takeBack.adopt(kept); // before the first seed: a kept message is shown with what can be handed back
+  const tail = (): ChatItem[] => [...Array.from(kept.values(), (k) => structuredClone(k.item)), ...[endedHint() ?? []].flat()];
   // The file is read once per session when its entry is made (E-7); a loaded session is never read again (E-8).
   let entry: Entry;
-  const history = new HistorySeeder(deps, session, task?.sessionUuid, () => entry.proc !== null || entry.starting !== null, endedHint);
+  const history = new HistorySeeder(deps, session, task?.sessionUuid, () => entry.proc !== null || entry.starting !== null, tail);
   entry = { taskId, session, proc: null, starting: null, discardOnExit: false, lastActivity: deps.now(), cancelled: false, kills: 0, killNoticed: false, onDiscard: new Set(), freshSpawn: false, history };
   history.start();
   return entry;
+}
+
+/**
+ * A frame for a chat that is gone. A take back still gets its one answer (T-10) and no error: null.
+ */
+export function staleRefusal(frame: ChatClientFrame | null, reply?: TakeBackReply): ChatRefusal | null {
+  if (frame?.type !== "take_back" || !reply) return new ChatRefusal("session_ended", "this chat was closed; reconnect");
+  reply({ type: "take_back", id: frame.id, result: "unavailable" });
+  return null;
 }
 
 /** The one write path to a chat's child; a gone child ends the session as `process_ended` and the refusal goes on. */

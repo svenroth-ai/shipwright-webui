@@ -6,41 +6,11 @@ import { describe, expect, it } from "vitest";
 
 import { initLine, resultLine, TASK_UUID } from "./chat-fake-child.js";
 import { parseClientFrame } from "./chat-frame-parse.js";
-import { handleClientFrame, type FrameContext } from "./chat-frames.js";
-import { parseCliLine } from "./chat-protocol.js";
-import { ChatSession } from "./chat-session.js";
-import type { ChatClientFrame, ChatItem, ChatServerFrame } from "./chat-types.js";
+import { handleClientFrame } from "./chat-frames.js";
+import { life, replayOf, setup } from "./chat-take-back.harness.js";
+import type { ChatServerFrame } from "./chat-types.js";
 
 type Reply = Extract<ChatServerFrame, { type: "take_back" }>;
-type User = Extract<ChatItem, { kind: "user" }>;
-const life = (uuid: string, state: string) => ({ type: "command_lifecycle", command_uuid: uuid, state });
-const replayOf = (uuid: string, text: string) => ({ type: "user", message: { role: "user", content: text }, uuid, isReplay: true });
-
-function setup(over: Partial<FrameContext> = {}) {
-  const s = new ChatSession("t1");
-  s.boundSessionId = TASK_UUID;
-  const written: Record<string, unknown>[] = [];
-  const replies: Reply[] = [];
-  const ctx: FrameContext = {
-    session: s, ensureProcess: async () => undefined, write: (l) => { written.push(JSON.parse(l) as Record<string, unknown>); },
-    reply: (f) => replies.push(f), imageOk: () => true, hasProcess: () => true, end: () => undefined, ...over,
-  };
-  const feed = (...lines: unknown[]) => { for (const l of lines) s.feed(parseCliLine(JSON.stringify(l))); };
-  const act = (frame: ChatClientFrame) => handleClientFrame(ctx, frame);
-  const users = () => s.items.filter((i): i is User => i.kind === "user");
-  /** A message sent behind a running turn: its item and the uuid written with it. */
-  const queue = async (text: string, extra: { images?: string[]; clientId?: string } = {}) => {
-    if (!s.isRunning) feed(initLine());
-    await act({ type: "send", text, ...extra });
-    const uuid = written.at(-1)!.uuid as string;
-    feed(life(uuid, "queued"));
-    return { id: users().at(-1)!.id, uuid };
-  };
-  const lastRequest = () => written.filter((w) => w.type === "control_request").at(-1) as { request_id: string; request: { subtype: string; message_uuid: string } } | undefined;
-  const answer = (response: Record<string, unknown>, subtype = "success", requestId = lastRequest()!.request_id) =>
-    feed({ type: "control_response", response: subtype === "success" ? { subtype, request_id: requestId, response } : { subtype, request_id: requestId, ...response } });
-  return { s, ctx, written, replies, feed, act, users, queue, lastRequest, answer };
-}
 
 describe("the written line and our own uuids (T-1)", () => {
   // @covers FR-01.86
@@ -164,7 +134,8 @@ describe("the answer of Claude Code (T-2, T-3, T-5)", () => {
     const first = await t.queue("older");
     const second = await t.queue("newer");
     await t.act({ type: "take_back", id: first.id, action: "remove" });
-    t.feed(replayOf(second.uuid, "newer")); // confirms the older one by position
+    expect(second.id).not.toBe(first.id);
+    t.feed({ type: "user", message: { role: "user", content: "an echo nobody sent" }, isReplay: true }); // no uuid: confirms the oldest by position
     expect(t.users()[0]!.queued).toBe(false);
     t.answer({ cancelled: true, message_uuid: first.uuid });
     expect(t.users()[0]!.takenBack).toBe("hidden");
@@ -196,11 +167,13 @@ describe("the answer of Claude Code (T-2, T-3, T-5)", () => {
 describe("a disconnected asker and two pages (T-3)", () => {
   // @covers FR-01.86
   it("Restore from another page hands the kept text back; Remove hides it", async () => {
-    const t = setup({ reply: () => undefined }); // the asker's socket is gone
+    const asker = () => undefined;
+    const t = setup({ reply: asker });
     const { id } = await t.queue("left behind", { images: ["/pastes/a.png", "/pastes/gone.png"] });
     await t.act({ type: "take_back", id, action: "edit" });
     t.answer({ cancelled: true });
     expect(t.users()[0]).toMatchObject({ takenBack: "kept", text: "left behind" });
+    t.s.msgs.takeBack.release(asker); // the asker's socket is gone
     const other: Reply[] = [];
     await handleClientFrame({ ...t.ctx, reply: (f) => other.push(f), imageOk: (p) => !p.endsWith("gone.png") }, { type: "take_back", id, action: "edit" });
     expect(other).toEqual([{ type: "take_back", id, result: "taken", handback: { text: "left behind", images: ["/pastes/a.png"], missingImages: 1 } }]);
@@ -215,6 +188,7 @@ describe("a disconnected asker and two pages (T-3)", () => {
     await t.act({ type: "take_back", id, action: "edit" });
     t.answer({ cancelled: true });
     t.s.end("process_ended");
+    t.s.msgs.takeBack.release(t.ctx.reply!); // the asking page is gone
     await t.act({ type: "take_back", id, action: "edit" });
     expect(t.replies.at(-1)).toMatchObject({ result: "taken", handback: { text: "kept over the end" } });
   });

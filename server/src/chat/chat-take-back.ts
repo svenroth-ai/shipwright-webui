@@ -5,8 +5,11 @@
  * is handed back: never the item's text, never a re-parse of the written line), and the open `cancel_async_message`
  * requests (ids `tb-`). A record exists exactly as long as the message can still be handed back: the CLI naming the
  * uuid as started (or replaying it) drops it, so a late `cancelled: true` cannot remove a message that ran. An
- * inferred confirmation (by position or a turn end) drops nothing. There is no timer: an open request stays until
- * the CLI answers or the process ends.
+ * inferred confirmation (by position or a turn end) drops nothing while the message waits or a request is open; a
+ * turn that ends drops the records nobody can use any more. There is no timer: an open request stays until the CLI
+ * answers or the process ends. A hand-back is delivered to one socket at a time: it is reserved until that page
+ * acknowledges or its socket closes. What is kept as "Not sent" also goes to the task's store (chat-ended-hint.ts),
+ * so it outlives the chat entry.
  */
 import { randomUUID } from "node:crypto";
 
@@ -28,7 +31,10 @@ export interface TakeBackHost {
 }
 
 interface Sent { clientId?: string; text: string; images: string[] }
-interface Open { id: string; action: Action; reply: TakeBackReply; imageOk: ImageOk }
+/** `announced`: the CLI has said `cancelled` for it, whatever its answer turns out to be. */
+interface Open { id: string; action: Action; reply: TakeBackReply; imageOk: ImageOk; announced?: boolean }
+/** The "Not sent" messages of one task, by item id. */
+export type KeptMessages = Map<string, { item: ChatItem; record: Sent }>;
 
 /** Own uuids are remembered far longer than records: a late line that names one must never count as a phone message. */
 const OWN_UUIDS = 2000;
@@ -38,15 +44,51 @@ export class TakeBack {
   private readonly own = new Map<string, string>();
   private readonly open = new Map<string, Open>();
   private readonly taken = new AcceptedIds();
+  private readonly reserved = new Map<string, TakeBackReply>();
+  /** Sockets that have closed: nothing is reserved for them any more. */
+  private readonly gone = new WeakSet<TakeBackReply>();
+  private store: KeptMessages | null = null;
   /** This CLI answered `unsupported_request`; reset when a new process takes over (T-7). */
   unsupported = false;
 
   constructor(private readonly host: TakeBackHost) {}
 
+  /** The task's store: what it already holds can be handed back by this chat too. */
+  adopt(store: KeptMessages): void {
+    this.store = store;
+    for (const [id, { record }] of store) {
+      this.records.set(id, record);
+      if (record.clientId) this.taken.add(record.clientId);
+    }
+  }
+
   sent(id: string, uuid: string, record: Sent): void {
     this.records.set(id, record);
     this.own.set(uuid, id);
-    if (this.own.size > OWN_UUIDS) this.own.delete(this.own.keys().next().value as string); // oldest first
+    if (this.own.size > OWN_UUIDS) this.forgetOldest();
+  }
+
+  /** A message that can still be handed back keeps its uuid, however old it is. */
+  private forgetOldest(): void {
+    for (const [uuid, id] of this.own) if (!this.records.has(id)) { this.own.delete(uuid); return; }
+  }
+
+  /** True while the message's text and images are still held. */
+  holds(id: string): boolean { return this.records.has(id); }
+
+  /** A turn is over: a message that neither waits nor is kept, reserved or asked about is no longer held. */
+  turnEnded(): void {
+    for (const id of Array.from(this.records.keys())) {
+      const item = this.host.getItem(id);
+      const waits = item?.kind === "user" && item.queued === true;
+      if (!waits && !this.isTaken(id) && !this.reserved.has(id) && !this.openFor(id)) this.records.delete(id);
+    }
+  }
+
+  /** The socket closed: its reservations end, the messages stay kept. */
+  release(reply: TakeBackReply): void {
+    this.gone.add(reply);
+    for (const [id, holder] of this.reserved) if (holder === reply) this.reserved.delete(id);
   }
 
   owns(uuid: string): boolean { return this.own.has(uuid); }
@@ -60,11 +102,13 @@ export class TakeBack {
     if (id !== undefined && !this.isTaken(id)) this.records.delete(id);
   }
 
-  /** `command_lifecycle cancelled`: with an open request its answer decides; without one it was taken back and is kept (T-5). */
+  /** `command_lifecycle cancelled`: with an open request it is remembered on it; without one the message was taken back and is kept (T-5). */
   cancelledAnnounced(uuid: string): void {
     const id = this.own.get(uuid);
-    if (id === undefined || !this.records.has(id) || this.isTaken(id) || this.openFor(id)) return;
-    this.take(id, "kept");
+    if (id === undefined || !this.records.has(id) || this.isTaken(id)) return;
+    const asked = this.openFor(id);
+    if (asked) asked.announced = true;
+    else this.take(id, "kept");
   }
 
   /** The page asks. Returns the line to write, or null when it is answered here (every ask gets exactly one reply, T-10). */
@@ -76,7 +120,8 @@ export class TakeBack {
       const record = this.records.get(id);
       if (action === "remove") { this.hide(id); return answer("taken"); }
       if (!record) return answer("unavailable");
-      reply({ type: "take_back", id, result: "taken", handback: handbackOf(record, imageOk) });
+      if (this.reserved.has(id)) return answer("busy");
+      this.handBack(id, reply, record, imageOk);
       return null;
     }
     if (this.openFor(id)) return answer("busy");
@@ -95,7 +140,7 @@ export class TakeBack {
     const asked = this.open.get(requestId);
     if (!asked) return;
     this.open.delete(requestId);
-    this.settle(asked, "unavailable");
+    this.close(asked, "unavailable");
   }
 
   /** The page put the hand-back into its field (T-3). */
@@ -112,20 +157,19 @@ export class TakeBack {
     this.open.delete(ev.requestId);
     if (!ev.ok) {
       if (ev.errorCode === "unsupported_request" && !this.unsupported) { this.unsupported = true; this.host.metaChanged(); }
-      this.settle(asked, "unavailable");
+      this.close(asked, "unavailable");
       return true;
     }
-    const record = this.records.get(asked.id);
-    if (ev.response?.cancelled !== true || !record) { this.settle(asked, "already_started"); return true; }
-    this.take(asked.id, asked.action === "remove" ? "hidden" : "kept"); // "kept" first: the text is never only in a frame
-    asked.reply({ type: "take_back", id: asked.id, result: "taken", ...(asked.action === "edit" ? { handback: handbackOf(record, asked.imageOk) } : {}) });
+    if (ev.response?.cancelled !== true || !this.records.has(asked.id)) this.close(asked, "already_started");
+    else this.takeAway(asked);
     return true;
   }
 
   /** The process ended: open requests are dropped; only what is kept as "Not sent" stays. */
   processEnded(): void {
-    for (const asked of this.open.values()) this.settle(asked, "unavailable");
+    const asked = Array.from(this.open.values());
     this.open.clear();
+    for (const a of asked) this.close(a, "unavailable");
     for (const id of Array.from(this.records.keys())) if (!this.isTaken(id)) this.records.delete(id);
   }
 
@@ -134,21 +178,41 @@ export class TakeBack {
     this.unsupported = false;
   }
 
-  private settle(asked: Open, result: ChatTakeBackResult): void {
+  /** The request ends without `cancelled: true`: an announced cancel still counts, unless the CLI has started on the message. */
+  private close(asked: Open, result: ChatTakeBackResult): void {
+    if (asked.announced && this.records.has(asked.id)) return this.takeAway(asked);
     this.host.patch(asked.id, { takingBack: false });
     asked.reply({ type: "take_back", id: asked.id, result });
+  }
+
+  /** The CLI no longer has the message. "kept" comes first: the text is never only in a frame. */
+  private takeAway(asked: Open): void {
+    const record = this.records.get(asked.id)!;
+    this.take(asked.id, asked.action === "remove" ? "hidden" : "kept");
+    if (asked.action === "edit") this.handBack(asked.id, asked.reply, record, asked.imageOk);
+    else asked.reply({ type: "take_back", id: asked.id, result: "taken" });
+  }
+
+  private handBack(id: string, reply: TakeBackReply, record: Sent, imageOk: ImageOk): void {
+    if (!this.gone.has(reply)) this.reserved.set(id, reply);
+    reply({ type: "take_back", id, result: "taken", handback: handbackOf(record, imageOk) });
   }
 
   private take(id: string, how: "hidden" | "kept"): void {
     const clientId = this.records.get(id)?.clientId;
     if (clientId) this.taken.add(clientId);
     this.host.forget(id);
-    if (how === "hidden") this.hide(id);
-    else this.host.patch(id, { queued: false, takingBack: false, takenBack: "kept" });
+    if (how === "hidden") return this.hide(id);
+    this.host.patch(id, { queued: false, takingBack: false, takenBack: "kept" });
+    const item = this.host.getItem(id);
+    const record = this.records.get(id);
+    if (item && record) this.store?.set(id, { item: structuredClone(item), record });
   }
 
   private hide(id: string): void {
     this.records.delete(id);
+    this.reserved.delete(id);
+    this.store?.delete(id);
     this.host.patch(id, { queued: false, takingBack: false, takenBack: "hidden", text: "", images: [] }); // one patch: the text goes with the state (T-2)
   }
 
@@ -157,7 +221,7 @@ export class TakeBack {
     return item?.kind === "user" && item.takenBack !== undefined;
   }
 
-  private openFor(id: string): boolean { return Array.from(this.open.values()).some((o) => o.id === id); }
+  private openFor(id: string): Open | undefined { return Array.from(this.open.values()).find((o) => o.id === id); }
 
   private uuidOf(id: string): string | undefined {
     for (const [uuid, item] of this.own) if (item === id) return uuid;

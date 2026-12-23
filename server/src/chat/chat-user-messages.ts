@@ -24,6 +24,11 @@ export class UserMessages {
 
   get awaiting(): boolean { return this.ledger.awaiting; }
 
+  private honoured(): void {
+    this.honoursUuids = true;
+    this.ledger.honour();
+  }
+
   /** Add the user item and return the stdin line. */
   add(text: string, imagePaths: string[], clientId?: string): string {
     const s = this.s;
@@ -44,7 +49,7 @@ export class UserMessages {
   /** A `command_lifecycle` line. True when the uuid is ours (it is then no message of another device, T-1). */
   lifecycle(uuid: string, state: string): boolean {
     if (!this.takeBack.owns(uuid)) return false;
-    this.honoursUuids = true;
+    this.honoured();
     if (state === "started") {
       this.takeBack.started(uuid);
       this.ledger.started(uuid, true);
@@ -55,7 +60,7 @@ export class UserMessages {
   /** A user line the CLI printed. True when it carries one of our uuids. */
   ownReplay(ev: Extract<CliEvent, { kind: "user_replay" }>): boolean {
     if (ev.uuid === undefined || !this.takeBack.owns(ev.uuid)) return false;
-    this.honoursUuids = true;
+    this.honoured();
     if (ev.isReplay !== false && !isLocalCommandEcho(ev.text)) {
       this.takeBack.started(ev.uuid);
       this.ledger.started(ev.uuid, false);

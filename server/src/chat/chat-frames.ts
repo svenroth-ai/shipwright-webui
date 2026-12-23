@@ -29,8 +29,8 @@ export async function handleClientFrame(ctx: FrameContext, frame: ChatClientFram
       const images = frame.images ?? [];
       if (frame.text.trim() === "" && images.length === 0) throw new ChatRefusal("invalid_frame", "an empty message");
       assertNotClear(frame.text, session.cmds.clearNames); // before the process is ensured and before anything is written (E-8)
-      if (!images.every((p) => ctx.imageOk(p))) throw new ChatRefusal("image_not_allowed");
       if (frame.clientId && session.msgs.takeBack.tookBack(frame.clientId)) throw new ChatRefusal("message_taken_back"); // a retry of a message that was taken back: said, never silently dropped
+      if (!images.every((p) => ctx.imageOk(p))) throw new ChatRefusal("image_not_allowed");
       // A client id this session already accepted: the same send arriving twice (a retry after a lost acknowledgement) is dropped (D-1).
       if (frame.clientId && session.hasAccepted(frame.clientId)) return;
       await ctx.ensureProcess();

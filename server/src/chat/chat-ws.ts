@@ -12,8 +12,10 @@ import type { WSContext, WSEvents } from "hono/ws";
 import { startWsHeartbeat } from "../terminal/ws-heartbeat.js";
 import { CHAT_LIMITS } from "./chat-limits.js";
 import { parseClientFrame } from "./chat-frame-parse.js";
+import { staleRefusal } from "./chat-manager-entry.js";
 import type { ChatManager } from "./chat-manager.js";
 import type { ChatSession } from "./chat-session.js";
+import type { TakeBackReply } from "./chat-take-back.js";
 import { ChatRefusal, type ChatClientFrame, type ChatServerFrame } from "./chat-types.js";
 
 const WS_OPEN = 1;
@@ -62,8 +64,12 @@ export function chatWsEvents(manager: ChatManager, taskId: string): WSEvents {
   let closed = false;
   /** The attach: it waits for the earlier conversation, so the first snapshot already holds it. Frames of the client queue behind it. */
   let ready: Promise<void> = Promise.resolve();
+  /** Answers this connection, also later; its identity is what a hand-back is reserved for. */
+  let socket: WSContext | null = null;
+  const reply: TakeBackReply = (frame) => { if (socket) sendFrame(socket, frame); };
   const cleanup = (): void => {
     closed = true;
+    session?.msgs.takeBack.release(reply);
     detach?.();
     detach = null;
     stopBeat?.();
@@ -82,6 +88,7 @@ export function chatWsEvents(manager: ChatManager, taskId: string): WSEvents {
       }).catch(() => undefined); // no session: a queued frame answers `session_ended`
     },
     onMessage(evt, ws) {
+      socket = ws;
       const data = evt.data;
       const raw = typeof data === "string" ? data : data instanceof ArrayBuffer ? Buffer.from(data).toString("utf8") : null;
       // Parse once: the chain gets the frame (or the parse error), never the raw text again.
@@ -121,9 +128,13 @@ export function chatWsEvents(manager: ChatManager, taskId: string): WSEvents {
         try {
           await ready;
           if (closed) return; // the socket is gone: nothing queued behind it may act
-          if (!session) throw new ChatRefusal("session_ended", "no session");
+          if (!session) {
+            const gone = staleRefusal(parsed, reply);
+            if (gone) throw gone;
+            return;
+          }
           if (parsed === null) throw parseError;
-          const refusal = await manager.handle(taskId, parsed, session, (frame) => sendFrame(ws, frame));
+          const refusal = await manager.handle(taskId, parsed, session, reply);
           if (refusal) sendFrame(ws, errorFrame(refusal, parsed));
         } catch (err) {
           if (err instanceof ChatRefusal) sendFrame(ws, errorFrame(err, parsed));
