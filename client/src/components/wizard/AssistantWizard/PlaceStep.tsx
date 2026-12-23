@@ -6,8 +6,8 @@
  * (WU B2 review carry-over). Roots and budget are shared with the assistant
  * page's Edit dialogs (`wizardFields.tsx`, WU 9B).
  */
-import { useEffect, useState } from "react";
-import { wizardErrorText } from "../../../lib/assistantWizardApi";
+import { useEffect, useRef, useState } from "react";
+import { wizardErrorText, writeOutcomeUnknown } from "../../../lib/assistantWizardApi";
 import { daemonStatusLabel, useDaemonStatus } from "../../org/OrgDaemonControls";
 import { completeObservationChoice, ObservationSourceFields } from "../../org/ObservationSourceFields";
 import { WrappedSelect } from "../../common/WrappedSelect";
@@ -41,13 +41,18 @@ export function PlaceStep({ answers, dispatch, assistants, taskStatus, create, s
   const set = (patch: Partial<AssistantWizardAnswers>) => dispatch({ t: "set", patch });
   const check = finishCheck(answers, assistants.map((a) => a.id), taskStatus);
   const manager = assistants.find((assistant) => assistant.id === answers.reportsTo);
+  const submitting = useRef(false);
+  const unknown = create.isError && writeOutcomeUnknown(create.error);
   const finish = () => {
+    if (submitting.current || disabled) return;
+    submitting.current = true;
     const { id, record } = buildAssistantRecord(answers);
-    create.mutate({ id, record: { ...record, observationSources: sources, ...(watcher ? { watcherFocus: watcher.focus.trim() } : {}) }, startDaemon, ...(watcher ? { watcher: true } : {}) });
+    create.mutate({ id, record: { ...record, observationSources: sources, ...(watcher ? { watcherFocus: watcher.focus.trim() } : {}) }, startDaemon, ...(watcher ? { watcher: true } : {}) }, { onError: () => { submitting.current = false; } });
   };
 
-  const disabled = !check.ok || !completeObservationChoice(sources) || watcher?.validFocus === false || create.isPending || create.isSuccess;
-  const blocker = create.isPending ? "Leadwright is creating the assistant…" : watcher?.validFocus === false
+  const disabled = unknown || !check.ok || !completeObservationChoice(sources) || watcher?.validFocus === false || create.isPending || create.isSuccess;
+  const blocker = unknown ? "Check the Org page before creating another assistant." : create.isPending
+    ? "Checking access and creating the assistant. Large histories can take longer." : watcher?.validFocus === false
     ? "Use one line for the learning focus." : !completeObservationChoice(sources) ? "Choose what to learn for each selected client." : check.blocker;
   const nameField = <>
       <label className="aw-label" htmlFor="assistant-wizard-name">
@@ -114,6 +119,7 @@ export function PlaceStep({ answers, dispatch, assistants, taskStatus, create, s
     hint="This watcher learns from your work. You decide when to turn those lessons into a skill."
     back={create.isPending ? undefined : watcher.back} next={finish} disabled={disabled} blocker={blocker} count={watcher.count}
     label={create.isPending ? "Creating…" : "Create watcher"}>
+    <div className="contents" inert={create.isPending || unknown}>
     <section className="watcher-settings-fields" aria-labelledby="watcher-details-title">
       <h2 id="watcher-details-title">Watcher details</h2>
       <div className="watcher-details-fields"><div>{nameField}</div><div>{reporting}</div></div>
@@ -128,6 +134,7 @@ export function PlaceStep({ answers, dispatch, assistants, taskStatus, create, s
     <section className="watcher-settings-fields" aria-labelledby="watcher-budget-title">
       <h2 id="watcher-budget-title">Schedule and budget</h2>{schedule}
     </section>
+    </div>
     {error}
   </WatcherFrame>;
   return (

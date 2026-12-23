@@ -78,6 +78,8 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
         } });
       });
       await page.route("**/api/org/assistants/daemon", (route) => route.fulfill({ json: { status: created ? "running" : "stopped" } }));
+      let finishCreate!: () => void;
+      const hold = new Promise<void>(resolve => { finishCreate = resolve; });
       await page.route("**/api/org/assistants", async (route) => {
         if (route.request().method() !== "POST") return route.continue();
         expect(route.request().postDataJSON()).toMatchObject({ id: "release-watcher", watcher: true, startDaemon: true,
@@ -88,6 +90,7 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
               { sessionId: moved, project, history: { start: { kind: "all" }, alias: "Studio handover" } },
             ] }, codex: { mode: "projects", projects: [project] } } } });
         created++;
+        await hold;
         return route.fulfill({ json: { id: "release-watcher", name: "Release watcher", stage: "watches", daemon: { status: "running" } } });
       });
       const compact = width === 390;
@@ -326,6 +329,10 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
       await shot("finish");
       if (touch) await finish.tap();
       else await finish.click();
+      await expect(place.getByRole("button", { name: "Creating…" })).toBeDisabled();
+      await expect(place.getByText(/Checking access and creating/)).toBeVisible();
+      await shot("pending");
+      finishCreate();
       await expect(page.getByRole("heading", { name: "Release watcher is ready to watch" })).toBeVisible();
       await expect(page.getByText("Leadwright will pick it up automatically.", { exact: false })).toBeVisible();
       expect(created).toBe(1);
