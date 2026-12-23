@@ -200,5 +200,64 @@ test('keepServerLogs: a kept log that cannot be shifted does not stop the move o
 // @covers FR-01.86
 test('a log that could not be moved is continued, never truncated', () => {
   const swap = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'deploy-swap.mjs'), 'utf8');
-  assert.match(swap, /keepServerLogs\(SERVER_LOGS\) \? \['w', 'a'\] : \['a'\]/);
+  assert.match(swap, /keepServerLogs\(SERVER_LOGS, undefined, log\) \? \['w', 'a'\] : \['a'\]/);
+});
+
+const heldAt = (ends) => (from, to) => {
+  if (ends.some(([f, t]) => from.endsWith(f) && to.endsWith(t))) throw Object.assign(new Error('busy'), { code: 'EBUSY' });
+  fs.renameSync(from, to);
+};
+
+// @covers FR-01.86
+test('keepServerLogs: when .1 is held the current log goes back and is continued', () => {
+  const { paths, read } = logDirWith({ 'server-manual.log': 'd', 'server-manual.1.log': 'c' });
+  const rename = heldAt([['.1.log', '.2.log'], ['.moving', '.1.log']]);
+  assert.equal(keepServerLogs(paths, rename), false);
+  assert.deepEqual(read(), { 'server-manual.log': 'd', 'server-manual.1.log': 'c' });
+});
+
+// @covers FR-01.86
+test('keepServerLogs: when the move back fails too the log is kept aside and the start still appends', () => {
+  const { paths, read } = logDirWith({ 'server-manual.log': 'd', 'server-manual.1.log': 'c' });
+  const warnings = [];
+  const rename = heldAt([['.1.log', '.2.log'], ['.moving', '.1.log'], ['.moving', 'manual.log']]);
+  assert.equal(keepServerLogs(paths, rename, (m) => warnings.push(m)), false);
+  assert.deepEqual(read(), { 'server-manual.log.moving': 'd', 'server-manual.1.log': 'c' });
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /server-manual\.log\.moving/);
+});
+
+// @covers FR-01.86
+test('keepServerLogs: a log left aside by an earlier start becomes a generation of its own', () => {
+  const { paths, read } = logDirWith({ 'server-manual.log': 'd', 'server-manual.log.moving': 'c', 'server-manual.1.log': 'b' });
+  assert.equal(keepServerLogs(paths), true);
+  assert.deepEqual(read(), { 'server-manual.1.log': 'd', 'server-manual.2.log': 'c', 'server-manual.3.log': 'b' });
+});
+
+// @covers FR-01.86
+test('keepServerLogs: a log left aside with no current one is taken back first', () => {
+  const { paths, read } = logDirWith({ 'server-manual.log.moving': 'c', 'server-manual.1.log': 'b' });
+  assert.equal(keepServerLogs(paths), true);
+  assert.deepEqual(read(), { 'server-manual.1.log': 'c', 'server-manual.2.log': 'b' });
+});
+
+// @covers FR-01.86
+test('keepServerLogs: a log left aside that cannot be taken in is never overwritten', () => {
+  const { paths, read } = logDirWith({ 'server-manual.log': 'd', 'server-manual.log.moving': 'c' });
+  assert.equal(keepServerLogs(paths, heldAt([['.moving', '.1.log']])), false);
+  assert.deepEqual(read(), { 'server-manual.log': 'd', 'server-manual.log.moving': 'c' });
+});
+
+// @covers FR-01.86
+test('the published package stages and ships every module the swapper imports', () => {
+  const repo = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const read = (f) => fs.readFileSync(path.join(repo, f), 'utf8');
+  const modules = [...read('scripts/deploy-swap.mjs').matchAll(/from '\.\/([^']+)'/g)].map((m) => m[1]);
+  assert.ok(modules.includes('deploy-logs.mjs'));
+  const { files } = JSON.parse(read('bootstrapper/package.json'));
+  for (const name of modules) {
+    assert.ok(files.includes(`scripts/${name}`), `${name} is missing in bootstrapper/package.json files`);
+    assert.ok(read('bootstrapper/scripts/build-package.mjs').includes(`"${name}"`), `${name} is not staged`);
+    assert.ok(read('bootstrapper/.gitignore').includes(`/scripts/${name}`), `${name} is not ignored`);
+  }
 });

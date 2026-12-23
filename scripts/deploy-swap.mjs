@@ -18,6 +18,9 @@ import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { stopOldServer, waitForServerUp } from './deploy-procs.mjs';
+import { keepServerLogs } from './deploy-logs.mjs';
+
+export { keepServerLogs };
 
 const DEFAULT_PORT = 3847;
 const READY_TIMEOUT_MS = 12_000;
@@ -109,33 +112,13 @@ function serverLogTail(lines = 12) {
 }
 
 /**
- * Keep the logs of the last three runs: current -> .1 -> .2 -> .3. The current log
- * is moved first, so nothing is shifted when it cannot be. False: it is still
- * there and must not be truncated.
- */
-export function keepServerLogs([current, ...kept], rename = fs.renameSync) {
-  const moving = `${current}.moving`;
-  try {
-    rename(current, moving);
-  } catch (e) {
-    return e?.code === 'ENOENT';
-  }
-  for (let i = kept.length - 1; i >= 0; i--) {
-    try {
-      rename(i === 0 ? moving : kept[i - 1], kept[i]);
-    } catch { /* nothing to shift, or held: the start goes on */ }
-  }
-  return true;
-}
-
-/**
  * Open the server log — and NEVER let it block the deploy. The file can be held
  * by another instance (a second webui on another PORT shares this path; a `cmd`
  * redirect holds it with restrictive sharing, openSync throws EBUSY). Degrade:
  * new file (or append when the old one could not be moved) -> append -> no log.
  */
 function openServerLog() {
-  for (const flags of keepServerLogs(SERVER_LOGS) ? ['w', 'a'] : ['a']) {
+  for (const flags of keepServerLogs(SERVER_LOGS, undefined, log) ? ['w', 'a'] : ['a']) {
     try {
       return fs.openSync(SERVER_LOG, flags);
     } catch { /* held by another instance — try the next mode */ }

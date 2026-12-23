@@ -11,6 +11,7 @@ coverage/
 # Vendored detached-swap runtime (copied from ../scripts at build time).
 /scripts/deploy-swap.mjs
 /scripts/deploy-procs.mjs
+/scripts/deploy-logs.mjs
 /scripts/repair-claude-json.mjs
 /scripts/kill-targets.js
 
