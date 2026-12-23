@@ -132,3 +132,7 @@ Rule added for the state table: when the user collapses the panel or switches it
 ## External Code Review (openai revise, glm approve, at 7e93b3a44)
 
 Accepted and fixed in the third build round: the seed reads a bounded tail from the size of the same open handle (openai 1; glm 2: offsets clamped to the size the read saw); selection when the panel is collapsed or its segment changes (openai 3, glm 1; rule above); one deadline from handler entry covering task refresh, body and read, through the injected clock (openai 4, glm 4); a call whose result is an oversized skipped line is a finished step with a missing result, not a failed one (openai 5); an empty last page says "Nothing to show in this part." without a control (openai 6); the focus helper leaves no attribute behind (glm 3); the fits-the-screen test asserts the exact shift (glm 5). Agents from the earlier conversation (openai 2): the agent's id is taken from the stored result of the agent call where the session file carries it, so the recent steps also appear after a reload; where it does not, the A-11 fallback stands.
+
+## Spec Review, second pass (PASS at 51ab5ca86)
+
+All three divergences resolved; no new divergence in the fix round. Known limits accepted there: a background agent from the earlier conversation is shown as finished; a tablet rotation that closes the panel ends the selection.
