@@ -131,6 +131,7 @@ describe("the running strip stands side by side (R)", () => {
   it("is one wrapping row, a long name is cut with an ellipsis and a touch entry is 44 px high", () => {
     const css = readFileSync(resolve(styles, "chat.css"), "utf8");
     expect(css).toMatch(/\.chat-running-list \{[^}]*display: flex; flex-wrap: wrap;/);
+    expect(css).toMatch(/\.chat-live \{[^}]*grid-template-columns: minmax\(0, 668px\); justify-content: center;/); // the conversation's column, not the pane's edge
     expect(css).toMatch(/\.chat-running-item \{[^}]*max-width: min\(100%, \d+px\)/);
     expect(css).toMatch(/\.chat-running-text \{[^}]*text-overflow: ellipsis/);
     expect(readFileSync(resolve(styles, "chat-detail.css"), "utf8")).toMatch(/\.chat-running-btn \{ min-height: 44px; \}/);
