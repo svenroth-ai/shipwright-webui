@@ -36,3 +36,13 @@ describe("a message Claude picked up in the middle of a turn", () => {
     expect(texts(not)).toEqual([]);
   });
 });
+
+describe("an explicit human origin", () => {
+  // @covers FR-01.86
+  it("is authoritative: a typed message that starts like a notification is kept, a non-human one is not", () => {
+    const typed = "<task-notification> is what I typed";
+    expect(texts([queued({ origin: { kind: "human" }, prompt: typed })])).toEqual([typed]);
+    expect(texts([queued({ origin: { kind: "task-notification" }, prompt: typed })])).toEqual([]);
+    expect(texts([queued({ prompt: typed })])).toEqual([]);
+  });
+});
