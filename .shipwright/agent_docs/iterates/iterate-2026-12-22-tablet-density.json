@@ -1,16 +1,16 @@
 {
   "run_id": "iterate-2026-12-22-tablet-density",
-  "date": "2026-12-23T01:49:52.643723Z",
-  "event_at": "2026-12-22T21:23:33.285422+00:00",
+  "date": "2026-12-23T01:55:30.479403Z",
+  "event_at": "2026-12-23T01:49:53.219594+00:00",
   "type": "change",
   "complexity": "medium",
   "branch": "iterate/tablet-density",
   "spec": ".shipwright/planning/iterate/2026-12-22-tablet-density.md",
   "tests_passed": true,
-  "adr": "pending (decision drop, iterate-2026-12-22-tablet-density)",
+  "adr": "iterate-2026-12-22-tablet-density",
   "risk_flags": [],
   "exemptions": {
-    "count": 3,
+    "count": 4,
     "items": [
       {
         "kind": "test_exemption",
@@ -25,6 +25,11 @@
       {
         "kind": "test_exemption",
         "scope": "client/e2e/flows/117-settings-diag-more.spec.ts::buttons are drawn at touch height, drop-downs have the chevron and the active segment stands out::FR-01.38",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/src/components/chat/ChatComposer.test.tsx::row 1 holds the text field with stop and send at its right end; row 2 holds plus, model, mode and there is no microphone::FR-01.86",
         "reason_code": "tag-misfit"
       }
     ]
