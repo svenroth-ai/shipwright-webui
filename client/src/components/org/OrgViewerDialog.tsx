@@ -24,12 +24,13 @@ interface Props {
   /** The title is a file name. */
   mono?: boolean;
   leadwrightForm?: boolean;
+  surfaceClassName?: string;
   /** Size of the centred dialog. */
   size?: string;
   children: ReactNode;
 }
 
-export function OrgViewerDialog({ open, onOpenChange, testId, closeTestId, title, subtitle, icon, mono, leadwrightForm, size = "h-[80vh] w-[min(900px,92vw,var(--safe-w))]", children }: Props) {
+export function OrgViewerDialog({ open, onOpenChange, testId, closeTestId, title, subtitle, icon, mono, leadwrightForm, surfaceClassName, size = "h-[80vh] w-[min(900px,92vw,var(--safe-w))]", children }: Props) {
   return (
     <FormDialog
       open={open}
@@ -38,7 +39,8 @@ export function OrgViewerDialog({ open, onOpenChange, testId, closeTestId, title
       title={title}
       subtitle={subtitle}
       ground={leadwrightForm ? "leadwright" : "plain"}
-      className={`${BOX} ${size}`}
+      className={[BOX, size, surfaceClassName].filter(Boolean).join(" ")}
+      sheetClassName={surfaceClassName}
       header={<DialogHeader title={title} description={subtitle} icon={icon} mono={mono} closeTestId={closeTestId} />}
     >
       <div className="org-sheet-body flex min-h-0 flex-1 flex-col">

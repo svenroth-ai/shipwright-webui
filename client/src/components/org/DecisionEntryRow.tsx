@@ -106,17 +106,17 @@ export function DecisionEntryRow({
       : saved !== undefined ? <div className="grid gap-1" data-testid={`org-decisions-proposed-saved-${rowKey}`}>
         <p role="status" className="org-meta">Saved draft · awaiting approval</p>
         {learning ? <LearningLabelView ruleFirst compactMeta={compactLearning} line={saved} testId={`org-decisions-proposed-learning-${rowKey}`} />
-          : <p className="whitespace-pre-wrap [overflow-wrap:anywhere] text-sm font-medium">{saved}</p>}
+          : <p className="decision-proposal-text whitespace-pre-wrap [overflow-wrap:anywhere]">{saved}</p>}
         <details><summary className="btn-outline btn-row-level cursor-pointer">Original proposal</summary>
           <p className="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere]">{original}</p></details>
       </div> : status.kind === "done" && status.approvedLine !== undefined
-        ? <p className="whitespace-pre-wrap [overflow-wrap:anywhere] text-sm font-medium">{status.approvedLine}</p>
+        ? <p className="decision-proposal-text whitespace-pre-wrap [overflow-wrap:anywhere]">{status.approvedLine}</p>
         : undefined}
   />;
 
   return (
     <li
-      className="rounded-[8px] border border-[var(--color-border,#e0dbd4)] p-3 text-[12px]"
+      className="rounded-[8px] border border-[var(--color-border,#e0dbd4)] p-4 sm:p-5 text-[12px]"
       data-testid={`org-decisions-proposed-entry-${rowKey}`}
       aria-labelledby={labelId}
     >
@@ -135,7 +135,7 @@ export function DecisionEntryRow({
         )}
       </div>
       {detail}
-      {!settled && <div className={`mt-2 flex flex-wrap items-start gap-2 ${hasLine && !showEditor ? "max-[479px]:grid max-[479px]:grid-cols-2 max-[479px]:[&>button]:min-w-0! max-[479px]:[&>button]:whitespace-normal!" : ""}`}>
+      {!settled && <div className={`mt-3 flex flex-wrap items-start gap-2 ${hasLine && !showEditor ? "max-[479px]:grid max-[479px]:grid-cols-2 max-[479px]:[&>button]:min-w-0! max-[479px]:[&>button]:whitespace-normal!" : ""}`}>
         {!showEditor && (
           <button
             type="button"

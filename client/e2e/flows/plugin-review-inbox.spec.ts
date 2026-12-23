@@ -131,7 +131,12 @@ for (const [width, height, touch] of sizes) {
       await expect(rows).toHaveCount(3);
       const row = dialog.getByTestId("org-decisions-proposed-entry-2026-12-15T10:01:00.000Z|planner|0");
       await expect(row.getByText("Only this assistant")).toBeVisible();
+      const heading = dialog.getByRole("heading", { name: "Pending learnings" });
+      await expect(heading).toHaveCSS("font-size", "20px");
+      const wordingPx = await row.getByText(digest, { exact: true }).evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
+      expect(wordingPx).toBeGreaterThanOrEqual(17);
       const approve = row.getByRole("button", { name: /^Approve proposal/ });
+      await expect(approve).toHaveCSS("font-size", "13px");
       await expect(approve).toBeInViewport();
       if (width === 390) {
         const edit = row.getByRole("button", { name: /^Edit line/ });
@@ -152,6 +157,7 @@ for (const [width, height, touch] of sizes) {
       await row.getByRole("button", { name: /^Edit line/ }).click();
       const field = row.getByLabel("What should the assistant learn?");
       await expect(field).toHaveValue(digest);
+      await expect(field).toHaveCSS("font-size", "16px");
       await field.fill(changed);
       await expect(row.getByText("Only this assistant")).toBeVisible();
       await expect(row.getByRole("button", { name: "Save and approve", exact: true })).toBeInViewport();
