@@ -44,6 +44,17 @@ describe("Claude going on after it ended a turn, without a message of the user",
   });
 });
 
+describe("a line of the CLI after a step that has its result", () => {
+  // @covers FR-01.86
+  it("stays cut off unless it is the user's stop", () => {
+    const stepped = [user("q"), asst([tool("a")]), result("a")];
+    for (const line of [{ type: "system", subtype: "compact_boundary" }, user("[Request cancelled]"), user("<task-notification>done</task-notification>")]) {
+      expect(cut([...stepped, line])).toBe(true);
+    }
+    for (const stop of ["[Request interrupted by user]", "[Request interrupted by user for tool use]"]) expect(cut([...stepped, user([text(stop)])])).toBe(false);
+  });
+});
+
 describe("a cut off last turn", () => {
   // @covers FR-01.86
   it("is a message nothing answered, with or without thinking behind it", () => {
