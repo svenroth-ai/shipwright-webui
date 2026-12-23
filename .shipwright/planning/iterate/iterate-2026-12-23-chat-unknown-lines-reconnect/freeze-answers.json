@@ -1,0 +1,20 @@
+{
+  "answers": [
+    {
+      "item": 0,
+      "question_sha256": "sha256:c0ce205abfeccd28f0d32c4a78ae3b6870ab8fb33762c0beeb06466b04835575",
+      "choice": "yes",
+      "text": "",
+      "options": {
+        "1": {
+          "choice": "yes"
+        },
+        "2": {
+          "choice": "no"
+        }
+      },
+      "via": "operator",
+      "signature": "99c453c15232e0505b5e88275d065cdec3291d2f0caf09026a32bbc07e81e374"
+    }
+  ]
+}
