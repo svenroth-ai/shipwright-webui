@@ -1,0 +1,128 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-22-tablet-density",
+    "revision": "69e8a3af73898e780d70e952fb18eaf479c3b4fe890a9ec17ac28ff05427d3f1",
+    "screens": [
+      {
+        "id": "chat-box-rest",
+        "route": "/tasks/11111111-1111-4111-8111-111111111104",
+        "state": "a chat with an earlier conversation at rest: the user bubble with its earlier round corners, and the message box with the smaller plus, the two smaller pills and the smaller send circle in its bottom row",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "be2bec56fb6a358db6577bfeff288c77639fcf71e025bd622c0b38c577ed2fc3",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "5c3a04a251983d4e8d7434d6b6742b0a35a313cd4f597bcc10228a8ba6428bb0",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "chat-box-three-lines",
+        "route": "/tasks/11111111-1111-4111-8111-111111111106",
+        "state": "the message box with a draft of three lines: the field uses the full width and send stays in the bottom row beside plus and the pills",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "3f6c5298c244e848cb21fe9b6f5fb4218a22703fbbf17f04c66a6e4232433fbc",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "6bdbe06eab9a6f1eeee4a34751c3cf6c91f498863b118f3f749f615995db350a",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "chat-box-running",
+        "route": "/tasks/11111111-1111-4111-8111-111111111105",
+        "state": "a running turn with a draft of three lines: the stop button sits beside send at the end of the bottom row of the message box",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "2befc08be478df099b2efec09134f9d33c39bca960131d0625b5dd5acd198e54",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "2a2f3775ff535d9ef94e8ab95480a705d8faea9f4f0633fa48b4d86cc413ec5a",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "settings-terminal",
+        "route": "/settings/terminal",
+        "state": "Settings, Terminal page with switches and segments at mouse and phone size: the tablet rule must change nothing here at these two widths",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "d3ea67fa3aedf1bddb5c47a5a3d4a15e3f974d9ad2bb082bd1676d50939fa64c",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "1fc6d643c578ea3a544da808e1dfb8138a7c38e4766207b0e9e0f193fb093cc2",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "14c1a80538a247b32fb2f156d2cf6a369edc840240af10b3dbd17d7d58f6503b",
+    "verdict": "approve",
+    "scope": "Rest, three-line draft and running turn cover the message box changes at desktop and phone width; Settings is the control. Not pictured: touch-tablet.css (no tablet viewport) and 'Cancel start', which per ChatComposer.tsx appears after 10 s of starting, not in the first seconds. For both I rely on the browser tests you named, which I did not run. Non-blocking: Stop is about 30 px wide, not 28.",
+    "screens": {
+      "chat-box-rest": {
+        "desktop": {
+          "layout": "Plus, both pills and send share one centred bottom row inside the box; the bubble has its round corners. No clipping or horizontal overflow; the long project folder path ends in an ellipsis.",
+          "usability": "Pill labels 'Default' and 'Ask before edits' are small but legible. Send is at the right end of the row and correctly greyed out with an empty field. The Connect now line is readable."
+        },
+        "phone": {
+          "layout": "The box fits the 390 px width with even margins. Plus, the short pills 'Default' and 'Ask', and send stay on one row, with no overflow.",
+          "usability": "Placeholder and pills are legible. Send is visible at the bottom right, within thumb reach, and greyed out while the field is empty."
+        }
+      },
+      "chat-box-three-lines": {
+        "desktop": {
+          "layout": "The three lines sit above the controls and the field has the full box width. Send stays in the bottom row, level with plus and the pills. Nothing is cut off.",
+          "usability": "The draft is fully readable. Send is active in teal and stands out clearly as the primary action of the box."
+        },
+        "phone": {
+          "layout": "All three lines are visible, and the box grows upward while its bottom row stays in place. No horizontal overflow; the long task title ends in an ellipsis beside Start.",
+          "usability": "The draft is legible, and the active teal send button is easy to find at the bottom right and clear of the pills."
+        }
+      },
+      "chat-box-running": {
+        "desktop": {
+          "layout": "Stop sits directly left of send at the end of the bottom row, level with plus and the pills, under a three-line draft. Stop is about 30 px wide by 28 px high (14 px icon plus 16 px padding), so slightly oval.",
+          "usability": "White Stop and teal send are easy to tell apart, and both are visible. The pills are dimmed because they are disabled during a turn. 'Working 0:00' shows the running state."
+        },
+        "phone": {
+          "layout": "Plus, two pills, Stop and send fit on one row at 390 px with clear space between the pills and Stop. The three-line draft is complete and nothing overflows.",
+          "usability": "Stop and send are both visible at the bottom right and distinct in colour, though only about 4 px apart. The status line and the queued message notice are legible."
+        }
+      },
+      "settings-terminal": {
+        "desktop": {
+          "layout": "The navigation card and the Terminal card are aligned. Segments, switches and the select sit inside the card with no clipping or overflow. No sign of tablet rules at this width.",
+          "usability": "Labels and help texts are readable, and the selected segments and the on and off switch states are clear."
+        },
+        "phone": {
+          "layout": "A single column fits 390 px. 'Ask before edits' wraps to three lines inside its segment without being cut. Content continues below the tab bar as a scrolling page.",
+          "usability": "Texts are legible, and the segments and the switch are clearly recognisable. The back arrow and the tab bar are visible."
+        }
+      }
+    }
+  }
+}

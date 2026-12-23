@@ -29,16 +29,17 @@ async function observe(page: Page, name: string, node: Locator) {
   const width = page.viewportSize()!.width;
   if (name.endsWith("switch")) {
     const mouse = width === DESKTOP.width;
+    const phone = width < 600; // a tablet draws the switch at the mouse size (touch-tablet.css)
     await expect(page.locator("html")).toHaveAttribute("data-input", mouse ? "mouse" : "touch");
-    expect.soft([data.width, data.height], `${name} at ${width}`).toEqual(mouse ? [36, 22] : [51, 31]);
-    expect.soft(data.thumb.slice(0, 2), `${name} thumb at ${width}`).toEqual(mouse ? ["18px", "18px"] : ["27px", "27px"]);
+    expect.soft([data.width, data.height], `${name} at ${width}`).toEqual(phone ? [51, 31] : [36, 22]);
+    expect.soft(data.thumb.slice(0, 2), `${name} thumb at ${width}`).toEqual(phone ? ["27px", "27px"] : ["18px", "18px"]);
     await expect.soft(node).toHaveAccessibleName(/\S/);
     const start = await node.isChecked();
     const position = () => node.evaluate((el) => {
       const transform = getComputedStyle(el, "::before").transform;
       return transform === "none" ? 0 : new DOMMatrixReadOnly(transform).m41;
     });
-    const travel = mouse ? 14 : 20;
+    const travel = phone ? 20 : 14; // the knob travels with the drawn track
     await expect.poll(position).toBe(start ? travel : 0);
     if (mouse) {
       await page.keyboard.press("Tab");
@@ -96,15 +97,15 @@ for (const touch of [false, true]) {
   test.describe(`switch input parity (${touch ? "touch" : "mouse"})`, { tag: ["@FR-01.38"] }, () => {
     test.use({ viewport: DESKTOP, hasTouch: touch, isMobile: touch });
     test("input mode rather than the viewport chooses the switch size", async ({ page }) => {
-      await page.goto("/settings");
-      for (const viewport of [DESKTOP, TABLET_WIDE]) {
+      await page.goto("/settings/reminder-mail"); // a phone lists /settings as an index without any switch
+      for (const viewport of [DESKTOP, TABLET_WIDE, PHONE]) {
         await page.setViewportSize(viewport);
         expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(touch);
         await expect(page.locator("html")).toHaveAttribute("data-input", touch ? "touch" : "mouse");
         const control = page.locator(".sw-switch:visible").first();
         await expect(control).toBeVisible();
         const { width, height } = (await control.boundingBox())!;
-        expect([width, height]).toEqual(touch ? [51, 31] : [36, 22]);
+        expect([width, height]).toEqual(touch && viewport.width < 600 ? [51, 31] : [36, 22]); // only a touch phone keeps the large track
       }
     });
   });

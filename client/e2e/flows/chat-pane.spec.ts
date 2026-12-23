@@ -13,6 +13,7 @@ import { test, expect, type APIRequestContext, type Page } from "@playwright/tes
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { expectActionsInBar } from "../helpers/chat-composer";
 
 const serverBase = () => `http://127.0.0.1:${process.env.PORT ?? "3847"}`;
 const SCREENS = path.resolve(process.cwd(), "..", ".shipwright", "runs", "iterate-2026-12-19-chat-ui", "screens");
@@ -84,10 +85,8 @@ test.describe("chat pane", () => {
       const head = await page.locator(".chat-code-head").boundingBox();
       const pre = await page.locator(".chat-codeblock > pre").boundingBox();
       expect(head && pre && Math.abs(head.y + head.height - pre.y) <= 2).toBe(true); // the code starts right under the header
-      // composer: field and send on row 1, plus and chips on row 2
-      const send = await page.getByTestId("chat-send").boundingBox();
-      const plus = await page.getByTestId("chat-attach").boundingBox();
-      expect(send && plus && send.y + send.height <= plus.y + 2).toBe(true);
+      // composer: the field on row 1; plus, chips and send on row 2
+      await expectActionsInBar(page, "chat-send");
       if (test.info().project.name === "mobile-chromium") {
         await expect(page.getByTestId("chat-chip-mode").locator(".chat-chip-short")).toBeVisible();
         await expect(page.getByTestId("chat-chip-mode").locator(".chat-chip-full")).toBeHidden();

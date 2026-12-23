@@ -1,5 +1,5 @@
 /*
- * The composer's measures (FR-01.86): send button 32 px (44 px on touch), air between the text and the bar,
+ * The composer's measures (FR-01.86): send button 28 px painted (44 px hit area on touch), air between the text and the bar,
  * smaller menu text, no leftovers of the microphone.
  */
 import { existsSync, readFileSync } from "node:fs";
@@ -11,9 +11,17 @@ const css = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "..", 
 
 describe("composer measures", () => {
   // @covers FR-01.86
-  it("the send button is 32 px, with a 44 px hit area on touch", () => {
-    expect(css).toMatch(/\.chat-send, \.chat-stop \{[^}]*min-width: 32px; height: 32px;/);
+  it("the send button is 28 px, with a 44 px hit area on touch", () => {
+    expect(css).toMatch(/\.chat-send, \.chat-stop \{[^}]*min-width: 28px; height: 28px;/);
     expect(css).toMatch(/\.chat-send::after[^}]*height: 44px;/);
+  });
+
+  // @covers FR-01.86
+  it("send and stop end the bottom row of the message box, under a field of full width", () => {
+    expect(css).toMatch(/\.chat-actions-end \{[^}]*margin-left: auto;[^}]*flex-shrink: 0;/);
+    expect(css).not.toMatch(/\.chat-field\b/);
+    expect(css).toMatch(/\.chat-chip \{[^}]*min-width: 0;/);
+    expect(css).toMatch(/\.chat-chip > span \{[^}]*text-overflow: ellipsis;/);
   });
 
   // @covers FR-01.86

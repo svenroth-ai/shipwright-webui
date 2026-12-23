@@ -1,0 +1,108 @@
+{
+  "run_id": "iterate-2026-12-22-tablet-density",
+  "date": "2026-12-23T01:55:30.479403Z",
+  "event_at": "2026-12-23T01:49:53.219594+00:00",
+  "type": "change",
+  "complexity": "medium",
+  "branch": "iterate/tablet-density",
+  "spec": ".shipwright/planning/iterate/2026-12-22-tablet-density.md",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-22-tablet-density",
+  "risk_flags": [],
+  "exemptions": {
+    "count": 4,
+    "items": [
+      {
+        "kind": "test_exemption",
+        "scope": "client/src/components/chat/chatComposer.css.test.ts::the send button is 32 px, with a 44 px hit area on touch::FR-01.86",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/e2e/flows/chat-progress.spec.ts::the message box has no microphone, a 32 px send button (also on touch), and the model menu names family and version::FR-01.86",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/e2e/flows/117-settings-diag-more.spec.ts::buttons are drawn at touch height, drop-downs have the chevron and the active segment stands out::FR-01.38",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "client/src/components/chat/ChatComposer.test.tsx::row 1 holds the text field with stop and send at its right end; row 2 holds plus, model, mode and there is no microphone::FR-01.86",
+        "reason_code": "tag-misfit"
+      }
+    ]
+  },
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "On a touch tablet the rows of the file tree and the output rows are 32 px high and the row is the touch area; an artifact row keeps its height; other controls keep a 44 px area",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/tablet-density.spec.ts, client/e2e/flows/tablet-density-hits.spec.ts, client/src/styles/touch-tablet.test.ts (PASSED)"
+      },
+      {
+        "behavior": "On a touch tablet the title bar tools are 36 px high with a 44 px touch area, also the Ship's Log buttons in their icon-only states",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/tablet-density.spec.ts, client/e2e/flows/tablet-density-hits.spec.ts (PASSED)"
+      },
+      {
+        "behavior": "The message box draws plus 16 px in 28 px, pills 26 px high with 12 px text, send and stop 28 px, and every target reacts within 44 px on touch without overlap",
+        "disposition": "tested",
+        "evidence": "client/src/components/chat/chatComposer.css.test.ts, client/e2e/flows/chat-progress.spec.ts, client/e2e/flows/chat-touch.spec.ts, client/e2e/flows/tablet-density-hits.spec.ts (PASSED)"
+      },
+      {
+        "behavior": "On a touch tablet pills, tabs, segments, switches and header chips are drawn at mouse size with a 44 px touch area; phone and mouse are unchanged",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/tablet-density.spec.ts, client/e2e/flows/117-settings-diag-more.spec.ts, client/src/styles/touch-tablet.test.ts (PASSED)"
+      },
+      {
+        "behavior": "Text fields on touch keep 16 px text and 44 px height, except the chat message field on a tablet",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/tablet-density.spec.ts, client/src/styles/touch-tablet.test.ts (PASSED)"
+      },
+      {
+        "behavior": "The chat message field is 14 px on a tablet; the viewport zoom limit applies only on an Apple tablet while the field has focus and follows a scope change",
+        "disposition": "tested",
+        "evidence": "client/src/lib/iosViewport.test.ts, client/src/lib/tabletScope.test.ts, client/src/components/chat/ChatComposer.tablet.test.tsx (PASSED)"
+      },
+      {
+        "behavior": "Send and stop end the bottom row of the message box beside plus and the pills, also with several lines",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/tablet-density-hits.spec.ts, client/e2e/flows/chat-progress.spec.ts (PASSED)"
+      },
+      {
+        "behavior": "The line under the Remote Control switch and Connect now use 12 px on a tablet and Connect now keeps a 44 px touch area",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/tablet-density.spec.ts (PASSED)"
+      },
+      {
+        "behavior": "A phone held sideways stays a phone: data-screen is re-read on resize and orientation change",
+        "disposition": "tested",
+        "evidence": "client/src/layouts/MainLayout.screen.test.tsx (PASSED)"
+      },
+      {
+        "behavior": "On a real iPad, focusing the 14 px message field does not zoom the page and pinch zoom still works",
+        "disposition": "untestable",
+        "reason_code": "requires-physical-device",
+        "reason": "Safari's focus zoom exists only on the device; the stand-in browser does not zoom. The operator checks it on his iPad; fallback is one CSS rule back to 16 px."
+      }
+    ],
+    "counts": {
+      "testable": 9,
+      "tested": 9,
+      "untestable": 1,
+      "untested_testable": 0
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "runner": "npm.cmd --prefix client run test:e2e:chromium -- --project=mobile-chromium --project=tablet-touch e2e/flows/tablet-density e2e/flows/chat- e2e/flows/117-settings-diag-more",
+    "exit_code": 0,
+    "tests_run": 161,
+    "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\tablet-density\\.shipwright\\runs\\iterate-2026-12-22-tablet-density\\surface_verification.log",
+    "timestamp": "2026-12-23T01:43:57.813Z",
+    "attempts": 1
+  }
+}

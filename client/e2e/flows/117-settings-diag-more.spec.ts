@@ -10,6 +10,7 @@ import { test, expect } from "@playwright/test";
 import { cleanupBoard, seedBoard, type BoardFixture } from "../helpers/board-fixture";
 import { measure } from "../helpers/touch-measure";
 import { endsAboveTabBar, helpAboveControl, open, overflow, touchRules } from "../helpers/settings-measure";
+import { touchOf } from "../helpers/touch-area";
 
 const PHONE = { width: 390, height: 844 };
 const TABLET = { width: 820, height: 1180 };
@@ -214,13 +215,13 @@ test.describe("phone", { tag: ["@FR-01.38"] }, () => {
 test.describe("tablet", { tag: ["@FR-01.38"] }, () => {
   test.use({ hasTouch: true, isMobile: true, viewport: TABLET });
 
-  test("buttons are drawn at touch height, drop-downs have the chevron and the active segment stands out", async ({ page }) => {
+  test("buttons react at touch height, drop-downs have the chevron and the active segment stands out", async ({ page }) => {
     await open(page, "/settings/task-states");
     await page.getByTestId("task-state-add").click();
     const drawn = [page.getByTestId("task-state-add"), page.getByRole("button", { name: "Move up" }).first()];
-    for (const button of drawn) expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    for (const button of drawn) expect((await touchOf(button)).areaH).toBeGreaterThanOrEqual(44);
     await open(page, "/settings/stack-profiles");
-    expect((await page.getByTestId("stack-profiles-create-btn").boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect((await touchOf(page.getByTestId("stack-profiles-create-btn"))).areaH).toBeGreaterThanOrEqual(44);
     await open(page, "/settings/terminal");
     const select = page.getByTestId("settings-terminal-appearance-select");
     await expect(select).toHaveCSS("appearance", "none");
@@ -229,7 +230,7 @@ test.describe("tablet", { tag: ["@FR-01.38"] }, () => {
     const group = page.getByRole("radiogroup", { name: "Runtime" });
     await expect(group).toHaveCSS("background-color", "rgb(231, 229, 228)");
     await expect(group.getByRole("radio", { checked: true })).toHaveCSS("font-weight", "600");
-    await expect(group.getByRole("radio", { checked: true })).toHaveCSS("font-size", "16px");
+    await expect(group.getByRole("radio", { checked: true })).toHaveCSS("font-size", "13px"); // touch-tablet.css
     await expect(group.getByRole("radio", { checked: false })).toHaveCSS("color", "rgb(68, 64, 60)");
     await open(page, "/settings/actions");
     await expect(page.locator(".actions-state").first()).toHaveCSS("color", "rgb(68, 64, 60)");

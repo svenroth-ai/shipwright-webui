@@ -86,7 +86,7 @@ test.describe("chat progress", () => {
   });
 
   // @covers FR-01.86
-  test("the message box has no microphone, a 32 px send button (also on touch), and the model menu names family and version", async ({ page, request }) => {
+  test("the message box has no microphone, a 28 px send button (also on touch), and the model menu names family and version", async ({ page, request }) => {
     test.setTimeout(120_000);
     await withChatTask(request, "Chat composer", true, async (taskId) => {
       await open(page, taskId);
@@ -94,7 +94,7 @@ test.describe("chat progress", () => {
       await idle(page);
       await expect(page.getByTestId("chat-mic")).toHaveCount(0);
       const send = await page.getByTestId("chat-send").boundingBox();
-      expect(Math.abs((send?.height ?? 0) - 32)).toBeLessThanOrEqual(1); // painted 32 px on touch too (O-2)
+      expect(Math.abs((send?.height ?? 0) - 28)).toBeLessThanOrEqual(1); // painted 28 px on touch too (O-2)
       await page.getByTestId("chat-chip-model").click();
       await expect(page.getByTestId("chat-menu-model")).toBeVisible();
       await expect(page.getByTestId("chat-menu-model-name")).toHaveText(["Default", "Opus 5.5", "Sonnet 5.5", "Haiku 5.5", "Fable 5.2"]);

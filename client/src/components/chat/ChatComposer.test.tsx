@@ -117,14 +117,15 @@ describe("model and mode chips (AC-6)", () => {
 
 describe("layout of the field (two rows)", () => {
   // @covers FR-01.86
-  it("row 1 holds the text field with stop and send at its right end; row 2 holds plus, model, mode and there is no microphone", () => {
+  it("the text field stands alone; stop and send end the bottom row with plus, model and mode, and there is no microphone", () => {
     render(<Harness handlers={handlers()} status="running" />);
-    const field = screen.getByTestId("chat-input").parentElement!;
-    expect(field.className).toContain("chat-field");
-    expect(Array.from(field.querySelectorAll("button")).map((b) => b.getAttribute("data-testid"))).toEqual(["chat-stop", "chat-send"]);
+    const field = screen.getByTestId("chat-input");
+    expect(field.parentElement!.className).toContain("chat-box");
     const bar = screen.getByTestId("chat-attach").parentElement!;
     expect(bar.className).toContain("chat-bar");
-    expect(Array.from(bar.querySelectorAll("button")).map((b) => b.getAttribute("data-testid"))).toEqual(["chat-attach", "chat-chip-model", "chat-chip-mode"]);
+    // DOM order is the keyboard order: field, plus, pills, stop, send
+    expect(Array.from(bar.querySelectorAll("button")).map((b) => b.getAttribute("data-testid"))).toEqual(["chat-attach", "chat-chip-model", "chat-chip-mode", "chat-stop", "chat-send"]);
+    expect(field.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   // @covers FR-01.86

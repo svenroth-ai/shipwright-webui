@@ -103,6 +103,7 @@ export default defineConfig({
         /mobile-work-mode(-mission)?\.spec\.ts/,
         /A20-mobile-visual-fixes\.spec\.ts/,
         /chat-touch\.spec\.ts/,
+        /tablet-density(-hits)?\.spec\.ts/,
         SCHEMA_ISOLATED_SPECS,
         VISUAL_SPECS,
         ...QUARANTINE_SPECS,
@@ -117,11 +118,11 @@ export default defineConfig({
       testMatch: /(90-phone-responsive|90b-phone-new-task-touch-safety|90c-phone-up-band-guard|mobile-work-mode(-mission)?|A20-mobile-visual-fixes|mobile-taskdetail-polish|board-toolbar-equal-height|triage-card-block-display|leadwright-observation|chat-pane|chat-field-after-send|chat-links|chat-commands-more|chat-images|chat-remote-start|chat-activity|chat-remote|chat-colours|chat-mission-tab|chat-terminal-handover|terminal-take-over|chat-touch)\.spec\.ts/,
     },
     // Touch tablet (an iPad-sized Chromium: coarse pointer, 820 px wide; the spec also drives 1180 px landscape and a phone width).
-    // Runs ONLY the touch spec of the chat (FR-01.86 unit 3a); every other spec keeps its project.
+    // Runs ONLY the touch spec of the chat (FR-01.86 unit 3a) and the tablet density spec (FR-01.38); every other spec keeps its project.
     {
       name: 'tablet-touch',
       use: { ...devices['Pixel 5'], viewport: { width: 820, height: 1180 } },
-      testMatch: /chat-touch\.spec\.ts/,
+      testMatch: /(chat-touch|tablet-density(-hits)?)\.spec\.ts/,
     },
     // A00 — visual regression. Deterministic capture is the whole game: a
     // baseline that drifts is worse than no baseline, because it trains people to

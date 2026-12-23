@@ -15,6 +15,7 @@ import {
   type SeededTask,
 } from "../helpers/fixtures";
 import { measure } from "../helpers/touch-measure";
+import { touchOf } from "../helpers/touch-area";
 
 let project: SeededProject | undefined;
 let task: SeededTask | undefined;
@@ -127,9 +128,10 @@ test.describe("turning a tablet", { tag: ["@FR-01.38"] }, () => {
     await page.getByTestId("folder-tree-row-notes.md").tap();
     await expect(page.getByTestId("smart-viewer-edit")).toBeVisible();
     for (const id of ["task-detail-menu-trigger", "mission-tab-mission", "mission-tab-files", "mission-open-ships-log", "smart-viewer-edit", "smart-viewer-popout", "viewer-tab-close-notes.md", "ft-side-seg-info", "ft-side-seg-viewer"]) {
-      const box = (await page.getByTestId(id).boundingBox())!;
-      expect(Math.round(box.height), `${id} height`).toBeGreaterThanOrEqual(44);
-      expect(Math.round(box.width), `${id} width`).toBeGreaterThanOrEqual(44);
+      // a tablet draws at mouse size: what a finger meets is the box united with its transparent areas
+      const touch = await touchOf(page.getByTestId(id));
+      expect(Math.round(touch.areaH), `${id} height`).toBeGreaterThanOrEqual(44);
+      expect(Math.round(touch.areaW), `${id} width`).toBeGreaterThanOrEqual(44);
     }
     await expect(page.getByTestId("task-detail-header").getByTestId("task-detail-subline")).toBeVisible();
     expect(await measure(page, "smallText(12)")).toEqual([]);

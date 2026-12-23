@@ -7,6 +7,7 @@ import { touchSwipe } from '../helpers/inbox-swipe';
 import { CRIT, HIGH, seedTriageDevices } from '../helpers/triage-devices-fixture';
 import { DESKTOP, PHONE, TABLET, TABLET_WIDE } from '../helpers/motion-measure';
 import { sampleTabletHeader } from '../helpers/tablet-header-geometry';
+import { touchOf } from "../helpers/touch-area";
 
 async function record(page: Page, name: string) {
   const output = process.env.TABLET_HEAD_SHOTS;
@@ -73,7 +74,9 @@ test.describe('820 touch', { tag: ['@FR-01.38'] }, () => {
             const style = getComputedStyle(el);
             return parseFloat(style.borderTopWidth) > 0 && style.borderTopColor !== 'rgba(0, 0, 0, 0)';
           }), 'icon tools of the tablet title bar are boxed').toBe(true);
-          expect((await tool.boundingBox())!.height, 'touch size').toBe(44);
+          const touch = await touchOf(tool);
+          expect(touch.h, 'drawn at the mouse size').toBe(36);
+          expect(touch.areaH, 'touch size').toBeGreaterThanOrEqual(44);
         }
         await record(page, `820-${route.label}`);
         const open = await sampleTabletHeader(head, () => searchToggle.tap());

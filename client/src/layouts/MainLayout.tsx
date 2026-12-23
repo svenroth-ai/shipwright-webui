@@ -19,6 +19,7 @@ import { useListKeyboardNav } from '../hooks/useListKeyboardNav';
 import { useKeyboardViewportFit } from '../hooks/useKeyboardViewportFit';
 import { useRouteEnterMotion } from '../hooks/useRouteEnterMotion';
 import { useInputModality } from '../hooks/useInputModality';
+import { screenClass } from '../lib/tabletScope';
 
 export function MainLayout() {
   const { data: inbox = [] } = useExternalInbox();
@@ -31,6 +32,15 @@ export function MainLayout() {
     const root = document.documentElement;
     root.dataset.width = width;
     root.dataset.input = input;
+    // a phone held sideways is not a tablet; a foldable can change screen with width class and input unchanged
+    const writeScreen = () => { root.dataset.screen = screenClass(window.screen); };
+    writeScreen();
+    window.addEventListener('resize', writeScreen);
+    window.screen.orientation?.addEventListener?.('change', writeScreen);
+    return () => {
+      window.removeEventListener('resize', writeScreen);
+      window.screen.orientation?.removeEventListener?.('change', writeScreen);
+    };
   }, [width, input]);
   // Soft keyboard (touch): size the shell to the visible viewport — see the hook.
   useKeyboardViewportFit();

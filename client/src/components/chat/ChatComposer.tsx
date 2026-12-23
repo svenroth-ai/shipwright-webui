@@ -11,6 +11,8 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
 import { ArrowUp, Plus, Square, X } from "lucide-react";
 
+import { useIosFocusZoomGuard } from "../../lib/iosViewport";
+import { useTabletScope } from "../../lib/tabletScope";
 import type { ChatCommand, ChatMeta, ChatMode } from "../../types/chatWire";
 import { ChatCommandMenu, optionId } from "./ChatCommandMenu";
 import { ChatChips } from "./ChatChips";
@@ -44,6 +46,8 @@ export function ChatComposer({ draft, meta, commands = [], ready, sending, onSen
   const area = useRef<HTMLTextAreaElement | null>(null);
   const files = useRef<HTMLInputElement | null>(null);
   const enterSends = useEnterSends();
+  const zoomGuard = useIosFocusZoomGuard(); // the field is 14px on a tablet (styles/touch-tablet.css)
+  const tabletDensity = useTabletScope();
   const status = meta?.status ?? "idle";
   const running = status === "running";
   const starting = status === "starting";
@@ -60,7 +64,7 @@ export function ChatComposer({ draft, meta, commands = [], ready, sending, onSen
     if (!el) return;
     el.style.height = "auto";
     el.style.height = `${Math.min(el.scrollHeight, MAX_FIELD_PX)}px`;
-  }, [draft.text]);
+  }, [draft.text, tabletDensity]); // the font is 14px in the tablet scope and 16px outside it
 
   const hasContent = draft.text.trim() !== "" || draft.paths().length > 0;
   const canSend = ready && !sending && !draft.uploading && hasContent;
@@ -113,27 +117,31 @@ export function ChatComposer({ draft, meta, commands = [], ready, sending, onSen
             ))}
           </div>
         )}
-        <div className="chat-field">
-          <textarea
-            ref={area}
-            className="chat-input"
-            rows={1}
-            value={draft.text}
-            placeholder="Message Claude..."
-            aria-label="Message Claude"
-            aria-autocomplete="list"
-            {...(slash.open ? { "aria-controls": listId, "aria-activedescendant": optionId(listId, slash.active) } : {})}
-            spellCheck={false}
-            autoCorrect="off"
-            enterKeyHint={enterSends ? "send" : "enter"}
-            onChange={(e) => draft.setText(e.target.value)}
-            onKeyDown={onKeyDown}
-            onBlur={resetComp}
-            onCompositionStart={() => { comp.current.open = true; }}
-            onCompositionEnd={() => { comp.current.open = false; comp.current.justEnded = true; setTimeout(() => { comp.current.justEnded = false; }, 0); }}
-            onPaste={onPaste}
-            data-testid="chat-input"
-          />
+        <textarea
+          ref={area}
+          className="chat-input"
+          rows={1}
+          value={draft.text}
+          placeholder="Message Claude..."
+          aria-label="Message Claude"
+          aria-autocomplete="list"
+          {...(slash.open ? { "aria-controls": listId, "aria-activedescendant": optionId(listId, slash.active) } : {})}
+          spellCheck={false}
+          autoCorrect="off"
+          enterKeyHint={enterSends ? "send" : "enter"}
+          onChange={(e) => draft.setText(e.target.value)}
+          onKeyDown={onKeyDown}
+          onFocus={zoomGuard.onFocus}
+          onBlur={() => { resetComp(); zoomGuard.onBlur(); }}
+          onCompositionStart={() => { comp.current.open = true; }}
+          onCompositionEnd={() => { comp.current.open = false; comp.current.justEnded = true; setTimeout(() => { comp.current.justEnded = false; }, 0); }}
+          onPaste={onPaste}
+          data-testid="chat-input"
+        />
+        <div className="chat-bar">
+          <input ref={files} type="file" accept={IMAGE_ACCEPT} multiple hidden onChange={(e) => { draft.addFiles(Array.from(e.target.files ?? [])); e.target.value = ""; }} data-testid="chat-file-input" />
+          <button type="button" className="chat-icon-btn" onClick={() => files.current?.click()} aria-label="Add an image" data-testid="chat-attach"><Plus size={16} aria-hidden="true" /></button>
+          <ChatChips meta={meta} disabled={!ready || running || starting} onModel={onModel} onMode={onMode} />
           <div className="chat-actions-end">
             {showStop && (
               <button
@@ -148,13 +156,8 @@ export function ChatComposer({ draft, meta, commands = [], ready, sending, onSen
                 {starting && canCancelStart ? <span className="chat-stop-text">Cancel start</span> : <Square size={14} aria-hidden="true" />}
               </button>
             )}
-            <button type="button" className="chat-send" disabled={!canSend} onClick={() => { resetComp(); onSend(); }} aria-label="Send" aria-busy={sending} data-testid="chat-send"><ArrowUp size={20} aria-hidden="true" /></button>
+            <button type="button" className="chat-send" disabled={!canSend} onClick={() => { resetComp(); onSend(); }} aria-label="Send" aria-busy={sending} data-testid="chat-send"><ArrowUp size={14} aria-hidden="true" /></button>
           </div>
-        </div>
-        <div className="chat-bar">
-          <input ref={files} type="file" accept={IMAGE_ACCEPT} multiple hidden onChange={(e) => { draft.addFiles(Array.from(e.target.files ?? [])); e.target.value = ""; }} data-testid="chat-file-input" />
-          <button type="button" className="chat-icon-btn" onClick={() => files.current?.click()} aria-label="Add an image" data-testid="chat-attach"><Plus size={20} aria-hidden="true" /></button>
-          <ChatChips meta={meta} disabled={!ready || running || starting} onModel={onModel} onMode={onMode} />
         </div>
       </div>
     </div>

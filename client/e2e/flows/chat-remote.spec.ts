@@ -6,6 +6,7 @@
 import { test, expect, type Page } from "@playwright/test";
 
 import { idle, say, serverBase, withChatTask } from "../helpers/chat-task";
+import { rowCentreOffset } from "../helpers/switch-row";
 
 const phone = () => test.info().project.name === "mobile-chromium";
 const url = (taskId: string) => `${serverBase()}/tasks/${taskId}`;
@@ -25,9 +26,7 @@ test.describe("chat Remote Control", () => {
       await say(page, "hello");
       await idle(page);
       await showInfo(page);
-      const centre = async (loc: ReturnType<typeof vis>) => { const b = await loc.boundingBox(); expect(b).not.toBeNull(); return b!.y + b!.height / 2; };
-      const label = page.locator("[data-testid=env-remote-control]:visible label").first();
-      expect(Math.abs((await centre(rcSwitch(page))) - (await centre(label)))).toBeLessThanOrEqual(2); // switch and label share one centre line
+      await expect.poll(() => rowCentreOffset(page), { message: "switch and label share one centre line" }).toBeLessThanOrEqual(2);
       await rcSwitch(page).click();
       await rcState(page, "connected");
       await expect(rcSwitch(page)).toBeChecked();

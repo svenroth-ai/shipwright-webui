@@ -36,7 +36,8 @@ for (const width of [820, 1180]) {
 
     test("rows, pills, banners and group heads are a step larger", async ({ page }) => {
       await open(page);
-      expect(await sizes(page, LIST)).toEqual({ title: "16px", pill: "16px", banner: "16px", group: "17px", excerpt: "13px", age: "13px" });
+      // pills are the exception on a tablet: the mouse size (touch-tablet.css); a phone keeps 16px
+      expect(await sizes(page, LIST)).toEqual({ title: "16px", pill: "13px", banner: "16px", group: "17px", excerpt: "13px", age: "13px" });
     });
   });
 }

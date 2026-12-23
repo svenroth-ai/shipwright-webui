@@ -232,7 +232,7 @@ export async function capture(page: Page, name: string, target: Locator) {
       else if (row.dialogTrack) expect(row.selectedShadow, `${control} active segment lift`).toBe("rgba(28, 25, 23, 0.1) 0px 1px 2px 0px, rgba(28, 25, 23, 0.18) 0px 1px 4px 0px");
     } else if (row.tag === "INPUT") {
       expect(row.appearance, `${control} switch`).toBe("none");
-      expect([row.width, row.height], `${control} switch track`).toEqual(row.touch ? [51, 31] : [36, 22]);
+      expect([row.width, row.height], `${control} switch track`).toEqual(row.touch && page.viewportSize()!.width < 600 ? [51, 31] : [36, 22]); // only a touch phone keeps the large track
     } else if (row.tag === "SELECT") {
       expect(row.appearance, `${control} select`).toBe("none");
       expect(row.arrow, `${control} chevron`).toBe(true);

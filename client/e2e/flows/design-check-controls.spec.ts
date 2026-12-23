@@ -280,7 +280,7 @@ for (const { w, h, touch } of A7_PROFILES) {
             if (getComputedStyle(node).display === "none") return "";
             return Array.from(node.childNodes).map(words).join("");
           };
-          const out: { name: string; w: number; h: number; cy: number; border: string; bg: string }[] = [];
+          const out: { name: string; w: number; h: number; area: number; cy: number; border: string; bg: string }[] = [];
           head.querySelectorAll<HTMLElement>("button, a[href]").forEach((el) => {
             const r = el.getBoundingClientRect();
             const cs = getComputedStyle(el);
@@ -288,7 +288,7 @@ for (const { w, h, touch } of A7_PROFILES) {
             const bg = cs.backgroundColor;
             out.push({
               name: el.getAttribute("aria-label") ?? el.getAttribute("data-testid") ?? "?",
-              w: Math.round(r.width), h: Math.round(r.height), cy: Math.round(r.top + r.height / 2),
+              w: Math.round(r.width), h: Math.round(r.height), area: Math.round(Math.max(r.height, parseFloat(getComputedStyle(el, "::before").height) || 0)), cy: Math.round(r.top + r.height / 2),
               border: cs.borderTopWidth + " " + cs.borderTopStyle + " " + cs.borderTopColor,
               bg,
             });
@@ -298,7 +298,7 @@ for (const { w, h, touch } of A7_PROFILES) {
         const label = `${entry.id} at ${w}`;
         expect(tools.out.length, `${label}: found icon tools`).toBeGreaterThanOrEqual(1);
         expect(tools.overflow, `${label}: title bar does not overflow`).toBeLessThanOrEqual(1);
-        const size = touch ? 44 : 36;
+        const size = 36; // drawn alike with a mouse and on a touch tablet
         let firstLined: string | undefined;
         for (const t of tools.out) {
           // boxed: a visible border line, or (the back arrow) a filled tile
@@ -307,6 +307,7 @@ for (const { w, h, touch } of A7_PROFILES) {
           expect(lined || filled, `${label}: ${t.name} is boxed (${t.border}, ${t.bg})`).toBe(true);
           if (lined) expect(t.border, `${label}: ${t.name} has the same border as the first tool`).toBe(firstLined ??= t.border);
           expect(t.h, `${label}: ${t.name} height`).toBe(size);
+          if (touch) expect(t.area, `${label}: ${t.name} touch area`).toBeGreaterThanOrEqual(44);
           expect(t.w, `${label}: ${t.name} width`).toBe(size);
         }
         const ys = tools.out.map((t) => t.cy);

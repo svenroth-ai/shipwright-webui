@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { cleanupBoard, seedBoard } from '../helpers/board-fixture';
 import { captureUnit3 } from '../helpers/unit3-capture';
+import { touchOf } from "../helpers/touch-area";
 
 const profiles = [[390, 844, true], [820, 1180, true], [1180, 820, true], [1180, 820, false], [1440, 900, false]] as const;
 const dialogs = ['new-task', 'new-iterate', 'new-plain'];
@@ -126,7 +127,7 @@ for (const [width, height, touch] of profiles) {
             expect(ratio(...stripPaint)).toBeGreaterThanOrEqual(4.5);
             for (const segment of await group.getByRole('radio').all()) {
               const box = (await segment.boundingBox())!;
-              expect(box.height).toBeGreaterThanOrEqual(touch ? 44 : 32);
+              expect(touch ? (await touchOf(segment)).areaH : box.height).toBeGreaterThanOrEqual(touch ? 44 : 32);
               if (touch) expect(box.width).toBeGreaterThanOrEqual(44);
             }
             await selected.press('ArrowRight');

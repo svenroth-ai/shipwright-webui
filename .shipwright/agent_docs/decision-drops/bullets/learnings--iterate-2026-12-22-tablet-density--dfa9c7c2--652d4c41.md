@@ -1,0 +1,1 @@
+- (2026-12-23) review — A size rule scoped by html attributes needs a unit test for the attribute write and a CSS text fence, because the touch tablet browser project does not run in CI and a dropped attribute would silently switch the whole scope off. [→ iterate-2026-12-22-tablet-density]

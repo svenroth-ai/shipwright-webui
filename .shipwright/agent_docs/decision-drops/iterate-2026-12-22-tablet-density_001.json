@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-22-tablet-density",
+  "date": "2026-12-23",
+  "section": "iterate-2026-12-22-tablet-density",
+  "title": "Touch tablets draw controls at mouse size and keep 44 px touch areas; the chat message box gets smaller controls everywhere",
+  "context": "On an iPad every control was drawn at phone touch size, so pills, tabs, switches, title bar tools and the chat's message box looked oversized next to desktop apps. The operator asked for mouse-size drawing on the tablet and for smaller message box controls at every width.",
+  "decision": "One stylesheet, touch-tablet.css, scoped to touch tablets through html attributes, paints controls at mouse size and keeps a 44 px touch area. File tree and output rows are 32 px with the row as touch area; artifact rows keep their height. The message box controls shrink at every width (send 28 px, pills 26 px), and the chat field is 14 px on a tablet with a zoom limit only on an Apple tablet while it has focus.",
+  "consequences": "A phone held sideways stays a phone because the scope reads the screen size, re-read on resize and orientation change. The zoom behaviour on a real iPad is unproven until the operator's device check; the fallback is one CSS rule. The tablet-touch browser project does not run in CI, so unit tests and CSS text fences carry the guard there.",
+  "rationale": "Painted size and touch area are separate concerns: shrinking only the paint gives the desktop look without making targets harder to hit.",
+  "rejected": "Lowering the global 44 px touch rule for tablets (loses accessibility); 32 px artifact rows (they hold two or three lines and would clip).",
+  "commit": "",
+  "architecture_impact": "convention",
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
+}

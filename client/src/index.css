@@ -55,6 +55,7 @@
 @import "./styles/touch-chrome.css";   /* phone/tablet back arrow, bars, rail, board header (FR-01.38) */
 @import "./styles/touch.css";          /* pointer: coarse - 16px fields, 44px hit areas (FR-01.38) */
 @import "./styles/touch-type.css";     /* touch text sizes of the Inbox and Triage lists (FR-01.38) */
+@import "./styles/touch-tablet.css";   /* tablet: mouse-size paint, 44px invisible touch area (FR-01.38) */
 
 /* Markdown body — GitHub-style rendering conventions (iterate-20260423-chat-livetest-2
  * AC-C). Adapted from github-markdown-light.css tokens, re-skinned onto
