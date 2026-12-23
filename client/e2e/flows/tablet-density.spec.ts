@@ -10,10 +10,8 @@ import { test, expect, type Locator } from "@playwright/test";
 import { idle, say, setView, withChatTask } from "../helpers/chat-task";
 import { expectActionsInBar } from "../helpers/chat-composer";
 import { mockInbox } from "../helpers/inbox-fixture";
-import { drawn, openChat, TABLET, visible, withBoard, withTaskFiles } from "../helpers/tablet-density";
+import { drawn, IPAD_UA, openChat, TABLET, visible, withBoard, withTaskFiles } from "../helpers/tablet-density";
 import { expectReach, touchOf } from "../helpers/touch-area";
-
-const IPAD_UA = "Mozilla/5.0 (iPad; CPU OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1";
 
 test.describe("title bar, pills and switches", () => {
   // @covers FR-01.38
@@ -57,13 +55,16 @@ test.describe("title bar, pills and switches", () => {
   // @covers FR-01.38
   test("switches are 36 by 22 and segments 32px, each with a 44px touch area", { tag: ["@FR-01.38"] }, async ({ page, request }) => {
     await setView(request, "chat");
-    await page.setViewportSize(TABLET);
-    await page.goto("/settings/terminal");
-    const sw = page.getByTestId("settings-chat-remote-switch");
-    await drawn(sw, "settings switch", 22);
-    expect((await touchOf(sw)).w).toBeCloseTo(36, 0);
-    await drawn(page.getByTestId("settings-task-view-chat"), "settings segment", 32, "13px");
-    await setView(request, "terminal");
+    try {
+      await page.setViewportSize(TABLET);
+      await page.goto("/settings/terminal");
+      const sw = page.getByTestId("settings-chat-remote-switch");
+      await drawn(sw, "settings switch", 22);
+      expect((await touchOf(sw)).w).toBeCloseTo(36, 0);
+      await drawn(page.getByTestId("settings-task-view-chat"), "settings segment", 32, "13px");
+    } finally {
+      await setView(request, "terminal");
+    }
   });
 });
 
@@ -117,8 +118,7 @@ test.describe("task page", () => {
       await expectReach(artifact, "artifact row");
       // this run has written no document, so no row can be clicked into the selected state: set the class the app sets
       await artifact.evaluate((el) => el.classList.add("active"));
-      const selected = artifact;
-      expect(await selected.evaluate((el) => {
+      expect(await artifact.evaluate((el) => {
         const bar = getComputedStyle(el, "::before");
         return [bar.content, bar.width];
       }), "accent bar").toEqual(['""', "2px"]);
@@ -128,7 +128,7 @@ test.describe("task page", () => {
 
 test.describe("chat", () => {
   // @covers FR-01.86
-  test("the message field is 14px, send and stop sit at its bottom", { tag: ["@FR-01.86"] }, async ({ page, request }) => {
+  test("the message field is 14px, send and stop end the bottom row of the message box", { tag: ["@FR-01.86"] }, async ({ page, request }) => {
     test.setTimeout(90_000);
     await withChatTask(request, "Density chat", true, async (taskId) => {
       await page.setViewportSize(TABLET);
