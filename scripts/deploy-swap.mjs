@@ -2,20 +2,11 @@
 /**
  * deploy-swap.mjs — the detached half of the production deploy.
  *
- * The deploy scripts used to kill the old server and start the new one inline.
- * Run from the Command Center's embedded terminal, the caller is a DESCENDANT of
- * the Hono server it kills (Hono -> node-pty shell -> claude -> the script), so
- * the kill tore down the ConPTY and took the caller with it: the "start the new
- * server" step never ran. Fresh build on disk, NO server, no diagnostic — the
- * process that would have printed one was the one that died (outage 2026-07-14).
- *
- * The caller spawns THIS helper detached *before* any kill happens, so it outlives
- * that cascade and finishes what the caller cannot. Empirically verified: a
- * `Start-Process` (Windows) / `nohup` (POSIX) child survives the kill.
- *
- * Contract — the caller owns install + build (a failed build must leave the running
- * server untouched: it never gets here); this helper owns kill -> start ->
- * readiness -> post-restart heal -> durable status. Full story + evidence:
+ * The deploy scripts may run in the Command Center's embedded terminal, so the
+ * caller is a DESCENDANT of the server it replaces: killing it killed the caller
+ * and nothing started the new one (outage 2026-07-14). The caller therefore
+ * spawns THIS helper detached before any kill; it owns kill, start, readiness,
+ * heal and durable status, the caller install + build. Evidence:
  * .shipwright/planning/iterate/2026-07-14-deploy-self-kill.md
  *
  * Usage (from the deploy scripts, detached):  node scripts/deploy-swap.mjs --port 3847
@@ -38,15 +29,14 @@ const repo = path.resolve(here, '..');
 const serverDir = path.join(repo, 'server');
 const logDir = path.join(os.homedir(), '.shipwright-webui');
 const SERVER_LOG = path.join(logDir, 'server-manual.log');
+const SERVER_LOGS = [SERVER_LOG, ...[1, 2, 3].map((n) => path.join(logDir, `server-manual.${n}.log`))];
 const SWAP_LOG = path.join(logDir, 'deploy-swap.log');
 const STATUS_FILE = path.join(logDir, 'deploy-status.json');
 
 // --- Pure helpers (unit-tested in deploy-swap.test.mjs) --------------------
 
 /**
- * Resolve the Hono port. Mirrors the callers' guards (the .ps1's `^\d{1,5}$`,
- * which also keeps the cast under Int32.MaxValue, and the .sh's `${PORT:-3847}`)
- * so caller and swapper can never disagree on the target.
+ * Resolve the Hono port like the callers do (.ps1 `^\d{1,5}$`, .sh `${PORT:-3847}`).
  *
  * @param {Record<string, unknown>} [env]
  * @returns {number}
@@ -74,9 +64,7 @@ export function parseArgs(argv = [], env = {}) {
 }
 
 /**
- * The durable record of the deploy outcome. Inside an embedded terminal the caller
- * is killed mid-deploy, so it cannot be the one to report success or failure —
- * that is precisely how the 2026-07-14 outage stayed invisible for hours.
+ * The durable record of the deploy outcome: the caller may be dead by then.
  *
  * @param {{ok: unknown, port: unknown, pid?: unknown, ts: unknown, error?: unknown, readiness?: string}} o
  */
@@ -122,17 +110,33 @@ function serverLogTail(lines = 12) {
 }
 
 /**
- * Open the server log — and NEVER let it block the deploy.
- *
- * `w` (truncate) matches the old `> $log`. But the file can be held by another
- * instance: a second webui on a different PORT shares this path, and a server
- * launched the old way (a `cmd` redirect) holds it with restrictive sharing, so
- * openSync throws EBUSY. Losing the log is a nuisance; losing the SERVER because
- * we could not open a log file would be the very outage this helper exists to
- * prevent. Degrade: truncate -> append -> no log at all.
+ * Keep the logs of the last three runs: current -> .1 -> .2 -> .3. The current log
+ * is moved first, so nothing is shifted when it cannot be. False: it is still
+ * there and must not be truncated.
+ */
+export function keepServerLogs([current, ...kept], rename = fs.renameSync) {
+  const moving = `${current}.moving`;
+  try {
+    rename(current, moving);
+  } catch (e) {
+    return e?.code === 'ENOENT';
+  }
+  for (let i = kept.length - 1; i >= 0; i--) {
+    try {
+      rename(i === 0 ? moving : kept[i - 1], kept[i]);
+    } catch { /* nothing to shift, or held: the start goes on */ }
+  }
+  return true;
+}
+
+/**
+ * Open the server log — and NEVER let it block the deploy. The file can be held
+ * by another instance (a second webui on another PORT shares this path; a `cmd`
+ * redirect holds it with restrictive sharing, openSync throws EBUSY). Degrade:
+ * new file (or append when the old one could not be moved) -> append -> no log.
  */
 function openServerLog() {
-  for (const flags of ['w', 'a']) {
+  for (const flags of keepServerLogs(SERVER_LOGS) ? ['w', 'a'] : ['a']) {
     try {
       return fs.openSync(SERVER_LOG, flags);
     } catch { /* held by another instance — try the next mode */ }
@@ -160,9 +164,8 @@ function startServer(port) {
 }
 
 /**
- * Post-restart ~/.claude.json heal. It used to sit in the CALLER — i.e. in code
- * already dead by the time it matters, because the server-kill it waits on is the
- * same kill that takes the caller down. Best effort: never gated on.
+ * Post-restart ~/.claude.json heal. Here and not in the caller, which the server
+ * kill takes down. Best effort: never gated on.
  */
 function heal(label) {
   try {
@@ -184,9 +187,9 @@ function writeStatus(status) {
 }
 
 /**
- * Keep the swapper's history, but bounded. server-manual.log is truncated on every
- * deploy; this one is appended to (it must survive the restart that truncates the
- * other), so without a cap it grows forever.
+ * Keep the swapper's history, but bounded. Each start gets a new server log (three
+ * earlier ones are kept); this one is appended to across starts, so without a cap
+ * it grows forever.
  */
 function capSwapLog() {
   try {

@@ -22,9 +22,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { resolvePort, parseArgs, buildStatus } from './deploy-swap.mjs';
+import { resolvePort, parseArgs, buildStatus, keepServerLogs } from './deploy-swap.mjs';
 import { killPortsFor } from './deploy-procs.mjs';
 
 // --- resolvePort: parity with the callers' PORT guards -----------------------
@@ -151,4 +152,53 @@ test('the .ps1 caller rejects PORT=0 (its regex alone would accept it)', () => {
     'the ^\\d{1,5}$ regex matches "0"; without the -gt 0 check the caller would ' +
       'poll port 0 while the swapper deploys on 3847',
   );
+});
+
+// --- keepServerLogs: three earlier server logs survive a start (FR-01.86) ----
+
+const logDirWith = (files) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'swap-logs-'));
+  for (const [name, text] of Object.entries(files)) fs.writeFileSync(path.join(dir, name), text);
+  const paths = ['server-manual.log', 'server-manual.1.log', 'server-manual.2.log', 'server-manual.3.log'].map((n) => path.join(dir, n));
+  const read = () => Object.fromEntries(fs.readdirSync(dir).map((n) => [n, fs.readFileSync(path.join(dir, n), 'utf8')]));
+  return { paths, read };
+};
+
+// @covers FR-01.86
+test('keepServerLogs: keeps the logs of the last three runs, newest first', () => {
+  const { paths, read } = logDirWith({ 'server-manual.log': 'd', 'server-manual.1.log': 'c', 'server-manual.2.log': 'b', 'server-manual.3.log': 'a' });
+  assert.equal(keepServerLogs(paths), true);
+  assert.deepEqual(read(), { 'server-manual.1.log': 'd', 'server-manual.2.log': 'c', 'server-manual.3.log': 'b' });
+});
+
+// @covers FR-01.86
+test('keepServerLogs: a missing log is fine and the kept ones stay where they are', () => {
+  const { paths, read } = logDirWith({ 'server-manual.1.log': 'c' });
+  assert.equal(keepServerLogs(paths), true);
+  assert.deepEqual(read(), { 'server-manual.1.log': 'c' });
+});
+
+// @covers FR-01.86
+test('keepServerLogs: a log that cannot be moved says so and shifts nothing', () => {
+  const { paths, read } = logDirWith({ 'server-manual.log': 'd', 'server-manual.1.log': 'c' });
+  const busy = () => { throw Object.assign(new Error('busy'), { code: 'EBUSY' }); };
+  assert.equal(keepServerLogs(paths, busy), false);
+  assert.deepEqual(read(), { 'server-manual.log': 'd', 'server-manual.1.log': 'c' });
+});
+
+// @covers FR-01.86
+test('keepServerLogs: a kept log that cannot be shifted does not stop the move of the current one', () => {
+  const { paths, read } = logDirWith({ 'server-manual.log': 'd', 'server-manual.2.log': 'b' });
+  const rename = (from, to) => {
+    if (from.endsWith('.2.log')) throw Object.assign(new Error('busy'), { code: 'EPERM' });
+    fs.renameSync(from, to);
+  };
+  assert.equal(keepServerLogs(paths, rename), true);
+  assert.equal(read()['server-manual.1.log'], 'd');
+});
+
+// @covers FR-01.86
+test('a log that could not be moved is continued, never truncated', () => {
+  const swap = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'deploy-swap.mjs'), 'utf8');
+  assert.match(swap, /keepServerLogs\(SERVER_LOGS\) \? \['w', 'a'\] : \['a'\]/);
 });
