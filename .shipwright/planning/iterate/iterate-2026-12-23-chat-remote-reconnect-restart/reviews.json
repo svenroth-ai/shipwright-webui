@@ -97,27 +97,85 @@
     },
     "code": {
       "review_type": "code",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "completed",
+      "findings_count": 3,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/chat/chat-restart-reconnect.ts",
+          "line": 207,
+          "finding": "The resting pass cuts its list to the free places once, before any attempt. If one of the chosen chats is refused (task_done, no_conversation, session_held_by_process), its place stays empty. An older resting chat beyond the cut is not tried and is logged as too_many_chats although a place was free. It keeps its entry, so nothing is lost; it only waits for the next server start.",
+          "suggestion": "Optional: attempt all resting chats in order and check runningCount against maxProcesses directly before each start. startForRemote already refuses with too_many_chats, and refuse() already keeps a resting entry for that code.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/chat/chat-lifecycle.ts",
+          "line": 169,
+          "finding": "forgetResting (used by endAll, P-8) only knows chats that came to rest in this server life. A resting entry that came from the file and stayed there (over the cap, or a round skipped by the loop guard) is in neither `resting` nor the manager's entries. It therefore survives 'end all chats'. If the operator switches the setting away from chat and back before the next restart, that chat is started again although all chats were ended. While chat stays off, the chat_disabled gate stops it and drops the entry.",
+          "suggestion": "Optional: for any reason except server_shutdown, also forget the entries still in the record that have no process. This is an explicit user act, so it does not reopen the boot-time wish problem that P-6 guards against.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "server/src/chat/chat-live-record.ts",
+          "line": 3,
+          "finding": "The file header still says the record holds 'the chats with a running Claude process'. Since this change it also holds resting chats with no process (rest(), pid null, exits > 0).",
+          "suggestion": "Add the resting entries to that sentence, for example 'the chats with a running Claude process, and those whose process ended by itself while Remote Control was wanted'.",
+          "source": "code-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-23T12:14:46.010477+00:00",
       "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "635709f30c6121e759fd0ed33678ae8d2eef912a",
+      "reviewer_notes": "Method: static review only. I had read and search tools, so no tests were run and behavior_snapshot was not used. No external LLM review was run. I read the current files at the worktree, not a diff file. No finding blocks.\n\nChecked and found sound:\n(1) Grace: the timer is tied to the process instance. A stop (forget), a new process (started) and a shutdown (close) each clear it. The later exit of a killed child is ignored because `open` is already consumed.\n(2) Count reset: the baseline is taken at the spawn. History seeding is refused once a child is spawned or starting, so a late history read cannot fake a user message. The size budget only stubs items and never removes them. A message to a process that dies unanswered is counted in `ended`.\n(3) Loop: exits is carried only for cause `restart`, and entries at 3 are removed before the round is counted. The `ran` set prevents a second automatic start in one server life, including after the await in startForRemote.\n(4) Stal […truncated]",
+      "payload_sha256": "6143c88d0b5fdda3d841d8e91bd1f76732e208a97ee19b9d9deb9f7390108c24",
+      "payload_reviewed_commit": "635709f30c6121e759fd0ed33678ae8d2eef912a"
     },
     "doubt": {
       "review_type": "doubt",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "completed",
+      "findings_count": 2,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "hidden coupling & blast radius",
+          "file": "server/src/chat/chat-lifecycle.ts:169-171 (forgetResting); server/src/chat/chat-manager.ts:292-295; server/src/chat/chat-restart-reconnect.ts:125 and 208",
+          "line": null,
+          "finding": "Claim under doubt: (3)/(4) Every deliberate end, including 'chat view off' / end all chats, removes the entry, so nothing a user ended comes back; the in-memory sets cannot disagree with the record file. — endAll() ends only lifecycle.resting (filled only by a self-end in THIS server life) and the manager's entries. It misses entries that are in the record file but belong to neither. This change adds such a class: a resting entry over the process limit is kept on purpose (planReconnect logs too_many_chats for resting.slice(room), and refuse() skips dropCandidate for it). Older cases: entries kept by the loop guard, and candidates still waiting in untilQuiet or the queue. Sequence: (1) server start with N resting entries and fewer free places, so t1 stays on the record; it is not in ran, resting or live and has no manager entry. (2) The user switches taskView away from chat: endAll('stopped') runs, forgetResting iterates an empty set, dropAll keeps the global Remote Control setting, and t1 stays in chat-live-<port>.json. (3) The user switches back to chat. (4) At the next server start within the idle limit t1 has exits < 3 and wish true, so its Claude process is started without any user act although all chats had been ended. If the view is switched off and on while a candidate still waits (up to 3 min), it even starts in the same server life, because skipsReconnect is false for it. The existing backstop (the chat_disabled refusal) only helps while the view is still off. The test 'of all chats forgets the resting ones too' covers only chats that ended in this server life. Found by reading the code, not executed.",
+          "suggestion": "For any reason but server_shutdown, let endAll forget every task id on the record (record.snapshot().chats), not only the resting set; forget() already adds to gone, so waiting candidates stop too. Add a test: an over-limit resting entry read from the file, then endAll('stopped'), then the record is empty and the next start spawns nothing.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "reversibility",
+          "file": "scripts/deploy-logs.mjs:25-31",
+          "line": null,
+          "finding": "Claim under doubt: (6) The log rotation never loses the log of one of the last three runs, including a crash between two renames. — intoFirst() always shifts the whole chain, even when a slot nearer the front is already free, so repeating an interrupted rotation overwrites .3 a second time. Start: current=R4, .1=R3, .2=R2, .3=R1. The rotation does current->.moving, .2->.3 (R1 dropped, correct), .1->.2, and the helper dies before .moving->.1. State: .moving=R4, .1 free, .2=R3, .3=R2. Next start: no current log, so .moving->current, then current->.moving, then intoFirst with i=2 renames .2 (R3) onto .3 and destroys R2, although .1 was free and no shift was needed. Result: .1=R4, .2 missing, .3=R3. R2, one of the last three runs, is gone. The same loss happens without a crash whenever .1 is missing (deleted by hand) while .2 and .3 exist. No test in scripts/deploy-swap.test.mjs starts from a free .1 with both .2 and .3 filled. Found by tracing the code, not executed. The window is very short, hence low, but the claim names this case.",
+          "suggestion": "Shift only up to the first free slot: find the first i where kept[i] does not exist (else the last index) and run the loop from there down, so .3 is replaced only when all slots are filled. Add a test with {.moving: d, .2: c, .3: b} expecting {.1: d, .2: c, .3: b}.",
+          "source": "doubt-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-23T12:14:46.793235+00:00",
       "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "recorded_by": "doubt-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "635709f30c6121e759fd0ed33678ae8d2eef912a",
+      "payload_sha256": "d28231a78d9016a300c78f6c2dedf76fdf683e100e142dd4b639b31d3de71ffb",
+      "payload_reviewed_commit": "635709f30c6121e759fd0ed33678ae8d2eef912a"
     },
     "external_code": {
       "review_type": "external_code",
