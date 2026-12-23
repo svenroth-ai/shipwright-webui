@@ -1,0 +1,154 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-24-chat-continue-after-restart",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 5,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "On the restart path, before sending, verify against the session log's existing \"turn was interrupted\" judge (the same signal that renders that line) rather than trusting the flag alone; or clear the flag with a synchronous/immediate write on turn end, not on the record's write rhythm.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "Define deterministic ordering for candidates competing under the process limit (e.g., most recent turn first) so behavior is testable and the operator isn't surprised by which chats resume.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "Ensure the continue send happens before the chat becomes input-accepting (or that the existing \"two starts at once\"/quiet-session gates cover this window); add a test if not.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "approach",
+          "file": null,
+          "line": null,
+          "finding": "Acceptable for now, but note the constraint in the constant's definition (\"do not reword; old session logs match this string\"), or match on the wire marker if the session log preserves it.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "Run the real-CLI probe (step 7) before or during step 2, not after the build.  Overall assessment: The approach is sound — reusing the existing reconnect gates and start path, persisting one boolean, and rejecting the log-sniffing alternative are all right calls. The main refinements are closing the stale-flag window, ordering candidates under the process limit, and front-loading the real-CLI probe since the entire feature depends on how the CLI handles a resumed dangling tool call.  SHIPWRIGHT_VERDICT: approve",
+          "suggestion": null,
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-23T23:24:47.956004+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] **Findings**\n\n- **Category: edge-case** — **Severity: medium** — A stale `turn` flag can trigger a spurious continue. If a turn ends (result, user stop, own exit) *after* the last record flush but before the shutdown, the on-disk field still says \"running.\" The gates (quiet session file, \"not ended by itself\") may catch some cases, but the spec doesn't state which gate distinguishes \"turn actually still running\" from \"flag stale.\" A spurious continue sends a message into a resting chat and produces an unwanted Claude response.\n  **Suggestion:** On the restart path, before sending, verify against the session log's existing \"turn was interrupted\" judge (the same signal that renders that line) rather than trusting the flag alone; or clear the flag with a synchronous/immediate write on turn end, not on the record's write rhythm.\n\n- **Category: risk** — **Severity: medium** — Continuing Remote-Control-off chats is a behavior change with a consent dimension: the server now starts processes and sends messages into chats the user deliberately set to *not* auto-start, and Claude may resume running shell commands. The fixed message mitigates (\"check the state before repeating\"), but there's no cap on how many such chats resume, and the process-limit gate silently drops the overflow with no priority rule.\n  **Suggestion:** Define deterministic ordering for candidates competing under the process limit (e.g., most recent turn first) so behavior is testable and the operator isn't surprised by which chats resume.\n\n- **Category: edge-case** — **Severity: low** — Race between the auto-continue message and the user's own next message in the first seconds after a restart. If the operator opens the chat and types immediately, the continue message and the user's message can interleave at the session boundary.\n  **Suggestion:** Ensure the continue send happens before the chat becomes input-accepting (or that the existing \"two starts at once\"/quiet-session gates cover this wi […truncated]\n\n[openai] 1. **Category** edge-case · **Severity** high  \n   **Finding** The existing write cadence can leave a stale `turn: true` on disk if the user stops the turn, Claude returns a result, or Claude exits just before the server is killed. Startup would then resume a turn that already ended. The spec explicitly accepts a delay when recording the start, but requires stopped and self-ended turns to stay stopped.  \n   **Suggestion** Define when each clear becomes durable. Persist clears promptly through the existing writer, ensure an older queued snapshot cannot restore the flag, and have graceful shutdown flush completed lifecycle updates before tearing down Claude. Test a restart immediately after a stop, result, or self-exit, before the normal write interval.\n\n2. **Category** risk · **Severity** high  \n   **Finding** A successful process start does not establish that the continuation was accepted. If the process exits between start and send, or the first user message arrives during that gap, the plan does not say which message wins or when the feed can show the continuation line. A further restart can also occur between submission and recording its outcome.  \n   **Suggestion** Submit through the existing serialized turn path once the resumed session is ready. Define how that path handles a concurrent user message and a failed write, and emit the line only after successful submission. Specify whether a second restart may retry an uncertain submission. Use the real CLI probe to verify that a session with an unanswered tool call can accept and act on the continuation.\n\n3. **Category** approach · **Severity** medium  \n   **Finding** Exact text matching gives the same message different attribution live and after reload. A user who pastes the fixed prompt sees a normal bubble live, then sees it attributed to the server after reload.  \n   **Suggestion** Reuse a durable provenance marker or persisted message ID if the session format or existing app metadata supports on […truncated]",
+      "verdicts": {
+        "glm": "approve",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-23T23:24:48.421799+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-23T23:24:48.916253+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "**Findings**\n\n- **Category: edge-case** \u2014 **Severity: medium** \u2014 A stale `turn` flag can trigger a spurious continue. If a turn ends (result, user stop, own exit) *after* the last record flush but before the shutdown, the on-disk field still says \"running.\" The gates (quiet session file, \"not ended by itself\") may catch some cases, but the spec doesn't state which gate distinguishes \"turn actually still running\" from \"flag stale.\" A spurious continue sends a message into a resting chat and produces an unwanted Claude response.\n  **Suggestion:** On the restart path, before sending, verify against the session log's existing \"turn was interrupted\" judge (the same signal that renders that line) rather than trusting the flag alone; or clear the flag with a synchronous/immediate write on turn end, not on the record's write rhythm.\n\n- **Category: risk** \u2014 **Severity: medium** \u2014 Continuing Remote-Control-off chats is a behavior change with a consent dimension: the server now starts processes and sends messages into chats the user deliberately set to *not* auto-start, and Claude may resume running shell commands. The fixed message mitigates (\"check the state before repeating\"), but there's no cap on how many such chats resume, and the process-limit gate silently drops the overflow with no priority rule.\n  **Suggestion:** Define deterministic ordering for candidates competing under the process limit (e.g., most recent turn first) so behavior is testable and the operator isn't surprised by which chats resume.\n\n- **Category: edge-case** \u2014 **Severity: low** \u2014 Race between the auto-continue message and the user's own next message in the first seconds after a restart. If the operator opens the chat and types immediately, the continue message and the user's message can interleave at the session boundary.\n  **Suggestion:** Ensure the continue send happens before the chat becomes input-accepting (or that the existing \"two starts at once\"/quiet-session gates cover this window); add a test if not.\n\n- **Category: approach** \u2014 **Severity: low** \u2014 Exact-text matching for rebuild recognition is brittle across versions: if the constant's wording ever changes, old logs stop mapping to the line and the message renders as a raw user bubble after reload. The plan correctly uses one shared constant for send and match, which covers new writes but not old logs.\n  **Suggestion:** Acceptable for now, but note the constraint in the constant's definition (\"do not reword; old session logs match this string\"), or match on the wire marker if the session log preserves it.\n\n- **Category: edge-case** \u2014 **Severity: low** \u2014 Claude Code's behavior on resume with an unanswered tool call is listed only as a post-build probe. This is the core mechanism, not a calibration afterthought: if the CLI errors or re-prompts on the dangling tool call, the whole approach may need adjustment.\n  **Suggestion:** Run the real-CLI probe (step 7) before or during step 2, not after the build.\n\n**Overall assessment:** The approach is sound \u2014 reusing the existing reconnect gates and start path, persisting one boolean, and rejecting the log-sniffing alternative are all right calls. The main refinements are closing the stale-flag window, ordering candidates under the process limit, and front-loading the real-CLI probe since the entire feature depends on how the CLI handles a resumed dangling tool call.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "1. **Category** edge-case \u00b7 **Severity** high  \n   **Finding** The existing write cadence can leave a stale `turn: true` on disk if the user stops the turn, Claude returns a result, or Claude exits just before the server is killed. Startup would then resume a turn that already ended. The spec explicitly accepts a delay when recording the start, but requires stopped and self-ended turns to stay stopped.  \n   **Suggestion** Define when each clear becomes durable. Persist clears promptly through the existing writer, ensure an older queued snapshot cannot restore the flag, and have graceful shutdown flush completed lifecycle updates before tearing down Claude. Test a restart immediately after a stop, result, or self-exit, before the normal write interval.\n\n2. **Category** risk \u00b7 **Severity** high  \n   **Finding** A successful process start does not establish that the continuation was accepted. If the process exits between start and send, or the first user message arrives during that gap, the plan does not say which message wins or when the feed can show the continuation line. A further restart can also occur between submission and recording its outcome.  \n   **Suggestion** Submit through the existing serialized turn path once the resumed session is ready. Define how that path handles a concurrent user message and a failed write, and emit the line only after successful submission. Specify whether a second restart may retry an uncertain submission. Use the real CLI probe to verify that a session with an unanswered tool call can accept and act on the continuation.\n\n3. **Category** approach \u00b7 **Severity** medium  \n   **Finding** Exact text matching gives the same message different attribution live and after reload. A user who pastes the fixed prompt sees a normal bubble live, then sees it attributed to the server after reload.  \n   **Suggestion** Reuse a durable provenance marker or persisted message ID if the session format or existing app metadata supports one. If text matching is the only practical option, make the classification consistent live and on reload, and document that the text is reserved.\n\n4. **Category** edge-case \u00b7 **Severity** medium  \n   **Finding** \u201cToday's set plus chats with `turn` and Remote Control off\u201d leaves gate precedence implicit, especially for a stale record that says a turn was running after a terminal handoff. The modified criterion\u2019s final \u201cunless\u201d could be read as overriding the terminal exclusion, while the behavior section makes that exclusion unconditional.  \n   **Suggestion** State that `turn` expands eligibility across Remote Control settings and that the existing reconnect gates still apply. Add a test where `turn: true` and a terminal session holder coexist, and assert that no process starts and no message is sent.\n\nThe persisted flag and existing reconnect path are a sound fit. Define the durability and submission behavior before implementation, since those two boundaries determine whether the feature resumes the right turn and accurately reports what happened.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "iterate",
+  "capture": {
+    "run_id": "iterate-2026-12-24-chat-continue-after-restart",
+    "at": "2026-12-23T23:21:30.751870+00:00"
+  },
+  "verdicts": {
+    "glm": "approve",
+    "openai": "revise"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=revise"
+  }
+}

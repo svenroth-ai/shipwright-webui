@@ -50,3 +50,49 @@ See `.shipwright/planning/iterate/2026-12-24-chat-continue-after-restart-minipla
 - **Empirical probes run:** to fill after the build (a real Claude Code process: kill the server mid-turn, start it, see the turn continue; what the CLI does with the unanswered tool call on resume).
 - **Test Completeness Ledger:** to fill after the build.
 - **Confidence-pattern check:** to fill after the build.
+
+## Revision after the plan reviews (binding; wins over "What changes" where they differ)
+Status: NOT yet built. The build waits for (a) the operator's typed confirmation of the two changed criteria and (b) the probe in step 0.
+
+0. **Probe first, with the real Claude Code and the real deploy stop.** On Windows the deploy ends the server with `taskkill /F /PID` without the process tree (`scripts/deploy-procs.mjs`), so the exit handler does not run and the Claude child only sees its input close. Unknown from the code: whether the child then exits at once, finishes its turn, or keeps a long command running; and what Claude Code does with an unanswered tool call on resume. Probe three states (during text, during a long command, with a permission open) and write the result here before the design is fixed.
+1. **The mark alone never starts work.** The mark makes a chat a candidate; directly before the start one tail read of the session log vetoes the continue on positive evidence that the last turn ended (a finished result or a user stop). No veto merely because the cut-off judge says "not cut".
+2. **A live earlier child is a bounded wait for a marked chat**, with re-checks, not a final refusal; the holder and quiet gates stay in force (DO-NOT #5).
+3. **Per-chat bound.** The record counts automatic continues in a row without a finished turn or a real user message; it is written before the message is sent; at the limit (2) the chat is not continued and shows the interrupted line. The fixed text says not to restart or deploy the Command Center again without checking whether that already happened, and that anything that waited for an answer or an approval was not answered and must be asked again.
+4. **One attempt per interruption.** The mark is consumed when the message is sent and also when any gate refuses or a round is skipped; at-most-once is chosen on purpose.
+5. **User stop is latched** for the current turn (set when the interrupt is written, dropped at the result or the next init); mark = running and not latched. The mark is set at the CLI's init line. It is cleared where a process is judged to have ended by itself (after the existing grace), not at the raw exit event.
+6. **The user's message wins.** The decision to send is taken synchronously inside the start (only when the start was made for this purpose alone); a start that a user message began or joined sends no continue. "Connect now" on a chat with a pending continue sends the continue through the same one-shot path.
+7. **The message stays a user item with an additive marker** (live and on rebuild), excluded from the count that resets the "own ends in a row" gate, included everywhere else. A failed write shows no line.
+8. **Remote Control off:** the continue intent is passed into the start and skips the wish check only then; both "remote off" gates are named in the tests (off with turn starts; off without turn does not; on without turn switched off during the wait does not).
+9. **Order under the process limit:** marked chats first, then running chats without a turn, then resting ones.
+10. **The mark is written only when it flips** (not on every line).
+11. **The text is a reserved, versioned constant:** every text ever used stays recognised on rebuild; a user who types the same text sees the line (accepted).
+12. **Refusal criterion wording:** "cannot be started for any reason" with the four as examples; the interrupted line only where the task is shown as chat. The continue comes about half a minute after the start (the quiet wait is unchanged).
+13. **Stated limits:** work that runs in the background after a turn ended is not continued; messages waiting behind a running turn are lost at a restart; the first deployment of this feature cannot continue anything (the old server wrote no mark); the server now starts Claude work with nobody present, in the recorded permission mode (never a wider one), and each automatic continue is logged with the task id.
+14. **Notice removal:** remove the plan field and the import, keep the "newer" verdict so a newer version does not fall into the "unverified" warning; test newer, equal, older, unreadable.
+
+## Internal Plan Review (opus-plan-reviewer)
+- **Ran:** yes
+- **Severity:** high
+- **Summary:** The approach is sound and breaks no project rule, but the first plan was not ready to build: probe the real Windows deploy kill, add a log veto and a per-chat continue limit, latch the user stop, make the send decision synchronous against user messages.
+- **Findings:** deploy kill leaves the child alone (high, step 0 and item 2) · stale mark (high, item 1) · endless continue when the turn itself restarts the server (high, item 3) · user stop can be lost (high, item 5) · race with a user message (high, item 6) · Connect now cancels the continue (medium, item 6) · turn waiting for a permission or question (medium, item 3 text and step 0) · side effects of the message as a user item (medium, item 7) · two remote-off gates (medium, item 8) · when the mark is cleared (medium, items 4 and 5) · background work after the turn (medium, disclosed in item 13) · start of a turn undefined (medium, item 5 and 13) · refusal criterion lists four of many gates (medium, item 12) · order under the limit (low, item 9) · write on every line (low, item 10) · exact text match (low, item 11) · file limits (low, build brief) · project rules (low, decision record and regression guard note at finalization) · rollout and notice removal (low, items 13 and 14).
+- **Known limitations:** items 13.
+- **Status:** all taken into the revision; build pending
+
+## Internal Architecture Review (architecture-internal-reviewer)
+- **Ran:** yes
+- **Severity:** medium
+- **Summary:** Build option A with a per-chat bound and a one-attempt rule.
+- **Findings:** no per-chat bound (medium, item 3) · when the mark is used up (medium, item 4) · mark wrong around a stop (low, items 1 and 5, step 0) · unattended work in the recorded mode (low, item 13) · A is the smallest option (low, agreed) · lasting cost of the mark and the text (low, items 5 and 11).
+- **Known limitations:** none beyond item 13.
+- **Status:** all taken into the revision
+
+## Architecture Review
+- **Brief:** `.shipwright/planning/iterate/iterate-2026-12-24-chat-continue-after-restart/architecture_brief.md`
+- **Verdicts:** glm=approve · openai=approve
+- **Smallest thing that would do (per reviewers):** as proposed (option A)
+- **Findings:** glm, low: the exact text becomes an interface (item 11). openai: none.
+- **Reconciliation:** the mini-plan had rejected reading the log as the only source; the reviewers agree, and the revision uses the log as a veto only. No conflict.
+
+## External Plan Review
+- **Verdicts:** glm=approve · openai=revise
+- **Findings:** stale mark, durable clears (openai high, glm medium: items 1, 5, 10) · a successful start does not prove the continue was accepted; which message wins (openai high: items 6 and 7) · exact text attribution live versus reload (openai medium: item 11) · gate precedence for a stale record after a terminal handoff (openai medium: item 12, gates unchanged) · Remote Control off is a behaviour change with an order question under the limit (glm medium: items 9 and 13) · race with the user's own message (glm low: item 6).
