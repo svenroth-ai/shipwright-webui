@@ -13,6 +13,8 @@ import { ChatComposer } from "./ChatComposer";
 import { ChatFeed } from "./ChatFeed";
 import { ChatNotice } from "./ChatNotice";
 import { ChatPermissionCard } from "./ChatPermissionCard";
+import { StepSelectionProvider } from "../external/stepDetailSlot";
+import { useForgetLostSelection } from "./useForgetLostSelection";
 import { pendingPermission } from "./chatGroups";
 import { useImagePreviews } from "./chatImages";
 import { useOlderPages } from "./useOlderPages";
@@ -51,7 +53,9 @@ export interface ChatPaneProps {
 export function ChatPane(props: ChatPaneProps) {
   return (
     <ChatMarkdownContext.Provider value={true}>
-      <ChatPaneBody {...props} />
+      <StepSelectionProvider scope={props.taskId}>
+        <ChatPaneBody {...props} />
+      </StepSelectionProvider>
     </ChatMarkdownContext.Provider>
   );
 }
@@ -73,6 +77,7 @@ function ChatPaneInner({ taskId, taskState, active, place, livePlace, onUnsuppor
   const draft = useChatDraft(taskId, previews);
   const items = state.items;
   const older = useOlderPages(taskId, state.olderBefore, state.olderToken);
+  useForgetLostSelection(state.ready, items, older.pages);
   const chat = useChatSend({ taskState, sock, draft, onUnsupported, onTaskViewStale, afterTerminal });
   const { connected, everConnected, closedTask, ready, status, pending, holdUnconfirmed, problem, setProblem, endedNote, setEndedNote, act, send } = chat;
   const permission = useMemo(() => pendingPermission(items), [items]);

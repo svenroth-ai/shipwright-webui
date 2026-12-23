@@ -15,7 +15,9 @@ import { ArrowDown } from "lucide-react";
 
 import { useAutoScroll } from "../../hooks/useAutoScroll";
 import type { ChatBackgroundTask, ChatItem } from "../../types/chatWire";
+import { useStepStore, useStepValue } from "../external/stepDetailSlot";
 import { CARD_TOOLS } from "./chatToolSummary";
+import { FeedDetachContext } from "./ChatStep";
 import { ChatLiveBlock } from "./ChatLiveBlock";
 import { ChatOlderControl, ChatOlderSections } from "./ChatOlder";
 import { ChatRow } from "./ChatRows";
@@ -95,7 +97,9 @@ export function ChatFeed({ items, running, ready, active, place, livePlace, empt
   if (active) wasAtBottom.current = isAtBottom;
   const detached = useRef(false); // the reader left the end by useAutoScroll's own rule: a switch never snaps them back
   detached.current = !isAtBottom;
-  useOlderAnchor(scroller, older, () => { detached.current = true; detach(); });
+  const leaveEnd = (): void => { detached.current = true; detach(); };
+  useOlderAnchor(scroller, older, leaveEnd);
+  const selected = useStepValue(useStepStore(), (s) => s.selected);
   useEffect(() => {
     if (active && wasAtBottom.current && !detached.current) scrollToBottom(); // E-19: back from another tab, at the bottom before
   }, [active, scrollToBottom]);
@@ -128,9 +132,10 @@ export function ChatFeed({ items, running, ready, active, place, livePlace, empt
   const showWorking = (running || compacting === true) && (compacting === true || !waitsForCard(items));
 
   // The group whose step the status line names stays out of the feed (the block shows it); a card waiting for the user never counts, and without a status line nothing is hidden.
-  const hiddenKey = showWorking ? [...rows].reverse().find((r) => r.type === "activity" && r.items.some((i) => (i.kind === "tool" && i.status === "running" && i.task === undefined && !CARD_TOOLS.has(i.name)) || (i.kind === "thinking" && !i.done)))?.key : undefined;
+  const hiddenKey = showWorking ? [...rows].reverse().find((r) => r.type === "activity" && r.items.some((i) => (i.kind === "tool" && i.status === "running" && i.task === undefined && !CARD_TOOLS.has(i.name)) || (i.kind === "thinking" && !i.done)) && !r.items.some((i) => i.id === selected))?.key : undefined;
 
   return (
+    <FeedDetachContext.Provider value={leaveEnd}>
     <div className="chat-feed-wrap">
       <div ref={scroller} className="chat-feed [&>*]:shrink-0" data-testid="chat-feed" tabIndex={0} aria-label="Conversation">
         <div className="chat-column" data-testid="chat-column">
@@ -151,5 +156,6 @@ export function ChatFeed({ items, running, ready, active, place, livePlace, empt
         </button>
       )}
     </div>
+    </FeedDetachContext.Provider>
   );
 }

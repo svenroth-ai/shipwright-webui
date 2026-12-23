@@ -37,6 +37,7 @@ import { MissionTabRow } from "../components/external/mission/MissionTabRow";
 import { EditorHost } from "../components/external/SmartViewer/EditorHost";
 import { ChatAppearanceProvider } from "../hooks/useChatAppearance";
 import { ChatSlotProvider } from "../components/external/chatSlot";
+import { StepSelectionProvider } from "../components/external/stepDetailSlot";
 
 export default function TaskDetailPage() {
   // Wrap the entire body in LaunchCoordinatorProvider so the auto-launch
@@ -47,7 +48,9 @@ export default function TaskDetailPage() {
     <LaunchCoordinatorProvider scopeKey={taskId}>
       {/* The editor and the chat's one container outlive every layout switch of this page. */}
       <ChatSlotProvider scope={taskId}>
-        <EditorHost scope={taskId}><TaskDetailPageBody /></EditorHost>
+        <StepSelectionProvider scope={taskId}>
+          <EditorHost scope={taskId}><TaskDetailPageBody /></EditorHost>
+        </StepSelectionProvider>
       </ChatSlotProvider>
     </LaunchCoordinatorProvider>
   );
