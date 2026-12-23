@@ -1,41 +1,8 @@
 {
   "stage": "doubt",
-  "reviewed_commit": "7344ad70c869a3f95f8ec568ed22f66dd24e68f0",
+  "reviewed_commit": "9435fc39b1b2dd86c74012f4694d5b161fd92627",
   "gating": "advisory-must-address",
-  "trigger": "shared mutable state (html attributes + viewport meta) and app-wide style blast radius",
-  "doubts": [
-    {
-      "severity": "medium",
-      "lens": "hidden coupling & blast radius",
-      "claim_under_doubt": "The tests would catch a regression of the tablet scope and of the zoom guard.",
-      "disproof_attempt": "The two joints that make the feature work are not covered by anything CI runs. (1) MainLayout.tsx:35 is the only writer of data-screen. No unit test asserts it: data-screen / screenClass appear only in tabletScope.test.ts (pure function, attribute set by hand), iosViewport.test.ts (attribute set by hand) and tablet-density-hits.spec.ts. The scope fails OPEN, because :not([data-screen=\"phone\"]) matches when the attribute is absent. Deleting that line puts tablet density, including the 14px chat field, on every phone held sideways while CI stays green. (2) The onFocus/onBlur wiring in ChatComposer.tsx:132-133 is not asserted by a unit test: useIosFocusZoomGuard is referenced only in iosViewport.ts, its own hook test and ChatComposer.tsx. Dropping onFocus returns the iPad focus zoom, and dropping onBlur leaves maximum-scale=1 set until unmount. Both stay green in CI. (3) touch-tablet.test.ts restates strings from the stylesheet and has no assertion for the .env-more 44px rule (line 102) or the off-knob transform (line 92), both of which were added as defect fixes. .github/scripts/e2e-stack.sh runs only chromium @smoke and visual in the PR gates. conventions.md:316 discloses that tablet-touch is not in CI, but not that these joints are unguarded.",
-      "file": "client/src/layouts/MainLayout.tsx",
-      "what_would_resolve_it": "Two small vitest cases that run in CI: render MainLayout with a stubbed 844x390 screen and expect html[data-screen=phone]; render ChatComposer with an iPad navigator inside the tablet scope, focus then blur the textarea, and expect the viewport meta to be limited then restored. Optionally add text fences for the two fix rules. Moving the whole tablet-touch project into CI is not required."
-    },
-    {
-      "severity": "low",
-      "lens": "concurrency & ordering",
-      "claim_under_doubt": "data-screen always describes the current screen.",
-      "disproof_attempt": "The layout effect in MainLayout.tsx:31-36 re-reads window.screen only when [width, input] change. On a foldable the screen changes without either changing: a cover display held sideways (about 850-900px wide, short side under 600) is 'medium' and touch, and the unfolded inner display (about 700-900px) is also 'medium' and touch. The effect does not run again. Opening leaves data-screen='phone', so the unfolded tablet keeps phone sizes until a width-class change or a reload. Closing while sideways leaves data-screen='large', so a phone-sized screen gets 32px rows and a 14px chat field, which the spec amendment 'a phone held sideways stays a phone' rules out. Derived from the code, not reproduced on a device.",
-      "file": "client/src/layouts/MainLayout.tsx",
-      "what_would_resolve_it": "Recompute data-screen on window resize as well (a string attribute, so a repeated write is cheap), or rebut in writing that foldables are out of scope and a reload corrects it."
-    },
-    {
-      "severity": "low",
-      "lens": "hidden coupling & blast radius",
-      "claim_under_doubt": "The chat field's font can follow the scope live without side effects.",
-      "disproof_attempt": "Before this change the field was 16px at every touch width. Now it switches between 14px and 16px when the scope flips, for example when Split View makes the window compact. ChatComposer.tsx:60-65 stores an inline pixel height computed only on [draft.text]. With an unsent draft of 6 lines, the change from 14px to 16px at line-height 1.45 adds about 2.9px per line (about 17px), but the inline height stays at the 14px value. The last line is partly cut off and must be scrolled to until the next keystroke. The other direction leaves an empty strip. Re-wrapping on a width change already existed; the font change makes it occur even for text that does not re-wrap. A single line is safe because of min-height 44px.",
-      "file": "client/src/components/chat/ChatComposer.tsx",
-      "what_would_resolve_it": "Re-run the height calculation when the field's width or font changes (a ResizeObserver on the width, or width class and input mode as effect dependencies), or rebut as cosmetic and self-healing on the next keystroke."
-    },
-    {
-      "severity": "low",
-      "lens": "boundary & contract",
-      "claim_under_doubt": "Every icon tool of a tablet title bar is 36 by 36 (T-2), and the walking test proves it.",
-      "disproof_attempt": "On the Ship's Log the 'New' and 'Open board' buttons become icon-only through container rules in shell.css: lines 214-215 with search open and the bar at most 780px wide, and lines 225-226 for 'Open board' at most 600px wide. Those rules set width and min-width to 44px. touch-tablet.css:34 forces their height to 36px, but neither .sl-head-create nor .sl-head-btn is in the 36px width list (lines 35-40). At 820px touch with the icon rail and search open they are therefore drawn 44 wide by 36 high beside square 36px tools; before this change they were 44 by 44. The test 'every icon tool of a title bar is 36 by 36' visits /log only with search closed at 820 and 1180, so it never reaches this state. The touch area itself stays correct. Read from the CSS, not measured in a browser.",
-      "file": "client/src/styles/touch-tablet.css",
-      "what_would_resolve_it": "Give the two buttons 36px width in exactly those collapsed states and add a search-open pass on /log to the walking test, or rebut that 44 by 36 is accepted there."
-    }
-  ],
-  "summary": "1 medium and 3 low doubts; none shows a tap reaching the wrong control. Attacked by reading code and CSS; no tests or browser were run. No concrete failure found for: maximum-scale left behind after blur, unmount, scope change or double focus; wrapped pills (32 + 12 = 44 pitch); file tree and output rows (halo removed); the show-more button; the composer row's leaning areas; wrapped header chips (16px row gap); a phone sideways on a normal phone, a 'request desktop site' phone (screen side decides), and Split View under 600px. A touch-primary laptop gets tablet density as the spec intends, and the 1024px line is not a scope boundary. Implementer must fix or rebut each doubt before commit."
+  "trigger": "shared mutable state (html attributes + viewport meta), observers and listeners, app-wide style blast radius",
+  "doubts": [],
+  "summary": "All four earlier doubts are resolved, and attacking the fixes found no concrete failure. This was a code and CSS reading of the working tree (branch ref equals the pin); I ran no tests and no browser. (1) CI guards: resolved. MainLayout.screen.test.tsx fails if the data-screen write is dropped, ChatComposer.tablet.test.tsx fails if the onFocus or onBlur wiring is dropped, and touch-tablet.test.ts fences the .env-more height and the knob transform. (2) data-screen: resolved. The resize and orientation listeners use the same function reference for add and remove, cleanup runs on every width/input change and on unmount, and the resize path and its removal are tested. The orientation listener has no test of its own; resize covers the foldable case. (3) Field height: resolved, no render loop. useTabletScope returns a boolean snapshot, so rewriting an unchanged attribute during keyboard resizes fires the observer but does not re-render. The height effect runs only on a text change or a scope flip, and it writes the textarea's inline style, which the observer (html attributes only) does not watch. observeTabletScope is a stable module-level function, so there is no resubscribing, and both consumers disconnect. If the attributes are written after the first render, useSyncExternalStore re-reads the snapshot on subscribe and corrects it. The zoom guard keeps its earlier behaviour through the shared observer. (4) Ship's Log buttons: resolved. The two container rules use the same conditions as shell.css:213-226, carry the full tablet scope, and win on specificity, so phone, mouse and the labelled states are untouched; the walking test now covers search open and expanded navigation, including the 44px area width. Observation, no action required: in the 36px 'New' button the plus (16), gap (6) and chevron (12) take 34px, so it fits with 1px of layout room on each side; a larger icon or gap would overflow it. Lenses attacked: concurrency & ordering, hidden coupling & blast radius, boundary & contract."
 }

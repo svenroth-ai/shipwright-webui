@@ -1,5 +1,5 @@
 {
-  "reviewed_commit": "7344ad70c869a3f95f8ec568ed22f66dd24e68f0",
+  "reviewed_commit": "9435fc39b1b2dd86c74012f4694d5b161fd92627",
   "stage": "spec-compliance",
   "verdict": "PASS",
   "spec_citations": [],
@@ -7,15 +7,15 @@
     {
       "ac": "FR-01.38.AC15",
       "verdict": "matches",
-      "diff_location": "client/src/styles/touch-tablet.css:95",
-      "reason": "File tree and output rows are 32px and are their own touch area, artifact rows keep their height with the 44px minimum, and the show-more button is now a real 44px so it takes no tap from the last output row. Weaker than before only for the 32px rows, as the operator decided.",
+      "diff_location": "client/src/styles/touch-tablet.css:103",
+      "reason": "File tree and output rows are 32px and are their own touch area, artifact rows keep their height with the 44px minimum, and other controls keep a 44px area. Weaker than before only for the 32px rows, as the operator decided.",
       "weakens": true
     },
     {
       "ac": "FR-01.38.AC89",
       "verdict": "matches",
       "diff_location": "client/src/styles/touch-tablet.css:34",
-      "reason": "Title bar tools are 36px high on a touch tablet, the icon tools 36px wide, with the 44px halo kept; the phone header is excluded by the scope.",
+      "reason": "Title bar tools are 36px high on a touch tablet with the 44px halo kept, and the Ship's Log buttons are now 36 by 36 in their icon-only states too; the phone header is excluded by the scope.",
       "weakens": false
     },
     {
@@ -29,37 +29,37 @@
       "ac": "item-4",
       "verdict": "matches",
       "diff_location": "client/src/styles/touch-tablet.css:26",
-      "reason": "All named families go back to the mouse size with a 44px area, scoped away from phone and mouse; doubt: Inbox pills are 14px with a mouse but 13px on a tablet, which follows the explicit 13px in D-3 and T-2.",
+      "reason": "All named families are drawn small with a 44px area, scoped away from phone and mouse; doubt: Inbox pills are 14px with a mouse but 13px on a tablet, and the icon-only Ship's Log buttons are 44px wide with a mouse but 36px on a tablet; both follow the explicit numbers in D-3 and T-2.",
       "weakens": false
     },
     {
       "ac": "item-5",
       "verdict": "matches",
-      "diff_location": "client/src/styles/touch-tablet.css:108",
+      "diff_location": "client/src/styles/touch-tablet.css:116",
       "reason": "The global 16px and 44px field rules are untouched and only the chat's message field is overridden, inside the tablet scope.",
       "weakens": false
     },
     {
       "ac": "item-6",
       "verdict": "matches",
-      "diff_location": "client/src/lib/iosViewport.ts:53",
-      "reason": "The field is 14px on a tablet, and the viewport limit applies only on an Apple touch device in the tablet scope while the field has focus; the real zoom behaviour is unproven until the disclosed device check.",
+      "diff_location": "client/src/lib/iosViewport.ts:50",
+      "reason": "The field is 14px on a tablet, and the viewport limit still applies only on an Apple touch device in the tablet scope while the field has focus; the real zoom behaviour is unproven until the disclosed device check.",
       "weakens": false
     },
     {
       "ac": "item-7",
       "verdict": "matches",
-      "diff_location": "client/src/components/chat/ChatComposer.tsx:143",
+      "diff_location": "client/src/components/chat/ChatComposer.tsx:145",
       "reason": "Stop and send are the last elements of the bottom row after plus and the two pills, below a full-width field that can grow to several lines.",
       "weakens": false
     },
     {
       "ac": "item-8",
       "verdict": "matches",
-      "diff_location": "client/src/styles/touch-tablet.css:111",
+      "diff_location": "client/src/styles/touch-tablet.css:119",
       "reason": "The line is 12px on a tablet, Connect now inherits it through 'font: inherit', and its existing 44px area stays.",
       "weakens": false
     }
   ],
-  "summary": "PASS. The changes since 5880d3354 introduce no divergence. The 44px '.env-more' rule serves T-3 (no touch area may take a neighbour's tap), sits inside the tablet scope and is covered by a new hit test at 1180px; phone and mouse are unaffected. The header comment of touch-tablet.css now matches the row rules. Not blocking: one measuring log is left in tablet-density-hits.spec.ts:208 ('title bar gap'), although the spec's last section says the measuring leftovers are removed. This review read the code only; no tests were run."
+  "summary": "PASS. The changes since 7344ad70c introduce no divergence. Re-reading data-screen on resize and orientation change keeps the 'phone held sideways stays a phone' amendment true on a foldable; it still uses the screen size, so the soft keyboard cannot flip it. Re-measuring the field when the tablet scope changes only follows the 14/16px font switch. The Ship's Log rules bring the icon-only buttons to the 36 by 36 that T-2 asks for and stay inside the tablet scope. The new unit tests for data-screen and the zoom guard run in the client unit suite, which narrows the disclosed gap that the tablet-touch browser project does not run in CI. Still open and disclosed: the zoom check on a real iPad. This review read the code only; no tests were run."
 }
