@@ -13,7 +13,7 @@ import { ChatManager } from "./chat-manager.js";
 import { harness, sendAs } from "./chat-test-deps.js";
 
 const file = () => liveRecordFile(mkdtempSync(path.join(os.tmpdir(), "chat-live-")), 3847);
-const on = { wish: true, mode: "default", model: null, pid: null, procStart: null };
+const on = { wish: true, mode: "default", model: null, pid: null, procStart: null, exits: 0 };
 const chatsOf = (at: string) => new ChatLiveRecord(at).snapshot().chats;
 
 function setup(graceMs = 20) {
@@ -44,7 +44,7 @@ describe("the file", () => {
     a.setRounds([1, 2]);
     await a.flush();
     const read = new ChatLiveRecord(at).snapshot();
-    expect(read.chats).toEqual({ t1: { ...on, aliveAt: 5 }, t2: { wish: true, mode: "plan", model: null, pid: 7, procStart: "s", aliveAt: 5 } });
+    expect(read.chats).toEqual({ t1: { ...on, aliveAt: 5 }, t2: { wish: true, mode: "plan", model: null, pid: 7, procStart: "s", aliveAt: 5, exits: 0 } });
     expect(read).toMatchObject({ choices: { t2: true }, rounds: [1, 2] });
   });
 

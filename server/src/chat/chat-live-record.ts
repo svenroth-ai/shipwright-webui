@@ -26,6 +26,8 @@ export interface LiveChat {
   procStart: string | null;
   /** When this chat was last known to have a process: each entry ages on its own (R-2a). */
   aliveAt: number;
+  /** How often in a row its process ended by itself with no message of the user in between; 0 when a file holds none. */
+  exits: number;
 }
 
 export interface LiveState {
@@ -42,6 +44,7 @@ export const liveRecordFile = (registryDir: string, port: number): string => pat
 
 const text = (v: unknown): string | null => (typeof v === "string" ? v : null);
 const isMap = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const count = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : 0);
 const empty = (): LiveState => ({ schemaVersion: 1, aliveAt: 0, rounds: [], choices: {}, chats: {} });
 const isLiveFile = (raw: unknown): raw is Record<string, unknown> => isMap(raw) && raw.schemaVersion === 1 && isMap(raw.chats);
 
@@ -53,7 +56,7 @@ function normalize(raw: unknown): LiveState {
   if (isMap(raw.choices)) for (const [id, v] of Object.entries(raw.choices)) if (typeof v === "boolean") out.choices[id] = v;
   for (const [id, v] of Object.entries(raw.chats as Record<string, unknown>)) {
     if (!isMap(v) || typeof v.wish !== "boolean") continue;
-    out.chats[id] = { wish: v.wish, mode: text(v.mode), model: text(v.model), pid: typeof v.pid === "number" ? v.pid : null, procStart: text(v.procStart), aliveAt: typeof v.aliveAt === "number" ? v.aliveAt : out.aliveAt };
+    out.chats[id] = { wish: v.wish, mode: text(v.mode), model: text(v.model), pid: typeof v.pid === "number" ? v.pid : null, procStart: text(v.procStart), aliveAt: typeof v.aliveAt === "number" ? v.aliveAt : out.aliveAt, exits: count(v.exits) };
   }
   return out;
 }
@@ -152,8 +155,23 @@ export class ChatLiveRecord {
     this.change((s) => { if (s.chats[taskId]) Object.assign(s.chats[taskId], part); });
   }
 
-  remove(taskId: string): void {
+  /** True when there was an entry to remove. */
+  remove(taskId: string): boolean {
+    const had = this.state.chats[taskId] !== undefined;
     this.change((s) => { delete s.chats[taskId]; });
+    return had;
+  }
+
+  /** The process ended by itself and the chat keeps its place: no pid, one end more, known alive until now. */
+  rest(taskId: string): void {
+    this.change((s) => {
+      const chat = s.chats[taskId];
+      if (chat) Object.assign(chat, { pid: null, procStart: null, exits: chat.exits + 1, aliveAt: this.now() });
+    });
+  }
+
+  exitsOf(taskId: string): number {
+    return this.state.chats[taskId]?.exits ?? 0;
   }
 
   setChoices(choices: Record<string, boolean>): void {
