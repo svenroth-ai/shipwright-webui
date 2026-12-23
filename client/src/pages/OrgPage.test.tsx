@@ -17,6 +17,7 @@ import { useOrgChartPresence } from "../hooks/useOrgChartPresence";
 import { useOrgChart } from "../hooks/useOrgChart";
 import { useOrgRoster } from "../hooks/useOrgRoster";
 import { useOrgThreads } from "../hooks/useOrgThreads";
+import { ApiError } from "../lib/externalApi";
 import type { LeadRosterEntry, OrgChartView } from "../lib/orgApi";
 
 vi.mock("../hooks/useOrgChartPresence");
@@ -69,6 +70,7 @@ function chartQuery(overrides: Partial<ReturnType<typeof useOrgChart>> = {}) {
     error: null,
     isPending: false,
     isSuccess: false,
+    refetch: vi.fn(),
     ...overrides,
   } as ReturnType<typeof useOrgChart>;
 }
@@ -78,6 +80,7 @@ function rosterQuery(overrides: Partial<ReturnType<typeof useOrgRoster>> = {}) {
     data: undefined,
     error: null,
     isLoading: false,
+    refetch: vi.fn(),
     ...overrides,
   } as ReturnType<typeof useOrgRoster>;
 }
@@ -122,7 +125,7 @@ describe("OrgPage — presence-state branches", () => {
   it("shows the not-installed empty state on a confirmed absent (AC-6b)", () => {
     mockedPresence.mockReturnValue("absent");
     mockedChart.mockReturnValue(chartQuery());
-    mockedRoster.mockReturnValue(rosterQuery());
+    mockedRoster.mockReturnValue(rosterQuery({ error: new ApiError("leadwright_absent", 404, {}) }));
     renderPage();
     expect(screen.getByTestId("org-page-not-installed")).toBeInTheDocument();
     // WU 14A AC: the named not-set-up state, never an empty chart or an archived link.
@@ -134,11 +137,39 @@ describe("OrgPage — presence-state branches", () => {
     expect(screen.queryByTestId("org-inventory-link")).toBeNull();
   });
 
+  // @covers FR-01.71
+  it("shows the known roster and rechecks a conflicting chart once", () => {
+    const recheck = vi.fn();
+    mockedPresence.mockReturnValue("absent");
+    mockedChart.mockReturnValue(chartQuery({ refetch: recheck }));
+    mockedRoster.mockReturnValue(rosterQuery({ data: { leads: [LEAD] } }));
+    mockedThreads.mockReturnValue(threadsQuery());
+    renderPage();
+    expect(screen.getByTestId("lead-card")).toBeVisible();
+    expect(screen.queryByText("Create your first assistant")).toBeNull();
+    expect(screen.getByTestId("org-page-broken")).toHaveTextContent("Organization data changed");
+    expect(recheck).toHaveBeenCalledTimes(1);
+  });
+
+  // @covers FR-01.71
+  it("keeps confirmed data visible on a refresh failure and lets the operator retry", () => {
+    const refetch = vi.fn();
+    mockedPresence.mockReturnValue("broken");
+    mockedChart.mockReturnValue(chartQuery({ data: CHART, error: new Error("Refresh failed"), refetch }));
+    mockedRoster.mockReturnValue(rosterQuery({ data: { leads: [LEAD] }, refetch }));
+    mockedThreads.mockReturnValue(threadsQuery());
+    renderPage();
+    expect(screen.getByTestId("org-chart")).toBeVisible();
+    expect(screen.getByTestId("lead-card")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(refetch).toHaveBeenCalledTimes(2);
+  });
+
   // @covers FR-01.73
   it("offers to create the first assistant after local prerequisites are confirmed", async () => {
     mockedPresence.mockReturnValue("absent");
     mockedChart.mockReturnValue(chartQuery());
-    mockedRoster.mockReturnValue(rosterQuery());
+    mockedRoster.mockReturnValue(rosterQuery({ error: new ApiError("leadwright_absent", 404, {}) }));
     vi.stubGlobal("fetch", vi.fn(async (url: string) => ({ ok: true, status: 200, json: async () => url.endsWith("/onboarding")
       ? { setup: "ready", findings: [], canSetup: true, projects: [] } : url.endsWith("/claude-trust") ? { state: "needed" } : { availability: "cli_ready", reason: null } })));
     try {
@@ -157,11 +188,11 @@ describe("OrgPage — presence-state branches", () => {
   });
 
   // @covers FR-01.71
-  it.each([Response.json({ availability: "absent", reason: null }), new Response(null, { status: 503 })])(
+  it.each([Response.json({ availability: "absent", reason: null }), Response.json({ availability: "broken", reason: "leadwright_state_invalid" }), new Response(null, { status: 503 })])(
     "keeps the shared profile accessible and lets the operator recheck unavailable creation (%s)", async (unavailable) => {
     mockedPresence.mockReturnValue("absent");
     mockedChart.mockReturnValue(chartQuery());
-    mockedRoster.mockReturnValue(rosterQuery());
+    mockedRoster.mockReturnValue(rosterQuery({ error: new ApiError("leadwright_absent", 404, {}) }));
     let reads = 0;
     vi.stubGlobal("fetch", vi.fn(async (url: string) => url.endsWith("/onboarding")
       ? Response.json({ setup: "ready", findings: [], canSetup: true, projects: [] })
@@ -171,6 +202,7 @@ describe("OrgPage — presence-state branches", () => {
       renderPage();
       expect(await screen.findByText(/Assistant creation is unavailable/)).toBeVisible();
       expect(screen.queryByRole("link", { name: "Create assistant" })).toBeNull();
+      expect(screen.queryByRole("heading", { name: "Create your first assistant" })).toBeNull();
       expect(screen.getByRole("button", { name: "Set up shared profile" })).toBeVisible();
       fireEvent.click(screen.getByRole("button", { name: "Check again" }));
       expect(await screen.findByRole("link", { name: "Create assistant" })).toBeVisible();

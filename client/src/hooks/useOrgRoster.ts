@@ -12,12 +12,13 @@ import { fetchLeadsRoster, LEADS_USAGE_REFRESH_INTERVAL_MS } from "../lib/orgApi
 export const ORG_ROSTER_QUERY_KEY = ["org", "leads-roster"] as const;
 const QUERY_KEY = ORG_ROSTER_QUERY_KEY;
 
-export function useOrgRoster() {
+export function useOrgRoster(recheckOnFocus = false) {
   return useQuery({
     queryKey: QUERY_KEY,
     queryFn: fetchLeadsRoster,
     staleTime: LEADS_USAGE_REFRESH_INTERVAL_MS,
     refetchInterval: LEADS_USAGE_REFRESH_INTERVAL_MS,
     refetchIntervalInBackground: false,
+    refetchOnWindowFocus: recheckOnFocus,
   });
 }
