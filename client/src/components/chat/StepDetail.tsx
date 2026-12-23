@@ -19,16 +19,17 @@ export function descriptionOf(item: Pick<ToolItem, "name" | "input">): string {
   const field = inputField(item.name);
   const main = field ? item.input[field] : undefined;
   const text = item.input.description;
-  return field !== "description" && typeof main === "string" && main !== "" && typeof text === "string" && text.trim() !== "" ? text : "";
+  return field !== "description" && typeof main === "string" && typeof text === "string" && text.trim() !== "" ? text : "";
 }
 
 /** What was run or read, in full: the tool's own target first (the command, the path), then every other input. */
 export function inputText(item: Pick<ToolItem, "name" | "input">): string {
   const field = inputField(item.name);
   const main = field ? item.input[field] : undefined;
-  if (typeof main !== "string" || main === "") return Object.keys(item.input).length === 0 ? "" : asText(item.input);
+  // An empty command beside a description falls through: the description has its own line and is not repeated here.
+  if (typeof main !== "string" || (main === "" && descriptionOf(item) === "")) return Object.keys(item.input).length === 0 ? "" : asText(item.input);
   const rest = Object.entries(item.input).filter(([k]) => k !== field && !(k === "description" && descriptionOf(item) !== "")).map(([k, v]) => `${k}: ${asText(v)}`);
-  return rest.length === 0 ? main : `${main}\n\n${rest.join("\n")}`;
+  return [main, rest.join("\n")].filter(Boolean).join("\n\n");
 }
 
 /** The notes about what is missing or cut; a released result has its own instead of the cut note. */

@@ -108,6 +108,14 @@ describe("a command step's description (D)", () => {
   });
 
   // @covers FR-01.86
+  it("stays its own line when the command is empty, and is not inside the input block", () => {
+    detail(tool("Bash", { command: "", description: "Run the tests" }));
+    expect(screen.getByTestId("chat-step-description")).toHaveTextContent("Run the tests");
+    expect(screen.queryByTestId("chat-step-input")).toBeNull();
+    expect(inputText(tool("Bash", { command: "", description: "Run the tests", timeout: 5 }))).toBe("timeout: 5");
+  });
+
+  // @covers FR-01.86
   it("leaves agents, unknown tools and a value that is not text as they are", () => {
     expect(inputText(tool("Agent", { description: "Check", prompt: "p" }))).toBe("Check\n\nprompt: p");
     expect(inputText(tool("mcp__x__y", { description: "d" }))).toBe('{\n  "description": "d"\n}');
