@@ -148,6 +148,7 @@ test.describe("V9 - mobile + accessibility (phone)", () => {
       return [-21, 21].map((dy) => el.contains(document.elementFromPoint(x, y + dy)));
     });
     expect(hit, "a tap 21px above and below the centre of the pill reaches it").toEqual([true, true]);
+    expect(await chip.evaluate((el) => parseFloat(getComputedStyle(el, "::after").height)), "the hit area's height").toBeGreaterThanOrEqual(44);
     await chip.focus(); // focus() then Shift+Tab / Tab puts the browser in keyboard (:focus-visible) mode
     await page.keyboard.press("Shift+Tab");
     await page.keyboard.press("Tab");

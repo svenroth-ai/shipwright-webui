@@ -24,9 +24,11 @@ const open = async (page: Page, taskId: string) => {
 /** The task's session file as a killed process leaves it: one message, written now. Only in the harness's temp home. */
 async function seedUnanswered(request: APIRequestContext, taskId: string) {
   assertHomeIsUnderTemp(undefined, undefined, "a seeded session file");
-  const body = (await (await request.get(`/api/external/tasks/${taskId}`)).json()) as { task?: { cwd: string; sessionUuid: string }; cwd: string; sessionUuid: string };
+  const body = (await (await request.get(`/api/external/tasks/${taskId}`)).json()) as { task?: { cwd?: string; sessionUuid?: string }; cwd?: string; sessionUuid?: string };
   const task = body.task ?? body;
-  const dir = path.join(os.homedir(), ".claude", "projects", (await fs.realpath(task.cwd)).replace(/[^A-Za-z0-9]/g, "-"));
+  expect(task.cwd, "the task's folder").toBeTruthy();
+  expect(task.sessionUuid, "the task's session id").toBeTruthy();
+  const dir = path.join(os.homedir(), ".claude", "projects", (await fs.realpath(task.cwd!)).replace(/[^A-Za-z0-9]/g, "-"));
   await fs.mkdir(dir, { recursive: true });
   const line = { type: "user", sessionId: task.sessionUuid, timestamp: new Date().toISOString(), message: { role: "user", content: "cut off by a restart" } };
   await fs.writeFile(path.join(dir, `${task.sessionUuid}.jsonl`), `${JSON.stringify(line)}\n`, "utf8");

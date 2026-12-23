@@ -20,10 +20,37 @@ const knob = (sw: Locator) => sw.evaluate((el) => {
   return { left, top, right: track.width - left - parseFloat(s.width), bottom: track.height - top - parseFloat(s.height) };
 });
 
+/**
+ * On a touch device the finger gets 44 x 44 px: from the switch's own ::after (a row of the info panel) or from the
+ * label row that toggles it (Settings). Measured on the carrier, then probed 21 px from the switch's centre.
+ */
+async function expectTouchTarget(sw: Locator, name: string) {
+  if (!(await sw.evaluate(() => matchMedia("(pointer: coarse)").matches))) return;
+  await sw.scrollIntoViewIfNeeded();
+  const t = await sw.evaluate((el: HTMLInputElement) => {
+    const after = getComputedStyle(el, "::after");
+    const label = el.closest("label") ?? el.labels?.[0] ?? null;
+    const own = after.content !== "none" && after.position === "absolute";
+    const box = label?.getBoundingClientRect();
+    const size = own ? [parseFloat(after.width), parseFloat(after.height)] : [box?.width ?? 0, box?.height ?? 0];
+    const r = el.getBoundingClientRect();
+    const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
+    const missed = ([[-21, 0], [21, 0], [0, -21], [0, 21]] as const).filter(([dx, dy]) => {
+      const hit = document.elementFromPoint(x + dx, y + dy);
+      return !(hit === el || (hit !== null && label?.contains(hit) === true));
+    });
+    return { carrier: own ? "::after" : "label", size, missed };
+  });
+  console.log(`touch target ${name}: ${t.carrier} ${t.size.join(" x ")}`);
+  for (const side of t.size) expect(side, `${name}: 44 px on the ${t.carrier}`).toBeGreaterThanOrEqual(44);
+  expect(t.missed, `${name}: probes 21 px from the centre`).toEqual([]);
+}
+
 /** Off: inside, mid height, at the left end. On: the mirror place at the right end. The switch is put back afterwards. */
 async function expectKnobInPlace(sw: Locator, name: string) {
   await expect(sw).toBeVisible({ timeout: 20_000 });
   await expect(sw).not.toBeChecked();
+  await expectTouchTarget(sw, name);
   const off = await knob(sw);
   await sw.click();
   await expect(sw).toBeChecked({ timeout: 20_000 });
