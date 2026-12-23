@@ -3,7 +3,7 @@
  * interrupted (FR-01.86): the manager hands the read its own child's exit, so the just written file is not another
  * Claude's. The clock never advances.
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { ChatManager } from "./chat-manager.js";
 import { harness, sendAs } from "./chat-test-deps.js";
@@ -27,5 +27,37 @@ describe("a chat stopped mid-turn", () => {
     await mgr.attachWhenReady("t1", (f) => frames.push(f));
     expect(frames[0]).toMatchObject({ type: "snapshot", meta: { interrupted: true } });
     mgr.killAll();
+  });
+});
+
+describe("a start without a message that begins before the file has been read", () => {
+  // @covers FR-01.86
+  it("keeps the earlier conversation for a page that opens later, and looks at the cut off turn again", async () => {
+    vi.useFakeTimers();
+    try {
+      const h = harness();
+      const body = [
+        { type: "user", message: { role: "user", content: "an earlier question" } },
+        { type: "assistant", message: { id: "m1", role: "assistant", content: [{ type: "tool_use", id: "tu1", name: "Read", input: {} }] } },
+      ].map((o) => JSON.stringify(o)).join("\n") + "\n";
+      h.deps.findSession = async () => ({ mtimeMs: 5, sizeBytes: body.length, path: "/x/s.jsonl" });
+      h.deps.readTail = async () => ({ bytes: Buffer.from(body), size: body.length });
+      let asked = 0; // the first answer takes a moment and says held, so the line has to come from the second look
+      h.deps.sessionHeld = () => (asked++ === 0 ? new Promise<boolean>((r) => setTimeout(() => r(true), 50)) : Promise.resolve(false));
+      const mgr = new ChatManager(h.deps);
+      mgr.remote.noteSetting(true);
+      const starting = mgr.startForRemote("t1");
+      await vi.advanceTimersByTimeAsync(60);
+      expect(await starting).toBe(true);
+      const frames: ChatServerFrame[] = [];
+      mgr.attach("t1", (f) => frames.push(f));
+      const first = frames[0] as { type: string; items: { kind: string }[] };
+      expect(first.type).toBe("snapshot");
+      expect(first.items.map((i) => i.kind)).toEqual(["user", "tool"]);
+      await vi.advanceTimersByTimeAsync(31_000);
+      expect(mgr.sessionOf("t1")!.meta().interrupted).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

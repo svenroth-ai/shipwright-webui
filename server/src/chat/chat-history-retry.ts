@@ -11,8 +11,9 @@
  *  - A page that attaches after a failed or absent read reads once more before its snapshot (normal limit). If a
  *    RETRY is in flight it waits for it at most the normal limit, then attaches with what is there; a retry that
  *    loads later replaces the seed and every attached page gets a fresh snapshot.
- *  - A start (AC-6) waits only for a read with the normal limit that is in flight, never for a retry or a timer:
- *    a retry's late result is dropped once a child exists. Simultaneous callers share one read (E-7).
+ *  - A start (AC-6) waits only for a read with the normal limit that is in flight, never for a retry or a timer. That
+ *    read still seeds a loaded conversation while the start is under way (no child exists before it ends); anything else late is dropped
+ *    once a child exists or is being started. Simultaneous callers share one read (E-7).
  *  - `stop` clears the timer: a discarded entry is never revived.
  *  - A cut off turn in a file that may still be written is looked at again later (chat-history-rejudge.ts).
  */
@@ -49,6 +50,8 @@ export class HistorySeeder {
     rejudgeTimers?: RejudgeTimers,
     /** The pid of this chat's own child, while it has one: it does not hold the session against its own chat. */
     private readonly ownPid: () => number | undefined = () => undefined,
+    /** A child exists, one only being started not counted. */
+    private readonly hasChild: () => boolean = spawned,
   ) {
     this.rejudge = new InterruptedRejudge(deps, { held: this.held, over: () => session.turnSeen, interrupted: () => session.markInterrupted() }, rejudgeTimers);
   }
@@ -94,14 +97,14 @@ export class HistorySeeder {
     this.timer = null;
   }
 
-  private mayRead(): boolean { return !this.stopped && this.state !== "loaded" && !this.spawned() && !this.session.hasLiveItem; }
+  private mayRead(busy = this.spawned): boolean { return !this.stopped && this.state !== "loaded" && !busy() && !this.session.hasLiveItem; }
 
   private read(limitMs: number, retry: boolean): Promise<void> {
     if (this.inflight) return this.inflight;
     if (this.uuid === undefined) { this.state = "absent"; return Promise.resolve(); }
     const p: Promise<void> = loadHistory(this.deps, this.uuid, limitMs, this.lastOwn, this.held).then((r) => {
       if (this.inflight === p) { this.inflight = null; this.retrying = false; }
-      if (!this.mayRead()) return;
+      if (!this.mayRead(!retry && r.status === "loaded" ? this.hasChild : this.spawned)) return; // a start waits for a normal read: it has no child yet
       const was = this.state;
       this.state = r.status;
       if (r.status === "loaded") {
