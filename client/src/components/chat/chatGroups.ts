@@ -26,7 +26,9 @@ export function buildFeed(items: ChatItem[]): FeedRow[] {
   const close = (): void => { group = null; };
   for (const item of items) {
     switch (item.kind) {
-      case "user": close(); rows.push({ type: "user", key: item.id, item }); break;
+      case "user":
+        if (item.takenBack === "hidden") break; // taken back: it never ran
+        close(); rows.push({ type: "user", key: item.id, item }); break;
       case "assistant_text":
         if (item.text === "" && !item.done) break; // an empty block that has not started yet
         close(); rows.push({ type: "text", key: item.id, item }); break;

@@ -18,7 +18,7 @@ export function liveStep(items: ChatItem[], activity: string | null | undefined,
     const i = items[n]!;
     if (i.kind === "tool" && i.status === "running" && i.task === undefined && !CARD_TOOLS.has(i.name)) return liveToolLine(i); // a running tool wins over any thinking
     if (i.kind === "thinking" && !i.done) thinking = true;
-    if (i.kind === "user" && i.queued !== true && i.remote !== true) break; // nothing earlier than the message this turn answers (a queued or remote one does not start it)
+    if (i.kind === "user" && i.queued !== true && i.remote !== true && i.takenBack === undefined) break; // nothing earlier than the message this turn answers (a queued or remote one does not start it)
   }
   if (thinking) return "Thinking";
   return activity ? activity : "Working";
@@ -29,7 +29,7 @@ export function waitsForCard(items: ChatItem[]): boolean {
   for (let n = items.length - 1; n >= 0; n--) {
     const i = items[n]!;
     if ((i.kind === "question" || i.kind === "plan") && i.state === "pending") return true;
-    if (i.kind === "user" && i.queued !== true && i.remote !== true) return false;
+    if (i.kind === "user" && i.queued !== true && i.remote !== true && i.takenBack === undefined) return false;
   }
   return false;
 }
