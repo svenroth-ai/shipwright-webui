@@ -215,6 +215,10 @@ An approver on **Proposes** can recommend approving or rejecting an output. The 
 
 Update WebUI first so it can read the new Inbox entries. Then update Leadwright before using rejection recommendations or the separate trust control. An older Leadwright lets the configured approver reject directly.
 
+## Read the API estimate
+
+The assistant card estimates usage in USD at API list prices. Your invoice depends on your plan. Current Leadwright windows count available subagent transcripts. Older reports may omit them. Calls without a known rate use the highest configured rate for each token class and are flagged on the card.
+
 ## Read the skill overview
 
 On the assistant page, **Its job** shows the assigned skill’s purpose and
