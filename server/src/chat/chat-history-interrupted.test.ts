@@ -15,6 +15,35 @@ const tool = (id: string) => ({ type: "tool_use", id, name: "Read", input: { fil
 const result = (id: string) => user([{ type: "tool_result", tool_use_id: id, content: "ok" }]);
 const cut = (raw: unknown[], opts: HistoryOptions = {}) => mapHistory(raw.map((value, at) => ({ at, value })), opts).interrupted;
 
+const said = (id: string, content: unknown[], stop_reason: string | null = null) => ({ type: "assistant", message: { id, role: "assistant", content, stop_reason } });
+const thought = { type: "thinking", thinking: "hm" };
+
+describe("Claude going on after it ended a turn, without a message of the user", () => {
+  const ended = [user("q"), said("m1", [text("done")], "end_turn")];
+  const notification = user("<task-notification>a task is done</task-notification>");
+  const meta = user("a note of the CLI", { isMeta: true });
+
+  // @covers FR-01.86
+  it("is a cut off step, whatever woke it", () => {
+    for (const wake of [notification, meta]) {
+      expect(cut([...ended, wake, said("m2", [tool("a")], "tool_use")])).toBe(true);
+      expect(cut([...ended, wake, said("m2", [text("looking")]), said("m2", [tool("a")])])).toBe(true);
+      expect(cut([...ended, wake, said("m2", [tool("a")]), result("a")])).toBe(true);
+    }
+  });
+
+  // @covers FR-01.86
+  it("is cut off with only thinking so far", () => {
+    for (const wake of [notification, meta]) expect(cut([...ended, wake, said("m2", [thought])])).toBe(true);
+  });
+
+  // @covers FR-01.86
+  it("is finished when that turn ended too, one line per block", () => {
+    expect(cut([...ended, notification, said("m2", [thought]), said("m2", [text("noted")], "end_turn")])).toBe(false);
+    expect(cut([user("q"), said("m1", [text("done")], "end_turn"), said("m1", [thought])])).toBe(false); // the same message
+  });
+});
+
 describe("a cut off last turn", () => {
   // @covers FR-01.86
   it("is a message nothing answered, with or without thinking behind it", () => {
