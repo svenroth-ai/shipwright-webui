@@ -1,0 +1,131 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-22-chat-stays-reachable",
+    "date": "2026-12-22",
+    "unit": {
+      "status": "passed",
+      "passed": 836,
+      "skipped": 2,
+      "total": 838
+    },
+    "integration": {
+      "status": "not_run"
+    },
+    "pgtap": {
+      "status": "not_run"
+    },
+    "e2e": {
+      "status": "partial",
+      "passed": 79,
+      "skipped": 3,
+      "total": 82
+    },
+    "design_fidelity": {
+      "status": "not_run"
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "Chats with a running process and Remote Control on connect again by themselves after a restart, without a message, and show as resting; a chat that had ended or had Remote Control off does not start",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-restart-reconnect.test.ts, server/src/chat/chat-live-record.test.ts, client/e2e/flows/chat-restart-reconnect.spec.ts (PASSED)"
+        },
+        {
+          "behavior": "At most two chats start at the same time, no other chat is stopped, a chat that cannot start is left out without a retry",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-restart-reconnect.test.ts, server/src/chat/chat-reconnect-safety.test.ts (PASSED)"
+        },
+        {
+          "behavior": "A chat's own Remote Control choice, on or off, survives the restart; restoring a choice starts no process",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-live-record.test.ts, server/src/chat/chat-reconnect-repair.test.ts (PASSED)"
+        },
+        {
+          "behavior": "A chat without an open view is ended after 24 hours without activity, not before; the environment override still applies",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-idle-and-version.test.ts (PASSED)"
+        },
+        {
+          "behavior": "The server log holds one line for a chat's start with its cause and one for its end with its reason, never message text or the Remote Control address",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-lifecycle-log.test.ts, server/src/chat/chat-reconnect-safety.test.ts (PASSED)"
+        },
+        {
+          "behavior": "A newer Claude Code than the tested one starts with one quiet line naming both versions; the tested version shows nothing; an older one keeps the warning",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-idle-and-version.test.ts (PASSED)"
+        },
+        {
+          "behavior": "The unattended start is refused while a live process holds the session id (registration with matching process start time); unknown formats count as held",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-reconnect-holder.test.ts, server/src/core/session-info/session-holder.test.ts, server/src/core/process-start-time.test.ts, server/src/chat/chat-remote-start.registered.test.ts (PASSED)"
+        },
+        {
+          "behavior": "Loop guard: three rounds in ten minutes skip the next reconnect once, entries are kept and age by their own time; nothing starts when the round could not be written",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-reconnect-ageing.test.ts, server/src/chat/chat-reconnect-review.test.ts (PASSED)"
+        },
+        {
+          "behavior": "Recorded permission mode and model are restored only for a chat that reconnects; a dropped chat starts in the Settings default",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-reconnect-review.test.ts, server/src/chat/chat-reconnect-repair.test.ts (PASSED)"
+        },
+        {
+          "behavior": "An unreadable record is set aside and nothing starts; a failed write is retried with back-off and flushed at shutdown",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-reconnect-repair.test.ts, server/src/chat/chat-live-record.test.ts (PASSED)"
+        },
+        {
+          "behavior": "Composition of record, manager and reconnect across a real server restart in the isolated stack",
+          "disposition": "tested",
+          "category": "integration",
+          "evidence": "client/e2e/flows/chat-restart-reconnect.spec.ts (PASSED)"
+        },
+        {
+          "behavior": "Settings help text says that running chats come back after a restart",
+          "disposition": "tested",
+          "evidence": "client/src/components/settings/TaskViewSettingRows.test.tsx (PASSED)"
+        },
+        {
+          "behavior": "The Claude app lists a chat again after the Command Center restarted",
+          "disposition": "untestable",
+          "reason_code": "requires-external-nondeterministic-service",
+          "reason": "decided by the claude.ai relay and the Claude app; needs the operator's phone"
+        },
+        {
+          "behavior": "Registration file's start time equals the process start time on the installed Claude Code",
+          "disposition": "untestable",
+          "reason_code": "covered-by-existing-test",
+          "reason": "server/src/chat/chat-cli-contract.live.test.ts step 1b runs only in the live suite against the real CLI, not in F0 or CI"
+        }
+      ],
+      "counts": {
+        "testable": 12,
+        "tested": 12,
+        "untestable": 2,
+        "untested_testable": 0
+      }
+    },
+    "surface_verification": {
+      "surface": "web",
+      "runner": "npm.cmd --prefix client run test:e2e:chromium -- e2e/flows/chat-",
+      "exit_code": 0,
+      "tests_run": 79,
+      "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\chat-stays-reachable\\.shipwright\\runs\\iterate-2026-12-22-chat-stays-reachable\\surface_verification.log",
+      "timestamp": "2026-12-22T21:13:49.025Z",
+      "attempts": 1
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-22-chat-stays-reachable",
+    "commit": "fb3d1a89ddd3c0ce31476ee7ea2a9bdeb15f830c",
+    "dirty": false,
+    "base": null,
+    "release": null
+  }
+}

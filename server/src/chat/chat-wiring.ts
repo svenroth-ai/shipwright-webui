@@ -29,8 +29,10 @@ import { chooseCli } from "./chat-cli.js";
 import { realCwdOf } from "./chat-checks.js";
 import type { ChatDeps } from "./chat-deps.js";
 import { chatMaxProcesses, DEFAULT_CHAT_IDLE_TIMEOUT_MS } from "./chat-limits.js";
+import { ChatLiveRecord, liveRecordFile } from "./chat-live-record.js";
 import { ChatManager } from "./chat-manager.js";
 import { realSpawn } from "./chat-process.js";
+import { planReconnect } from "./chat-restart-reconnect.js";
 import { installChatRuntime } from "./chat-registry.js";
 import { createChatGuard, createChatOriginVerdict } from "./chat-guard.js";
 import { createChatRoutes } from "./routes.js";
@@ -56,7 +58,7 @@ export function idleLimitMs(env: NodeJS.ProcessEnv): number {
   return Number.isFinite(n) && n > 0 ? n : DEFAULT_CHAT_IDLE_TIMEOUT_MS;
 }
 
-export function wireChat(w: ChatWiringDeps): ChatManager {
+export function wireChat(w: ChatWiringDeps): ChatManager & { reconnectAfterRestart(): Promise<void>; flushRecord(limitMs: number): Promise<unknown> } {
   const env = w.env ?? process.env;
   // Every read of the setting by the chat side also notes it for the pty create gate, which needs it synchronously (R-16).
   let remoteStore: { noteSetting(on: boolean): void } | undefined; // the manager's, once built
@@ -91,6 +93,9 @@ export function wireChat(w: ChatWiringDeps): ChatManager {
   };
   const manager = new ChatManager(deps);
   remoteStore = manager.remote;
+  const record = new ChatLiveRecord(liveRecordFile(w.config.registryDir, w.config.port));
+  const reconnectAfterRestart = planReconnect(manager, record, deps, readSettings); // read before any request; run once the server listens
+  const flushRecord = (limitMs: number) => manager.lifecycle.flush(limitMs); // the server's shutdown waits for it
   void readSettings().catch(() => undefined); // primed at boot (the gate's setting and the store's); a read that failed once is repaired by the next successful one
   const setting = async () => (await readSettings()).taskView;
   const audit = sharedOperatorRouteAudit(w.config.registryDir);
@@ -114,5 +119,5 @@ export function wireChat(w: ChatWiringDeps): ChatManager {
   })(w.app);
   // A hard exit kills the children too (the server's own `exit` handler path); idempotent with an earlier killAll.
   process.on("exit", () => manager.killAll());
-  return manager;
+  return Object.assign(manager, { reconnectAfterRestart, flushRecord });
 }

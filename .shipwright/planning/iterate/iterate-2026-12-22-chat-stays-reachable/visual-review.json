@@ -1,0 +1,72 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-22-chat-stays-reachable",
+    "revision": "5c081ae0ba4f47a3729e35bfe3dfa17d5225f25d0299c2d12539a71d823a4664",
+    "screens": [
+      {
+        "id": "settings-remote-help",
+        "route": "/settings/terminal",
+        "state": "Settings, Terminal page in chat view: the Remote Control switch with its help text, which now says that chats come back after a restart",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "d3ea67fa3aedf1bddb5c47a5a3d4a15e3f974d9ad2bb082bd1676d50939fa64c",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "1fc6d643c578ea3a544da808e1dfb8138a7c38e4766207b0e9e0f193fb093cc2",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "chat-info-line",
+        "route": "/tasks/11111111-1111-4111-8111-111111111106",
+        "state": "a chat feed with an info-level line (Conversation compacted): the same element and level the new line for a newer Claude Code uses; that line itself cannot appear in the isolated stack because the stand-in CLI carries no version",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "63c5ac2f1543d6e24a733891d041c4969f89195e7e37f9fc84019daf1608f6bd",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "559994f17601b804a8520e74a705157a3a2628cf073630114c597e90a2a596d0",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "92770435e159fd5b02d6fe27bf5285d6d5dc96c28d4346dbdafcef05a1fd720a",
+    "verdict": "approve",
+    "scope": "Covers both visible changes: Settings help (R-8) and the chat info line (R-7). Limit: the newer-CLI line itself is not pictured; chooseCli gives the stand-in version null. 'Conversation compacted' stands in: same element and info level. The real line is longer, so its wrapping is judged from CSS only (block, overflow-wrap: anywhere). Optional: info and warn share one style in the feed, so only the wording is quieter.",
+    "screens": {
+      "settings-remote-help": {
+        "desktop": {
+          "layout": "The help text wraps to five lines inside the Terminal card under the Remote Control row; dividers and spacing stay even, with no clipping or horizontal overflow.",
+          "usability": "The text is legible, muted 13px on white, and states the return after a restart, the half-minute wait and the interrupted answer. The switch is visible at the right of its row, on, and close to its help."
+        },
+        "phone": {
+          "layout": "The help text wraps to eleven lines within the card at 390px, with no clipping or horizontal overflow. Rows below move down; the Appearance row continues under the bottom bar as normal page scroll.",
+          "usability": "Long but legible, and complete in the first view. The Remote Control switch sits above the text, fully visible and within reach; the back button and bottom navigation stay visible."
+        }
+      },
+      "chat-info-line": {
+        "desktop": {
+          "layout": "The info line is a dashed, rounded box across the chat column, below the user's message, with even padding, no clipping and no overflow. The three panes stay intact.",
+          "usability": "Muted grey text on the dark feed is readable and reads as information, not as an alarm. The message field and send button stay visible at the bottom; send is dimmed because the field is empty."
+        },
+        "phone": {
+          "layout": "The info line fills the feed width inside the side margins, with no clipping or horizontal overflow. It appears twice because /compact is in the feed twice; spacing between entries is consistent.",
+          "usability": "The line is legible and quiet at 390px. Tabs, message field, mode chips and send button are all visible and reachable; there is ample room for a longer line to wrap."
+        }
+      }
+    }
+  }
+}

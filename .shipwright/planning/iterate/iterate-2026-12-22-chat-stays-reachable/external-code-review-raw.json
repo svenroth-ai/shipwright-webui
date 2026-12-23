@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "openai": {
+      "feedback": "- **Category** security  \n  **Severity** high  \n  **File** `server/src/chat/chat-restart-reconnect.ts:95`  \n  **Finding** On platforms where registration timestamps aren\u2019t comparable, the reconnect treats a live registration as stale if its PID matches the old child\u2019s PID and the process start time differs. That establishes PID reuse, but the new process could be Claude legitimately holding the same session. If its transcript has been quiet for 30 seconds, the reconnect can start a second process on that session.  \n  **Suggestion** Keep a matching live registration blocking unless its own timestamp or other process identity evidence proves it is stale. Add a regression test for a live Claude process that reuses the old PID and registers the same session.\n\n- **Category** bug  \n  **Severity** medium  \n  **File** `server/src/chat/chat-restart-reconnect.ts:144`  \n  **Finding** Boot restores mode and model for every recorded chat, including expired entries and entries with Remote Control off. Dropping those candidates removes the disk entry but leaves the restored values in memory. A later manual message can therefore start Claude with a previous permission mode or model after the candidate was discarded, overriding the current Settings default.  \n  **Suggestion** Restore mode and model only for eligible reconnect candidates, and clear the staged values when a candidate is dropped. Keep Remote Control choice restoration independent, as R-3 requires.\n\n- **Category** bug  \n  **Severity** medium  \n  **File** `server/src/chat/chat-restart-reconnect.ts:174`  \n  **Finding** The reconnect proceeds even if its round was never written to disk. `flush` can time out or return after another failed write, and the caller receives no success status. If a reconnecting child then takes down the server, the next boot can read the same round count and start that chat again, defeating the loop guard.  \n  **Suggestion** Require a successful durable write of the round before starting unattended children. If the write fails or times out, log the skip and retain the candidates.\n\n- **Category** spec  \n  **Severity** medium  \n  **File** `server/src/index.ts:918`  \n  **Finding** The diff adds the unattended startup path and updates Settings help, but omits the required architecture update and the rule 1 and DO-NOT #5 updates to `regression_guards.md`.  \n  **Suggestion** Update both documents to describe the new start path and its bounds: running at shutdown, Remote Control wanted, and at most two concurrent starts.\n\n**Overall assessment \u2014 ship-with-fixes.** The shared start path is appropriate, but the live-session check and crash-loop guard need fixes before unattended reconnect ships. This was a static review of the supplied diff. The workspace command was blocked, so I did not run tests.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    },
+    "glm": {
+      "feedback": "## Findings\n\n- Category: spec \u00b7 Severity: medium\n  File: (diff scope \u2014 absent)\n  Finding: R-8 requires regression-guard notes for rule 1 / DO-NOT #5 in `regression_guards.md` and an architecture update. Neither file appears in the diff; only the Settings help text (client/\u2026/TaskViewSettingRows.tsx) and its test were changed. The guard note for \"a third start without a message\" and its bound is an explicit acceptance criterion of this iterate.\n  Suggestion: Add the `regression_guards.md` section (reconnect at start: only chats alive at shutdown, wish on, two at a time, loop guard) and the architecture-doc update before merging.\n\n- Category: bug \u00b7 Severity: low\n  File: server/src/chat/chat-lifecycle.ts (flush, ~line 160)\n  Finding: When no record is attached (`this.record === null`), `flush` still races against the full `limitMs` timeout because `Promise.race` receives only the timer promise. Callers that never wired a record (unit tests, any manager used outside `wireChat`/`planReconnect`) block for the whole limit on every flush.\n  Suggestion: Return immediately when `this.record` is null: `if (!this.record) return;` before the race.\n\n- Category: edge-case \u00b7 Severity: low\n  File: server/src/index.ts:918 and server/src/chat/chat-restart-reconnect.ts (returned run function)\n  Finding: `void chat.reconnectAfterRestart()` has no `.catch`. `record.release()` runs first, so the held-record hazard is mostly covered, but any later throw inside the run body (e.g., an unexpected error in `wishesChanged` or the reconnect queue) becomes an unhandled rejection with no log line, and remaining queued chats are silently never tried.\n  Suggestion: Attach a `.catch` that logs a single line (code only, per R-6 hygiene) so a partial failure is visible.\n\n- Category: edge-case \u00b7 Severity: low\n  File: server/src/chat/chat-restart-reconnect.ts (untilQuiet)\n  Finding: The quiet-wait loop adds `left` (which includes `QUIET_MARGIN_MS`) to `waited` but never re-reads below the cap; a session file that keeps being touched by an orphan process makes each iteration sleep the full `SESSION_BUSY_MS + margin`, so the loop exits only via the 3-minute cap \u2014 the \"given up\" path in the repair test depends on the injected `sleep`, and the real path can spend the full cap sleeping in large chunks before one final check. Functionally bounded, but the first sleep after a fresh write is always the full busy window even when the file goes quiet earlier.\n  Suggestion: Cap each individual sleep (e.g., poll in \u22641 s steps) so a file that quiets down mid-wait is noticed promptly; behavior stays within the spec's \"at most a few minutes\".\n\n## Notes on what I checked and found sound\n\n- The record's lifecycle semantics match R-1/R-1a precisely: server-made ends remove immediately, self-exits get the 5 s grace, `close()` on `killAll` freezes the record, and the entry-vs-process-instance guard (`live.get(taskId)?.proc === proc`) prevents a late exit or a late `processStart` patch from clobbering a newer process's entry.\n- The holder/stale-pid logic is conservative in the right direction: unknown registration formats or unreadable start times count as \"held\", so the reconnect never resumes beside a possibly-live process (verified against the matrix in `chat-reconnect-holder.test.ts`).\n- The reconnect log is allowlisted reason codes only; the secret/address non-leak tests (`chat-reconnect-safety`, `chat-lifecycle-log`) genuinely feed secrets and a Remote Control address through spawn errors, stderr and the remote_control response and assert they never appear in the log.\n- The tests would catch a broken implementation: the round-trip/torn-file tests, the two-at-a-time concurrency test with an unanswered `initialize`, the loop-guard \"skip once, keep entries\" test, and the ageing test (t1 refreshed by heartbeat while t2's `aliveAt` stays stale) all pin observable behavior, not just call counts.\n- The `finishStart` reordering (`session.end` before `ports.kill`) and the `holds` counter on entries are correct fixes for the races they target and are regression-tested.\n\nOverall: a thorough, well-guarded implementation of R-1 through R-7; the only concrete gap is the missing R-8 documentation, plus minor hardening items.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "openrouter",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "code",
+  "capture": {
+    "run_id": "iterate-2026-12-22-chat-stays-reachable",
+    "at": "2026-12-22T20:12:31.251175+00:00"
+  },
+  "verdicts": {
+    "openai": "revise",
+    "glm": "revise"
+  },
+  "statuses": {
+    "openai": "success",
+    "glm": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=revise, openai=revise"
+  }
+}

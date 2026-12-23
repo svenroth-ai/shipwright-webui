@@ -48,6 +48,10 @@ export class LiveChild {
     });
   }
 
+  get pid(): number | undefined {
+    return this.child.pid;
+  }
+
   send(line: string): void {
     this.child.stdin.write(line);
   }

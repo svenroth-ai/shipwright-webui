@@ -71,6 +71,10 @@ describe("TaskViewSettingRows (E-17, E-20)", () => {
     const help = screen.getByTestId("settings-chat-remote-help");
     expect(help).toHaveTextContent(/chats that are running now/);
     expect(help).toHaveTextContent(/chats you switched by hand/);
+    expect(help).toHaveTextContent(/running with Remote Control on connect again by themselves/);
+    expect(help).toHaveTextContent(/about half a minute/);
+    expect(help).toHaveTextContent(/answer that was running at the restart does not continue/);
+    expect(help).toHaveTextContent(/24 hours start again with each restart/);
     fireEvent.click(toggle);
     await waitFor(() => expect(puts).toEqual([{ chatRemoteControl: true }]));
     await waitFor(() => expect(screen.getByTestId("settings-chat-remote-switch")).toBeChecked());

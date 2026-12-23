@@ -30,6 +30,8 @@ export interface Entry {
   history: HistorySeeder;
   /** Set while the process was started WITHOUT a message for Remote Control: the user-message count when that start finished (null while it is under way). */
   remoteStart?: { baseline: number | null };
+  /** Starts still checking before they register themselves: the entry is not dropped as idle meanwhile. */
+  holds?: number;
   /** Sends that wait for the process (joined to a start, not yet in the session's items): the user is using the chat. */
   pendingSends?: number;
 }

@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "1. **The question, answered in one sentence.** Yes \u2014 a durable record of running chats plus a bounded restart reconnect (option A) is the right mechanism; B is unsafe, C is a service for a file, D leaves the actual failure unaddressed.\n\n2. **The smallest thing that would do.** Exactly what A proposes: one JSON file written by the existing chat manager at the moments it already handles (start, wish change, end), read once at server start, entries dropped on first failure, no retry loop. The record is not a new gate or workflow \u2014 it is state the chat manager already has in memory, made durable. The other pieces (24h idle, lifecycle log lines, version notice) are parameter changes and log lines on existing paths, not standing mechanisms.\n\n3. **What it costs to keep.** Every future change to the chat lifecycle (new end reason, new way to start a process, changes to Remote Control) must remember to keep the record in sync \u2014 an out-of-sync record means a chat either doesn't come back or comes back that shouldn't. That obligation lives in one place (the chat manager) which is the right place for it.\n\n4. **What it forecloses.** Largely none. Option C (external PTY host) would become slightly harder to retrofit later, but the record format is agnostic to it \u2014 a host that keeps processes alive would simply read \"the record was drained\" and skip. Not a blocker.\n\n5. **Findings.**\n\n- Category: proportionality\n- Severity: low\n- Finding: The record's correctness depends on every end path remembering to remove its entry; a missed path produces a stale entry that starts a chat on next boot that the user didn't expect.\n- Suggestion: Conflate \"remove on end\" with the existing single choke point where process exit is handled (the reason enum already exists there), so there is no per-end-reason work; if the end choke point already logs the reason (R-6), write the record in the same function.\n\n- Category: ownership\n- Severity: low\n- Finding: The crash-loop risk (server restarts repeatedly, chats restart each time, hooks run each time) is mitigated only by the drop-on-failure rule; a chat that starts fine but the server then crashes again restarts indefinitely with no notice.\n- Suggestion: Accept as-is, but log the reconnect start distinctly (R-6 already requires it) so an operator scanning the log can see a loop; no counter or backoff mechanism is warranted at this scale.\n\nNo other findings. The mechanism is small, one-purpose, has a defined owner (the chat manager), degrades safely (unreadable = empty), and the alternative without it (B) removes the \"alive at shutdown\" bound the operator himself set in D-1.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "**Should it exist?** Yes. Use a narrower version of A because automatic recovery needs to remember which chats were both running and opted into Remote Control when the server went down.\n\n**Smallest thing that would do.** Persist a set of eligible task IDs in Command Center data, with the explicit per-chat opt-in where it needs to be restored. Update membership as processes start or end and as the effective Remote Control wish changes. Read the set once at startup and use the existing `startForRemote` path.\n\n**What it costs to keep.** The chat manager owns durable membership. Future changes to process lifecycle or Remote Control preferences must keep that membership accurate.\n\n**What it forecloses.** Future changes to \u201cConnect now\u201d must account for unattended startup as a caller.\n\nCategory: simpler-alternative  \nSeverity: medium  \nFinding: Recording Remote Control\u2013off chats extends the durable lifecycle contract to sessions that startup immediately discards.  \nSuggestion: Persist only running chats whose effective Remote Control wish is on, and remove an entry when that wish turns off or the process ends during normal operation.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "architecture",
+  "capture": {
+    "run_id": "iterate-2026-12-22-chat-stays-reachable",
+    "at": "2026-12-22T18:58:41.302028+00:00"
+  },
+  "verdicts": {
+    "glm": "approve",
+    "openai": "revise"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=revise"
+  }
+}

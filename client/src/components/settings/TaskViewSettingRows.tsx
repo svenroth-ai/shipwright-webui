@@ -72,7 +72,7 @@ export function TaskViewSettingRows() {
             Remote Control for every chat
           </label>
           <span style={help} data-settings-help="settings-chat-remote-switch" data-testid="settings-chat-remote-help">
-            Makes every chat reachable from the Claude app on your phone. Switching it also changes chats that are running now and chats you switched by hand in their info panel. A chat can be switched on its own again afterwards. After a restart of the Command Center every chat follows this switch again.
+            Makes every chat reachable from the Claude app on your phone. Switching it also changes chats that are running now and chats you switched by hand in their info panel. A chat can be switched on its own again afterwards. After a restart of the Command Center, chats that were running with Remote Control on connect again by themselves, after about half a minute; an answer that was running at the restart does not continue, and the 24 hours start again with each restart. A chat you switched by hand keeps its choice.
           </span>
         </div>
       )}

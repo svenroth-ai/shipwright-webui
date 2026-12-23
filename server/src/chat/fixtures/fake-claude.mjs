@@ -19,6 +19,7 @@
 // (command_lifecycle queued and started, init, the user line with the announced uuid, a reply, the result, command_lifecycle completed).
 // `initialize` answers with a small fixed command list; it stays unanswered when the task title contains
 // "[no-commands]" or SHIPWRIGHT_CHAT_FAKE_NO_INITIALIZE=1 (the "no list" case).
+// On the isolated browser stack every start adds "<session> resume|new" to <home>/.claude/fake-claude-starts.log (which processes ran).
 // stdin EOF ends the process with code 0.
 import { createInterface } from "node:readline";
 import { appendFileSync, mkdirSync } from "node:fs";
@@ -43,6 +44,13 @@ function record(entry) {
     mkdirSync(dir, { recursive: true });
     appendFileSync(join(dir, `${sessionId}.jsonl`), `${JSON.stringify({ sessionId, ...entry })}\n`);
   } catch { /* the stand-in never fails a turn over its transcript */ }
+}
+
+if (process.env.SHIPWRIGHT_E2E_ISOLATED === "1") {
+  try {
+    mkdirSync(join(homedir(), ".claude"), { recursive: true });
+    appendFileSync(join(homedir(), ".claude", "fake-claude-starts.log"), `${sessionId} ${argv.includes("--resume") ? "resume" : "new"}\n`);
+  } catch { /* the trace is for the browser test only */ }
 }
 
 const out = (o) => process.stdout.write(`${JSON.stringify(o)}\n`);

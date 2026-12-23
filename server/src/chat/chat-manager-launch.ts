@@ -22,6 +22,8 @@ export interface LaunchPorts {
   onLine(e: Entry, line: string): void;
   onExit(e: Entry, info: { code: number | null; signal: NodeJS.Signals | null; stderrTail: string }): void;
   onFault(e: Entry, err: Error): void;
+  /** The child exists: called right after the spawn. */
+  started(e: Entry, spawned: { mode: ChatMode; model: string | null }): void;
 }
 
 /** Re-check the cancel flag, the task and the pty state right before the spawn (E-6), then spawn. */
@@ -35,12 +37,14 @@ export function launchChild(p: LaunchPorts, e: Entry, plan: StartPlan): void {
   if (current.state === "done") throw new ChatRefusal("task_done", "a closed task has no chat; reopen it first");
   if (pty.has(e.taskId) || pty.stoppingSince(e.taskId) !== null) throw new ChatRefusal("terminal_session_running");
   let proc: ChatProcess;
+  let spawned: { mode: ChatMode; model: string | null };
   try {
     const { dir, central } = deps.pastesDir(plan.task);
     if (central) mkdirSync(dir, { recursive: true });
     if (e.session.meta().model !== null && !survivesSpawn(e.session.meta().model!, e.session.st.models)) e.session.dropModel(); // O-6: a model the CLI no longer lists starts as the default, the message is not refused
     const meta = e.session.meta();
-    const argv = [...plan.cli.prefix, ...buildChatArgv({ task: plan.task, sessionExists: plan.sessionExists, mode: (meta.mode ?? plan.defaultMode ?? "default") as ChatMode, model: meta.model, extraAddDirs: central ? [dir] : [] })];
+    spawned = { mode: (meta.mode ?? plan.defaultMode ?? "default") as ChatMode, model: meta.model };
+    const argv = [...plan.cli.prefix, ...buildChatArgv({ task: plan.task, sessionExists: plan.sessionExists, ...spawned, extraAddDirs: central ? [dir] : [] })];
     proc = new ChatProcess(deps.spawn, plan.cli.file, argv, { cwd: plan.cwd, env: deps.env() }, {
       onLine: (line) => p.onLine(e, line),
       onOversize: (bytes) => e.session.noteUnknown("line over the size limit", `${bytes} bytes`),
@@ -51,6 +55,7 @@ export function launchChild(p: LaunchPorts, e: Entry, plan: StartPlan): void {
     throw new ChatRefusal("spawn_failed", String((err as Error).message ?? err).slice(0, 200));
   }
   e.proc = proc;
+  p.started(e, spawned);
   p.hints.forget(e.taskId);
   try { proc.write(e.session.requestCommands()); } catch { e.session.cancelCommands(); /* a dead child shows on the first message; the list is only a convenience (E-1) */ }
   p.remote.attach(e.taskId, (l) => proc.write(l)); // an effective wish switches Remote Control on right after the spawn (R-3)

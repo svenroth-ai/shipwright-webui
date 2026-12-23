@@ -15,19 +15,9 @@ import { clip } from "./chat-limits.js";
 import { redactAddresses } from "./chat-redact.js";
 import { encodeRemoteControl, type CliEvent } from "./chat-protocol.js";
 import type { ChatEndReason } from "./chat-types.js";
+import type { RemoteRec as Rec, RemoteView } from "./chat-remote-types.js";
 
-export type RemoteState = "off" | "waiting" | "connecting" | "connected" | "failed";
-
-/** What the info panel's row reads. `detail` is the CLI's own reason after a failure. */
-export interface RemoteView { state: RemoteState; detail?: string; canSwitch: boolean;
-  /** `failed`, yet the session may still be reachable: a refused switch-off, or a request that timed out and may still connect. */
-  mayBeLive: boolean;
-  /** What the switch shows: true for waiting, connecting, connected and a failure that may still be on (R-4). */
-  on: boolean;
-  /** A request is unconfirmed: the switch shows its target position and is busy. */
-  pending: boolean;
-  /** This chat's switch was moved by hand since the setting was last saved. */
-  own: boolean }
+export type { RemoteState, RemoteView } from "./chat-remote-types.js";
 
 /** How long a request may stay without `connected` (R-5). */
 export const REMOTE_WAIT_MS = 30_000;
@@ -36,46 +26,20 @@ const DETAIL_CHARS = 200;
 /** Reasons that take the task away from the chat: its state and an on-wish go with it, an explicit off-wish stays (R-3, D-4). */
 const TAKEN_AWAY: readonly ChatEndReason[] = ["task_closed", "view_switched", "task_taken"];
 
-interface Rec {
-  /** true / false: the user chose; null: follow the setting. */
-  wish: boolean | null;
-  state: RemoteState;
-  detail?: string;
-  /** The latest request we wrote: only its answer counts (a superseded one is ignored). */
-  requestId: string | null;
-  /** The bridge epoch of the accepted answer; a later line of another epoch is foreign. */
-  epoch: number | null;
-  /** The current on-request has been answered (a `connected` line only counts after that). */
-  answered: boolean;
-  /** A `connected` line that arrived before the answer: its epoch (or null), applied or dropped when the answer comes. */
-  held: { epoch: number | null } | null;
-  /** The direction of the current request. */
-  dir: "on" | "off";
-  /** The effective wish of THIS process, frozen at the spawn and changed only by an explicit switch (E-7). */
-  eff: boolean;
-  /** The current on-request ran out of time; a late answer and a late `connected` of the same request are still accepted. */
-  timedOut: boolean;
-  /** The current switch-off was written and has not been answered. */
-  offPending: boolean;
-  /** A switch-off was refused, did not get an answer in time, or could not be written. */
-  offRefused: boolean;
-  /** When the current wait for `connected` began. */
-  since: number;
-  /** Writes one stdin line to the task's process; null while there is none. */
-  write: ((line: string) => void) | null;
-}
-
 export class ChatRemote {
   private readonly recs = new Map<string, Rec>();
   private setting = false;
   /** A save of the setting happened: the boot read must never put an older value back (R-1). */
   private saved = false;
+  /** Called after anything that may change what a chat wants (the record of running chats follows it). */
+  onWishChange: () => void = () => undefined;
 
   constructor(private readonly now: () => number) {}
 
   /** The setting as the boot read saw it. Ignored once a save happened: `settingSaved` is the only other writer (R-1). */
   noteSetting(on: boolean): void {
     if (!this.saved) this.setting = on;
+    this.onWishChange();
   }
 
   /**
@@ -94,6 +58,17 @@ export class ChatRemote {
       const standsOn = r.state === "connecting" || r.state === "connected";
       if (on ? !standsOn : (standsOn || r.state === "failed")) this.send(r, on);
     }
+    this.onWishChange();
+  }
+
+  /** The effective wish of a task: its own choice if it made one, else the setting. */
+  wishOf(taskId: string): boolean {
+    return this.wanted(this.recs.get(taskId));
+  }
+
+  /** The chats that made a choice of their own. */
+  choices(): Record<string, boolean> {
+    return Object.fromEntries(Array.from(this.recs).flatMap(([id, r]) => (r.wish === null ? [] : [[id, r.wish]])));
   }
 
   private wanted(r: Rec | undefined): boolean {
@@ -139,6 +114,7 @@ export class ChatRemote {
       r.state = "waiting";
       r.detail = undefined;
     } else if (r.state !== "connecting" && r.state !== "connected") this.send(r, true);
+    this.onWishChange();
     return this.view(taskId);
   }
 
@@ -271,6 +247,7 @@ export class ChatRemote {
     const r = this.recs.get(taskId);
     if (r?.wish !== false) this.recs.delete(taskId);
     else this.keepOff(r);
+    this.onWishChange();
   }
 
   /** An explicit switch-off of THIS task outlives the chat: the setting must not switch it on again at the next spawn (D-4). */
@@ -284,6 +261,7 @@ export class ChatRemote {
       if (r.wish !== false) this.recs.delete(id);
       else { this.keepOff(r); r.write = null; }
     }
+    this.onWishChange();
   }
 
   /** The reaper's sweep: a request that stays unanswered fails (R-5); no timer per task. */
