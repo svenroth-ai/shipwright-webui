@@ -63,7 +63,7 @@ export async function readTailFromDisk(
   fromByte: number,
   openForRead: OpenForRead = openForReadOnly,
 ): Promise<TailRead> {
-  return readRangeFromDisk(p, fromByte, Number.POSITIVE_INFINITY, openForRead);
+  return readRangeFromDisk(p, Math.max(0, fromByte), Number.POSITIVE_INFINITY, openForRead);
 }
 
 /**
